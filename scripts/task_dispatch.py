@@ -2478,24 +2478,45 @@ def fast_forward(permit_digest):
               dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_PERMIT_ENV: permit_digest}))
 
 
+@contextlib.contextmanager
+def records_checkout():
+    """A throwaway local clone of ROOT to run one transition in, named by its path. Whatever the
+    transition writes stays in the temporary directory: nothing here is committed, pushed or opened."""
+    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
+        path = Path(tmp) / "records"
+        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        yield path
+
+
 def claim(jobs, session, state_dir):
-    """One progress branch per pass. The board remains authoritative while the PR is open.
-    A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass
-    only verifies that reservation, so a pass of such starts alone opens no progress PR."""
-    def reserve(ws, branch):
+    """Claim each fresh holder on its own plan board, and publish nothing else: the RESERVATION post
+    is the claim, and `_dev_open_reservation`, `_dev_admission_row` and `task ready --held` already
+    read it. A claim opened a `Record <lane> reservations` PR per lane per pass — its whole content
+    the transitory `holder:` cells — so a claim now opens no PR at all, and `progress_pr` stays for
+    the deliveries that must land a record on `main`: an acceptance and its closure.
+
+    A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass only
+    verifies the reservation the board already holds, and writes nothing anywhere."""
+    reservations = []
+
+    def reserve(ws):
         for job in jobs:
             s = job.spec
-            record(state_dir, job, "CLAIMING", **({"progress": branch} if branch else {}))
+            record(state_dir, job, "CLAIMING")
             if not job.reserved:
                 receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
                 if not receipt.ok:
                     raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+                reservations.extend(receipt.posted)
             check_holder(job)
-    fresh = [job for job in jobs if not job.reserved]
-    if not fresh:
-        reserve(None, None)
+
+    if all(job.reserved for job in jobs):
+        reserve(None)
         return None
-    return progress_pr(fresh, "reservations", reserve, state_dir)
+    with records_checkout() as path:
+        reserve(load_workspace(path, validate_registrations=False))
+    # The claim's own board post, for the pass report and each card's receipt: the claim's record.
+    return reservations[0] if reservations else None
 
 
 def open_progress_pr(repo, lane):
@@ -2623,9 +2644,7 @@ def progress_pr(jobs, change, transition, state_dir):
         if not runner.refused(exc):
             raise
         lookup = exc
-    with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
-        path = Path(tmp) / "records"
-        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+    with records_checkout() as path:
         command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
         if existing:
             branch = existing["ref"]
@@ -2639,8 +2658,7 @@ def progress_pr(jobs, change, transition, state_dir):
         else:
             branch = f"progress/{lane}-{uuid.uuid4().hex[:12]}"
             command("git", "switch", "-c", branch, cwd=path)
-        ws = load_workspace(path, validate_registrations=False)
-        transition(ws, branch)
+        transition(load_workspace(path, validate_registrations=False), branch)
         files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
         command("git", "add", "--", *sorted(files), cwd=path)
         command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
@@ -2740,11 +2758,10 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
                and row["comment"] == f"{spec.board_url}#issuecomment-{s['ref']}" for s in states):
         raise ValueError("the board no longer awaits this exact proof")
     task = dev._dev_task_row(ctx, card)
-    holder = dev._DEV_HOLDER.search(task.progress)
-    if not holder:
-        return "waiting for reservation progress on main"
-    if holder[1] != job.holder:
-        raise ValueError("progress and board holders disagree")
+    # The card's holder is the board's open RESERVATION, which `reservation` above and `check_holder`
+    # in the guard read: a claim publishes no records PR, so `main`'s Progress cell need name no
+    # holder, and a cell naming one the board has since released or re-pointed waits for nothing here.
+    # `task accept` itself refuses two holders that disagree.
     dev._dev_check_dependencies(ctx, task)
     _, message, proof = dev._dev_worker_ready(ctx.workspace, ctx, board, task, row["comment"])
     if (dev._dev_author(message) != job.holder or (proof[1], proof[2], proof[3]) != (spec.repo, branch, head)
@@ -3656,11 +3673,11 @@ def tick(args):
             current_or_refresh(raw)
         check_permit(args, permit)
         try:
-            progress = claim(jobs, report["session"], folder)
-            if progress:
-                report["progress"] = progress
+            published = claim(jobs, report["session"], folder)
+            if published:
+                report["progress"] = published
             for job in jobs:
-                record(folder, job, "CLAIMED", **({"progress": progress} if progress else {}))
+                record(folder, job, "CLAIMED", **({"progress": published} if published else {}))
         except Exception as exc:
             for job in jobs:
                 record(folder, job, "RECONCILE", reason=reason(exc))

@@ -850,3 +850,16 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.report.pop("skipped", None)
         d.tick(self.args)
         self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+
+    def test_acceptance_reads_the_holder_from_the_board_not_from_main_s_progress(self):
+        """A claim opens no records PR (TD-5b/HB-9), so a claimed card's Progress cell on `main` is
+        usually still the open one while the board holds the holder. Acceptance reads its authority —
+        the open RESERVATION `reservation` returned and the guards otto's `task-accept` runs — never
+        that cell, which alone once held a delivered card with "waiting for reservation progress on
+        main"."""
+        self.stub(d.dev, "_dev_task_row", SimpleNamespace(progress="[ ]"))
+        d.tick(self.args)
+        self.assertEqual(self.binding_record()["status"], "ACCEPTED", self.binding_record().get("reason"))
+        self.assertNotIn("skipped", self.report)
+        self.post.assert_called_once()
+        self.invoke.assert_called_once()
