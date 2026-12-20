@@ -1971,11 +1971,16 @@ def run_card(
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
         reason = f"{stage} timed out"
-    except (subprocess.CalledProcessError, OSError, UnicodeError):
+    except (subprocess.CalledProcessError, OSError, UnicodeError) as exc:
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
         # Keep worker output, command arguments and environment out of public posts.
-        reason = f"{stage} failed"
+        # A failed git step carries no worker transcript; naming it tells one refusal from another.
+        cmd0 = (shlex.split(exc.cmd)[0] if isinstance(exc.cmd, str) else exc.cmd[0]) if isinstance(exc, subprocess.CalledProcessError) and exc.cmd else ""
+        if cmd0 and Path(cmd0).name == "git":
+            reason = f"{stage} failed: {command_failure(exc.cmd, exc.returncode, exc.stderr)}"
+        else:
+            reason = f"{stage} failed"
     finally:
         shutil.rmtree(prompt_dir, ignore_errors=True)
         if created and base_sha and not awaiting_agent and not retain:

@@ -2524,6 +2524,15 @@ class TaskDispatchTests(unittest.TestCase):
                          + " | stderr: fatal: remote error: denied")
         self.assertEqual(d.reason(subprocess.CalledProcessError(2, ["codex", "exec", "--model", "x"], stderr="private")),
                          "codex exited 2", "a worker command's arguments stay out of a recorded reason")
+        missing_clone = self.args.base_dir / "missing-repo"
+        self.assertEqual(
+            d.reason(FileNotFoundError(f"Base clone not found: {missing_clone}")),
+            f"Base clone not found: {missing_clone}",
+        )
+        with self.assertRaises(ValueError) as missing_raised:
+            d.remote_base(missing_clone, self.spec)
+        self.assertIn(f"missing or incorrect base clone for {self.spec.repo}: {missing_clone}",
+                      str(missing_raised.exception))
         def refused(ws, branch):
             raise ValueError("claim refused for 125/RS1.18: held")
 

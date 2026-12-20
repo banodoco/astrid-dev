@@ -898,6 +898,53 @@ class EmberRunnerTests(unittest.TestCase):
         long = ember_runner.command_failure(["gh", "api", "x" * 700], 1, "\n".join("line" for _ in range(50)))
         self.assertEqual(long, f"gh exited 1: gh api {'x' * 592}… | stderr: line | line | line")
 
+    def test_run_card_reports_failed_git_argv_and_stderr_but_never_worker_command(self):
+        """R209(3): a failed git step in run_card reports its redacted argv and stderr tail;
+        a failed worker command stays `<stage> failed` so worker output never reaches public posts."""
+        spec = ember_runner.CardSpec(
+            plan="145", card="TH-1", outcome="restore worlds pack", scope="astrid/packs/worlds/",
+            proof="tests/test_example.py", route="N", repo="banodoco/astrid-agent",
+            plan_branch="release/18/plan-145", board_number=5118,
+            board_url="https://github.com/banodoco/astrid-dev/issues/5118",
+            brief_path="releases/18/briefs/portable-generation.md",
+            lane="portable-generation", orchestrator="portable-generation-orchestrator",
+            run_id="r18-portable-generation", claims_left="none",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            base_dir = tmp_path / "base"
+            (base_dir / "astrid-agent").mkdir(parents=True)
+            git_err = subprocess.CalledProcessError(
+                128,
+                ["git", "-C", str(base_dir / "astrid-agent"), "fetch", "https://user:ghp_SecretToken1234567890123456@github.com/banodoco/astrid-agent.git"],
+                stderr="fatal: unable to access\nfatal: authentication failed\n",
+            )
+            with mock.patch.object(ember_runner, "_fetch_card_origin", side_effect=git_err):
+                result = ember_runner.run_card(
+                    tmp_path, "145", "TH-1", "holder-1", spec=spec,
+                    base_dir=base_dir, worktree_dir=tmp_path / "wt", cache_dir=tmp_path / "cache",
+                    no_post=True, provider="deepseek-flash", model="deepseek-ai/DeepSeek-V4.1-1216",
+                )
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("fetch failed: git exited 128:", result["reason"])
+            self.assertIn("https://***@github.com/banodoco/astrid-agent.git", result["reason"])
+            self.assertNotIn("ghp_SecretToken", result["reason"])
+            self.assertIn("stderr: fatal: unable to access | fatal: authentication failed", result["reason"])
+
+            # Worker command failure must never leak argv or stderr.
+            worker_err = subprocess.CalledProcessError(
+                1, ["omp", "--prompt", "secret-prompt"], stderr="private worker stderr"
+            )
+            with mock.patch.object(ember_runner, "_fetch_card_origin", side_effect=worker_err):
+                worker_result = ember_runner.run_card(
+                    tmp_path, "145", "TH-1", "holder-2", spec=spec,
+                    base_dir=base_dir, worktree_dir=tmp_path / "wt", cache_dir=tmp_path / "cache",
+                    no_post=True, provider="deepseek-flash", model="deepseek-ai/DeepSeek-V4.1-1216",
+                )
+            self.assertEqual(worker_result["reason"], "fetch failed")
+            self.assertNotIn("secret-prompt", worker_result["reason"])
+            self.assertNotIn("private worker stderr", worker_result["reason"])
+
     def test_proof_workflow_path_is_a_plain_rest_read_that_names_a_failed_lookup(self):
         """The workflow read is `gh api <endpoint>` with the JSON decoded here, a form a restricted
         `gh` shim serves where it may refuse `--jq`. An absent workflow is None; a lookup that failed

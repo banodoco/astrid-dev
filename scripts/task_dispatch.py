@@ -837,6 +837,8 @@ def reason(exc):
         return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
     if isinstance(exc, subprocess.TimeoutExpired):
         return "external command timed out"
+    if isinstance(exc, FileNotFoundError):
+        return runner.redact(str(exc))[:320]
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
 
 
@@ -1951,7 +1953,7 @@ def remote_base(clone, spec, pushed_head=None):
     if (not clone.is_dir() or repository_identity(clone) != spec.repo
             or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
                                         cwd=clone)) != spec.repo):
-        raise ValueError(f"missing or incorrect base clone for {spec.repo}")
+        raise ValueError(f"missing or incorrect base clone for {spec.repo}: {clone}")
     base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
     branch = f"task/{spec.plan}/{spec.card}"
     if re.fullmatch(r"[0-9a-f]{40}", base):
