@@ -66,6 +66,8 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only, including any paid or rented run.
 
+- **Manager board, Plan 54:** https://github.com/banodoco/astrid-dev/issues/5185
+
 ## Standing rulings
 
 - **One breakdown first (owner to record).** No intervention starts before one unified cold/warm × local/cloud latency breakdown exists and ranks the costs (Astra finding 3). 132/54/55 optimise overlapping initialization, residency and execution costs; sequence them against the measured bottleneck rather than assuming additive wins, and rebase Plan 132 R17→R19 before any measurement. Plan 146 is deployment pinning and class provenance, not a fourth speed patch: it rides as an explicit pre-dispatch dependency, runs offline and gates no latency claim.
