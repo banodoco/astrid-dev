@@ -18,6 +18,7 @@
 
 **Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); freeze the minimal v1 revisioned operation-and-observation protocol NF-1..NF-3, with no consumer waiting on it. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:80bee602c285e41f727bde0348dcc9959cf8775165217f45e15765c148afd8d3
 ## Owner decisions
 
 - **D1 — Open (R19 phase not gated) (26 November 2026):** Which cross-repo boundaries and compatibility floor are in the first independently useful scope? Recommend current supported release plus next candidate; no historical versions by default.
