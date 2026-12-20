@@ -77,6 +77,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan boards:** task claims, reservations, receipts and MERGED markers go on each plan's board above; lane status stays on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
 - **Dispatcher:** `fixes-orchestrator`. Plans: 30, 35, 135, 09, 38, 63, 31, 127 and 87. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026).
 - **Programmatic dispatch:** on
+- **Ember:** on
 - **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
 - **Reviewer:** one fresh independent read-only Opus reviewer per [review](../../../agent/roles/manager/review.md), never an author of the work reviewed.
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run); the Lead for cross-lane and release decisions.
