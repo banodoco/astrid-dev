@@ -13,9 +13,9 @@ on:
 permissions:
   contents: read
 
-# Replace older PR runs; each main push (and rerun) gets its own group.
+# Replace older PR runs and superseded main-push runs so burst merges never starve org CI runners.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('ref-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
