@@ -9953,11 +9953,13 @@ class DevCarriedRecordsCloseTests(unittest.TestCase):
         from types import SimpleNamespace
         ctx = SimpleNamespace(
             repository="banodoco/astrid-dev",
+            number=91,
             release=18,
             workspace=SimpleNamespace(),
         )
         row = SimpleNamespace(
             task_id="AG-2",
+            outcome="Record required checks",
             scope=scope,
             progress="[ ] open",
         )
