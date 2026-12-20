@@ -2320,12 +2320,20 @@ def remote_task_tip(clone, spec):
 
 
 def retry_number(ctx, board, key, chain, prior, state_dir):
-    """One supervised attempt after `prior`, the board's last holder, has stopped and been released."""
+    """One supervised attempt after `prior`, a holder the card's board has released: its last holder, or an
+    earlier one the board has since moved past.
+
+    A permit written before a released holder's successor ran still names its predecessor (R18 steerable-motion
+    141/EX-3: the grant named `-6` while the board had already released `-7`). Naming any holder of the card
+    that nobody holds now admits the same one attempt under the next holder number, so a permitted retry heals
+    instead of stalling the card until someone edits the permit. A name the board never recorded, a card
+    someone still holds, and an active receipt refuse exactly as before."""
     plan, card = key.split("/")
-    if not isinstance(prior, str) or not chain or chain[-1][0] != prior:
-        raise ValueError("retry_after must name the card's last holder on the board")
-    if dev._dev_open_reservation(ctx, board, card) is not None:
-        raise ValueError(f"release {prior} on the board before a retry")
+    if not isinstance(prior, str) or prior not in [holder for holder, _ in chain]:
+        raise ValueError("retry_after must name a holder of the card on the board")
+    held = dev._dev_open_reservation(ctx, board, card)
+    if held is not None:
+        raise ValueError(f"release {held} on the board before a retry")
     for row in receipts(state_dir):
         if (row["plan"], row["card"]) == (plan, card) and row["status"] in ACTIVE:
             raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a retry")

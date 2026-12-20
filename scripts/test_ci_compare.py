@@ -13,6 +13,8 @@ _SPEC.loader.exec_module(cc)
 
 REPO = "o/r"
 STAMP = "2026-12-08T21:13:51.3428504Z "
+# R18 steerable-motion 141/EX-3: the parent's push run died in setup, before pytest, so its job has no result.
+SETUP_DEATH = "focused proof: expected exactly one Proof: trailer\n"
 
 
 def log(passed=(), failed=(), final=True, noise=False):
@@ -142,6 +144,30 @@ class CiCompareTests(unittest.TestCase):
                      2: run_of("b" * 40, shards(2))}, {"b" * 40: ["a" * 40]})
         _, out, _ = self.go(gh, "2")
         self.assertIn("base 1 ", out)
+
+    def test_a_base_that_stopped_in_setup_is_passed_over_for_the_next_candidate(self):
+        proof = [("proof", "failure", log(failed=["t.py::new"]))]
+        gh = FakeGh({1: run_of("a" * 40, [("proof", "failure", SETUP_DEATH)], created="2026-01-02"),
+                     3: run_of("c" * 40, [("proof", "success", log(["t.py::new"]))], created="2026-01-01",
+                               conclusion="success"),
+                     2: run_of("b" * 40, proof)}, {"b" * 40: ["a" * 40]}, ancestors=["c" * 40])
+        code, out, _ = self.go(gh, "2")
+        self.assertEqual(code, 1)
+        self.assertIn("base 3 (cccccccc, nearest ancestor)", out)
+        self.assertIn("new 1, already failing 0, fixed 0, missing 0", out)
+        self.assertIn("t.py::new", out)
+
+    def test_refuses_when_no_candidate_base_ran_the_tests(self):
+        proof = [("proof", "failure", log(failed=["t.py::new"]))]
+        gh = FakeGh({1: run_of("a" * 40, [("proof", "failure", SETUP_DEATH)], created="2026-01-02"),
+                     2: run_of("b" * 40, proof)}, {"b" * 40: ["a" * 40]})
+        code, _, err = self.go(gh, "2")
+        self.assertEqual(code, 2)
+        self.assertIn("no test result for proof", err)
+        # An explicit --base is taken as given, and its setup death is named rather than passed over.
+        code, _, err = self.go(gh, "2", "--base", "1")
+        self.assertEqual(code, 2)
+        self.assertIn("job 'proof' of base run 1 has no pytest output", err)
 
     def test_refuses_an_in_progress_run(self):
         code, _, err = self.go(FakeGh({1: run_of("a" * 40, shards(2)), 2: run_of("b" * 40, shards(2), status="in_progress")},
