@@ -2689,7 +2689,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_lane_limits", (["133"], 4, 4, None))
         self.stub(d.dev, "_dev_split_active_plans", (["133"], []))
         self.stub(d.dev, "_dev_lane_ember", (True, None))
-        self.stub(d.dev, "_dev_reads_once", contextlib.nullcontext)
+        self.stub(d.dev, "_dev_reads_once", side_effect=contextlib.nullcontext)
         self.stub(d, "load_workspace", SimpleNamespace())
 
         def fake_ready(ws, opts):
