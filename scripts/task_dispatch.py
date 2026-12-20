@@ -898,6 +898,17 @@ def validate_permit(permit, report):
             or permit.get("brief_sha256") != report.get("brief_sha256")
             or not permit.get("activation") or expired):
         raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
+    permit_cards(permit)
+
+
+def permit_cards(permit):
+    """The permit's explicit `cards` mapping. A `grant_ready` permit may omit `cards`."""
+    cards = permit.get("cards")
+    if cards is None and permit.get("grant_ready") is True:
+        return {}
+    if not isinstance(cards, dict):
+        raise ValueError("permit cards must be a mapping")
+    return cards
 
 
 def authorize_refresh(args, permit, spec):
@@ -1018,7 +1029,7 @@ def proof_authority(permit, spec, grant=None):
     # Other cards and permit renewals may change between passes.
     # `grant` is the card's own: its explicit grant, or the one a `grant_ready` permit derives.
     if grant is None:
-        grant = permit["cards"][f"{spec.plan}/{spec.card}"]
+        grant = permit_cards(permit)[f"{spec.plan}/{spec.card}"]
     identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
     if "managed_profile" in permit:
         identity.extend(["managed_profile", permit["managed_profile"]])
@@ -1506,8 +1517,9 @@ def queue(args, permit=None, *, snapshot=None):
     if managed:
         result.update(managed_profile=MANAGED_PROFILE,
                       review=dict(**MANAGED_ASTRA, independent=True, launch=False))
+    cards = permit_cards(permit) if permit is not None else {}
     first = permit.get("first") if permit else None
-    if first is not None and (not isinstance(first, str) or first not in permit["cards"]
+    if first is not None and (not isinstance(first, str) or first not in cards
             or first.partition("/")[0] not in {str(n) for n in dispatcher["plans"]}):
         raise ValueError("first must name a permitted card in this lane")
     plans, cap, per_tick, _ = dev._dev_lane_limits(text)
@@ -1522,7 +1534,7 @@ def queue(args, permit=None, *, snapshot=None):
         # awaits review or reconciliation, so it is neither warned of as ungranted nor granted by
         # `grant_ready`. Only an explicit grant, a retry's, takes it.
         key = f"{number}/{card}"
-        delivery = spent.get(key) if permit is None or key not in permit["cards"] else None
+        delivery = spent.get(key) if permit is None or key not in cards else None
         if delivery:
             note = (f"SPENT [{number}] {card}: spent delivery awaiting review/reconcile: not new work "
                     f"({delivery[0]} {delivery[1]})")
@@ -1553,7 +1565,7 @@ def queue(args, permit=None, *, snapshot=None):
             return False
         # A `grant_ready` permit also takes every card the ready reader admits on the pass's plans.
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
-                and (permit is None or f"{number}/{card}" in permit["cards"]
+                and (permit is None or f"{number}/{card}" in cards
                      or (permit.get("grant_ready") is True and delivery is None)))
 
     local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
@@ -1576,29 +1588,30 @@ def queue(args, permit=None, *, snapshot=None):
                     "ledger shows that its worker is gone too; its paths stay reserved until it is reconciled by hand")
         if note not in result["attention"]:
             result["attention"].append(note)
-    lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
-        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
-        dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
-        proof_holders={(int(r["plan"]), r["holder"]) for r in active
-                       if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
-        dispatch_snapshot=snapshot))
-    result.update(lines=lines, session=dispatcher["session"])
-    if result["mode"] != "programmatic":
-        result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
-        return result
-    if permit is not None and not permit["cards"] and permit.get("grant_ready") is not True and ready:
-        # An empty permit while READY cards wait is a lane fault to fix by granting (R70), but the pass itself
-        # still succeeds and execution proceeds.
-        warning = (f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): "
-                   + ", ".join(f"{number}/{card}" for number, card in ready)
-                   + "; execute proceeds, then grant these cards (R70)")
-        result["attention"].append(warning)
-        print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
-    limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
-              reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
-                               result["attention"], local) if permit is not None else ())
-    if snapshot is not None:
-        snapshot.limits = limits
+    with dev._dev_reads_once():
+        lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
+            lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
+            dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
+            proof_holders={(int(r["plan"]), r["holder"]) for r in active
+                           if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
+            dispatch_snapshot=snapshot))
+        result.update(lines=lines, session=dispatcher["session"])
+        if result["mode"] != "programmatic":
+            result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
+            return result
+        if permit is not None and not cards and permit.get("grant_ready") is not True and ready:
+            # An empty permit while READY cards wait is a lane fault to fix by granting (R70), but the pass itself
+            # still succeeds and execution proceeds.
+            warning = (f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): "
+                       + ", ".join(f"{number}/{card}" for number, card in ready)
+                       + "; execute proceeds, then grant these cards (R70)")
+            result["attention"].append(warning)
+            print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
+        limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
+                  reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
+                                   result["attention"], local) if permit is not None else ())
+        if snapshot is not None:
+            snapshot.limits = limits
     result["candidates"] = admissions(lines, *limits)
     if first and not any(first == f"{p}/{c}" for p, c, _ in result["candidates"]):
         result["attention"].append(f"PRIORITY {first} not admitted, check scope, dependencies and capacity")
@@ -1673,12 +1686,13 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
         m = UNSTARTED.fullmatch(line) or STARTED.fullmatch(line)
         if not m or (plan and int(m[1]) != plan):
             continue
-        grant = permit["cards"].get(f"{m[1]}/{m[2]}")
+        cards = permit_cards(permit)
+        grant = cards.get(f"{m[1]}/{m[2]}")
         named = isinstance(grant, dict) and grant.get("holder") == m[3]
         if len(m.groups()) == 3:
             # An explicit grant starts the board's holder only when it names it; a derived grant takes
             # the reservation the board holds (`ready_grant`).
-            derived = f"{m[1]}/{m[2]}" not in permit["cards"] and permit.get("grant_ready") is True
+            derived = f"{m[1]}/{m[2]}" not in cards and permit.get("grant_ready") is True
             if not derived and not named:
                 continue
         elif "none" in m.group(4, 5) or not named or not recoverable(local, m[3]):
@@ -1991,7 +2005,7 @@ def prepare(key, admission, permit, args):
     dispatcher = plan_dispatcher(ctx)
     if not dispatcher or dispatcher["session"] != permit["session"]:
         raise ValueError("different plan dispatcher")
-    grant = permit["cards"].get(key)
+    grant = permit_cards(permit).get(key)
     if grant is None:
         grant = ready_grant(permit, plan, card, ctx, start=True)
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
@@ -2440,12 +2454,23 @@ def progress_pr(jobs, change, transition):
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
         if existing:
             return existing["url"]
-        # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
-        return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                       "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
-                       "body=- [x] **Fix, docs or other** — task progress only.\n\n"
-                       "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
-                       "--jq", ".html_url", cwd=path)
+        title = f"Record {lane} {change}"
+        body = ("- [x] **Fix, docs or other** — task progress only.\n\n"
+                "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs))
+        # REST first (GraphQL is unavailable from Claude Code cloud sessions); fall back to
+        # `gh pr create` when a broker-auth host declines write `gh api` with exit 4.
+        try:
+            return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
+                           "-f", f"head={branch}", "-f", f"title={title}", "-f", f"body={body}",
+                           "--jq", ".html_url", cwd=path)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 4:
+                raise
+            url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
+                          "--title", title, "--body", body, cwd=path).strip()
+            if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", url, re.I):
+                raise ValueError(f"unexpected gh pr create output for {repo}: {url[:120]!r}") from exc
+            return url
 
 
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):
@@ -2606,7 +2631,7 @@ def integrate_ready(args, permit, report):
     for receipt in sorted(rows, key=lambda r: r["status"] != "PROVING"):
         row, binding = bound_row(args.state_dir, receipt)
         key = f"{row['plan']}/{row['card']}"
-        grant = permit["cards"].get(key, {})
+        grant = permit_cards(permit).get(key, {})
         if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
                 or "accept_sha" not in grant or row["plan"] in busy):
             continue
@@ -2808,7 +2833,7 @@ def resume_proof(args, permit, holder):
         if row["status"] not in PROOF_STATES and not resumed:
             return
         key = f"{row['plan']}/{row['card']}"
-        grant = permit["cards"].get(key)
+        grant = permit_cards(permit).get(key)
         ctx = context(row["plan"])
         if grant is None and permit.get("grant_ready") is True:
             grant = ready_grant(permit, row["plan"], row["card"], ctx)
@@ -2978,7 +3003,7 @@ def bind_step(args, permit, row):
         raise ValueError("a holder that wrote several repositories proves each on its own task branch; "
                          "bind no separate proof for one of them")
     run_id, head, base = args.run_id, row.get("head_sha"), row.get("base_sha")
-    grant = permit["cards"].get(key)
+    grant = permit_cards(permit).get(key)
     if not grant or "accept_sha" in grant:
         raise ValueError("need the original proof grant")
     spec = replace(card_spec(plan, card, grant["repo"]), claims_left=grant["claims_left"])
@@ -3277,12 +3302,13 @@ def tick(args):
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
         report["recovered"] = recovered
-        accepting = any("accept_sha" in g for g in permit["cards"].values())
+        cards = permit_cards(permit)
+        accepting = any("accept_sha" in g for g in cards.values())
         pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
                    and (r["status"] in PROOF_STATES
                         # Its runner died between the proof handoff and the first poll.
                         or r["status"] == "RUNNING" and "head_sha" in r and dead_runner(r))
-                   and (f"{r['plan']}/{r['card']}" in permit["cards"] or permit.get("grant_ready") is True)
+                   and (f"{r['plan']}/{r['card']}" in cards or permit.get("grant_ready") is True)
                    and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
         if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
                                              and report.get("session")):
@@ -3338,45 +3364,48 @@ def tick(args):
         # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
         # --limit 1 is the supervised first pass. The provider rate limit still applies upstream.
         limit = getattr(args, "limit", None)
-        while len(jobs) < min(len(report["candidates"]) if limit is None else limit,
-                              len(report["candidates"])):
-            plan, card, target = report["candidates"][len(jobs)]
-            key = plan + "/" + card
-            try:
-                job = prepare(key, target, permit, args)
-                if not job.reserved and (folder / (job.holder + ".json")).exists():
-                    raise ValueError("prior receipt exists, reconcile before retry")
-                if job.reserved:
-                    # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
-                    # The repositories of a job prepared earlier in this pass have no holder of their own.
-                    active = [r for r in active if r.get("holder") != job.holder]
-                if job.spec.lane != report["lane"]:
-                    raise ValueError("plan points to a different lane")
-                if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
-                       for c in job.repositories for r in active):
-                    raise ValueError("reserved path overlap")
-                jobs.append(job)
-                active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
-            except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
-                # One card's refusal is not a failed pass: the other cards still start, and the
-                # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
-                report["skipped"].append(refusal(key, exc))
-                if not hasattr(snapshot, "select"):
-                    break
-                # Only the failed card and later slots can change. Keep the prepared prefix. The
-                # reader re-selects its own admissions only: a reserved start refused here stays out.
-                excluded.add(key)
-                report["lines"] = snapshot.select(excluded)
-                plan_limit, cap, per_tick, lane_active, reserved = snapshot.limits
-                report["candidates"] = admissions(report["lines"], plan_limit, cap, per_tick, lane_active,
-                                                  [c for c in reserved if f"{c[0]}/{c[1]}" not in excluded])
+        # Every candidate preparation is read-only; share one GitHub GET cache across the loop so
+        # a lane with many READY cards reads each plan board once instead of once per card.
+        with dev._dev_reads_once():
+            while len(jobs) < min(len(report["candidates"]) if limit is None else limit,
+                                  len(report["candidates"])):
+                plan, card, target = report["candidates"][len(jobs)]
+                key = plan + "/" + card
+                try:
+                    job = prepare(key, target, permit, args)
+                    if not job.reserved and (folder / (job.holder + ".json")).exists():
+                        raise ValueError("prior receipt exists, reconcile before retry")
+                    if job.reserved:
+                        # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
+                        # The repositories of a job prepared earlier in this pass have no holder of their own.
+                        active = [r for r in active if r.get("holder") != job.holder]
+                    if job.spec.lane != report["lane"]:
+                        raise ValueError("plan points to a different lane")
+                    if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
+                           for c in job.repositories for r in active):
+                        raise ValueError("reserved path overlap")
+                    jobs.append(job)
+                    active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
+                except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
+                    # One card's refusal is not a failed pass: the other cards still start, and the
+                    # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
+                    report["skipped"].append(refusal(key, exc))
+                    if not hasattr(snapshot, "select"):
+                        break
+                    # Only the failed card and later slots can change. Keep the prepared prefix. The
+                    # reader re-selects its own admissions only: a reserved start refused here stays out.
+                    excluded.add(key)
+                    report["lines"] = snapshot.select(excluded)
+                    plan_limit, cap, per_tick, lane_active, reserved = snapshot.limits
+                    report["candidates"] = admissions(report["lines"], plan_limit, cap, per_tick, lane_active,
+                                                      [c for c in reserved if f"{c[0]}/{c[1]}" not in excluded])
         if permit.get("grant_ready") is True:
             # Which cards this pass granted from the permit's defaults rather than its own `cards`.
             report["auto_granted"] = {f"{j.spec.plan}/{j.spec.card}": dict(
                 repo=j.spec.repo, paths=list(j.paths), claims_left=j.spec.claims_left,
                 **({"also": {c.spec.repo.rsplit("/", 1)[-1]: dict(paths=list(c.paths)) for c in j.also}}
                    if j.also else {}))
-                for j in jobs if f"{j.spec.plan}/{j.spec.card}" not in permit["cards"]}
+                for j in jobs if f"{j.spec.plan}/{j.spec.card}" not in cards}
         if not args.execute or not jobs:
             report["prepared"] = [prepared(j) for j in jobs]
             return report

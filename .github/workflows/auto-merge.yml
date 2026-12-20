@@ -44,6 +44,10 @@ jobs:
           CHECKS_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PYTHONDONTWRITEBYTECODE: "1"
+          # Pinned worker App identity. Empty variables fall back to the pin
+          # compiled into scripts/auto_merge_author.py.
+          WORKER_APP_BOT_LOGIN: ${{ vars.WORKER_APP_BOT_LOGIN }}
+          WORKER_APP_BOT_ID: ${{ vars.WORKER_APP_BOT_ID }}
         shell: bash
         run: |
           set -euo pipefail

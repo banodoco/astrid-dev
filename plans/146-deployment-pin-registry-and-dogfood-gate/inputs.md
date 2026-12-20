@@ -18,6 +18,7 @@
 
 **Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); DP-1..3 wait on Plan 133's M9 on `release/19/main` and Plan 37's `placement.py` ownership. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:452823f31be0fcedaf7af9304ff9f5d9a081c4ca8855f2ed34d4e5bbbb269f13
 ## Owner decisions
 
 - **Release 19 placement (`D1`, owner, 19 Dec 2026):** Included in [Release 19](../../releases/19.md) alongside [Plan 37](../37-generate-time-destination/plan.md). Coordinate `astrid/core/generation/placement.py` file reservation between `DP-2` and Plan 37 before Release 19 dispatch.

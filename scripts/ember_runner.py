@@ -209,6 +209,29 @@ def _remaining(deadline: float) -> float:
     return remaining
 
 
+def _open_pr_via_gh(repo: str, payload: dict, deadline: float) -> dict:
+    """Open a pull request through `gh pr create` when a broker-auth host declines write `gh api` (exit 4)."""
+    cmd = [
+        "gh", "pr", "create",
+        "--repo", repo,
+        "--base", str(payload["base"]),
+        "--head", str(payload["head"]),
+        "--title", str(payload["title"]),
+        "--body", str(payload.get("body", "")),
+    ]
+    if payload.get("draft"):
+        cmd.append("--draft")
+    result = _run(cmd, check=False, timeout=_remaining(deadline))
+    if result.returncode:
+        raise ProofUnavailable("GitHub request failed at pulls")
+    lines = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+    url = lines[-1] if lines else ""
+    match = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/(\d+)", url, re.I)
+    if not match:
+        raise ProofUnavailable("missing or invalid GitHub response at pulls")
+    return {"number": int(match.group(1)), "html_url": url}
+
+
 def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
     cmd = ["gh", "api", f"repos/{repo}/{endpoint}"]
     if payload is not None:
@@ -216,6 +239,8 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
     try:
         result = _run(cmd, check=False, timeout=_remaining(deadline),
                       input_text=json.dumps(payload) if payload is not None else None)
+        if result.returncode == 4 and endpoint == "pulls" and payload is not None:
+            return _open_pr_via_gh(repo, payload, deadline)
         if result.returncode:
             raise ProofUnavailable(f"GitHub request failed at {endpoint}")
         return json.loads(result.stdout)
@@ -223,7 +248,6 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
         raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
     except json.JSONDecodeError as exc:
         raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
-
 
 def close_ephemeral_pr(repo: str, number: int, reason: str, *, timeout: float = 30) -> None:
     """Close a draft PR this dispatcher itself opened for one proof run, leaving a one-line reason.

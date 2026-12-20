@@ -29,6 +29,8 @@ ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
 FROM = re.compile(r"^from_session:\s*(\S+)", re.M)
 ANNOUNCE = re.compile(r"^session:\s*(session_[A-Za-z0-9]+)", re.M)
+COMMENT_URL = re.compile(
+    r"\Ahttps://github\.com/(?P<repo>[^/\s]+/[^/\s]+)/issues/(?P<number>[1-9][0-9]*)#issuecomment-(?P<comment>[1-9][0-9]*)\Z")
 
 
 def planning_repository(root: Path | None = None) -> str:
@@ -256,10 +258,14 @@ def compose(identity: dict, *, to: str, to_session: str, kind: str, reply_to: st
 
 
 def create_comment(board: int, body: str, root: Path = ROOT) -> int:
-    """POST one issue comment through `gh api` (REST) and return its id."""
-    result = subprocess.run(["gh", "api", "-X", "POST", f"repos/{planning_repository(root)}/issues/{board}/comments",
-                             "--input", "-"], input=json.dumps({"body": body}), check=True, capture_output=True, text=True)
-    return int(json.loads(result.stdout)["id"])
+    """POST one issue comment through `gh issue comment` and return its id."""
+    repo = planning_repository(root)
+    result = subprocess.run(["gh", "issue", "comment", str(board), "--repo", repo, "--body-file", "-"],
+                            input=body, check=True, capture_output=True, text=True)
+    match = COMMENT_URL.fullmatch(result.stdout.strip())
+    if match is None or match["repo"].lower() != repo.lower() or int(match["number"]) != int(board):
+        raise ValueError(f"unexpected `gh issue comment` output: {result.stdout.strip()!r}")
+    return int(match["comment"])
 
 
 def message_text(body: str) -> str:

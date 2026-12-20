@@ -824,6 +824,37 @@ class EmberRunnerTests(unittest.TestCase):
                 self.assertRaisesRegex(ember_runner.ProofError, "not listed"):
             ember_runner.open_pack_pr(spec, branch, head, 100)
 
+    def test_proof_api_pulls_falls_back_to_gh_pr_create_on_broker_exit_4(self):
+        seen = []
+
+        def fake_run(cmd, check=False, timeout=None, input_text=None):
+            seen.append(list(cmd))
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 4, stdout="", stderr="gh: To use GitHub CLI in automation")
+            if cmd[:3] == ["gh", "pr", "create"]:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="https://github.com/banodoco/Steerable-Motion/pull/104\n", stderr="")
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        payload = {"head": "task/141/EX-8", "base": "main", "draft": True,
+                   "title": "EX-8 pack proof", "body": "board\n\nHead: abc"}
+        with mock.patch.object(ember_runner, "_run", side_effect=fake_run):
+            opened = ember_runner._proof_api(
+                "banodoco/steerable-motion", "pulls", time.monotonic() + 30, payload=payload)
+        self.assertEqual(opened, {"number": 104, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/104"})
+        self.assertEqual(seen[1][:3], ["gh", "pr", "create"])
+        self.assertIn("--draft", seen[1])
+        self.assertIn("banodoco/steerable-motion", seen[1])
+
+        def bad_run(cmd, check=False, timeout=None, input_text=None):
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 4, stdout="", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="unexpected output\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=bad_run), \
+                self.assertRaisesRegex(ember_runner.ProofUnavailable, "invalid GitHub response"):
+            ember_runner._proof_api("banodoco/steerable-motion", "pulls", time.monotonic() + 30, payload=payload)
+
     def test_pack_pr_checks_pass_fail_or_stay_pending(self):
         def check(name, status="completed", conclusion="success"):
             return dict(name=name, status=status, conclusion=conclusion)
