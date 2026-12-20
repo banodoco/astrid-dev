@@ -5168,15 +5168,15 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
     """Close a carried card on its prior landing, or an astrid-dev card on its main records PR."""
     carried = _dev_carried_marker(row.progress)
     carried_releases = _dev_carried_card_releases(ctx, row)
-    records = not carried_releases and _dev_card_repositories(row) == {"astrid-dev"}
+    run = getattr(args, "run", None)
+    records = _dev_card_repositories(row) == {"astrid-dev"} and (not carried_releases or bool(run))
     if not carried_releases and not records:
         raise ValueError(f"{row.task_id}: --landed is only for a carried card; pass --merge")
     found = _DEV_LANDED.fullmatch(args.landed)
     if not found:
         raise ValueError("--landed must be <owner/repository>@<full 40-character commit SHA>")
     repository, sha = found.groups()
-    run = getattr(args, "run", None)
-    if carried_releases and run:
+    if carried_releases and not records and run:
         raise ValueError("--landed uses --receipt, not --run")
     if records and not run:
         raise ValueError(f"{row.task_id}: an astrid-dev records-PR landing requires --run "

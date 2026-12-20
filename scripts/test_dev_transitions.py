@@ -10033,5 +10033,102 @@ class DevReviewCompactFindingsTests(unittest.TestCase):
         ))
 
 
+class DevCarriedRecordsCloseTests(unittest.TestCase):
+    """Carried-plan astrid-dev cards still land on main by records PR (Plan 91 AG-2 / AG-1d)."""
+
+    def _ctx_and_row(self, scope):
+        from types import SimpleNamespace
+        ctx = SimpleNamespace(
+            repository="banodoco/astrid-dev",
+            number=91,
+            release=18,
+            workspace=SimpleNamespace(),
+        )
+        row = SimpleNamespace(
+            task_id="AG-2",
+            outcome="Record required checks",
+            scope=scope,
+            progress="[ ] open",
+        )
+        return ctx, row
+
+    def test_carried_astrid_dev_card_with_run_closes_via_records_pr_on_main(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import otto_dev as dev
+
+        sha = "a" * 40
+        head = "b" * 40
+        run_url = "https://github.com/banodoco/astrid-dev/actions/runs/50630540391"
+        receipt_url = "https://github.com/banodoco/astrid-dev/issues/4418#issuecomment-7889415004"
+        pr_url = "https://github.com/banodoco/astrid-dev/pull/5127"
+        ctx, row = self._ctx_and_row("astrid-dev ci/required-checks.json")
+        args = SimpleNamespace(
+            landed=f"banodoco/astrid-dev@{sha}",
+            run=run_url,
+            receipt=receipt_url,
+            ready_proof=None,
+            claims_left="none",
+            review=None,
+            session="agent-green-orchestrator",
+        )
+        with mock.patch.object(dev, "_dev_carried_card_releases", return_value={17}), \
+             mock.patch.object(dev, "_dev_records_landing", return_value=(head, pr_url)) as rec_land, \
+             mock.patch.object(dev, "_dev_close_run", return_value=run_url) as close_run, \
+             mock.patch.object(dev, "_dev_records_landing_receipt", return_value=(receipt_url, None)) as rec_rcpt, \
+             mock.patch.object(dev, "_dev_prior_landing", side_effect=AssertionError("must not take prior landing")), \
+             mock.patch.object(dev, "_dev_close_session", return_value="agent-green-orchestrator"), \
+             mock.patch.object(dev, "_dev_board", return_value={"number": 4932}):
+            _ctx, _row, _board, progress, closed = dev._dev_close_landed(ctx.workspace, ctx, row, args, [])
+        rec_land.assert_called_once_with(ctx, row, "banodoco/astrid-dev", sha)
+        close_run.assert_called_once_with(ctx, "banodoco/astrid-dev", head, run_url, [], require_green=True)
+        rec_rcpt.assert_called_once_with(ctx, row, receipt_url)
+        self.assertIn(f"[x] landed banodoco/astrid-dev@{sha} on main; proof {run_url};", progress)
+        self.assertIn(f"records PR {pr_url} on main", closed)
+
+    def test_carried_product_card_still_rejects_run_flag(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import otto_dev as dev
+
+        sha = "a" * 40
+        ctx, row = self._ctx_and_row("astrid-agent tests/test_demo.py")
+        args = SimpleNamespace(
+            landed=f"banodoco/astrid-agent@{sha}",
+            run="https://github.com/banodoco/astrid-agent/actions/runs/1",
+            receipt="https://github.com/banodoco/astrid-dev/issues/4418#issuecomment-1",
+        )
+        with mock.patch.object(dev, "_dev_carried_card_releases", return_value={17}):
+            with self.assertRaisesRegex(ValueError, "--landed uses --receipt, not --run"):
+                dev._dev_close_landed(ctx.workspace, ctx, row, args, [])
+
+    def test_carried_astrid_dev_card_without_run_keeps_prior_landing_path(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        import otto_dev as dev
+
+        sha = "a" * 40
+        receipt_url = "https://github.com/banodoco/astrid-dev/issues/4418#issuecomment-1"
+        ctx, row = self._ctx_and_row("astrid-dev plans/demo.md")
+        args = SimpleNamespace(
+            landed=f"banodoco/astrid-dev@{sha}",
+            run=None,
+            receipt=receipt_url,
+            ready_proof=None,
+            claims_left="prior landing",
+            review=None,
+            session="agent-green-orchestrator",
+        )
+        with mock.patch.object(dev, "_dev_carried_card_releases", return_value={17}), \
+             mock.patch.object(dev, "_dev_prior_landing", return_value=("banodoco/astrid-dev", sha, "release/17/main")) as prior, \
+             mock.patch.object(dev, "_dev_landing_receipt", return_value=receipt_url), \
+             mock.patch.object(dev, "_dev_records_landing", side_effect=AssertionError("must not take records landing")), \
+             mock.patch.object(dev, "_dev_close_session", return_value="agent-green-orchestrator"), \
+             mock.patch.object(dev, "_dev_board", return_value={"number": 4932}):
+            _ctx, _row, _board, progress, closed = dev._dev_close_landed(ctx.workspace, ctx, row, args, [])
+        prior.assert_called_once()
+        self.assertIn("on release/17/main", progress)
+        self.assertIn("prior landing release/17/main", closed)
+
 if __name__ == "__main__":
     unittest.main()
