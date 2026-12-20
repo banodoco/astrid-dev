@@ -2965,6 +2965,38 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "died again after its recovery"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
+    def test_died_holder_recovery_continues_from_pushed_task_branch(self):
+        """A DIED holder that pushed task/<plan>/<card> before dying recovers from that pushed tip
+        under its open reservation, while a first start or retained local branch still refuses."""
+        holder = self.reserved_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        main = self.git("rev-parse", "main")
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        work = state / "worktrees" / "pushed"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(work.resolve()), "origin/main",
+                 cwd=clone)
+        (work / "inputs.md").write_text("wip commit\n")
+        self.git("add", "inputs.md", cwd=work)
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "wip", cwd=work)
+        pushed = self.git("rev-parse", "HEAD", cwd=work)
+        self.git("push", "-q", "origin", "HEAD:refs/heads/task/125/RS1.18", cwd=work)
+        # Before DIED: a first start under an open reservation still refuses an existing remote branch.
+        with self.assertRaisesRegex(ValueError, "base missing or remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Record DIED while a local branch is still retained (e.g. recover_runners ran with another base_dir).
+        self.dead_running(replace(self.job, holder=holder), ledger, base_sha=main)
+        self.assertEqual(d.recover_runners(state, self.args.state_dir / "missing-base"), ["125/RS1.18"])
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="stale",
+                                            chat=f"ember:{holder}", base=main)]
+        with self.assertRaisesRegex(ValueError, "a local task branch is retained in the base clone"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Once the dead worktree is detached from the task branch, recovery continues from the pushed tip.
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), str(work.resolve()))
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base, job.retry_tip, job.fork_base),
+                         (holder, True, 1, main, pushed, main))
+
     def test_a_clean_checkout_of_a_dead_worker_is_removed_and_one_with_work_is_kept(self):
         self.retry_setup()
         state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
