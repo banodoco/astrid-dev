@@ -4,9 +4,9 @@
 
 **Goal:** A creator can restore a bundled pack, edit and export a 3D world, remove the pack and recover the same shot without repairing the project.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** portable-generation-orchestrator
 
 **Estimate:** TBD
 
