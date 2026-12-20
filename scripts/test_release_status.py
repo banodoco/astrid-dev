@@ -6,7 +6,8 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from release_status import progress, report, run, snapshot, validate_change
+from release_status import (expired_holds_section, expired_release_holds, progress, report,
+                            run, snapshot, validate_change)
 
 
 BRIEF = """# Release 15 — Fixture
@@ -201,6 +202,84 @@ class ReleaseStatusTests(unittest.TestCase):
         body = report(self.root, 15, BRIEF.replace("\n## Publication", "\n" + extra + "\n## Publication"))
         self.assertIn("not recorded | partial", body)
         self.assertIn("no readable task Progress table", body)
+
+
+
+
+RELEASE_PAGE = """# Release {number} — Fixture
+
+**Release:** {number}
+**State:** {state}
+**Kind:** patch
+**Cut:** {cut}
+"""
+
+
+def release_page(number, state, cut="not set yet"):
+    return RELEASE_PAGE.format(number=number, state=state, cut=cut)
+
+
+class ReleaseHoldTests(unittest.TestCase):
+    """Expired release-bound holds are surfaced read-only, never through the checked snapshot."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "releases").mkdir()
+        self.plan = self.root / "plans/91-agent-main-green"
+        self.plan.mkdir(parents=True)
+
+    def release(self, number, state, cut="not set yet"):
+        (self.root / "releases" / f"{number}.md").write_text(release_page(number, state, cut), encoding="utf-8")
+
+    def tasks(self, text):
+        (self.plan / "tasks.md").write_text(text, encoding="utf-8")
+
+    def test_released_release_hold_is_expired(self):
+        self.release(17, "Released", "16 Dec 2026 18:53:06 UTC")
+        self.tasks("| AG-A2 | held | ci.yml | Release 17's freeze |\n")
+        self.assertEqual(expired_release_holds(self.root, [self.plan]),
+                         [("91-agent-main-green", 17, "Release 17's freeze")])
+
+    def test_cut_release_expires_a_freeze_token(self):
+        self.release(17, "Draft", "16 Dec 2026")
+        self.tasks("| AG-A3 | held | Plan 09 | until=release:17:freeze |\n")
+        self.assertEqual(expired_release_holds(self.root, [self.plan]),
+                         [("91-agent-main-green", 17, "until=release:17:freeze")])
+
+    def test_live_and_independent_holds_are_not_flagged(self):
+        self.release(18, "Draft")
+        self.release(19, "Draft")
+        self.tasks("| AG-A2 | held | ci.yml | Release 18's freeze |\n"
+                   "| AG-A3 | held | Plan 09 | until=release:19:released |\n"
+                   "| AG-B1 | held | pack_validation.py | H3 confirms it abandoned |\n")
+        self.assertEqual(expired_release_holds(self.root, [self.plan]), [])
+        self.assertEqual(expired_holds_section(self.root, [self.plan]), "")
+
+    def test_an_uncut_release_freeze_is_not_expired(self):
+        self.release(17, "Draft")  # open, no **Cut:** recorded yet
+        self.tasks("| AG-A2 | held | ci.yml | Release 17's freeze |\n")
+        self.assertEqual(expired_release_holds(self.root, [self.plan]), [])
+
+    def test_run_surfaces_expired_holds_without_touching_the_snapshot(self):
+        self.release(17, "Released", "16 Dec 2026 18:53:06 UTC")
+        brief = (BRIEF.replace("Release 15", "Release 18").replace("**Release:** 15", "**Release:** 18")
+                 .replace("[Plan 40](../plans/40-example/plan.md) — Example",
+                          "[Plan 91](../plans/91-agent-main-green/plan.md) — Agent green")
+                 .replace("| astrid-agent | release/15/plan-40 | plan 40 | abc | merged |",
+                          "| astrid-agent | release/18/plan-91 | plan 91 | abc | merged |"))
+        (self.root / "releases/18.md").write_text(brief, encoding="utf-8")
+        (self.plan / "plan.md").write_text(PLAN, encoding="utf-8")
+        self.tasks("| AG-A2 | held | ci.yml | Release 17's freeze |\n")
+        # The checked report (and so every snapshot) never carries the section...
+        self.assertNotIn("Expired release-bound holds", report(self.root, 18, brief))
+        # ...but the read-only command surfaces it.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run(self.root, 18), 0)
+        self.assertIn("### Expired release-bound holds", out.getvalue())
+        self.assertIn("- 91-agent-main-green: `Release 17's freeze` — Release 17 has passed that event.", out.getvalue())
 
 
 if __name__ == "__main__":

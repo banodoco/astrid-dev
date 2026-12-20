@@ -175,6 +175,66 @@ def cell(value):
     return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("|", "&#124;").replace("\n", " ")
 
 
+# A release-bound hold: a card held until a release's freeze or release. Two recorded forms, the
+# machine token `until=release:<N>:freeze|released` and the prose `Release <N>'s freeze`.
+HOLD_TOKEN = re.compile(r"until=release:(\d+):(freeze|released)\b")
+HOLD_FREEZE = re.compile(r"Release (\d+)'s freeze\b")
+
+
+def _release_event(root, number):
+    """(`State`, cut) for `releases/<number>.md`: its **State:** value, and whether its **Cut:** is
+    recorded (a value other than "not set yet"). A release with no page is `(None, False)`."""
+    path = root / get_workspace().relative_path("releases") / f"{number}.md"
+    if not path.is_file():
+        return None, False
+    header = path.read_text(encoding="utf-8").split("\n## ", 1)[0]
+
+    def field(label):
+        match = re.search(rf"(?m)^\*\*{label}:\*\*\s*(.+?)\s*$", header)
+        return match.group(1) if match else None
+
+    cut = field("Cut")
+    return field("State"), bool(cut) and cut.casefold() != "not set yet"
+
+
+def expired_release_holds(root, plan_paths):
+    """The holds a plan still records until a release event that has already happened.
+
+    A `until=release:<N>:released` token or a `Release <N>'s freeze` phrase is expired once
+    `releases/<N>.md` is **State:** Released; an `until=release:<N>:freeze` token also expires once
+    that release is cut (**Cut:** recorded). Returns `(plan, release, hold)` tuples, one per expired
+    hold, sorted. A hold naming a live release, or no release at all, is never returned."""
+    holds = set()
+    for path in plan_paths:
+        path = Path(path)
+        tasks = path / "tasks.md" if path.is_dir() else path
+        if not tasks.is_file():
+            continue
+        text = tasks.read_text(encoding="utf-8")
+        candidates = {(int(n), kind, f"until=release:{n}:{kind}") for n, kind in HOLD_TOKEN.findall(text)}
+        candidates |= {(int(n), "freeze", f"Release {n}'s freeze") for n in HOLD_FREEZE.findall(text)}
+        for number, kind, phrase in candidates:
+            state, cut = _release_event(root, number)
+            if state == "Released" or (kind == "freeze" and cut):
+                holds.add((tasks.parent.name, number, phrase))
+    return sorted(holds, key=lambda item: (item[0], item[1], item[2]))
+
+
+def expired_holds_section(root, plan_paths):
+    """A read-only report of expired release-bound holds, or `""` when there are none.
+
+    Kept out of `report`, whose snapshot `check` compares, so surfacing a stale hold never fails a
+    historical plan nor changes a live snapshot."""
+    holds = expired_release_holds(root, plan_paths)
+    if not holds:
+        return ""
+    lines = ["", "### Expired release-bound holds", "",
+             "A hold naming a release event that has already happened no longer holds its rows: release them, or record what still gates them.",
+             ""]
+    lines += [f"- {plan}: `{phrase}` — Release {number} has passed that event." for plan, number, phrase in holds]
+    return "\n".join(lines) + "\n"
+
+
 def report(root, number, text):
     lines, findings = plan_table(root, number, text)
     return "\n".join(lines + ["", "### Reconciliation prompts", "",
@@ -639,4 +699,8 @@ def run(root: Path, number: int, *, refresh=False, check=False, cards=False, as_
         print(f"Release {number}: refreshed plan status snapshot")
     else:
         print(f"# Release {number} — {brief['title']}\n\n" + body, end="")
+        project_root = settings.relative_path("projects")
+        section = expired_holds_section(root, [root / project_root / plan["folder"] for plan in brief["plans"]])
+        if section:
+            print(section, end="")
     return 0
