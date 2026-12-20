@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** release-17-lead
+**Owner:** fixes-orchestrator
 
 **Estimate:** 4–5 task-days (3 X, 3 N), about 2 calendar days with parallel chats, plus one review round.
 
