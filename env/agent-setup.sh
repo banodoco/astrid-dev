@@ -6,13 +6,21 @@
 #   runtime/   = banodoco/astrid-runtime at runtime.lock.json source_commit (ASTRID_RUNTIME_CHECKOUT),
 #   vibecomfy/ = VibeComfy at the checkout's own VIBECOMFY_ENGINE_REVISION (on PYTHONPATH and in VIBECOMFY_SOURCE),
 #   lifecycle/ = runpod-lifecycle at astrid/packs/runpod/pins.json (for agent-pytest-pod.sh).
-# Needs: uv, git, ffmpeg, network reads to PyPI and GitHub. Any failure here is an ENV error, never a test result.
+# Needs: uv, git, ffmpeg, node, network reads to PyPI and GitHub. Any failure here is an ENV error, never a test result.
 set -euo pipefail
 for t in uv git ffmpeg; do command -v "$t" >/dev/null || { echo "ENV: missing tool $t" >&2; exit 3; }; done
 CO=$(pwd -P); E="$CO.env"
 test -f "$CO/astrid/__init__.py" -a -f "$CO/runtime.lock.json" || { echo "ENV: not an astrid-agent checkout: $CO" >&2; exit 3; }
 rm -rf "$E"; mkdir -p "$E/home" "$E/tmp" "$E/cache" "$E/basetemp"
 uv venv -q --seed --python 3.13 "$E/venv"
+# agent-pytest.sh execs under `env -i PATH="$E/venv/bin:$(cat $E/uv-dir):/usr/local/bin:/usr/bin:/bin"`, so a
+# node that lives only on the caller's PATH (for example ~/.local/node/bin) is invisible to the Three.js and
+# Remotion integration checks, which then report the backend unsupported (`required binary is unavailable: node`).
+# Expose node/npx/npm through $E/venv/bin — the first PATH entry — when the caller can resolve them.
+for t in node npx npm; do
+  p=$(command -v "$t" 2>/dev/null || true)
+  if [ -n "$p" ]; then ln -sf "$p" "$E/venv/bin/$t"; fi
+done
 PY="$E/venv/bin/python"
 uv pip install -q --python "$PY" -e "$CO[dev]"
 fetch_at() { # url dir sha: exact commit, detached, verified

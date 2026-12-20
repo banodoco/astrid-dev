@@ -4,9 +4,9 @@
 
 **Goal:** When the model is already loaded, a generation returns in about the time the model takes: under 5 seconds of overhead on a rented machine, then under half a second, and under a tenth of a second on a creator's own computer.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** generation-speed-orchestrator
 
 **Target milestone:** 0.2
 

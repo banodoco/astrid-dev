@@ -37,13 +37,14 @@ The [Plan 77 manager's account](evidence/what-the-harness-needs.md) of what the 
 
 **Proof and limits:** The completion cases in [plan.md](plan.md#completion). Limits: a headless browser on a CPU machine; smoothness there compares builds and does not promise a figure on a person's computer.
 
-**Review rounds:** Recommended: the stop at TF-3, where the owner sets the times and the fixes are written, and one round at the end. Pending — the owner confirms.
+**Review rounds:** Agreed — `R` at most 1 round (owner budget, 12 Dec 2026; Release 19 Lead directive, 20 Dec 2026), after `TF-4`, where the owner sets the scenario times (`D1`). Planning sense checks are separate.
 
 **Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); TF-0 waits on Plan 85's MS-2 and Plan 77's SL-7, and the measuring half runs in parallel. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:dfc1f6df39e3e3431f3d1a31dce704ac68b09622633317538409418c7cbdb514
 ## Owner decisions
 
-- **D1 — the time each scenario must meet.** Set at TF-3 from real numbers, not now. As a starting point for her to change: usable within 3 s of opening; the right frame within 0.3 s of moving the playhead to a point already seen and 1 s to one not yet loaded; playback starting within 0.3 s and dropping no more than one frame in a hundred; a drag that keeps up with the pointer; Saved within 2 s. Pending.
+- **D1 — the time each scenario must meet.** Set at TF-3 from real numbers, not now. As a starting point for her to change: usable within 3 s of opening; the right frame within 0.3 s of moving the playhead to a point already seen and 1 s to one not yet loaded; playback starting within 0.3 s and dropping no more than one frame in a hundred; a drag that keeps up with the pointer; Saved within 2 s. **Open (owner).**
 
 ## Source identities
 

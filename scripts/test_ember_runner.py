@@ -928,22 +928,102 @@ class EmberRunnerTests(unittest.TestCase):
     def test_a_refused_gh_api_request_says_so_and_nothing_changed(self):
         """`_proof_api` tells an outright refusal (exit 4, or an HTTP 4xx answer such as an App
         without pull-request write) from a failure that may have changed something, and names the
-        call and its stderr in both."""
-        def reply(returncode, stderr):
-            return subprocess.CompletedProcess(["gh", "api", "repos/banodoco/astrid-dev/pulls", "--method", "POST", "--input", "-"],
-                                               returncode, "", stderr)
+        call and its stderr in both. A refused creation is then tried once more through `gh pr
+        create`: refused there too, the refusal names both calls; any other outcome of that call
+        raises as it is and nothing follows it, since a PR may have opened."""
+        rest = ["gh", "api", "repos/banodoco/astrid-dev/pulls", "--method", "POST", "--input", "-"]
+        payload = {"head": "progress/x", "base": "main", "title": "Record dependable reservations",
+                   "body": "records\n\nHead: abc"}
+        fallback = ["gh", "pr", "create", "--repo", "banodoco/astrid-dev", "--base", "main", "--head", "progress/x",
+                    "--title", "Record dependable reservations", "--body", payload["body"]]
+        create = ("gh pr create --repo banodoco/astrid-dev --base main --head progress/x "
+                  "--title 'Record dependable reservations' --body 'records  Head: abc'")
 
-        for result, kind in ((reply(4, "gh: unserved call"), ember_runner.ProofRefused),
-                             (reply(1, "gh: Resource not accessible by integration (HTTP 403)"), ember_runner.ProofRefused),
-                             (reply(1, "gh: HTTP 502: Bad Gateway (HTTP 502)"), ember_runner.ProofUnavailable),
-                             (reply(1, "gh: connection reset by peer"), ember_runner.ProofUnavailable)):
-            with self.subTest(stderr=result.stderr), mock.patch.object(ember_runner, "_run", return_value=result), \
+        def reply(cmd, returncode, stderr):
+            return subprocess.CompletedProcess(cmd, returncode, "", stderr)
+
+        def host(result, after):
+            """`_run` with `gh api` answering `result` and the `gh pr create` that follows a refusal
+            answering `after`, or raising it; and the commands it saw."""
+            seen = []
+
+            def run(cmd, **kwargs):
+                seen.append(list(cmd))
+                if cmd == fallback:
+                    if isinstance(after, Exception):
+                        raise after
+                    return after
+                return result
+            return seen, run
+
+        def proof_api():
+            return ember_runner._proof_api("banodoco/astrid-dev", "pulls", time.monotonic() + 30, payload=payload)
+
+        for code, stderr, kind in ((4, "gh: unserved call", ember_runner.ProofRefused),
+                                   (1, "gh: Resource not accessible by integration (HTTP 403)", ember_runner.ProofRefused),
+                                   (1, "gh: HTTP 502: Bad Gateway (HTTP 502)", ember_runner.ProofUnavailable),
+                                   (1, "gh: connection reset by peer", ember_runner.ProofUnavailable)):
+            seen, run = host(reply(rest, code, stderr), reply(fallback, 4, "gh: GraphQL is unserved"))
+            with self.subTest(stderr=stderr), mock.patch.object(ember_runner, "_run", side_effect=run), \
                     self.assertRaises(kind) as raised:
-                ember_runner._proof_api("banodoco/astrid-dev", "pulls", time.monotonic() + 30, payload={"head": "progress/x"})
+                proof_api()
             self.assertIs(type(raised.exception), kind)
-            outcome = "refused" if kind is ember_runner.ProofRefused else "failed"
-            self.assertEqual(str(raised.exception), f"GitHub request {outcome} at pulls: gh exited {result.returncode}: "
-                             f"gh api repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {result.stderr}")
+            detail = f"gh exited {code}: gh api repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {stderr}"
+            if kind is ember_runner.ProofRefused:
+                # Nothing was created by the refused REST call, so `gh pr create` was tried once.
+                self.assertEqual(seen, [rest, fallback])
+                self.assertEqual(str(raised.exception), "GitHub request refused at pulls: gh exited 4: "
+                                 f"{create} | stderr: gh: GraphQL is unserved (after {detail})")
+            else:
+                self.assertEqual(seen, [rest], "a failure that may have changed something is not tried again")
+                self.assertEqual(str(raised.exception), f"GitHub request failed at pulls: {detail}")
+        # The `gh pr create` after a refused REST call may fail the same way: a 5xx answer, a timeout
+        # or an answer that is no PR URL may each have opened a PR. Each raises as it is, and nothing
+        # follows it.
+        for after, message in ((reply(fallback, 1, "gh: HTTP 502: Bad Gateway (HTTP 502)"),
+                                "GitHub request failed at pulls: gh exited 1: "
+                                f"{create} | stderr: gh: HTTP 502: Bad Gateway (HTTP 502)"),
+                               (subprocess.TimeoutExpired(fallback, 30), "hosted proof timed out at pulls"),
+                               (reply(fallback, 0, "unexpected output"), "missing or invalid GitHub response at pulls")):
+            seen, run = host(reply(rest, 4, "gh: unserved call"), after)
+            with self.subTest(fallback=type(after).__name__), mock.patch.object(ember_runner, "_run", side_effect=run), \
+                    self.assertRaises(ember_runner.ProofUnavailable) as raised:
+                proof_api()
+            self.assertIs(type(raised.exception), ember_runner.ProofUnavailable)
+            self.assertEqual(str(raised.exception), message)
+            self.assertEqual(seen, [rest, fallback])
+
+
+    def test_proof_api_pulls_falls_back_to_gh_pr_create_on_broker_exit_4(self):
+        seen = []
+
+        def fake_run(cmd, check=False, timeout=None, input_text=None):
+            seen.append(list(cmd))
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 4, stdout="", stderr="gh: To use GitHub CLI in automation")
+            if cmd[:3] == ["gh", "pr", "create"]:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="https://github.com/banodoco/Steerable-Motion/pull/104\n", stderr="")
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        payload = {"head": "task/141/EX-8", "base": "main", "draft": True,
+                   "title": "EX-8 pack proof", "body": "board\n\nHead: abc"}
+        with mock.patch.object(ember_runner, "_run", side_effect=fake_run):
+            opened = ember_runner._proof_api(
+                "banodoco/steerable-motion", "pulls", time.monotonic() + 30, payload=payload)
+        self.assertEqual(opened, {"number": 104, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/104"})
+        self.assertEqual(seen[1][:3], ["gh", "pr", "create"])
+        self.assertIn("--draft", seen[1])
+        self.assertIn("banodoco/steerable-motion", seen[1])
+
+        def bad_run(cmd, check=False, timeout=None, input_text=None):
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 4, stdout="", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="unexpected output\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=bad_run), \
+                self.assertRaisesRegex(ember_runner.ProofUnavailable, "invalid GitHub response"):
+            ember_runner._proof_api("banodoco/steerable-motion", "pulls", time.monotonic() + 30, payload=payload)
 
     def test_pack_pr_checks_pass_fail_or_stay_pending(self):
         def check(name, status="completed", conclusion="success"):
@@ -1013,8 +1093,9 @@ class EmberRunnerTests(unittest.TestCase):
 
     def test_a_records_draft_github_refuses_to_open_is_named_in_the_block(self):
         """An App without pull-request write, or a `gh` shim that exits 4: the draft this proof would
-        open is refused. The worker's branch is pushed, so the BLOCKED names the PR to open and the
-        refused call, and nothing is closed."""
+        open is refused, by the REST call and by the `gh pr create` that follows a refusal. The
+        worker's branch is pushed, so the BLOCKED names the PR to open and both refused calls, and
+        nothing is closed."""
         refused = "gh: Resource not accessible by integration (HTTP 403)"
         spec = self._spec()
         line = f"PR to open: banodoco/astrid-dev task/{spec.plan}/{spec.card} -> main"
@@ -1026,26 +1107,32 @@ class EmberRunnerTests(unittest.TestCase):
             refused_calls = []
 
             def fake(cmd, **kwargs):
-                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd:
+                # An App without pull-request write: refused by REST, then by `gh pr create`.
+                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd \
+                        or cmd[:3] == ["gh", "pr", "create"]:
                     refused_calls.append(cmd)
                     return subprocess.CompletedProcess(cmd, 1, "", refused)
                 return inner(cmd, **kwargs)
 
             result = self._run_card(spec, root, fake, create_records_pr=True)
-        self.assertEqual(refused_calls, [["gh", "api", "repos/banodoco/astrid-dev/pulls", "--method", "POST", "--input", "-"]])
+        self.assertEqual(refused_calls, [
+            ["gh", "api", "repos/banodoco/astrid-dev/pulls", "--method", "POST", "--input", "-"],
+            ["gh", "pr", "create", "--repo", "banodoco/astrid-dev", "--base", "main", "--head", "task/125/RS1.18",
+             "--title", "RS1.18 records proof", "--body", f"{spec.board_url}\n\nHead: {seen['head']}", "--draft"]])
         self.assertEqual((result["status"], result["records_pr"]), ("BLOCKED", None))
-        self.assertEqual(result["reason"], line + " (GitHub request refused at pulls: gh exited 1: gh api "
-                         f"repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {refused})")
+        self.assertEqual(result["reason"], line + " (GitHub request refused at pulls: gh exited 1: gh pr create "
+                         "--repo banodoco/astrid-dev --base main --head task/125/RS1.18 --title 'RS1.18 records proof' "
+                         f"--body '{spec.board_url}  Head: {seen['head']}' --draft | stderr: {refused} "
+                         "(after gh exited 1: gh api repos/banodoco/astrid-dev/pulls --method POST --input - "
+                         f"| stderr: {refused}))")
         self.assertIn(f"BLOCKED {spec.card} {line}", result["post"])
         self.assertFalse(any("PATCH" in cmd for cmd, _ in seen["gh_calls"]), "nothing was created to close")
 
     def test_a_records_draft_refused_by_github_reaches_the_board_as_one_blocked_post(self):
         """The refusal is published: one comment goes to the card's board, the BLOCKED naming the PR to
-        open and the refused call, and nothing else is posted."""
+        open and both refused calls, and nothing else is posted."""
         refused = "gh: unserved call"
         spec = self._spec()
-        line = (f"PR to open: banodoco/astrid-dev task/{spec.plan}/{spec.card} -> main (GitHub request refused at "
-                f"pulls: gh exited 4: gh api repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {refused})")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._seed_remote(root)
@@ -1053,11 +1140,19 @@ class EmberRunnerTests(unittest.TestCase):
             inner = self._gh_stub(seen, pulls=[], runs=[{}], jobs=[])
 
             def fake(cmd, **kwargs):
-                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd:
+                # A `gh` shim that exits 4 on the REST call and on the `gh pr create` that follows.
+                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd \
+                        or cmd[:3] == ["gh", "pr", "create"]:
                     return subprocess.CompletedProcess(cmd, 4, "", refused)
                 return inner(cmd, **kwargs)
 
             result = self._run_card(spec, root, fake, create_records_pr=True)
+            create = (f"gh pr create --repo banodoco/astrid-dev --base main --head task/{spec.plan}/{spec.card} "
+                      f"--title '{spec.card} records proof' --body '{spec.board_url}  Head: {seen['head']}' --draft")
+            line = (f"PR to open: banodoco/astrid-dev task/{spec.plan}/{spec.card} -> main (GitHub request refused at "
+                    f"pulls: gh exited 4: {create} | stderr: {refused} "
+                    f"(after gh exited 4: gh api repos/banodoco/astrid-dev/pulls --method POST --input - "
+                    f"| stderr: {refused}))")
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["reason"], line)
         posts = [(cmd, body) for cmd, body in seen["gh_calls"] if cmd[:3] == ["gh", "issue", "comment"]]

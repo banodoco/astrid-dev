@@ -2063,14 +2063,17 @@ class TaskDispatchTests(unittest.TestCase):
         """20 Dec 2026: on a host whose `gh` shim exits 4, or with an App that cannot open pull
         requests (HTTP 403), the claim step stopped every lane with "gh exited 4". The PR is only a
         record: the branch is pushed and the pass carries `PR to open: <repo> <head> -> <base>`,
-        with the refused call and its stderr, in place of the PR's URL."""
+        with the refused call and its stderr, in place of the PR's URL. A refused REST call is first
+        tried once more through `gh pr create`; refused there too, the record names both calls."""
         repo = d.runner.RECORDS_PROOF_REPO
         for code, stderr in ((4, "gh: unserved call"), (1, "gh: Resource not accessible by integration (HTTP 403)")):
             github, command = self.progress_github()
+            refusals = []
 
             def refusing(*argv, cwd=None):
-                if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
-                    raise subprocess.CalledProcessError(code, list(argv), stderr=stderr)
+                if (argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls") or argv[:3] == ("gh", "pr", "create"):
+                    refusals.append(subprocess.CalledProcessError(code, list(argv), stderr=stderr))
+                    raise refusals[-1]
                 return command(*argv, cwd=cwd)
 
             with self.subTest(exit=code), contextlib.redirect_stderr(io.StringIO()) as err, \
@@ -2081,9 +2084,14 @@ class TaskDispatchTests(unittest.TestCase):
             branch = next(c[3].removeprefix("HEAD:refs/heads/") for c in github["calls"]
                           if c[:3] == ["git", "push", "origin"])
             self.assertTrue(branch.startswith(f"progress/{self.spec.lane}-"))
-            self.assertTrue(progress.startswith(f"PR to open: {repo} {branch} -> main (gh exited {code}: gh api "
-                                                f"repos/{repo}/pulls --method POST -f base=main -f head={branch} "), progress)
-            self.assertTrue(progress.endswith(f"| stderr: {stderr})"), progress)
+            # The `gh pr create` that followed the refused REST call, then that call: both are named.
+            self.assertTrue(progress.startswith(f"PR to open: {repo} {branch} -> main (gh exited {code}: gh pr create "
+                                                f"--repo {repo} --base main --head {branch} "), progress)
+            self.assertIn(f" (after gh exited {code}: gh api repos/{repo}/pulls --method POST -f base=main "
+                          f"-f head={branch} ", progress)
+            self.assertTrue(progress.endswith(f"| stderr: {stderr}))"), progress)
+            self.assertEqual(progress, f"PR to open: {repo} {branch} -> main "
+                             f"({d.reason(refusals[1])} (after {d.reason(refusals[0])}))")
             self.assertNotIn("\n", progress)
             self.assertEqual(github["open"], [], "nothing claimed a PR exists")
             self.assertEqual(err.getvalue().count("progress PR refused: " + progress), 1)
@@ -2134,19 +2142,26 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_a_gh_call_that_may_have_created_a_pr_still_stops_the_pass(self):
         """Only an outright refusal is tolerated. An HTTP 502 answer or a timeout may have created a PR,
-        on the listing as on the creation, so each stops the pass with the call named and records no
-        PR to open."""
+        on the listing, on the REST creation or on the `gh pr create` that follows a refused one, so
+        each stops the pass with the call named, is tried no further and records no PR to open."""
         repo = d.runner.RECORDS_PROOF_REPO
         failures = (subprocess.CalledProcessError(1, ["gh", "api", f"repos/{repo}/pulls"],
                                                   stderr="gh: HTTP 502: Bad Gateway (HTTP 502)"),
                     subprocess.TimeoutExpired(["gh", "api", f"repos/{repo}/pulls"], 120))
-        for stage in ("listing", "creation"):
+        for stage in ("listing", "creation", "fallback"):
             for failure in failures:
                 github, command = self.progress_github()
+                creates = []
 
                 def failing(*argv, cwd=None):
+                    if argv[:3] == ("gh", "pr", "create"):
+                        creates.append(list(argv))
+                        if stage == "fallback":
+                            raise failure
                     if argv[:2] != ("gh", "api"):
                         return command(*argv, cwd=cwd)
+                    if stage == "fallback" and argv[2] == f"repos/{repo}/pulls":
+                        raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
                     if stage == "listing" and argv[2].startswith(f"repos/{repo}/pulls?") \
                             or stage == "creation" and argv[2] == f"repos/{repo}/pulls":
                         raise failure
@@ -2160,6 +2175,7 @@ class TaskDispatchTests(unittest.TestCase):
                     self.assertIs(raised.exception, failure)
                     self.assertEqual(github["open"], [], "nothing claimed a PR exists")
                     self.assertFalse((self.args.state_dir / f"progress-{self.spec.lane}.json").exists())
+                    self.assertEqual(len(creates), 1 if stage == "fallback" else 0, "a failed creation is not tried again")
         self.assertEqual(d.reason(failures[1]), "external command timed out")
 
     def test_a_failed_listing_of_closed_pull_requests_still_stops_the_pass(self):
@@ -2207,7 +2223,8 @@ class TaskDispatchTests(unittest.TestCase):
                             else endpoint == f"repos/{repo}/pulls")
 
                 def refusing(*argv, cwd=None):
-                    if argv[:2] == ("gh", "api") and refused_call(argv[2]):
+                    # Refused on the REST call and on the `gh pr create` that follows it.
+                    if argv[:2] == ("gh", "api") and refused_call(argv[2]) or argv[:3] == ("gh", "pr", "create"):
                         github["calls"].append(list(argv))
                         raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
                     return hosted(*argv, cwd=cwd)
@@ -2530,7 +2547,8 @@ class TaskDispatchTests(unittest.TestCase):
         github, command = self.progress_github()
 
         def refusing(*argv, cwd=None):
-            if argv[:2] == ("gh", "api") and argv[2].endswith("/pulls"):
+            # Refused on the REST call and on the `gh pr create` that follows it.
+            if argv[:2] == ("gh", "api") and argv[2].endswith("/pulls") or argv[:3] == ("gh", "pr", "create"):
                 raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
             return command(*argv, cwd=cwd)
 
@@ -2546,6 +2564,60 @@ class TaskDispatchTests(unittest.TestCase):
             f"PR to open: {d.runner.RECORDS_PROOF_REPO} progress/{self.spec.lane}-"), receipt["progress"])
         self.assertEqual((report["progress"], report["results"]), (receipt["progress"], [dict(status="PROOF_PENDING")]))
         self.assertNotIn("error", report)
+
+    def test_progress_pr_falls_back_to_gh_pr_create_when_broker_declines_write_api(self):
+        repo = d.runner.RECORDS_PROOF_REPO
+        calls = []
+
+        def broker_command(*argv, cwd=None):
+            calls.append(list(argv))
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                return "[]"  # The lane's open progress PRs, as one plain REST page: none.
+            if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                raise subprocess.CalledProcessError(4, list(argv), stderr="gh: To use GitHub CLI in automation")
+            if argv[:3] == ("gh", "pr", "create"):
+                return f"https://github.com/{repo}/pull/9123"
+            return ""
+
+        with patch.object(d, "command", side_effect=broker_command), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            url = d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        self.assertEqual(url, f"https://github.com/{repo}/pull/9123")
+        pr_creates = [c for c in calls if c[:3] == ["gh", "pr", "create"]]
+        self.assertEqual(len(pr_creates), 1)
+        self.assertIn("--repo", pr_creates[0])
+        self.assertIn(repo, pr_creates[0])
+        self.assertIn("--base", pr_creates[0])
+        self.assertIn("main", pr_creates[0])
+
+    def test_progress_pr_rejects_unexpected_gh_pr_create_output(self):
+        repo = d.runner.RECORDS_PROOF_REPO
+
+        calls = []
+
+        def bad_broker(*argv, cwd=None):
+            calls.append(list(argv))
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                return "[]"
+            if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                raise subprocess.CalledProcessError(4, list(argv))
+            if argv[:3] == ("gh", "pr", "create"):
+                return "not-a-pr-url"
+            return ""
+
+        with patch.object(d, "command", side_effect=bad_broker), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            with self.assertRaisesRegex(ValueError, "unexpected gh pr create output"):
+                d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        # The PR may exist: nothing is tried after it and no PR to open is recorded.
+        self.assertEqual(sum(c[:3] == ["gh", "pr", "create"] for c in calls), 1)
+        self.assertFalse((self.args.state_dir / f"progress-{self.spec.lane}.json").exists())
 
     def test_several_reserved_starts_run_in_one_pass(self):
         """Two claimed holders that never started both run in one pass. A third whose start is

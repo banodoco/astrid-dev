@@ -2541,14 +2541,14 @@ def progress_pr(jobs, change, transition, state_dir):
     and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
     stays authoritative; the PR is only a durable record.
 
-    So no pass depends on it. When the host's `gh` refuses outright to list the lane's PRs or to create
-    one — a call the shim does not serve (exit 4), an App without pull-request write (HTTP 403) — the
-    branch is still pushed and the pass returns `pr_to_open` in place of the URL: the workers start,
-    and the Lead opens the PR. A refused listing ends the same way without creating anything, since a
-    PR may already be open. The branch such a pass pushed is remembered in the state directory and
-    reused while it still has records to land, so repeated refusals leave one branch and one PR to
-    open. Every other failure — a 5xx answer or a timeout, which may have created a PR, a refused
-    claim or a failed push — still stops the pass."""
+    So no pass depends on it. When the host's `gh` refuses outright to list the lane's PRs, or to
+    create one by its REST call and by `gh pr create` both — a call the shim does not serve (exit 4),
+    an App without pull-request write (HTTP 403) — the branch is still pushed and the pass returns
+    `pr_to_open` in place of the URL: the workers start, and the Lead opens the PR. A refused listing
+    ends the same way without creating anything, since a PR may already be open. The branch such a
+    pass pushed is remembered in the state directory and reused while it still has records to land,
+    so repeated refusals leave one branch and one PR to open. Every other failure — a 5xx answer or
+    a timeout, which may have created a PR, a refused claim or a failed push — still stops the pass."""
     lane = jobs[0].spec.lane
     repo = runner.RECORDS_PROOF_REPO
     remembered = state_dir / f"progress-{lane}.json"
@@ -2584,18 +2584,14 @@ def progress_pr(jobs, change, transition, state_dir):
         if existing:
             remembered.unlink(missing_ok=True)
             return existing["url"]
+        title = f"Record {lane} {change}"
+        body = ("- [x] **Fix, docs or other** — task progress only.\n\n"
+                "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs))
         refused = pr_to_open(repo, branch, "main", lookup)
         if lookup is None:
-            # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
             try:
-                created = rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                               "-f", f"head={branch}", "-f", f"title=Record {lane} {change}", "-f",
-                               "body=- [x] **Fix, docs or other** — task progress only.\n\n"
-                               "Related plans and holders\n\n"
-                               + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs), cwd=path)["html_url"]
-            except subprocess.CalledProcessError as exc:
-                if not runner.refused(exc):
-                    raise
+                created = create_progress_pr(repo, branch, title, body, path)
+            except runner.ProofRefused as exc:
                 refused = pr_to_open(repo, branch, "main", exc)
             else:
                 remembered.unlink(missing_ok=True)
@@ -2614,6 +2610,33 @@ def default_branch(clone):
     if not match:
         raise ValueError("the repository's default branch is unknown: its remote HEAD names no branch")
     return match[1]
+
+
+def create_progress_pr(repo, branch, title, body, path):
+    """The URL of the progress PR opened from a pushed branch. The REST call goes first (GraphQL is
+    unavailable from Claude Code cloud sessions); when the host's `gh` declined it outright (exit 4,
+    or an HTTP 4xx such as an App token without pull-request write), so nothing was created, `gh pr
+    create` follows, which a broker-auth host serves where it declines write `gh api`. Refused there
+    too, it raises `ProofRefused`, naming both calls. Any other outcome at either step — a 5xx answer,
+    a timeout or an answer that is no PR URL — may have opened a PR: it raises as it is, and no second
+    creation follows it."""
+    try:
+        return rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main", "-f", f"head={branch}",
+                    "-f", f"title={title}", "-f", f"body={body}", cwd=path)["html_url"]
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        first = exc
+    try:
+        url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
+                      "--title", title, "--body", body, cwd=path).strip()
+    except subprocess.CalledProcessError as fallback:
+        if not runner.refused(fallback):
+            raise
+        raise runner.ProofRefused(f"{reason(fallback)} (after {reason(first)})") from fallback
+    if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", url, re.I):
+        raise ValueError(f"unexpected gh pr create output for {repo}: {url[:120]!r}") from first
+    return url
 
 
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):

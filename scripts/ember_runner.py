@@ -279,14 +279,42 @@ def refused(result: subprocess.CompletedProcess | subprocess.CalledProcessError)
 
 
 def _request_error(result: subprocess.CompletedProcess, endpoint: str) -> ProofUnavailable:
-    """The error for a `gh api` call that exited non-zero: `ProofRefused` when it was refused outright
-    (`refused`: nothing changed), `ProofUnavailable` otherwise. Both name the call."""
+    """The error for a `gh` call that exited non-zero, `gh api` or the `gh pr create` that stands in
+    for it: `ProofRefused` when it was refused outright (`refused`: nothing changed),
+    `ProofUnavailable` otherwise. Both name the call."""
     detail = command_failure(result.args, result.returncode, result.stderr)
     # The repository's own read has no endpoint to name; its path stands in.
     endpoint = endpoint or result.args[2]
     if refused(result):
         return ProofRefused(f"GitHub request refused at {endpoint}: {detail}")
     return ProofUnavailable(f"GitHub request failed at {endpoint}: {detail}")
+
+
+def _open_pr_via_gh(repo: str, payload: dict, deadline: float) -> dict:
+    """Open a pull request through `gh pr create` when the host's `gh` declined the write `gh api`
+    outright (exit 4, or an HTTP 4xx such as an App token without pull-request write), so nothing was
+    created: a broker-auth host serves `gh pr create` where it declines write `gh api`. This call is
+    told apart the same way, naming the call: refused outright, `ProofRefused`; a 5xx answer,
+    `ProofUnavailable`. An answer that is no PR URL may have opened one: `ProofUnavailable` too."""
+    cmd = [
+        "gh", "pr", "create",
+        "--repo", repo,
+        "--base", str(payload["base"]),
+        "--head", str(payload["head"]),
+        "--title", str(payload["title"]),
+        "--body", str(payload.get("body", "")),
+    ]
+    if payload.get("draft"):
+        cmd.append("--draft")
+    result = _run(cmd, check=False, timeout=_remaining(deadline))
+    if result.returncode:
+        raise _request_error(result, "pulls")
+    lines = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+    url = lines[-1] if lines else ""
+    match = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/(\d+)", url, re.I)
+    if not match:
+        raise ProofUnavailable("missing or invalid GitHub response at pulls")
+    return {"number": int(match.group(1)), "html_url": url}
 
 
 def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
@@ -296,6 +324,14 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
     try:
         result = _run(cmd, check=False, timeout=_remaining(deadline),
                       input_text=json.dumps(payload) if payload is not None else None)
+        if result.returncode and endpoint == "pulls" and payload is not None and refused(result):
+            # Refused outright, so nothing was created: `gh pr create` may still be served. Refused
+            # there too, the refusal names both calls; any other of its outcomes raises as it is.
+            try:
+                return _open_pr_via_gh(repo, payload, deadline)
+            except ProofRefused as exc:
+                first = command_failure(result.args, result.returncode, result.stderr)
+                raise ProofRefused(f"{exc} (after {first})") from exc
         if result.returncode:
             raise _request_error(result, endpoint)
         return json.loads(result.stdout)
@@ -303,7 +339,6 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
         raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
     except json.JSONDecodeError as exc:
         raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
-
 
 def close_ephemeral_pr(repo: str, number: int, reason: str, *, timeout: float = 30) -> None:
     """Close a draft PR this dispatcher itself opened for one proof run, leaving a one-line reason.

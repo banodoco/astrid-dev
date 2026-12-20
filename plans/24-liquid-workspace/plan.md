@@ -4,9 +4,9 @@
 
 **Goal:** Make the real timeline, player, inspector and other-domain components movable, resizable and replaceable without losing editing state; Plan 45 connects data, and Plan 24 owns the conversational layout operations directly (absorbing the minimal layout control previously pointed at Plan 46).
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** molten-workspace-orchestrator
 
 **Target milestone:** 0.3
 
