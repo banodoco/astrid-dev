@@ -2471,16 +2471,56 @@ def pr_to_open(repo, head, base, exc=None, *, draft_at=None):
             + (f" ({reason(exc)})" if exc else ""))
 
 
-def unopened_branch(clone, remembered):
+def patch_ids(clone, *argv):
+    """The stable patch IDs (`git patch-id --stable`) of the patch `git argv` prints: one per commit
+    for a log, one for a diff, none for no change."""
+    patch = command("git", *argv, cwd=clone)
+    done = subprocess.run(["git", "patch-id", "--stable"], cwd=clone, input=patch, check=True, capture_output=True,
+                          text=True, timeout=120)
+    return {line.split()[0] for line in done.stdout.splitlines()}
+
+
+def landed(clone, branch):
+    """Whether the records of the branch are already on main, read without ancestry: this repository
+    lands pull requests by squash commit, which leaves their branches on origin outside main's history.
+    A commit on origin's main since the merge-base with the same stable patch ID as the branch's whole
+    diff is that squash commit. So is a closed pull request GitHub lists for that head, merged or not,
+    which also covers a landing whose context lines main had changed first. A listing the host refuses
+    leaves the patch IDs as all this pass can read."""
+    # FETCH_HEAD stays the branch's tip: the pass switches to it once the branch is found reusable.
+    command("git", "fetch", "--quiet", "--no-write-fetch-head", "origin", "+refs/heads/main:refs/remotes/origin/main",
+            cwd=clone)
+    base = command("git", "merge-base", "origin/main", "FETCH_HEAD", cwd=clone)
+    files = [line for line in command("git", "diff", "--name-only", base, "FETCH_HEAD", cwd=clone).splitlines()
+             if line]
+    if files and patch_ids(clone, "diff", base, "FETCH_HEAD") & patch_ids(
+            clone, "log", "--no-merges", "--patch", f"{base}..origin/main", "--", *files):
+        return True
+    repo = runner.RECORDS_PROOF_REPO
+    try:
+        closed = rest(f"repos/{repo}/pulls?state=closed&head={repo.partition('/')[0]}:{branch}&per_page=100",
+                       cwd=clone)
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        return False
+    return any(pull["head"]["ref"] == branch for pull in closed)
+
+
+def unopened_branch(clone, remembered, lane):
     """The branch a pass pushed when GitHub refused the progress PR (`remembered`, kept in the lane's
     state directory), when a pass that again cannot open one should record on it, so the Lead keeps one
-    PR to open: it is still on origin, still merges cleanly into main and still holds records of its
-    own. None otherwise. Whether its records landed is read as a merge, not as ancestry: this
-    repository lands pull requests by squash commit, which leaves their branches on origin outside
-    main's history."""
+    PR to open: it is a progress branch of this lane, is still on origin, has not landed, still merges
+    cleanly into main and still holds records of its own. None otherwise. A record that names any other
+    branch, or one whose records have landed, is dropped and the pass cuts a fresh branch from main:
+    a release that restores a landed branch's row on main would otherwise have the trial merge read
+    its old claim as records still to land, and record a holder main has released again."""
     try:
         branch = json.loads(remembered.read_text())["branch"]
     except FileNotFoundError:
+        return None
+    if not branch.startswith(f"progress/{lane}-"):
+        remembered.unlink(missing_ok=True)  # Another lane's, a task's or main's: never recorded on.
         return None
     if not command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone):
         return None  # Gone: deleted once its PR merged.
@@ -2489,7 +2529,10 @@ def unopened_branch(clone, remembered):
         tree = command("git", "merge-tree", "--write-tree", "HEAD", "FETCH_HEAD", cwd=clone).split()[0]
     except subprocess.CalledProcessError:
         return None  # It no longer merges cleanly into main.
-    return branch if tree != command("git", "rev-parse", "HEAD^{tree}", cwd=clone) else None
+    if tree == command("git", "rev-parse", "HEAD^{tree}", cwd=clone) or landed(clone, branch):
+        remembered.unlink(missing_ok=True)  # Its records are on main already.
+        return None
+    return branch
 
 
 def progress_pr(jobs, change, transition, state_dir):
@@ -2524,7 +2567,7 @@ def progress_pr(jobs, change, transition, state_dir):
             branch = existing["ref"]
             command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
         else:
-            branch = unopened_branch(path, remembered)
+            branch = unopened_branch(path, remembered, lane)
         if branch:
             # Base on the branch's own head, not local main: its rows are kept and the push is a
             # fast-forward, so the lane's one PR just advances.
