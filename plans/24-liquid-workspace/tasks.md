@@ -14,3 +14,9 @@
 | R Review the integrated plan result (at most 2 rounds) | S | all other tasks | read-only | Rounds per the [review workstream](../../agent/roles/manager/review.md), run by the plan's manager on the integrated candidate; findings become rows `R<round>.<n>` added directly below this one; publishing or closing waits for them | [ ] waiting on LW-4. rounds used: 0 of 2 |
 
 Semantic resource connections belong to [Plan 45](../45-component-connections/plan.md); the broader workspace-operation surface beyond these panels stays with [Plan 46](../46-agent-workspace-operations/plan.md). Do not substitute a static mock or duplicate domain state.
+
+**LW-2 decisions (20 Dec 2026, `molten-workspace-orchestrator`):**
+
+- **`playerContainerRef` stays required.** `RemotionPreviewProps.playerContainerRef` is a required `RefObject<HTMLDivElement>`; no optional prop and no internal fallback ref (a second code path).
+- **Out-of-shell renders are standalone surfaces, not panels.** `ShotTimelinePreview` owns local refs; `PublicAstridMountedEditor` lifts one ref and passes `previewRef`/`playerContainerRef` to `PublicAstridPreview` and `previewRef` to `PublicAstridPlaybackCoordinator`. Shell-connected sites use `useFocusedPreviewHandle()` / `usePanelPlayerHandles(panelId)`; `useFocusedPreviewHandle` reads the store with the safe reader and returns `null` when no registry is mounted.
+- **Demo capture seam.** `DemoPreviewCapture` gains `previewRef: RefObject<PreviewHandle>`; `AstridDemoSurface` always constructs the capture object and gates only `observePreview`/`flushPreview` on `captureObservation`, so the controller's `ready()`/`play`/`pause`/`seek` work with the flag off.
