@@ -10373,5 +10373,197 @@ class DevCarriedRecordsCloseTests(unittest.TestCase):
         self.assertIn("on release/17/main", progress)
         self.assertIn("prior landing release/17/main", closed)
 
+class AstridDevCleanMainStagingTests(unittest.TestCase):
+    """Running `astrid_dev.py task accept|close|claim|release` on a clean `main` checkout
+    stages the `tasks.md` edit onto a local `records/...` branch via a temporary worktree
+    so `scripts/task_dispatch.py:current()` never sees a dirty controller tree."""
+
+    TASKS_BEFORE = (
+        "# Tasks\n\n"
+        "| ID | Outcome | Route | Scope | Depends on | Focused proof | Progress |\n"
+        "| --- | --- | --- | --- | --- | --- | --- |\n"
+        "| EX-4 | Upgrade flow | X | `agent/` | — | `pytest` | [ ] |\n"
+    )
+    TASKS_AFTER = TASKS_BEFORE.replace("| [ ] |", "| [x] merged " + "a" * 40 + "; READY-PROOF #4870/1; proof run; claims left: none |")
+
+    def _init_repo(self, branch="main"):
+        import subprocess
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "astrid-dev"
+        root.mkdir()
+        tasks = root / "plans" / "141-steerable-motion-external-h3-upgrade" / "tasks.md"
+        tasks.parent.mkdir(parents=True)
+        tasks.write_text(self.TASKS_BEFORE, encoding="utf-8")
+        for cmd in (
+            ["git", "init", "-q", "-b", branch],
+            ["git", "config", "user.name", "Test User"],
+            ["git", "config", "user.email", "test@example.com"],
+            ["git", "remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git"],
+            ["git", "add", "."],
+            ["git", "commit", "-q", "-m", "initial"],
+        ):
+            subprocess.run(cmd, cwd=root, check=True, capture_output=True, text=True)
+        return root, tasks
+
+    def _git(self, root, *args):
+        import subprocess
+
+        return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_task_accept_on_clean_main_stages_records_branch_and_keeps_controller_clean(self):
+        import contextlib
+        import io
+        import os
+        from unittest import mock
+        import astrid_dev
+        import task_dispatch as d
+        from otto.transitions import Receipt
+
+        root, tasks = self._init_repo("main")
+        head_before = self._git(root, "rev-parse", "HEAD")
+        seen_roots = []
+
+        def fake_invoke(workspace, name, argv):
+            seen_roots.append(workspace.root.resolve())
+            self.assertEqual(name, "task-accept")
+            target = workspace.root / "plans" / "141-steerable-motion-external-h3-upgrade" / "tasks.md"
+            target.write_text(self.TASKS_AFTER, encoding="utf-8")
+            return Receipt(transition=name, checked=("accept-checks",), changed=(str(target),))
+
+        out = io.StringIO()
+        with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
+             mock.patch("otto.transitions.invoke", side_effect=fake_invoke), \
+             contextlib.redirect_stdout(out):
+            code = astrid_dev.main(
+                ["task", "accept", "141", "EX-4", "--session", "steerable-motion-orchestrator",
+                 "--ready-proof", "https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-1"],
+                root=root,
+            )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(seen_roots), 1)
+        self.assertNotEqual(seen_roots[0], root.resolve())
+        # Controller checkout on `main` stayed completely clean and unmoved.
+        self.assertEqual(self._git(root, "symbolic-ref", "HEAD"), "refs/heads/main")
+        self.assertEqual(self._git(root, "rev-parse", "HEAD"), head_before)
+        self.assertEqual(self._git(root, "status", "--porcelain"), "")
+        self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_BEFORE)
+        self.assertEqual(len(self._git(root, "worktree", "list", "--porcelain").split("\n\n")), 1)
+        # The tick was committed cleanly on `records/141-EX-4-accept`.
+        self.assertEqual(self._git(root, "rev-parse", "records/141-EX-4-accept^"), head_before)
+        self.assertEqual(
+            self._git(root, "show", "records/141-EX-4-accept:plans/141-steerable-motion-external-h3-upgrade/tasks.md"),
+            self.TASKS_AFTER.rstrip("\n"),
+        )
+        self.assertEqual(
+            self._git(root, "log", "-1", "--pretty=%s", "records/141-EX-4-accept"),
+            "records(141): tick EX-4 [x] (task accept)",
+        )
+        self.assertIn("records branch: records/141-EX-4-accept (", out.getvalue())
+        self.assertIn("main checkout left clean", out.getvalue())
+        # Immediately afterward, `task_dispatch.current()` accepts the controller checkout.
+        with mock.patch.object(d, "ROOT", root), \
+             mock.patch.dict(os.environ, {}, clear=False), \
+             mock.patch.object(d.dev, "_dev_remote_tip", return_value=head_before):
+            os.environ.pop(d.REPOSITORY_ENV, None)
+            d.current()
+
+    def test_existing_records_branch_name_gets_unique_suffix(self):
+        import contextlib
+        import io
+        from unittest import mock
+        import astrid_dev
+        from otto.transitions import Receipt
+
+        root, _tasks = self._init_repo("main")
+        self._git(root, "branch", "records/141-EX-4-accept")
+
+        def fake_invoke(workspace, name, argv):
+            target = workspace.root / "plans" / "141-steerable-motion-external-h3-upgrade" / "tasks.md"
+            target.write_text(self.TASKS_AFTER, encoding="utf-8")
+            return Receipt(transition=name, changed=(str(target),))
+
+        out = io.StringIO()
+        with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
+             mock.patch("otto.transitions.invoke", side_effect=fake_invoke), \
+             contextlib.redirect_stdout(out):
+            code = astrid_dev.main(["task", "accept", "141", "EX-4"], root=root)
+
+        self.assertEqual(code, 0)
+        branches = self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/").splitlines()
+        self.assertEqual(len(branches), 2)
+        self.assertIn("records/141-EX-4-accept", branches)
+        suffixed = next(b for b in branches if b != "records/141-EX-4-accept")
+        self.assertTrue(suffixed.startswith("records/141-EX-4-accept-"))
+        self.assertIn(f"records branch: {suffixed} (", out.getvalue())
+        self.assertEqual(self._git(root, "status", "--porcelain"), "")
+
+    def test_refused_or_noop_transition_creates_no_branch_and_cleans_worktree(self):
+        import contextlib
+        import io
+        from unittest import mock
+        import astrid_dev
+        from otto.transitions import Receipt
+
+        root, _tasks = self._init_repo("main")
+        for label, receipt in (
+            ("refused", Receipt(transition="task-accept", missing=("behind",))),
+            ("noop", Receipt(transition="task-accept", checked=("accept-checks",))),
+        ):
+            with self.subTest(label):
+                out = io.StringIO()
+                with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
+                     mock.patch("otto.transitions.invoke", return_value=receipt), \
+                     contextlib.redirect_stdout(out):
+                    code = astrid_dev.main(["task", "accept", "141", "EX-4"], root=root)
+                self.assertEqual(code, int(not receipt.ok))
+                self.assertEqual(self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
+                self.assertEqual(self._git(root, "status", "--porcelain"), "")
+                self.assertEqual(len(self._git(root, "worktree", "list", "--porcelain").split("\n\n")), 1)
+                self.assertNotIn("records branch:", out.getvalue())
+
+    def test_non_main_branch_and_dry_run_execute_in_place(self):
+        import contextlib
+        import io
+        from unittest import mock
+        import astrid_dev
+        from otto.transitions import Receipt
+
+        # Non-main branch writes in place.
+        root, tasks = self._init_repo("records/manual")
+
+        def fake_invoke(workspace, name, argv):
+            self.assertEqual(workspace.root.resolve(), root.resolve())
+            target = workspace.root / "plans" / "141-steerable-motion-external-h3-upgrade" / "tasks.md"
+            target.write_text(self.TASKS_AFTER, encoding="utf-8")
+            return Receipt(transition=name, changed=(str(target),))
+
+        out = io.StringIO()
+        with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
+             mock.patch("otto.transitions.invoke", side_effect=fake_invoke), \
+             contextlib.redirect_stdout(out):
+            code = astrid_dev.main(["task", "accept", "141", "EX-4"], root=root)
+        self.assertEqual(code, 0)
+        self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_AFTER)
+        self.assertNotIn("records branch:", out.getvalue())
+
+        # --dry-run on clean main runs directly against root without creating a worktree or branch.
+        main_root, main_tasks = self._init_repo("main")
+
+        def dry_invoke(workspace, name, argv):
+            self.assertEqual(workspace.root.resolve(), main_root.resolve())
+            return Receipt(transition=name, dry_run=True, checked=("accept-checks",))
+
+        out = io.StringIO()
+        with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
+             mock.patch("otto.transitions.invoke", side_effect=dry_invoke), \
+             contextlib.redirect_stdout(out):
+            code = astrid_dev.main(["task", "accept", "141", "EX-4", "--dry-run"], root=main_root)
+        self.assertEqual(code, 0)
+        self.assertEqual(main_tasks.read_text(encoding="utf-8"), self.TASKS_BEFORE)
+        self.assertEqual(self._git(main_root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
+
 if __name__ == "__main__":
     unittest.main()
