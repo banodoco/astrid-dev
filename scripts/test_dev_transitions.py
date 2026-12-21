@@ -774,6 +774,58 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
                 dev._dev_direct_main_run(ctx, "banodoco/astrid-agent", pull, self.MERGE, receipt, [])
 
 
+class DevPackVenuePairsTests(unittest.TestCase):
+    """`_dev_pack_venue_pairs` gives each pack proof venue its own integration branch.
+
+    A pack with a release main (`Steerable-Motion`) lands on `release/<N>/main`; a pack without one
+    (`poms_packs`) lands on `main` and pins its approved PR commits
+    (releases/18/briefs/steerable-motion.md, "Pack-PR proof venue"). Before this both mapped to
+    `release/<N>/main`, so `task close` refused a `banodoco/poms_packs` card with "cannot resolve
+    the recorded plan branch banodoco/poms_packs:release/18/main" (#7914340948).
+    """
+
+    MERGE = "6acd920966d6b3f93bbbd61ae50f705ad867885d"
+
+    def context(self):
+        return SimpleNamespace(
+            repository="banodoco/astrid-dev", release=18, number=143,
+            branch_record=("`banodoco/astrid-agent: release/18/plan-143`; "
+                           "`banodoco/astrid-dev: release/18/plan-143`, "
+                           "Steerable-Motion and poms_packs by pack PR"))
+
+    def row(self, scope):
+        return SimpleNamespace(task_id="RT-1", outcome="RT-1 Retake workflow", scope=scope)
+
+    def test_poms_packs_maps_to_main_and_steerable_motion_to_the_release_main(self):
+        import otto_dev as dev
+
+        ctx = self.context()
+        self.assertEqual(dev._dev_pack_venue_pairs(ctx, self.row("pack in poms_packs 81dcf0b4")),
+                         {"banodoco/poms_packs": "main"})
+        self.assertEqual(dev._dev_pack_venue_pairs(ctx, self.row("Steerable-Motion h3/ recipe")),
+                         {"banodoco/steerable-motion": "release/18/main"})
+        self.assertEqual(dev._dev_pack_venue_pairs(
+            ctx, self.row("Steerable-Motion and poms_packs by pack PR")),
+            {"banodoco/steerable-motion": "release/18/main", "banodoco/poms_packs": "main"})
+        self.assertEqual(dev._dev_pack_venue_pairs(ctx, self.row("banodoco/astrid-agent only")), {})
+
+    def test_merge_repository_resolves_a_poms_packs_merge_on_main(self):
+        import otto_dev as dev
+        from unittest import mock
+
+        ctx, row = self.context(), self.row("poms_packs 81dcf0b4 Retake")
+
+        def fake_api(method, path):
+            # The merge exists only in the pack repository, as it does on GitHub.
+            if path == f"/repos/banodoco/poms_packs/commits/{self.MERGE}":
+                return {"sha": self.MERGE}
+            raise ValueError(f"not a recorded repository: {path}")
+
+        with mock.patch.object(dev, "_dev_api", side_effect=fake_api):
+            repository, branch = dev._dev_merge_repository(ctx, self.MERGE, None, row)
+        self.assertEqual((repository, branch), ("banodoco/poms_packs", "main"))
+
+
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
 
