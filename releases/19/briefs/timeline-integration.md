@@ -2,8 +2,8 @@
 
 **Lane:** timeline-integration
 **Releases:** 19
-**State:** running — opened 20 Dec 2026 (owner go); read-only compatibility preparation first
-**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host; the 12 Dec 2026 read-only preparation and dependency checks continue. The Day-1 safe launch set — `106` read-only trace, `100 NF-1..3`, `75`/`86` baselines, `130` inventory — runs now; every product start still waits on the owner's per-lane launch. No write or migration beyond the recorded Release 19 read-only gate.
+**State:** running — opened 20 Dec 2026 (owner go); `$0` CPU-only product writes authorized 21 Dec 2026 (`102/TE-1`, `130/AOT-3..5`, `75/FS-0/FS-1`)
+**Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host; expanded 21 Dec 2026 ([#5140#issuecomment-7912320569](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7912320569)): approved under the same `$0` CPU-only terms as `generation-speed` — `102/TE-1` rejection fixtures, `130/AOT-3..5` read-only staging, and `75/FS-0/FS-1` baselines are authorized to start product writes targeting `release/19/plan-102`, `release/19/plan-130`, and `release/19/plan-75` (no paid GPU / external spend; no live write cutover beyond the Release 19 read-only gate).
 **Orchestrator:** `timeline-integration-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026); read-only preparation continues on Claude Code session `session_011EzfW1MVLxeEpteTpQCJqb`. Owns read-only preparation and cross-repository sequencing.
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
