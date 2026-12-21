@@ -1,6 +1,6 @@
 # NF-3 — Design worker, lifecycle and timeline boundaries
 
-[Task index](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md) · [Architecture proposal](../architecture.md) · [NF-1 contract draft](nf-1.md) · [NF-2 (PR #5195)](https://github.com/banodoco/astrid-dev/pull/5195) · [Lane brief](../../../releases/19/briefs/timeline-integration.md)
+[Task index](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md) · [Architecture proposal](../architecture.md) · [NF-1 contract draft](nf-1.md) · [NF-2 contract draft (PR #5249, merged)](https://github.com/banodoco/astrid-dev/pull/5249) · [Lane brief](../../../releases/19/briefs/timeline-integration.md)
 
 **Row:** `100 NF-3` (route `X`, depends on `NF-1`). **Deliverable:** freeze the `NF-1` §5–§7 material as **versioned schemas + an ownership table + a native-handle ABI + the batched edit seam + a backward-compatibility matrix**, so `RS1` and `102 TE-1` reference one written boundary instead of prose.
 
@@ -48,7 +48,7 @@ One writer; no untrusted engine writes canonical storage or mints authority. Thi
 
 | Concern | Owner | Evidence / seam |
 | --- | --- | --- |
-| Stable resource identity, domain/type, schema version | **Core** | `contract/schemas/*`; `envelope.json` carries identity + revision |
+| Stable resource identity, domain/type, schema version | **Core** | `contract/schemas/document.json` (`schema_version == 1`, opaque `version ≥ 1`) and the timeline commit ABI (`timeline-commit.json` `HeadPin{revision_id, publication_id}`). `envelope.json` carries **neither** identity nor revision — its only fields are `idempotency_key` and optional `expected_version` |
 | Authoritative revision, optimistic concurrency | **Core** | opaque `version`; `expected_version` precondition (mismatch = refusal) |
 | Idempotency / retry exclusion | **Core** | `envelope.idempotency_key`; `runtime_protocol/idempotency.py`; per-scope exclusion in the commit store |
 | Permissions / scoped grants | **Core** | `handshake.json` requested scopes; `runtime_protocol/auth.py`; denial **fails closed** |
@@ -141,6 +141,148 @@ Same set as `NF-1` §10, unresolved by NF-3: **D1** cross-repo boundaries/compat
 ## 8. Handoff
 
 - **To `RS1` (S):** critique the ownership split (§2), the provider ABI/version negotiation (§1.1, §3.1) and the batched seam (§4) before downstream implementation.
-- **To `102 TE-1`:** §4 is the batch interface `TE-1` exercises; §5 rows 6–7 are the refusals its frozen reader-dependent rejection fixtures must reproduce cross-engine.
+- **To `102 TE-1`:** §4 is the batch interface `TE-1` exercises; §5 **row 5** (a reader/renderer cannot represent the result, refused at write admission) is the refusal its frozen reader-dependent rejection fixtures must reproduce cross-engine. Rows 6–7 cover contract-digest mismatch and R19 coexistence, not reader rejection.
 - **To Plan 130:** §4's batch shape is what the staged conversion/read/render candidates produce and consume; no dependence on `AOT-4/5` beyond the existing boundary.
 - **To the orchestrator:** `NF-3` completeness is the versioned schema list (§1), the version-negotiation rule (§1.1), the ownership table (§2), the native-handle/provider ABI (§3), the batched edit seam (§4) and the backward-compatibility matrix (§5).
+
+## RS1 round-1 repair (orchestrator, 21 Dec 2026)
+
+Resolves the RS1 round-1 HOLD for `NF-3` (reviewer `plan-100-reviewer`, verdict [banodoco/astrid-dev#5256](https://github.com/banodoco/astrid-dev/issues/5256#issuecomment-7896661713)). No product repository is checked out on this host, so every product path, symbol and line below **restates the record at the §0 pin** or is marked **unverified at this host** with its oracle named. No product fact is asserted as verified here. The in-place corrections for RS1.4 and RS1.11 are at §2, §8 and the navigation line.
+
+### RS1.4 (nf-3) Shared revision and observation attribution
+
+Fixed in place at §2 (row *"Stable resource identity, domain/type, schema version"*): identity and revision are **not** carried by `envelope.json`, whose only fields are `idempotency_key` and optional `expected_version`. They live in `document.json` (`schema_version == 1`, opaque `version ≥ 1`) and the timeline commit ABI (`timeline-commit.json`, `HeadPin{revision_id, publication_id}`).
+
+Document updates and timeline commits are distinct wire surfaces at the pin:
+
+| Surface | Routing identity | Version / base | Receipt identity | Concurrency & replay precedence |
+| --- | --- | --- | --- | --- |
+| Generic **document** update | `document.json` + resource triple `{project_id, kind, id}` | `schema_version == 1`; opaque `version ≥ 1`; `expected_version` precondition | `MutationReceipt` | idempotency by `idempotency_key`; `expected_version` mismatch is a refusal |
+| **Timeline commit** | `timeline-commit.json` `$defs.CommitRequest` + `HeadPin{revision_id, publication_id}` | base revision/publication pair | `MutationReceipt` + `event.json` | **idempotency lookup precedes head comparison**; an identical retry resolves to the recorded result |
+
+**Proposed, not observed.** Folding both into one interoperable wire contract — routing identity, event derivation, cursor scope, and the generic-document history/event path that does **not** exist today (FI-10 F-19) — is **not asserted here**; it is open owner call **D1**. Every "one protocol" statement stays prospective until D1 is decided.
+
+**Resolves:** RS1.4 (nf-3 part — the §2 attribution error; the NF-1 wire-mapping half stays in `nf-1.md`).
+
+### RS1.5 (nf-3) Schema identities and operation→version map
+
+Schema identities with the digests already recorded in §0/§1 (copied verbatim; a trailing `…` is as written in this record, not elided here):
+
+| Surface | Exact schema id | Recorded digest | Negotiated version | Unknown-op behaviour |
+| --- | --- | --- | --- | --- |
+| Handshake | `contract/schemas/handshake.json` / `handshake-response.json` | not recorded in §0/§1 — **unverified at this host** | `protocol: "workspace.v1"` (const); required before any non-health op | a client that cannot complete `workspace.v1` is **refused at the seam** |
+| Request envelope | `contract/schemas/envelope.json` | not recorded in §0/§1 — **unverified at this host** | — (fields `idempotency_key`, optional `expected_version` only) | carrier, not an operation |
+| Edit command | `contract/schemas/edit-command.json` | not recorded in §0/§1 — **unverified at this host** | `EditCommand.schema_version == 1` | unsupported op/version → refusal (`unsupported_version` / `unsupported_operation_version`) |
+| Timeline commit ABI | `contract/schemas/timeline-commit.json` ("Timeline commit ABI 1") | conformance response `conformance/responses/commit_conflict_409.json @ sha256:e06c5818…` (§0) | `$defs.CommitRequest`, `HeadPin{revision_id, publication_id}` | conflict lands on the `commit_conflict_409` path (recorded digest) |
+| Durable document | `contract/schemas/document.json` | not recorded in §0/§1 — **unverified at this host** | `schema_version == 1`; opaque `version ≥ 1` | unsupported `schema_version` → refusal |
+| Observation event | `contract/schemas/event.json` | not recorded in §0/§1 — **unverified at this host** | — | — |
+| Task/worker | `contract/schemas/task.json` | not recorded in §0/§1 — **unverified at this host** | `version`, `lease_fence`, `lease_expires_at`, `runtime_epoch`, `waiting_reason`, `stuck`, `result` | stale fence / expired lease / mismatched `runtime_epoch` → refusal or reconciliation (RS1.6) |
+| Timeline config schema | `contract/schemas/timeline-config.schema.json` (package `@banodoco/timeline-schema@0.0.2`, `source_commit 242f9c43…`) | `sha256:599f6fc2…` (§0, §1) | package version is the only config definition; no second hand-maintained copy | — |
+| Provider / loader | `runtime_protocol/timeline_commit_provider.py`, `runtime_protocol/contract_metadata.py` | `SCHEMA_DIGEST = sha256:8680169…` (§3.1) | `provider_id == "astrid-v1"`, `interface_version == 1` | loader refuses (`ValidationError`) unless id + interface version + contract digest **all** match |
+
+**Three mismatch mechanisms the §5 matrix conflated — now separated:**
+
+| Mechanism | Detected where | Refusal | Not to be read as |
+| --- | --- | --- | --- |
+| **Handshake / protocol negotiation** | client ↔ door (`handshake.json`) | client cannot complete `workspace.v1` → refused at the seam | a digest check |
+| **Loader / provider** | server-side `validate_timeline_commit_provider()` | `provider_id` / `interface_version` / `contract_digest` mismatch → `ValidationError` | client version negotiation |
+| **Vendoring / pin** | `runtime.lock.json` vs runtime `contract/` bytes | different `sha256` → detectable mismatch; every lane checks the lock first (§0) | a wire failure |
+
+**Operation → version → outcome.** Every operation carries `EditCommand.schema_version == 1` or document `schema_version == 1`; an unsupported version is **refused, never coerced** (§1.1). **Unknown operations still pass the envelope** (opaque finite-JSON `args`) and are refused only at the op union / write admission (FI-10 L-24: "unknown ops still pass the envelope"). Representative canonical byte/digest vectors are **not** supplied by this record.
+
+**Open compatibility floor — owner call D1.** The supported client/worker/provider combination set, canonical **number and escaping** behaviour across languages (§1.1 fixes only sorted keys, compact separators and UTF-8), and the historical-version floor are **unresolved** (D1, §6; NF-1 §10). Canonicalization oracle: `runtime_protocol/canonical_schema.py` at the §0 runtime pin — **unverified at this host**.
+
+**Resolves:** RS1.5
+
+### RS1.6 Native-handle ABI and worker lifecycle state machine
+
+§3.2 is an **inventory**; this section states the **producer/consumer obligations** (handle ABI `interface_version == 1`, §3.1), the **lifecycle state machine**, and the **reacquisition prohibition**. Platform cells not evidenced at this host are marked **unverified at this host** with their oracle.
+
+**(a) Versioned producer/consumer handle obligations.** Producer = custody/Runtime; consumer = the bounded worker; the handle ABI version is the §3.1 `INTERFACE_VERSION = 1`.
+
+| Platform | Transfer mechanism | Native identity | Rights | Lifetime | Duplication / inheritance | Verification before import | Release | Fail-closed path |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Linux / POSIX** | descriptor-relative `dirfd.py`; validated parent dir fd is the authority; worker token is observation-only (`linux_process_binding.py`); custody holds a **pidfd** | `pid, uid, /proc start ticks, PID-namespace inode`; `ROTATES_ON_EXEC = False` | handle-scoped; no ambient path authority | for the worker's bounded task | inherited only through the explicit fd; exec does not rotate pid/start-ticks | custody verifies the pidfd **before** import; paths are for receipts only | close fd at task end | missing/stale token → refuse; no path re-open |
+| **macOS** | `darwin_process_binding.py` (kernel **audit token**) — the platform-neutral token the Linux provider emulates | audit token | **unverified at this host** | **unverified at this host** | **unverified at this host** | **unverified at this host** | **unverified at this host** | **unverified at this host** |
+| **Windows** | `windows_handoff.py`, `windows_worker_bootstrap.py`, `windows_security.py`; a CRT "fd" owns a native Win32 handle | volume serial + 64-bit file index | **unverified at this host** | **unverified at this host** | **unverified at this host**; children opened via `NtCreateFile` relative to the handle | reparse-point, final-path-containment and native-identity checks before import | **unverified at this host** | containment / reparse failure → refuse |
+| **nft C helper** | `runtime_protocol/custody_admit.c` — the single native admission shim; `custody_witness.py` / `native_owner_peer.py` gate trust | **unverified at this host** | **unverified at this host** | **unverified at this host** | **unverified at this host** | **unverified at this host** | **unverified at this host** | trust-gate refusal |
+
+*Oracle for every macOS / Windows / nft cell marked unverified:* read `runtime_protocol/{darwin_process_binding,windows_handoff,windows_worker_bootstrap,windows_security,custody_admit.c}.py` at the §0 runtime pin plus the per-OS launch proofs (`tests/test_{linux_service_launch,darwin_service_l9}.py`), on the real platform. Neither platform was contacted here.
+
+**(b) Worker lifecycle state machine** (`task.json` + `stuck_task.py`, `cancellation.py`, `lifecycle.py`; nf-1 §5):
+
+| From | Transition | Observable outcome |
+| --- | --- | --- |
+| — | `claim` (presents `LocalWorkerProfile` + `idempotency_key`) | task record carries `lease_fence` + `runtime_epoch` |
+| `claim` | `heartbeat` (renew before `lease_expires_at`) | `lease_expires_at` advances; lease stays valid |
+| `heartbeat` | `cancellation` (`cancellation.py`) | terminal cancelled state + receipt; **no second effect** |
+| `heartbeat` | `settlement` | receipt (v2/v3/v4) written; a replay of the same `idempotency_key` returns the **original receipt** |
+| `heartbeat` | `expiry` (`lease_expires_at` passes) | lease invalid; a late write is **refused** (stale fence) |
+| `heartbeat` / `claim` | `crash` (process dies) | `stuck_task.py` marks `stuck`; the dead owner is detected by fence / epoch |
+| `crash` / `expiry` | `restart` (new `runtime_epoch`) | prior-epoch tasks superseded; a stale-fence write is **refused or reconciled**, never a licence to proceed |
+| any non-terminal | `reconciliation` | re-claim under a **fresh fence**, or a recorded refusal; `idempotency_key` guarantees no duplicate effect |
+
+**Exact reconciliation (the item §3.3 left as the bare word).** A superseded / stale / expired / crashed task is reconciled by **re-claiming under a fresh `lease_fence`**, never by re-opening the old lease: because a replay of a committed `idempotency_key` returns the original receipt (nf-1 §5), a re-claim either resolves to that receipt (already settled) or proceeds under the new fence (never settled). The **algorithm** itself — who re-queues, how `stuck` clears, remote-activation tombstones — is Runtime-internal and **unverified at this host**; oracle = `runtime_protocol/stuck_task.py`, `cancellation.py`, `lifecycle.py`, `remote_worker_activation.py` at the §0 runtime pin.
+
+**(c) Frozen reacquisition prohibition.** A worker may **not** reacquire authority by **path or PID**: a descriptor/handle validated by custody is the **only** authority; token words (`pid, uid, start ticks, inode`; audit token; Win32 identity) are **observations**, never a re-open. A worker holding only token words must be **re-admitted by custody**, not self-serve. Paths are for receipts only and are never re-opened for a material write (§3.2).
+
+**(d) Platforms lacking evidence.** macOS, Windows and the nft C helper custody paths are recorded as **unqualified / unverified at this host**; only Linux is evidenced in §3.2. This is an evidence deficit, not a support claim.
+
+**Resolves:** RS1.6
+
+### RS1.8 Targeted workspace-session ownership
+
+The targeted workspace-session boundary `tasks.md:13` requires (absent from §1–§2). The conventions are the ones `architecture.md` "Agent-controlled interface" already states, **restricted by Move C**.
+
+- **Shared target-ID + permission conventions.** A workspace operation names a **target** — `{session, client, window}` — plus the requested action and scoped grant. Plan 100 and Plan 24 share **only target IDs and permission conventions** (Move C): no document identity, no revision, no commit path.
+- **Selected session/client/window.** The Runtime/session service routes a validated request to the **selected** client; the React shell resolves the installed component and mounts/updates the view (`architecture.md`:97). An accepted command is **not** proof that a view is visible.
+- **Acknowledgement vocabulary.** `applied` / `refused` / `disconnected` / `unavailable` — the four acknowledgements `architecture.md`:97 fixes; "accepted" is none of them.
+- **Headless.** With no selected/attached client the acknowledgement is **`unavailable`**; never a silent queue, redirect or window reopen.
+- **Revoked grants.** A missing / stale / out-of-scope or revoked grant **fails closed** (§2, §3.3) — no partial mount, no retry loan.
+- **No silent retargeting.** No redirect to another device, no reopen of a closed window, no focus theft, no queueing (`architecture.md`:97).
+
+**Decision table — App-local layout requires nothing from Plan 100 (Move C, [releases/19.md:104](../../../releases/19.md)):**
+
+| Concern | Plan 24 (App-local) | Plan 100 document / revision / commit required? | R20 dependency? | Undo |
+| --- | --- | --- | --- | --- |
+| Open / close / dock / resize / focus a view | synchronous App-local op over a persistent mounted `<video>` slot | **No** | **No** | — |
+| Rearrange panels conversationally | App-local; 1-step *"restore prior layout"* | **No** | **No** | App-local `Esc` snap-back, **not** `⌘Z` |
+| Persist a layout | App-local layout model | **No document identity, no revision, no commit** | **No** | App-local |
+| Target IDs / permissions | shared conventions with Plan 100 | — (IDs / permissions only) | **No** | — |
+| Full Screen | hide-siblings, App-local | **No** | **No** | `Esc` / toggle |
+
+**Superseded for Plan 24.** The historical *revisioned* layout proposal — `architecture.md`'s "Canonical saved layouts/presets and resource bindings are versioned through the workspace authority" (line 84) and the "expected layout revision if persistent" wording (line 97) — is **superseded for Plan 24** by Move C ([releases/19.md:104](../../../releases/19.md)); it must not be applied to Plan 24. (`architecture.md` is not edited by this record; this line is the disposition.)
+
+**Resolves:** RS1.8
+
+### RS1.10 Private-authority ownership table
+
+Dependency-by-dependency disposition of the private `runtime_protocol.*` seam (FI-8 §4 importer rows; FI-10 F-13, L-30–L-32). **No new identity, installation, credential or database authority is created** — every row reuses an existing owner or moves an import behind the already-existing verified-host-launch allow-list.
+
+| Import/accessor | Source (file:line) | Existing owner | Allowed public replacement / justified local primitive | Removal criterion | Exact guard / negative proof |
+| --- | --- | --- | --- | --- | --- |
+| `runtime_protocol.platform`, `platform.owner_only`, `platform.spawn_tree`, `runtime_protocol.dirfd`, `platform.windows_security._handle`/`_validate_handle`, `platform.process_control.configure_from` | `astrid/core/execution/platform_helpers.py:12-13,18,32,71,91` | Runtime `runtime_protocol/platform.py`; **Plan 38** owns process identity / peer custody | `platform.{owner_only, spawn_tree, process_identity}` + a capability probe; the private `windows_security._handle` / `process_control` surface needs no public form if the Agent stops opening handles itself | Agent host module imports no private `runtime_protocol` name | planted private import fails the guard |
+| `platform.process_identity`, `platform.ClassEvidenceCapError`-family | `astrid/core/execution/guards.py:22` | Runtime; **Plan 38** | the same `process_identity` observation + a documented error base | module-scope import removed | planted private import fails the guard |
+| `runtime_protocol.platform` | `astrid/core/_shared/boot_manifest.py:20-31` | Runtime; **Plan 38** owns boot-manifest hash | `platform` only (as imported); no ownership transfer | import stays public-only | no private symbol imported |
+| `runtime_protocol.source_identity.validate_checkout_root` | `astrid/core/action_cli.py:99-103` | Runtime `runtime_protocol/source_identity.py`; **Plan 38** owns source closure | public `source_identity.validate_checkout_root(root, manifest_url) -> SourceIdentity` | reached only through the public name | grep shows no private `runtime_protocol.` reach |
+| `runtime_protocol.storage.free_disk_floor_bytes`, `platform.owner_only`, `runtime_protocol.errors.ConflictError` | `astrid/core/pack/{cli_manage,discovery}.py:435-503`, `:159-164,392-397` | Runtime `storage` / `errors` | `storage.free_disk_floor_bytes(path)` + error taxonomy (`ConflictError` is the natural public name) | imports resolve to public names | guard: no private resolution |
+| `runtime_protocol.platform` (`--append-log`) | `astrid/installer/cli.py` | Runtime; install/update path owned by Plans 29/30 (outside this table's Plan 38/50/83 set) | log-path helper, or drop the import and own the log path in the installer | installer imports no private name | guard: no private resolution |
+| `platform.process_identity`, `platform.private_directory`, `platform.durable_replace`, `platform.lock_file` | `astrid/installer/core.py`, `launcher.py`, `service.py` | Runtime `runtime_protocol/platform.py` (these are the only primitives `paths.py` uses) | the same four primitives **declared as the Runtime platform contract** | installer imports the declared contract only | guard: no private resolution |
+| `runtime_protocol.external_pack_sources.{_validate_grants,_capture,_read_state,_state_path}` (**L-32** four underscore names) | `astrid/packs/runpod/worker_staging.py:1-63` | Runtime `runtime_protocol/external_pack_sources.py`; **Plan 50** owns the RunPod / remote staging boundary | one public accessor `external_pack_sources.grants_for(pack_root)` returning an **immutable grant set** | the Agent imports **no** private name (L-31/L-32) | guard catches the planted private import; **one** production grant path |
+| **L-31** module-scope imports (`platform_helpers.py`, `guards.py`) | as above | Runtime + **Plan 38** / **Plan 83** | **move** behind the verified-host-launch allow-list (`runtime_protocol/verified_host_launch.py`) | the host never imports `runtime_protocol` at module scope | the guard catches a planted private import |
+| `astrid/core/execution/generic_host.py` (isolated host) | loaded by `verified_host_launch.py` via its isolated source loader | Runtime; **Plan 83** owns host modularity | **none — keep as-is** (correct dependency direction) | stays import-free of `runtime_protocol` | host module remains clean |
+| **L-30** install policy / transaction / rollback, platform primitives, process custody, worker placement flag, contract manifest + generated clients | `astrid/installer/*`, `runtime_protocol/platform.py`, `astrid_runtime/{bootstrap,runtime_boundary}.py`, `runtime_protocol/cli.py`, `contract/artifacts.json` | Runtime; Plans 29/30 (installer), **Plan 38** (custody/identity), **Plan 83** (host) | **reuse / retain** — one installer, one rollback, one custody contract, placement as a `--worker-profile` flag | n/a (retain) | negative proof: no second installer, custody contract, credential store or placement path exists |
+
+**Planted-private-import scenario (guard negative proof).** A CI/guard check plants a private `runtime_protocol` import into an Agent host module (`platform_helpers.py` / `guards.py`) and asserts the build **fails** — the one-implementation guard Plan 38 already names. Expected: a refusal naming the offending import; **unverified at this host** (no product repo checked out). Oracle: Plan 38's guard test plus `astrid/core/execution/generic_host.py`'s "never import `runtime_protocol`" contract.
+
+**Denied / stale-worker scenario (fail-closed negative proof).** A worker presenting a **denied**, **stale-fence**, **expired-lease** or **revoked** grant is **refused** before queue (`WORKER_ACTOR = astrid-pack-host` + `WORKER_SCOPES`, a non-product actor; `remote_worker_activation.py` tombstone / TTL) — and removing the semantic provider degrades non-replay commits to `503 runtime_unavailable` (FI-10 F-22), never a silent reset. Expected: a refusal with a machine-readable reason and no unintended effect; **unverified at this host**. Oracle: `runtime_protocol/{door,daemon,remote_worker_activation}.py` at the §0 runtime pin.
+
+**D3 → concrete recommendation.** Per FI-8 §11: **Plan 38** owns process identity / peer custody / source closure; **Plan 83** owns host modularity (the isolated host keeps its one-way dependency); **Plan 50** owns the RunPod / remote staging boundary that consumes the grant accessor; **Runtime** owns `platform`, `source_identity`, `storage`, `errors`, `external_pack_sources` and custody. Residual work is the two module-scope imports (L-31), not a new identity, installer, credential or database.
+
+**Resolves:** RS1.10
+
+### RS1.11 (nf-3) Evidence status and handoff references
+
+Two stale references fixed in place: the navigation line now links the **merged** NF-2 record **PR #5249** (not the superseded draft #5195); §8 now names **§5 row 5** (a reader/renderer cannot represent the result) as the reader-rejection refusal, and states that rows 6–7 are contract-digest mismatch and R19 coexistence, not reader rejection.
+
+**Resolves:** RS1.11 (nf-3 part)
