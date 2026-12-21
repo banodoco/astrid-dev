@@ -777,12 +777,15 @@ def fixture_problems(fixture: dict) -> list[str]:
 JOIN_PG4_CASES = ["managed-file", "py-fixture-rgba", "remotion-js", "py-fixture-rgba-B"]
 
 # The SWN-7 fixed request samples (evidence/audio.md, remotion-mix.md):
-# frames 71, 72, 131 carry the picture and 132 is black past the cut.
+# frames 71, 72 and 131 carry the picture; journey step 2 requires black
+# picture throughout 132-143, so the manifest pins every one of them and a
+# joined receipt that drops any of them fails (R1.16).
+JOIN_BLACK_FRAMES = range(132, 144)
 JOIN_FRAMES = {
     "71": [95, 95, 95],
     "72": [24, 24, 24],
     "131": [83, 83, 83],
-    "132": [0, 0, 0],
+    **{str(frame): [0, 0, 0] for frame in JOIN_BLACK_FRAMES},
 }
 
 
