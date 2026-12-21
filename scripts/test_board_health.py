@@ -706,5 +706,90 @@ class AnswerSignalTest(unittest.TestCase):
         self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), posted("MERGED", "m-22")])), [])
 
 
+
+class UntriagedTest(unittest.TestCase):
+    def _issue(self, number, hours_ago, labels=(), title="bug: sample", **extra):
+        created = (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        item = {"number": number, "title": title, "created_at": created,
+                "labels": [{"name": name} for name in labels]}
+        item.update(extra)
+        return item
+
+    def test_separates_untriaged_issues_and_pending_ideas_over_24h(self):
+        issues = [
+            self._issue(101, 48, ["bug"]),
+            self._issue(102, 25, ["observation"]),
+            self._issue(103, 24, ["bug"]),  # boundary: not >24h
+            self._issue(104, 12, ["bug"]),  # fresh: <24h
+            self._issue(105, 72, ["bug", "backlog"]),
+            self._issue(106, 72, ["bug", "planned"]),
+            self._issue(107, 72, ["bug", "claimed"]),
+            self._issue(108, 72, ["idea"]),
+            self._issue(109, 30, ["idea", "observation"]),
+            self._issue(110, 72, ["idea", "backlog"]),
+            self._issue(111, 72, [], title="board: initiative lead — Astrid Programme & Cross-Release Intake"),
+            self._issue(112, 72, ["bug"], pull_request={"url": "https://example/pr/112"}),
+        ]
+        found = bh.untriaged(ctx([], issues=issues))
+        self.assertEqual([(f.signal, f.subject, f.refs) for f in found], [
+            ("untriaged", "issues", ["#102", "#101"]),
+            ("untriaged", "pending-ideas", ["#109", "#108"]),
+        ])
+        self.assertIn("2 open issue(s) >24 h", found[0].detail)
+        self.assertIn("2 open idea(s) >24 h", found[1].detail)
+
+    def test_clean_when_every_old_issue_is_triaged(self):
+        issues = [
+            self._issue(201, 48, ["bug", "planned"]),
+            self._issue(202, 48, ["idea", "backlog"]),
+            self._issue(203, 5, ["bug"]),
+        ]
+        self.assertEqual(bh.untriaged(ctx([], issues=issues)), [])
+
+    def test_failed_read_reports_unknown_and_main_exits_nonzero(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        with patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=OSError("broker 502")):
+            found = bh.untriaged(ctx([]))
+        self.assertEqual([(f.signal, f.subject) for f in found], [("untriaged", "unknown")])
+        self.assertIn("broker 502", found[0].detail)
+
+        args = SimpleNamespace(release="initiative", only="untriaged", flags_since=None, closed_since=None,
+                               hours=2.0, json=False)
+        out = io.StringIO()
+        with patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=ValueError("rate limited")), \
+                redirect_stdout(out):
+            self.assertEqual(bh.main(args), 1)
+        self.assertIn("unknown: failed to read open issues: rate limited", out.getvalue())
+
+    def test_open_issues_paginates_and_filters_prs_and_boards(self):
+        page1 = [self._issue(i, 48, ["bug"]) for i in range(1, 99)] + [
+            self._issue(99, 48, [], title="board: release 18 lead"),
+            self._issue(100, 48, ["bug"], pull_request={"url": "x"}),
+        ]
+        page2 = [self._issue(101, 48, ["idea"])]
+        with patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=[page1, page2]) as api:
+            got = bh.open_issues(Path("."))
+        self.assertEqual(len(got), 99)
+        self.assertEqual(got[-1]["number"], 101)
+        self.assertIn("page=2", api.call_args_list[1].args[0])
+
+    def test_initiative_health_boards_and_lead_names(self):
+        init_board = {"number": 5476, "title": "board: initiative lead — Astrid Programme & Cross-Release Intake"}
+        r18_board = {"number": 4341, "title": "board: release 18 lead"}
+        with patch("boards.find_boards", return_value=[r18_board, init_board]), \
+                patch("boards.lane_names", return_value=[]):
+            self.assertEqual([b["number"] for b in bh.health_boards("18")], [4341])
+        with patch("boards.find_boards", return_value=[init_board]), \
+                patch("boards.lane_names", return_value=[]):
+            self.assertEqual([b["number"] for b in bh.health_boards("initiative")], [5476])
+        self.assertEqual(bh.lead_names("initiative"), ("astrid-initiative-lead",))
+        self.assertIn("untriaged", bh.SIGNALS)
+        self.assertNotIn("untriaged", bh.BOARD_SIGNALS)
+
 if __name__ == "__main__":
     unittest.main()
