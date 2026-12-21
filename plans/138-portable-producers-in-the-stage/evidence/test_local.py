@@ -99,6 +99,17 @@ JOIN_REQUIRED_TOKENS = [
     JOIN["manifest"]["build"]["runtime"],
     JOIN["manifest"]["receipts"]["swn7"],
     JOIN["manifest"]["receipts"]["arc6"],
+    "publication_media_missing:",
+    "publication_media_extra:",
+    "zip_entry_missing:",
+    "zip_entry_extra:",
+    "remap_missing:",
+    "remap_undeclared:",
+    "project_pack_export_not_refused:",
+    "descriptor_accepted_without_match:",
+    "copy_without_declared_binding",
+    "admission_on_open:",
+    "execution_on_open:",
 ]
 
 
@@ -679,6 +690,131 @@ class PinnedCopyIdentityTest(unittest.TestCase):
         manifest["copy"]["clip"] = "not-a-target-graphic"
         problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
         self.assertIn("pinned_copy_off_target:clip", problems)
+
+
+class PortabilityTest(unittest.TestCase):
+    """R1.8: the portability rules capabilities.md:440 routes to PG-5.
+
+    Each control is the good receipt with one change and must fail on its own
+    code. The manifest pins and the receipt observations are read from the
+    landed receipts, so changing a pin changes the verdict.
+    """
+
+    def test_the_fixture_carries_the_landed_receipts(self) -> None:
+        landed = JOIN["landed"]
+        self.assertEqual(landed["swn7"]["frames"], JOIN["manifest"]["comparisons"]["frames"])
+        self.assertEqual(
+            landed["arc6"]["zip_entries"], JOIN["manifest"]["portability"]["zip_entries"]
+        )
+        self.assertEqual(
+            JOIN["receipt"]["portability"]["zip_entries"], landed["arc6"]["zip_entries"]
+        )
+
+    def test_a_nonzero_admission_on_open_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("admission-on-open"), JOIN["manifest"])["problems"]
+        self.assertIn("admission_on_open:1", problems)
+
+    def test_a_nonzero_execution_on_open_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("execution-on-open"), JOIN["manifest"])["problems"]
+        self.assertIn("execution_on_open:1", problems)
+
+    def test_a_missing_descriptor_accepted_at_import_is_rejected(self) -> None:
+        problems = cl.compare_join(
+            _control("descriptor-missing-accepted"), JOIN["manifest"]
+        )["problems"]
+        self.assertIn("descriptor_accepted_without_match:missing", problems)
+
+    def test_a_mismatched_descriptor_accepted_at_import_is_rejected(self) -> None:
+        problems = cl.compare_join(
+            _control("descriptor-mismatched-accepted"), JOIN["manifest"]
+        )["problems"]
+        self.assertIn("descriptor_accepted_without_match:mismatched", problems)
+
+    def test_a_project_pack_export_not_refused_is_rejected(self) -> None:
+        problems = cl.compare_join(
+            _control("project-pack-export-not-refused"), JOIN["manifest"]
+        )["problems"]
+        self.assertIn("project_pack_export_not_refused:project_stage", problems)
+
+    def test_a_copy_without_a_declared_binding_is_rejected(self) -> None:
+        problems = cl.compare_join(
+            _control("copy-without-declared-binding"), JOIN["manifest"]
+        )["problems"]
+        self.assertIn("copy_without_declared_binding", problems)
+
+    def test_an_undeclared_publication_media_id_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["portability"]["publication_media"].append("pg5-private-draft")
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("publication_media_extra:pg5-private-draft", problems)
+
+    def test_a_missing_publication_media_id_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["portability"]["publication_media"] = ["pg5-plate"]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("publication_media_missing:pg5-shot-text-binding", problems)
+
+    def test_a_missing_zip_entry_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        entry = "astrid.timeline/transcripts/pg5-transcript-main.json"
+        receipt["portability"]["zip_entries"] = [
+            name for name in receipt["portability"]["zip_entries"] if name != entry
+        ]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn(f"zip_entry_missing:{entry}", problems)
+
+    def test_an_undeclared_zip_entry_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["portability"]["zip_entries"].append("astrid.timeline/scratch.tmp")
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("zip_entry_extra:astrid.timeline/scratch.tmp", problems)
+
+    def test_an_undeclared_remap_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["portability"]["remaps"].append({"from": "pg5-graphic-z", "to": "pg5-graphic-a"})
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("remap_undeclared:pg5-graphic-z", problems)
+
+    def test_a_missing_declared_remap_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["portability"]["remaps"] = [{"from": "pg5-graphic-a", "to": "pg5-graphic-a"}]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("remap_missing:pg5-graphic-b", problems)
+
+    def test_the_pins_are_read_from_the_manifest_not_the_checker(self) -> None:
+        # Changing a pin changes the verdict: the checker holds no literal.
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["portability"]["declared_binding"] = "astrid.managed-copy-binding.v2"
+        problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
+        self.assertIn("copy_without_declared_binding", problems)
+
+    def test_an_export_of_a_different_element_is_rejected(self) -> None:
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["portability"]["project_pack_element"] = "other_pack"
+        problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
+        self.assertIn("project_pack_export_wrong_element:project_stage", problems)
+
+    def test_a_missing_portability_section_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        del receipt["portability"]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("missing_portability", problems)
+
+    def test_the_cli_reports_every_portability_control(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(HERE / "compare_local.py"), "--join", str(HERE / "join.json")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for code in (
+            "admission_on_open:1",
+            "descriptor_accepted_without_match:missing",
+            "project_pack_export_not_refused:project_stage",
+            "copy_without_declared_binding",
+        ):
+            self.assertIn(code, result.stdout, code)
 
 
 class CliTest(unittest.TestCase):

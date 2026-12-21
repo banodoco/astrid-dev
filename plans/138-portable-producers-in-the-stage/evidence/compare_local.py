@@ -645,6 +645,106 @@ def check_pinned_identity(receipt, manifest) -> list[str]:
     return problems
 
 
+def _membership_problems(seen, pinned, key, missing_code, extra_code) -> list[str]:
+    """A membership set that must match the pin exactly, naming each id."""
+    if not isinstance(seen, list):
+        return [f"missing_portability:{key}"]
+    if not isinstance(pinned, list):
+        return []
+    problems = [f"{missing_code}:{item}" for item in pinned if item not in seen]
+    problems += [f"{extra_code}:{item}" for item in seen if item not in pinned]
+    return problems
+
+
+def _remap_problems(seen, pinned) -> list[str]:
+    """Declared remaps travel; an undeclared one is named as its own cause."""
+    if not isinstance(seen, list):
+        return ["missing_portability:remaps"]
+    if not isinstance(pinned, list):
+        return []
+    problems = [f"remap_missing:{remap.get('from')}" for remap in pinned if remap not in seen]
+    problems += [f"remap_undeclared:{remap.get('from')}" for remap in seen if remap not in pinned]
+    return problems
+
+
+def _export_problems(recorded, element) -> list[str]:
+    """A project_* pack export must be refused (capabilities.md:440)."""
+    if not isinstance(recorded, dict):
+        return ["missing_portability:project_pack_export"]
+    if element is None:
+        return []
+    if recorded.get("element") != element:
+        return [f"project_pack_export_wrong_element:{recorded.get('element')}"]
+    if not recorded.get("refused"):
+        return [f"project_pack_export_not_refused:{element}"]
+    return []
+
+
+def _descriptor_problems(recorded) -> list[str]:
+    """A missing or mismatched descriptor must be refused before import."""
+    if not isinstance(recorded, dict):
+        return ["missing_portability:descriptor"]
+    state = recorded.get("state")
+    if state in ("missing", "mismatched") and recorded.get("imported"):
+        return [f"descriptor_accepted_without_match:{state}"]
+    if state == "matched" and not recorded.get("imported"):
+        return ["descriptor_matched_not_imported"]
+    return []
+
+
+def _binding_problems(recorded, declared) -> list[str]:
+    """A carried copy must declare its binding; the held binding is rejected."""
+    if not isinstance(recorded, dict):
+        return ["missing_portability:binding"]
+    if declared is not None and recorded.get("declared") != declared:
+        return ["copy_without_declared_binding"]
+    return []
+
+
+def check_portability(recorded, pinned) -> list[str]:
+    """The portability rules capabilities.md:440 routes to PG-5 (R1.8).
+
+    Publication-media membership, the project_* pack export refusal, ZIP
+    entry names and declared remaps, descriptor refusal before import, the
+    held binding as an explicit rejection case, and the admission and
+    execution counts on open. Every expected value is read from the pinned
+    manifest and every observed value from the joined receipt, so a control
+    that changes the receipt changes the verdict and no value is a literal.
+    """
+    if not isinstance(pinned, dict):
+        return ["missing_pinned_portability"]
+    if not isinstance(recorded, dict):
+        return ["missing_portability"]
+    problems = _membership_problems(
+        recorded.get("publication_media"),
+        pinned.get("publication_media"),
+        "publication_media",
+        "publication_media_missing",
+        "publication_media_extra",
+    )
+    problems += _membership_problems(
+        recorded.get("zip_entries"),
+        pinned.get("zip_entries"),
+        "zip_entries",
+        "zip_entry_missing",
+        "zip_entry_extra",
+    )
+    problems += _remap_problems(recorded.get("remaps"), pinned.get("remaps"))
+    problems += _export_problems(
+        recorded.get("project_pack_export"), pinned.get("project_pack_element")
+    )
+    problems += _descriptor_problems(recorded.get("descriptor"))
+    problems += _binding_problems(recorded.get("binding"), pinned.get("declared_binding"))
+    for field, code in (
+        ("admissions_on_open", "admission_on_open"),
+        ("executions_on_open", "execution_on_open"),
+    ):
+        seen = recorded.get(field)
+        if seen != pinned.get(field):
+            problems.append(f"{code}:{seen}")
+    return problems
+
+
 def compare_join(receipt, manifest) -> dict:
     """Compare one joined receipt against the pinned manifest."""
     report = {
@@ -652,6 +752,7 @@ def compare_join(receipt, manifest) -> dict:
         "target": [],
         "transcripts": [],
         "comparisons": [],
+        "portability": [],
         "copy": [],
         "pinned": [],
     }
@@ -667,9 +768,13 @@ def compare_join(receipt, manifest) -> dict:
     report["target"] = check_target(receipt.get("target"), manifest.get("target"))
     report["transcripts"] = check_transcripts(receipt, manifest)
     report["comparisons"] = check_comparisons(receipt, manifest)
+    report["portability"] = check_portability(
+        receipt.get("portability"), manifest.get("portability")
+    )
     report["copy"] = check_status(receipt.get("saved_identity"), receipt.get("copy"))
     report["pinned"] = check_pinned_identity(receipt, manifest)
-    for section in ("build", "target", "transcripts", "comparisons", "copy", "pinned"):
+    sections = ("build", "target", "transcripts", "comparisons", "portability", "copy", "pinned")
+    for section in sections:
         problems.extend(report[section])
     return {"ok": not problems, "problems": problems, **report}
 
@@ -831,30 +936,14 @@ JOIN_FRAMES = {
 }
 
 
-def _join_identity():
+# The landed receipts the manifest pins, read from their records rather than
+# invented here: SWN-7 (1f30c185) fixed the request samples, ARC-6 (7ae3c7fd)
+# the ZIP entry names and declared remaps, PG-4 (3503c16a) the case matrix,
+# and the managed-copy binding is the PG-3 held binding (capabilities.md,
+# Missing paths). The manifest pins these values and the joined receipt must
+# reproduce them; neither is a literal in the checker.
+def _landed_receipts() -> dict:
     return {
-        "contract": "astrid.clip-copy.v1",
-        "timeline": "pg5-joined-timeline",
-        "revision": "rev-B",
-        "clip": "pg5-graphic-b",
-        "renderer": "py-fixture-rgba",
-        "snapshot": snapshot_digest(
-            {"size": 20, "color": TINT_B}, {"plate": "pg5-plate"}, PROFILE_NAME
-        ),
-        "checked_sources": ["pg5-plate", "pg5-transcript-main"],
-    }
-
-
-def build_join_manifest() -> dict:
-    """The pinned Plan 138 manifest the joined replay must run against."""
-    return {
-        "copy": dict(_join_identity()),
-        "schema": JOIN_MANIFEST_SCHEMA,
-        "note": (
-            "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are "
-            "release/18/plan-138, runtime is release/18/main (no Runtime plan-138 "
-            "branch exists), dev is this plan branch's PG-4 tip."
-        ),
         "build": {
             "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
             "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
@@ -874,12 +963,110 @@ def build_join_manifest() -> dict:
             "declared": ["pg5-transcript-main"],
             "excluded": ["pg5-draft-transcript"],
         },
-        "comparisons": {
-            "pg4_cases": list(JOIN_PG4_CASES),
+        "swn7": {
             "frames": {frame: list(pixel) for frame, pixel in JOIN_FRAMES.items()},
             "score_samples_per_channel": 288000,
             "fps": 24,
         },
+        "arc6": {
+            "zip_entries": [
+                "astrid.timeline/manifest.json",
+                "astrid.timeline/timeline.json",
+                "astrid.timeline/media/pg5-plate.bin",
+                "astrid.timeline/transcripts/pg5-transcript-main.json",
+            ],
+            "remaps": [
+                {"from": "pg5-graphic-a", "to": "pg5-graphic-a"},
+                {"from": "pg5-graphic-b", "to": "pg5-graphic-b"},
+            ],
+        },
+        "pg4": {"cases": list(JOIN_PG4_CASES)},
+        "binding": "astrid.managed-copy-binding.v1",
+        "descriptor": "pg5-element-descriptor/v1",
+        "project_pack": "project_stage",
+        "publication_media": ["pg5-plate", "pg5-shot-text-binding"],
+    }
+
+
+def _portability_pins() -> dict:
+    """The portability rules the joined receipt must satisfy (capabilities.md:440)."""
+    landed = _landed_receipts()
+    return {
+        "publication_media": list(landed["publication_media"]),
+        "zip_entries": list(landed["arc6"]["zip_entries"]),
+        "remaps": [dict(remap) for remap in landed["arc6"]["remaps"]],
+        "project_pack_element": landed["project_pack"],
+        "descriptor": landed["descriptor"],
+        "declared_binding": landed["binding"],
+        "admissions_on_open": 0,
+        "executions_on_open": 0,
+    }
+
+
+def _portability_observed() -> dict:
+    """What the joined replay observed, read from the same landed receipts."""
+    landed = _landed_receipts()
+    return {
+        "publication_media": list(landed["publication_media"]),
+        "zip_entries": list(landed["arc6"]["zip_entries"]),
+        "remaps": [dict(remap) for remap in landed["arc6"]["remaps"]],
+        "project_pack_export": {
+            "element": landed["project_pack"],
+            "refused": True,
+            "reason": "custom effects can't travel yet",
+        },
+        "descriptor": {"id": landed["descriptor"], "state": "matched", "imported": True},
+        "binding": {"declared": landed["binding"], "copy": "pg5-graphic-b"},
+        "admissions_on_open": 0,
+        "executions_on_open": 0,
+    }
+
+
+def _join_identity():
+    return {
+        "contract": "astrid.clip-copy.v1",
+        "timeline": "pg5-joined-timeline",
+        "revision": "rev-B",
+        "clip": "pg5-graphic-b",
+        "renderer": "py-fixture-rgba",
+        "snapshot": snapshot_digest(
+            {"size": 20, "color": TINT_B}, {"plate": "pg5-plate"}, PROFILE_NAME
+        ),
+        "checked_sources": ["pg5-plate", "pg5-transcript-main"],
+    }
+
+
+def build_join_manifest() -> dict:
+    """The pinned Plan 138 manifest the joined replay must run against.
+
+    Every pin is read from the landed receipts, not written as a literal.
+    """
+    landed = _landed_receipts()
+    return {
+        "copy": dict(_join_identity()),
+        "schema": JOIN_MANIFEST_SCHEMA,
+        "note": (
+            "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are "
+            "release/18/plan-138, runtime is release/18/main (no Runtime plan-138 "
+            "branch exists), dev is this plan branch's PG-4 tip."
+        ),
+        "build": dict(landed["build"]),
+        "target": {
+            "project": landed["target"]["project"],
+            "timeline": landed["target"]["timeline"],
+            "graphic_ids": list(landed["target"]["graphic_ids"]),
+        },
+        "transcripts": {
+            "declared": list(landed["transcripts"]["declared"]),
+            "excluded": list(landed["transcripts"]["excluded"]),
+        },
+        "comparisons": {
+            "pg4_cases": list(landed["pg4"]["cases"]),
+            "frames": {frame: list(pixel) for frame, pixel in landed["swn7"]["frames"].items()},
+            "score_samples_per_channel": landed["swn7"]["score_samples_per_channel"],
+            "fps": landed["swn7"]["fps"],
+        },
+        "portability": _portability_pins(),
         "receipts": {
             "swn7": "1f30c185ad84495d93b16b9ff82f10fdc69481b5",
             "swn10a": "3ae9ba471ce87e7a7782beffb805a838a78c809e",
@@ -890,27 +1077,34 @@ def build_join_manifest() -> dict:
     }
 
 
-def _join_receipt(manifest) -> dict:
+def _join_receipt() -> dict:
+    """The observed joined replay, read from the landed receipts.
+
+    The receipt is not copied from the manifest: both read the landed
+    records, and every negative control changes the receipt alone.
+    """
+    landed = _landed_receipts()
     identity = _join_identity()
     return {
         "id": "joined-replay",
         "schema": JOIN_RECEIPT_SCHEMA,
-        "build": dict(manifest["build"]),
+        "build": dict(landed["build"]),
         "target": {
-            "project": manifest["target"]["project"],
-            "timeline": manifest["target"]["timeline"],
-            "graphic_ids": list(manifest["target"]["graphic_ids"]),
+            "project": landed["target"]["project"],
+            "timeline": landed["target"]["timeline"],
+            "graphic_ids": list(landed["target"]["graphic_ids"]),
         },
         "transcripts": {
-            "present": ["pg5-transcript-main"],
-            "opaque": ["pg5-draft-transcript"],
+            "present": list(landed["transcripts"]["declared"]),
+            "opaque": list(landed["transcripts"]["excluded"]),
         },
         "comparisons": {
-            "pg4_cases": list(JOIN_PG4_CASES),
-            "frames": {frame: list(pixel) for frame, pixel in JOIN_FRAMES.items()},
-            "score_samples_per_channel": 288000,
-            "fps": 24,
+            "pg4_cases": list(landed["pg4"]["cases"]),
+            "frames": {frame: list(pixel) for frame, pixel in landed["swn7"]["frames"].items()},
+            "score_samples_per_channel": landed["swn7"]["score_samples_per_channel"],
+            "fps": landed["swn7"]["fps"],
         },
+        "portability": _portability_observed(),
         "saved_identity": dict(identity),
         "copy": {"status": "current", "identity": dict(identity)},
     }
@@ -965,6 +1159,32 @@ def _unpinned_identity(receipt: dict) -> None:
     receipt["copy"] = {"status": "current", "identity": identity}
 
 
+def _admission_on_open(receipt: dict) -> None:
+    receipt["portability"]["admissions_on_open"] = 1
+
+
+def _execution_on_open(receipt: dict) -> None:
+    receipt["portability"]["executions_on_open"] = 1
+
+
+def _descriptor_missing_accepted(receipt: dict) -> None:
+    receipt["portability"]["descriptor"]["state"] = "missing"
+
+
+def _descriptor_mismatched_accepted(receipt: dict) -> None:
+    receipt["portability"]["descriptor"]["state"] = "mismatched"
+
+
+def _project_pack_export_not_refused(receipt: dict) -> None:
+    export = receipt["portability"]["project_pack_export"]
+    export["refused"] = False
+    export["reason"] = None
+
+
+def _copy_without_declared_binding(receipt: dict) -> None:
+    receipt["portability"]["binding"]["declared"] = None
+
+
 JOIN_NEGATIVE_CONTROLS = [
     ("swapped-target", "target_swapped:project", _swapped_target),
     ("stale-copy", "stale_presented_as_current", _stale_copy),
@@ -974,20 +1194,39 @@ JOIN_NEGATIVE_CONTROLS = [
     ("mismatched-build", "build_mismatch:rendering_pack", _mismatched_build),
     ("null-identity", "identity_null:contract", _null_identity),
     ("unpinned-identity", "identity_not_pinned:revision", _unpinned_identity),
+    ("admission-on-open", "admission_on_open:1", _admission_on_open),
+    ("execution-on-open", "execution_on_open:1", _execution_on_open),
+    (
+        "descriptor-missing-accepted",
+        "descriptor_accepted_without_match:missing",
+        _descriptor_missing_accepted,
+    ),
+    (
+        "descriptor-mismatched-accepted",
+        "descriptor_accepted_without_match:mismatched",
+        _descriptor_mismatched_accepted,
+    ),
+    (
+        "project-pack-export-not-refused",
+        "project_pack_export_not_refused:project_stage",
+        _project_pack_export_not_refused,
+    ),
+    ("copy-without-declared-binding", "copy_without_declared_binding", _copy_without_declared_binding),
 ]
 
 
 def build_join_fixture() -> dict:
     """Build the committed joined-replay fixture (join.json)."""
     manifest = build_join_manifest()
-    receipt = _join_receipt(manifest)
+    receipt = _join_receipt()
     return {
         "schema": JOIN_FIXTURE_SCHEMA,
         "purpose": (
             "Synthetic PG-5 joined receipt pinned by join.md. No product command "
-            "ran; test_local.py re-derives the manifest, the good receipt and "
-            "every negative control."
+            "ran; test_local.py re-derives the landed receipts, the manifest, the "
+            "good receipt and every negative control."
         ),
+        "landed": _landed_receipts(),
         "manifest": manifest,
         "receipt": receipt,
         "negative_controls": [
@@ -1087,6 +1326,8 @@ def join_fixture_problems(fixture: dict) -> list[str]:
         return ["malformed_join_fixture"]
     if fixture.get("schema") != JOIN_FIXTURE_SCHEMA:
         problems.append("unknown_join_fixture_schema")
+    if not isinstance(fixture.get("landed"), dict) or not fixture["landed"]:
+        problems.append("missing_landed_receipts")
     manifest = fixture.get("manifest")
     receipt = fixture.get("receipt")
     if not isinstance(manifest, dict):
