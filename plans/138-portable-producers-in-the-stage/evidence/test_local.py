@@ -494,6 +494,67 @@ class JoinedReplayTest(unittest.TestCase):
         )
 
 
+class PinnedCopyIdentityTest(unittest.TestCase):
+    """R1.6: the joined oracle pins the copy and refuses a null or foreign identity.
+
+    Each case isolates one defect, so it fails when only that code is reverted.
+    """
+
+    def test_a_stale_copy_with_a_stale_saved_identity_is_still_rejected(self) -> None:
+        # Both the copy and the receipt's own saved_identity are the older
+        # revision, so check_status alone sees them agree; only comparing the
+        # copy with the manifest's pinned copy catches it.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        older = dict(receipt["copy"]["identity"])
+        older["revision"] = "rev-A"
+        older["snapshot"] = "sha256:" + "0" * 64
+        receipt["copy"] = {"status": "current", "identity": dict(older)}
+        receipt["saved_identity"] = dict(older)
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("identity_not_pinned:revision", problems)
+        self.assertIn("identity_not_pinned:snapshot", problems)
+        # check_status on its own passes: the two identities agree.
+        self.assertNotIn("stale_presented_as_current", problems)
+
+    def test_a_null_identity_is_never_current(self) -> None:
+        # No saved_identity and all-null copy fields must not pass as (None == None).
+        problems = cl.compare_join(_control("null-identity"), JOIN["manifest"])["problems"]
+        self.assertIn("identity_null:contract", problems)
+
+    def test_an_absent_copy_identity_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        del receipt["saved_identity"]
+        receipt["copy"] = {"status": "current", "identity": {}}
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        for field in cl.IDENTITY_FIELDS:
+            self.assertIn(f"identity_mismatch:{field}", problems)
+
+    def test_an_unpinned_identity_is_rejected(self) -> None:
+        problems = cl.compare_join(_control("unpinned-identity"), JOIN["manifest"])["problems"]
+        self.assertIn("identity_not_pinned:revision", problems)
+
+    def test_a_foreign_contract_is_rejected(self) -> None:
+        receipt = copy.deepcopy(JOIN["receipt"])
+        foreign = dict(receipt["copy"]["identity"])
+        foreign["contract"] = "astrid.clip-copy.v2"
+        receipt["copy"] = {"status": "current", "identity": dict(foreign)}
+        receipt["saved_identity"] = dict(foreign)
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("contract_not_astrid_clip_copy_v1", problems)
+
+    def test_a_pinned_copy_off_the_target_timeline_is_rejected(self) -> None:
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["copy"]["timeline"] = "some-other-timeline"
+        problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
+        self.assertIn("pinned_copy_off_target:timeline", problems)
+
+    def test_a_pinned_copy_off_the_target_graphics_is_rejected(self) -> None:
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["copy"]["clip"] = "not-a-target-graphic"
+        problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
+        self.assertIn("pinned_copy_off_target:clip", problems)
+
+
 class CliTest(unittest.TestCase):
     def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
