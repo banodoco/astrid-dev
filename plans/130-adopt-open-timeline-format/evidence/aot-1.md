@@ -330,7 +330,7 @@ A second maintainer reproduces one revision as follows. All steps are read-only 
 2. **Verify the pins.** `git rev-parse HEAD` after `git checkout` equals the pin in step 1; `git fetch origin <sha>` also resolves, so the pin is reachable.
 3. **Verify the artifacts.** `md5sum` each file in section 2 against the recorded md5, and confirm the runtime contract `COMPONENT_MANIFEST_SHA256`/`SCHEMA_DIGEST` (`runtime_protocol/contract_metadata.py:3-6`) against the agent/app generated clients (section 3.1).
 4. **Runtime environment.** Python `>= 3.11`; install the runtime's `test` extra (`pytest>=8`, `pytest-timeout>=2.4`, `pytest-xdist>=3`, `PyYAML>=6`) plus `jsonschema>=4.18` and `referencing>=0.30` (`astrid-runtime` `pyproject.toml:9-13`). `python3 -m pytest` works from the runtime root because `pythonpath = ["tests","packages/python"]` (`pyproject.toml:21`) resolves both the `tests/`-local modules and the `runtime_protocol` package.
-5. **Agent environment.** Install `astrid-agent` `requirements/runtime.lock` (305872 bytes) — note the lock pins `source_commit = 759fa41e…`, **not** the runtime pin (section 3.4). Node per `astrid-agent` `package.json`.
+5. **Agent environment.** Install the Agent's **requirements lock** `astrid-agent` `requirements/runtime.lock` (305872 bytes) **and** the separate **producer lock** `astrid-agent` `runtime.lock.json` (3800 bytes, md5 `700765e415e92a6d81f8727258acb00d`). *(RS1.15: these are two distinct artifacts — the requirements lock is the flattened dependency set; the producer lock is the flat `files` map whose `source_commit = 759fa41ed83e8004abd610966379a6e942902c29` differs from the runtime pin — see §14.)* Node per `astrid-agent` `package.json`.
 6. **App environment.** Node `>= 20.19.0`, npm `10.8.2`; `npm ci` against `astrid-app` `package-lock.json` (352741 bytes). The editor build requires `ASTRID_CHECKOUT` or a bundled browser source (`config/vite/vite.config.ts:66`).
 7. **Match captured outputs.** Run the focused selector in section 9 and compare the fixture-derived facts (`fixture_facts`, `timeline_commit_film_fixture.py:53-66`) and the baseline (`verify_baseline`, `timeline_commit_baseline.py:363`) against the recorded expectations.
 
@@ -440,3 +440,30 @@ Every operand is a literal from `src/integrations/runtime/generated-contract-met
 **(c) Completion accounting (honest residual).** Section 6.1's consumer list is **representative, not exhaustive** (D-13: the App `git grep` timed out). Completing it to an exhaustive per-file census needs an unrestricted grep over the three product trees, which the read budget at this host did not permit. Recorded as residual **D-13 (unresolved)** with the oracle: a maintainer with the three checkouts runs `git grep -n <symbol> <pin>` per repo and appends the hits to §6.1. No claim in this record depends on the list being exhaustive.
 
 **Resolves:** `RS1.3` — the claim is narrowed to a source inventory + proof index; captured-output/installed-renderer proof is reassigned to AOT-4/AOT-5; the inventory residual is D-13 with a named oracle. Not a migration-safety blocker at R19's read-only gate.
+
+## 14. RS1.15 correction — provenance and readiness claims made internally consistent
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.15`. Read-only: the product files were fetched raw at the §1 pins; no product repository is checked out on this host. This section is the **provenance/consistency** repair for AOT-1/AOT-2; it asserts no technical acceptance.*
+
+**What was inconsistent, and the correction.**
+
+1. **"Every cited file is hashed" + a `lines` column (AOT-2 §1, §7, §16, §271, §280).** Withdrawn. AOT-2 §1's columns are `Repo | Path | Bytes | md5` — there is **no `lines` column**. Coverage was extended to the files the finding named as omitted; fetched raw at the §1 pins:
+
+| Repo | Path | Bytes | md5 |
+| --- | --- | --- | --- |
+| agent | `astrid/core/rendering/profile.py` | 10698 | `0a9cf69668b7075879499bd177254f41` |
+| agent | `astrid/core/timeline/banodoco_schema.py` | 24347 | `c04dd04eec11e9b9dc4e84d2444831d3` |
+| app | `src/tools/video-editor/data/shotCompositionTiming.ts` | 5561 | `900394df3c71f5d4e58c44a05cc3f51c` |
+| app | `src/tools/video-editor/hooks/useTimelineSave.ts` | 70964 | `a6c8f5624a868d4541ab430bf07824c5` |
+
+Every citation not in this table or in §2 (AOT-2) is labelled **unverified at this host** rather than implied hashed.
+
+2. **Requirements lock vs producer lock (AOT-1 §8 step 5, corrected in place).** The two are distinct: the **requirements lock** is `astrid-agent requirements/runtime.lock` (305872 B), the **producer lock** is `astrid-agent runtime.lock.json` (3800 B, md5 `700765e415e92a6d81f8727258acb00d`) whose `source_commit = 759fa41e…` ≠ the runtime pin `889a4159…`. A producer-branch receipt is **not** candidate behaviour.
+
+3. **Dev pin abbreviated.** The reviewed dev revision is `banodoco/astrid-dev main` `4cc945391900b11be8af539c8567833b8ec4943b` (AOT-1/AOT-2 review) and the current reviewed head is `5bf1ee8cdc12e3a1f0858a49fbf018655efbcbaf`; both are recorded full-40-hex, never abbreviated.
+
+4. **`inputs.md` — actual overlap/base disposition, not a planning snapshot.** Recorded now in [`inputs.md`](../inputs.md) `Source identities` (RS1.15): no `release/19/plan-130` branch was cut (AOT-1 D-1), the candidate is the three `release/19/main` tips + dev `main`, and **pin invalidation** applies — any change to a §1 pin or blob invalidates every dependent claim in AOT-1/AOT-2 until re-fetched.
+
+5. **Progress vs the reviewed head; no inferred acceptance.** `AOT-2` is recorded complete at the requested reviewed SHA `c8fb8f9e0e6aa08d02766fc5e0d0834f5849c6fc` ([#5329](https://github.com/banodoco/astrid-dev/pull/5329)). RS1's **single round is consumed** (rounds used 1 of 1, verdict HOLD) and the **AOT-3 hold is retained** until every RS1 finding has an explicit disposition — a merged records PR is **not** technical acceptance.
+
+**Resolves:** `RS1.15` — hash coverage corrected to the named files with bytes+md5, the two locks separated, the dev pin recorded full-40-hex, `inputs.md` given the real base/overlap+invalidation rule, and readiness claims reconciled against the exact reviewed head with the AOT-3 hold retained.

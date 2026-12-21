@@ -35,6 +35,8 @@
 
 Planning snapshot: astrid-dev main f4658a4c522f7921256bf8cf1e760540fe2ed0a3. Product source links are initial reference only. Before product work pin exact standalone version and digests, Runtime/Agent/App/schema/pack source tuple, base/donor branches and intended release/plan landing.
 
+**Actual overlap/base disposition (records, timeline-integration-orchestrator, 21 Dec 2026; RS1.15).** The branch cut above has **not** happened: no `release/19/plan-130` branch exists on `astrid-runtime`, `astrid-agent`, `astrid-app` or `astrid-dev`, so the R19 candidate is the three `release/19/main` tips — `astrid-runtime@889a4159bb84699a6be51a7e886291446d3bb938`, `astrid-agent@895d76957cac23c8628673cfc33094444d6bb571`, `astrid-app@857acedc05305576a2d998579e697004e46068ee` — plus `astrid-dev` `main`. No overlap branch has been stacked on a 130 staging SHA, because no staging SHA exists yet. **Pin invalidation:** any change to a pinned SHA or a cited blob invalidates every dependent AOT-1/AOT-2 claim until it is re-fetched at the new pin; record the new SHA here in the same PR that moves a pin. The planning snapshot line below is **context only** and is not a base decision.
+
 ## References
 
 [Plan 129](../129-open-creative-documents/plan.md) · [Design principles](../129-open-creative-documents/design-principles.md) · [LS-007](../../vision/gaps/LS-007-open-creative-documents.md) · [Plan 100](../100-language-independent-foundation/plan.md) · [Plan 102](../102-one-timeline-engine/plan.md).
