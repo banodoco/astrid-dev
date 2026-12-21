@@ -10,7 +10,7 @@
 
 **Estimate:** about 5–6
 
-**Waiting on:** the owner's go to queue it (ready, held by the owner on 9 Nov); scope agreement; owner decisions D1–D9; advisor critique; Plan 32 T6 (G1–G3 can start now)
+**Waiting on:** the owner's go to queue it (ready, held by the owner on 9 Nov); scope agreement; owner decisions D1–D9; advisor critique; Plan 32 R18-2 (G1–G3 can start now)
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
@@ -80,17 +80,17 @@ What already exists, with file:line evidence, is in [inputs.md](inputs.md#planni
 
 1. G1 characterizes today's behaviour.
 2. G2 (the value and lineage) and G3 (the timeline checks) run in parallel with each other and with Plan 32.
-3. G4 applies the destination on the one `generate`. It waits for Plan 32 T6, which rewrites the same facade and invocation symbols.
+3. G4 applies the destination on the one `generate`. It waits for Plan 32 R18-2, which rewrites the same facade and invocation symbols.
 4. G5: the CLI, `generate land` and the skill commands.
 5. G6: the wording.
 6. The review rounds.
 
-**Critical path:** Plan 32 T6 → G4 → G5 → G6 → R. All proof is on CPU, with an in-process Runtime. See [tasks.md](tasks.md). Recording this plan authorizes no implementation.
+**Critical path:** Plan 32 R18-2 → G4 → G5 → G6 → R. All proof is on CPU, with an in-process Runtime. See [tasks.md](tasks.md). Recording this plan authorizes no implementation.
 
 ## Interfaces and handoff
 
 - **Consumes:**
-  - Plan 32 T6's single `generate(entry, inputs, placement)` (its landed Agent revision, recorded in [inputs.md](inputs.md#source-identities) before G4);
+  - Plan 32 R18-2's single `generate(entry, inputs, placement)` (its landed Agent revision, recorded in [inputs.md](inputs.md#source-identities) before G4);
   - the Runtime's `generation.publish_v1` and `generation.variant.append` effects, unchanged at Runtime `744cf248`;
   - the timeline media add.
 - **Produces:**
@@ -99,7 +99,7 @@ What already exists, with file:line evidence, is in [inputs.md](inputs.md#planni
   - `astrid generate land TASK_ID`.
 - **Coordination:**
   - Plan 32 S1 rewrites the same generation skill, so this plan's skill section lands after S1;
-  - Plan 32 T6 also edits `astrid/core/generation/delivery.py`; G5's CLI delivery change merges after it.
+  - Plan 32 R18-2 also edits `astrid/core/generation/delivery.py`; G5's CLI delivery change merges after it.
 
 ## Completion
 

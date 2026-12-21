@@ -6,7 +6,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — The owner (Hannah) gave the direction on 9 Nov 2026, paraphrased from speech by the coordinator: reduce creative friction. The caller must be able to say, in the generate request itself, that the result is a variant of an existing generation, that it is promoted to main, and that it goes on the timeline at time T on track X, so no follow-up calls are needed. Proof is CPU tests only, with no GPU or RunPod run. There is no traceable record of that direction yet, and the design choices D1–D9 below are not yet agreed. Next: the owner confirms the end state and D1–D9 in this scope PR, and the PR records that decision with its link.
+**Scope decision:** Accepted (owner, 21 Dec 2026, [#5140 comment 7912712676](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7912712676)) — the owner unpaused this plan and authorized `$0` CPU-only product writes in `release/19/plan-37` alongside Plans 54 and 55, keeping Plans 54/55 priority on shared writers and zero paid GPU/external spend, and directed that if the plan is not ready at the Release 19 freeze it moves cleanly to the next release without pausing execution. The original 9 Nov 2026 direction: the owner (Hannah) gave the direction, paraphrased from speech by the coordinator: reduce creative friction. The caller must be able to say, in the generate request itself, that the result is a variant of an existing generation, that it is promoted to main, and that it goes on the timeline at time T on track X, so no follow-up calls are needed. Proof is CPU tests only, with no GPU or RunPod run. There is no traceable record of that direction yet, and the design choices D1–D9 below are not yet agreed. Next: the owner confirms the end state and D1–D9 in this scope PR, and the PR records that decision with its link.
 
 **Prior art:** Read at Agent `origin/cand/29-r12` = `ff40f2c684fc7ce22e42a5cacda5c63a0c8800a9`, Runtime `744cf24874ea851f95949a706725aba19d18222f` and App `cand/29-r12` = `3274a9c0756f2950929d7881795c3c7e97e74aa2`. Findings are in [Prior art in detail](#prior-art-in-detail). In short:
 - lineage and promotion exist on the catalog generation route and settle atomically in the Runtime;
@@ -140,7 +140,7 @@ Agreed review rounds: pending. The recommendation is **2** (an ordinary Agent-on
 | astrid-runtime | — | `744cf24874ea851f95949a706725aba19d18222f` | Read only; unchanged by the recommended scope |
 | astrid-app | `cand/29-r12` | `3274a9c0756f2950929d7881795c3c7e97e74aa2` | Read only; unchanged |
 
-Before G1: record the Agent base. That is Plan 32's integration head for G1–G3, and the head with Plan 32 T6 landed for G4 onwards. For Release 19 the agent base is `release/19/main = 895d7695…`; the line numbers above and the `Plan 32 T6` id are stale — see the [R19 source reconciliation note](evidence/2026-12-20-r19-source-reconciliation/README.md).
+Before G1: record the Agent base. That is Plan 32's integration head for G1–G3, and the head with Plan 32's R19 SDK `generate` boundary (`R18-2`) landed for G4 onwards. For Release 19 the agent base is `release/19/main = 895d7695…`; the line numbers above and the `Plan 32 T6` id are stale — see the [R19 source reconciliation note](evidence/2026-12-20-r19-source-reconciliation/README.md).
 
 ## References
 
