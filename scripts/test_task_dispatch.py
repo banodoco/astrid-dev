@@ -2041,7 +2041,9 @@ class TaskDispatchTests(unittest.TestCase):
         reserved = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
         fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
         calls = []
-        self.stub(d, "command", side_effect=lambda *argv, **kw: calls.append(list(argv)) or "")
+        origin = "https://github.com/banodoco/astrid-dev.git"
+        self.stub(d, "command", side_effect=lambda *argv, **kw: calls.append(list(argv)) or (
+            origin if argv[1:3] == ("config", "--get") else ""))
         self.stub(d, "load_workspace")
         invoke = self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
         check = self.stub(d, "check_holder")
@@ -2051,14 +2053,54 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual([c.args[1:] for c in invoke.call_args_list],
                          [("task-claim", ["125", "R1.1", "--session", "deploy", "--holder", fresh.holder])])
         self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
-        # One local clone to run the transition in, and nothing else: no push, no PR, no branch.
-        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]])
+        # One local clone to run the transition in, carrying ROOT's own origin URL onto it, and
+        # nothing else: no push, no PR, no branch.
+        self.assertEqual([argv[:2] for argv in calls
+                          if argv[:2] not in (["git", "config"], ["git", "remote"])],
+                         [["git", "clone"]])
         progress_pr.assert_not_called()
         # A pass of reserved starts alone claims nothing and writes nothing anywhere.
         calls.clear()
         self.assertIsNone(d.claim([reserved], "deploy", self.args.state_dir))
         self.assertEqual(calls, [])
         self.assertEqual(invoke.call_count, 1)
+
+    def test_a_records_checkout_carries_the_checkout_origin_so_its_identity_resolves(self):
+        """TOOL-FAULT dispatch-records-checkout-origin-identity, 21 Dec 2026: `git clone --local`
+        pointed the throwaway clone's origin at ROOT's filesystem path, which
+        `workspace.repository_identity()` refuses, so every programmatic claim died inside
+        `task-claim` with "cannot determine repository identity from git origin". The clone carries
+        ROOT's own origin URL, verbatim and with no ASTRID_DEV_REPOSITORY override, while a ROOT
+        without one stays exactly as usable as it was."""
+        home = Path(tempfile.mkdtemp(prefix="dispatch-origin-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        source = home / "records"
+        source.mkdir()
+
+        def git(*argv):
+            return subprocess.run(["git", "-C", str(source), "-c", "user.name=Test",
+                                   "-c", "user.email=test@example.invalid", *argv],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "--quiet", "--initial-branch", "main")
+        (source / "records.md").write_text("records\n", encoding="utf-8")
+        git("add", "records.md")
+        git("commit", "--quiet", "-m", "records")
+        overridden = patch.dict(os.environ)
+        overridden.start()
+        self.addCleanup(overridden.stop)
+        os.environ.pop(d.REPOSITORY_ENV, None)
+        with patch.object(d, "ROOT", source):
+            # A ROOT with no origin of its own: the clone is left exactly as `git clone` made it.
+            with d.records_checkout() as clone:
+                self.assertTrue((clone / "records.md").is_file())
+                self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
+                                 str(source))
+            git("remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")
+            with d.records_checkout() as clone:
+                self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
+                                 "https://github.com/banodoco/astrid-dev.git")
+                self.assertEqual(d.repository_identity(clone), "banodoco/astrid-dev")
 
     def progress_github(self):
         """A `command` stand-in for the real `progress_pr`: a tiny GitHub holding the lane's open
@@ -2644,8 +2686,11 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))
         self.assertNotIn("error", report)
         self.assertEqual([argv for argv in calls if argv[0] == "gh"], [], "a claim asks GitHub for nothing")
-        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]],
-                         "one throwaway local clone to claim in, and no branch or push")
+        self.assertEqual([argv[:2] for argv in calls
+                          if argv[:2] not in (["git", "config"], ["git", "remote"])],
+                         [["git", "clone"]],
+                         "one throwaway local clone to claim in, carrying ROOT's own origin URL, "
+                         "and no branch or push")
 
     def test_refused_claim_in_batch_writes_no_phantom_reconcile_for_unclaimed_jobs(self):
         """TOOL-FAULT dispatch-phantom-reconcile-on-abort: when a batch's task-claim refuses one

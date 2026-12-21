@@ -62,9 +62,11 @@ class DispatchIntegrationTests(unittest.TestCase):
             job = dispatch.Job(spec, "dp-D-1-e1", "muse", dispatch.runner.DEFAULT_MODEL, None, ("demo.py",))
             calls.clear()
             dispatch.claim([job], fixture.DISPATCHER, home / "state")
-            # The claim runs `task-claim` in one throwaway local clone and stops there: no `gh` call,
-            # no branch and no push reaches the records remote, which still holds main alone.
-            self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]], calls)
+            # The claim runs `task-claim` in one throwaway local clone — carrying ROOT's own origin
+            # URL onto it — and stops there: no `gh` call, no branch and no push reaches the records
+            # remote, which still holds main alone.
+            self.assertEqual([argv[:2] for argv in calls],
+                             [["git", "clone"], ["git", "config"], ["git", "remote"]], calls)
             self.assertEqual(
                 fixture.git("-C", str(remote), "for-each-ref", "--format=%(refname:short)"), "main")
             # The claim's record is the plan board's own RESERVATION post, naming the holder the
