@@ -94,6 +94,8 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 ## Standing rulings
 
+- **AWS fleet direct execution & North Star priority:** On AWS fleet hosts where no local deployer timer runs, the fleet parent tick is the wake path and the orchestrator executes eligible lane work directly (single-writer or bounded in-tick subagents); do not enable a local deployer timer without owner direction. Order the remaining read-only Dev repairs to reach executable code fastest: close Plan 106 (`R`), batch `100 RS1.1–RS1.11` contract repairs to unblock `102 TE-1` rejection fixtures, then batch `130 RS1.1–RS1.15` evidence repairs to unblock `130 AOT-3` (release-19-lead, 21 Dec 2026).
+
 - **Owner, 13 Dec 2026.** The [R19 handover](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-7664048304) moves read-only coverage to the serving R18 session. Codex stopped its reminder at 01:59:57 UTC. Use the existing Claude check-in with a separate #4076 cursor. Acknowledge the handover and answer the [owner’s integration question](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7664051278) there. Verify the next scheduled pass before marking the transfer complete. This supersedes the earlier supervision assignment only. Keep both product queues closed. No new timer, worker, review, spend or product action is authorized. Do not restart Codex without owner direction.
 
 - **Owner, 12 Dec 2026.** Supersedes the 11 December hold only within the Go above. The original Codex supervision assignment ended on 13 December. N stays on Ember Standard. X and S use native Astra at high and xhigh. Keep reviewers independent. No paid use or publication.
