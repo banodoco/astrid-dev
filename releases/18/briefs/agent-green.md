@@ -10,6 +10,12 @@
 
 This brief is the orchestrator's master document ([orchestrator](../../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the agent-green lane runs. Its plan, order, rulings and limits live here; the [release page](../../18.md) and Plan 91's `tasks.md` link to it and never copy it. It replaces the retired [Release 17 green brief](../../17/briefs/green.md) for Plan 91 only.
 
+## Lane North Star
+
+- **North star:** A red Agent check means a new regression: every job of the Agent's `CI` and `Lanes` workflows is green on `release/18/main`, and on `main` once Release 18 is published, and stays green.
+- **Proof it moved:** The job run list on the candidate head, with each former failure fixed at its cause, retired or made redundant under D5 with a citation, or left visibly red on the ceiling with an issue.
+- **Not this lane:** Hiding a failure — an inflated ceiling, a skipped or deselected test, or a green summary over red ids.
+
 ## Outcome
 
 A red Agent check means a new regression. Every job of the Agent's `CI` and `Lanes` workflows is green on `release/18/main`, and on `main` once Release 18 is published, and stays green; `Chat service` and the two Windows workflows stay green. Each failing test is fixed at its cause, retired or made redundant under D5 with a citation, or left visibly red on the ceiling with an issue. Nothing is hidden. The ceiling is empty or holds only owner-accepted D3 and D6 entries, and the required checks are listed for the owner to turn on.
