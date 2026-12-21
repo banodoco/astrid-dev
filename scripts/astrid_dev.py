@@ -114,13 +114,26 @@ def _staged_change_paths(worktree: Path) -> list[str]:
     return paths
 
 
+def _projects_prefix(worktree: Path) -> str:
+    from workspace import get_workspace
+
+    settings = get_workspace(worktree) if (worktree / "otto.toml").is_file() else get_workspace()
+    return settings.relative_path("projects").as_posix().rstrip("/")
+
+
 def _extract_staged_plan_card(worktree: Path, paths: list[str]) -> tuple[str | None, str | None]:
     plan = None
     card = None
-    tasks_path = next((path for path in paths if re.fullmatch(r"plans/\d+-[^/]+/tasks\.md", path)), None)
+    prefix = re.escape(_projects_prefix(worktree))
+    tasks_pattern = re.compile(rf"^{prefix}/(\d+)-[^/]+/tasks\.md$")
+    tasks_path = None
+    for path in paths:
+        match = tasks_pattern.fullmatch(path)
+        if match:
+            tasks_path = path
+            plan = match.group(1)
+            break
     if tasks_path:
-        match = re.match(r"plans/(\d+)-", tasks_path)
-        plan = match.group(1) if match else None
         diff = _git(worktree, "diff", "--unified=0", "--", tasks_path, check=False).stdout
         for line in diff.splitlines():
             if line.startswith("+") and not line.startswith("+++") and line[1:].lstrip().startswith("|"):
