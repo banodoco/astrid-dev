@@ -2515,6 +2515,16 @@ def records_checkout():
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
         command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        # `--local` points the clone's origin at ROOT's filesystem path, which
+        # workspace.repository_identity() refuses, so a transition that reads the workspace identity
+        # (`task-claim` does) failed on every programmatic claim. Carry ROOT's own origin URL across
+        # verbatim — a ROOT without one is left exactly as it is.
+        try:
+            origin = command("git", "config", "--get", "remote.origin.url")
+        except subprocess.CalledProcessError:
+            origin = ""
+        if origin:
+            command("git", "remote", "set-url", "origin", origin, cwd=path)
         yield path
 
 
