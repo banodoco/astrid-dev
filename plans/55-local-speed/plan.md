@@ -4,9 +4,9 @@
 
 **Goal:** On your own computer with the model already loaded, a generation comes back in the time the model takes: Astrid adds under a tenth of a second for a caller that is already connected.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** `generation-speed-orchestrator` (lane [generation-speed](../../releases/19/briefs/generation-speed.md)), the Release 19 accountable session
+**Owner:** generation-speed-orchestrator
 
 **Target milestone:** 0.2
 
