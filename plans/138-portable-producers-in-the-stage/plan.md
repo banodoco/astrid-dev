@@ -24,6 +24,8 @@ Use one Stage inspector for a transparent graphic with three sources. Demonstrat
 
 Reuse [125](../125-element-runtime-adapters/plan.md), [128](../128-pack-renderers-assembled/plan.md) and the existing clip registry. The new outcome is an editable producer surviving transfer between machines. No new render service, automatic code execution on open, custom language runtime, arbitrary nesting or distributed execution.
 
+R1.1b is split into two single-repository `X` cards — `R1.1b-agent` (`banodoco/astrid-agent`, the declared `managedCopy` producer and copy binding) and `R1.1b-app` (`banodoco/astrid-app`, the clip-copy client wiring) — each authored through `scripts/glm_runner.py run --route glm` (Lead R253.2, 21 Dec 2026); the App part consumes the exact binding payload the Agent part pins.
+
 ## Sequence and readiness
 
 Run PG-1 on the R18 installation alongside the other two plans. Build the App inspector and Agent output checks independently against those examples. Test the edit and offline fallback alone in PG-4. After the other plans land, check the [joined journey](journey.md) against the pinned receipts and request one final review. The Qualifier runs it on the frozen build. [130](../130-adopt-open-timeline-format/plan.md) and [102](../102-one-timeline-engine/plan.md) will reuse these examples in R19. No adoption branch or Teimlein binary is needed here.
