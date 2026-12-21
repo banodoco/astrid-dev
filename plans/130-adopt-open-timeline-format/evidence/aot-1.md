@@ -389,3 +389,54 @@ A second maintainer reproduces one revision as follows. All steps are read-only 
 **Absent integrations — recorded as absent.** AOT-1 does **not** establish the corresponding independent package, parser, bindings, profile, operation vectors and loss matrix as the target of the mapping (findings RS1.5/RS1.7 own that matrix; `AOT-3` owns the approved mapping). The paired legacy↔OCD-12 artifact comparison does not exist in this record and is not claimed.
 
 **Resolves:** `RS1.1` (identity/pin half; the operation matrix and reverse mapping belong to `RS1.5`/`RS1.7`).
+
+## 12. RS1.2 correction — reproducible tuple, and `supportsFullV2Commit()` is **true** at the pin
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.2` of the `plan-130-reviewer` round-1 finding [`#7897699931`](https://github.com/banodoco/astrid-dev/issues/5303#issuecomment-7897699931). Read-only: the App files below were fetched raw at the pin (`raw.githubusercontent.com`); no product repository is checked out on this host.*
+
+**What §3.1 got wrong.** §3.1 concluded the App's `supportsFullV2Commit()` "cannot return true" against the pinned Runtime because the App generated `SCHEMA_DIGEST` (`sha256:b34b4e1b…`) differs from the Runtime `SCHEMA_DIGEST` (`sha256:86801699…`). That compares the wrong two values: `supportsFullV2Commit()` reads **module constants**, not the connected server's digest.
+
+**Verified at `astrid-app@857acedc05305576a2d998579e697004e46068ee`, `src/integrations/runtime/contract-metadata.ts`.** The function body is:
+
+```ts
+return PROTOCOL === 'workspace.v1' && (CONTRACT_VERSION as string) === '0.2.15'
+  && COMPONENT_MANIFEST_SHA256 === 'sha256:7b74a8df08c86bbd8168d11272f13abd3e76becc2bcb4cbed799f11dc2f85f34'
+  && FULL_V2_SCHEMA_DIGESTS.has(SCHEMA_DIGEST)
+  && (OPERATIONS as readonly string[]).includes('commitTimeline')
+  && (OPERATIONS as readonly string[]).includes('listTimelineCommits');
+```
+
+Every operand is a literal from `src/integrations/runtime/generated-contract-metadata.ts` at the same pin: `PROTOCOL = "workspace.v1"`, `CONTRACT_VERSION = "0.2.15"`, `COMPONENT_MANIFEST_SHA256 = "sha256:7b74a8df08c86bbd8168d11272f13abd3e76becc2bcb4cbed799f11dc2f85f34"`, `SCHEMA_DIGEST = "sha256:b34b4e1b7efeab23c7c85508a5b5249a0da496863babe7dd982bacd96b4abd22"` — which is a member of `FULL_V2_SCHEMA_DIGESTS` (`contract-metadata.ts`, comment "Release 17 Runtime 35a1cda7") — and `OPERATIONS` includes **both** `commitTimeline` and `listTimelineCommits`. **All six predicates hold, so `supportsFullV2Commit()` returns `true` at the pin.** §3.1's opposite conclusion is withdrawn.
+
+| Component | Pin | Reports |
+| --- | --- | --- |
+| `astrid-runtime` | `889a4159…` | `SCHEMA_DIGEST = sha256:86801699…`, `COMPONENT_MANIFEST_SHA256 = sha256:7b74a8df…` (`runtime_protocol/contract_metadata.py:3-5`) |
+| `astrid-agent` | `895d7695…` | `CONTRACT_VERSION = 0.2.15`, same manifest, `SCHEMA_DIGEST = sha256:b34b4e1b…`; `runtime.lock.json` `source_commit = 759fa41e…` |
+| `astrid-app` | `857acedc…` | generated `CONTRACT_VERSION = 0.2.15`, same manifest, `SCHEMA_DIGEST = sha256:b34b4e1b…` |
+
+**The digest divergence is by design, and it is what the static gate is built to tolerate.** The App/Agent generated client names its own `SCHEMA_DIGEST` (`b34b4e1b…`), while the connected Runtime pin serves `86801699…`. The **live** compatibility path is the separate accepted-set check: `contract-metadata.ts` exports `RUNTIME_ACCEPTED_SCHEMA_DIGESTS = [RUNTIME_SCHEMA_DIGEST, ...LEGACY_RUNTIME_SCHEMA_DIGESTS]` from `src/integrations/runtime/runtime-update-contract.mjs`, which lists ten legacy digests. **`sha256:86801699…` is not among them at the pin**, so the *static* commit-ABI gate passes but the *live* handshake against this exact Runtime pin is **not yet shown**; `AOT-3` must confirm it on the installed candidate. This is the "separate live compatibility check" RS1.2 asks to trace (`runtime-update-contract.mjs`, not `contract-metadata.ts`).
+
+**Reproducible tuple / update matrix (source-derived).** Installed baseline = Runtime `889a4159…` + Agent `895d7695…` + App `857acedc…`, manifest `sha256:7b74a8df…` on all three. The update matrix is the App's accepted digest set: `b34b4e1b…` (generated current) plus the ten `LEGACY_RUNTIME_SCHEMA_DIGESTS` (`runtime-update-contract.mjs`). A candidate Runtime whose served digest is outside that set is **not** a compatible installation and must be blocked or given an explicit override; no such override exists at the pin.
+
+**Resolves:** `RS1.2` — tuple recorded, the false `supportsFullV2Commit()` conclusion corrected, and the live handshake against `86801699…` carried to `AOT-3` as an open installed-check.
+
+## 13. RS1.3 correction — narrowing the AOT-1 claim and the baseline proof index
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.3` of the same finding. No product repository is checked out on this host; nothing below is re-executed.*
+
+**What §5/§7 overclaimed.** §5 and §7 read as if AOT-1 established shipped native-edit and dependable-save **behaviour**; a read-only source record cannot. AOT-1 delivers a **source inventory and a proof index**, not a captured-output comparison and not installed renderer behaviour. The two are separated here.
+
+**(a) Source inventory — the load-bearing consumers AOT-1 did resolve.** From §3.1/§6.1 at the pin:
+
+| Shipped behaviour | Consumer at the pin | Class |
+| --- | --- | --- |
+| Native edit → immutable commit (Plan 18/121) | `astrid-agent astrid/sdk/timeline/commit.py` (96541 B) → Runtime `commitTimeline` (`runtime_protocol/service.py:3337`); App client `src/integrations/runtime/timeline-commit-types.ts` (27405 B) | source inventory |
+| Dependable save / handoff (Plan 63) | App `src/tools/video-editor/hooks/useTimelineSave.ts` → `createTimelineLocalSaveHandoff` → Runtime receipt; inverse at `src/tools/video-editor/hooks/timelineLocalSaveHandoff.ts:408` | source inventory |
+| Copied-film selector (Plan 121) | `astrid-runtime tests/test_timeline_commit_film_fixture.py` + `tests/timeline_commit_film_fixture.py` | focused selector (below) |
+| Media short-id (Plan 131) | `astrid-agent astrid/sdk/media_ids.py` | source inventory |
+
+**(b) Baseline proof index — what is *runnable* vs what is *deferred*.** The one read-only selector AOT-1 can name with certainty on the Runtime checkout is `python3 -m pytest -q tests/test_timeline_commit_film_fixture.py` (Runtime root; the row itself records it as a historical baseline, not migration success). The **captured-output comparison and installed renderer behaviour are AOT-4/AOT-5 obligations** (`integration.md:14`) and are explicitly **not** claimed at AOT-1; recording them here as run would overstate a source trace.
+
+**(c) Completion accounting (honest residual).** Section 6.1's consumer list is **representative, not exhaustive** (D-13: the App `git grep` timed out). Completing it to an exhaustive per-file census needs an unrestricted grep over the three product trees, which the read budget at this host did not permit. Recorded as residual **D-13 (unresolved)** with the oracle: a maintainer with the three checkouts runs `git grep -n <symbol> <pin>` per repo and appends the hits to §6.1. No claim in this record depends on the list being exhaustive.
+
+**Resolves:** `RS1.3` — the claim is narrowed to a source inventory + proof index; captured-output/installed-renderer proof is reassigned to AOT-4/AOT-5; the inventory residual is D-13 with a named oracle. Not a migration-safety blocker at R19's read-only gate.
