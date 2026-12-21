@@ -4,9 +4,9 @@
 
 **Goal:** Let an agent add a creative tool using established pack/extension contracts, test it on real work and maintain it through changes without overriding the creator's control.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** molten-workspace-orchestrator
 
 **Target milestone:** 0.3
 
