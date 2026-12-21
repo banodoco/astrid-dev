@@ -1,5 +1,7 @@
 # ComfyUI Desktop and existing environments
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-93 62e8b4aa84faa631ca89e031b0604a61cb1a0287. Keep the Windows and tester gates. The incomplete review has used 1/1.
+
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
 
 **Project:** ComfyUI Desktop and existing environments

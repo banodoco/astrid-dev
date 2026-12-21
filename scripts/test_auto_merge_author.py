@@ -1,5 +1,8 @@
 """Tests for visibility-independent author authorization."""
+import os
 import unittest
+from unittest.mock import patch
+
 from auto_merge_author import with_verified_author
 from auto_merge import eligibility_reason
 
@@ -38,6 +41,71 @@ class AuthorTests(unittest.TestCase):
         self.assertEqual(eligibility_reason(False, a, ["hold"], "", ["docs/x.md"]), "hold label")
         self.assertEqual(eligibility_reason(False, a, [], "Owner decision needed", ["docs/x.md"]), "Owner decision needed in body")
         self.assertEqual(eligibility_reason(False, a, [], "", ["scripts/x.py"]), "changed path outside planning content")
+
+
+class WorkerBotTests(unittest.TestCase):
+    """The pinned worker App is trusted by identity, never by a bare login."""
+    REPO = "banodoco/astrid-dev"
+    LOGIN = "astrid-worker-c954b8f9[bot]"
+    ID = 370383414
+
+    def pr(self, user=None, head=None):
+        return {"user": user or {"id": self.ID, "login": self.LOGIN, "type": "Bot"},
+                "author_association": "CONTRIBUTOR",
+                "head": {"repo": {"full_name": self.REPO if head is None else head}},
+                "base": {"repo": {"full_name": self.REPO}}}
+
+    def trusted(self, pr):
+        author = pr["user"]
+        permission = {"user": {"id": author["id"], "login": author["login"]}, "permission": "none"}
+        return with_verified_author(pr, permission)["author_association"]
+
+    def test_pinned_bot_same_repo_planning_pr_is_eligible(self):
+        self.assertEqual(self.trusted(self.pr()), "COLLABORATOR")
+        self.assertIsNone(eligibility_reason(False, "COLLABORATOR", [], "", ["docs/x.md"]))
+
+    def test_exact_login_and_id_and_same_repo_are_required(self):
+        cases = {
+            "wrong numeric id": self.pr(user={"id": 999, "login": self.LOGIN, "type": "Bot"}),
+            "missing bot suffix": self.pr(user={"id": self.ID, "login": "astrid-worker-c954b8f9", "type": "Bot"}),
+            "lookalike login": self.pr(user={"id": self.ID, "login": "astrid-worker-deadbeef[bot]", "type": "Bot"}),
+            "not a bot account": self.pr(user={"id": self.ID, "login": self.LOGIN, "type": "User"}),
+            "fork of the repository": self.pr(head="mallory/astrid-dev"),
+            "no head repository": {"user": {"id": self.ID, "login": self.LOGIN, "type": "Bot"},
+                                   "author_association": "CONTRIBUTOR",
+                                   "base": {"repo": {"full_name": self.REPO}}},
+        }
+        for case, pr in cases.items():
+            with self.subTest(case=case):
+                self.assertEqual(self.trusted(pr), "NONE")
+                self.assertIsNotNone(eligibility_reason(False, "NONE", [], "", ["docs/x.md"]))
+
+    def test_trusted_bot_still_obeys_every_other_guard(self):
+        association = self.trusted(self.pr())
+        self.assertEqual(association, "COLLABORATOR")
+        self.assertEqual(eligibility_reason(True, association, [], "", ["docs/x.md"]), "draft pull request")
+        self.assertEqual(eligibility_reason(False, association, ["hold"], "", ["docs/x.md"]), "hold label")
+        self.assertEqual(eligibility_reason(False, association, [], "Owner decision needed", ["docs/x.md"]),
+                         "Owner decision needed in body")
+        self.assertEqual(eligibility_reason(False, association, [], "", ["scripts/x.py"]),
+                         "changed path outside planning content")
+        self.assertEqual(eligibility_reason(False, association, [], "", ["releases/13.md"]),
+                         "release brief patch unavailable")
+
+    def test_pin_is_configurable_with_compiled_defaults(self):
+        permission = {"user": {"id": self.ID, "login": self.LOGIN}, "permission": "none"}
+        with patch.dict(os.environ, {"WORKER_APP_BOT_LOGIN": "other-worker[bot]", "WORKER_APP_BOT_ID": "4242"}):
+            other = {"user": {"id": 4242, "login": "other-worker[bot]", "type": "Bot"},
+                     "head": {"repo": {"full_name": self.REPO}}, "base": {"repo": {"full_name": self.REPO}}}
+            self.assertEqual(with_verified_author(
+                other, {"user": {"id": 4242, "login": "other-worker[bot]"}, "permission": "none"})["author_association"],
+                "COLLABORATOR")
+            self.assertEqual(with_verified_author(self.pr(), permission)["author_association"], "NONE")
+        # An unset/empty variable falls back to the pin; a non-numeric id is refused.
+        for value, expected in (("", "COLLABORATOR"), ("not-a-number", "NONE")):
+            with self.subTest(worker_app_bot_id=value), patch.dict(os.environ, {"WORKER_APP_BOT_ID": value}):
+                self.assertEqual(with_verified_author(self.pr(), permission)["author_association"], expected)
+
 
 class ReconcileFailureTests(unittest.TestCase):
     def test_permission_error_cancels_only_own_request(self):

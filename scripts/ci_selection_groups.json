@@ -48,9 +48,11 @@
         "scripts/test_checks.py",
         "scripts/test_ci_selection.py",
         "scripts/test_ci_shards.py",
+        "scripts/test_codex_cloud.py",
         "scripts/test_codex_runner.py",
         "scripts/test_dev_transitions.py",
         "scripts/test_dispatch_accept.py",
+        "scripts/test_dispatch_bind.py",
         "scripts/test_dispatch_load.py",
         "scripts/test_dispatch_proof.py",
         "scripts/test_dispatch_refresh.py",
@@ -80,12 +82,17 @@
         "scripts/test_run_prepare.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_skill_builder.py",
+        "scripts/test_stale_wait.py",
         "scripts/test_task_dispatch.py",
         "scripts/test_task_dispatch_e2e.py",
+        "scripts/test_transfer_replay.py",
         "scripts/test_views.py",
         "scripts/test_vision_roadmap.py",
         "scripts/test_vision_subject.py",
-        "scripts/test_workspace.py"
+        "scripts/test_workspace.py",
+        "scripts/worker_replay/test_campaign.py",
+        "scripts/worker_replay/test_inference.py",
+        "scripts/worker_replay/test_replay.py"
       ],
       "always": true
     },
@@ -295,6 +302,7 @@
         "releases/**",
         "scripts/agent_tests.py",
         "scripts/test_agent_tests.py",
+        "scripts/test_transfer_replay.py",
         "strategy.md",
         "templates/**",
         "templates/project/**",
@@ -328,6 +336,7 @@
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
         "scripts/test_ci_compare.py",
+        "scripts/test_codex_cloud.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_sweep_check.py"
       ]

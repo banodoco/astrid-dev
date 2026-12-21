@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** `release-17-lead` pending the owner-hosted `r17-qualifier` replacement; the prior Codex session is stopped
+**Owner:** `r17-qualifier`, an owner-hosted Codex manager on GLM-5.4 (owner, 15 Dec 2026; [HANDOVER](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7721034365)); the prior Claude Code Cloud session `session_011EzfW1CPAMT4n2h6uWt8xr` is stopped
 
 **Estimate:** TBD after the Release 16 verdict, reused harness inventory and approved machine matrix; freeze must allow full proof, a repair and a rerun.
 

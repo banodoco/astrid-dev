@@ -4,9 +4,9 @@
 
 **Goal:** When the model is already loaded, a generation returns in about the time the model takes: under 5 seconds of overhead on a rented machine, then under half a second, and under a tenth of a second on a creator's own computer.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** generation-speed-orchestrator
 
 **Target milestone:** 0.2
 
@@ -42,6 +42,8 @@ The end state, stated from first principles. Every task in [tasks.md](tasks.md) 
 4. **Lean on ComfyUI.** It already keeps models resident and evicts on demand (`comfy/model_management.py:893-983`), validates on submit (`execution.py:846-1238`), caches unchanged nodes between jobs (`comfy_execution/caching.py:102-127`) and announces completion (`server.py:269-290`). Astrid adds only four things: gating before money is spent (on the host, before the claim), provenance (hash once), custody, and translating ComfyUI's errors into its own refusals. Two limits bound this: ComfyUI can queue the valid branches of a graph while reporting errors on the rest (`server.py:1115-1139`), and it lists file names, not verified bytes.
 5. **Content addresses for inputs, compiled workflows and outputs.** An input already on the engine is not sent again; a compiled workflow is reused; an output is hashed once and that digest travels with it. Today inputs are named per task (`astrid/core/generation/backends/comfy_target.py:327`), which also defeats ComfyUI's cache.
 6. **One path for local and remote, always measured.** The same resident executor serves the App, the agent and a rented machine; only the transport differs. Every result carries timing that sums to the wall time, and budget tests are a required check, so the cold path cannot creep back into the warm one.
+
+**Move D — one shared execution and receipt contract (owner, 19 Dec 2026).** This plan (rented GPU: custody, reset, settlement, watchdog) and [Plan 55](../55-local-speed/plan.md) (local machine: fenced pack sessions, job-specific cancellation) are **not two resident-executor designs**. They implement **one shared execution request, content-digest, receipt and lifecycle contract** behind one door — explicitly **not** a replayable Plan 100 document edit log — while each keeps its **own transport implementation and qualification gate**. Item 6 above is that shared door; the contract is what both plans consume and produce. Canonical statement in [Release 19's Rulings](../../releases/19.md#rulings).
 
 Two rules follow from principles 1 and 4, and each has a failure behind it:
 

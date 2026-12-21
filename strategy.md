@@ -2,15 +2,37 @@
 
 Make Astrid an open, dependable, fast and extensible creative environment where people and agents pursue ambitious work and build on one another's tools and knowledge. See our [vision](vision/README.md).
 
-**Last reviewed:** 2026-12-11 for portable generation.
+**Last reviewed:** 2026-12-20 for the Rust and cloud release sequencing.
 
 ## Focus now
 
-Complete [Release 16](releases/16.md) as the 0.1.0 minor release. Make [Release 17](releases/17.md) the user-facing shipping patch and the release that achieves the 0.1 dependability milestone, focused on six implementation projects: 38, 09, 94, 122, 121 and 63, with independent qualification. [Release 18](releases/18.md) is a provisional 0.1-series patch backlog, to be split later; there is no assigned release for the 0.2 milestone yet.
+[Release 18](releases/18.md) is the running 0.1-series patch, and [Release 19](releases/19.md) opened early on 20 Dec 2026 under the early-start exception to run beside it: three lanes — open-timeline integration, the bounded [Molten workspace](releases/19/briefs/molten-workspace.md) witness and the measured [generation-speed](releases/19/briefs/generation-speed.md) programme — prove the studio read-only and faster.
 
-The [prepared portable generation lane](releases/18/briefs/portable-generation.md) proposes a narrow demonstration in Release 18. The broader extensibility and cloud assistance milestones stay at 0.3 and 0.4 respectively.
+Beyond them, three unopened `Draft` releases stage the next milestones: [Release 20](releases/20.md) replaces the timeline engine with one Rust+WASM core and ships the native application, [Release 21](releases/21.md) completes the native headless workspace runtime inside 0.3, and [Release 22](releases/22.md) activates cloud on that runtime. What may start when is stated in [Release sequencing and gating rules](#release-sequencing-and-gating-rules); a draft authorizes no work.
 
-In parallel, investigate the [independent creative foundation](vision/gaps/LS-006-independent-creative-foundation.md) as a proposed route to the extensible-foundations milestone. Use the dependable and fast product as the behavioral reference; aim to establish the common native core before broad cross-modal expansion. See [the proposed architecture](plans/100-language-independent-foundation/architecture.md). This is direction, not a release assignment, a deadline, or a reason to interrupt Releases 15–18.
+The [independent creative foundation](vision/gaps/LS-006-independent-creative-foundation.md) stays the proposed route to the extensible-foundations milestone, and the native core is an implementation behind existing contracts rather than a big-bang rewrite — see [the proposed architecture](plans/100-language-independent-foundation/architecture.md). This is direction, not a release assignment, a deadline, or a reason to interrupt running releases.
+
+## Release sequencing and gating rules
+
+**Set 20 Dec 2026 from independent evidence** — four DeepSeek scout audits, a dual Codex GPT-6.3 Astra sense check (foundations and sequencing) and a Claude Opus 5.5 review, [recorded with their dispositions](releases/20/evidence/rust-and-cloud-release-sense-check.md). These rules say what may start when and what must be true first. They authorize no launch, branch, dispatch, migration, spend or publication.
+
+**One active release per plan.** A plan's rows are worked by the release whose lane holds them, and a plan belongs to one lane brief at a time. A later release may list a plan's rows as a staged pickup — Release 20 carries Plan 100's `NF-4..R` and Plans 102/130's remaining rows while Release 19's lane still holds them — without moving those rows or creating a second writer. No tooling change enforces this; the rule and a lane-brief card allowlist stay a recorded future option.
+
+**What goes when.**
+
+- **Release 18 → 19.** Release 19 opened early beside Release 18 under the early-start exception: the two run on their own dedicated hosts and never share a workspace or a branch, and no Release 20 scope enters an 18 or 19 branch.
+- **Release 19 (0.2, minor).** Proves the studio read-only: the frozen `NF-1..NF-3` contract draft, `102 TE-1`'s rejection fixtures and the `130 AOT-1..AOT-5` staging rehearsal, with zero write or migration.
+- **Release 20 (0.3, minor).** Completes Plan 100 (`NF-4 → NF-5 ∥ NF-6 → R`), cuts the timeline over atomically (`130 AOT-6a..AOT-7` + `102 TE-2..TE-6c`, deletions through the retirement path, no compatibility shim) and ships the native application (`101`), whose `NA-2`/`NA-3` wait on Release 18 `fixes` publishing `public/install` and `install-manifest.json`. Plan 103's 80–180 engineering days do not sit behind it.
+- **Release 21 (0.3, patch).** Completes the native runtime (`103`, `104`) and bounded Plan 18 Phase A against the qualified Release 20 engine; Phases B and C stay off the critical path, so the release stays a patch inside 0.3.
+- **Release 22 (0.4, minor).** Activates cloud once on that runtime (`105`, `26`), on Plan 25's verified contracts, instead of building a hosted backend on Python and rewriting it later.
+
+**The four moves (owner, 19 Dec 2026).** *Move A* — one Rust+WASM timeline authority, with explicit Release 20 deletion exit gates. *Move B* — one content-addressed tool admission and loading path, deleting `DynamicComponentRegistry.ts`. *Move C* — workspace layouts stay App-local, outside the revisioned document envelope; Plan 100's revisioned-layout language is reconciled with it. *Move D* — one shared execution and receipt contract across local and rented executors, not two resident-executor designs.
+
+**Three cross-release handoff guardrails.** *R18 → R19*: parallel early start, no scope bleed into either release's branches. *R19 → R20*: the atomic `130 + 102` cutover happens after Release 19 publishes, using the frozen `TE-1` rejection fixtures as the cross-engine oracle. *R20 → R21 → R22*: each release hands the next a frozen interface, never an implementation to copy.
+
+**Two blocking foundation requirements.** Tool execution must be independently terminable, with a watchdog, rather than relying on a session's lifetime — re-verified through Release 20's native delivery (`101`) and Release 22's hosted isolation (`26`). Before Plan 103 freezes, tenant-scoped transactional storage, object-store, auth and realtime event-replay interfaces are defined, so Release 22 rides directly on 103 instead of rewriting it.
+
+**Drafts authorize nothing.** Releases 20–22 stay `Draft` with no Lead, no `Opened:` date and no lane leaving `prepared`/`Go: Pending` until the owner decides; no plan changes `**Status:**` to `active` from this page.
 
 ## Versions
 
@@ -26,7 +48,7 @@ Target achievement at Release 17, once supported installed-product journeys, rec
 
 <!-- strategy-0.1:start -->
 <!-- Generated by Astrid Dev view: strategy-0.1; sources: releases/*.md, plans/*/plan.md, plans/priority.md. Do not edit. -->
-**Releases:** [Release 12](releases/12.md) · [Release 13](releases/13.md) · [Release 14](releases/14.md) · [Release 15](releases/15.md) · [Release 16 — Make Astrid dependable](releases/16.md) (Final)
+**Releases:** [Release 12](releases/12.md) · [Release 13](releases/13.md) · [Release 14](releases/14.md) · [Release 15](releases/15.md) · [Release 16 — Make Astrid dependable](releases/16.md) (Released)
 <!-- strategy-0.1:end -->
 
 ### Version 0.2
@@ -37,20 +59,24 @@ Proven through substantial real projects, repeatable performance measurements an
 
 <!-- strategy-0.2:start -->
 <!-- Generated by Astrid Dev view: strategy-0.2; sources: releases/*.md, plans/*/plan.md, plans/priority.md. Do not edit. -->
-**Releases:** [Release 17](releases/17.md) · [Release 18](releases/18.md) · [Release 19](releases/19.md)
+**Releases:** [Release 17](releases/17.md) · [Release 18](releases/18.md) · [Release 19 — A liquid workspace, faster takes and the open timeline](releases/19.md) (Draft)
 
-**Targeted projects (not allocated):** [Plan 27](plans/27-video-render-options/plan.md) · [Plan 55](plans/55-local-speed/plan.md) · [Plan 54](plans/54-warm-latency/plan.md) · [Plan 61](plans/61-run-a-release-branch-locally/plan.md) · [Plan 62](plans/62-one-manifest-one-stack/plan.md)
+**Targeted projects (not allocated):** [Plan 27](plans/27-video-render-options/plan.md) · [Plan 61](plans/61-run-a-release-branch-locally/plan.md) · [Plan 62](plans/62-one-manifest-one-stack/plan.md)
 <!-- strategy-0.2:end -->
 
 ### Version 0.3
 
 **Aim:** Extensible foundations — People and agents can add useful tools, components, commands and capabilities through coherent extension contracts without changing core.
 
-Proven by independent frontend/backend extensions that can be installed, updated, used and safely removed.
+Proven by independent frontend/backend extensions that can be installed, updated, used and safely removed. Aim for a bounded, full-stack [Molten demonstration](docs/proposals/molten-03-witness.md): one real video project whose creative document and authority survive meaningful tool, agent, generation and rendering changes. Use the [Molten barometer](https://github.com/banodoco/molten-framework/blob/f2a68bd51076975613e091d09888eaa07d3eef18/barometer.md) to challenge excessive rigidity and excessive fluidity; this proposed witness adds concrete guidance, not a release assignment or a replacement for the broader milestone proof.
 
 <!-- strategy-0.3:start -->
 <!-- Generated by Astrid Dev view: strategy-0.3; sources: releases/*.md, plans/*/plan.md, plans/priority.md. Do not edit. -->
-**Targeted projects (not allocated):** [Plan 36](plans/36-one-credential-path/plan.md) · [Plan 16](plans/16-streamlined-agent-experience/plan.md) · [Plan 24](plans/24-liquid-workspace/plan.md) · [Plan 41](plans/41-agent-managed-tools/plan.md) · [Plan 57](plans/57-pack-database-extensions/plan.md) · [Plan 100](plans/100-language-independent-foundation/plan.md) · [Plan 101](plans/101-native-astrid-application/plan.md) · [Plan 103](plans/103-native-workspace-runtime/plan.md) · [Plan 104](plans/104-provider-independent-agents/plan.md) · [Plan 106](plans/106-creative-foundation-investigation/plan.md)
+**Releases:** [Release 20 — The Rust timeline core and one native application](releases/20.md) (Draft)
+
+**Targeted projects (not allocated):** [Plan 36](plans/36-one-credential-path/plan.md) · [Plan 16](plans/16-streamlined-agent-experience/plan.md) · [Plan 57](plans/57-pack-database-extensions/plan.md)
+
+**Later release allocation — review target:** [Plan 103](plans/103-native-workspace-runtime/plan.md) · [Plan 104](plans/104-provider-independent-agents/plan.md)
 <!-- strategy-0.3:end -->
 
 ### Version 0.4
@@ -61,7 +87,7 @@ Proven by real remote and browser-first creative journeys with durable work, per
 
 <!-- strategy-0.4:start -->
 <!-- Generated by Astrid Dev view: strategy-0.4; sources: releases/*.md, plans/*/plan.md, plans/priority.md. Do not edit. -->
-**Targeted projects (not allocated):** [Plan 26](plans/26-fully-hosted-v2/plan.md) · [Plan 105](plans/105-one-local-cloud-runtime/plan.md)
+**Releases:** [Release 21](releases/21.md) · [Release 22 — Cloud activation (0.4)](releases/22.md) (Draft)
 <!-- strategy-0.4:end -->
 
 ### Version 0.5

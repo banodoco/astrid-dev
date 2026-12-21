@@ -29,6 +29,8 @@ ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
 FROM = re.compile(r"^from_session:\s*(\S+)", re.M)
 ANNOUNCE = re.compile(r"^session:\s*(session_[A-Za-z0-9]+)", re.M)
+COMMENT_URL = re.compile(
+    r"\Ahttps://github\.com/(?P<repo>[^/\s]+/[^/\s]+)/issues/(?P<number>[1-9][0-9]*)#issuecomment-(?P<comment>[1-9][0-9]*)\Z")
 
 
 def planning_repository(root: Path | None = None) -> str:
@@ -39,12 +41,17 @@ def planning_repository(root: Path | None = None) -> str:
 
 
 def api(path: str):
-    """GET a REST path, with GH_TOKEN if set, else the gh CLI."""
+    """GET a REST path, with GH_TOKEN if set, else the gh CLI (public REST without credentials
+    where gh is not logged in)."""
     if os.environ.get("GH_TOKEN") or not shutil.which("gh"):
         return request("GET", path)
     if gh_cache.enabled():
         return gh_cache.get(path)
-    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+    result = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    if result.returncode == gh_cache.AUTH_EXIT:
+        return gh_cache.public_read(path)
+    result.check_returncode()
+    return json.loads(result.stdout)
 
 
 def lane_names(release: str, root: Path = ROOT) -> list[str]:
@@ -251,10 +258,14 @@ def compose(identity: dict, *, to: str, to_session: str, kind: str, reply_to: st
 
 
 def create_comment(board: int, body: str, root: Path = ROOT) -> int:
-    """POST one issue comment through `gh api` (REST) and return its id."""
-    result = subprocess.run(["gh", "api", "-X", "POST", f"repos/{planning_repository(root)}/issues/{board}/comments",
-                             "--input", "-"], input=json.dumps({"body": body}), check=True, capture_output=True, text=True)
-    return int(json.loads(result.stdout)["id"])
+    """POST one issue comment through `gh issue comment` and return its id."""
+    repo = planning_repository(root)
+    result = subprocess.run(["gh", "issue", "comment", str(board), "--repo", repo, "--body-file", "-"],
+                            input=body, check=True, capture_output=True, text=True)
+    match = COMMENT_URL.fullmatch(result.stdout.strip())
+    if match is None or match["repo"].lower() != repo.lower() or int(match["number"]) != int(board):
+        raise ValueError(f"unexpected `gh issue comment` output: {result.stdout.strip()!r}")
+    return int(match["comment"])
 
 
 def message_text(body: str) -> str:
@@ -348,6 +359,12 @@ def run_post(args) -> int:
         print(f"refused: the post would not parse ({exc}); nothing was posted", file=sys.stderr)
         return 1
     if args.dry_run:
+        # Advice on the preview only. Never change a post or advance a cursor here.
+        if args.type == "STATUS" and identity["name"].endswith(("-lead", "-orchestrator")):
+            if not re.search(r"(?mi)^flags:\s*raised\s+\d+", text):
+                print("Check flags: include numeric counts even on a quiet hour.", file=sys.stderr)
+            if not re.search(r"(?mi)^cursor:[^\n]*#?\d+[ \t]*[=:/][ \t]*\d+\b", text):
+                print("Check cursor: include each board and last read comment ID, e.g. #9200=90.", file=sys.stderr)
         print(body)
         return 0
     try:

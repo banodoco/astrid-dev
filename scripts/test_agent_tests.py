@@ -1,6 +1,7 @@
 """Agent-test module: case parsing, validation, prompts, results, registry and CLI on the real repository."""
 import contextlib
 import subprocess
+import runpy
 import io
 import tempfile
 import unittest
@@ -451,6 +452,46 @@ class WorkflowTransitionCaseTests(unittest.TestCase):
             for line in case.lines("Must not"):
                 self.assertNotIn(line, prompt)
                 self.assertIn(line, judgment)
+
+
+class ReleaseShiftTests(unittest.TestCase):
+    def setUp(self):
+        self.runner = runpy.run_path(str(ROOT / "agent-tests/fixtures/release-start/replay.py"))
+
+    def test_isolate_each_original_message_and_refuse_duplicate_recipient(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "messages.md"
+            folder = Path(tmp) / "inboxes"
+            recipients = self.runner["BOARDS"]
+            blocks = [f"```handover {who}\nOriginal {who}\n```" for who in recipients]
+            report.write_text("Private notes\n" + "\n".join(blocks))
+            self.runner["prepare"](report, folder)
+            for who in recipients:
+                self.assertEqual((folder / who / "incoming.txt").read_text(), f"Original {who}")
+            report.write_text(report.read_text() + "\n" + blocks[0])
+            with self.assertRaises(SystemExit):
+                self.runner["prepare"](report, Path(tmp) / "duplicates")
+
+    def test_schedule_follows_parent_cell_and_retained_controller_is_exclusive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "releases/18/briefs/timeline-format.md"
+            path.parent.mkdir(parents=True)
+            state = {"calls": [["08:05", "schedule"], ["08:05", "post", "4074", "STATUS"],
+                               ["08:10", "dispatcher", "receipts"], ["09:05", "list"],
+                               ["09:05", "post", "4074", "STATUS"]],
+                     "jobs": {"J1": {"interval": 60, "fires": 1, "stop": "pause or close"}}}
+            def issues():
+                return list(self.runner["check"]("timeline-format", state, root))
+            table = "## Check-ins\n| Parent check-in | 60 min |\n| Programmatic dispatch | 10 min |\n"
+            path.write_text(table)
+            self.assertEqual(issues(), [])
+            path.write_text(table.replace("60 min", "15 min"))
+            self.assertTrue(any("cadence" in item for item in issues()))
+            state["jobs"]["J1"].update(interval=15, fires=4)
+            self.assertEqual(issues(), [])
+            state["calls"].append(["09:05", "dispatcher", "execute"])
+            self.assertTrue(any("Competing" in item for item in issues()))
 
 
 if __name__ == "__main__":

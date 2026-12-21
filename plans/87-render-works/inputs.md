@@ -18,7 +18,7 @@
 
 **Review rounds:** Accepted — zero new rounds for the Release 17 carry. The historical one-round final review stays intact. [Lead disposition](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7418176135)
 
-**Run start:** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. The Release 17 carry covers the named renderer rows only. The [owner’s handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855) and [Lead’s launch decision](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7415083902) authorize the manager. The 28 November Release 16 closure and the Release 15 review history remain in force for their original work.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits. The Release 17 carry covers the named renderer rows only. The [owner’s handoff](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7413464855) and [Lead’s launch decision](https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-7415083902) authorize the manager. The 28 November Release 16 closure and the Release 15 review history remain in force for their original work.
 
 **Release 16 closure:** ** Lane [dependable](../../releases/16/briefs/dependable.md): the brief records the owner's go, authority and limits. Closed as done by the owner on 28 November 2026 in the [planning session](https://claude.ai/code/session_011EzfW1gtAhRQwk8pgJMzhG), before its Release 16 slice ran; the slice's open rows are listed in [tasks.md](tasks.md) as unproven.
 

@@ -23,8 +23,11 @@ LINK = re.compile(r"\]\([^)]+\)")
 
 # The agent tree holds roles and workstreams (owner, 29 November 2026); the few shared references below
 # are linked from everywhere. Any other file must sit in a folder named after a sibling document.
+# Otto's built-in agent index also reads the flat layout, `<source_root>/workstreams/*.md`, and reads a
+# document there with no procedure structure as a supporting note rather than a workstream. Keep one
+# such note so that declared source stays verifiable and the PR checks keep narrowing to affected work.
 REFERENCES = {"README.md", "start.md", "shared/run-contract.md", "shared/glossary.md",
-              "shared/domains.md", "shared/pipeline.md"}
+              "shared/domains.md", "shared/pipeline.md", "workstreams/README.md"}
 
 
 def layout_errors(root: Path) -> list[str]:

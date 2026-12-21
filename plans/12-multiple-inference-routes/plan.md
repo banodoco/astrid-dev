@@ -6,15 +6,15 @@
 
 **Status:** active
 
-**Owner:** portable-generation-orchestrator
+**Owner:** timeline-format-orchestrator
 
 **Target milestone:** 0.3
 
 **Estimate:** 6–9 engineering days for the Release 18 Agent slice, excluding live qualification.
 
-**Waiting on:** Supervised acceptance and cleanup of Plan 34 R18-0 for the Dev records check. E1 also needs the [prior evidence review and CT-3 custody check](inputs.md#owner-decisions) and Plan 32 F3 reviewed, landed and replayed on the designated Agent Release 18 base.
+**Waiting on:** nothing: Plan 34 R18-0 is landed and accepted (`bb646d21`), Plan 32 F3 is landed (`de20672d`) and E1 is accepted at its delivery head `82d4e8a5` under independent review. W1–W4 are the open cards on the [timeline-format lane](../../releases/18/briefs/timeline-format.md).
 
-**Start:** [Astrid agent start](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Portable generation brief](../../releases/18/briefs/portable-generation.md).
+**Start:** [Astrid agent start](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Timeline format brief](../../releases/18/briefs/timeline-format.md).
 
 **Vision gaps:** [Portable generation](../../vision/gaps/F-008-portable-generation.md) (primary) · [Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 
@@ -32,7 +32,7 @@ The [source map](inputs.md#source-identities) identifies the registered Wan2GP s
 
 ## Sequence and readiness
 
-[Tasks](tasks.md) start with a Dev records PR documenting the first GPU report and current Agent baseline. This can precede F3. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. The [lane](../../releases/18/briefs/portable-generation.md) requires claim, permit and preflight before dispatch. The go covers offline engineering only.
+[Tasks](tasks.md) start with a Dev records PR documenting the first GPU report and current Agent baseline. This can precede F3. E1 consumes F3 after it lands. Then bind recipe identity, lock the Linux assets, wire the native session and expose the explicit entry. [Plan 133](../133-modal-execution/plan.md) can build the Modal provider independently on F3. The [lane](../../releases/18/briefs/timeline-format.md) requires claim, permit and preflight before dispatch. The go covers offline engineering only.
 
 ## Interfaces and handoff
 

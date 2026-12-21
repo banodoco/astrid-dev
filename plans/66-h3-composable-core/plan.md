@@ -1,5 +1,7 @@
 # H3 one compiler
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-66 74b79d53fd14bc06844cb741faf76d5789b8f1a2. Review with 67. FM-1 was released after three attempts. LAND-1 shipped.
+
 **Project:** H3 one compiler
 
 **Goal:** Every H3 request goes through one compiler, one capability table and one dry-run view, and every capability, built-in or community pack, plugs in through one typed extension contract that stacks safely, so agents learn one shape from one page.

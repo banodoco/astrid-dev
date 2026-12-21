@@ -1,0 +1,39 @@
+{
+  "id": "117-R1.16",
+  "route": "X",
+  "base": "da4a438fe7e0f66e171dffa321c14ce4f90ef879",
+  "reference": "edac8ca71ee68148947ef48466e8374e926e3ef8",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.16 **Handle documented external prerequisites without inventing task IDs.** The dependency reader distinguishes local task IDs from sourced external prerequisites and checks the latter through their existing authoritative source records.\n\nScope: scripts/otto_dev.py::_dev_dependencies and _dev_check_dependencies; narrow source-identity reader if needed; scripts/test_dev_transitions.py.\n\nAcceptance: Use the actual WF-4-style clause with a correct recorded release, a missing release and a wrong/unavailable source revision. Accept only the correctly evidenced prerequisite; give an actionable external-dependency diagnostic otherwise. Preserve unknown-local-ID refusal and never ignore the external clause or create phantom an/Otto/release cards.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `external dependency 'an Otto release': expected one recorded Otto release`, `external dependency 'an Otto release'`, `does not identify recorded source revision`, `cannot resolve recorded Otto source revision`, `expected exactly one card '<card>'`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L36",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_external_otto_release_dependency_uses_recorded_source"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

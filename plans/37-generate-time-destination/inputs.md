@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); the optional `destination` block on the generate request, with `placement.py` ownership coordinated with Plan 146. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
+
 ## Planning evidence
 
 **Scope decision:** Pending — The owner (Hannah) gave the direction on 9 Nov 2026, paraphrased from speech by the coordinator: reduce creative friction. The caller must be able to say, in the generate request itself, that the result is a variant of an existing generation, that it is promoted to main, and that it goes on the timeline at time T on track X, so no follow-up calls are needed. Proof is CPU tests only, with no GPU or RunPod run. There is no traceable record of that direction yet, and the design choices D1–D9 below are not yet agreed. Next: the owner confirms the end state and D1–D9 in this scope PR, and the PR records that decision with its link.
@@ -134,10 +136,11 @@ Agreed review rounds: pending. The recommendation is **2** (an ordinary Agent-on
 |---|---|---|---|
 | astrid-agent | `origin/cand/29-r12` | `ff40f2c684fc7ce22e42a5cacda5c63a0c8800a9` | Read for this plan; not the build base |
 | astrid-agent | `origin/main` | `a105de3a4852cb61b9647dfe2c920118bd29f272` | Same `variant_of` code (`sdk/invocation.py:2453`) |
+| astrid-agent | `release/19/main` | `895d76957cac23c8628673cfc33094444d6bb571` | **R19 base.** Reconciliation only (20 Dec 2026); the `cand/29-r12` reads above are the stale 9 Nov draft — see the [R19 source reconciliation note](evidence/2026-12-20-r19-source-reconciliation/README.md) |
 | astrid-runtime | — | `744cf24874ea851f95949a706725aba19d18222f` | Read only; unchanged by the recommended scope |
 | astrid-app | `cand/29-r12` | `3274a9c0756f2950929d7881795c3c7e97e74aa2` | Read only; unchanged |
 
-Before G1: record the Agent base. That is Plan 32's integration head for G1–G3, and the head with Plan 32 T6 landed for G4 onwards.
+Before G1: record the Agent base. That is Plan 32's integration head for G1–G3, and the head with Plan 32 T6 landed for G4 onwards. For Release 19 the agent base is `release/19/main = 895d7695…`; the line numbers above and the `Plan 32 T6` id are stale — see the [R19 source reconciliation note](evidence/2026-12-20-r19-source-reconciliation/README.md).
 
 ## References
 

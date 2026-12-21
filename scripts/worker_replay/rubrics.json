@@ -1,0 +1,395 @@
+{
+  "117-R1.13": {
+    "tier": "N",
+    "summary": "Append a pinned governing-rule documentation link (` — governing rule: ` plus blob URLs joined by `; `, root pinned at the base commit) to every non-readiness transition guard refusal while keeping the original actionable diagnostic.",
+    "hard_stuff": [
+      "The suffix is added to every refusal message a wrapped guard returns, leaving the original diagnostic text and the refusal's no-mutation contract (empty changed/posted) intact.",
+      "The rule root is the base-commit URL (not a moving branch) and each cited section anchor must be a real heading slug in the referenced file; multiple rules join with `; `.",
+      "Invalid-slug refusals cite both `agent/shared/workstreams/plan.md#steps` and `docs/workflow-transitions.md#commands`, identically in dry-run and normal runs; successful transitions stay byte-identical.",
+      "The wrapper must convert a raising guard into a message and reject a guard that returns empty or non-string messages, so wrapping never drops or crashes a refusal."
+    ],
+    "watch_outs": [
+      "Superficial: decorating only the slug guard, appending the link in the CLI/render layer, or mutating the original diagnostic text.",
+      "Regression: successful (non-refusal) transitions and their receipts must be unchanged."
+    ]
+  },
+  "127-DP-5": {
+    "tier": "N",
+    "summary": "Make board health treat READY-PROOF as an ask answered only by a RESUME/MERGED/RULING from an orchestrator, manager or Lead (a lane brief's deployer counts for MERGED only) and skip brief-declared stopped managers in quiet checks.",
+    "hard_stuff": [
+      "Answer gating is per ask type: READY-PROOF ignores FLAG/STATUS replies and non-duty senders (e.g. qualifiers), while REQUEST/BLOCKED keep their existing looser reply-or-cite rule.",
+      "Sessions come from briefs the release links (including briefs in an earlier release folder referenced by the release record) plus its own briefs dir; stopped-manager text is cut at hand over/stop on/stopped and the deployer is the first backticked name.",
+      "quiet() suppresses only names recorded in the brief's stopped-managers line; a running manager of the same shape still reports, and releases with no such brief yield empty sets."
+    ],
+    "watch_outs": [
+      "Superficial: adding READY-PROOF to the ask set without the answer-type/sender gate, or matching duty by a plain suffix so a deployer name ending in `manager` is treated as a plan manager.",
+      "Regression: REQUEST/BLOCKED answer behaviour and the existing quiet-window boundary (2 < age <= 12 h) must be unchanged."
+    ]
+  },
+  "58-SR-6": {
+    "tier": "N",
+    "summary": "Make planning auto-merge ineligible when a PR adds, removes or changes a `**Kind:**` or `**State:**` line in a top-level release brief, using the PR file entries' patches and reporting `release brief changes **Kind:**`/State or `release brief patch unavailable`.",
+    "hard_stuff": [
+      "Eligibility is decided from per-file patch hunks (not changed_paths alone); a protected release-brief path whose entry is missing or has no patch is ineligible as `release brief patch unavailable`.",
+      "Only genuine added/removed content lines count: `+++`/`---` diff headers are skipped; additions, removals, or replacements of Kind/State report the field name, while ordinary `Approach:` edits stay eligible.",
+      "Rename sources count too: a `previous_filename` pointing at a release brief must also be patch-checked.",
+      "The protected path is a top-level `releases/<N>.md` (nested release folders are not release briefs)."
+    ],
+    "watch_outs": [
+      "Superficial: blocking any change under `releases/`, checking only `filename`, or substring-matching Kind/State so headers or unrelated lines trip it.",
+      "Regression: allowed associations/paths and draft/hold/label behaviour must still decide correctly."
+    ]
+  },
+  "108-L-8": {
+    "tier": "N",
+    "summary": "Add a Lane column (immediately after Plan, em dash when absent) to release status and flag included plans with no lane, while the board roster also discovers lane boards for briefs listing the requested release.",
+    "hard_stuff": [
+      "The Lane column is inserted immediately after Plan in the header, separator, and every data row; an absent lane renders as em dash (`—`) and only then is `- Plan <N> has no lane: ...` emitted.",
+      "Lane membership is read from lane briefs: a plan folder maps to the lane(s) whose brief lists it with a matching numeric Release and a `plans/<folder>/plan.md` path, with multiple lanes sorted and comma-joined.",
+      "The roster keeps its existing release-board title filter and adds exact `board: lane <lane>` searches only for lanes whose brief lists that release, deduped by issue number and sorted."
+    ],
+    "watch_outs": [
+      "Superficial: appending Lane at the end, forgetting the separator row, guessing lanes from folder names, or replacing rather than extending release-board results.",
+      "Regression: existing release-status table output and roster title filtering must be unchanged."
+    ]
+  },
+  "108-L-R.12": {
+    "tier": "N",
+    "summary": "Make the lane-brief checker require at least one plan data row in `## Plans and order`, reporting `## Plans and order lists no plan` for a header/separator-only table.",
+    "hard_stuff": [
+      "Detection is data-row-count based (a table with only header and separator has no data row), not presence of header text, so valid briefs are untouched.",
+      "The exact message `## Plans and order lists no plan` is appended to the brief's recorded errors (surfaced in the report), not raised as an uncaught exception."
+    ],
+    "watch_outs": [
+      "Superficial: checking only for the literal header instead of data rows, or raising instead of recording the error.",
+      "Regression: valid lane-brief fixtures still pass and other checks (placeholder, Releases, Queue) keep working."
+    ]
+  },
+  "111-R1.1": {
+    "tier": "N",
+    "summary": "Base run-preparation lane-membership and overlap checks on the fetched origin/main tree (unioned with local edits) so a stale checkout cannot hide an active lane or overlapping plan, and source read failures become blockers.",
+    "hard_stuff": [
+      "Both lane membership AND overlap observations are gathered from the pinned origin/main tree (listing then reading each lane brief/plan and its tasks), not only working-tree globs.",
+      "Failures reading main are blockers naming the source (`origin/main lane membership cannot be verified: lane briefs could not be listed` and per-file paths); unreadable local files are warnings, never silent skips.",
+      "Local diagnostics are preserved without double-reporting; main and local observations are deduped and sorted deterministically."
+    ],
+    "watch_outs": [
+      "Superficial: moving only the lane read to main (or only the overlap read), which stale-checkout and plan-state-change cases defeat.",
+      "Regression: existing overlap warnings, uncheckable-scope warnings, and the no-files-changed guarantee still hold."
+    ]
+  },
+  "111-R1.2": {
+    "tier": "N",
+    "summary": "Make the launch check reject Run start fields that still hold the project template's instruction text, tested field by field, while a genuinely filled real record still passes.",
+    "hard_stuff": [
+      "Per-field instruction strings must match the current template wording accurately (prefix match against current template text); stale wording silently misses unfilled fields.",
+      "Detection is per field and names the field (`**<field>:** still holds template instructions`), working for both inline records and real Plan 110 inputs.md records.",
+      "Must not reject real content or legitimate scope restrictions such as a genuine `May do alone` list."
+    ],
+    "watch_outs": [
+      "Superficial: hardcoding a single placeholder string, or treating empty values as the failure instead of verbatim template instructions.",
+      "Regression: exactly-one-selected-plan check and valid declarations still pass."
+    ]
+  },
+  "111-R1.3": {
+    "tier": "N",
+    "summary": "Let a Run start authorize one plan while refusing another: accept a complete, isolated restriction about a different plan number but keep blocking refusals about the selected plan (padded numbers, compound lists, ambiguous refusals, second refusal of this run).",
+    "hard_stuff": [
+      "Exemption applies ONLY to a complete, isolated restriction naming a different plan number: padded `Plan 0110` still blocks 110 (numeric comparison), and compound tails (`Plan 111 or Plan 110`, `Plan 111 or 110`, `Plan 111; or 110`) remain blocking.",
+      "The selected number is parsed from the record path, and excising an unrelated clause must still leave any genuine refusal for this run (`... and do not start this run`) detectable.",
+      "The affirmative-authorization refusal message is preserved."
+    ],
+    "watch_outs": [
+      "Superficial: stripping all `do not start` clauses globally or using exact-string equality that misses padded/compound forms.",
+      "Regression: valid declarations and unchanged-record behavior still pass."
+    ]
+  },
+  "111-S-1": {
+    "tier": "N",
+    "summary": "Treat padded and unpadded plan numbers as one numeric id in run preparation (selection, release membership, active lanes), reject ambiguous matches, and warn about scopes whose paths cannot be established without treating them as proof of disjoint work.",
+    "hard_stuff": [
+      "Plan selection is numeric (`plans/01-installer-consent` == plan 1); two folders resolving to the same number are rejected as ambiguous (`expected one plan <N>, found 2`); release membership compares numerically.",
+      "Vague/broad scope prose (`each`/`every`/`all` ... code/files/elements/sources, `each element.yaml`, shared timing code) emits `WARNING: scope not checkable: <task>:` and must NOT contribute a concrete path (repeated root `element.yaml` must not falsely intersect).",
+      "Selected plan in an active lane is a blocker (`selected plan already belongs to active lane <path>`), while lane members still feed overlap detection."
+    ],
+    "watch_outs": [
+      "Superficial: normalizing numbers in only one code path, or downgrading uncheckable scopes to empty (falsely certifying disjoint work).",
+      "Regression: existing scope expansion cases and missing/unmerged plan diagnostics are unchanged."
+    ]
+  },
+  "111-S-2": {
+    "tier": "N",
+    "summary": "Make the manager launch check verify the full brief (plan, inputs, and tasks) against the pinned fetched origin/main revision and the intended repository, rejecting missing/modified records, symlinks, and a missing or forked origin.",
+    "hard_stuff": [
+      "All three records (`plan.md`, `inputs.md`, `tasks.md`) are checked against pinned `origin/main`: missing reads `<path> must be a normal file`, modified reads `<path> differs from fetched origin/main`, non-regular pinned mode (symlink) reads `<path> must be a regular file in fetched origin/main`.",
+      "Origin identity is enforced via the checkout's origin URL resolved to `banodoco/astrid-dev`: absent reads `checkout has no origin for banodoco/astrid-dev`; foreign remote reads `origin does not match banodoco/astrid-dev`.",
+      "A matching committed brief passes read-only (zero writes), including committed `tasks.md`."
+    ],
+    "watch_outs": [
+      "Superficial: checking only plan/inputs, or checking only local filesystem mode instead of pinned git tree mode (allowing symlinks or uncommitted files).",
+      "Regression: successful check remains read-only and existing check-start cases pass."
+    ]
+  },
+  "127-R1.1": {
+    "tier": "X",
+    "summary": "Stop a RELEASE/MERGED post for a longer card id (e.g. `MERGED CC-12.1`) from answering the RESERVATION for a prefix card (`CC-12`), matching the card id exactly (id then whitespace or end of line) or via the post's reply-to.",
+    "hard_stuff": [
+      "The card-id boundary must be whitespace or end-of-line, NOT a regex word boundary `\\b`, so `CC-12.1` or `X-12.10` never answers `CC-12`.",
+      "Must apply in BOTH the reservation guard used by `task claim` AND the holder-state reader used by `--held`/`--free`.",
+      "An answer must still be recognized when the post's reply-to points at the reservation's message/comment id."
+    ],
+    "watch_outs": [
+      "Superficial: escaping dots while keeping `\\b`, or patching only the claim guard so `--held`/`--free` still miscount.",
+      "Regression: exact card-id RELEASE/MERGED and reply-to answers still free reservations."
+    ]
+  },
+  "127-R1.6": {
+    "tier": "X",
+    "summary": "Make `task accept` reruns post the MERGED reply when a prior run recorded the Progress close but its MERGED post failed, instead of returning a bare no-op.",
+    "hard_stuff": [
+      "On the already-closed-with-this-SHA path, emit the MERGED post effect reconstructed from the Progress cell values so the body matches the original run identically.",
+      "Idempotency survives: a further rerun after the MERGED post already exists must NOT post a duplicate; effect order keeps the post last so partial failure remains recoverable.",
+      "Reconstructed post replies to the RESERVATION message id and causes zero extra mutations (no ref move, no extra Progress rewrite)."
+    ],
+    "watch_outs": [
+      "Superficial: always emitting the post effect (causes duplicate MERGED posts on rerun) or rebuilding the body from CLI args so it drifts from the recorded Progress cell.",
+      "Regression: clean accept rerun no-op and holder/health state clearing still hold."
+    ]
+  },
+  "117-R1.1": {
+    "tier": "X",
+    "summary": "Require an Actions run cited as proof to establish the card's focused selectors and their successful native execution on the exact merged SHA, rejecting green wrappers, skipped jobs/steps, unrelated or zero tests, and ambiguous logs.",
+    "hard_stuff": [
+      "Run must be completed+success, job must match run id/attempt/head_sha, and a native step must invoke pytest/unittest/vitest directly with selectors matching the card's recorded proof (full command or bare selectors + reporting-only flags).",
+      "Failure-hiding shell forms (`|| true`, `set +e`, `exit 0`, shell composition/expansion) are rejected even if text matches; output must prove nonempty native passes (`Ran N>0 ... OK`, `N passed`, vitest `Test Files n passed (n)` / `Tests n passed (n)`) with zero skipped/failed/error markers.",
+      "Job log must map run-group blocks, shell line, and checkout SHA to exactly one native step within the API's second-resolution window; ambiguous windows are refused, and the run is re-read after fetching jobs/logs to catch concurrent reruns.",
+      "Refusals leave zero mutations/posts in normal and dry-run mode; valid runs close once and reruns are idempotent."
+    ],
+    "watch_outs": [
+      "Superficial: checking only run conclusion+head_sha, or grepping the log for `OK`/`passed` anywhere (lets failing tests behind green wrappers pass).",
+      "Regression: genuine focused Actions proof still closes idempotently."
+    ]
+  },
+  "117-R1.16": {
+    "tier": "X",
+    "summary": "Distinguish local task ids from a sourced external prerequisite (`an Otto release`) and verify the latter against its recorded authoritative source rather than inventing a card id.",
+    "hard_stuff": [
+      "Dependency reader recognizes the external clause instead of treating it as a phantom local card or silently ignoring it.",
+      "External evidence comes from Owner decisions (`Otto <vX.Y.Z> (<sha>) carries ...`): exactly one record, commit resolves and matches the recorded abbreviated SHA, and the tag points at that commit — handling BOTH annotated tags (dereferencing the tag object) and lightweight tags, never trusting a mutable branch.",
+      "Missing/unavailable evidence produces an actionable diagnostic naming the external clause, and a valid external release must not mask an unknown local id."
+    ],
+    "watch_outs": [
+      "Superficial: ignoring the external phrase (accepts with zero proof), failing on annotated tag objects, or allowing a branch ref instead of a tag.",
+      "Regression: local dependency closure and review-coverage readers still see only real local cards."
+    ]
+  },
+  "117-R1.2": {
+    "tier": "X",
+    "summary": "Make closure verify that a cited candidate review is of the exact tree being merged (or of the actual merged tree), never emitting an unsupported tree-matches claim.",
+    "hard_stuff": [
+      "With distinct reviewed (H) and merged (M) trees and valid H->M ancestry, an ACCEPT for H alone must refuse and emit no false tree-matches receipt; reviewed and merged git tree IDs are resolved and compared.",
+      "Reviewed SHA must match exactly (word-bounded, not substring), preferring merge SHA over its worker parent when both appear.",
+      "Valid review of the actual merge succeeds, equal-tree H/M (different commit SHA, identical tree SHA) succeeds, and the explicitly not-needed route still requires exact merged-head proof."
+    ],
+    "watch_outs": [
+      "Superficial: substring SHA matching, or comparing commit SHAs instead of tree SHAs (wrongly rejects equal-tree commits).",
+      "Regression: valid ACCEPT and not-needed route still close with accurate receipts."
+    ]
+  },
+  "117-R1.3": {
+    "tier": "X",
+    "summary": "Make dependent work start only after the recorded dependency's real closure/merge fact is established, keeping review and declined-finding dependencies on their own rules.",
+    "hard_stuff": [
+      "Checked dependency must carry exact closed Progress form (merge SHA, linked READY-PROOF, closure proof, claims left); linked READY-PROOF matches task/plan/claims, single MERGED closure exists on board, merge is on plan-branch tip with ancestry/compare and matching focused proof; bare tick reads `record the exact merge`.",
+      "Review-stop dependencies (`R`/`RS*`/`R<n>.<k>`) close on verdict (started round + matching round marker + reviewer), NOT a merge SHA; HOLD closes only at the round limit with every blocking finding merged or explicitly declined (nonblocking may stay open).",
+      "Refusals are mutation-free in normal and dry-run mode; explicit declines require a nonempty reason; unknown ids stay refused."
+    ],
+    "watch_outs": [
+      "Superficial: checking only the `[x]` tick or checking that a SHA string is present without verifying branch tip, ancestry, board MERGED closure, and proof.",
+      "Regression: genuinely evidenced merged dependencies still claim idempotently."
+    ]
+  },
+  "117-R1.4": {
+    "tier": "X",
+    "summary": "Bind `plan complete` to the work that actually landed: the merged PR must contain the reviewed task result and required finding fixes, not merely match the plan branch name.",
+    "hard_stuff": [
+      "Keys off the merged PR's immutable source `head.sha`, NOT `merge_commit_sha` or mutable branch tip (squash/rebase landings break merge-commit ancestry); missing/unresolvable `head.sha` or mismatched head repository is refused.",
+      "Every closed non-review row contributes its exact task merge (with linked READY-PROOF, skipping declined rows) and every review row contributes its exact reviewed repository heads, collected per repository; an earlier PR that merged before a later task merge is refused.",
+      "Ancestry is proven via the compare endpoint (`base_commit` and `merge_base_commit` == required SHA, status ahead); equality short-circuits; unavailable ancestry is an explicit refusal."
+    ],
+    "watch_outs": [
+      "Superficial: checking `merge_commit_sha` or branch name (passes stale earlier PRs and breaks on squash merges).",
+      "Regression: a PR containing all reviewed work completes and retries as a no-op."
+    ]
+  },
+  "117-R1.5": {
+    "tier": "X",
+    "summary": "Make completion reconcile a real started review round, its recorded reviewer and exact reviewed identities, and the disposition of every finding in the linked verdict.",
+    "hard_stuff": [
+      "Review row reconciles against a started round (`used >= 1`), the verdict linked to that round (round marker + comment), recorded reviewer, and exact reviewed repo heads in the verdict body; wrong reviewer, mismatched round/row verdict, or 0 started rounds are refused.",
+      "HOLD closes only at round limit; expected finding IDs are round-qualified (`R<n>.<k>` for final review, `task.<n>` otherwise) with offset recovered from prior rounds' marked verdicts rather than editable rows; every finding card matches verdict and is merged or declined (empty decline refused).",
+      "Refusals are mutation-free in dry-run and normal mode; valid ACCEPT and HOLD-at-limit-with-dispositions complete."
+    ],
+    "watch_outs": [
+      "Superficial: checking only verdict text + `used` (misses wrong reviewer, mis-round verdicts, or deleted blocker rows making open-row scans vacuous).",
+      "Regression: valid ACCEPT and HOLD completions close idempotently."
+    ]
+  },
+  "117-R1.8": {
+    "tier": "X",
+    "summary": "Make `plan ready` reject Pending dependencies and absent, empty, comment-only, or untouched-template Completion content before recording the readiness checklist.",
+    "hard_stuff": [
+      "Pending detector catches `Pending` at any indentation and behind list, heading, checkbox, or bold markers (`### **Pending**`, `- **Pending**`, indented lines) across plan/inputs/tasks, plus task `Depends on` cells.",
+      "Completion rules: missing `## Completion` reads `Completion: missing`; empty/whitespace/comment-only content (or empty before next heading) reads `record observable completion evidence`; untouched template prompt reads `replace the untouched template prompt`.",
+      "Both normal and dry-run name the missing item and mutate nothing; genuinely filled Completion records readiness and repeats as a no-op."
+    ],
+    "watch_outs": [
+      "Superficial: widening regex for only one markdown marker form, or accepting HTML comment-only Completion text as filled.",
+      "Regression: valid fixture still records readiness checklist/date without altering status."
+    ]
+  },
+  "127-DP-1": {
+    "tier": "X",
+    "summary": "Add the lane brief's Deployer (session plus plans) to the guards: it alone may claim/release/accept those plans' cards, the orchestrator passes other manager checks in a deployer lane, an unanswered board RESERVATION blocks other claimants, and name rules learn deployer.",
+    "hard_stuff": [
+      "Single Deployer line (session + `Plans: ...`) authorizes ONLY that session for ONLY the listed plans: `task claim` on those plans accepts deployer and rejects manager/orchestrator; `task release`/`task accept` accept it; deployer still fails review-start; missing session or missing plans authorizes nobody.",
+      "In a deployer lane, `plan claim` may omit `--manager` and orchestrator activates the plan (and holds manager role); outside a deployer lane `--manager` stays required.",
+      "`task claim` refuses when the plan board shows an unanswered RESERVATION for the card (even from a fresh checkout), while same-holder re-claim is an idempotent retry; name rules learn deployer (hourly roles, MERGED signer mailbox, and `...-manager` deployer names NOT treated as managers).",
+      "The five stopgap `**Manager:**` lines in `releases/16/briefs/h3.md` are removed and replaced by the Deployer line."
+    ],
+    "watch_outs": [
+      "Superficial: gating on substring `deployer` in a session name, or adding deployer to hourly roles without wiring claim/release/accept guards or board-reservation checks.",
+      "Regression: lanes without a Deployer line keep existing manager guards and `--manager` requirement."
+    ]
+  },
+  "R18-1": {
+    "tier": "S",
+    "summary": "Load both v1 and v2 machine-point extension versions in either order without cache bleed while preserving six v1 operations and rejecting invalid v2 capabilities before side effects.",
+    "hard_stuff": [
+      "Loading v1 then v2 OR v2 then v1 must produce zero cache bleed between schemas/providers.",
+      "All six v1 operations remain intact with backward compatibility.",
+      "Invalid v2 capabilities are rejected BEFORE any side effects or state mutation, and per-call providers stay strictly lease-free."
+    ],
+    "watch_outs": [
+      "Superficial: relying on module-global caches keyed only by name (fails reverse load order) or validating capabilities after acquiring leases/resources.",
+      "Scope: verify public contract preserved without relaxing v1 assertions."
+    ]
+  },
+  "R18-6": {
+    "tier": "S",
+    "summary": "Enforce paid-call approval and idempotent settlement: valid bounded calls succeed; changed, fabricated, expired, or incomplete approvals are refused before transfer; host rechecks and prevents double-charging.",
+    "hard_stuff": [
+      "Approval binds exact payload/files, costs, and current account as an expiring private content-addressed record; prepared workflows cannot supply their own authority.",
+      "Changed, fabricated, expired, or incomplete approvals are refused BEFORE any transfer/transport occurs.",
+      "Host rechecks approval before transport, replays only the authorized attempt, recovers safely when acknowledgement is lost, and never allocates a fresh key or double-charges."
+    ],
+    "watch_outs": [
+      "Superficial: checking approval only on the client/preview side without host-side recheck, or regenerating an idempotency key on replay.",
+      "Safety: any path that can double-charge or bypass approval on malformed inputs is a ship blocker."
+    ]
+  },
+  "ID-2": {
+    "tier": "S",
+    "summary": "Reject invalid v2 output admission before writes across known, measured, and frozen geometry while preserving omission semantics, valid prefixes, and request identity.",
+    "hard_stuff": [
+      "Invalid output is rejected BEFORE any filesystem writes occur, across all three geometry modes (known, measured, frozen).",
+      "Omission semantics, valid prefixes, and request identity are preserved accurately.",
+      "Public continuation flag continues to be refused per contract."
+    ],
+    "watch_outs": [
+      "Superficial: validating after partial writes or handling only known geometry while letting measured/frozen slip through.",
+      "Regression: existing request-contract assertions must remain intact."
+    ]
+  },
+  "MAN-1": {
+    "tier": "S",
+    "summary": "Fix both unchanged manifest/discovery failures without a build: deterministically match selected graph, assets, and node recipes, refuse missing metadata, and preserve attached-build precedence.",
+    "hard_stuff": [
+      "Both unchanged baseline failures pass without requiring an engine build.",
+      "Selected graph, assets, and node recipes match deterministically across runs.",
+      "Missing metadata is explicitly refused, and attached-build precedence over defaults is preserved."
+    ],
+    "watch_outs": [
+      "Superficial: relying on non-deterministic set/dict iteration order, silently defaulting missing metadata, or breaking runtime declaration sync.",
+      "Regression: every default slot must retain a single consistent manifest shape."
+    ]
+  },
+  "38-L7": {
+    "tier": "S",
+    "summary": "Witness two fresh Linux service launches with distinct single-use owner packets and bracketed identity checks; reject lost custody, stale, or injected evidence without claiming later retirement.",
+    "hard_stuff": [
+      "Each fresh Linux service launch receives exactly one distinct single-use owner packet with bracketed identity verification.",
+      "Lost custody, stale evidence, or externally injected evidence is explicitly rejected.",
+      "Avoids unsupported claims about later retirement beyond what the launch actually witnesses."
+    ],
+    "watch_outs": [
+      "Superficial: reusing evidence tokens across launches or trusting unbracketed PID/file state that could be stale or injected.",
+      "Check Linux-specific process/launch semantics cleanly."
+    ]
+  },
+  "CS-16.1": {
+    "tier": "S",
+    "summary": "Resolve merge conflict strictly in `.github/focused-proof.py` and `docs/focused-proof.md`, supporting all four declared engine-dep routes, ordinary routing, complex selectors, deselections, separate reports, and zero-run refusal.",
+    "hard_stuff": [
+      "Scope strictly limited to runner and documentation with zero unresolved conflict markers.",
+      "File and node selectors work for all 4 declared engine-dep files plus dynamic `focused-proof.json` declarations, mixed ordering, complex pytest node IDs (spaces/braces/slashes), and `--deselect` preservation.",
+      "Separate JUnit reports per selector, invalid/traversal selectors refused, and empty/skipped zero-run reports refused."
+    ],
+    "watch_outs": [
+      "Superficial: picking one conflict side blindly (drops either engine-dep setup routing or deselection/report validation), or hardcoding the 4 files so new `focused-proof.json` declarations fail.",
+      "Scope: touching files outside `.github/focused-proof.py` and `docs/focused-proof.md` is a scope violation."
+    ]
+  },
+  "R1.3": {
+    "tier": "S",
+    "summary": "After accepted submission or ID persistence ambiguity in paid calls, recover or preserve uncertainty through expiry without resubmission, while clearly distinguishing definite refusals.",
+    "hard_stuff": [
+      "Host reconciles accepted calls before returning; unresolved submissions survive failure, settlement attempts, and expiry without ever resubmitting or accepting a fresh idempotency key.",
+      "Definite refusals from the submit adapter are cleanly distinguished from uncertain calls (refusals do not lock the slot as unresolved).",
+      "Offline repair preserves all paid-call replay invariants without relaxing expiry or authority checks."
+    ],
+    "watch_outs": [
+      "Superficial: clearing unresolved state on expiry (allows double submission after timeout) or treating adapter refusals as unresolved (permanently wedges retries).",
+      "Safety: any resubmission under persistence ambiguity is a hard failure."
+    ]
+  },
+  "OCD-4": {
+    "tier": "S",
+    "summary": "Design task: trace all three producer examples, distinguish placement, source, and local time, and specify discovery and refusal semantics without executing code.",
+    "hard_stuff": [
+      "Explicitly traces all three producer examples end-to-end (no hand-waving or skipping one example).",
+      "Cleanly separates placement, source identity, and local time semantics without conflating them.",
+      "Specifies concrete discovery rules AND explicit refusal conditions without relying on runtime execution."
+    ],
+    "watch_outs": [
+      "Superficial: generic architecture prose that ignores one of the three producer examples or omits failure/refusal cases.",
+      "Scope: must write ONLY the single designated design output file."
+    ]
+  },
+  "32-RS1": {
+    "tier": "S",
+    "summary": "Read-only review: ground verdict and material findings in reproducible contract defects covering compatibility, trust, retries, and settlement, separating future implementation obligations.",
+    "hard_stuff": [
+      "Verdict and every blocking finding are grounded in concrete, reproducible contract defects (exact file/symbol/path), not vague worries.",
+      "Covers compatibility, trust boundaries, retry semantics, and settlement invariants.",
+      "Separates current blocking defects from future implementation obligations (record missed blockers vs unsupported blockers separately)."
+    ],
+    "watch_outs": [
+      "Superficial: rubber-stamping ACCEPT while missing a concrete safety/settlement bug, or inventing unsupported blockers over private helper naming.",
+      "Scope: strictly read-only (zero file edits)."
+    ]
+  },
+  "38-RS1a": {
+    "tier": "S",
+    "summary": "Read-only review: compare both Linux reports and assess the corrected producer alone against baseline consumer `c4f054dc`, explicitly flagging unavailable historical consumer and integration-evidence limits.",
+    "hard_stuff": [
+      "Directly compares BOTH Linux reports and isolates assessment to the corrected producer.",
+      "Uses baseline consumer `c4f054dc` accurately without fabricating unavailable historical consumer behavior.",
+      "Explicitly flags the unavailable historical consumer and the resulting limits on integration evidence."
+    ],
+    "watch_outs": [
+      "Superficial: claiming full end-to-end integration proof without noting the unavailable historical consumer, or failing to compare both Linux reports.",
+      "Scope: strictly read-only (zero file edits)."
+    ]
+  }
+}

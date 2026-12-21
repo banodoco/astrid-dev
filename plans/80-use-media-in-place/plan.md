@@ -4,9 +4,9 @@
 
 **Goal:** A creator names or drops a file or folder and each clip lands once, checked and ready to place; a later phase adds a Mac clone.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** generation-speed-orchestrator
 
 **Estimate:** Must work about 4–5 engineering days; timeline folder drops add 0.5–1 day; phase 2 clone about 4–5 days plus a Mac session and pin move.
 
@@ -31,5 +31,18 @@ Point Astrid at a file or folder through the CLI, a path in the creator’s chat
 The manager rewrites cards first (R17-0), then IP-1 and IP-4a in parallel, IP-5 after IP-1, IP-4b after DS-6, merge `release/17/main`, prove and review; clone phase follows must work. Reserve `media_add.py:_selection` for IP-1 and use an R16 base containing Agent `ee2d63f6`. No Plan 38 gate applies to must work. Preserve Plan 63 import outcomes and replay, Plan 75 commit timing and Plan 77 parked-drop retry.
 
 On a real Linux stack, import a folder with same-named clips in two subfolders, hidden and text files, corrupt media and a file over a lowered Runtime limit. Each receives its own result or reason and processing continues. Place returned clips in one commit, save, reopen and play; reimport adds no catalog rows and placement causes no second upload or temporary copy. A creator-message folder path imports and places; a path only in a tool result does not. A composer folder drop gives one gallery item per media file. Source digests and modified times remain unchanged. Optional owner checks cover Windows quoted paths and a Mac Finder folder including `.DS_Store`. Phase 2 adds the real Mac clone proof and boundary cases in the existing cards. Network drives, cloud placeholders and long Windows paths remain unproven.
+
+## Completion
+
+Completion is Plan 79's streaming and placement path plus this plan's in-place import, proved on a real stack (IP-6) with every source file left untouched:
+
+- A folder with same-named clips in two subfolders, hidden and non-media files, corrupt media and a file over a lowered Runtime limit imports in one pass: each file gets its own result or refusal with its reason, and processing continues after a failure.
+- The returned id, or a `variant:<id>` handle, places directly in one commit; save, reopen and play show the placed clips, and a reimport adds no catalog rows.
+- Placement causes no second upload or temporary copy, and the source files' digests and modified times are unchanged after import and placement.
+- A path in the creator's own chat message or a CLI path imports and places; a path that appears only in a tool result, a web page or a file does not.
+- A composer folder drop gives one gallery item per media file, with hidden and non-media files counted and skipped before any import.
+- `import_file` and the single-file result fields keep their existing behavior; trim, crop, mask and generation callers are unaffected.
+- Windows copy-path quotes are stripped; the optional owner checks cover a Mac Finder folder including `.DS_Store`.
+- Phase 2 adds the real Mac clone proof and its boundary cases in the existing cards. Network drives, cloud placeholder files (iCloud, OneDrive) and long Windows paths stay explicitly unproven.
 
 See [inputs](inputs.md) for decisions and [tasks](tasks.md) for existing cards to be rewritten.

@@ -1,0 +1,41 @@
+{
+  "id": "117-R1.3",
+  "route": "X",
+  "base": "cc270a069a79bbb8482b4fa140b9e4a603fadf27",
+  "reference": "5648ed1ffcac21b5a1d9f79c520a399e5082a89b",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.3 **Verify that dependencies merged instead of accepting a bare tick.** Dependent work starts only after the recorded dependency’s actual closure/merge fact is established; review dependencies and declined findings retain their distinct documented rules.\n\nScope: scripts/otto_dev.py::_dev_check_dependencies and narrow dependency-evidence helpers; scripts/test_dev_transitions.py.\n\nAcceptance: Refuse a tick with missing closure evidence and a purported merge off the recorded branch; accept a genuinely evidenced merged dependency. Exercise normal and dry-run modes and assert zero reservation writes/posts on refusal. Preserve review-stop and explicit-decline semantics.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `record the exact merge`, `missing or ambiguous MERGED closure`, `dependency merge is not on the recorded plan branch`, `MERGED closed line does not match`, `unmerged dependencies <card>`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L23",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_dependencies_require_recorded_closure_on_plan_branch",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_review_and_declined_dependency_dispositions",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_accept_review_dependency_uses_verdict_not_merge"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

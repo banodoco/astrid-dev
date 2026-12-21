@@ -4,16 +4,19 @@
   python3 scripts/ci_compare.py <proof-run-id> [--repo owner/name] [--base <run-id>] [--known <file>] [--json]
 
 Reads only GitHub REST through `gh api`. Steps: read the proof run (workflow, head sha, jobs); choose a base (unless
---base): a completed run of the same workflow on the head commit's first parent, else the newest completed run of that
-workflow whose head sha is an ancestor of the proof's (REST compare), and print which and why; refuse (exit 2) when
-either run is in progress, when the base lacks any of the proof's test jobs (for example it ran 1 of 8 shards), or when
-a test log is truncated; download each test job's log (cached under $TMPDIR/ci-compare/<repo>/<run>/); and sort the
-union of each run's jobs with env/baseline-diff.py, which also reads statuses from pytest's verbose progress lines.
+--base): a completed run of the same workflow on the head commit's first parent that covers the proof's test jobs and
+ran them, else the newest such run whose head sha is an ancestor of the proof's (REST compare), and print which and
+why; refuse (exit 2) when either run is in progress, when no candidate base covers the proof's test jobs (for example
+it ran 1 of 8 shards, or it stopped in setup before pytest and has no result for them), or when a test log is
+truncated; download each test job's log (cached under $TMPDIR/ci-compare/<repo>/<run>/); and sort the union of each
+run's jobs with env/baseline-diff.py, which also reads statuses from pytest's verbose progress lines.
 
 Jobs: only the base must cover the proof. A proof test job the base lacks is "proof-only" when the base ran no job
 of its family (name with shard numbers and a trailing "(os)" dropped), and is reported, its failures counting as
 no-baseline; it is a refusal when the base ran siblings of it (shard 1 of 8 against 8 of 8), or shares no test job
-with the proof. Base jobs the proof did not run are not read, so they are never "missing". Skipped or never-run jobs
+with the proof. A candidate whose job never printed a test result — it stopped in setup, as when the proof workflow
+finds no `Proof:` trailer — has NO-RESULT for that job (green 3A) and is passed over for the next candidate rather
+than compared. Base jobs the proof did not run are not read, so they are never "missing". Skipped or never-run jobs
 and unexpanded matrix names ("${{ matrix.x }}") count as absent.
 
 A job is a test job when its log holds pytest output, or its name is a shard ("unit shard 1 / 8 (...)"). Aggregate
@@ -64,6 +67,7 @@ class Gh:
     """The only network surface: REST through the gh CLI. Tests substitute an object with the same two methods."""
 
     def api(self, path):
+        path = "/" + path.lstrip("/")
         r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
         if r.returncode != 0:
             raise GhError(f"gh api {path}: {(r.stderr or r.stdout).strip()[:300]}")
@@ -73,7 +77,7 @@ class Gh:
             raise GhError(f"gh api {path}: not JSON ({e})")
 
     def job_log(self, repo, job_id):
-        path = f"repos/{repo}/actions/jobs/{job_id}/logs"
+        path = f"/repos/{repo}/actions/jobs/{job_id}/logs"
         r = subprocess.run(["gh", "api", path], capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             raise GhError(f"gh api {path}: {(r.stderr or '').strip()[:300]}")
@@ -137,6 +141,17 @@ def missing_jobs(proof_names, base_run):
     return gone
 
 
+def no_result_jobs(gh, repo, run, proof_names, cache_root):
+    """The proof test jobs this run has a job for that never printed a test result, because the run stopped in
+    setup (`expected exactly one Proof: trailer`, a cancelled install). Green 3A reads such a job as NO-RESULT,
+    never as a green run whose tests are missing, so the run is passed over for the next candidate base instead of
+    ending the comparison. A job the run has no job of that name for at all is not one of these: that is
+    `missing_jobs`' own case."""
+    jobs = {j["name"]: j for j in run["jobs"] if _usable(j)}
+    return sorted(n for n in proof_names
+                  if n in jobs and not _has_pytest(get_log(gh, repo, run, jobs[n], cache_root)))
+
+
 def _candidates_for_sha(gh, repo, workflow_id, sha, exclude):
     data = _api(gh, f"repos/{repo}/actions/workflows/{workflow_id}/runs?head_sha={sha}&status=completed&per_page=100")
     runs = [r for r in data.get("workflow_runs", [])
@@ -174,22 +189,24 @@ def candidate_bases(gh, repo, proof):
             yield r, "nearest ancestor"
 
 
-def choose_base(gh, repo, proof, proof_names):
-    """The newest candidate base that covers the proof's test jobs, with the reason; Refusal when none does."""
+def choose_base(gh, repo, proof, proof_names, cache_root):
+    """The newest candidate base that covers the proof's test jobs and ran them, with the reason; Refusal when none
+    does."""
     first_missing = None
     for summary, reason in candidate_bases(gh, repo, proof):
         run = read_run(gh, repo, summary["id"])
         if run["status"] != "completed":
             continue
-        gone = missing_jobs(proof_names, run)
+        gone = (missing_jobs(proof_names, run)
+                or no_result_jobs(gh, repo, run, proof_names, cache_root))
         if not gone:
             return run, reason
         if first_missing is None:
             first_missing = (run, gone)
     if first_missing:
         run, gone = first_missing
-        raise Refusal(f"no usable base: the newest candidate, run {run['id']} ({run['sha'][:8]}), lacks test jobs "
-                      f"{', '.join(gone)}; pass --base <run-id> to choose one")
+        raise Refusal(f"no usable base: the newest candidate, run {run['id']} ({run['sha'][:8]}), has no test "
+                      f"result for {', '.join(gone)}; pass --base <run-id> to choose one")
     raise Refusal(f"no completed run of workflow {proof['name']!r} found on the first parent or an ancestor of "
                   f"{proof['sha'][:8]}; pass --base <run-id>")
 
@@ -401,7 +418,7 @@ def run(args, gh, cache_root):
             raise Refusal(f"base run {base['id']} lacks the proof's test jobs: {', '.join(gone)}")
         reason = "given with --base"
     else:
-        base, reason = choose_base(gh, repo, proof, names)
+        base, reason = choose_base(gh, repo, proof, names, cache_root)
         require_done(base, "base")
     base_logs = base_test_logs(gh, repo, base, names, cache_root)
     only = sorted(set(names) - set(base_logs))

@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** the Release 18 fixes lane orchestrator (session `session_011EzfW16ibb8RYtBH7rbQCN`, board [#4423](https://github.com/banodoco/astrid-dev/issues/4423))
+**Owner:** fixes-orchestrator
 
 **Estimate:** About 8–11 engineering days of must work plus two review rounds; 13–16 days including should work.
 

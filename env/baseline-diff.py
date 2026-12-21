@@ -23,7 +23,11 @@ Without -rA that section lists only failures, so each run's statuses also come f
 ("<id> PASSED [ 2%]", xdist's "[gw0] [ 2%] PASSED <id>", or a bare "PASSED [ 2%]" after the id's line), read only
 before the FAILURES/ERRORS/summary sections; a failure anywhere wins.
 A log with such a section but no final result line is truncated: bad input. A log with no such section (bare
-PASSED/FAILED lines) is read line by line. GitHub's timestamp prefix is ignored.
+PASSED/FAILED lines) is read line by line. GitHub's timestamp prefix is ignored. Each of a log's own runs is also
+checked against its own result line: the ids read for the run must number what the line reports (passed, failed,
+errors, xfailed, xpassed; a skipped or deselected test prints no id and is not counted), so a step that reports
+tests but prints no id for them (a `-q` run without `-rA`, such as the installed-wheel step at lanes.yml:515) is bad
+input, never a silent zero-id pass.
 Stale base: a GitHub job log says which commit the job tested. A pull_request job checks out a merge of the PR head into
 its base as the base was when the run was triggered ("HEAD is now at <sha> Merge <head> into <base>"), so its tested
 commit is <base>; a push or dispatch job tested the sha that actions/checkout printed ("git log -1 --format=%H"). The
@@ -32,6 +36,11 @@ matches no baseline's tested commit, a "STALE BASE: ..." line heads the output: 
 the candidate never had (or tests only the newer base has), not from the candidate. A log with no such checkout gives
 "base unknown" (said only when some log is a GitHub job log) and is compared as before. --allow-base-mismatch keeps a
 deliberate cross-base comparison going as if the bases matched; the STALE BASE line is still printed.
+Ceiling: --ceiling FILE reads a TSV whose first two columns are job_family and id (ci/agent-ceiling.tsv, Phase 0's
+sealed known reds) and adds it as a side where every row is failed. A candidate id that fails and is not on the
+ceiling is then a reintroduced red (no-baseline, or a regression against a passing baseline), so the ratchet only
+falls. --family limits it to one job family: the gate calls the comparison once per family, so a pass on one platform
+cannot mask a failure of the same id on another.
 Exit 0: nothing that blocks. Exit 1: regressions; also missing with --fail-on-missing, and no-baseline with
 --fail-on-no-baseline (--strict sets both, which is what a gate uses). Exit 2: bad input. Exit 3: stale base under
 --strict (without --allow-base-mismatch); the bucket table is printed but no REGRESSION/MISSING/NO-BASELINE lines.
@@ -44,6 +53,19 @@ from pathlib import Path
 _LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (.+)$")
 _STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 _FINAL = re.compile(r"^=*\s*((?:\d+ (?:failed|passed|errors?|skipped|deselected|xfailed|xpassed)\b|no tests ran\b).*) in [\d.]+s\b")
+# Each number a run's own result line reports ("36 failed, 54 errors, 6693 passed, 8 skipped, ... in 12.3s").
+_RESULT_COUNT = re.compile(r"(\d+) (failed|errors?|passed|skipped|deselected|xfailed|xpassed)\b")
+# The statuses this tool records a row for: a skipped or deselected test prints no id line, so it is not counted
+# when a run's ids are checked against its result line (gap 2).
+_COUNTED_STATUSES = ("failed", "error", "errors", "passed", "xfailed", "xpassed")
+
+
+def _counted_tests(result_line):
+    """The number of tests a run's result line accounts for in the statuses this tool records."""
+    found = {m.group(2): int(m.group(1)) for m in _RESULT_COUNT.finditer(result_line)}
+    return sum(n for status, n in found.items() if status in _COUNTED_STATUSES)
+
+
 _SUMMARY = re.compile(r"^=+ short test summary info =+$")
 # Verbose (-v) progress lines: "tests/x.py::test_y PASSED  [ 2%]", xdist's "[gw0] [ 2%] PASSED tests/x.py::test_y",
 # and, when test output interrupts the line, a bare "PASSED  [ 2%]" with the id on the line before.
@@ -55,6 +77,7 @@ _SECTION_END = re.compile(r"^=+ (?:FAILURES|ERRORS|short test summary info|warni
 _SUBFAILED = re.compile(r"^(\S+::\S+) SUBFAILED(\(.*?\))\s+\[\s*\d+%\]$")
 _PROGRESS_LINE = re.compile(r"\[\s*\d+%\]\s*$")  # any pytest progress line, verbose or -q ("....  [ 42%]")
 _CAPTURE = re.compile(r"^-+\s*Captured \S+ \S+")  # pytest's captured-output banner: a nested run prints below it
+_SECTION_RULE = re.compile(r"^(?:[=\-]{3,}|[=\-]{3,} .+ [=\-]{3,})$")  # a pytest section rule, or the closing banner line
 PASS, FAIL = "passed", "failed"
 
 
@@ -96,6 +119,25 @@ _SELECTION = re.compile(r"^===== selection \d+ of \d+: ")
 _CANCELLED = re.compile(r"^##\[error\]The operation was cancell?ed\.")
 
 
+def _captured_lines(lines, a, b):
+    """Indices inside a test's "Captured ..." block, where the test's own inner pytest run prints.
+
+    A test that runs pytest inside itself (for example test_focused_proof.py) prints that inner run under the
+    "Captured stdout call" banner. Its lines are not this job's: an inner run's final result line must not close
+    the outer run, and its ids are not this job's ids. The block runs from the banner to the next section rule.
+    """
+    inside, out = False, set()
+    for i in range(a, b):
+        if _CAPTURE.match(lines[i]):
+            inside = True
+        elif inside:
+            if _SECTION_RULE.match(lines[i]):
+                inside = False
+            else:
+                out.add(i)
+    return out
+
+
 def _run_spans(lines, a, b):
     """The top-level pytest runs in lines[a:b] as [(start, summary_start or None, final)], and problems.
 
@@ -103,22 +145,21 @@ def _run_spans(lines, a, b):
     progress line and ends at its final result line. A run a test prints inside another run's captured output is
     nested (it starts while an outer run is open, under a "Captured ..." banner) and is not a run of its own.
     """
-    finals = [i for i in range(a, b) if _FINAL.match(lines[i])]
+    captured = _captured_lines(lines, a, b)
+    finals = [i for i in range(a, b) if _FINAL.match(lines[i]) and i not in captured]
     if not finals:
         if any(_HEADER.match(lines[i]) or _SUMMARY.match(lines[i]) for i in range(a, b)):
             return [], [f"a pytest run from line {a + 1} has no final result line"]
         return [], []
-    stack, runs, nested = [], [], False
+    stack, runs = [], []
     for i in range(a, b):
-        if _CAPTURE.match(lines[i]):
-            nested = True
+        if i in captured:  # a run a test printed inside its own captured output is not a run of this log
+            continue
         if _PROGRESS_LINE.search(lines[i]):
-            if not stack or nested:  # a new run, or a run printed inside an open one
-                stack.append(i)
+            stack.append(i)
         elif _FINAL.match(lines[i]) and stack:
             begin = stack.pop()
             if not stack:
-                nested = False
                 starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k])]
                 runs.append((begin, starts[-1] if starts else None, i))
     if not runs:  # no run start (e.g. a log with no progress lines): one run, its own last summary
@@ -149,23 +190,26 @@ def _top_level_runs(lines):
             runs += piece
             problems += probs
         return runs, problems
+    captured = _captured_lines(lines, 0, len(lines))
     if not any(_HEADER.match(line) for line in lines):
         piece, probs = _run_spans(lines, 0, len(lines))
         runs += piece
         problems += probs
-        finals = [i for i, line in enumerate(lines) if _FINAL.match(line)]
-        starts = [i for i, line in enumerate(lines) if _SUMMARY.match(line)]
+        finals = [i for i, line in enumerate(lines) if _FINAL.match(line) and i not in captured]
+        starts = [i for i, line in enumerate(lines) if _SUMMARY.match(line) and i not in captured]
         if finals and starts and starts[-1] > finals[-1]:
             problems.append("a short test summary section has no final result line after it")
         return runs, problems
     stack = []
     for i, line in enumerate(lines):
+        if i in captured:  # a run a test printed inside its own captured output is not a run of this log
+            continue
         if _HEADER.match(line):
             stack.append(i)
         elif _FINAL.match(line) and stack:
             begin = stack.pop()
             if not stack:
-                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k])]
+                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k]) and k not in captured]
                 runs.append((begin, starts[-1] if starts else None, i))
     if stack:
         problems.append(f"a pytest session from line {stack[0] + 1} has no final result line")
@@ -208,19 +252,30 @@ def _result_lines(path):
         raise TruncatedLog(f"{path}: " + ("; ".join(problems) or "no final result line")
                            + " (cancelled, timed out or truncated job)")
     for begin, summary, end in runs:
+        got = []
         # A summary without -rA lists only failures; passes come from the verbose progress lines.
-        yield from _progress_lines(lines[begin:end])
+        got += list(_progress_lines(lines[begin:end]))
         if summary is not None:
             for line in lines[summary + 1:end]:
                 m = _LINE.match(line)
                 if m and _is_test_id(m.group(2)):
-                    yield m.group(1), _node_id(m.group(2))
+                    got.append((m.group(1), _node_id(m.group(2))))
         seen = set()
         for line in lines[begin:end]:
             m = _SUBFAILED.match(line)
             if m and line not in seen:
                 seen.add(line)
-                yield "FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"
+                got.append(("FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"))
+        ids = {node for _, node in got}
+        want = _counted_tests(lines[end])
+        if len(ids) != want:
+            # Gap 2: a run that reports tests on its result line but prints no id for them, or prints ids that
+            # do not add up to its result line, is bad input: an id could be failing or missing unseen (for
+            # example the installed-wheel step, lanes.yml:515, -q without -rA).
+            raise TruncatedLog(
+                f"{path}: the run ending at line {end + 1} reports {want} test(s) on its result line but "
+                f"{len(ids)} id(s) were read \u2014 run pytest with -rA")
+        yield from got
 
 
 _SYNC = re.compile(r"^Syncing repository: (\S+)")
@@ -338,6 +393,28 @@ def parse(paths):
     return out
 
 
+def read_ceiling(path, family=None):
+    """{id: FAIL} for a ceiling TSV's rows: column 1 job_family, column 2 id (see ci/agent-ceiling.tsv).
+
+    Every ceiling row is a known red, so it is read as a failed side: a candidate id that fails and is not on the
+    ceiling is a reintroduced red (no-baseline, or a regression against a passing baseline), so the ratchet only
+    falls. --family limits it to one job family; the gate calls the comparison once per family, so a pass on one
+    platform cannot mask a failure of the same id on another.
+    """
+    out = {}
+    for raw in Path(path).read_text(errors="replace").splitlines():
+        parts = raw.split("\t")
+        if len(parts) < 2:
+            continue
+        fam, node = parts[0].strip(), parts[1].strip()
+        if not node or fam == "job_family":
+            continue
+        if family and fam != family:
+            continue
+        out[node] = FAIL
+    return out
+
+
 def sort_results(baselines, candidate):
     """baselines: {label: {id: status}}; candidate: {id: status}. Returns {bucket: sorted ids}."""
     buckets = {k: [] for k in ("regression", "no-baseline", "preexisting", "fixed", "missing")}
@@ -379,6 +456,10 @@ def main(argv=None):
     ap.add_argument("--allow-base-mismatch", action="store_true",
                     help="compare even when the candidate's tested base differs from the baseline's (exit 3 otherwise "
                          "under --strict); the STALE BASE line is still printed")
+    ap.add_argument("--ceiling", metavar="FILE",
+                    help="a ceiling TSV (job_family, id): each row is read as a failure, so a candidate failure that "
+                         "is not on the ceiling blocks like a new failure (the ratchet only falls)")
+    ap.add_argument("--family", metavar="NAME", help="with --ceiling, read only this job family's rows")
     ap.add_argument("--out", help="directory for summary.md and one <bucket>.txt per bucket (one id per line)")
     a = ap.parse_args(argv)
     baselines, counts, logs_of = {}, {}, {}
@@ -390,6 +471,11 @@ def main(argv=None):
             logs_of[label] = logs.split(",")
             baselines[label] = parse(logs_of[label])
             counts[label] = len(baselines[label])
+        if a.ceiling:
+            ceiling = read_ceiling(a.ceiling, a.family)
+            if ceiling:
+                baselines["ceiling"] = ceiling
+                counts["ceiling"] = len(ceiling)
         candidate = parse(a.candidate.split(","))
         notes, stale = base_check(logs_of, a.candidate.split(","))
     except (OSError, TruncatedLog) as e:

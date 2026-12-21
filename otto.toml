@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "bea16be4712545516aba154361527b965ca00f13"
+commit = "d0eb3775714513accd155825ba89aaab6acbc8ee"
 
 [workspace]
 name = "astrid-dev"
@@ -89,6 +89,11 @@ policy = "regex"
 source = "adapter"
 pattern = '[1-9]\d*'
 
+[ids.lane]
+policy = "regex"
+source = "adapter"
+pattern = '[a-z0-9][a-z0-9-]*'
+
 [[record_kinds]]
 name = "goal"
 root = "vision"
@@ -112,6 +117,12 @@ pack = true
 name = "release"
 root = "releases"
 files = ["[0-9]*.md"]
+reader = "adapter"
+
+[[record_kinds]]
+name = "lane"
+root = "releases"
+files = ["*/briefs/*.md"]
 reader = "adapter"
 
 [[record_kinds]]
@@ -159,6 +170,22 @@ sources = ["issue"]
 targets = ["release"]
 roles = ["frozen"]
 per_source = "any"
+per_target = "any"
+
+[[relation_kinds]]
+name = "has-lane"
+sources = ["release"]
+targets = ["lane"]
+roles = ["delivery"]
+per_source = "any"
+per_target = "one-or-more"
+
+[[relation_kinds]]
+name = "includes-project"
+sources = ["lane"]
+targets = ["project"]
+roles = ["included"]
+per_source = "one-or-more"
 per_target = "any"
 
 [adapters]

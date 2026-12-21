@@ -2,11 +2,17 @@
 
 **Lane:** timeline-fit
 **Releases:** 18
-**State:** running; the go was recorded 13 Dec 2026 and the run starts at the owner's launch message
+**State:** running — [scoped RESUME, Lead, 15 Dec 2026](../../18.md#rulings) under the owner's conditional restart. Former Claude holders are excluded; recover lost local work from the inventory. Holds named below and in the plans stay in force.
 **Go:** owner, 13 Dec 2026: the owner asked the Release 18 Lead to bring this lane into Release 18 with a Sonnet orchestrator: "id like to create a new orchestrator - sonnet level - who's deploying the tasks in this lane … it should be muse ember 1.1 for normal, glm 5.4 for xhard, and opus 5.5 for shard" ([Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)), under the owner's standing permission to the Lead; recorded by `release-18-lead`. The go confirms the [scope request](https://github.com/banodoco/astrid-dev/pull/4428), its defaults and its four review limits, and covers this brief as written. The owner's launch message to the orchestrator session starts the run; nothing is dispatched before it.
-**Orchestrator:** hosted: a Claude Code cloud session on Claude Sonnet 5.5 in the owner's worker cloud environment, created by the Release 18 Lead, signing `timeline-fit-orchestrator`; the same session holds the deployer role and dispatches the lane's tasks through the programmatic dispatcher; session `session_011EzfW3SABzR8hdbAU5mw5P` (created 13 Dec 2026 03:14 UTC).
+**Orchestrator:** [Terra on Codex Cloud](codex://threads/6b20d3e4-912c-83ed-955e-4b8ea636005f) (`6b20d3e4-912c-83ed-955e-4b8ea636005f`), signing `timeline-fit-orchestrator` under the [personal assignment](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725005723) [verified by the Lead](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725102702) on 15 Dec 2026. Preserve the previous host `session_011EzfW3SABzR8hdbAU5mw5P`, its records and any unresolved work. No new grants to the former holder. Served live on EC2 host `i-034273ed68e01968a` for the role token `timeline-fit-orchestrator`, recorded under [R231.1](https://github.com/banodoco/astrid-dev/issues/4449#issuecomment-7902634256).
 **Reviewer:** a fresh independent read-only Claude Opus 5.5 subagent per stop, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** [`board: lane timeline-fit`](https://github.com/banodoco/astrid-dev/issues/4449) · plan boards [136](https://github.com/banodoco/astrid-dev/issues/4450) · [137](https://github.com/banodoco/astrid-dev/issues/4451) · [138](https://github.com/banodoco/astrid-dev/issues/4452)
+
+## Lane North Star
+
+- **North star:** A creator trims a second use of a shot, edits its graphic, hears the right mix and opens the exported film offline on another machine, with the recipient seeing exactly what was approved.
+- **Proof it moved:** The [joined replay](../../../plans/138-portable-producers-in-the-stage/journey.md#joined-replay) on one installed build, with all three projects working in it and the editable graphics named.
+- **Not this lane:** A per-project demo, or closing the lane without the joined replay.
 
 ## Outcome
 
@@ -22,7 +28,7 @@ Trim the second use of a shot, edit its graphic, hear the right mix and open the
 
 **Entry gate.** Early start, on the fixes lane's terms: land only into `release/18/main`, Release 17's CI and machines first, and rows on files Release 17 holds wait for its freeze. Installed steps (PG-1's pinned installation, TF-1 to TF-4) wait for an installed candidate. Reconcile open 125/128 and 126 work with the Lead. Attach pinned, sanitized fixture data and necessary trace excerpts to the card before dispatch. One checkout per worker.
 
-**First dispatch.** Use SWN-1 as the canary, or ARC-1 if SWN-1 is held. After verified first proof, fill up to three slots from the remaining independent starts, prioritizing ARC-1 and PG-1. Fill vacancies with SWN-2 and ARC-2, including when the installation is unavailable. Use the three slots across the lane. Start work against landed inputs as they become available. No barrier between batches.
+**First dispatch.** Use SWN-1 as the canary, or ARC-1 if SWN-1 is held. After verified first proof, fill slots from the remaining independent starts with no per-lane cap (owner, 16 Dec 2026), prioritizing ARC-1 and PG-1. Fill vacancies with SWN-2 and ARC-2, including when the installation is unavailable. Start work against landed inputs as they become available. No barrier between batches.
 
 **Build in parallel.** SWN-2a turns the traces into a reversible request and sound rules. RS1 checks the mapping before SWN-3 through SWN-6 use it. ARC-3 and ARC-5 share fixed selection examples. Serialize ARC-4 behind ARC-3 in the same writer. Check CLI selection in ARC-3b and streamed content in ARC-5a. ARC-4b uses ARC-2 independently. PG-2 and PG-3 share the installed examples. PG-3 checks the existing provider. Send provider defects to 125 or 128. PG-2a follows PG-2 in the panel. Keep unrelated work moving if a route or agreement is missing.
 
@@ -38,15 +44,18 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 
 ## How it runs
 
-**Option:** hosted with one [programmatic dispatcher](../../../agent/roles/orchestrator/orchestrate-deployer-lane.md#programmatic-check-in), on Claude. One Sonnet session is both orchestrator and deployer for all three plans under the [run contract](../../../agent/shared/run-contract.md#routing-and-bindings): it plans, splits, dispatches, verifies and decides, and writes no product code. No managers and no second worker pool.
+For a restart, recover the [claim and proof inventory](../evidence/restart-review.md) and verify dispatcher custody separately. Follow [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Supervise native X and S handoffs with the approved host. Pass GLM the verified worktree, prompt file, shared ledger, ceiling, holder label and output path. Never substitute an unattended provider for a metered attempt.
 
-- **Start.** After [owner launch](../../../agent/shared/workstreams/start-session.md#procedure), confirm the running brief and included plans on Dev main, session and approved bindings, scope decisions, review caps and release eligibility with the [Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Record exact repository bases, installed Runtime, adapters, tools and machine limits. Check existing holders, unmerged changes and plan readiness. Open the lane and plan boards, verify the dispatcher's assignment, state directory and provider preflight (`muse` and `omp`) by [supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass), and complete one canary card before filling the slots.
-- **Dispatch.** At most six open writers across the lane while Ember is free, one writer per shared function and one installed replay at a time. Use isolated task branches from the latest verified plan tip. Before every start check the current permit, task readiness, exact test and free capacity. Recover receipts and live holders before a retry. Return missing access or conflicting ownership to the Lead. Keep a blocked unit off the runnable queue.
-- **Routes** (owner, 13 Dec 2026). `N`: Muse Ember 1.1 Standard (`muse-ember-1.1`, Contributor mode off) through `scripts/ember_runner.py` with a clean per-run HOME ([Ember workers](../../../agent/roles/deployer/ember.md)). Its free window ends 16 Dec 2026 07:59 UTC; no new start after 07:14 UTC, rechecked before each start. After it, open `N` cards go to `X`; no paid Ember. `X`: GLM-5.4 on Modal through `scripts/glm_runner.py --lane timeline-fit`, which reserves before each start and settles from usage; the key is the environment secret `MODAL_PROXY_TOKEN`, by name only, and the endpoint comes from `GLM_BASE_URL` and `GLM_MODEL`. Lane GLM ceiling USD 100, provisional (Lead); stop GLM work and report on an unknown charge or when the ceiling is at risk. `S`: a fresh Claude Opus 5.5 subagent from the orchestrator's Agent tool (model `opus`), one per card, verified from the tool result, continued only by SendMessage to its exact ID. Reviews: Opus 5.5 as Reviewer above. Hold any other route.
+**Option:** hosted with one [programmatic dispatcher](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). Terra supervises all three plans. The existing deployer retains its ledger pending custody verification. No managers, second worker pool or product authorship by the orchestrator.
+
+- **Start.** After [owner launch](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue), confirm the running brief and included plans on Dev main, session and approved bindings, scope decisions, review caps and release eligibility with the [Release 18 Lead](https://github.com/banodoco/astrid-dev/issues/4341). Record exact repository bases, installed Runtime, adapters, tools and machine limits. Check existing holders, unmerged changes and plan readiness. Reuse the lane and plan boards, verify the dispatcher's assignment, state directory and provider preflight (`muse` and `omp`) by [supervised first pass](../../../docs/task-dispatch.md#prepare-a-supervised-first-pass), and complete one canary card before filling the slots.
+- **Dispatch.** No cap on open writers across the lane (owner, 16 Dec 2026), one writer per shared function and one installed replay at a time. Use isolated task branches from the latest verified plan tip. Before every start check the current permit, task readiness, exact test and free capacity. Recover receipts and live holders before a retry. Return missing access or conflicting ownership to the Lead. Keep a blocked unit off the runnable queue.
+- **Routes** (owner, 13 Dec 2026). `N`: Muse Ember 1.1 Standard (`muse-ember-1.1`, Contributor mode off) through `scripts/ember_runner.py` with a clean per-run HOME ([Ember workers](../../../agent/roles/dispatcher/ember.md)). Its free window ends 16 Dec 2026 07:59 UTC; no new start at or after 07:14 UTC, rechecked before each start. After it, no paid Ember; new `N` starts use DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash` (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)), with the permit's `deepseek_ceiling` 100000 (releases/18.md, DeepSeek Flash ruling), the ledger reserve and the uncertain-charge hold. `X` stays GLM. `X`: GLM-5.4 on Modal through `scripts/glm_runner.py run`, which reserves before each start and settles from usage; the key is the environment secret `MODAL_PROXY_TOKEN`, by name only, and the endpoint comes from `GLM_BASE_URL` and `GLM_MODEL`. No USD ceiling on lane GLM spend (owner, 16 Dec 2026); stop GLM work and report on an unknown charge. The reserve before each start and settlement from usage above still apply. `S`: a fresh Claude Opus 5.5 subagent on a verified Claude worker host (model `opus`), one per card, verified from the tool result, continued only by SendMessage to its exact ID. Reviews: Opus 5.5 as Reviewer above. Hold any other route.
 - **Proof.** Each worker runs the named narrow test on its base and head. The orchestrator verifies original receipts, checks the merged result and obtains full plan CI on the candidate under the Lead's [CI ruling](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7664836679). Carry every `claims left:` entry into the plan PR and qualification. A failed control must be detected. Shared machine unavailable means defer installed steps only. A changed pin invalidates the dependent comparisons. Retain unaffected evidence.
 - **Reviews.** Proposed limits are one 136/RS1 and one R per plan. The orchestrator records the range, independent verdict, findings and cap used. Route a correction to the owning plan, replay the failing control and affected joins. Return exhausted limits to the owner. Any new producer permission or cost contract needs a separate scope decision before work on that path.
 - **Check-ins.** Follow [check-in](../../../agent/shared/workstreams/check-in.md) using the table below.
 - **Merges.** The orchestrator accepts one verified change at a time into its plan branch. Use a forward-merge card where behind. Check the actual merge tree, repin dependencies and repeat affected proof. The Lead lands 136 and 137 in readiness order, one at a time, into each `release/18/main`. Confirm both across all repositories before PG-5. Land 138 after its R. Obtain the Qualifier’s installed verdict before lane closure. Close plans with landing evidence and post a single lane summary.
+- **Host board env.** Every host exports `OTTO_BOARD_SEND_STORE="$HOME/.local/state/astrid-dispatch/board-send.sqlite3"` and `OTTO_BOARD_POSTER="astrid-worker-c954b8f9"` before any Otto board-writing transition (`review verdict`, `task accept`, `task release`, `plan claim`) or any other board command; without them Otto refuses at effect preparation (`cannot prepare effects: configure OTTO_BOARD_SEND_STORE …`). The earlier `review verdict 138 R` refusal was this provisioning gap, not a broker defect. `gh issue comment` is the transport on this host (Lead, R207, 20 Dec 2026).
 
 ## Check-ins
 
@@ -58,11 +67,12 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 ## Roles
 
 - **Orchestrator:** accountable for all three projects, permits, acceptances, joins and status. Record its live session at activation.
-- **Deployer:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Host: the orchestrator's Claude Code Sonnet 5.5 session `session_011EzfW3SABzR8hdbAU5mw5P`. One shared host and ledger. At most 6 open writers and 6 new starts per tick across all routes. First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
+- **Dispatcher:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Host: `i-034273ed68e01968a`, recorded at activation under [R163](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7874162737): it shares the host with Steerable Motion and keeps a separate state directory for this lane at `~/.local/state/astrid-dispatch/timeline-fit`. The retained Claude Code host `session_011EzfW3SABzR8hdbAU5mw5P` is not serving; preserve its records and start no writer there. That dispatcher starts the Plan 138 `R` S-route reviewer. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
 - **Programmatic dispatch:** on
 - **Dispatch routes:** `N` authors through `scripts/ember_runner.py`, `X` through `scripts/glm_runner.py`, `S` through Opus subagents, under the same dispatcher.
-- **Ember:** on, at most 6 workers inside the free window.
-- **Plan boards:** open and link 136, 137 and 138 at launch. Keep task receipts on their plan board.
+- **Permit at activation:** write one expiring local permit for `timeline-fit-deployer`, outside the checkout. Grant each READY card explicitly, or set `grant_ready: true` with `grant_defaults.claims_left` (what the hosted runs leave unproved) and a `grant_defaults.paths` entry for each repository's short name; a permit that sets `grant_ready` and omits either field fails the pass before anything starts ([grant every READY card](../../../docs/task-dispatch.md#grant-every-ready-card)).
+- **Ember:** on, inside the free window.
+- **Plan boards:** reuse #4450, #4451 and #4452 after verification. Keep task receipts on their plan board.
 - **Reviewer:** one independent reviewer per [review](../../../agent/roles/manager/review.md), never an author of that work.
 - **Advisor:** follow the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** see Owner only.
@@ -77,6 +87,7 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 
 - **Early start and routes (owner, 13 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)):** the lane runs now under the Entry gate's early-start terms, on the Routes above.
 - **Placement:** one R18 lane for the three product projects. Keep the independent format and R19 adoption separate (owner, 13 Dec 2026, [scope request](https://github.com/banodoco/astrid-dev/pull/4428)).
+- **Dispatcher custody (Lead, 19 Dec 2026, [R163](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7874162737)):** host `i-034273ed68e01968a` holds the timeline-fit dispatcher custody, sharing the host with Steerable Motion and keeping a separate state directory per lane; that dispatcher starts the Plan 138 `R` S-route reviewer.
 
 ## Context
 
@@ -94,16 +105,22 @@ These tables are the sole queues. Each wait names the evidence required. The orc
 
 ## Owner only
 
-Launch, review caps beyond those recorded, any paid route beyond the GLM ceiling, new execution permissions, data migration, publication and changes to the required outcome remain reserved.
+Launch, review caps beyond those recorded, any paid route other than GLM on the Routes terms, new execution permissions, data migration, publication and changes to the required outcome remain reserved.
 
 ## Launch
 
-The Release 18 Lead created the Sonnet session in the owner's worker cloud environment (Orchestrator line). The owner sends this one line to it ([start a session](../../../agent/shared/workstreams/start-session.md#procedure) is its one home):
+The owner personally appointed this thread for recovery and directed eligible work once custody, exclusions and scoped RESUME are verified. No repeat request for appointment. Verify the corrected #4641 pin and popup behavior against SWN-11. Preserve the existing R1.3 holder. Check the single dispatcher on its serving host before authorizing any writer.
+
+Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all other worker, review and spending limits.
+
+**First turn after launch.** Set or reuse your check-in and post STATUS immediately. Start or verify the dispatcher now using [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue). Preserve a retained controller and verify its next receipt. For a new controller reconcile the first supervised pass before enabling repeats. Report a specific hold and next action for any blocked work. Continue eligible work now.
+
+Use this role and brief pointer inside the complete owner launch.
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/18/briefs/timeline-fit.md on banodoco/astrid-dev main. Created by session session_011EzfVzMCDZDp8DvVAuAzaV, signing release-18-lead.
+Follow astrid-dev-orchestrator at “Taking this role” with releases/18/briefs/timeline-fit.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Set up or verify the dispatcher immediately. Never race a retained controller.
 ```
 
 ## Status
 
-Read `python3 scripts/astrid_dev.py release status 18` and the lane board once open.
+Read `python3 scripts/astrid_dev.py release status 18` and #4449.

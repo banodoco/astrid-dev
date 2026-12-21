@@ -42,7 +42,7 @@ class FinalRecordTests(unittest.TestCase):
         # render with newly added metadata.
         body = (rr.ROOT / "releases/12.md").read_text(encoding="utf-8")
         brief = release_brief(body)
-        self.assertEqual(brief["state"], "Final")
+        self.assertEqual(brief["state"], "Released")
         self.assertEqual(brief["number"], "12")
         p = rr._payload(brief)
         self.assertEqual(p["release"], 12)
@@ -69,7 +69,7 @@ class FinalRecordTests(unittest.TestCase):
     def test_adopted_release_13_matches_original_manifest(self):
         body = (rr.ROOT / "releases/13.md").read_text(encoding="utf-8")
         brief = release_brief(body)
-        self.assertEqual((brief["number"], brief["state"]), ("13", "Final"))
+        self.assertEqual((brief["number"], brief["state"]), ("13", "Released"))
         p = rr._payload(brief)
         self.assertEqual((p["release"], p["version"], p["kind"]), (13, "0.0.13", "full"))
         self.assertEqual(p["app"], "d7d48cfe3891d490b740e017081ae558970cd56e")

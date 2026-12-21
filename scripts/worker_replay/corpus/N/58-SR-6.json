@@ -1,0 +1,41 @@
+{
+  "id": "58-SR-6",
+  "route": "N",
+  "base": "eaabf689babc33d69a9313501e0aa4cbb7ed9531",
+  "reference": "b17e8b3dbcf8e369bc86e937a8b8818cfe580d04",
+  "otto": null,
+  "brief": "Prevent planning auto-merge when a pull request adds, removes or changes a **Kind:** or **State:** line in releases/<N>.md. Pass the file entries already loaded by main to eligibility_reason via an optional file_entries argument. Report 'release brief changes **Kind:**' or its State equivalent. Treat a missing patch as 'release brief patch unavailable'. Check rename sources too. Allow ordinary Approach edits. Add offline policy and adapter tests.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/eaabf689babc33d69a9313501e0aa4cbb7ed9531/plans/58-strategy-from-releases/tasks.md#L16",
+  "writable": [
+    "scripts/auto_merge.py",
+    "scripts/test_auto_merge.py"
+  ],
+  "overlay": [
+    "scripts/test_auto_merge.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_auto_merge.py",
+    "-k",
+    "allowed_associations_and_paths"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_auto_merge.py",
+    "-k",
+    "release"
+  ],
+  "context": [
+    "scripts/auto_merge.py",
+    "scripts/test_auto_merge.py",
+    "plans/58-strategy-from-releases/tasks.md"
+  ]
+}
