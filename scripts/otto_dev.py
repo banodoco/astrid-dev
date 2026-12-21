@@ -3223,18 +3223,23 @@ _DEV_HEADER_FIELD = re.compile(r"(?m)^([A-Za-z_]+):[ \t]*(.*?)[ \t]*$")
 _DEV_REPOSITORIES = re.compile(r"\b(astrid-dev|astrid-agent|astrid-app|astrid-runtime|otto|VibeComfy|astrid-pinokio)\b")
 
 # Release 18 pack proof venues: external pack repositories with no Astrid plan branch, proved on
-# their own PR checks and landed by a PR into that repository's release main
-# (releases/18/briefs/steerable-motion.md, "Pack-PR proof venue"). Their cards close on a receipt
-# comment that names the merge, not an Actions run.
-_DEV_PACK_VENUES = re.compile(r"(?i)\b(Steerable-Motion|poms_packs)\b")
+# their own PR checks and landed by a PR into that repository's integration branch
+# (releases/18/briefs/steerable-motion.md, "Pack-PR proof venue"). Steerable-Motion keeps a release
+# main (`release/<N>/main`, never frozen legacy `main`); poms_packs has no release branch and lands
+# on `main`, pinning its approved PR commits. Their cards close on a receipt comment that names the
+# merge, not an Actions run.
+_DEV_PACK_VENUES = {"steerable-motion": "release/{release}/main", "poms_packs": "main"}
+_DEV_PACK_VENUE_NAMES = re.compile(
+    r"(?i)\b(" + "|".join(re.escape(venue) for venue in _DEV_PACK_VENUES) + r")\b")
 
 
 def _dev_pack_venue_pairs(ctx, row):
-    """{repository: release/<N>/main} for the pack proof venues this card writes in."""
+    """{repository: integration branch} for the pack proof venues this card writes in: each venue's
+    own branch — `release/<N>/main` for a pack with a release main, `main` for a pack without one."""
     text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
     owner = ctx.repository.split("/", 1)[0].casefold()
-    return {f"{owner}/{venue.casefold()}": f"release/{ctx.release}/main"
-            for venue in _DEV_PACK_VENUES.findall(text)}
+    return {f"{owner}/{venue.casefold()}": _DEV_PACK_VENUES[venue.casefold()].format(release=ctx.release)
+            for venue in _DEV_PACK_VENUE_NAMES.findall(text)}
 
 
 def _dev_card_repositories(row):
