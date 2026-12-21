@@ -45,16 +45,18 @@ The candidate tuple is not three independent heads: the agent carries a **conten
 - `astrid-runtime@889a4159` carries the canonical schema set under `contract/schemas/` (`document.json`, `edit-command.json`, `envelope.json`, `event.json`, `app-state.json`, `project.json`, `media-relation.json`, `generation.json`, …) and the cross-product conformance fixtures under `conformance/` (`second-client-core-v1.yaml`, `fake-second-product.ts`, `typescript/`, `responses/`). These are the shared-contract subjects for `FI-2` (identities/operations) and Plan 100 `NF-2` (black-box reference and negative cases).
 - `astrid-app@857acedc` exposes the public SDK surface under `src/sdk/` (`context.ts`, `manifest.ts`, `capabilities.ts`, `commands.ts`, `contracts.ts`, `core/`, plus its own `boundary.test.ts`, `extension-security-boundary.test.ts`, `dispose.test.ts`) — the subject for `FI-3` (view replaceability) and `FI-6` (extension execution/trust).
 - `astrid-agent@895d7695` carries the pack declaration schema at `astrid/core/pack/schemas/v3/pack.json` — the subject for `FI-4` (one contribution declaration).
-- `banodoco/pinokio` is **out of scope for this host's broker access** (GET refused: "GitHub access unavailable. Check broker permissions and repository selection"). `FI-8`'s Pinokio ownership trace is **blocked on read access**, recorded here as an evidence deficit, not a capability gap.
+- `banodoco/astrid-pinokio` is the Pinokio **host** repository (the name is `banodoco/astrid-pinokio`, not `banodoco/pinokio`). Its `main` resolved read-only to `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb` on 21 Dec 2026, and `pinokio.js:11-23` exposes the lifecycle entries. This is a **source-access correction** (R1.9): an earlier record named the wrong repository and reported a refusal for it. It is not verification of an installed Pinokio version.
 
 ## 4. Source vs installed — method and honest limit
 
 "Shipped", "installed" and "candidate" are three different things and this record separates them explicitly rather than conflating them (the investigation brief's first instruction):
 
 - **Candidate** = the §1 branch heads. Verified here by direct ref read.
-- **Shipped / installed** = the tuple a creator's machine actually runs, which is the last **qualified** release plus whatever the installer/updater resolved. **This record does not claim it.** Verifying an installed deployment needs a machine running the installed build and the Release 17/18 qualification record; this host has neither, and producing it is a product-environment step outside the read-only gate. It is named as an **evidence deficit with a proposed oracle** (§7), not asserted.
+- **Shipped / installed** = the tuple a creator's machine actually runs, which is the last **qualified** release plus whatever the installer/updater resolved. **This record does not claim the installed deployment.** R1.9 correction: the Release 17/18 **qualification record is not absent** — the FI-1 Dev pin already includes `releases/17.md:136,394,398-403,710-723` and its linked qualification records. What is unverified is only the *machine's installed/deployed state*, a product-environment step outside the read-only gate; it is named as an **evidence deficit with a proposed oracle** (§7), not asserted.
 
 The only installed-facing fact this host can state as verified: the agent's `runtime.lock.json` digest pins bind the runtime contract the agent accepts, so a runtime whose `contract/` files hash differently from the lock is a mismatch the loader can detect — the seam is **verifiable** even though the installed deployment is not verified here.
+
+The published/frozen and candidate identities are separately recorded at the pins (R1.9). The **frozen App manifest** at `7ca231ebc348ee0a6ffa24c05fffb2e2876bd4d7` reproduces SHA-256 `2a6fb67fd502db31002818640fe8e8f6e55e8233dfd62475399cbd42b50824f3`; the **candidate manifest** has SHA-256 `36c94a41850dd2ea30823f4881b31a11aff0bca5b0553f99ebe6ecac900bae19`. Their parsed difference is `source.sha`, **not** the advertised product tuple. The Release 17 record distinguishes the App **metadata parent** from the **built App source**, so "published/frozen tuple", "App metadata parent", "built App source", "advertised candidate manifest" and "candidate source heads" are five separate identities, all readable here; only the actual installed/deployed state is unknown.
 
 ## 5. Trace inputs — the journeys the lanes run
 
@@ -72,6 +74,23 @@ Each lane traces an intent from a public entrypoint to an observed result, on th
 
 `FI-9` (independent-tool + second-domain witness design) consumes A–G and is not a trace input itself; `FI-10` reconciles.
 
+### 5.1 Focused test/fixture/command index (R1.14)
+
+The `tasks.md` test-inventory line asks FI-1 for actual focused test names, source revisions and proposed commands. This index names the existing fixtures the lanes read; **none was executed** (§7). "Reason not run" is the same throughout: the R19 gate authorises no product test or probe.
+
+| Area | Test / fixture | Revision | Proposed command | Expected result | Reason not run |
+| --- | --- | --- | --- | --- | --- |
+| Runtime commit | `conformance/second-client-core-v1.yaml`, `conformance/fake-second-product.ts` | `889a4159` | `npx tsx conformance/fake-second-product.ts` | neutral second-client core paths pass; the commit path is **not** exercised | read-only gate |
+| Agent commit provider | `tests/sdk/test_timeline_commit_provider_runtime.py`, `tests/editing_conformance/` | `895d7695` | `pytest tests/sdk/test_timeline_commit_provider_runtime.py tests/editing_conformance` | the provider contract holds against the Runtime port | read-only gate |
+| Agent grants | `tests/test_user_grants.py` | `895d7695` | `pytest tests/test_user_grants.py` | grant-ledger service behaviour (no HTTP route; FI-6 §3.2) | read-only gate |
+| Agent rendering | `tests/core/rendering/test_remotion_package_pin.py`, `tests/packs/rendering/test_managed_timeline_render.py` | `895d7695` | `pytest tests/core/rendering/test_remotion_package_pin.py tests/packs/rendering/test_managed_timeline_render.py` | composition-package pin and rendered frames | read-only gate |
+| Agent capability sync | `tests/test_capability_matrix_sync.py` | `895d7695` | `pytest tests/test_capability_matrix_sync.py` | census lock and shipped matrix stay byte-equal | read-only gate |
+| App SDK boundary | `src/sdk/boundary.test.ts`, `src/sdk/extension-security-boundary.test.ts` | `857acedc` | `npm test -- src/sdk/boundary.test.ts src/sdk/extension-security-boundary.test.ts` | the public surface stays as declared | read-only gate |
+| App trim parity | `src/tools/video-editor/commands/clipTrimCapture.test.ts` | `857acedc` | `npm test -- src/tools/video-editor/commands/clipTrimCapture.test.ts` | the frozen App copy matches the Agent source-unit command | read-only gate |
+| App import map | `config/vite/extensionImportMap.test.ts` | `857acedc` | `npm test -- config/vite/extensionImportMap.test.ts` | map equals lock and wrapper ordering holds | read-only gate |
+
+Each lane repeats the row it owns in its own evidence file; this index is the pointer, not a result.
+
 ## 6. Existing plan overlap (do not re-own)
 
 The lanes must reuse, not duplicate, the owners already recorded:
@@ -87,9 +106,9 @@ The lanes must reuse, not duplicate, the owners already recorded:
 
 - **Authorized:** read-only source trace and a written disposition. No product test, benchmark, probe, GPU, paid provider, tracked-product edit, assertion change, sealed-holdout opening, user-project access, arbitrary pack execution or implementation task.
 - **Evidence deficits (named, with proposed oracle and reason not run):**
-  1. **Installed tuple unverified** (§4). Oracle: on a machine running the installed build, read the resolved runtime/agent/app versions and compare `contract/` file digests against `astrid-agent/runtime.lock.json`. Not run: no installed deployment on this read-only host, and starting one is a product-environment step outside the gate.
-  2. **Pinokio source unreadable** (§3). Oracle: GET `banodoco/pinokio` from a host whose broker repo selection includes it, or owner-provided copy. Not run: broker refused the repository.
-  3. **Release 17/18 qualification record** for the shipped tuple. Oracle: the R17/R18 qualification pages. Not run: belongs to the Qualifier, not this trace.
+  1. **Installed deployment unverified** (§4). Oracle: on a machine running the installed build, read the resolved runtime/agent/app versions and compare `contract/` file digests against `astrid-agent/runtime.lock.json`. Not run: no installed deployment on this read-only host, and starting one is a product-environment step outside the gate. The Windows/Linux **qualification evidence is not a deficit** — it is in the Dev pin (R1.9; `releases/17.md:136,394,398-403,710-723`), with its Linux-only proof and native-machine waivers recorded there.
+  2. **Pinokio host source identity** (§3). The repository is `banodoco/astrid-pinokio` (not `banodoco/pinokio`); its `main` resolved read-only to `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb` (`pinokio.js:11-23`). Oracle for anything beyond source identity: the installed Pinokio version on a real machine. Not run: only source identity was resolved, not an installed version (R1.9).
+  3. **Actual installed/deployed tuple** for the shipped release. Oracle: the installed tree plus `node scripts/installer/pin.mjs --check`. Not run: this host has no installed build. The Release 17 qualification record **is** available (R1.9), so this is an installed-environment step, not a missing document.
 - **Do not infer** GPU, platform or security support from source or CPU fixture results. A large file, many registries, multiple representations or an internal import are clues, not by themselves defects.
 
 ## 8. Handoff
@@ -97,3 +116,10 @@ The lanes must reuse, not duplicate, the owners already recorded:
 - **To `FI-2…FI-8`:** trace against §1 SHAs; use §5 entrypoints; re-check every line range (the 26 Nov reading moved); obey §7 limits; report deficits in the §7 style.
 - **To Plan 100 `NF-1`:** §1 tuple + §3 lock digests are the source pin the contract draft cites; no finding needs to wait on an FI lane.
 - **To the orchestrator:** `FI-1` completeness is the source tuple (§1), the source-vs-installed separation (§2/§4), the trace inputs (§5), the overlap (§6) and the limits (§7).
+
+## R1 corrections
+
+R round 1 review (verdict HOLD, reviewer `plan-106-reviewer`, 21 Dec 2026): https://github.com/banodoco/astrid-dev/issues/5230#issuecomment-7903854719. Corrections to this record, each answering one finding:
+
+1. **R1.9 — shipped/installed conflation and the "missing" qualification record.** §4 and §7 previously ran "shipped" and "installed" together and said the Release 17/18 qualification record was absent. Corrected: the FI-1 Dev pin already includes `releases/17.md:136,394,398-403,710-723` and its linked qualification records (Linux-only proof, native-machine waivers). The frozen App manifest at `7ca231ebc348ee0a6ffa24c05fffb2e2876bd4d7` reproduces SHA-256 `2a6fb67fd502db31002818640fe8e8f6e55e8233dfd62475399cbd42b50824f3`, and the candidate manifest SHA-256 `36c94a41850dd2ea30823f4881b31a11aff0bca5b0553f99ebe6ecac900bae19`; their parsed difference is `source.sha`, not the product tuple. Published/frozen tuple, App metadata parent, built App source, advertised candidate manifest and candidate source heads are now recorded separately (§4); only the machine's installed/deployed state is unknown. The Pinokio repository is `banodoco/astrid-pinokio` (`main` `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb`, `pinokio.js:11-23`), not `banodoco/pinokio`.
+2. **R1.14 — focused test inventory.** §5.1 now carries the test/fixture/command index (repository SHA, proposed command, expected result, reason not run) that the `tasks.md` test-inventory line asked FI-1 to provide. It is an index of existing fixtures, not a result.
