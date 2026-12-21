@@ -4,7 +4,7 @@
 
 **Goal:** One optional `destination` on the generate request (SDK and CLI) makes the result a variant of an existing generation, promotes it to main, and places it on the timeline at a given time and track, with no follow-up calls; refusals come before any work, and a failed timeline step keeps the generation and names the exact retry.
 
-**Status:** paused
+**Status:** queued
 
 **Owner:** Unassigned
 
@@ -16,7 +16,7 @@
 
 **Vision gaps:** [Creative execution](../../vision/gaps/F-003-creative-execution.md) (primary). Why F-003 and not AA-001 or LS-002 is in [inputs.md](inputs.md#planning-evidence).
 
-**Draft; not ready for execution.** Owner direction on 9 Nov 2026; the scope decision and the advisor critique are pending (see [inputs.md](inputs.md#planning-evidence)).
+**Queued for Release 19.** Owner unpaused the plan on 21 Dec 2026 (owner decision, [#5140 comment 7912712676](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7912712676)); the scope decision is Accepted and the advisor critique was reviewed (see [inputs.md](inputs.md#planning-evidence)).
 
 ## Outcome and scope
 
