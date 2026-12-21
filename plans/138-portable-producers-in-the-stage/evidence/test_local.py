@@ -493,6 +493,66 @@ class JoinedReplayTest(unittest.TestCase):
             JOIN["manifest"]["comparisons"]["pg4_cases"], [case["id"] for case in FIXTURE["cases"]]
         )
 
+    def test_a_missing_declared_transcript_is_rejected(self) -> None:
+        # check_transcripts: a declared reference the receipt never presented.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["transcripts"]["present"] = []
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("missing_transcript:pg5-transcript-main", problems)
+
+    def test_a_missing_pg4_case_is_rejected(self) -> None:
+        # check_comparisons: a pinned PG-4 case the receipt does not carry.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["comparisons"]["pg4_cases"] = [
+            case for case in receipt["comparisons"]["pg4_cases"] if case != "remotion-js"
+        ]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("missing_comparison:pg4_cases:remotion-js", problems)
+
+    def test_a_mismatched_score_sample_count_is_rejected(self) -> None:
+        # check_comparisons: the pinned per-channel score sample count must match.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["comparisons"]["score_samples_per_channel"] += 1
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("comparison_mismatch:score_samples_per_channel", problems)
+
+    def test_a_mismatched_fps_is_rejected(self) -> None:
+        # check_comparisons: the pinned fps must match.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["comparisons"]["fps"] += 1
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("comparison_mismatch:fps", problems)
+
+    def test_an_unpinned_build_field_is_rejected(self) -> None:
+        # check_build: a build field the manifest never pinned.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["build"]["ffmpeg"] = "7.1"
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("unpinned_build:ffmpeg", problems)
+
+    def test_a_swapped_graphic_is_rejected(self) -> None:
+        # check_target: a graphic the receipt ran on that the manifest never pinned.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["target"]["graphic_ids"] = [
+            *receipt["target"]["graphic_ids"], "pg5-graphic-z"
+        ]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("target_swapped:graphic:pg5-graphic-z", problems)
+
+    def test_a_missing_graphic_is_rejected(self) -> None:
+        # check_target: a pinned graphic the receipt never ran on.
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["target"]["graphic_ids"] = ["pg5-graphic-a"]
+        problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+        self.assertIn("missing_target:graphic:pg5-graphic-b", problems)
+
+    def test_an_invalid_pinned_receipt_is_rejected(self) -> None:
+        # join_fixture_problems: a manifest receipt that is not a full commit sha.
+        fixture = copy.deepcopy(JOIN)
+        fixture["manifest"]["receipts"]["swn7"] = "not-a-sha"
+        problems = cl.join_fixture_problems(fixture)
+        self.assertIn("invalid_pinned_receipt:swn7", problems)
+
 
 class CliTest(unittest.TestCase):
     def _run(self, *args: str) -> subprocess.CompletedProcess:
