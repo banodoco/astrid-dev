@@ -180,11 +180,12 @@ Pause old timers first. Use the same `--state-dir` as the scheduler for every st
 
 A card with an earlier holder is refused until the permit names a retry. After the holder is stopped and released and its receipt reconciled, add `"retry_after": "<that holder>"` to the card's grant. The next pass then admits one attempt with the next holder number, for example `-2` after `-1`. Native S and other route bindings work the same way. Admission refuses when:
 
-- the named holder is not the last on the board, or its reservation is still open;
+- no holder of the card on the board is named;
+- that holder, or any later holder of the card, still holds it: release it first;
 - any receipt for the card in the state directory is still active, RECONCILE included. Archive it first;
 - the base clone still has a local task branch. Recover its worktree first.
 
-Keep the grant, `retry_after` included, unchanged while that attempt's proof is pending, because the proof receipt is bound to it. The new attempt starts on the preserved task branch tip and replaces only that tip. Without a pushed branch it starts on the destination. If the destination has moved past the preserved branch, also grant `"integration": "clean"` or integrate the branch first. A grant naming a holder that is no longer last admits nothing, so each grant allows one attempt.
+Keep the grant, `retry_after` included, unchanged while that attempt's proof is pending, because the proof receipt is bound to it. The new attempt starts on the preserved task branch tip and replaces only that tip. Without a pushed branch it starts on the destination. If the destination has moved past the preserved branch, also grant `"integration": "clean"` or integrate the branch first. A grant naming an earlier released holder still admits its attempt: a pass that starts the successor a permit written before it ran does not stall the card, and a later pass names it the same way, one holder number further on (#4870 141/EX-3).
 
 To pin the preserved branch a retry continues, add `"start_tip": "<full sha>"` beside `retry_after`. It must be the task branch's current remote head or an ancestor of it, and the worker starts from the current head. Alone, `start_tip` still continues pushed merge plumbing as the first holder and must equal that head exactly.
 

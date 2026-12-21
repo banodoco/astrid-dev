@@ -8,6 +8,12 @@
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#5142, `board: lane generation-speed`](https://github.com/banodoco/astrid-dev/issues/5142) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
+## Lane North Star
+
+- **North star:** Attack the milliseconds [#5153](https://github.com/banodoco/astrid-dev/pull/5153) measured — transfer 137 s (49%), repeated checks 95 s (34%), local scan/emit ~105 s — until a warm take's overhead is under 5 seconds, then under 0.5 seconds on a rented machine, and under a tenth of a second on a creator's own computer.
+- **Proof it moved:** One instrumented warm take on a pinned local install and a pinned rented machine, as a 2×2 of cold/warm × local/cloud whose phases plus an explicit `unaccounted` remainder add up to the wall time, before and after each landing.
+- **Not this lane:** A fourth independent speed patch on an unmeasured path, and paid GPU or rented-machine live measurement, which stay held.
+
 ## Outcome
 
 When the model is already loaded, a generation returns in about the time the model takes: overhead under 5 seconds, then under 0.5 seconds on a rented machine, and under a tenth of a second on a creator's own computer for a caller that is already connected. Every result carries a timing breakdown whose parts add up to the wall time; a spent second is attributable. The lane is faster cloud takes ([Plan 132](../../../plans/132-faster-cloud-takes/plan.md)) plus the resident generation speed work ([Plan 54](../../../plans/54-warm-latency/plan.md) and [Plan 55](../../../plans/55-local-speed/plan.md)). It also carries the media and placement path: [Plan 37](../../../plans/37-generate-time-destination/plan.md) says where a generation goes in the request itself, and [Plan 80](../../../plans/80-use-media-in-place/plan.md) uses the creator's footage in place.

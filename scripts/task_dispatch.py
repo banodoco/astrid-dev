@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import fcntl
+import inspect
 import json
 import math
 import os
@@ -1624,6 +1625,12 @@ def queue(args, permit=None, *, snapshot=None):
         if native != "cli" and route not in ("X", "S"):
             return False
         if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
+            if native == "cli":
+                want = lane_of(permit, route, args)
+                note = (f"TRANSPORT [{number}] {card}: route {route} requires --native-{want} "
+                        "pass; skipped by cli pass")
+                if note not in result["attention"]:
+                    result["attention"].append(note)
             return False
         if managed and dev._DEV_REVIEW.fullmatch(card):
             return False
@@ -2320,12 +2327,20 @@ def remote_task_tip(clone, spec):
 
 
 def retry_number(ctx, board, key, chain, prior, state_dir):
-    """One supervised attempt after `prior`, the board's last holder, has stopped and been released."""
+    """One supervised attempt after `prior`, a holder the card's board has released: its last holder, or an
+    earlier one the board has since moved past.
+
+    A permit written before a released holder's successor ran still names its predecessor (R18 steerable-motion
+    141/EX-3: the grant named `-6` while the board had already released `-7`). Naming any holder of the card
+    that nobody holds now admits the same one attempt under the next holder number, so a permitted retry heals
+    instead of stalling the card until someone edits the permit. A name the board never recorded, a card
+    someone still holds, and an active receipt refuse exactly as before."""
     plan, card = key.split("/")
-    if not isinstance(prior, str) or not chain or chain[-1][0] != prior:
-        raise ValueError("retry_after must name the card's last holder on the board")
-    if dev._dev_open_reservation(ctx, board, card) is not None:
-        raise ValueError(f"release {prior} on the board before a retry")
+    if not isinstance(prior, str) or prior not in [holder for holder, _ in chain]:
+        raise ValueError("retry_after must name a holder of the card on the board")
+    held = dev._dev_open_reservation(ctx, board, card)
+    if held is not None:
+        raise ValueError(f"release {held} on the board before a retry")
     for row in receipts(state_dir):
         if (row["plan"], row["card"]) == (plan, card) and row["status"] in ACTIVE:
             raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a retry")
@@ -2500,10 +2515,31 @@ def records_checkout():
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
         command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        # `--local` points the clone's origin at ROOT's filesystem path, which
+        # workspace.repository_identity() refuses, so a transition that reads the workspace identity
+        # (`task-claim` does) failed on every programmatic claim. Carry ROOT's own origin URL across
+        # verbatim — a ROOT without one is left exactly as it is.
+        try:
+            origin = command("git", "config", "--get", "remote.origin.url")
+        except subprocess.CalledProcessError:
+            origin = ""
+        if origin:
+            command("git", "remote", "set-url", "origin", origin, cwd=path)
         yield path
 
 
-def claim(jobs, session, state_dir):
+def _claim_refusal_summary(receipt):
+    """Lead with the refusal cause rather than trailing governing-rule URLs."""
+    items = list(getattr(receipt, "missing", ()) or ()) + list(getattr(receipt, "errors", ()) or ())
+    if items:
+        cleaned = [re.sub(r"\s*—\s*governing rule:.*$", "", str(item)).strip() for item in items]
+        text = "; ".join(part for part in cleaned if part)
+        if text:
+            return text[:240]
+    return receipt.render()[:240]
+
+
+def claim(jobs, session, state_dir, *, outcome=None):
     """Claim each fresh holder on its own plan board, and publish nothing else: the RESERVATION post
     is the claim, and `_dev_open_reservation`, `_dev_admission_row` and `task ready --held` already
     read it. A claim opened a `Record <lane> reservations` PR per lane per pass — its whole content
@@ -2512,16 +2548,26 @@ def claim(jobs, session, state_dir):
 
     A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass only
     verifies the reservation the board already holds, and writes nothing anywhere."""
+    if outcome is not None:
+        outcome["tracked"] = True
     reservations = []
 
     def reserve(ws):
         for job in jobs:
             s = job.spec
+            target = receipt_path(state_dir, job)
+            existed = target.exists()
             record(state_dir, job, "CLAIMING")
+            if outcome is not None:
+                outcome["touched"].append(job)
             if not job.reserved:
                 receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
                 if not receipt.ok:
-                    raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
+                    if not getattr(receipt, "posted", None) and not existed:
+                        target.unlink(missing_ok=True)
+                        if outcome is not None and job in outcome["touched"]:
+                            outcome["touched"].remove(job)
+                    raise ValueError(f"claim refused for {s.plan}/{s.card}: {_claim_refusal_summary(receipt)}")
                 reservations.extend(receipt.posted)
             check_holder(job)
 
@@ -3687,14 +3733,18 @@ def tick(args):
         else:
             current_or_refresh(raw)
         check_permit(args, permit)
+        outcome = {"tracked": False, "touched": []}
         try:
-            published = claim(jobs, report["session"], folder)
+            if "outcome" in inspect.signature(claim).parameters:
+                published = claim(jobs, report["session"], folder, outcome=outcome)
+            else:
+                published = claim(jobs, report["session"], folder)
             if published:
                 report["progress"] = published
             for job in jobs:
                 record(folder, job, "CLAIMED", **({"progress": published} if published else {}))
         except Exception as exc:
-            for job in jobs:
+            for job in (outcome["touched"] if outcome["tracked"] else jobs):
                 record(folder, job, "RECONCILE", reason=reason(exc))
             raise
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:

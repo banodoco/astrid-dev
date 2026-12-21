@@ -8,6 +8,12 @@
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
 **Board:** [#4076, `board: lane timeline-integration`](https://github.com/banodoco/astrid-dev/issues/4076) · [Release 19 Lead board #5140](https://github.com/banodoco/astrid-dev/issues/5140)
 
+## Lane North Star
+
+- **North star:** A creator reopens a supported project, inspects the same shot from the editor or CLI, and converts it to the open format on an authorized copy, reading and rendering identically — read-only in Release 19, with Runtime the single writer.
+- **Proof it moved:** Real executable contracts and perf baselines, never records: the frozen `102 TE-1` rejection fixtures refuse an unsupported edit, and [one edit across Astrid](../../../plans/130-adopt-open-timeline-format/authoring.md) passes on copies with the original preserved.
+- **Not this lane:** A records-only loop, a second implementation of timeline semantics, or the writer cutover — `130 AOT-6`, `102 TE-2+` and cross-client write and undo are Release 20.
+
 ## Outcome
 
 A creator can reopen a supported project, inspect the same shot from the editor or CLI, and convert it to the open format on an authorized copy, reading and rendering identically to today. Release 19 proves this **read-only**: the `130 AOT-1…AOT-5` staging/conversion rehearsal, the Plan `100` minimal v1 protocol and the frozen `102 TE-1` cross-engine rejection fixtures. Runtime remains the single writer. A failed conversion preserves the original and any accepted newer work. **Cross-client authorized edit and undo, the `130 AOT-6` write cutover and the `102 TE-2+` engine swap all ship in Release 20** (an atomic `130 + 102` cutover onto one Rust+WASM core); Release 19 does not migrate the writer.

@@ -8,6 +8,12 @@
 **Reviewer:** a fresh independent GPT-6.3 Astra reviewer at medium effort for each agreed stop, requested by the orchestrator.
 **Board:** [lane #4869](https://github.com/banodoco/astrid-dev/issues/4869) · plan boards [141 #4870](https://github.com/banodoco/astrid-dev/issues/4870), [142 #4871](https://github.com/banodoco/astrid-dev/issues/4871), [143 #4872](https://github.com/banodoco/astrid-dev/issues/4872), [140 #4873](https://github.com/banodoco/astrid-dev/issues/4873), [107 #5174](https://github.com/banodoco/astrid-dev/issues/5174), [66 #5175](https://github.com/banodoco/astrid-dev/issues/5175), [118 #5158](https://github.com/banodoco/astrid-dev/issues/5158).
 
+## Lane North Star
+
+- **North star:** Steerable Motion installs as Astrid's H3 generator, with NKD, RAMP, Dials and Context Smashing as four removable defaults and LanPaint gone from the new host and defaults.
+- **Proof it moved:** The [joined installed journey](../qualification.md#steerable-motion) on one candidate: revise a shot through Retake, adjust one placement through RAMP, blend paired inputs with Omni Reference Blend, with existing projects and individual choices preserved.
+- **Not this lane:** Non-gating three-repository migrations — the four packs move without waiting on refactors that gate nothing, and native masked and full-frame editing stays.
+
 ## Outcome
 
 Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and Context Smashing as [four removable defaults](../evidence/scoping/steerable-motion-subpacks.md). Revise a shot through Retake, adjust one placement through RAMP and blend paired inputs with Omni Reference Blend. Preserve existing projects and individual choices. [Remove LanPaint entirely](../../../plans/141-steerable-motion-extraction/evidence/cleanup.md#remove-lanpaint-completely) from the new host and defaults. Keep native masked and full-frame editing. The [joined installed journey](../qualification.md#steerable-motion) must work on one candidate.

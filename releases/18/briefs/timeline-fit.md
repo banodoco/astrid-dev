@@ -8,6 +8,12 @@
 **Reviewer:** a fresh independent read-only Claude Opus 5.5 subagent per stop, never an author of the work reviewed, requested and recorded by the orchestrator under the [review workstream](../../../agent/roles/manager/review.md).
 **Board:** [`board: lane timeline-fit`](https://github.com/banodoco/astrid-dev/issues/4449) · plan boards [136](https://github.com/banodoco/astrid-dev/issues/4450) · [137](https://github.com/banodoco/astrid-dev/issues/4451) · [138](https://github.com/banodoco/astrid-dev/issues/4452)
 
+## Lane North Star
+
+- **North star:** A creator trims a second use of a shot, edits its graphic, hears the right mix and opens the exported film offline on another machine, with the recipient seeing exactly what was approved.
+- **Proof it moved:** The [joined replay](../../../plans/138-portable-producers-in-the-stage/journey.md#joined-replay) on one installed build, with all three projects working in it and the editable graphics named.
+- **Not this lane:** A per-project demo, or closing the lane without the joined replay.
+
 ## Outcome
 
 Trim the second use of a shot, edit its graphic, hear the right mix and open the exported film offline on another machine. The recipient sees exactly what was approved and knows which graphics can be edited. All three projects must work in the same installed build. [Run the final journey](../../../plans/138-portable-producers-in-the-stage/journey.md#joined-replay) before closing the lane.

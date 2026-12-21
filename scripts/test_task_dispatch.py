@@ -1580,17 +1580,26 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
                          "dependable-125-RS1.18-e2")
 
-    def test_retry_refuses_unless_the_named_holder_is_last_released_and_reconciled(self):
+    def test_a_retry_naming_an_earlier_released_holder_heals_to_the_next_holder(self):
+        """R18 steerable-motion 141/EX-3: the permit named `-6` while the board had already released `-7`."""
         self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
                          retry_after="dependable-125-RS1.18-e1")
         self.preserve()
-        with self.assertRaisesRegex(ValueError, "last holder"):
-            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
-        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e2"
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e3")
+        # A later holder the board still holds is what must be released, not the stale name the permit carries.
         self.held.return_value = "dependable-125-RS1.18-e2"
         with self.assertRaisesRegex(ValueError, "release dependable-125-RS1.18-e2"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
-        self.held.return_value = None
+
+    def test_retry_refuses_a_name_the_board_never_recorded_and_an_active_receipt(self):
+        self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
+                         retry_after="dependable-125-RS1.18-e1")
+        self.preserve()
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e9"
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e2"
         prior = replace(self.job, holder="dependable-125-RS1.18-e2")
         for status in ("CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "PROOF_PENDING"):
             d.record(self.args.state_dir, prior, status)
@@ -1600,7 +1609,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
                          "dependable-125-RS1.18-e3")
         self.chain.return_value = []
-        with self.assertRaisesRegex(ValueError, "last holder"):
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
     def test_retry_refuses_a_retained_local_branch_or_a_stale_preserved_base(self):
@@ -1643,7 +1652,7 @@ class TaskDispatchTests(unittest.TestCase):
                          ("dependable-125-RS1.18-e1", main, tip, main))
         # Together they are a retry that pins the verified tip: the holder must still be released.
         self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e1"
-        with self.assertRaisesRegex(ValueError, "last holder"):
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         del self.permit["cards"]["125/RS1.18"]["retry_after"]
         self.chain.return_value = [("dependable-125-RS1.18-e1", 1)]
@@ -2032,7 +2041,9 @@ class TaskDispatchTests(unittest.TestCase):
         reserved = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
         fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
         calls = []
-        self.stub(d, "command", side_effect=lambda *argv, **kw: calls.append(list(argv)) or "")
+        origin = "https://github.com/banodoco/astrid-dev.git"
+        self.stub(d, "command", side_effect=lambda *argv, **kw: calls.append(list(argv)) or (
+            origin if argv[1:3] == ("config", "--get") else ""))
         self.stub(d, "load_workspace")
         invoke = self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
         check = self.stub(d, "check_holder")
@@ -2042,14 +2053,54 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual([c.args[1:] for c in invoke.call_args_list],
                          [("task-claim", ["125", "R1.1", "--session", "deploy", "--holder", fresh.holder])])
         self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
-        # One local clone to run the transition in, and nothing else: no push, no PR, no branch.
-        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]])
+        # One local clone to run the transition in, carrying ROOT's own origin URL onto it, and
+        # nothing else: no push, no PR, no branch.
+        self.assertEqual([argv[:2] for argv in calls
+                          if argv[:2] not in (["git", "config"], ["git", "remote"])],
+                         [["git", "clone"]])
         progress_pr.assert_not_called()
         # A pass of reserved starts alone claims nothing and writes nothing anywhere.
         calls.clear()
         self.assertIsNone(d.claim([reserved], "deploy", self.args.state_dir))
         self.assertEqual(calls, [])
         self.assertEqual(invoke.call_count, 1)
+
+    def test_a_records_checkout_carries_the_checkout_origin_so_its_identity_resolves(self):
+        """TOOL-FAULT dispatch-records-checkout-origin-identity, 21 Dec 2026: `git clone --local`
+        pointed the throwaway clone's origin at ROOT's filesystem path, which
+        `workspace.repository_identity()` refuses, so every programmatic claim died inside
+        `task-claim` with "cannot determine repository identity from git origin". The clone carries
+        ROOT's own origin URL, verbatim and with no ASTRID_DEV_REPOSITORY override, while a ROOT
+        without one stays exactly as usable as it was."""
+        home = Path(tempfile.mkdtemp(prefix="dispatch-origin-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        source = home / "records"
+        source.mkdir()
+
+        def git(*argv):
+            return subprocess.run(["git", "-C", str(source), "-c", "user.name=Test",
+                                   "-c", "user.email=test@example.invalid", *argv],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "--quiet", "--initial-branch", "main")
+        (source / "records.md").write_text("records\n", encoding="utf-8")
+        git("add", "records.md")
+        git("commit", "--quiet", "-m", "records")
+        overridden = patch.dict(os.environ)
+        overridden.start()
+        self.addCleanup(overridden.stop)
+        os.environ.pop(d.REPOSITORY_ENV, None)
+        with patch.object(d, "ROOT", source):
+            # A ROOT with no origin of its own: the clone is left exactly as `git clone` made it.
+            with d.records_checkout() as clone:
+                self.assertTrue((clone / "records.md").is_file())
+                self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
+                                 str(source))
+            git("remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")
+            with d.records_checkout() as clone:
+                self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
+                                 "https://github.com/banodoco/astrid-dev.git")
+                self.assertEqual(d.repository_identity(clone), "banodoco/astrid-dev")
 
     def progress_github(self):
         """A `command` stand-in for the real `progress_pr`: a tiny GitHub holding the lane's open
@@ -2635,8 +2686,74 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))
         self.assertNotIn("error", report)
         self.assertEqual([argv for argv in calls if argv[0] == "gh"], [], "a claim asks GitHub for nothing")
-        self.assertEqual([argv[:2] for argv in calls], [["git", "clone"]],
-                         "one throwaway local clone to claim in, and no branch or push")
+        self.assertEqual([argv[:2] for argv in calls
+                          if argv[:2] not in (["git", "config"], ["git", "remote"])],
+                         [["git", "clone"]],
+                         "one throwaway local clone to claim in, carrying ROOT's own origin URL, "
+                         "and no branch or push")
+
+    def test_refused_claim_in_batch_writes_no_phantom_reconcile_for_unclaimed_jobs(self):
+        """TOOL-FAULT dispatch-phantom-reconcile-on-abort: when a batch's task-claim refuses one
+        card without posting, neither the refused card nor later unreached cards leave phantom
+        RECONCILE receipts on disk; only cards whose claim actually posted (or failed uncertainly)
+        record RECONCILE."""
+        first = replace(self.job, holder="dependable-125-R1.1-e1",
+                        spec=replace(self.spec, card="R1.1"), paths=("docs/a",))
+        refused = replace(self.job, holder="dependable-125-R1.2-e1",
+                          spec=replace(self.spec, card="R1.2"), paths=("docs/b",))
+        later = replace(self.job, holder="dependable-125-R1.3-e1",
+                        spec=replace(self.spec, card="R1.3"), paths=("docs/c",))
+        by_key = {"125/R1.1": first, "125/R1.2": refused, "125/R1.3": later}
+        self.stub(d, "current")
+        self.stub(d, "queue", dict(self.report, candidates=[
+            ("125", "R1.1", "START"), ("125", "R1.2", "START"), ("125", "R1.3", "START"),
+        ]))
+        self.stub(d, "prepare", side_effect=lambda key, *a, **k: by_key[key])
+        self.stub(d, "check_holder")
+        self.stub(d, "run_one")
+
+        def fake_invoke(ws, transition, argv):
+            if argv[1] == "R1.1":
+                return SimpleNamespace(ok=True, posted=[RESERVATION], render=lambda: "ok")
+            return SimpleNamespace(ok=False, posted=[], render=lambda: "guard refused R1.2")
+
+        self.stub(d, "invoke", side_effect=fake_invoke)
+        with self.assertRaisesRegex(ValueError, "claim refused for 125/R1.2"):
+            d.tick(self.args)
+        rows = d.receipts(self.args.state_dir)
+        self.assertEqual([(r["holder"], r["status"]) for r in rows],
+                         [(first.holder, "RECONCILE")],
+                         "only the already-claimed card records RECONCILE; refused and unreached cards write nothing")
+        self.assertFalse((self.args.state_dir / f"{refused.holder}.json").exists())
+        self.assertFalse((self.args.state_dir / f"{later.holder}.json").exists())
+
+    def test_cli_pass_surfaces_native_only_x_card_in_attention(self):
+        """An ordinary CLI pass that skips a READY X/S card bound to a native transport records
+        an explicit TRANSPORT attention note rather than silently dropping the card."""
+        self.args.plan = None
+        permit = dict(self.permit, managed_profile="modal-v1",
+                      routes={"N": dict(transport="cli", model=d.modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
+                              "X": dict(d.MANAGED_XHARD), "S": dict(d.MANAGED_SHARD)})
+        del permit["astra"]
+        brief = dict(lane="portable-generation", state="running", go="go",
+                     plans=[("133", "Modal")], branches=[], role="dispatcher")
+        self.stub(d, "scope", (Path("releases/18/briefs/portable-generation.md"), "Programmatic dispatch: on\nEmber: on", brief))
+        self.stub(d, "lane_dispatcher", {"name": "disp", "session": "s", "plans": ["133"]})
+        self.stub(d, "dispatch_mode", "programmatic")
+        self.stub(d.dev, "_dev_lane_limits", (["133"], 4, 4, None))
+        self.stub(d.dev, "_dev_split_active_plans", (["133"], []))
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.stub(d.dev, "_dev_reads_once", side_effect=contextlib.nullcontext)
+        self.stub(d, "load_workspace", SimpleNamespace())
+
+        def fake_ready(ws, opts):
+            self.assertFalse(opts.dispatch_filter("133", "M9", "X"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=fake_ready)
+        report = d.queue(self.args, permit)
+        self.assertTrue(any("TRANSPORT [133] M9" in line and "--native-parent" in line for line in report["attention"]),
+                        report["attention"])
 
     def test_progress_pr_falls_back_to_gh_pr_create_when_broker_declines_write_api(self):
         repo = d.runner.RECORDS_PROOF_REPO
@@ -3481,7 +3598,7 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_retry_after_must_name_a_holder(self):
         self.retry_setup(retry_after=1)
-        with self.assertRaisesRegex(ValueError, "last holder"):
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
 
     # Gap: a plan with no lane of its own, listed on one lane brief's Dispatcher line (Plan 124).
@@ -3705,8 +3822,9 @@ class TaskDispatchTests(unittest.TestCase):
         # Plan 141 records drive the rest offline (no gh auth needed).
         self.stub(d.dev, "_dev_board", {"number": 4870, "title": "board", "state": "open"})
         spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        r18_pack_pin = "2e30449add5c05fff467f02e6a4930f8d42a320a"
         self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
-                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+                         ("banodoco/steerable-motion", r18_pack_pin, r18_pack_pin, "pack-pr"))
         self.assertEqual(spec.task_branch, "task/141/EX-2")
         agent = d.card_spec("141", "EX-1", "banodoco/astrid-agent")
         self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
@@ -4391,6 +4509,22 @@ class CleanForwardTests(unittest.TestCase):
                 ValueError, "integration changes the worker delta"):
             d.clean_forward(self.clone, self.spec, self.base, self.base, self.base, lambda: None)
 
+
+class ClaimRefusalSummaryTests(unittest.TestCase):
+    def test_refusal_summary_surfaces_cause_instead_of_rule_urls(self):
+        receipt = SimpleNamespace(
+            ok=False,
+            missing=(
+                "dependencies-and-holder: unverified dependency Plan 141 EX-1: record the exact merge — "
+                "governing rule: https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/shared/workstreams/close-task.md#the-closed-line; "
+                "https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/roles/manager/review.md#steps",
+            ),
+            errors=(),
+            render=lambda: "transition task-claim: refused\n" + "x" * 300 + "close-task.md#the-closed-line",
+        )
+        summary = d._claim_refusal_summary(receipt)
+        self.assertIn("unverified dependency Plan 141 EX-1", summary)
+        self.assertNotIn("close-task.md#the-closed-line", summary)
 
 def detached_pass(config_path):
     """One execute pass under the stubs a real child process cannot inherit, for the tests that start a pass

@@ -8,6 +8,12 @@
 **Reviewer:** fresh independent native Astra Extra High session per [review](../../../agent/roles/manager/review.md). Astra checked planning separately.
 **Board:** [#4080, `board: lane portable-generation`](https://github.com/banodoco/astrid-dev/issues/4080) · [deployer #4081](https://github.com/banodoco/astrid-dev/issues/4081)
 
+## Lane North Star
+
+- **North star:** One short video per request, with its implementation, engine, destination and cost boundary settled before any spend — a verified clip in the project or a useful refusal.
+- **Proof it moved:** One joined demonstration: Modal runs established ComfyUI work and native Wan2GP runs on established machines, combining through the same job; a managed endpoint receives only its declared inputs, and unavailable combinations are refused before any transfer or spend.
+- **Not this lane:** A pairing patch that passes while the video merely looks right, and any path that spends before the combination is confirmed or refused.
+
 ## Outcome
 
 A creator previews one short video, sees the selected implementation, engine, destination and cost boundary, then gets one verified clip in the project or a useful refusal. A pack author adds the tool through public declarations. Demonstrate Modal running established ComfyUI work and native Wan2GP running on established machines. Combine those unchanged contributions through the same job. A pairing patch fails the demonstration even if the video looks right.
