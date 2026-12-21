@@ -18,7 +18,7 @@
 
 ## Outcome and scope
 
-Use one Stage inspector for a transparent graphic with three sources. Demonstrate one Python producer, one JavaScript producer and a previously rendered asset over a trimmed local video. Show inputs, editable controls where present, provenance, render quality and current, stale or unavailable status. A rendered asset with no source exposes no fictitious controls.
+Use one Stage inspector for a transparent graphic with three sources. Demonstrate the previously rendered managed asset and the registered JavaScript composition via Remotion as the two installed sources over a trimmed local video; the Python adapter is exercised only through the Agent `py_fixture` test fixture, which is not an installed example. Show inputs, editable controls where present, provenance, render quality and current, stale or unavailable status. A rendered asset with no source exposes no fictitious controls.
 
 ## Existing work and decision
 
@@ -36,8 +36,8 @@ Consume immutable producer and input identities, source clock, parameters, statu
 
 Plan review covers the candidate and reproducible controls. The Qualifier verifies the following installed claims under [Release 18 qualification](../../releases/18/qualification.md#timeline-fit-and-finish) before lane closure.
 
-Change the tint on just the second use, preview, accept once, undo and reopen offline. Preserve required pins. Refuse missing or mismatched descriptors before import. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
+Change the tint on just the second use, preview, accept once, undo and reopen offline. The editable producer exercised here is the Remotion composition; the Python adapter is fixture-only, so no installed Python producer is promised. Preserve required pins. Refuse missing or mismatched descriptors before import. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
 
 ## Delivery
 
-Hand Plan 130 the reproducible local project, producer versions, approved parameters, output identities and comparison commands. Record unsupported combinations and measured cold and warm cost. A source-free clip passes as a rendered asset only. It cannot satisfy either editable example.
+Hand Plan 130 the reproducible local project, the exact versions of the carried examples — the managed asset and the Remotion composition — approved parameters, output identities and comparison commands. Record unsupported combinations and measured cold and warm cost. A source-free clip passes as a rendered asset only. It cannot satisfy either editable example.
