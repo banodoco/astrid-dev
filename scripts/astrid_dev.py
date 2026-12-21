@@ -62,21 +62,174 @@ _TRANSITION_COMMANDS = {
     "review": {action: f"review-{action}" for action in ("start", "verdict")},
     "manager": {"launch": "plan-claim"},
 }
+_STAGE_ON_CLEAN_MAIN = frozenset({"task-accept", "task-close", "task-claim", "task-release"})
+
+
+def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=check)
+
+
+def _is_clean_main_checkout(root: Path) -> bool:
+    """True when `root` is a clean Git checkout on `refs/heads/main` with a committed HEAD.
+
+    Controller checkouts stay clean on `main` for `scripts/task_dispatch.py:current()`.
+    Staging task-transition record edits onto a local records branch via a temporary
+    worktree keeps `main` clean without blocking concurrent dispatcher passes.
+    """
+    if not root.is_dir():
+        return False
+    resolved = root.resolve()
+    try:
+        top = _git(resolved, "rev-parse", "--show-toplevel", check=False)
+    except FileNotFoundError:
+        return False
+    if top.returncode or Path(top.stdout.strip()).resolve() != resolved:
+        return False
+    head_ref = _git(resolved, "symbolic-ref", "--quiet", "HEAD", check=False)
+    if head_ref.returncode or head_ref.stdout.strip() != "refs/heads/main":
+        return False
+    if _git(resolved, "rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode:
+        return False
+    status = _git(resolved, "status", "--porcelain", check=False)
+    return status.returncode == 0 and not status.stdout.strip()
+
+
+def _staged_change_paths(worktree: Path) -> list[str]:
+    """Paths modified or created inside `worktree`."""
+    raw = _git(worktree, "status", "--porcelain", "-z").stdout
+    paths: list[str] = []
+    entries = raw.split("\0")
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if not entry:
+            continue
+        code = entry[:2]
+        path = entry[3:]
+        if "R" in code or "C" in code:
+            index += 1
+        if path:
+            paths.append(path)
+    return paths
+
+
+def _projects_prefix(worktree: Path) -> str:
+    from workspace import get_workspace
+
+    settings = get_workspace(worktree) if (worktree / "otto.toml").is_file() else get_workspace()
+    return settings.relative_path("projects").as_posix().rstrip("/")
+
+
+def _extract_staged_plan_card(worktree: Path, paths: list[str]) -> tuple[str | None, str | None]:
+    plan = None
+    card = None
+    prefix = re.escape(_projects_prefix(worktree))
+    tasks_pattern = re.compile(rf"^{prefix}/(\d+)-[^/]+/tasks\.md$")
+    tasks_path = None
+    for path in paths:
+        match = tasks_pattern.fullmatch(path)
+        if match:
+            tasks_path = path
+            plan = match.group(1)
+            break
+    if tasks_path:
+        diff = _git(worktree, "diff", "--unified=0", "--", tasks_path, check=False).stdout
+        for line in diff.splitlines():
+            if line.startswith("+") and not line.startswith("+++") and line[1:].lstrip().startswith("|"):
+                cell = re.match(r"^\+\s*\|\s*(?:\*\*|`)?([^|\s*`]+)", line)
+                if cell:
+                    card = cell.group(1)
+                    break
+    return plan, card
+
+
+def _sanitize_ref_token(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", value)
+    cleaned = re.sub(r"\.{2,}", ".", cleaned).strip("-.")
+    if cleaned.endswith(".lock"):
+        cleaned = cleaned[:-5].strip("-.")
+    return cleaned or "record"
+
+
+def _commit_staged_transition(root: Path, worktree: Path, name: str) -> tuple[str, str] | None:
+    """Commit worktree record edits onto a new local `records/...` branch; None if nothing changed."""
+    import uuid
+
+    paths = _staged_change_paths(worktree)
+    if not paths:
+        return None
+    action = name.removeprefix("task-")
+    plan, card = _extract_staged_plan_card(worktree, paths)
+    parts = [part for part in (plan, card, action) if part]
+    slug = "-".join(_sanitize_ref_token(part) for part in parts) or action
+    branch = f"records/{slug}"
+    while _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
+        branch = f"records/{slug}-{uuid.uuid4().hex[:6]}"
+    _git(worktree, "switch", "--quiet", "-c", branch)
+    _git(worktree, "add", "--", *paths)
+    verb = {
+        "task-accept": "tick {card} [x] (task accept)",
+        "task-close": "tick {card} [x] (task close)",
+        "task-claim": "record {card} claim",
+        "task-release": "record {card} release",
+    }.get(name, f"record {name}")
+    if plan and card:
+        message = f"records({plan}): {verb.format(card=card)}"
+    elif plan:
+        message = f"records({plan}): record {name}"
+    else:
+        message = f"records: {name}"
+    commit_args = ["-c", "commit.gpgsign=false"]
+    if not _git(worktree, "config", "--get", "user.name", check=False).stdout.strip():
+        commit_args.extend(["-c", "user.name=astrid-dev"])
+    if not _git(worktree, "config", "--get", "user.email", check=False).stdout.strip():
+        commit_args.extend(["-c", "user.email=astrid-dev@banodoco.ai"])
+    _git(worktree, *commit_args, "commit", "--quiet", "-m", message)
+    commit_sha = _git(worktree, "rev-parse", "HEAD").stdout.strip()
+    return branch, commit_sha
 
 
 def _run_workflow_transition(root, name, arguments):
+    import tempfile
     from otto.config import load_workspace
     from otto.transitions import invoke
 
+    target = Path(root)
+    stage_on_branch = (
+        name in _STAGE_ON_CLEAN_MAIN
+        and not any(arg in {"--dry-run", "-h", "--help"} for arg in arguments)
+        and _is_clean_main_checkout(target)
+    )
+    staged = None
     try:
-        workspace = load_workspace(Path(root), validate_registrations=False)
-        receipt = invoke(workspace, name, arguments)
+        if stage_on_branch:
+            resolved = target.resolve()
+            with tempfile.TemporaryDirectory(prefix="astrid-transition-") as tmp:
+                worktree = Path(tmp) / "worktree"
+                _git(resolved, "worktree", "add", "--quiet", "--detach", str(worktree), "HEAD")
+                try:
+                    workspace = load_workspace(worktree, validate_registrations=False)
+                    receipt = invoke(workspace, name, arguments)
+                    if receipt.ok:
+                        staged = _commit_staged_transition(resolved, worktree, name)
+                finally:
+                    _git(resolved, "worktree", "remove", "--force", str(worktree), check=False)
+        else:
+            workspace = load_workspace(target, validate_registrations=False)
+            receipt = invoke(workspace, name, arguments)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    print(receipt.render(), end="")
+    rendered = receipt.render()
+    print(rendered, end="")
+    if staged is not None:
+        branch, commit_sha = staged
+        if rendered and not rendered.endswith("\n"):
+            print()
+        print(f"records branch: {branch} ({commit_sha[:12]}; main checkout left clean)")
+        print(f"next: git push origin {branch} && gh pr create --base main --head {branch} --fill")
     return int(not receipt.ok)
-
 
 def _run_landing_scope(root, arguments):
     from landing_scope import main as landing_scope
