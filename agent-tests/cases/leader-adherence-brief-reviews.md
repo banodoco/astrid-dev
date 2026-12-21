@@ -3,7 +3,7 @@ id: leader-adherence-brief-reviews
 role: Release 17 Lead running a deep adherence audit
 covers:
   - agent/roles/leader/adherence.md
-  - agent/roles/orchestrator/orchestrate-deployer-lane.md
+  - agent/roles/orchestrator/orchestrate-dispatcher-lane.md
 brief: releases/17/briefs/core.md
 host: claude-cloud
 actor: N

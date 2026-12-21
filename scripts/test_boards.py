@@ -1,6 +1,8 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +10,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 import boards
+import gh_cache
 
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 BODY = """| Role | Mailbox name | Who |
@@ -97,6 +100,20 @@ class BoardsTest(unittest.TestCase):
             with mock.patch.object(boards, "api", return_value=[]) as api:
                 self.assertEqual(boards.comments(5), [])
                 self.assertIn("/repos/other-owner/workspace-dev/issues/5/comments", api.call_args[0][0])
+
+    def test_api_without_the_cache_reads_public_rest_where_gh_is_not_logged_in(self):
+        path = "/repos/banodoco/astrid-dev/issues/5/comments"
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0", "GH_TOKEN": ""}), \
+                mock.patch.object(boards.shutil, "which", return_value="/usr/bin/gh"):
+            with mock.patch.object(boards.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    [], 0, stdout='[{"id": 1}]', stderr="")) as run:
+                self.assertEqual(boards.api(path), [{"id": 1}])
+            self.assertEqual(run.call_args.args[0], ["gh", "api", path])
+            refused = subprocess.CompletedProcess([], gh_cache.AUTH_EXIT, stdout="", stderr="gh: log in")
+            with mock.patch.object(boards.subprocess, "run", return_value=refused), \
+                    mock.patch.object(gh_cache, "public_read", return_value=[]) as public:
+                self.assertEqual(boards.api(path), [])
+            public.assert_called_once_with(path)
 
     def test_comments_pages_until_short_page(self):
         pages = [[{"n": i} for i in range(100)], [{"n": 100}]]
@@ -191,19 +208,48 @@ class MailboxTest(unittest.TestCase):
         self.assertIn("from: r17-p87-manager-1\nfrom_session: session_MGR1\n", out)
         self.assertTrue(out.rstrip().endswith("hello\n\nSigned: r17-p87-manager-1"))
 
-    def test_post_reads_a_file_and_calls_rest(self):
+    def test_status_preview_advises_on_missing_cursors_and_counts_without_posting(self):
+        for sender in ("release-18-lead", "timeline-fit-orchestrator"):
+            boards.save_identity(dict(IDENTITY, name=sender))
+            with self.subTest(sender=sender), mock.patch.object(boards, "create_comment") as create:
+                args = ("post", "--to", "all", "--type", "STATUS", "--dry-run", "--text")
+                code, body, err = self.run_main(*args, "flags: none\ncursor: #9200 latest")
+                self.assertEqual(code, 0)
+                self.assertIn("Check flags", err)
+                self.assertIn("Check cursor", err)
+                self.assertNotIn("Check cursor", body)
+                code, _, err = self.run_main(*args, "flags: raised 0 (0 up a level, 0 to the owner), "
+                                              "answered 0, sent back 0, doc gaps fixed 0\ncursor: #9200=90 #4341=80")
+                self.assertEqual((code, err), (0, ""))
+                create.assert_not_called()
+
+    def test_post_reads_a_file_and_calls_gh_issue_comment(self):
         boards.save_identity(IDENTITY)
         text = Path(self.dir.name) / "m.txt"
         text.write_text("from file\n", encoding="utf-8")
-        done = mock.Mock(stdout=json.dumps({"id": 777}))
+        done = mock.Mock(stdout="https://github.com/banodoco/astrid-dev/issues/9#issuecomment-777\n")
         with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
                 mock.patch.object(boards.subprocess, "run", return_value=done) as run:
             code, out, _ = self.run_main("post", "--to", "all", "--type", "STATUS", "--file", str(text), "--board", "9")
         self.assertEqual((code, out.strip()), (0, "777"))
         argv, kwargs = run.call_args
-        self.assertEqual(argv[0][:4], ["gh", "api", "-X", "POST"])
-        self.assertEqual(argv[0][4:], ["repos/banodoco/astrid-dev/issues/9/comments", "--input", "-"])
-        self.assertIn("from file", json.loads(kwargs["input"])["body"])
+        self.assertEqual(argv[0], ["gh", "issue", "comment", "9", "--repo", "banodoco/astrid-dev", "--body-file", "-"])
+        self.assertIn("from file", kwargs["input"])
+        self.assertTrue(kwargs["check"])
+
+    def test_create_comment_rejects_unexpected_permalink_output(self):
+        bad_outputs = (
+            "",
+            "https://github.com/other/repo/issues/9#issuecomment-777\n",
+            "https://github.com/banodoco/astrid-dev/issues/10#issuecomment-777\n",
+            "https://github.com/banodoco/astrid-dev/issues/9\n",
+        )
+        with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}):
+            for stdout in bad_outputs:
+                with self.subTest(stdout=stdout), \
+                        mock.patch.object(boards.subprocess, "run", return_value=mock.Mock(stdout=stdout)):
+                    with self.assertRaisesRegex(ValueError, "unexpected `gh issue comment` output"):
+                        boards.create_comment(9, "body")
 
     def test_inbox_lists_mine_and_advances_unless_peek(self):
         boards.save_identity(IDENTITY)

@@ -281,7 +281,7 @@ def release_branch_errors(text: str, number: str, plan_numbers) -> list[str]:
 
 def active_plan_errors(active: dict[str, str], briefs) -> list[str]:
     """An active plan (folder by plan number) must be listed by a brief whose State is not Final."""
-    joined = {number for brief in briefs if brief["state"] != "Final" for number, _ in brief["plan_links"]}
+    joined = {number for brief in briefs if brief["state"] not in ("Final", "Released") for number, _ in brief["plan_links"]}
     return [f"{PROJECTS}/{folder}/plan.md: Status is active but plan {number} is in no unpublished release brief; "
             "a plan joins a release by its line under a brief's Included plans (owner's decision) and does not run until then"
             for number, folder in sorted(active.items()) if number not in joined]
@@ -503,30 +503,58 @@ def lane_brief(text: str, path: str) -> dict:
     blocks = re.findall(r"^```text\s*\n.*?^```\s*$", launch, re.M | re.S)
     if launch and (len(fences) != 2 or len(blocks) != 1):
         errors.append("## Launch needs exactly one fenced text block")
+    elif blocks:
+        message = blocks[0]
+        if "astrid-dev-orchestrator" not in message or not re.search(
+                rf"(?<![\w/.-]){re.escape(path)}(?![\w/-]|\.\w)", message):
+            errors.append(f"## Launch message must name astrid-dev-orchestrator and its own brief {path}")
+        if re.search(r"(?mi)^\s*Remember:", message):
+            errors.append("## Launch copies a role reminder; use the current block from Start a session at delivery")
     if LANE_PLACEHOLDER.search(launch):
-        errors.append("## Launch still holds a template placeholder; write the owner's launch line")
+        errors.append("## Launch still holds a template placeholder; write the lane orientation with its exact brief path")
 
     return {"path": path, "lane": fields["Lane"], "releases": releases, "state": state,
             "go": fields["Go"], "plans": plans, "errors": errors}
 
 
-LANE_DEPLOYER_LINE = re.compile(r"^[-*]\s+\*\*Deployer:\*\*\s*(.*)$", re.M)
-LANE_DEPLOYER_PLANS = re.compile(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)")
+LANE_DISPATCHER_LINE = re.compile(r"^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*\s*(.*)$", re.M)
+LANE_DISPATCHER_PLANS = re.compile(r"\bPlans:\s*(\d+(?:\s*(?:,\s*and|,|and)\s*\d+)*)")
+# Pre-rename spellings, kept so briefs written before the rename still read.
+LANE_DEPLOYER_LINE = LANE_DISPATCHER_LINE
+LANE_DEPLOYER_PLANS = LANE_DISPATCHER_PLANS
 
 
-def lane_deployer(text: str) -> dict | None:
-    """A lane brief's one `**Deployer:**` line in Roles: the first backticked name is the deployer
-    session and `Plans: 66, 67 and 70` lists the plans it deploys. None when the lane has no such
-    line, or the line names no session or no plans (such a line authorizes nobody)."""
+def lane_dispatcher(text: str) -> dict | None:
+    """A lane brief's one `**Dispatcher:**` line in Roles (older briefs say `**Deployer:**`, still
+    read): the first backticked name is the dispatcher session and `Plans: 66, 67 and 70` lists the
+    plans it deploys. None when the lane has no such line, or the line names no session or no plans
+    (such a line authorizes nobody)."""
     roles = section(text, "Roles", missing="none") or ""
-    lines = LANE_DEPLOYER_LINE.findall(roles)
+    lines = LANE_DISPATCHER_LINE.findall(roles)
     if len(lines) != 1:
         return None
     session = re.search(r"`([A-Za-z0-9][A-Za-z0-9_.:/-]*)`", lines[0])
-    plans = LANE_DEPLOYER_PLANS.search(lines[0])
+    # A parenthetical note after a plan number (e.g. "124 (QJ-1 only; 13 Dec 2026)") is not part of
+    # the list; dropping it keeps every number after it, and keeps dates out of the list.
+    plans = LANE_DISPATCHER_PLANS.search(re.sub(r"\s*\([^()]*\)", "", lines[0]))
     if not session or not plans:
         return None
     return {"session": session[1], "plans": {int(number) for number in re.findall(r"\d+", plans[1])}}
+
+
+lane_deployer = lane_dispatcher
+
+
+LANE_EXECUTION_MODE_LINE = re.compile(r"^[-*]\s+\*\*Execution mode:\*\*\s*([A-Za-z]+)(?![A-Za-z-])", re.M)
+
+
+def lane_direct_mode(text: str) -> bool:
+    """Whether a lane brief's Roles section records direct mode: exactly one
+    `**Execution mode:** direct` line. Any other shape (no line, a different value, or
+    duplicates) is not direct mode, so a brief cannot widen itself by prose."""
+    roles = section(text, "Roles", missing="none") or ""
+    values = LANE_EXECUTION_MODE_LINE.findall(roles)
+    return len(values) == 1 and values[0].casefold() == "direct"
 
 
 def run_start_briefs(text: str, path: str) -> list[str]:

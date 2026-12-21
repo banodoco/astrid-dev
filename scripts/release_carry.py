@@ -101,12 +101,12 @@ def pages(root: Path) -> dict[int, str]:
 
 
 def open_pages(root: Path) -> dict[int, str]:
-    """Unpublished release pages: State is not Final, and the page is a live one.
+    """Unpublished release pages: State is not Final or Released, and the page is a live one.
 
     Releases before FIRST_OPEN_RELEASE are closed or historical and stay Draft, so they are never
     regenerated or checked here."""
     return {n: t for n, t in pages(root).items()
-            if release_state(t) != "Final" and n >= FIRST_OPEN_RELEASE}
+            if release_state(t) not in ("Final", "Released") and n >= FIRST_OPEN_RELEASE}
 
 
 def plan_lines(text: str) -> list[tuple[str, str, str]]:

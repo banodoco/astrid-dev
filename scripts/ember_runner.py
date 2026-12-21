@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Headless Muse Ember and Codex Astra worker runner for astrid-dev deployer lanes."""
+"""Headless Muse Ember and Codex Astra worker runner for astrid-dev dispatcher lanes."""
 from __future__ import annotations
 
 import argparse
 import fcntl
+import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+import zipfile
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,15 +25,65 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import glm_runner as modal  # noqa: E402
 from workspace import ROOT, get_workspace  # noqa: E402
 
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_MAX_STEPS = 80
 DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
+# A supervising parent on this host (for example a cloud orchestrator) runs the author itself
+# and relays its final message through the native handoff. Its exact binding comes from the permit.
+PARENT_PROVIDER = "parent"
+MANAGED_PROFILE = "modal-v1"
+_PARENT_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}")
+_PARENT_EFFORT = re.compile(r"[a-z][a-z0-9-]{0,15}")
+
+
+def parent_binding_ok(model, effort) -> bool:
+    return (isinstance(model, str) and _PARENT_MODEL.fullmatch(model) is not None
+            and isinstance(effort, str) and _PARENT_EFFORT.fullmatch(effort) is not None)
+
+
+_KEY_ENV = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
+# Names a bound Codex worker may see, beside its provider key. Its shell commands see only these.
+CODEX_COMMAND_ENV = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
+                     "https_proxy", "http_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR",
+                     "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+                     "XDG_CACHE_HOME", "UV_CACHE_DIR", "pnpm_config_store_dir", "npm_config_store_dir")
+
+
+def check_codex_config(config: str, key_env: str = "") -> None:
+    """A bound Codex route's config.toml: private, outside any checkout, with its key named and never held."""
+    import tomllib
+    path = Path(config)
+    if not path.is_absolute() or not path.is_file():
+        raise ValueError("codex_config must be an absolute path to an existing config.toml")
+    if path.stat().st_mode & 0o077:
+        raise ValueError("codex_config must be private (chmod 600)")
+    if key_env and (not _KEY_ENV.fullmatch(key_env) or key_env in {"GH_TOKEN", "GITHUB_TOKEN", "META_API_KEY"}):
+        raise ValueError("key_env must name the provider key variable")
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    provider = data.get("model_provider")
+    table = (data.get("model_providers") or {}).get(provider) if isinstance(provider, str) else None
+    if not isinstance(table, dict) or not table.get("base_url"):
+        raise ValueError("codex_config must select a model_provider with a base_url")
+    held = [k for k in table if re.search(r"token|bearer|secret|api_?key|password", k, re.I) and k != "env_key"]
+    if held or "http_headers" in table or table.get("env_key", "") != key_env:
+        raise ValueError("codex_config must read its key from key_env only and hold no credential")
+    if key_env and not os.environ.get(key_env):
+        raise ValueError(f"{key_env} is not set for the Codex worker")
 DEFAULT_WORKTREE_DIR = Path.home() / "ember" / "worktrees"
 DEFAULT_CACHE_DIR = Path.home() / "ember" / "cache"
 DEFAULT_PROOF_WORKFLOW = "focused-proof.yml"
 RECORDS_PROOF_REPO = "banodoco/astrid-dev"
+PROOF_JOB = "proof"
+# Agent PR #792 runs that workflow's one job definition as two matrix jobs, `proof (<part>)`, each
+# uploading `focused-proof-<part>-<run>-<attempt>`. Together, and only together, they are the proof.
+PROOF_PARTS = ("main", "remote")
+# The own-job files of Agent PR #792's `OWN_JOB_FILES`: the `remote` part runs only selectors from
+# these files and `main` runs every other selector. This reader mirrors that split, so a part that
+# ran the other part's share is refused even when the two parts together cover the trailer.
+PROOF_OWN_JOB_FILES = ("tests/integrations/test_remote_machine_cpu.py",)
 # A records PR proves through the job that carries the documentation-tests shard, inside
 # this workflow. The run is named after the workflow ("Documentation integrity"), so
 # matching a run name finds nothing; the job's own verdict is the proof (Lead, 10 Dec 2026).
@@ -39,8 +93,14 @@ RECORDS_PROOF_JOB = "documentation-tests"
 # head makes a conflicting PR, and a conflicting PR runs no workflow at all.
 RECORDS_PROOF_BASE_REF = "origin/main"
 
+# Keep in sync with astrid-app/.github/focused-proof.py.
+_APP_SELECTOR_RE = re.compile(r"(?:src|config/vite|supabase/functions)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*"
+                              r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.test\.tsx?")
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
 _SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
+# Keep the entire Vitest token, including unsupported prefixes and suffixes.
+# The push validator must see e.g. a line number or .snap and refuse it.
+_APP_CARD_RE = re.compile(r"\S+\.test\.tsx?\S*|" + _SELECTOR_RE.pattern)
 
 
 @dataclass(frozen=True)
@@ -60,6 +120,18 @@ class CardSpec:
     orchestrator: str
     run_id: str
     claims_left: str = "none"
+    # A pack-PR card (below) branches from its recorded pinned revision instead of a
+    # plan branch, and lands as a draft PR only. Empty on every other route.
+    pinned_sha: str = ""
+    landing: str = ""
+
+    @property
+    def pack_pr(self) -> bool:
+        return self.landing == "pack-pr"
+
+    @property
+    def task_branch(self) -> str:
+        return f"task/{self.plan}/{self.card}"
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -77,13 +149,70 @@ def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None 
     )
 
 
+_SECRET = re.compile(
+    r"(?<=://)[^/\s@\"']+(?=@)"  # A URL's userinfo; the `@` before the host stays
+    r"|\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
+    r"|v1\.[0-9a-f]{40}(?![0-9a-f]))"  # Token formats
+    r"|(?P<name>\b(?:[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key|authorization|signature|credential|jwt)[\w-]*"
+    r"|sig)[\"']?\s*[=:]\s*[\"']?(?:(?:Bearer|Basic|token)\s+)?)\S+"
+    r"|(?P<scheme>\b(?:Bearer|Basic|token)\s+)[A-Za-z0-9._~+/=-]{8,}"
+    r"|(?P<flag>(?<!\S)-{1,2}[\w-]*(?:token|secret|passw(?:or)?d|api[_-]?key)[\"']?\s+)\S+",
+    re.I)
+
+
+def redact(text: str) -> str:
+    """`text` with credentials removed: a URL's userinfo, GitHub, JWT and legacy `v1.` token formats, and
+    the value of any token, secret, password, authorization, signature, credential or JWT field, of a
+    signed URL's `sig` field and of a `--token`-like flag. What a recorded reason may hold of a command."""
+    return _SECRET.sub(lambda m: (m["name"] or m["scheme"] or m["flag"] or "") + "***", text)
+
+
+# What a recorded reason carries of a failed command's stderr: its last lines, within this many characters.
+STDERR_TAIL_LINES = 20
+STDERR_TAIL_CHARS = 2000
+
+
+def command_failure(cmd, returncode, stderr) -> str:
+    """`<program> exited <code>: <argv> | stderr: <tail>` for one failed command: its argv with credentials
+    redacted, then the tail of its stderr, its last `STDERR_TAIL_LINES` lines within `STDERR_TAIL_CHARS`
+    characters. A recorded reason names the call, so one failure can be told from another."""
+    name = Path(shlex.split(cmd)[0] if isinstance(cmd, str) else cmd[0]).name
+    # One line: an argument's line breaks (a PR body) read as spaces.
+    argv = cmd.replace("\n", " ") if isinstance(cmd, str) else shlex.join(str(a).replace("\n", " ") for a in cmd)
+    tail = stderr.decode("utf-8", "replace") if isinstance(stderr, bytes) else stderr or ""
+    text = f"{name} exited {returncode}: {_cut(redact(argv), 600)}"
+    lines = [line.strip() for line in tail.splitlines() if line.strip()]
+    return text + (f" | stderr: {_tail(redact(' | '.join(lines[-STDERR_TAIL_LINES:])), STDERR_TAIL_CHARS)}"
+                   if lines else "")
+
+
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def _tail(text: str, limit: int) -> str:
+    """The last `limit` characters of `text`: a failed command says why in its last lines."""
+    return text if len(text) <= limit else "…" + text[1 - limit:]
+
+
 def proof_workflow_path(repo: str, workflow: str, *, timeout: float = 30) -> str | None:
-    """Return the proof workflow's path when the repository can dispatch it, else None."""
-    result = _run(
-        ["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}", "--jq", ".path"],
-        check=False, timeout=timeout,
-    )
-    return result.stdout.strip() if result.returncode == 0 else None
+    """Return the proof workflow's path when the repository has it and None when it does not; raise
+    `ProofUnavailable`, naming the call, when the lookup itself failed.
+
+    A plain REST read whose JSON is decoded here, not by `gh --jq`: a restricted `gh` shim serves
+    the plain form where it may refuse the flag (REST works on the fleet hosts)."""
+    result = _run(["gh", "api", f"repos/{repo}/contents/.github/workflows/{workflow}"],
+                  check=False, timeout=timeout)
+    if not result.returncode:
+        try:
+            return json.loads(result.stdout)["path"]
+        except (ValueError, KeyError, TypeError):
+            raise ProofUnavailable(f"GitHub request returned no workflow path at "
+                                    f"repos/{repo}/contents/.github/workflows/{workflow}") from None
+    if re.search(r"\bHTTP 404\b", result.stderr or ""):
+        return None
+    raise _request_error(result, f"contents/.github/workflows/{workflow}")
 
 
 def records_proof_route(repo: str) -> bool:
@@ -96,12 +225,30 @@ def records_proof_route(repo: str) -> bool:
 
 
 def records_start_ref(repo: str, plan_branch: str) -> str:
-    """Where a fresh card branch starts: main for a records repo, the plan branch otherwise."""
+    """Where a fresh card branch starts: main for a records repo, the plan branch otherwise.
+    A pack-PR card records its pinned revision in place of a plan branch, so a full SHA
+    there is itself the start ref, never an `origin/<sha>` branch."""
+    if re.fullmatch(r"[0-9a-f]{40}", plan_branch or ""):
+        return plan_branch
     return RECORDS_PROOF_BASE_REF if records_proof_route(repo) else f"origin/{plan_branch}"
 
 
 class ProofError(Exception):
     """The hosted proof could not be tied to the requested work."""
+
+
+def proof_job_names(jobs, run_id, job_name=PROOF_JOB):
+    """The proof job names a run holds, in `PROOF_PARTS` order: exactly `job_name`, or exactly
+    `job_name (<part>)` for every part. Nothing, one part alone, a repeated part or any other proof
+    job is a mixed or partial shape and is refused."""
+    parted = [f"{job_name} ({part})" for part in PROOF_PARTS]
+    names = sorted(j["name"] for j in jobs
+                   if j["name"] == job_name or j["name"].startswith(job_name + " ("))
+    if not names:
+        raise ProofError(f"run {run_id} is missing the proof job")
+    if names != [job_name] and names != parted:
+        raise ProofError(f"run {run_id} has a mixed or partial proof job set: {', '.join(names)}")
+    return names
 
 
 class ProofUnavailable(ProofError):
@@ -112,11 +259,73 @@ class ProofFailed(ProofError):
     """The exact dispatched workflow completed with a failure."""
 
 
+class ProofRefused(ProofUnavailable):
+    """GitHub or the host's `gh` refused the request outright, so nothing changed: a call the host
+    does not serve or is not logged in for (exit 4), or an HTTP 4xx answer, such as an App token
+    without pull-request write ("Resource not accessible by integration")."""
+
+
+class PrRefused(ProofError):
+    """GitHub refused to look up or create the pack PR, so this side created none. `detail` names the
+    refused call; `base` is where the PR goes, or None when GitHub would not say."""
+
+    def __init__(self, detail: str, base: str | None = None):
+        super().__init__(detail)
+        self.detail, self.base = detail, base
+
+
 def _remaining(deadline: float) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise ProofUnavailable("hosted proof timed out")
     return remaining
+
+
+def refused(result: subprocess.CompletedProcess | subprocess.CalledProcessError) -> bool:
+    """Whether a failed `gh` call was refused outright, so nothing changed: the host's shim does not
+    serve it (exit 4), or GitHub answered an HTTP 4xx, such as an App token without pull-request write
+    ("Resource not accessible by integration", 403). Any other outcome — a 5xx answer, a lost response
+    or a timeout — may have changed something."""
+    return result.returncode == 4 or bool(re.search(r"\(HTTP 4\d\d\)", result.stderr or ""))
+
+
+def _request_error(result: subprocess.CompletedProcess, endpoint: str) -> ProofUnavailable:
+    """The error for a `gh` call that exited non-zero, `gh api` or the `gh pr create` that stands in
+    for it: `ProofRefused` when it was refused outright (`refused`: nothing changed),
+    `ProofUnavailable` otherwise. Both name the call."""
+    detail = command_failure(result.args, result.returncode, result.stderr)
+    # The repository's own read has no endpoint to name; its path stands in.
+    endpoint = endpoint or result.args[2]
+    if refused(result):
+        return ProofRefused(f"GitHub request refused at {endpoint}: {detail}")
+    return ProofUnavailable(f"GitHub request failed at {endpoint}: {detail}")
+
+
+def _open_pr_via_gh(repo: str, payload: dict, deadline: float) -> dict:
+    """Open a pull request through `gh pr create` when the host's `gh` declined the write `gh api`
+    outright (exit 4, or an HTTP 4xx such as an App token without pull-request write), so nothing was
+    created: a broker-auth host serves `gh pr create` where it declines write `gh api`. This call is
+    told apart the same way, naming the call: refused outright, `ProofRefused`; a 5xx answer,
+    `ProofUnavailable`. An answer that is no PR URL may have opened one: `ProofUnavailable` too."""
+    cmd = [
+        "gh", "pr", "create",
+        "--repo", repo,
+        "--base", str(payload["base"]),
+        "--head", str(payload["head"]),
+        "--title", str(payload["title"]),
+        "--body", str(payload.get("body", "")),
+    ]
+    if payload.get("draft"):
+        cmd.append("--draft")
+    result = _run(cmd, check=False, timeout=_remaining(deadline))
+    if result.returncode:
+        raise _request_error(result, "pulls")
+    lines = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+    url = lines[-1] if lines else ""
+    match = re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/(\d+)", url, re.I)
+    if not match:
+        raise ProofUnavailable("missing or invalid GitHub response at pulls")
+    return {"number": int(match.group(1)), "html_url": url}
 
 
 def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
@@ -126,13 +335,44 @@ def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | Non
     try:
         result = _run(cmd, check=False, timeout=_remaining(deadline),
                       input_text=json.dumps(payload) if payload is not None else None)
+        if result.returncode and endpoint == "pulls" and payload is not None and refused(result):
+            # Refused outright, so nothing was created: `gh pr create` may still be served. Refused
+            # there too, the refusal names both calls; any other of its outcomes raises as it is.
+            try:
+                return _open_pr_via_gh(repo, payload, deadline)
+            except ProofRefused as exc:
+                first = command_failure(result.args, result.returncode, result.stderr)
+                raise ProofRefused(f"{exc} (after {first})") from exc
         if result.returncode:
-            raise ProofUnavailable(f"GitHub request failed at {endpoint}")
+            raise _request_error(result, endpoint)
         return json.loads(result.stdout)
     except subprocess.TimeoutExpired as exc:
         raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
     except json.JSONDecodeError as exc:
         raise ProofUnavailable(f"missing or invalid GitHub response at {endpoint}") from exc
+
+def close_ephemeral_pr(repo: str, number: int, reason: str, *, timeout: float = 30) -> None:
+    """Close a draft PR this dispatcher itself opened for one proof run, leaving a one-line reason.
+
+    Ephemeral only: a proof run's throwaway `records proof` draft is closed once the run is over, so
+    a proof never leaves a zombie draft behind. A pre-existing PR (`find_records_pr` found one) and a
+    pack PR (the card's own landing vehicle) are never closed this way. Best-effort: any failed
+    comment or close is logged and swallowed, so cleanup can never mask the proof result or raise
+    past it."""
+    number = int(number)
+    requests = (
+        (["gh", "api", f"repos/{repo}/issues/{number}/comments", "--method", "POST", "--input", "-"],
+         json.dumps({"body": reason})),
+        (["gh", "api", f"repos/{repo}/pulls/{number}", "--method", "PATCH", "-f", "state=closed"], None),
+    )
+    for cmd, payload in requests:
+        try:
+            done = _run(cmd, check=False, timeout=timeout, input_text=payload)
+            if done.returncode:
+                print(f"warning: ephemeral PR #{number} cleanup failed: "
+                      f"{command_failure(done.args, done.returncode, done.stderr)}", file=sys.stderr)
+        except Exception as exc:  # A transient failure must never mask the proof result.
+            print(f"warning: ephemeral PR #{number} cleanup failed at {cmd[2]}: {exc}", file=sys.stderr)
 
 
 def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAULT_PROOF_WORKFLOW):
@@ -148,17 +388,19 @@ def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAUL
 
 
 def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
-    return (repo == "banodoco/astrid-agent" and task_branch.startswith("task/")
+    return (repo in {"banodoco/astrid-agent", "banodoco/astrid-app"} and task_branch.startswith("task/")
             and proof_workflow == DEFAULT_PROOF_WORKFLOW)
 
 
-def check_push_trailer(message, selectors):
-    """Match the stock Agent workflow's git trailer parser, without a card fallback."""
+def check_push_trailer(message, selectors, *, repo=None):
+    """Match the stock Agent and App workflows' git trailer parser, without a card fallback."""
     parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
     values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
     if (parsed.returncode or not selectors or values != [selectors]
             or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
         raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+    if repo == "banodoco/astrid-app" and not all(_APP_SELECTOR_RE.fullmatch(word) for word in selectors.split()):
+        raise ProofError("expected App focused proof Vitest file selectors")
 
 
 def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, event):
@@ -170,8 +412,8 @@ def _check_focus(info, repo, task_branch, head_sha, selectors, run_id, path, eve
     if event == "push":
         if (not automatic_focus(repo, task_branch) or path != f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
                 or info["head_commit"]["id"] != head_sha or info.get("inputs")):
-            raise ProofError(f"run {run_id} does not match the automatic Agent proof")
-        check_push_trailer(info["head_commit"]["message"], selectors)
+            raise ProofError(f"run {run_id} does not match the automatic push proof")
+        check_push_trailer(info["head_commit"]["message"], selectors, repo=repo)
     elif event != "workflow_dispatch":
         raise ProofError("unexpected proof event")
     elif "inputs" in info and (info["inputs"]["selectors"] != selectors or info["inputs"].get("ref")):
@@ -189,7 +431,7 @@ def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
         runs = page["workflow_runs"]
         if (not isinstance(runs, list) or type(page["total_count"]) is not int
                 or page["total_count"] != len(runs) or len(runs) > 1):
-            raise ProofError("could not identify a unique automatic Agent proof")
+            raise ProofError("could not identify a unique automatic push proof")
         if runs:
             run_id = runs[0]["id"]
             _check_focus(runs[0], repo, task_branch, head_sha, selectors, run_id,
@@ -199,7 +441,7 @@ def push_focus(repo, task_branch, head_sha, selectors, deadline, *, wait=True):
             return None
         if remaining:
             time.sleep(min(5, _remaining(deadline)))
-    raise ProofError("no automatic Agent proof found for the pushed head")
+    raise ProofError("no automatic push proof found for the pushed head")
 
 
 def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, *,
@@ -219,9 +461,8 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, 
             jobs = data["jobs"]
             if not jobs or len(jobs) != data["total_count"]:
                 raise ProofUnavailable(f"run {run_id} has incomplete job metadata")
-            if (repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
-                    and not any(j["name"] == "proof" for j in jobs)):
-                raise ProofError(f"run {run_id} is missing the proof job")
+            if repo == "banodoco/astrid-agent" and path == f".github/workflows/{DEFAULT_PROOF_WORKFLOW}":
+                proof_job_names(jobs, run_id)
             if any(j["run_id"] != run_id or j["head_sha"] != head_sha or j["run_attempt"] != run_attempt
                    or j["status"] != "completed" or j["conclusion"] != "success" for j in jobs):
                 raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
@@ -229,6 +470,344 @@ def focus_green(repo, task_branch, head_sha, selectors, run_id, deadline, path, 
     if info["status"] not in {"queued", "in_progress", "waiting", "pending", "requested"}:
         raise ProofUnavailable(f"run {run_id} has unknown status")
     return False
+
+
+def _proof_download(repo: str, endpoint: str, deadline: float) -> bytes:
+    """Bytes of one GitHub API download: an artifact archive or a job log."""
+    try:
+        result = subprocess.run(["gh", "api", f"repos/{repo}/{endpoint}"], capture_output=True,
+                                timeout=_remaining(deadline))
+    except subprocess.TimeoutExpired as exc:
+        raise ProofUnavailable(f"hosted proof timed out at {endpoint}") from exc
+    if result.returncode:
+        raise ProofUnavailable(f"GitHub request failed at {endpoint}: "
+                               f"{command_failure(result.args, result.returncode, result.stderr)}")
+    return result.stdout
+
+
+# Job log lines carry a timestamp; pytest's `-rA` short summary and final counts follow it.
+_LOG_STAMP = r"(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?"
+_STAMPED_LINE = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+Z (.*)")
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_PASSED_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"PASSED (tests/\S+)[ \t]*$")
+# The final counts, with or without pytest's `=` borders: `11 passed, 1 warning in 86.11s (0:01:26)`.
+_COUNT = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
+_SUMMARY_LINE = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:=+ )?(" + _COUNT + r"(?:, " + _COUNT + r")*)"
+                           r" in [\d.]+s(?: \(\d+:\d\d:\d\d\))?(?: =+)?[\t ]*$")
+_PYTEST_COMMAND = re.compile(r"(?m)^" + _LOG_STAMP + r"(?:##\[group\]Run )?(?:\S+ )*?"
+                             r"(?:python[\d.]* -m |uv run )?pytest (.*?)\s*$")
+_ENV_ENTRY = re.compile(r"  ([A-Za-z_][A-Za-z0-9_]*): ?(.*)")
+
+
+def pytest_selectors(log):
+    """The selectors of every `pytest` command the job log shows: the step's `Run` line or the
+    command itself. Options and their values are left out."""
+    commands = []
+    for line in _PYTEST_COMMAND.findall(log):
+        try:
+            words = shlex.split(line)
+        except ValueError:
+            continue
+        commands.append([w for w in words if not w.startswith("-")
+                          and ("/" in w or "::" in w or w.endswith(".py"))])
+    return commands
+
+
+def _log_lines(log):
+    """The job log as lines without ANSI escapes or the timestamp each line carries."""
+    return [_STAMPED_LINE.sub(r"\1", line) for line in _ANSI.sub("", log).splitlines()]
+
+
+def _focused_selectors(log, part=None):
+    """The `PROOF_SELECTORS` of each `focused-proof.py` step the job log shows, proven by that step
+    alone: its `env:` block names them exactly once, its `PROOF_DESELECT` is empty, and the first
+    line after the step's `##[endgroup]` is `Running <the same selectors>`. A step that breaks one
+    of these is refused here.
+
+    A part's job (`part`, Agent PR #792) records the run's whole selector list the same way but
+    runs only its own share: its `env:` names that part, and it prints `Running <selector>` as each
+    of its selectors starts, or that it has nothing to run. Those lines, each one of the recorded
+    list and none twice, are what the step proves it ran.
+
+    Returns `(proven, agent_shas, inputs)`: `proven` is the selectors each step proves it ran, or
+    None when no step records selectors; `agent_shas` holds each step's `FOCUSED_AGENT_SHA` (None
+    when it records none); `inputs` holds what each step's `env:` recorded."""
+    proven = []
+    agent_shas = []
+    inputs = []
+    lines = _log_lines(log)
+    for n, line in enumerate(lines):
+        if not line.startswith("##[group]Run ") or "focused-proof.py" not in line:
+            continue
+        end = next((i for i in range(n + 1, len(lines)) if lines[i] == "##[endgroup]"), None)
+        if end is None:
+            raise ProofError("the focused-proof step's ##[group] never closes")
+        env = lines[n + 1:end]
+        env = env[env.index("env:") + 1:] if "env:" in env else []
+        entries = [m.groups() for entry in env if (m := _ENV_ENTRY.match(entry))]
+        recorded = [value.split() for name, value in entries if name == "PROOF_SELECTORS"]
+        if not recorded:
+            continue
+        if len(recorded) != 1:
+            raise ProofError("the focused-proof step's env names PROOF_SELECTORS more than once")
+        wanted, = recorded
+        deselect = [value.strip() for name, value in entries if name == "PROOF_DESELECT"]
+        if len(deselect) != 1:
+            raise ProofError("the focused-proof step's env does not record one PROOF_DESELECT")
+        if deselect[0]:
+            raise ProofError(f"the focused-proof step deselected {deselect[0]}: "
+                             f"{' '.join(wanted)} was not proven as a whole")
+        recorded_sha = {value.strip() for name, value in entries
+                        if name == "FOCUSED_AGENT_SHA" and value.strip()}
+        if len(recorded_sha) > 1:
+            raise ProofError("the focused-proof step's env names conflicting FOCUSED_AGENT_SHA values")
+        shown = lines[end + 1] if end + 1 < len(lines) else "nothing"
+        if part is None:
+            if shown != "Running " + " ".join(wanted):
+                raise ProofError(f"the line after the focused-proof step is {shown!r}, "
+                                 f"not 'Running {' '.join(wanted)}'")
+            proven.append(wanted)
+        else:
+            if not wanted:
+                raise ProofError(f"the focused-proof step of part {part!r} records no selectors")
+            step_parts = [value.strip() for name, value in entries if name == "FOCUSED_PART"]
+            if step_parts != [part]:
+                raise ProofError(f"the focused-proof step's env does not record this job's part {part!r}")
+            stop = next((i for i in range(end + 1, len(lines)) if lines[i].startswith("##[group]Run ")),
+                        len(lines))
+            ran = [line[len("Running "):] for line in lines[end + 1:stop] if line.startswith("Running ")]
+            idle = f"focused proof: no selector for part {part!r}; nothing to run"
+            if shown != idle and (not ran or shown != "Running " + ran[0]):
+                raise ProofError(f"the line after the focused-proof step of part {part!r} is {shown!r}, "
+                                 f"not 'Running <one of its selectors>' or {idle!r}")
+            if shown == idle and ran:
+                raise ProofError(f"the focused-proof step of part {part!r} said it has nothing to run "
+                                 f"but printed {' '.join(ran)}")
+            if len(set(ran)) != len(ran) or any(selector not in wanted for selector in ran):
+                raise ProofError(f"the focused-proof step of part {part!r} ran {' '.join(ran)}: "
+                                 f"not its own share of {' '.join(wanted)}")
+            own = [selector.split("::")[0] in PROOF_OWN_JOB_FILES for selector in ran]
+            if (part == "remote" and not all(own)) or (part == "main" and any(own)):
+                raise ProofError(f"the focused-proof step of part {part!r} ran {' '.join(ran)}: "
+                                 f"not its own share of {' '.join(wanted)}")
+            proven.append(ran)
+        agent_shas.append(recorded_sha.pop() if recorded_sha else None)
+        inputs.append(wanted)
+    return (proven or None), agent_shas, inputs
+
+
+def focused_selectors(log):
+    """`_focused_selectors(log)` without the inputs: `(proven, agent_shas)`."""
+    proven, agent_shas, _ = _focused_selectors(log)
+    return proven, agent_shas
+
+
+def _job_results(repo, run_id, deadline, job, name, artifacts, detail, *, part=None):
+    """What one proof job recorded, from its unique unexpired `name` artifact and its log. The job
+    is one part of a two-part run when `part` is given: then its `focused-proof.py` step must
+    record that part, and each selector it ran must show one pytest summary line, so a pytest
+    process the runner lost (astrid-dev#4565) is a missing count, not a pass."""
+    found = [a for a in artifacts if a.get("name") == name and not a.get("expired")]
+    if len(found) != 1:
+        raise ProofUnavailable(f"run {run_id} has no unique {name} artifact")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(_proof_download(repo, f"actions/artifacts/{found[0]['id']}/zip", deadline)))
+        cases = [case for member in archive.namelist() if member.endswith(".xml")
+                 for case in ET.fromstring(archive.read(member)).iter("testcase")]
+        record = next((m for m in archive.namelist() if m.rsplit("/", 1)[-1] == "source-binding.json"), None)
+        source_binding = json.loads(archive.read(record)) if record and detail is not None else None
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError) as exc:
+        raise ProofUnavailable(f"run {run_id} has an unreadable proof report") from exc
+    log = _ANSI.sub("", _proof_download(repo, f"actions/jobs/{job['id']}/logs", deadline)
+                    .decode("utf-8", "replace"))
+    passed = _PASSED_LINE.findall(log)
+    summaries = _SUMMARY_LINE.findall(log)
+    if detail is not None or part is not None:
+        focused, focused_agent_shas, inputs = _focused_selectors(log, part)
+        if part is not None:
+            # A part that records no focused-proof step (or more than one) proves nothing on its
+            # own; the other part covering the trailer does not rescue it. The single shape keeps
+            # its existing checks downstream and is not held to this per-job count.
+            if len(inputs) != 1:
+                raise ProofError(f"proof job {job['name']} does not record exactly one "
+                                 f"focused-proof step")
+            if len(summaries) != len(focused[0]):
+                raise ProofError(f"proof job {job['name']} ran {len(focused[0])} selector(s) "
+                                 f"but its log shows {len(summaries)} pytest summaries")
+    if detail is not None:
+        detail.update(cases=[(case.get("classname"), case.get("name")) for case in cases],
+                      source_binding=source_binding, commands=pytest_selectors(log),
+                      focused=focused, focused_agent_shas=focused_agent_shas,
+                      focused_input=inputs[0] if inputs else None)
+    return dict(cases=len(cases),
+                unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
+                             for case in cases),
+                passed=passed, summaries=summaries)
+
+
+def proof_results(repo, run_id, run_attempt, deadline, *, job_name="proof", detail=None):
+    """What one hosted proof recorded per test: the JUnit cases in its `focused-proof` artifact
+    and pytest's own summary lines from the proof job's log. Returns `cases` (JUnit testcases),
+    `unpassed` (those with a skipped, failure or error child), `passed` (node ids on `PASSED`
+    lines) and `summaries` (pytest's final count lines, one per selector run). A given `detail`
+    dict also receives what proves the run's scope: `cases` ((classname, name) per JUnit case),
+    `source_binding` (the artifact's `source-binding.json`, or None), `commands` (the selectors of
+    each pytest command in the log), `focused` (the selectors of each proven `focused-proof.py`
+    step, or None) and `focused_agent_shas` (that step's `FOCUSED_AGENT_SHA` per proven step).
+
+    A two-part run (Agent PR #792: jobs `proof (main)` and `proof (remote)`, artifacts
+    `focused-proof-<part>-<run>-<attempt>`) reads every part its own way and refuses a mixed or
+    partial shape. Each part must prove itself; the union of the parts is the proof, and `detail`
+    also receives `parts` (each part's own detail dict) and `focused_order` (the selectors the run
+    recorded, which order the union)."""
+    data = _proof_api(repo, f"actions/runs/{run_id}/attempts/{run_attempt}/jobs?per_page=100", deadline)
+    names = proof_job_names(data["jobs"], run_id, job_name)
+    jobs = [next(j for j in data["jobs"] if j["name"] == name) for name in names]
+    if any(type(job.get("id")) is not int for job in jobs):
+        raise ProofError(f"run {run_id} is missing the proof job")
+    parted = names != [job_name]
+    if parted and any(job.get("status") != "completed" or job.get("conclusion") != "success"
+                      or job.get("run_id") != run_id or job.get("run_attempt") != run_attempt
+                      for job in jobs):
+        raise ProofError(f"run {run_id} has a mismatched or unsuccessful job")
+    artifacts = _proof_api(repo, f"actions/runs/{run_id}/artifacts?per_page=100", deadline)["artifacts"]
+    expected = ({f"focused-proof-{part}-{run_id}-{run_attempt}" for part in PROOF_PARTS} if parted
+                else {f"focused-proof-{run_id}-{run_attempt}"})
+    unexpected = [a["name"] for a in artifacts if not a.get("expired")
+                  and isinstance(a.get("name"), str) and a["name"].startswith("focused-proof-")
+                  and a["name"].endswith(f"-{run_id}-{run_attempt}") and a["name"] not in expected]
+    if unexpected:
+        raise ProofError(f"run {run_id} has an unexpected proof artifact {unexpected[0]}")
+    if not parted:
+        return _job_results(repo, run_id, deadline, jobs[0], f"focused-proof-{run_id}-{run_attempt}",
+                           artifacts, detail)
+    parts, results = [], []
+    for job, name in zip(jobs, names):
+        part = name[len(job_name) + 2:-1]
+        piece = {}
+        results.append(_job_results(repo, run_id, deadline, job, f"focused-proof-{part}-{run_id}-{run_attempt}",
+                                   artifacts, piece, part=part))
+        parts.append(piece)
+    if detail is not None:
+        if any(not piece["focused_input"] for piece in parts):
+            raise ProofError("a proof part does not record the run's selectors")
+        orders = {tuple(piece["focused_input"]) for piece in parts if piece["focused_input"]}
+        if len(orders) > 1:
+            raise ProofError(f"the proof's parts record different selectors: "
+                             f"{' '.join(sorted(' '.join(o) for o in orders))}")
+        detail.update(cases=[case for piece in parts for case in piece["cases"]],
+                      source_binding=None,
+                      commands=[command for piece in parts for command in piece["commands"]],
+                      focused=[step for piece in parts for step in piece["focused"] or []],
+                      focused_agent_shas=[sha for piece in parts for sha in piece["focused_agent_shas"]],
+                      focused_order=list(orders.pop()) if orders else None, parts=parts)
+    return dict(cases=sum(r["cases"] for r in results),
+                unpassed=sum(r["unpassed"] for r in results),
+                passed=[node for r in results for node in r["passed"]],
+                summaries=[line for r in results for line in r["summaries"]])
+
+
+def _source_binding_heads(record):
+    """The agent heads a `source-binding.json` record names, in its top-level keys or under
+    `checkouts.agent`; empty when it is not an object or names none."""
+    if not isinstance(record, dict):
+        return set()
+    checkouts = record.get("checkouts")
+    agent = checkouts.get("agent") if isinstance(checkouts, dict) else None
+    agent = agent if isinstance(agent, dict) else {}
+    named = {record[k] for k in ("head_sha", "sha", "head") if isinstance(record.get(k), str)}
+    named |= {agent[k] for k in ("head", "expected") if isinstance(agent.get(k), str)}
+    return named
+
+
+def _recorded_selectors(record, head):
+    """The selectors the artifact's `source-binding.json` records for exactly `head`, else None.
+    A record naming any other agent head, in its top-level keys or under `checkouts.agent`, is
+    refused: whatever it proves, it is not this head."""
+    named = _source_binding_heads(record)
+    if any(sha != head for sha in named):
+        raise ProofError(f"the proof's source-binding.json names agent head {' '.join(sorted(named))}, "
+                         f"not {head}")
+    if not named:
+        return None
+    selectors = record.get("selectors")
+    if isinstance(selectors, list) and all(isinstance(s, str) for s in selectors):
+        return " ".join(selectors) or None
+    if isinstance(selectors, str) and selectors.strip():
+        return selectors
+    return None
+
+
+def _focused_steps(detail):
+    """(selector lists, agent shas) of the focused-proof steps a detail dict records: the selectors
+    per step, and that step's `FOCUSED_AGENT_SHA` per step (None when it records none)."""
+    steps = detail.get("focused") or []
+    selector_lists, step_shas = [], []
+    for step in steps:
+        sha = None
+        if isinstance(step, dict):
+            selectors = step.get("selectors") or step.get("selector") or []
+            sha = step.get("focused_agent_sha") or step.get("agent_sha") or step.get("sha")
+        elif isinstance(step, tuple) and len(step) == 2 and isinstance(step[0], (list, tuple)):
+            selectors, sha = step
+        else:
+            selectors = step
+        if isinstance(selectors, str):
+            selectors = selectors.split()
+        selector_lists.append(list(selectors or []))
+        step_shas.append(sha.strip() if isinstance(sha, str) and sha.strip() else None)
+    for key in ("focused_agent_shas", "focused_agent_sha", "agent_shas", "focused_shas"):
+        if detail.get(key) is not None:
+            raw = detail[key]
+            values = [raw] if isinstance(raw, str) else list(raw)
+            return selector_lists, [v.strip() if isinstance(v, str) and v.strip() else None for v in values]
+    recorded = getattr(steps, "agent_shas", None) or getattr(steps, "focused_agent_shas", None)
+    if recorded is not None:
+        return selector_lists, [v.strip() if isinstance(v, str) and v.strip() else None for v in recorded]
+    return selector_lists, step_shas
+
+
+def proven_selectors(detail, head):
+    """The selectors a proof run itself recorded, as the card's own whitespace-joined string. Each
+    source records them on its own: the artifact's `source-binding.json` when it names exactly
+    `head`, the job log's proven `focused-proof.py` steps and every pytest command in the log.
+    None when no source records anything; sources that disagree are refused. The proof must also
+    record the agent head it tested: either its `source-binding.json` names exactly `head`, or
+    every proven focused-proof step's `FOCUSED_AGENT_SHA` is `head`. A step recording any other
+    head, or a proof recording no head at all (pytest commands alone prove no head), is refused.
+
+    A two-part proof (`parts`, Agent PR #792) proves each part this way on its own; the parts,
+    none running a selector twice, together are the proof, in the order the run recorded them."""
+    parts = detail.get("parts")
+    if parts is not None:
+        if len(parts) != len(PROOF_PARTS):
+            raise ProofError(f"the proof has {len(parts)} part(s), not the two parts "
+                             f"{' '.join(PROOF_PARTS)}")
+        proven = [p for p in (proven_selectors(piece, head) for piece in parts) if p]
+        ran = [selector for p in proven for selector in p.split()]
+        if len(set(ran)) != len(ran):
+            raise ProofError("the proof's parts both ran " + " ".join(sorted(
+                s for s in set(ran) if ran.count(s) > 1)))
+        order = detail.get("focused_order") or ran
+        return " ".join(s for s in order if s in ran) or None
+    commands = detail.get("commands") or []
+    focused_lists, focused_shas = _focused_steps(detail)
+    named = _source_binding_heads(detail.get("source_binding"))
+    sources = [_recorded_selectors(detail.get("source_binding"), head),
+               " ".join(s for command in commands for s in command) or None,
+               " ".join(s for step in focused_lists for s in step) or None]
+    wrong = sorted({sha for sha in focused_shas if sha and sha != head})
+    if wrong:
+        raise ProofError(f"the proof records no agent head {head}: its focused-proof step records "
+                         f"agent head {' '.join(wrong)}")
+    recorded = {tuple(s.split()) for s in sources if s}
+    if len(recorded) > 1:
+        raise ProofError(f"the proof's source-binding, focused-proof step and pytest commands disagree: "
+                         f"{sorted(' '.join(s) for s in recorded)}")
+    if named != {head} and not (focused_shas and all(sha == head for sha in focused_shas)):
+        raise ProofError(f"the proof records no agent head {head}: neither its source-binding.json "
+                         f"nor a focused-proof step's FOCUSED_AGENT_SHA names it")
+    return " ".join(recorded.pop()) if recorded else None
 
 
 @dataclass(frozen=True)
@@ -321,18 +900,31 @@ def prove_on_records_pr(
     base_sha: str,
     start_time: float,
     create_records_pr: bool = False,
+    close_created_pr: bool = True,
     refresh: RecordsRefresh | None = None,
     before_post: Callable[[dict], None] | None = None,
 ) -> dict:
-    """Verify one complete records PR run for the exact pushed head."""
+    """Verify one complete records PR run for the exact pushed head.
+
+    A throwaway draft this proof itself opens (`created_pr_number`) is ephemeral: once the proof is
+    over — green or blocked — it is closed (`close_created_pr`), so a proof run leaves no zombie
+    draft behind. A pre-existing PR is only ever verified, never touched."""
     pr = run = None
+    created_pr_number = None
     reason = ""
     try:
         pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
         if pr is None and create_records_pr and not refresh:
-            _proof_api(spec.repo, "pulls", deadline, payload={
-                "head": task_branch, "base": "main", "draft": True,
-                "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            try:
+                opened = _proof_api(spec.repo, "pulls", deadline, payload={
+                    "head": task_branch, "base": "main", "draft": True,
+                    "title": f"{spec.card} records proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+            except ProofRefused as exc:
+                # Nothing was created. The BLOCKED published below names the draft the Lead opens by hand.
+                raise PrRefused(f"PR to open: {spec.repo} {task_branch} -> main ({exc})", "main") from exc
+            created_pr_number = opened.get("number") if isinstance(opened, dict) else None
+            if type(created_pr_number) is not int:
+                raise ProofError("the records draft this proof opened reported no PR number")
             pr = find_records_pr(spec.repo, task_branch, head_sha, deadline)
         if pr is None:
             raise ProofError(f"no records PR for {task_branch} at {head_sha}; open a draft against main")
@@ -354,6 +946,12 @@ def prove_on_records_pr(
         reason = str(exc)
     except (KeyError, TypeError, AttributeError):
         reason = "incomplete GitHub records proof metadata"
+    finally:
+        # The ephemeral draft is closed whatever the proof concluded: a transient close failure is
+        # logged by the helper, never raised, so it cannot mask the result published below.
+        if created_pr_number is not None and close_created_pr:
+            close_ephemeral_pr(spec.repo, created_pr_number,
+                               "Closing ephemeral records-proof draft PR after proof completion.")
 
     if reason:
         kind = "BLOCKED"
@@ -379,9 +977,150 @@ def prove_on_records_pr(
     return publish_result(spec, result, no_post, before_post)
 
 
-def resolve_target(pairs: dict[str, str], named: set[str], override: str | None) -> str:
-    """Choose one recorded repository. An input or proof mention is not a write grant."""
-    if len(named) > 1:
+# What a check on a pack PR's head may conclude and still pass, as GitHub's own merge box reads it.
+PACK_PR_PASS = ("success", "neutral", "skipped")
+
+
+def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict | None:
+    """The one open draft PR of a pack-PR card's task branch when its head is exactly `head_sha`; None
+    when the branch has none. Any other shape refuses, a PR marked ready for review included: proof
+    publishes on a draft only."""
+    from urllib.parse import urlencode
+
+    query = urlencode({"state": "open", "head": f"{repo.split('/')[0]}:{branch}"})
+    pulls = _proof_api(repo, f"pulls?{query}", deadline)
+    if not isinstance(pulls, list) or len(pulls) > 1:
+        raise ProofError("could not identify a unique open pack PR")
+    if not pulls:
+        return None
+    pr = pulls[0]
+    # GitHub spells a repository as its name is cased (`banodoco/Steerable-Motion`); a card's is casefolded.
+    if (pr["state"] != "open" or pr["head"]["repo"]["full_name"].casefold() != repo.casefold()
+            or pr["head"]["ref"] != branch or pr["head"]["sha"] != head_sha
+            or pr.get("draft") is not True):
+        raise ProofError(f"pack PR does not match {branch} at {head_sha} as a draft")
+    return pr
+
+
+def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) -> dict:
+    """The draft PR a pack-PR card proves on: the open draft PR of its task branch at `head_sha`, or one
+    opened from that branch to the repository's default branch. Draft only: the dispatcher never
+    merges it or pushes the default branch.
+
+    Unlike an ephemeral `records proof` draft, this PR is the card's landing vehicle, not a throwaway
+    of the proof run: it stays open for the owner to land (`task_dispatch` persists its number and
+    reads its checks on later passes, closing it only through `task close --pr`). It is therefore
+    never closed by `close_ephemeral_pr`. A lookup or creation GitHub refuses outright creates
+    nothing here (`PrRefused`): the receipt then names the PR the Lead opens by hand."""
+    base = None
+    try:
+        base = _proof_api(spec.repo, "", deadline)["default_branch"]
+        pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
+        if pr is not None:
+            return pr
+        _proof_api(spec.repo, "pulls", deadline, payload={
+            "head": branch, "base": base, "draft": True,
+            "title": f"{spec.card} pack proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
+    except ProofRefused as exc:
+        # GitHub refused to say where the PR goes, to list it or to create it, so none was created
+        # here: the receipt records the PR the Lead opens, and a later pass finds it.
+        raise PrRefused(str(exc), base) from exc
+    pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
+    if pr is None:
+        raise ProofError(f"pack PR for {branch} is not listed after it opened")
+    return pr
+
+
+def pack_pr_green(repo: str, pr_number: int, head_sha: str, deadline: float) -> bool:
+    """Whether every check on the pack PR's head has completed and passed (True), or some is still
+    queued or running (False). A failed, cancelled, timed-out or action-required check fails the
+    proof. A head with no check yet proves nothing and stays pending."""
+    page = _proof_api(repo, f"commits/{head_sha}/check-runs?per_page=100", deadline)
+    runs = page["check_runs"]
+    if not isinstance(runs, list) or page["total_count"] != len(runs):
+        raise ProofError(f"pack PR #{pr_number} has an incomplete check list at {head_sha}")
+    failed = sorted(f"{run['name']} {run['conclusion']}" for run in runs
+                    if run["status"] == "completed" and run["conclusion"] not in PACK_PR_PASS)
+    if failed:
+        raise ProofFailed(f"pack PR #{pr_number} check {failed[0]}")
+    return bool(runs) and all(run["status"] == "completed" for run in runs)
+
+
+def pack_pr_result(spec: CardSpec, holder: str, branch: str, base: str, head: str, selectors: str,
+                   pr_url: str, reason: str = "") -> dict:
+    """A pack-PR card's board result, in the shape of `focus_result`: READY-PROOF when every check of
+    its draft PR passed, BLOCKED when one did not. The PR stands where a dispatched run would."""
+    if reason:
+        kind = "BLOCKED"
+        body = (f"BLOCKED {spec.card} {reason}\n"
+                f"decision: verify the pack PR checks for {spec.repo} {branch} at {head}\n"
+                f"recommendation: inspect {pr_url} before retrying\n"
+                f"continuing work: none")
+    else:
+        kind = "READY-PROOF"
+        body = (f"READY-PROOF {spec.repo} {branch} {head} {selectors} (pack PR checks: {pr_url}) "
+                f"claims left: {spec.claims_left}")
+    return dict(status=kind, base_sha=base, head_sha=head, run_id=None, run_url=pr_url, selectors=selectors,
+                post=format_board_post(spec, holder, kind, body), **({"reason": reason} if reason else {}))
+
+
+_PACK_ROUTE = re.compile(
+    r"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?"
+    r"(?:\s*,\s*[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?|\s+and\s+[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)*)"
+    r"\s+by\s+pack\s+PR", re.I)
+
+
+def _ctx_text(ctx, name: str) -> str:
+    value = getattr(ctx, name, "")
+    return value if isinstance(value, str) else ""
+
+
+def pack_pr_route(ctx) -> dict[str, str]:
+    """`{repository: its short name as recorded}` for the repositories this plan's branch record
+    routes `by pack PR` (the lane brief's Branches cell, as `_dev_branch_pairs` reads it)."""
+    owner = _ctx_text(ctx, "repository").split("/")[0]
+    if not owner:
+        return {}
+    names = {}
+    for match in _PACK_ROUTE.finditer(_ctx_text(ctx, "branch_record")):
+        for piece in re.split(r"\s*,\s*|\s+and\s+", match.group(1), flags=re.I):
+            token = piece.strip()
+            if not token:
+                continue
+            repo = token if "/" in token else f"{owner}/{token}"
+            names[repo.casefold()] = repo.rsplit("/", 1)[-1]
+    return names
+
+
+def pack_pr_pins(ctx) -> dict[str, str]:
+    """`{repository: pinned SHA}` for the repositories this plan records as reached by pack PR.
+
+    Both halves must be recorded for this plan, and both fail closed: the repository name in
+    the branch record's `by pack PR` route (the lane brief's Branches cell, as
+    `_dev_branch_pairs` reads it), and exactly one pinned revision naming that repository in
+    the plan, its inputs or the lane brief. A name with no single recorded pin, and any
+    repository the record does not name, is omitted, so the caller still refuses it."""
+    names = pack_pr_route(ctx)
+    texts = [_ctx_text(ctx, name) for name in ("inputs", "plan", "lane_text")]
+    pins = {}
+    for repo, name in names.items():
+        found = set()
+        for text in texts:
+            found.update(m.group(1).casefold() for m in re.finditer(
+                rf"github\.com/{re.escape(repo)}/(?:tree|blob)/([0-9a-f]{{40}})\b", text, re.I))
+            found.update(m.group(1).casefold() for m in re.finditer(
+                rf"\|\s*`?{re.escape(name)}`?\s*\|\s*`([0-9a-f]{{40}})`", text, re.I))
+        if len(found) == 1:
+            pins[repo] = found.pop()
+    return pins
+
+
+def resolve_target(pairs: dict[str, str], named: set[str], override: str | None, *, many: bool = False) -> str:
+    """Choose one recorded repository. An input or proof mention is not a write grant.
+
+    `many` is for a caller that runs each named repository as its own worker under one holder
+    (the dispatcher's `also` grant): one run still writes one repository."""
+    if len(named) > 1 and not many:
         raise ValueError("multi-repository card requires the orchestrator")
     if override:
         repo = override if "/" in override else f"banodoco/{override}"
@@ -413,7 +1152,11 @@ def _extract_lane_name(brief_text: str | None, brief_path: str) -> str:
 
 
 def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
-                   repo_override: str | None = None, branch_override: str | None = None) -> CardSpec:
+                   repo_override: str | None = None, branch_override: str | None = None,
+                   pairs: dict[str, str] | None = None, multi_repository: bool = False) -> CardSpec:
+    """`pairs` replaces the plan's recorded repository/plan-branch pairs, for a caller that has
+    checked another recorded landing (the dispatcher's direct release-main landing).
+    `multi_repository` resolves `repo_override` as one repository of a card that names several."""
     import otto_dev
     from types import SimpleNamespace
     from records import source_repository
@@ -430,8 +1173,28 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
 
     brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
     brief_text = getattr(ctx, "lane_text", None)
-    pairs = otto_dev._dev_branch_pairs(ctx)
-    repo = resolve_target(pairs, otto_dev._dev_card_repositories(row), repo_override)
+    pairs = otto_dev._dev_branch_pairs(ctx) if pairs is None else pairs
+    named = otto_dev._dev_card_repositories(row)
+    pinned_sha = landing = ""
+    try:
+        repo = resolve_target(pairs, named, repo_override, many=multi_repository)
+    except ValueError as exc:
+        if "target disagrees" not in str(exc):
+            raise
+        # A repository the plan records no plan branch for may still be its recorded
+        # pack-PR repository, branched from its recorded pin (see `pack_pr_pins`).
+        pins = pack_pr_pins(ctx)
+        owner = _ctx_text(ctx, "repository").split("/")[0]
+        if repo_override:
+            candidates = [repo_override if "/" in repo_override else f"{owner}/{repo_override}"]
+        else:
+            candidates = [f"{owner}/{name}" for name in named]
+        found = [c.casefold() for c in candidates if c.casefold() in pins]
+        if len(found) != 1:
+            raise
+        pairs = {found[0]: pins[found[0]]}
+        repo = resolve_target(pairs, named, repo_override)
+        pinned_sha, landing = pairs[repo], "pack-pr"
     plan_branch = pairs[repo]
     orchestrator = _extract_orchestrator(brief_text)
     lane_name = _extract_lane_name(brief_text, brief_path)
@@ -453,6 +1216,8 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         lane=lane_name,
         orchestrator=orchestrator,
         run_id=run_id,
+        pinned_sha=pinned_sha,
+        landing=landing,
     )
 
 
@@ -465,13 +1230,14 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
-    author = "Muse Ember" if provider == "muse" else "Codex Astra"
+    author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
+              "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
                    if native else f"Commit on {task_branch}, cut from that SHA.")
     trailer = "Return" if native else "Put them on your last commit as"
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
-        f"created by deployer {spec.lane}-deployer-manager. "
+        f"created by dispatcher {spec.lane}-deployer-manager. "
         f"Follow agent/roles/worker/chatgpt-task.md in banodoco/astrid-dev; "
         f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
         f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "
@@ -490,6 +1256,9 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
             f"proving on the records PR opened for {task_branch}: its documentation-tests shards "
             f"are the venue, so a local pass is not the proof.\n"
             if records_proof_route(spec.repo)
+            else f"on the draft pack PR opened for {task_branch} from the pinned {spec.pinned_sha}: "
+                 f"draft PR only, never merge it yourself and never push the default branch.\n"
+            if getattr(spec, "landing", "") == "pack-pr"
             else f"after dispatching {DEFAULT_PROOF_WORKFLOW} on {task_branch}.\n"
         )
         + f"Decide yourself anything inside May touch that keeps every existing assertion. "
@@ -501,7 +1270,18 @@ def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
     m = _PROOF_TRAILER_RE.search(commit_msg)
     if m and m[1].strip():
         return m[1].strip()
-    found = _SELECTOR_RE.findall(card_proof)
+    if repo == "banodoco/astrid-app":
+        found = []
+        for index, part in enumerate(card_proof.split("`")):
+            for token in _APP_CARD_RE.findall(part):
+                # Backticks delimit literal code. Only strip prose punctuation outside it.
+                if index % 2 == 0:
+                    token = token.rstrip(",;").removesuffix(".")
+                    if token.startswith("(") and token.endswith(")"):
+                        token = token[1:-1]
+                found.append(token)
+    else:
+        found = _SELECTOR_RE.findall(card_proof)
     if found:
         normalized = []
         for sel in found:
@@ -677,6 +1457,10 @@ class _WorkerBlocked(Exception):
     """A safe, local reason for refusing to publish the worker's result."""
 
 
+class _StartRefused(_WorkerBlocked):
+    """A refusal before the start acknowledgement: no worker started, so nothing is posted."""
+
+
 def _check_scope(paths: list[str], allowed: tuple[str, ...]) -> None:
     if allowed and any(not any(p == a or p.startswith(a + "/") for a in allowed) for p in paths):
         raise _WorkerBlocked("worker changed a path outside the authorized scope")
@@ -787,12 +1571,71 @@ def _fetch_origin(base_git: list[str], deadline: float, plan_branch: str = "") -
             except BlockingIOError:
                 time.sleep(min(0.05, remaining))
         _run([*base_git, "fetch", "origin"], timeout=remaining)
-        if plan_branch:
+        if plan_branch and not re.fullmatch(r"[0-9a-f]{40}", plan_branch):
             # A single-branch or shallow base clone does not track the plan branch by default: fetch it
-            # with an explicit refspec so `origin/<plan branch>` exists as the start ref.
+            # with an explicit refspec so `origin/<plan branch>` exists as the start ref. A pack-PR
+            # pin is a commit the plain fetch already reaches, never a branch of its own.
             remaining = max(deadline - time.monotonic(), 1.0)
             _run([*base_git, "fetch", "origin",
                   f"+refs/heads/{plan_branch}:refs/remotes/origin/{plan_branch}"], timeout=remaining)
+
+
+def _fetch_card_origin(base_git: list[str], deadline: float, spec: CardSpec) -> None:
+    """Records cards start from main; product cards must fetch their plan branch."""
+    _fetch_origin(base_git, deadline, "" if records_proof_route(spec.repo) else spec.plan_branch)
+
+
+def check_base_repo(base_repo: Path, repo: str) -> None:
+    """Fail, naming the path and `--base-dir`, unless `base_repo` is a base clone: the top level of a
+    git repository of its own. A missing directory, or one that is no git repository (or only sits
+    inside another checkout), is what a wrong or missing `--base-dir` leaves behind."""
+    which, hint = f"base clone of {repo}", f"pass --base-dir <directory holding a clone of {base_repo.name}>"
+    if not base_repo.is_dir():
+        raise ValueError(f"{which} not found: {base_repo} does not exist; {hint}")
+    top = _run(["git", "-C", str(base_repo), "rev-parse", "--show-toplevel"], check=False)
+    if top.returncode or Path(top.stdout.strip()).resolve() != base_repo.resolve():
+        raise ValueError(f"{which} is not a git repository of its own: {base_repo}; {hint}")
+
+
+def _reserve_deepseek_flash(holder: str, binding: dict) -> str:
+    """The attempt ID of one DeepSeek Flash reservation in its Modal ledger.
+
+    ``run_card`` reserves here before it acknowledges the start, so a refusal
+    (an uncertain charge, the ceiling) launches no worker and leaves the holder
+    unstarted on the board. A missing key or endpoint reserves and spends nothing.
+    """
+    if not (binding.get("base_url") or modal.default_base_url("deepseek-flash")):
+        raise _StartRefused("missing catalog endpoint for the DeepSeek Flash route")
+    try:
+        override = binding.get("uncertain_override", {})
+        return modal.reserve_attempt(
+            Path(binding["ledger"]), float(binding["ceiling"]),
+            float(binding.get("reserve", modal.DEFAULT_RESERVE)), holder, route="deepseek-flash",
+            allow_uncertain=tuple(override.get("attempts", ())),
+            owner_authority=override.get("authority", ""))
+    except modal.LedgerRefused as exc:
+        raise _StartRefused(f"DeepSeek Flash ledger refused: {exc}") from exc
+    except RuntimeError as exc:
+        raise _StartRefused(str(exc)) from exc
+
+
+def _run_deepseek_flash(worktree: Path, prompt_text: str, binding: dict, timeout: int,
+                        events_path: Path, *, model: str, attempt: str) -> tuple[int | None, str]:
+    """One reserved DeepSeek Flash attempt (`_reserve_deepseek_flash`) through the Modal
+    OMP harness, run and settled inside its ledger.
+
+    Returns (exit code, final text). An uncertain charge blocks the card until the
+    ledger is reconciled.
+    """
+    result = modal.run_attempt(
+        worktree, prompt_text, binding.get("base_url") or modal.default_base_url("deepseek-flash"),
+        model, timeout, Path(binding["ledger"]), attempt, route="deepseek-flash", events_path=events_path)
+    if result.charge is None:
+        raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
+                             "before the next attempt")
+    if model == modal.MANAGED_DEEPSEEK_MODEL and result.models != [model]:
+        raise _WorkerBlocked("missing or mismatched managed DeepSeek model in OMP events")
+    return result.exit_code, result.final_text
 
 
 def run_card(
@@ -806,6 +1649,9 @@ def run_card(
     effort: str | None = None,
     muse_cli_login: bool = False,
     native_handoff: Callable[[Path, Path, float], str] | None = None,
+    codex_binding: dict | None = None,
+    modal_binding: dict | None = None,
+    managed_profile: str = "",
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] = (),
     on_start: Callable[[str], None] | None = None,
@@ -813,6 +1659,8 @@ def run_card(
     focused_handoff: Callable | None = None,
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
+    task_tip: str = "",
+    prior_work: str = "",
     create_records_pr: bool = False,
     lane: str | None = None,
     branch: str | None = None,
@@ -830,17 +1678,46 @@ def run_card(
     spec = spec or load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
     if (str(plan), card) != (spec.plan, spec.card):
         raise ValueError("resolved card does not match request")
+    if managed_profile:
+        if managed_profile != MANAGED_PROFILE or not (
+                spec.route == "N" and provider == "deepseek-flash"
+                or spec.route == "X" and provider == PARENT_PROVIDER
+                and (model, effort) == ("aws/us.anthropic.claude-sonnet-5-5", "default")
+                or spec.route == "S" and provider == PARENT_PROVIDER
+                and (model, effort) == ("gcp/google/gemini-4-neon", "high")):
+            raise ValueError("worker disagrees with managed profile")
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
+    elif provider == "deepseek-flash":
+        expected_model = modal.MANAGED_DEEPSEEK_MODEL
+        if (spec.route != "N" or model != expected_model or effort is not None
+                or native_handoff or not modal_binding
+                or "ledger" not in modal_binding or "ceiling" not in modal_binding):
+            raise ValueError("DeepSeek Flash requires an N card, its preset model and a Modal spend ledger")
+        # Fail before checkout or the start acknowledgement when the route
+        # cannot spend: a missing key or endpoint reserves and spends nothing.
+        if not os.environ.get(modal.KEY_ENV):
+            raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route; "
+                             "the attempt fails closed and nothing is spent")
+        if not modal_binding.get("base_url") and not modal.default_base_url("deepseek-flash"):
+            raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
+    elif provider == "codex" and codex_binding:
+        # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
+        if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a bound Codex route requires an X or S card and an exact model and effort")
+        check_codex_config(codex_binding["config"], codex_binding.get("key_env", ""))
     elif provider == "codex":
         if (spec.route not in {"X", "S"} or not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model)
                 or effort not in {"high", "xhigh"}):
             raise ValueError("Codex requires an X or S card, Astra and high or xhigh effort")
+    elif provider == PARENT_PROVIDER:
+        if spec.route not in {"X", "S"} or not native_handoff or not parent_binding_ok(model, effort):
+            raise ValueError("a parent route requires an X or S card, an exact binding and a native handoff")
     else:
         raise ValueError("unknown worker provider")
     allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
-    if native_handoff and (provider != "codex" or not allowed_paths):
+    if native_handoff and (provider not in {"codex", PARENT_PROVIDER} or not allowed_paths):
         raise ValueError("native handoff requires a scoped Codex author")
     if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
            for p in allowed_paths):
@@ -848,8 +1725,7 @@ def run_card(
     task_branch = branch or f"task/{spec.plan}/{spec.card}"
     repo_short = spec.repo.split("/", 1)[-1]
     base_repo = base_dir / repo_short
-    if not base_repo.is_dir():
-        raise FileNotFoundError(f"Base clone not found: {base_repo}")
+    check_base_repo(base_repo, spec.repo)
 
     plan_folders = sorted(p for p in get_workspace(root).paths["projects"].glob("*-*")
                           if p.name.split("-", 1)[0].lstrip("0") == spec.plan.lstrip("0"))
@@ -868,11 +1744,18 @@ def run_card(
     created = pushed = awaiting_agent = retain = False
     steps = 0
     try:
-        _fetch_origin(base_git, start_time + timeout_seconds, spec.plan_branch)
+        _fetch_card_origin(base_git, start_time + timeout_seconds, spec)
+        if task_tip:
+            # A supervised retry continues the preserved task branch from its exact tip.
+            _run([*base_git, "fetch", "origin", f"+refs/heads/{task_branch}:refs/remotes/origin/{task_branch}"],
+                 timeout=max(start_time + timeout_seconds - time.monotonic(), 1.0))
         has_remote = _run(
             [*base_git, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{task_branch}"],
             check=False,
         ).returncode == 0
+        if task_tip and (base_ref or not has_remote or _run(
+                [*base_git, "rev-parse", f"refs/remotes/origin/{task_branch}"]).stdout.strip() != task_tip):
+            raise _WorkerBlocked("preserved task branch moved before the retry started")
         start_ref = base_ref or (
             f"origin/{task_branch}" if has_remote else records_start_ref(spec.repo, spec.plan_branch))
         stage = "worktree creation (check for an existing local task branch)"
@@ -883,10 +1766,23 @@ def run_card(
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
 
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
-                                          provider=provider, start_ref=start_ref, native=bool(native_handoff))
+                                          provider="codex-bound" if codex_binding else provider,
+                                          start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
             prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
-        if provider == "codex" and allowed_paths:
+        if prior_work:
+            # The same holder already wrote another repository of this card: one writer continues.
+            prompt += prior_work
+        if managed_profile and spec.route in ("X", "S"):
+            prompt += (
+                f"Managed {spec.route} author. Keep the hard decisions, integration and final proof. "
+                f"Delegate most separable work to {modal.MANAGED_DEEPSEEK_MODEL} via Modal through "
+                "the supervising parent. Use only approved helper capacity and ledger reservations. "
+                "Give each helper a bounded, disjoint assignment inside this grant. "
+                "No extra task holder, push, review or further delegation. Record parent and child IDs, "
+                "observed models, scope and proof with the supervisor before the final reply. "
+                "If unavailable, report the hold to the supervisor. Never substitute another model.\n")
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
@@ -904,13 +1800,31 @@ def run_card(
                     raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
                 cmd.append("--api-key-stdin")
                 stdin = os.environ["META_API_KEY"] + "\n"
+        elif provider == "deepseek-flash":
+            pass  # Runs through the Modal OMP harness below, not a local CLI.
         elif not native_handoff:
             cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
                    "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+            if codex_binding:
+                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
             stdin = prompt_file.read_text(encoding="utf-8")
+        attempt = None
+        if provider == "deepseek-flash":
+            # The ledger reserves before the start acknowledgement: a refused reserve starts no
+            # worker, and a holder acknowledged as started with none could never start again.
+            attempt = _reserve_deepseek_flash(holder, modal_binding)
         if on_start:
             stage = "start acknowledgement"
-            on_start(base_sha)
+            try:
+                on_start(base_sha)
+            except BaseException:
+                if attempt is not None:
+                    # Nothing was launched under the reservation, so it cost nothing.
+                    modal.settle(Path(modal_binding["ledger"]), attempt, 0.0, None,
+                                 note="start acknowledgement failed; nothing was launched")
+                raise
             stage = f"{provider} exec"
         if native_handoff:
             awaiting_agent = True
@@ -923,10 +1837,31 @@ def run_card(
             if _run([*git, "rev-parse", "HEAD"]).stdout.strip() != base_sha:
                 raise _WorkerBlocked("native worker changed Git history")
             response.write_text(message, encoding="utf-8")
+        elif provider == "deepseek-flash":
+            exit_code, final_text = _run_deepseek_flash(
+                worktree_path, prompt_file.read_text(encoding="utf-8"), modal_binding,
+                timeout_seconds, prompt_dir / "deepseek-events.jsonl", model=model, attempt=attempt)
+            response.write_text(final_text, encoding="utf-8")
+            steps = 1 if final_text else 0
+            if exit_code:
+                raise _WorkerBlocked(f"{stage} failed (exit {exit_code}, steps={steps})")
         else:
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
             worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
             try:
+                if codex_binding:
+                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
+                    # environment only, by name from the permit, never in argv, files or logs.
+                    home = Path(worker_env["HOME"]) / ".codex"
+                    home.mkdir(mode=0o700)
+                    shutil.copyfile(codex_binding["config"], home / "config.toml")
+                    (home / "config.toml").chmod(0o600)
+                    worker_env["CODEX_HOME"] = str(home)
+                    key_env = codex_binding.get("key_env")
+                    if key_env:
+                        if not os.environ.get(key_env):
+                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+                        worker_env[key_env] = os.environ[key_env]
                 proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
                                       input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
             finally:
@@ -947,11 +1882,11 @@ def run_card(
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
             raise _WorkerBlocked("worker switched branches")
-        if provider == "codex" and head_sha == base_sha:
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha:
             _commit_requested_files(worktree_path, response, spec, allowed_paths)
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False
-        if (provider == "muse" and head_sha == base_sha
+        if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
                 and _run([*git, "status", "--porcelain"]).stdout
                 and _controller_commit(worktree_path, spec, allowed_paths)):
             # The worker finished cleanly (errors and timeouts raised above) but did not commit.
@@ -976,7 +1911,8 @@ def run_card(
         stage = "push"
         # An empty expected value makes creation atomic. Even a competing
         # branch that points at our own base must not be fast-forwarded.
-        lease = [f"--force-with-lease=refs/heads/{task_branch}:"] if before_push else []
+        # A retry replaces only the exact preserved tip it started from.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:{task_tip}"] if before_push else []
         _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
         pushed = True
         stage = "proof or reporting"
@@ -993,7 +1929,7 @@ def run_card(
                     or (expected and selectors.split() != expected.split())):
                 raise ProofError("missing focused selectors or Proof trailer differs from the card")
             if event == "push":
-                check_push_trailer(commit_msg, expected or selectors)
+                check_push_trailer(commit_msg, expected or selectors, repo=spec.repo)
 
         if focused_handoff and not records_proof_route(spec.repo):
             # The dispatcher owns publication after this point. Keep the checkout
@@ -1046,13 +1982,27 @@ def run_card(
         if result["status"] == "RECONCILE":
             return result
         return publish_result(spec, result, no_post, before_post)
+    except _StartRefused as exc:
+        # No worker started and nothing was acknowledged, so nothing is posted: a BLOCKED from a
+        # holder that never started would end its reservation's unstarted state on the board, and
+        # no later pass could start it under that reservation.
+        return dict(status="BLOCKED", reason=str(exc), steps=steps, head_sha=head_sha, base_sha=base_sha,
+                    elapsed_seconds=round(time.monotonic() - start_time, 1))
     except _WorkerBlocked as exc:
         reason = str(exc)
     except subprocess.TimeoutExpired:
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
         reason = f"{stage} timed out"
-    except (subprocess.CalledProcessError, OSError, UnicodeError):
+    except subprocess.CalledProcessError as exc:
+        if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
+            raise
+        # Only the runner's own git or gh calls raise this (the worker's command runs without `check`),
+        # so the failed call is named with its stderr, and no worker output is published with it.
+        program = Path(exc.cmd[0] if not isinstance(exc.cmd, str) else shlex.split(exc.cmd)[0]).name
+        reason = (f"{stage} failed ({command_failure(exc.cmd, exc.returncode, exc.stderr)})"
+                  if program in {"gh", "git"} else f"{stage} failed ({program} exited {exc.returncode})")
+    except (OSError, UnicodeError):
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
         # Keep worker output, command arguments and environment out of public posts.

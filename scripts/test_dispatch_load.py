@@ -25,8 +25,10 @@ class DispatchLoadTests(unittest.TestCase):
         self.state = self.root / "state"
         self.stub(d, "ROOT", self.root)
         self.stub(d, "load_workspace", lambda *a, **kw: SimpleNamespace(root=self.root))
+        # These fixtures have no plan folders; landing rows are covered in test_task_dispatch.
+        self.stub(d, "landing_card", lambda *a: False)
         self.stub(d, "current", lambda: None)
-        self.stub(d, "free_window", lambda: None)
+        self.stub(d, "free_window", lambda timeout: None)
         self.stub(d, "remote_base", lambda *a: "a" * 40)
         self.stub(d, "acknowledge", lambda *a: None)
         self.stub(d, "claim", self.claim)
@@ -68,10 +70,11 @@ class DispatchLoadTests(unittest.TestCase):
         path = Path(f"releases/16/briefs/{name}.md")
         text = brief(lane=name, state="running", go="granted",
                      rows=[(f"{n}-demo", "16") for n in routes]).replace(
-            "## Roles", f"## Roles\n\n- **Deployer:** `deploy`. Plans: {', '.join(map(str, routes))}. "
+            "## Roles", f"## Roles\n\n- **Dispatcher:** `deploy`. Plans: {', '.join(map(str, routes))}. "
             f"At most {cap} open writers and {starts} new starts.\n- **Ember:** on\n"
             "- **Programmatic dispatch:** on")
         (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / "releases/16.md").touch()
         (self.root / path).write_text(text)
         cards = {}
         template = test_ember_runner.EmberRunnerTests()._spec()
@@ -109,6 +112,37 @@ class DispatchLoadTests(unittest.TestCase):
         self.boards[int(plan)][card]["state"] = "proof"
         return dict(status="READY-PROOF")
 
+    def test_managed_passes_partition_one_permit_and_keep_review_separate(self):
+        args = self.lane("managed", {101: "NXS"})
+        permit = json.loads(args.execute.read_text())
+        path = self.root / "releases/16/briefs/managed.md"
+        text = path.read_text().replace("- **Ember:** on", "- **Managed profile:** modal-v1")
+        path.write_text(text)
+        self.plans[101].lane_text = text
+        permit["brief_sha256"] = hashlib.sha256(text.encode()).hexdigest()
+        with self.assertRaisesRegex(ValueError, "requires a modal-v1 permit"):
+            d.queue(args, permit)
+        self.assertIn("DeepSeek", d.queue(args)["preview"]["handoffs"][0]["next_action"])
+        del permit["astra"]
+        permit.update(managed_profile="modal-v1", deepseek_ceiling=50)
+        args.execute.write_text(json.dumps(permit))
+        self.stub(d, "ember_route", lambda *a: self.fail("unexpected Ember fallback"))
+        self.stub(d.shutil, "which", lambda n: n if n == "omp" else None)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture"}):
+            ordinary = d.tick(args)
+            self.assertEqual(ordinary["review"], dict(transport="native", model="aws/us.openai.gpt-6.3-astra",
+                                                       effort="high", independent=True, launch=False))
+            author, = ordinary["results"]
+            self.assertEqual((author["card"], author["model"], author["provider"], author["transport"]),
+                             ("C-0", "deepseek-ai/DeepSeek-V4.1-1216", "deepseek-flash", "cli"))
+            (args.state_dir / d.DEEPSEEK_LEDGER).write_text('{"attempts": {}}')
+            args.native_parent = True
+            parent = d.tick(args)
+            self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"])
+                              for r in parent["results"]],
+                             [("C-1", "aws/us.anthropic.claude-sonnet-5-5", "default", "native"),
+                              ("C-2", "gcp/google/gemini-4-neon", "high", "native")])
+
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})
         permit = json.loads(args.execute.read_text())
@@ -119,12 +153,52 @@ class DispatchLoadTests(unittest.TestCase):
         normal = d.tick(args)
         self.assertEqual([r["card"] for r in normal["results"]], ["C-0"])
         args.native_astra = "gpt-6.3-astra"
-        self.assertIn("matching Astra", d.tick(args)["holds"][0])
+        refused = d.tick(args)["skipped"]
+        self.assertEqual([s["task"] for s in refused], ["101/C-1", "101/C-2"])
+        self.assertIn("native handoff requires an approved matching Astra model and transport", [s["reason"] for s in refused])
         self.assertEqual(len(self.boards[101]), 1)
         args.native_astra = permit["astra"]
         native = d.tick(args)
         self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in native["results"]],
                          [("C-1", "high", "native"), ("C-2", "xhigh", "native")])
+
+    def test_routes_send_x_to_the_cli_and_s_to_the_parent_without_astra(self):
+        args = self.lane("cloud", {102: "NXS"})
+        config = self.root / "codex-x.toml"
+        config.write_text('model_provider = "example"\n[model_providers.example]\n'
+                          'base_url = "http://127.0.0.1:9/v1"\nenv_key = "EXAMPLE_PROVIDER_KEY"\n')
+        config.chmod(0o600)
+        permit = json.loads(args.execute.read_text())
+        del permit["astra"]
+        permit["routes"] = {"X": {"transport": "cli", "model": "example-x-model", "effort": "high",
+                                  "codex_config": str(config), "key_env": "EXAMPLE_PROVIDER_KEY"},
+                            "S": {"transport": "native", "model": "example-s-model", "effort": "max"}}
+        args.execute.write_text(json.dumps(permit))
+        self.stub(d, "command", lambda *a: self.fail("unexpected CLI model lookup"))
+        self.stub(d.os, "environ", dict(d.os.environ, EXAMPLE_PROVIDER_KEY="sentinel"))
+        normal = d.tick(args)
+        self.assertEqual([(r["card"], r["model"], r["transport"], r["provider"]) for r in normal["results"]],
+                         [("C-0", d.runner.DEFAULT_MODEL, "cli", "muse"),
+                          ("C-1", "example-x-model", "cli", "codex")])
+        args.native_astra = "gpt-6-astra"
+        self.assertEqual(d.tick(args)["candidates"], [])
+        del args.native_astra
+        args.native_parent = True
+        parent = d.tick(args)
+        self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"], r["provider"])
+                          for r in parent["results"]], [("C-2", "example-s-model", "max", "native", "parent")])
+        self.assertEqual(d.tick(args)["candidates"], [])
+
+    def test_shared_astra_transport_can_differ_per_route(self):
+        args = self.lane("split", {103: "NXS"})
+        permit = json.loads(args.execute.read_text())
+        permit["astra_transport"] = {"X": "cli", "S": "native"}
+        args.execute.write_text(json.dumps(permit))
+        normal = d.tick(args)
+        self.assertEqual([(r["card"], r["transport"]) for r in normal["results"]], [("C-0", "cli"), ("C-1", "cli")])
+        args.native_astra = permit["astra"]
+        self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in d.tick(args)["results"]],
+                         [("C-2", "xhigh", "native")])
 
     def test_one_two_and_many_plans_drain_in_bounded_mixed_batches(self):
         for plans, routes in (([10], "NXNS"), ([11, 12], "NX"), (range(20, 52), "NX")):
@@ -199,7 +273,8 @@ class DispatchLoadTests(unittest.TestCase):
         p["cards"]["10/C-0"]["base_sha"] = "b" * 40
         args.execute.write_text(json.dumps(p))
         report = d.tick(args)
-        self.assertIn("base_sha is stale", report["holds"][0])
+        self.assertIn("base_sha is stale", report["skipped"][0]["reason"])
+        self.assertEqual(report["holds"], [])
         self.assertFalse(self.boards[10])
 
     def test_stale_priority_pin_leaves_start_for_ready_sibling_on_same_snapshot(self):
@@ -211,7 +286,8 @@ class DispatchLoadTests(unittest.TestCase):
         with patch.object(d.dev, "_dev_plan_holders", wraps=d.dev._dev_plan_holders) as holders:
             report = d.tick(args)
         self.assertEqual(holders.call_count, 2)
-        self.assertIn("11/C-0: approved base_sha is stale", report["holds"][0])
+        self.assertEqual(report["skipped"], [dict(task="11/C-0", reason="approved base_sha is stale, verify the new tip before updating the permit")])
+        self.assertEqual(report["holds"], [])
         self.assertFalse(self.boards[11])
         self.assertEqual([r["plan"] for r in report["results"]], ["10"])
 
@@ -247,13 +323,42 @@ class DispatchLoadTests(unittest.TestCase):
         with patch.object(d.dev, "_dev_task_ready_lines", side_effect=AssertionError):
             info = d.inspect_scope(args)
             self.assertEqual(info["mode"], "programmatic")
-            self.assertEqual(info["deployer_plans"], [10, 11])
+            self.assertEqual(info["dispatcher"], "deploy")
+            self.assertEqual(info["dispatcher_plans"], [10, 11])
+            # Legacy keys carry the same values until external readers move.
+            self.assertEqual(info["deployer"], info["dispatcher"])
+            self.assertEqual(info["deployer_plans"], info["dispatcher_plans"])
             self.assertIsNone(info["last_local_pass"])
             self.assertIn("not verified", info["scheduler"])
             self.assertFalse(self.state.exists())
         self.assertEqual(d.dispatch_mode("## Roles\n", None), "plan managers")
         stray = "## Roles\n\n## Notes\n- **Programmatic dispatch:** on"
-        self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat deployer")
+        self.assertEqual(d.dispatch_mode(stray, {"session": "agent"}), "chat dispatcher")
+
+    def test_release_pause_overrides_running_go_for_lane_and_plan(self):
+        args = self.lane("demo", {10: "N"})
+        release = self.root / "releases/16.md"
+        release.write_text("# Release 16\n\n**Paused:** by owner\n## Rulings\n")
+        with patch.object(d.dev, "_dev_task_ready_run", side_effect=AssertionError):
+            for args.lane, args.plan in (("demo", None), (None, 10)):
+                self.assertIn("Release 16 paused", d.inspect_scope(args)["next_action"])
+                for report in (d.queue(args), d.tick(args)):
+                    self.assertIn("Release 16 paused", report["holds"][0])
+                    self.assertEqual(report["candidates"], [])
+                    self.assertNotIn("session", report)
+        release.write_text("## Rulings\n**Paused:** historical note\n")
+        self.assertTrue(d.queue(args)["candidates"])
+
+    def test_old_deployer_line_still_dispatches(self):
+        # A brief written before the rename keeps the Deployer label; it still reads.
+        args = self.lane("legacy", {10: "N"})
+        path = self.root / self.plans[10].lane_path
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        info = d.inspect_scope(args)
+        self.assertEqual(info["mode"], "programmatic")
+        self.assertEqual(info["dispatcher_plans"], [10])
+        self.assertEqual(info["deployer_plans"], [10])
 
     def test_preview_identifies_next_operator_without_claiming_or_checking_permits(self):
         args = self.lane("preview", {10: "X", 11: "NXS"})
@@ -300,12 +405,12 @@ class DispatchLoadTests(unittest.TestCase):
             self.assertNotIn("--preflight", prior["next_action"])
             self.assertIn("Ember", sibling["next_action"])
 
-    def test_browser_deployer_never_takes_programmatic_tasks(self):
+    def test_browser_dispatcher_never_takes_programmatic_tasks(self):
         args = self.lane("browser", {10: "NX"})
         path = self.root / self.plans[10].lane_path
         path.write_text(path.read_text().replace("- **Programmatic dispatch:** on", ""))
         report = d.queue(args)
-        self.assertIn("existing deployer", report["holds"][0])
+        self.assertIn("existing dispatcher", report["holds"][0])
         self.assertEqual(report["preview"]["handoffs"], [])
         self.assertFalse(report["candidates"])
         self.assertFalse(self.boards[10])
@@ -339,7 +444,8 @@ class DispatchLoadTests(unittest.TestCase):
             report = d.tick(args)
             resume.assert_not_called()
         self.assertEqual([r["card"] for r in report["results"]], ["C-1"], report)
-        self.assertIn("overlap", report["holds"][0])
+        self.assertIn("overlap", report["skipped"][0]["reason"])
+        self.assertEqual(report["holds"], [])
         self.assertNotIn("ADMIT RESUME", "\n".join(report["lines"]))
         d.record(self.state, job, "RECONCILE", proof_deadline="later")
         self.assertNotIn("ADMIT RESUME", "\n".join(d.queue(args, permit)["lines"]))
@@ -380,7 +486,7 @@ class DispatchLoadTests(unittest.TestCase):
                 self.assertEqual([r["status"] for r in d.receipts(self.state)], ["RUNNING"] * 2)
                 report = d.tick(other)
                 self.assertEqual([r["card"] for r in report["results"]], ["C-2"])
-                self.assertEqual(sum("overlap" in hold for hold in report["holds"]), 2)
+                self.assertEqual(sum("overlap" in s["reason"] for s in report["skipped"]), 2)
             finally:
                 claimed.set()
                 finish.set()

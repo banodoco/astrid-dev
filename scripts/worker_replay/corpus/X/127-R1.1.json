@@ -1,0 +1,40 @@
+{
+  "id": "127-R1.1",
+  "route": "X",
+  "base": "b23ef3696ef28c6d6d625aad8680ecf98995a3bf",
+  "reference": "cc38476d9a730673536ee5843399df83da7f77e4",
+  "otto": "c9769e72a1339ca8dcfd9b360374b27e7bab82f9",
+  "brief": "R1.1 `_dev_open_reservation` and `_dev_holder_states` treat a post as an answer to a card when it matches `^(RELEASE/MERGED) <card>\\b` (pipe written as a slash for the table). A dot counts as a word boundary, so `MERGED CC-12.1 <sha>` also answers the RESERVATION for `CC-12`. Plan 70 has both of these ids. In a probe, `_dev_holder_states` with RESERVATIONs for CC-12 and CC-12.1 and a single `MERGED CC-12.1` returned no held cards. As a result, `task claim` lets a second holder take CC-12, `--held` drops it, and `--free` counts one fewer open writer. Match the card id exactly, followed by whitespace or end of line, or match the post's `reply_to` to the RESERVATION. (blocking)\n\nScope: scripts/otto_dev.py (`_dev_open_reservation`, `_dev_holder_states`), scripts/test_dev_transitions.py\n\nAcceptance: RESERVATIONs for `X-12` and `X-12.1`, then `MERGED X-12.1`. `--held` still lists X-12, and a claim of X-12 by another holder refuses, citing the RESERVATION.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `RESERVATION by <holder>`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/94345ece042b379aa0dc3f113b4811c340cbe2b3/plans/127-task-deployer/tasks.md#L18",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevTaskReadyHoldersTests",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevTaskReadyHoldersTests.test_task_ready_held_a_merged_longer_card_id_does_not_end_the_hold",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_a_reservation_is_not_answered_by_a_release_or_merged_for_a_longer_card_id"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/127-task-deployer/tasks.md"
+  ]
+}

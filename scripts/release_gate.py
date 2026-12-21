@@ -1,9 +1,11 @@
-"""Read-only account approval gate for a merged Final release PR."""
+"""Read-only account approval gate for a merged Final release PR, and the contribution check its
+publication step runs: no release publishes while a miscellaneous contribution is unresolved."""
 import argparse
 import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 from otto.markdown import key_value_lines
 
@@ -71,7 +73,7 @@ def approval(repo, pr, release, owner):
         raise Refused(failure)
     patch = matches[0].get("patch", "")
     if (patch_states(patch, "-").count("Draft") != 1
-            or patch_states(patch, "+").count("Final") != 1):
+            or patch_states(patch, "+").count("Final") + patch_states(patch, "+").count("Released") != 1):
         raise Refused(failure)
     head = sha(info["head"]["sha"])
     merged = sha(info["merge_commit_sha"])
@@ -82,7 +84,7 @@ def approval(repo, pr, release, owner):
     def record(ref):
         return api(f"{root}/contents/{path}?ref={ref}", raw=True)
     before, after, approved = record(parent), record(merged), record(head)
-    if after != approved or state(before, release) != "Draft" or state(after, release) != "Final":
+    if after != approved or state(before, release) != "Draft" or state(after, release) not in ("Final", "Released"):
         raise Refused(failure)
     # GitHub returns reviews in chronological order; retain every owner review,
     # including comments and dismissals, rather than searching for any approval.
@@ -93,6 +95,26 @@ def approval(repo, pr, release, owner):
     if owned[-1]["commit_id"] != head:
         raise Refused("owner's approval is not on the PR's final head")
     return merged
+
+
+def _unresolved_contributions(release):
+    """The release's unresolved contributions, read from its Lead board."""
+    import release_contributions
+    return release_contributions.unresolved(release, root=Path(__file__).resolve().parents[1])
+
+
+def refuse_unresolved_contributions(release, find=None):
+    """Refuse publication while any miscellaneous release contribution is unresolved.
+
+    [Release step 11] asks the owner for the go only once every contribution has landed, been
+    carried or been declined; a request that still owes a step, or that names a repository the
+    readers cannot look in, is unresolved. Fails closed: a reader error propagates to the caller.
+    """
+    open_ones = (find or _unresolved_contributions)(release)
+    if open_ones:
+        named = "; ".join(f"{request.post.sender} REQUEST {request.post.id} ({request.state})"
+                          for request in open_ones)
+        raise Refused(f"release {release} has {len(open_ones)} unresolved contribution(s): {named}")
 
 
 def main(argv=None):
@@ -108,7 +130,9 @@ def main(argv=None):
             or not re.fullmatch(r"[A-Za-z0-9-]+", args.owner) or min(args.pr, args.release) < 1):
         parser.error("invalid repository, owner, PR or release")
     try:
-        print(approval(args.repo, args.pr, args.release, args.owner))
+        merged = approval(args.repo, args.pr, args.release, args.owner)
+        refuse_unresolved_contributions(args.release)
+        print(merged)
     except (Refused, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"approval refused: {exc}", file=sys.stderr)
         return 1

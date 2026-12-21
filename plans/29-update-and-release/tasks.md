@@ -139,7 +139,10 @@ Routes: **N** = normal (everything below very hard), **X** = very hard, **S** = 
 
 | Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
-| **Phase 1a — App (about 4 days)** | | | | | |
+### Phase 1a — App (about 4 days)
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
 | UR-1 Update now only when the installed Astrid reports `self_update`, and the real reason whenever it can't run | N | — | app `src/shared/lib/updates/{useInstallerUpdate,updateOperation,resolveUpdate}.ts`, `src/integrations/runtime/client.ts`, `UpdateResolutionActions.tsx`, `SettingsModal/sections/AstridUpdatesSection.tsx`; surface update UI | Without `self_update`, Update now is hidden and the one line plus the command show; busy shows it disabled. Each status `reason` and POST `details.reason` has its own line; an unknown reason reads as needs repair | [x] merged into int (App #207) |
 | UR-1b One accepted-digest list for the App, local launcher and dev workspace | N | — | app `src/integrations/runtime/{contract-metadata.ts,runtime-update-contract.mjs}`, `scripts/dev-local-workspace.mjs`, `package.json` | `resolveUpdate.source-contract.test.mjs` passes through `npm run test:node` | [x] merged into int (App #205) |
 | UR-3 Setup block off update surfaces; Updates gains a repair entry | N | UR-1 | app `UpdateResolutionActions.tsx`, `ChatUpdateNeeded.tsx`, `SettingsModal/sections/{AstridStatusSection,AstridUpdatesSection,astridStatusCopy}` | No SetupBlock on update surfaces or the status section; a degraded direct install finds the plain install line under Updates | [x] merged into int (App #209, follow-up #212) |
@@ -148,9 +151,15 @@ Routes: **N** = normal (everything below very hard), **X** = very hard, **S** = 
 | UR-6 Pinokio fully local serves update status | N | UR-5 | app `config/vite/localUpdateStatus.ts` | Under `vite preview` the status answers instead of 501, and the 501 test is inverted | [x] merged into int (App #206) |
 | UR-7 Decision table test | N | UR-1–UR-4 | app update decision tests | Install type × situation, plus the negative cases in the plan | [x] merged into int (App #213) |
 | UR-8 `release-guard` job | N | — | app `scripts/installer/**`, `.github/workflows/{test,served-manifest-canary}.yml`, `config/qualification/**`; contract release number | Tuple or bootstrap change without +1 fails; any other `release` change fails; it runs on pull requests and on push | [x] merged into int (App #204) |
-| **Phase 1b — fully local (about 1.5 days)** | | | | | |
+### Phase 1b — fully local (about 1.5 days)
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
 | UR-9 Fully local Update now through the in-page updater | X | UR-1, UR-3 (shares `AstridUpdatesSection.tsx`) | app `updateOperation.ts` (`LocalPageUpdate`), `config/vite/localUpdatePage.ts`, `scripts/local-update*.mjs`, `resolveUpdate.ts`, `SettingsModal/sections/AstridUpdatesSection.tsx`, `scripts/dev-local-workspace.mjs` | Spike confirms why `f2eca0bd5` hid it; a dev:local test updates through the page | [x] merged into int (App #210) |
-| **Phase 1c — Release 10 (about 6.5–7.5 days)** | | | | | |
+### Phase 1c — Release 10 (about 6.5–7.5 days)
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
 | UR-10 Update now works end to end | S | — | agent `astrid/installer/update_job*.py`, new e2e test; contract update helper | Agent test: the Runtime's real request through the real helper, prepare → accept → launch and recovery-needed, with fake `systemctl`/`systemd-run` | [x] merged into int (Agent #301) |
 | UR-11 Runtime reports `self_update` and a reason in every state | X | UR-10 | runtime `astrid_runtime/update.py`; agent `update_job.py` availability; contract update status | `self_update` comes from the helper reporting its actions, on every OS; unclassified causes are `needs-repair`, source is `source` and Pinokio is `managed-elsewhere` | [x] merged into int (Agent #303, Runtime #35) |
 | UR-12 Hosted update can target a stand-in release | X | — (UR-11 if the fallback seam is chosen) | agent journey CI (`journey.yml`, `scripts/ci_*journey*.py`); runtime `update.py` only if the fallback seam is chosen, then after UR-11 | A probe on each OS runner chooses CI-level interception, or the owner-approved fallback seam | [x] probe passed on Linux, macOS and Windows runners (CI interception works) |
@@ -170,7 +179,10 @@ Routes: **N** = normal (everything below very hard), **X** = very hard, **S** = 
 | UR-13p Runtime passes the observed worker outcome through, read-only | N | UR-13j | runtime `astrid_runtime/update.py` | A dead worker shows as failed or recovery-needed in a status poll, with install.json unchanged and the schema digest pinned | [ ] PR open (Runtime #39) |
 | UR-13g macOS plist pins the install-time HOME | N | UR-13 | agent `astrid/installer/service.py` (`render`, `Service.register`), `tests/fixtures/installer/launchd.plist` | The darwin plist carries HOME; a re-registration keeps a pinned HOME and rewrites a plist from before the pin with HOME | [x] merged into int (Agent #306) |
 | UR-13h Update job reads the install record from the home it was accepted under | N | UR-13g | agent `astrid/installer/update_job.py`, `update_job_platform.py` | Recorded home on every platform; a job with no recorded home is refused, and an ambient HOME that differs still finds the install record | [x] merged into int (Agent #307) |
-| **Review — before publishing** | | | | | |
+### Review — before publishing
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
 | UR-13m Re-aim the release0-to-release1 legs: installed Release 9, then the install command, then the release candidate | N | UR-13 | agent `scripts/ci_journey.py`, `journey.yml` (no new row) | On the release candidate, Release 9 installs, the plain install command moves it to the candidate, and the update record and identity show the candidate | [ ] Release 9 bootstrap passes (UR-R2.1). Seed fails at `seed.json` (legacy 410), see UR-R2.1c |
 | UR-13n One fresh row clicks Update now in the candidate's hosted App | X | UR-13 | agent `scripts/journey_fresh_update.py` (Linux fresh row), hosted App build for the candidate | Playwright clicks Update now on the candidate's hosted App page; the same hosted receipt checks pass (`check_journey_evidence.py:227-249`) | [x] `direct-linux-fresh` passes on Agent `88cc447a` (run `42517305848`), browser found under the run HOME (UR-R2.7) |
 | UR-15 Finished storage handoff is normalised once; `install`/`--update` reach the update for the live install (one installation resolver, `installation.py`) | S | UR-14 | agent `astrid/installer/installation.py` (new), `boundary_handoff.py`, `cli.py`, `update_job.py`, `tests/test_boundary_handoff.py:210-212`; M1 and M2 land in one Agent PR with UR-15a | Field fixture `handed-off-release1-r0-live-disk-full`: after normalisation `data_root` is R1 and the journal is archived; `--update` to a newer target ends `updated`. A no-op update fails the post-condition. Fails on `72462b04` first | [ ] open |
@@ -212,7 +224,10 @@ Routes: **N** = normal (everything below very hard), **X** = very hard, **S** = 
 | UR-R2.6 Bring App `int/29` up to `main` after publish | N | UR-14 | App branch housekeeping | `release-guard origin/main int` passes after the merge | [x] fast-forwarded to `main` (`1db36e66`) by git push; likewise Agent (`72462b04`) and Runtime (`21df9bfb`) |
 | UR-R2.7 Linux Playwright browser under the run HOME (fix for UR-R2.1b) | N | UR-13n | agent `scripts/ci_journey.py` (`isolated_environment`) | Browser found under the run HOME; focused test | [x] Agent `88cc447a`; proven in run `42517305848` (fresh Linux pass) |
 | UR-14 Publish Release 10 | N | all, including UR-R | app `public/install-manifest.json`, `runtime.lock.json`; astrid-dev `plans/releases.md` | Owner names the tuple and says go; `public/install*` frozen; not required; canary passes | [x] published 2026-11-08 (owner go): Agent #318 → `72462b04`, Runtime #42 → `21df9bfb`, App #222 → `1db36e66`; served manifest release 10 (agent `6e9c4f9c`, runtime `52ec0578`); canary run `42527536657` success. **Reopened:** `install --update` is a no-op on handed-off installs (field failure, see UR-15) |
-| **Owner** | | | | | |
+### Owner
+
+| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| --- | --- | --- | --- | --- | --- |
 | Turn on branch protection on App `main`, requiring `release-guard`, up to date, including admins | owner | UR-8 | App repository settings | Settings show the required check | [ ] |
 
 **Overlap with other projects:** Plan 09 IU-1 and IU-8 change the same update helper and transaction as UR-10, UR-11 and Plan 30's UR-16, so they run after them. Plan 10's Pinokio row work shares `pinokio_row_driver.py` with Plan 30's UR-18a.
@@ -400,7 +415,7 @@ Reviewed on Runtime `3d19ba9a`, Agent `41170fdb`, App `73a8500d` (superseded; se
 
 Status as of 20:42 UTC. Rows are recorded as reported; the bucket-A record is [PR #203](https://github.com/banodoco/astrid-dev/pull/203).
 
-| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| Historical card / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | **Bucket-B fix rows** | | | | | |
 | Installer and diagnostics, 26 ids (includes the 6 candidate-only ids in `test_installer_app_update.py`) | — | — | `test_installer_app_update.py` | 26 ids | IN PROGRESS: 18 of 26 passing earlier; remaining work in progress on `fix/r12-autostart` |
@@ -457,7 +472,7 @@ Status as of 20:42 UTC. Rows are recorded as reported; the bucket-A record is [P
 
 Rows below are recorded as reported at 11:42Z. A row marked `[ ]` is not yet proven.
 
-| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| Historical card / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | **Owner decisions (Hannah, 11:10Z)** | | | | | |
 | Direct Journey `:426` keeps the user's draft visible on a second-writer conflict | — | — | App Direct Journey | — | [x] landed in App `cand/29-r12` at `e3951859b` (merge of the keep-draft fix; no pin change) |
@@ -483,7 +498,7 @@ Rows below are recorded as reported at 11:42Z. A row marked `[ ]` is not yet pro
 
 Rows below are recorded as reported at 13:45Z. A row marked `[ ]` is not yet proven. Candidate SHAs are the `cand/29-r12` heads named in each row.
 
-| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| Historical card / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | **Agent merges since `6e2e26d53` (all `--no-ff` into `cand/29-r12`; candidate `35c170e39`)** | | | | | |
 | Installer bootstrap imports (`946b92d33`): the git lookup helpers move to a dependency-free module | — | Windows installed git (landed) | Agent `astrid/installer/tools.py`, `astrid/core/pack/install` | — | [x] merged. [ ] install proof pending the next matrix run |
@@ -530,7 +545,7 @@ Rows below are recorded as reported at 13:45Z. A row marked `[ ]` is not yet pro
 
 Rows below are recorded as reported at 17:00Z. A row marked `[ ]` is not yet proven. The full picture and the next steps are in [handoff.md](handoff.md).
 
-| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| Historical card / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | **Agent (all `--no-ff`)** | | | | | |
 | `r12/snapshot-bundled-packs` (review round 2 blocker) | — | — | Agent snapshots | Pack and provenance tests: same 17 local failures as `29fbd08c0`, 16 more passing | [x] on `cand/29-r12` at `313bbd46f` |
@@ -567,7 +582,7 @@ Checked read-only against `origin/release/16/main`: App `cc1d48f016fde55ad6b0609
 
 Base for new work: cut `release/16/plan-29` from `release/16/main` (not yet cut in any repository). `pt` means `python -m pytest -q -rA`. App commands run from the App checkout after `npm ci`.
 
-| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |
+| Historical card / outcome | Route | Depends on | Scope | Focused proof | Progress |
 | --- | --- | --- | --- | --- | --- |
 | **Release 16 units, in order (29-V0 and 29-J1 can run in parallel)** | | | | | |
 | 29-V0 Baseline: the update decision, the release guard and the update path pass on `release/16/main` as they did for Release 15 | N | none | read-only, all three repositories at the SHAs above | App: `npx vitest run --config config/testing/vitest.config.ts src/shared/lib/updates src/shared/components/RuntimeConnection src/shared/components/SettingsModal/sections/AstridUpdatesSection.test.tsx src/tools/video-editor/components/AgentChat/ChatUpdateNeeded.test.tsx config/vite/localUpdateStatus.test.ts config/vite/localUpdatePage.test.ts`, then `node --import tsx --test src/shared/lib/updates/resolveUpdate.source-contract.test.mjs scripts/installer/release.test.mjs scripts/installer/manifest.test.mjs`. Runtime: `pt tests/test_update_jobs.py tests/test_update_status_polls.py`. Agent: `pt tests/test_installer_update_job.py tests/test_update_job_platform.py tests/test_update_job_continuation_platform.py tests/test_update_from_field_states.py tests/test_installer_outcome_copy.py tests/test_installer_receipt_warnings.py tests/test_installer_local_update.py tests/test_boundary_handoff.py tests/upgrade/test_r0_handoff_then_update.py`. Post pass and fail counts per command; route any failure to its owner, do not fix it here | [ ] not run |

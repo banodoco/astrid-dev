@@ -120,6 +120,25 @@ def _inventory(root, snapshot):
     return roots, modules
 
 
+def unmapped_modules(modules):
+    """Tracked scripts/test_*.py modules with no declared group membership."""
+    return [path for path, groups in modules.items() if not groups]
+
+
+def require_complete_inventory(root, revision):
+    """Return the declaration-backed module inventory, refusing any gap.
+
+    Check the same inventory as the shadow report during workspace validation
+    so missing registrations surface while the test jobs are running.
+    """
+    root = Path(root).resolve()
+    _, modules = _inventory(root, impact.Snapshot.read(root, revision))
+    unknown = unmapped_modules(modules)
+    if unknown:
+        raise ValueError("unmapped unittest modules: " + ", ".join(unknown))
+    return modules
+
+
 def _origin(root, expected):
     url = _git(root, "remote", "get-url", "origin")
     if url.removesuffix(".git") != f"https://github.com/{expected}":
@@ -349,7 +368,7 @@ def report(root, base=None, candidate=None, *, event=None, app_root=None,
             raise ValueError("Dev checkout root or candidate unavailable")
         head = impact.Snapshot.read(root, raw["candidate"])
         roots, modules = _inventory(root, head)
-        unknown = [path for path, groups in modules.items() if not groups]
+        unknown = unmapped_modules(modules)
         if unknown:
             reasons.append("unmapped unittest modules: " + ", ".join(unknown))
     except (OSError, ValueError, RuntimeError, TypeError, KeyError,

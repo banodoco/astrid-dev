@@ -1,0 +1,41 @@
+{
+  "id": "111-R1.1",
+  "route": "N",
+  "base": "32dc894ae69db135396be00f9646e9362a974b6f",
+  "reference": "839ee9b38425faec5448aa8ff5aa55f32470bbe0",
+  "otto": null,
+  "brief": "Use verified main when checking active lanes and overlapping work during run preparation. A stale local tree must not hide an active lane or an overlapping plan. Preserve local overlap diagnostics and report source read failures as blockers. Test both stale checkouts and unreadable main data offline. When reading lane membership fails include \u201corigin/main lane membership cannot be verified\u201d. Use the existing \u201cselected plan already belongs to active lane\u201d, \u201cpossible overlap\u201d and lane \u201cincludes overlapping [Plan <N>]\u201d messages.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/32dc894ae69db135396be00f9646e9362a974b6f/plans/111-outside-lane-run-start/tasks.md#L25",
+  "writable": [
+    "scripts/run_prepare.py",
+    "scripts/test_run_prepare.py"
+  ],
+  "overlay": [
+    "scripts/test_run_prepare.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_prepare.py",
+    "-k",
+    "scope_expansion_and_uncertainty"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_prepare.py",
+    "-k",
+    "live_main or lane_main_source_failures"
+  ],
+  "context": [
+    "scripts/run_prepare.py",
+    "scripts/test_run_prepare.py",
+    "plans/111-outside-lane-run-start/tasks.md"
+  ]
+}

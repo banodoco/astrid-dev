@@ -1,0 +1,41 @@
+{
+  "id": "117-R1.8",
+  "route": "X",
+  "base": "9956c960e7d2335567af93ce73cd228d7aa3883e",
+  "reference": "3d7d947d33b2dcb5918b7c5750b7dbf869717fa9",
+  "otto": "2c444949cf8a691431345c2199ca7df08ca8b65c",
+  "brief": "R1.8 **Make the Readiness checklist truthful for all three documents.** plan ready rejects Pending dependencies and absent, empty or untouched-template Completion content before recording a completed checklist.\n\nScope: scripts/otto_dev.py::_DEV_PENDING and _dev_readiness; additive DevPlanningTransitionsTests cases and a genuinely filled positive fixture.\n\nAcceptance: Add omission-by-item cases for Pending dependency/indented or heading markers, absent/empty Completion and the unchanged template prompt. Both normal and dry-run must name the missing item and make no changes/posts. Fill the positive fixture’s actual outcome and Completion, then retain its successful and repeated readiness checks.\n\nFor diagnostic compatibility, include the applicable text on each refusal (substitute actual IDs for placeholders): `<card>: Depends on: resolve the Pending marker`, `<file>: resolve every Pending marker`, `Completion: missing`, `Completion: record observable`, `Completion: replace the untouched template`.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/912565f5650286d1bf2a43bee38df920b64af7a5/plans/117-workflow-cli/tasks.md#L28",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevPlanningTransitionsTests",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevPlanningTransitionsTests.test_readiness_refuses_pending_dependencies_and_markers",
+    "scripts.test_dev_transitions.DevPlanningTransitionsTests.test_readiness_refuses_missing_completion_content",
+    "scripts.test_dev_transitions.DevPlanningTransitionsTests.test_ready_records_checklist_and_date_without_status_change"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/117-workflow-cli/tasks.md"
+  ]
+}

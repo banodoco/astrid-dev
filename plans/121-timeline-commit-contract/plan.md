@@ -1,5 +1,7 @@
 # 121 — Timeline commit contract
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-121 5c51d3a76f2e9d50494d00c9f7821acc394789e6. Wait for 38-R18. Keep the final review hold and Q5 comparator.
+
 **Project:** Timeline commit contract
 
 **Goal:** Every timeline commit has a truthful outcome and authenticated media and undo effects.

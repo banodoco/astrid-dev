@@ -1,4 +1,4 @@
-"""`task flow`: one read-only throughput view per deployer lane.
+"""`task flow`: one read-only throughput view per dispatcher lane.
 
 Everything comes from the typed mailbox posts already on each plan board (GitHub's own
 `created_at`, the header and the otto markers) and from the plan rows `task ready` reads. No new
@@ -82,7 +82,7 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
         starts = _report_starts(post, tracked, orchestrators) if kind == "ACK" else set()
         for card, entry in tracked.items():
             if card in starts:
-                # The start ACK names the chat; a deployer posts it, or (in a manager lane) the chat.
+                # The start ACK names the chat; a dispatcher posts it, or (in a manager lane) the chat.
                 entry["started"] = True
                 out["last_start"] = {"at": at, "card": card, "holder": entry["holder"]}
                 out["started"] += inside(at)
@@ -113,6 +113,11 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
     out["states"] = _report_states(
         states if states is not None else _dev_holder_states(posts, plan, orchestrators, now, pushes, done),
         out["start_at"], now, pushes)
+    # A proof still waiting at the end of the window can predate the window.
+    # Retain historical timings for flow, but only flag current, unanswered stops.
+    pending = {state.get("ref") for state in out["states"] if state["state"] == "proof"}
+    out["open_proof_waits"] = [(now - proof["at"]).total_seconds() / 60 for proof in proofs
+                               if proof["at"] and proof["answered"] is None and proof["ids"] & pending]
     return out
 
 
@@ -125,7 +130,7 @@ def _strict_start(post, entry):
 
 def _from_lane(post, entry, orchestrators):
     """Whether the lane wrote this post: the card's holder, whoever posted its RESERVATION (the
-    lane's deployer) or a lane orchestrator. A Claude Cloud deployer or orchestrator posts under its
+    lane's dispatcher) or a lane orchestrator. A Claude Cloud dispatcher or orchestrator posts under its
     raw session ID with its name in `from` (#2696: dependable-orchestrator claimed QJ-1 by name and
     acknowledged its start from its session), so `from` counts when it names one of those."""
     from otto_dev import _dev_posted_by
@@ -145,7 +150,7 @@ def _report_starts(post, tracked, orchestrators):
     message carries a `chat: <route>:<id>` token anywhere, even with no reply_to, starts the card
     it names; with no card named, the one unstarted card of the holder it names (#2696: dependable's
     start ACKs carry `reply_to: none`; h3 writes "…start: chat: x:<id>" mid-line). Admission,
-    `task claim`, `task accept` and the deployer relay keep reading only the strict form
+    `task claim`, `task accept` and the dispatcher relay keep reading only the strict form
     (`_dev_holder_states`)."""
     waiting = {card: entry for card, entry in tracked.items() if not entry["started"]}
     strict = {card for card, entry in waiting.items() if _strict_start(post, entry)}
@@ -201,7 +206,7 @@ def _median(values):
 
 def _ready_candidates(workspace, number, ctx, held_cards, line, hand=None):
     """The READY cards of plan `number` that `task ready --free` would offer: not held, not a
-    two-repository card the Deployer line leaves out, with no open RESERVATION on the board.
+    two-repository card the Dispatcher line leaves out, with no open RESERVATION on the board.
     With `hand`, a list, the cards waiting only on a prose condition the orchestrator has not
     confirmed are appended to it, so an empty queue can name them."""
     from otto_dev import (_DEV_EVERY_TWO_REPOSITORY, _dev_board, _dev_card_repositories,
@@ -274,7 +279,8 @@ def lane_flow(workspace, name, text, now, hours):
     writers = [state for state in lane["states"] if state["state"] in _DEV_OPEN_STATES]
     lane["ember"] = sum(_dev_is_ember_holder(state["holder"]) for state in writers)
     lane["open"] = len(writers) - lane["ember"]
-    lane["free"] = max(0, cap - lane["open"])
+    # No cap (None): every ready card could start, so free slots reach the ready count.
+    lane["free"] = lane["ready"] if cap is None else max(0, cap - lane["open"])
     return lane
 
 
@@ -295,14 +301,15 @@ def render_lane(lane, now, hours):
              f"blocked, reply waiting {_group(lane['states'], ('blocked, reply waiting',))}, "
              f"stale {_group(lane['states'], ('stale',))}, nudged {_group(lane['states'], ('nudged',))}); "
              f"proof {_group(lane['states'], PROOF)} (proof {_group(lane['states'], ('proof',))}, "
-             f"resume waiting {_group(lane['states'], ('resume waiting',))}); cap {lane['cap']}",
+             f"resume waiting {_group(lane['states'], ('resume waiting',))}); "
+             f"cap {lane['cap'] if lane['cap'] is not None else 'no cap'}",
              f"  ready {lane['ready']} ({per_plan}); free now {lane['free']}{flag}",
              f"  last start {_ago(lane['last_start'], now)}; last accept {_ago(lane['last_accept'], now)}",
              f"  last {hours}h: started {lane['started']}, proofs {lane['proofs']}, "
              f"accepted {lane['accepted']}, released {lane['released']}",
              f"  median minutes: claim to READY-PROOF {_median(lane['claim_to_proof'])}, "
              f"READY-PROOF to MERGED {_median(lane['proof_to_merge'])}, "
-             f"READY-PROOF unanswered {_median(lane['proof_waits'])}"]
+             f"READY-PROOF to answer or now {_median(lane['proof_waits'])}"]
     for plan, stats in lane["plans"].items():
         if stats.get("board_error"):
             lines.append(f"  plan {plan}: board unresolved, not counted ({stats['board_error']})")
@@ -326,12 +333,12 @@ def current_release(workspace):
             state[int(page.stem)] = found[1].lower() if found else ""
     if not state:
         raise ValueError("no release pages found")
-    final = max((n for n, s in state.items() if s == "final"), default=0)
+    final = max((n for n, s in state.items() if s in ("final", "released")), default=0)
     return min((n for n, s in state.items() if s == "draft" and n > final), default=max(state))
 
 
-def _deployer_briefs(workspace):
-    """Yield each deployer brief once, with all releases listed in its header."""
+def _dispatcher_briefs(workspace):
+    """Yield each dispatcher brief once, with all releases listed in its header."""
     from workspace import get_workspace
 
     folder = get_workspace().relative_path("releases").as_posix()
@@ -339,13 +346,16 @@ def _deployer_briefs(workspace):
         text = path.read_text(encoding="utf-8")
         header = re.search(r"(?m)^\*\*Releases:\*\*\s*(.*)$", text)
         numbers = re.findall(r"\d+", header[1]) if header else []
-        if numbers and re.search(r"(?m)^[-*]\s+\*\*Deployer:\*\*", text):
+        if numbers and re.search(r"(?m)^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*", text):
             yield path.relative_to(workspace.root), text, numbers
 
 
+_deployer_briefs = _dispatcher_briefs
+
+
 def lane_briefs(workspace, release):
-    """Root-relative lane briefs that list `release` in their Releases header and have a Deployer line."""
-    return [(path, text) for path, text, numbers in _deployer_briefs(workspace) if str(release) in numbers]
+    """Root-relative lane briefs that list `release` in their Releases header and have a Dispatcher line."""
+    return [(path, text) for path, text, numbers in _dispatcher_briefs(workspace) if str(release) in numbers]
 
 
 def account_cap(workspace, release):
@@ -384,7 +394,7 @@ def _task_flow_lines(workspace, args):
     else:
         briefs = lane_briefs(workspace, release)
         if not briefs:
-            raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+            raise ValueError(f"no lane brief with a Dispatcher line lists release {release}")
     lines, lanes = [], []
     for path, text in briefs:
         lane = lane_flow(workspace, path.stem, text, now, hours)
@@ -412,37 +422,39 @@ def _pulse_counts(item):
 def lane_flags(lane, hours):
     """The lane's red flags: each names a fault to find this hour, not a number to admire, and
     ends with who clears it and how (Lead, 8 Dec 2026: flags without an owner repeated for hours)."""
+    # Synthetic lane reports can omit per-plan stats.
+    plans = {"plans": {}, **lane}["plans"]
     flags = []
     if lane.get("inactive"):
-        names = ", ".join(str(number) for number in lane["inactive"])
-        fix = (f"plan claim {names}" if len(lane["inactive"]) == 1 else f"plan claim each of {names}")
-        flags.append(f"PLAN NOT ACTIVE: {names} — orchestrator: run {fix} (or remove it from the lane)")
-    # `plans` here is the lane's per-plan stats key, not the plans directory; a lane built
-    # by hand without it has no plan to flag.
-    for plan, stats in {"plans": {}, **lane}["plans"].items():
+        from otto_dev import _dev_inactive_plan_flag
+        flags.append(_dev_inactive_plan_flag(lane["inactive"]))
+        if not plans:
+            return flags
+    for plan, stats in plans.items():
         if stats.get("board_error"):
             flags.append(f"BOARD UNRESOLVED: plan {plan} ({stats['board_error']}) — orchestrator: record "
                          "exactly one board link for it, or remove it from the lane")
-    if lane["open"] > lane["cap"]:
-        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: release dead chats (step 6)")
+    if lane["cap"] is not None and lane["open"] > lane["cap"]:
+        flags.append(f"OVER CAP: {lane['open']} open of {lane['cap']} — orchestrator: reconcile holders and confirm stopped writers before release")
     if lane["free"] > 0 and lane["ready"] > 0 and lane["started"] == 0:
         flags.append(f"IDLE SLOTS: {lane['free']} free and {lane['ready']} ready, but nothing started in {hours}h "
-                     "— deployer: start them this tick; if it repeats, orchestrator: TOOL-FAULT (step 7)")
+                     "— orchestrator: check authority, holds and last pass, then escalate repeated failures")
     held = len(lane["states"])
     if held and lane["accepted"] == 0:
         flags.append(f"NO CLOSE: {held} held, none accepted in {hours}h — orchestrator: answer every proof "
                      "and BLOCKED this tick (steps 2 and 3)")
-    waiting = [wait for wait in lane["proof_waits"] if wait > PROOF_OVERDUE]
+    waiting = [wait for stats in plans.values()
+               for wait in stats.get("open_proof_waits", []) if wait > PROOF_OVERDUE]
     if waiting:
         flags.append(f"PROOF WAITING: {len(waiting)} READY-PROOF(s) unanswered over {PROOF_OVERDUE} min "
-                     "— orchestrator: accept or RESUME each (step 2)")
+                     "— orchestrator: inspect each proof and use the lane’s recovery procedure")
     stale = [state["card"] for state in lane["states"] if state["state"] in ("stale", "nudged")]
     if stale:
-        flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: nudge, then release (step 6)")
+        flags.append(f"SILENT CHATS: {', '.join(stale)} — orchestrator: verify holder liveness and preserve work before any replacement")
     pending = [state["card"] for state in lane["states"] if state["state"] in WAITING_REPLY]
     if pending:
-        flags.append(f"RESUME WAITING: {', '.join(pending)} — deployer: check --free for ADMIT RESUME "
-                     "before new starts; verify delivery before ACK")
+        flags.append(f"RESUME WAITING: {', '.join(pending)} — orchestrator: verify delivery or reconcile one-shot holders "
+                     "before a retry")
     elif lane["ready"] == 0 and lane["free"] > 0:
         hand = lane.get("hand") or []
         flags.append("EMPTY QUEUE: no READY card for a free slot"
@@ -451,6 +463,29 @@ def lane_flags(lane, hours):
                      + ("; rewrite each prose condition into card ids, or confirm it with "
                         "`checked by hand (...)` in its Depends cell" if hand else ""))
     return flags
+
+
+def _pulse_cards(plans):
+    """Summarize distinct plan/card IDs before truncating the event log for display."""
+    starts, accepted, missing = [], [], []
+    for plan, stats in plans.items():
+        if stats.get("board_error"):
+            missing.append(str(plan))
+            continue
+        for event in stats["events"]:
+            card = f"{plan}/{event['card']}"
+            if event["what"] == "started":
+                starts.append(card)
+            elif event["what"] == "merged":
+                accepted.append(card)
+
+    def label(cards):
+        return f"{len(cards)} ({', '.join(cards)})" if cards else "0"
+
+    unique = dict.fromkeys(starts)
+    coverage = f"partial, unknown plans {', '.join(missing)}" if missing else "active plans"
+    return (f"  distinct cards ({coverage}): started {label(unique)}, "
+            f"repeat starts {len(starts) - len(unique)}, accepted {label(dict.fromkeys(accepted))}")
 
 
 def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
@@ -470,8 +505,10 @@ def render_pulse(lanes, now, hours, cap=None, events=12, lead_flags=()):
     lines += [f"  FLAG {name}: {flag}" for name, flag in flagged]
     lines += [f"  FLAG Lead: {flag}" for flag in lead_flags]
     for lane in lanes:
-        lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of {lane['cap']}, "
+        lines.append(f"lane {lane['name']}: {_pulse_counts(lane)}; open {lane['open']} of "
+                     f"{lane['cap'] if lane['cap'] is not None else 'no cap'}, "
                      f"ready {lane['ready']}; median proof to merge {_median(lane['proof_to_merge'])} min")
+        lines.append(_pulse_cards(lane["plans"]))
         if lane.get("ember"):
             lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
         for plan, stats in lane["plans"].items():
@@ -503,11 +540,11 @@ def _task_pulse_lines(workspace, args):
     release = requested if requested is not None else current_release(workspace)
     lane = getattr(args, "lane", None)
     if lane:
-        matches = [(path, text, numbers) for path, text, numbers in _deployer_briefs(workspace)
+        matches = [(path, text, numbers) for path, text, numbers in _dispatcher_briefs(workspace)
                    if lane in (path.stem, path.as_posix()) and (requested is None or str(requested) in numbers)]
         if not matches:
             scope = f" for release {requested}" if requested is not None else ""
-            raise ValueError(f"lane brief {lane!r} with a Deployer line not found{scope}")
+            raise ValueError(f"lane brief {lane!r} with a Dispatcher line not found{scope}")
         if len(matches) > 1:
             raise ValueError(f"ambiguous lane {lane!r}. Use a root-relative brief path")
         path, text, numbers = matches[0]
@@ -518,7 +555,7 @@ def _task_pulse_lines(workspace, args):
     else:
         briefs = lane_briefs(workspace, release)
         if not briefs:
-            raise ValueError(f"no lane brief with a Deployer line lists release {release}")
+            raise ValueError(f"no lane brief with a Dispatcher line lists release {release}")
     lanes = [lane_flow(workspace, path.stem, text, now, hours) for path, text in briefs]
     lead_flags = []
     if not lane:

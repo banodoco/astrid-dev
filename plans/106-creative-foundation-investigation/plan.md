@@ -4,15 +4,15 @@
 
 **Goal:** Astrid's contributors have a source-backed, independently reviewed route to simpler, interchangeable creative tools and domains, with concrete reuse and removal decisions before the native foundation is implemented.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Target milestone:** 0.3
 
 **Estimate:** 8–12 engineering days, provisional; formerly included in Plan 100's estimate, not additional to the programme.
 
-**Waiting on:** Accountable investigator, exact shipped/candidate source baseline, independent scope and review agreement, and explicit run authority for read-only research; separate authority for any product probes.
+**Waiting on:** an accountable investigator, the exact shipped/candidate source baseline, and independent scope and review agreement. Reading and tracing product source is this plan's normal work and needs **no authorization step**; only a disposable product probe or any write does.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define this project's catalog record; [priority](../priority.md) and release decisions remain separate.
 
@@ -24,7 +24,7 @@ The investigation is independently useful even if a Rust rewrite is rejected: es
 
 Included: resource/operation authority and domain semantics; public SDK versus video-specific/default-view coupling; contribution and operation discovery; state and targeted workspace sessions; extension build/lifecycle/trust; media/rendering/clock/performance; process/install/agent/local-cloud boundaries. Design an independent-tool test and a thin non-video witness, compare alternatives and identify exact redundant concepts, declarations and code paths that can be deleted or reused. Record actual findings, confidence/limits, negative cases, plan overlaps and a revised effort/dependency proposal.
 
-Out: product implementation or refactoring; broad speculative frameworks; choosing Rust as a foregone conclusion; modifying accepted project scopes, active releases, priority or gap closure; hardware spend, production deployment or data migration. Product source is read-only by default, and any disposable product probe needs separate bounded authorization. This plan enables the gap's future proof, but does not itself deliver E1 or close any gap.
+Out: product implementation or refactoring; broad speculative frameworks; choosing Rust as a foregone conclusion; modifying accepted project scopes, active releases, priority or gap closure; hardware spend, production deployment or data migration. Product source is **read-only throughout and gets no authorization gate** — reading, tracing and quoting it is the plan's ordinary work. Only a disposable product probe or any write needs separate bounded authorization. This plan enables the gap's future proof, but does not itself deliver E1 or close any gap.
 
 ## Existing work and decision
 
@@ -32,7 +32,7 @@ The owner requested a standalone investigation on 26 November 2026 after the nat
 
 ## Sequence and readiness
 
-Pin shipped and candidate source identities (FI-1); investigate seven lanes independently (FI-2–FI-8); specify the independent-tool and second-domain witnesses (FI-9); reconcile a compact decision pack with estimates and concrete remove/reuse recommendations (FI-10); conduct one independently reviewed round subject to agreed bounds (R). A coordinator resolves overlaps. Source-read evidence and unexecuted test designs must be clearly distinguished. Re-estimate at FI-1 and stop once consequential choices have evidence or explicit blockers and discriminating checks, not after reading every file.
+Pin shipped and candidate source identities (FI-1); investigate seven lanes independently (FI-2–FI-8); specify the independent-tool and second-domain witnesses (FI-9); reconcile a compact decision pack with estimates and concrete remove/reuse recommendations (FI-10); conduct one independently reviewed round subject to agreed bounds (R). A coordinator resolves overlaps. Source-read evidence and unexecuted test designs must be clearly distinguished. **FI-6, FI-7 and FI-8 are a lightweight non-blocking read**: source inspection and a written disposition only, no authorization gate, no owner decision, and no consumer waits on them — each maps to landed evidence or a named successor acceptance gate ([Release 19 Rulings](../../releases/19.md#rulings)). Re-estimate at FI-1 and stop once consequential choices have evidence or explicit blockers and discriminating checks, not after reading every file.
 
 This is a proposed investigation-only Astrid Dev project; confirm the Dev-only run route and record run start separately. No numbered product release is needed merely to scope the research. Implementation work belongs to the consuming product plans and their separately authorized releases.
 

@@ -1,0 +1,41 @@
+{
+  "id": "111-R1.2",
+  "route": "N",
+  "base": "5f4f67a91abf7f606110b83529b537325c9e00b6",
+  "reference": "f29cdb460cf4a3fa83a860a520b7deecb259f251",
+  "otto": null,
+  "brief": "Reject unfilled Run start fields copied verbatim from the project template. Test each placeholder independently using the actual template, and make sure a complete real Plan 110 record still passes. Preserve legitimate scope restrictions and add regression coverage for the launch check. Name a rejected field with \u201c**<field>:** still holds template instructions\u201d.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/c75633223d16c7cdbaa8d4a3f067d96c6fa7cdca/plans/111-outside-lane-run-start/tasks.md#L26",
+  "writable": [
+    "scripts/records.py",
+    "scripts/test_run_check_start.py"
+  ],
+  "overlay": [
+    "scripts/test_run_check_start.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_check_start.py",
+    "-k",
+    "requires_exactly_one_selected_plan"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_check_start.py",
+    "-k",
+    "each_current_template_instruction or accountable_template_in_real_plan_110_record"
+  ],
+  "context": [
+    "scripts/records.py",
+    "scripts/test_run_check_start.py",
+    "plans/111-outside-lane-run-start/tasks.md"
+  ]
+}

@@ -1,5 +1,7 @@
 # Faster cloud takes
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-132 f7b2a7df340bb84edeaa973c4fc0c027251d85c2. Preserve the branch and holder. Agent #798 remains held on 40 new Lanes IDs.
+
 **Project:** Faster cloud takes
 
 **Goal:** A warm take on a rented machine drops from about 290 seconds to about 130–150 seconds, by changing only how Astrid moves files to and from the machine and what it re-checks between jobs.

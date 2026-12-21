@@ -71,8 +71,8 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual(workspace.config.views.hint, "run python3 scripts/astrid_dev.py sync")
         self.assertEqual([entry.id for entry in checks.REGISTRY], [
             "workspace-roots", "plan-catalog", "run-start-structure", "unique-project-numbers", "release-documents", "release-carry",
-            "active-plans-in-releases", "review-limits", "task-table-integrity", "lane-briefs", "strategy-consistency",
-            "catalog-paths", "gap-structure", "plan-files", "subjects",
+            "active-plans-in-releases", "review-limits", "task-table-integrity", "lane-briefs", "pack-pr-dispatch",
+            "strategy-consistency", "catalog-paths", "gap-structure", "plan-files", "subjects",
             "obsolete-sources", "canonical-principles", "obsolete-templates",
             "agent-tests", "ledger", "rule-homes", "markdown-links", "link-anchors",
             "public-vision-content", "workstream-structure", "project-delivery",
@@ -85,6 +85,7 @@ class ConsumerDeclarationTests(unittest.TestCase):
         entries = register_dev_checks(workspace)
         self.assertEqual([entry.id for entry in entries], [
             "dev-record-contracts", "dev-project-addresses", "dev-workspace-roots", "dev-run-start-structure", "dev-release-carry", "dev-review-limits", "dev-task-table-integrity", "dev-lane-briefs",
+            "dev-pack-pr-dispatch",
             "dev-obsolete-sources", "dev-obsolete-templates", "dev-agent-tests",
             "dev-ledger", "dev-rule-homes", "dev-mandatory-markdown-links", "dev-workstream-structure",
             "dev-generated-skills-untracked", "dev-completion-assessment",
@@ -102,9 +103,9 @@ class ConsumerDeclarationTests(unittest.TestCase):
         self.assertEqual(tuple(inventory), ("delivery", "issue"))
         expected = {
             "delivery": (
-                ("goal", "gap", "project", "release"),
-                (("measures", "gap", "goal"), ("addresses", "project", "gap"),
-                 ("includes", "release", "project")),
+                ("release", "lane", "project"),
+                (("has-lane", "release", "lane"),
+                 ("includes-project", "lane", "project")),
             ),
             "issue": (("issue", "release"), (("listed-in", "issue", "release"),)),
         }
@@ -119,14 +120,13 @@ class ConsumerDeclarationTests(unittest.TestCase):
                                     for stage in pipeline.stages))
                 self.assertEqual(pipeline.stages, inventory[name].stages)
                 self.assertEqual(pipeline.links, inventory[name].links)
-        measures, addresses, includes = load_dev_pipeline("delivery").links
-        self.assertEqual((measures.per_source, measures.per_target), ("one-or-more", "any"))
-        self.assertEqual(dict(measures.by_role["primary"]),
-                         {"per_source": "exactly-one", "per_target": "any"})
-        self.assertEqual(dict(measures.by_role["supporting"]),
-                         {"per_source": "any", "per_target": "any"})
-        for link in (addresses, includes, load_dev_pipeline("issue").links[0]):
-            self.assertEqual((link.per_source, link.per_target), ("any", "any"))
+        has_lane, includes_project = load_dev_pipeline("delivery").links
+        self.assertEqual((has_lane.per_source, has_lane.per_target), ("any", "one-or-more"))
+        self.assertEqual((includes_project.per_source, includes_project.per_target),
+                         ("one-or-more", "any"))
+        self.assertEqual([(link.per_source, link.per_target)
+                          for link in (load_dev_pipeline("issue").links[0],)],
+                         [("any", "any")])
         with self.assertRaisesRegex(ValueError, "unknown Dev pipeline"):
             load_dev_pipeline("../delivery")
 
@@ -209,13 +209,11 @@ class DelegatedDeliveryTests(unittest.TestCase):
             ("CA-002", "72", "10", "supporting", "supporting"),
             ("CA-002", "72", "2", "supporting", "supporting"),
         )
-        with patch("project_delivery.traverse", wraps=traverse) as shared:
-            result = project_delivery.deliveries_for_goal(graph, GOAL)
-        shared.assert_called_once()
-        pipeline, index, anchor = shared.call_args.args
-        self.assertEqual(pipeline.id, "delivery")
-        self.assertIs(index, graph)
-        self.assertEqual(anchor, GOAL)
+        # DT-7 migration: deliveries_for_goal composes the retained vision
+        # relations with the canonical lane path itself, so there is no
+        # single pipeline traverse call to spy on; the exact paths and CLI
+        # output below remain the behaviour contract.
+        result = project_delivery.deliveries_for_goal(graph, GOAL)
         self.assertEqual(result, tuple(project_delivery.DeliveryPath(
             GOAL, RecordRef("gap", gap), RecordRef("project", project),
             RecordRef("release", release), gap_role, project_role)

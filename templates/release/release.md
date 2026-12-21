@@ -8,9 +8,9 @@
 **Freeze:** not set yet
 **Cut:** not set yet
 
-This page is the release's master document and the Lead's ([Lead](../../agent/roles/leader.md)); a new Lead starts here ([take over as Lead](../../agent/roles/leader/take-over-as-lead.md)). On taking over, the Lead first works through its **Moved in** table ([pick up](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release)). It holds current state only, at most 1,500 words of hand-written prose; the Moved in and out, Issues and Plan status sections are generated; history lives in git and on the boards.
+Start with [Taking this role](../../agent/roles/leader.md#taking-this-role). A first Lead [prepares the release](../../agent/shared/workstreams/scope-release.md#procedure). A successor [takes over](../../agent/roles/leader/take-over-as-lead.md) and checks [moved work](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release). For a new session [choose the first message](../../agent/shared/workstreams/start-session.md#choose-the-first-message).
 
-This is the release's master page: the owner, the Lead and a replacement Lead start here, and it links every other document of the release. Its hand-written prose, outside generated blocks, tables and code fences, has a budget of 1,500 words. Procedure lives in the skills under `agent/` and is linked, never restated; history lives in git and the boards. Delete this paragraph.
+<!-- Keep hand-written prose within 1,500 words. Link procedures. History lives in git and on the boards. -->
 
 ## Highlight
 
@@ -34,13 +34,15 @@ Short bullets: what never slips, and what moves first if the release is late.
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | none | <end condition> |
+| Hourly | 60 min | [Run a Lead check-in](../../agent/roles/leader/run-a-lead-check-in.md) | <end condition> |
 | Zoom-out | 6 h | none | <end condition> |
 | Deep | 24 h | none | <end condition> |
 
-Defaults and steps: [check-in](../../agent/shared/workstreams/check-in.md).
+Verify [each scheduled depth](../../agent/shared/workstreams/check-in.md#depths) separately. Record the [Zoom-out threshold](../../agent/roles/leader/zoom-out.md#when-to-use), cadence and stop conditions. Link any release-specific handoff inventory here.
 
 ## Lanes
+
+For a restart, [assign the handover](../../agent/shared/workstreams/start-session.md#give-the-handover-an-owner) and [work the board history](../../agent/shared/workstreams/take-a-role.md#reconcile-the-board-history). Put executable changes in the owning task list. Pass the changed IDs, decision links and last checked post for each board.
 
 | Lane | Plans | Brief | Board | Orchestrator |
 | --- | --- | --- | --- | --- |

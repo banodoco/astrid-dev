@@ -106,9 +106,9 @@ Checks that only prove something to ourselves on a warm job, most expensive firs
 
 **Proof and limits:** Completion is defined in [plan.md](plan.md#completion). Per-step seconds in the strategy note are estimates; only the totals quoted above are measured. The share of the pod-side block taken by each of audits, node restore, dependency preparation and doctor is not yet measured; SP-1 measures it.
 
-**Review rounds:** Agreed by the owner on 15 November 2026 (D10): one review stop on the Phase 1 design (custody is built on it), one on the workflow-scoped check (every placement's readiness depends on it), and one final round before any release task.
+**Review rounds:** Agreed by the owner on 15 November 2026 (D10): RS1 at most 2 rounds (Phase 1 design; custody is built on it), RS2 at most 1 round (workflow-scoped check; every placement's readiness depends on it), and R at most 1 round before any release task.
 
-**Run start:** Pending — No run is authorized. Next: when the owner starts a run after Release 13 publishes, record the date, the phases it covers, the accountable session, what it may do without asking, and the advisor session.
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); the one latency breakdown leads, then the resident executor; machine access and paid or rented runs still need the owner's go. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ### Angles to explore
 
@@ -137,6 +137,7 @@ Open questions and hypotheses, not tasks. None is measured unless it says so. Ea
 | Readiness and listing calls | `generate list` and `defaults` probe every target and fetch the full node list; agents call them often | Wall time of each call on a tester's machine |
 | The size of the skills an agent reads | Token and reading time before the first action | Size of each skill file, and which parts a typical first generation needs |
 
+**Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:79488ef152a9c063c33fcf60c52cadfb090d6637380600a9e84385e4ccee50ad
 ## Owner decisions
 
 - **D1 The targets.** Decided 14 November 2026: warm same-model overhead under 5 seconds on a rented machine for the work now in this plan, then under 0.5 seconds, and under 0.1 seconds locally. Source: orchestrator relay, 23:16 and 23:34 UTC.
@@ -153,7 +154,7 @@ Open questions and hypotheses, not tasks. None is measured unless it says so. Ea
 
 ## Source identities
 
-Pending — recorded at run start. Expected base: astrid-agent at the Release 13 tag, with VibeComfy, the Runtime and `runpod-lifecycle` at the versions that release pins. The analysis in this pack was made against astrid-agent `r13/compose` at `ee14644a4`, VibeComfy `dba38f86`, the Runtime `6855dfa8` and ComfyUI `6bfaacc`.
+Release 19 bases cut 20 Dec 2026 (`releases/19.md` Branches, PR #5144): `astrid-agent` `release/19/main` `895d76957cac23c8628673cfc33094444d6bb571` (forward-merging `release/18/main` `0f33754b0f32f15ea001d5a4f72cacd0092943ea`), `astrid-runtime` `release/19/main` `889a4159bb84699a6be51a7e886291446d3bb938`, `VibeComfy` `release/19/main` `d9cdf4dd753df61619ce420feb77793715e5018b`, `astrid-app` `release/19/main` `857acedc05305576a2d998579e697004e46068ee`. Exact plan-branch heads are recorded at `plan claim`. The analysis in this pack was made against astrid-agent `r13/compose` at `ee14644a4`, VibeComfy `dba38f86`, the Runtime `6855dfa8` and ComfyUI `6bfaacc`.
 
 ## References
 

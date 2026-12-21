@@ -54,6 +54,10 @@ Record each check's proof, repair its failures and carry proof forward exactly a
 
 Return the exact candidate SHA/tree and source identity, changed paths, mapped behavior, focused commands and inner exits, proof carried forward with its unchanged-input basis, first failures and reruns, remaining claims/gaps, and any dependency or scope issue. For a shell-capable worker on such a plan, file the READY-PROOF document on the manager's board with `submit ready-proof` (see [commands](../../../docs/workflow-transitions.md)); a ChatGPT worker posts the document itself, and a subagent returns its report to its creator. A candidate is a [feature handoff only](../run-contract.md#review-and-promotion-boundaries).
 
+## Live loops
+
+When an accepted [loop plan](../glossary.md) has a known end state whose tasks come only from measuring the live product round by round, each round's fix is an ordinary run of this loop, with the failed live scenario as its red test. The [run a loop plan](../../roles/manager/live-loop.md) role owns the round, the strategist advice, the plan deltas and the stop rule.
+
 ## Source adaptation
 
 The narrow venue, inner-exit, retry-family, exact-revision, and carry-forward principles were adapted from `banodoco/astrid-agent`'s `astrid/packs/developer/docs/fast-iteration/SKILL.md` at commit `43b6fb2cdb877afd6d37832c7f279754ba01592d` (2026-11-02). Broad suite defaults, receipt machinery, tuple-train procedures, and release gates were not imported; the local scoped-check policy in the shared contract governs.

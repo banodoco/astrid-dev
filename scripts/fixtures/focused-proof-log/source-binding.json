@@ -1,0 +1,27 @@
+{
+  "mode": "locked",
+  "requested_runtime": "",
+  "stock_runtime": "35a1cda7701f0b58f0bc012efaac2e80ffb4577b",
+  "checkouts": {
+    "agent": {
+      "path": "/home/runner/work/astrid-agent/astrid-agent",
+      "expected": "6c53a816d4fac2f27aa23de33964bd11d862556f",
+      "head": "6c53a816d4fac2f27aa23de33964bd11d862556f",
+      "tree": "bdd1b6099f6cbe1fadb5eb1602b562438500b7fc",
+      "origin": "https://github.com/banodoco/astrid-agent",
+      "tracked_status": ""
+    },
+    "runtime": {
+      "path": "/home/runner/work/astrid-agent/astrid-agent/astrid-runtime",
+      "expected": "35a1cda7701f0b58f0bc012efaac2e80ffb4577b",
+      "head": "35a1cda7701f0b58f0bc012efaac2e80ffb4577b",
+      "tree": "7e874c3c25c5c10976a9b612294269aa005ac878",
+      "origin": "https://github.com/banodoco/astrid-runtime",
+      "tracked_status": ""
+    }
+  },
+  "locks": {
+    "runtime.lock.json": "fa307e372479d503f8ac34e607edb7d3edbcbfdf594162c1b0e7ac49cf235745",
+    "astrid/resources/runtime.lock.json": "fa307e372479d503f8ac34e607edb7d3edbcbfdf594162c1b0e7ac49cf235745"
+  }
+}

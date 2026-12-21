@@ -78,14 +78,24 @@ def _run_workflow_transition(root, name, arguments):
     return int(not receipt.ok)
 
 
+def _run_landing_scope(root, arguments):
+    from landing_scope import main as landing_scope
+    return landing_scope(root, arguments)
+
+
 def _run_task_ready(root, arguments):
     """Read-only: list a plan's ready, held, waiting and to-check task cards, or its holders."""
     from types import SimpleNamespace
+    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
+             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
+    if arguments in (["-h"], ["--help"]):
+        print(usage)
+        print("Read the queue. --held lists holders and replies. --free previews chat admissions.")
+        return 0
+
     from otto.config import load_workspace
     from otto_dev import _dev_task_ready_lines
 
-    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
-             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
     options = SimpleNamespace(plan=None, held=False, lane=None, free=None)
     rest = list(arguments)
     try:
@@ -116,20 +126,33 @@ def _run_task_ready(root, arguments):
 
 
 def _run_task_flow(root, arguments, pulse=False):
-    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts), or
+    """Read-only: throughput per dispatcher lane (writers working, queue depth, starts, accepts), or
     with `pulse`, what happened in the window at release, lane and plan level, with red flags."""
     from types import SimpleNamespace
+    usage = (f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--release N] "
+             "[--hours N]")
+    if arguments in (["-h"], ["--help"]):
+        print(usage)
+        print("Dispatcher lanes only. Specify --release N for the correct release and capacity.")
+        print("Events, distinct cards and flags (default 3h). Use --hours 1 for STATUS." if pulse else
+              "Current holders, capacity, queue depth and timings (default 24h).")
+        return 0
+
     from otto.config import load_workspace
     from task_flow import task_flow_lines, task_pulse_lines
 
-    usage = f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--hours N]"
-    options = SimpleNamespace(lane=None, hours=3 if pulse else 24)
+    # --release reads that release's lane briefs and account cap; without it, the lowest Draft release.
+    options = SimpleNamespace(lane=None, release=None, hours=3 if pulse else 24)
     rest = list(arguments)
     try:
         while rest:
             word = rest.pop(0)
             if word == "--lane" and rest and options.lane is None:
                 options.lane = rest.pop(0)
+            elif word == "--release" and rest and options.release is None:
+                options.release = int(rest.pop(0))
+                if options.release < 1:
+                    raise ValueError(usage)
             elif word == "--hours" and rest:
                 options.hours = int(rest.pop(0))
                 if options.hours < 1:
@@ -149,12 +172,26 @@ def _run_task_flow(root, arguments, pulse=False):
     return 0
 
 
+_TASK_REPORTS = {
+    "pulse": ("Starts, acceptances and flags in a time window", lambda root, args: _run_task_flow(root, args, pulse=True)),
+    "flow": ("Current throughput, writers and spare capacity", _run_task_flow),
+    "ready": ("Ready cards, holds and admission preview", _run_task_ready),
+    "landing-scope": ("Compare a PR with one card's allowed paths", _run_landing_scope),
+}
+
+
 def main(argv=None, *, root=ROOT, registry=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for group, actions in _TRANSITION_COMMANDS.items():
-        workflow = commands.add_parser(group, help=f"Run a {group} workflow transition")
-        workflow.add_argument("action", choices=tuple(actions), help="Transition to run")
+        reports = _TASK_REPORTS if group == "task" else {}
+        description = f"Run a {group} workflow transition"
+        if reports:
+            description += " or read a task report"
+        notes = "\n".join(f"  {name:<15} {detail}" for name, (detail, _) in reports.items())
+        workflow = commands.add_parser(group, help=description, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                       epilog=f"Read-only reports:\n{notes}" if notes else None)
+        workflow.add_argument("action", choices=(*actions, *reports), help="Action to run")
     commands.add_parser("submit", help="Submit a workflow document through Otto")
     commands.add_parser("list", help="List each check's id, trigger and description")
     from project_query import add_arguments as add_project_arguments
@@ -184,11 +221,16 @@ def main(argv=None, *, root=ROOT, registry=None):
     start_check.add_argument("number", type=int)
     release_command = commands.add_parser("release", help="Release coordination tools")
     release_subcommands = release_command.add_subparsers(dest="release_action", required=True)
+    release_subcommands.add_parser("contributions", help="Read outside requests, owners and next actions")
+    release_subcommands.add_parser("contribution-request", help="Post a contribution request or preview with --dry-run")
     status = release_subcommands.add_parser("status", help="Reconcile included plan records")
     status.add_argument("number", type=int)
     mode = status.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Refresh the draft release's recorded plan status")
     mode.add_argument("--check", action="store_true", help="Check the draft snapshot is current")
+    mode.add_argument("--cards", action="store_true",
+                      help="List each lane's cards with Otto's verdict, blockers and chokepoints (live GitHub reads)")
+    mode.add_argument("--json", action="store_true", help="Print the --cards data as JSON")
     impact = commands.add_parser("impact", help="Describe affected proof in shadow mode (never skip checks)")
     impact.add_argument("--base")
     impact.add_argument("--candidate")
@@ -206,15 +248,6 @@ def main(argv=None, *, root=ROOT, registry=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     # Parse only the Dev command prefix, leaving the complete argument tail
     # (including flags before positionals and --help) to Otto's parser.
-    if argv[:2] == ["task", "ready"]:
-        return _run_task_ready(root, argv[2:])
-    if argv[:2] == ["task", "flow"]:
-        return _run_task_flow(root, argv[2:])
-    if argv[:2] == ["task", "pulse"]:
-        return _run_task_flow(root, argv[2:], pulse=True)
-    if argv[:2] == ["task", "landing-scope"]:
-        from landing_scope import main as landing_scope
-        return landing_scope(root, argv[2:])
     if argv[:2] == ["release", "contributions"]:
         from release_contributions import main_list
         return main_list(root, argv[2:])
@@ -223,6 +256,9 @@ def main(argv=None, *, root=ROOT, registry=None):
         return main_request(root, argv[2:])
     if argv and argv[0] in _TRANSITION_COMMANDS:
         args = parser.parse_args(argv[:2])
+        if args.command == "task" and args.action in _TASK_REPORTS:
+            _, report = _TASK_REPORTS[args.action]
+            return report(root, argv[2:])
         return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
     if argv and argv[0] == "submit":
         return _run_workflow_transition(root, "submit", argv[1:])
@@ -362,7 +398,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     if args.command == "release":
         from release_status import run
         try:
-            return run(Path(root), args.number, refresh=args.refresh, check=args.check)
+            return run(Path(root), args.number, refresh=args.refresh, check=args.check,
+                       cards=args.cards, as_json=args.json)
         except (ValueError, OSError) as exc:
             print(f"ERROR release status: {exc}")
             return 1
