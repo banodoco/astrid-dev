@@ -3242,6 +3242,15 @@ def _dev_pack_venue_pairs(ctx, row):
             for venue in _DEV_PACK_VENUE_NAMES.findall(text)}
 
 
+def _dev_pack_venue_branch(ctx, repository):
+    """Integration branch for a pack-PR proof venue recorded on this plan, or None."""
+    repo = repository.casefold()
+    if repo not in _dev_pack_pr_repositories(ctx):
+        return None
+    template = _DEV_PACK_VENUES.get(repo.rsplit("/", 1)[-1])
+    return template.format(release=ctx.release) if template else None
+
+
 def _dev_card_repositories(row):
     """The repositories a card's outcome and scope name. A link (a board comment, a run) or an
     issue reference (`astrid-dev#3031`) names where evidence is, not where the card writes, so
@@ -6725,6 +6734,13 @@ def _dev_review_ranges(workspace, ctx, args):
         if repository in ranges:
             raise ValueError("duplicate review range for repository")
         root = _dev_git_root(workspace, ctx, SimpleNamespace(checkout=checkout), repository)
+        if repository not in pairs and (pack_branch := _dev_pack_venue_branch(ctx, repository)):
+            tip = _dev_branch_tip(root, pack_branch)
+            if not (_dev_ancestor(root, head, tip) and _dev_ancestor(root, base, head)):
+                raise ValueError(f"{repository}: review a head on fetched origin/{pack_branch} "
+                                 "and an ancestor base")
+            ranges[repository] = (base, head, root)
+            continue
         branch = _dev_branch(ctx, repository)
         try:
             tip = _dev_branch_tip(root, branch)
@@ -6841,8 +6857,9 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             except ValueError:
                 proof = None
         records = _DEV_RECORDS_LANDED_ONLY.fullmatch(other.progress)
-        merged = None if records else re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
-        if not merged:
+        direct = None if records else _DEV_LANDED_ONLY.fullmatch(other.progress)
+        merged = None if (records or direct) else re.search(r"\bmerged ([0-9a-f]{40})\b", other.progress)
+        if not merged and not direct:
             # A later round re-reviews the integrated result. Closed findings from this stop's
             # earlier rounds (record corrections, carries and declines) are ordering dependencies,
             # not product changes whose authors must be excluded from the fresh review (#3869).
@@ -6872,26 +6889,29 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                 raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
             authors.add(_dev_author(message))
             continue
-        landed = merged[1]
+        recorded_merge = direct[2] if direct else merged[1]
+        landed = recorded_merge
         found = _dev_review_ranges_holding(ranges, landed)
-        if not found:
+        if direct:
+            found = [item for item in found if item[0] == direct[1].casefold()]
+        if not found and not direct:
             # Closed as its plan branch merged into release/<N>/main: the
             # reviewed range holds the plan tip named in the closed line.
             landed, found = _dev_review_release_landing(
-                workspace, ctx, board, other, merged[1], ranges)
+                workspace, ctx, board, other, recorded_merge, ranges)
         squashed = False
-        if not found:
-            landed, found = _dev_review_squash_landing(ctx, other, merged[1], ranges)
+        if not found and not direct:
+            landed, found = _dev_review_squash_landing(ctx, other, recorded_merge, ranges)
             squashed = bool(found)
         if proof is not None:
             found = [item for item in found if item[0] == proof[1].casefold()]
         if not found:
-            raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range: {merged[1]} "
+            raise ValueError(f"{other.task_id}: covered merge is not in the reviewed range: {recorded_merge} "
                              "(name a --range for its repository; where the plan branch was never cut, "
                              "git fetch origin <merge> into that checkout)")
         repository, (base, head, root) = found[0]
         # A squashed landing holds the READY-PROOF head through the recorded merge it repeats.
-        if proof is not None and not _dev_ancestor(root, proof[3], merged[1] if squashed else landed):
+        if proof is not None and not _dev_ancestor(root, proof[3], recorded_merge if squashed else landed):
             raise ValueError(f"{other.task_id}: covered READY-PROOF head is not in the merge")
     for repository, (base, head, root) in ranges.items():
         result = _dev_git(root, "log", "--format=%B", f"{base}..{head}")
