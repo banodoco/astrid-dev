@@ -279,6 +279,36 @@
         "astrid.timeline/transcripts/pg5-transcript-main.json"
       ]
     },
+    "provenance": [
+      {
+        "ancestor": true,
+        "build": "d7b60c7bf436c5971ed5413f6cb58f05fc8b026a",
+        "receipt": "pg4",
+        "repo": "dev",
+        "source": "astrid-dev release/18/plan-138"
+      },
+      {
+        "ancestor": true,
+        "build": "c2a7e7ed314aee719c3dafb733f6b00813ba09e8",
+        "receipt": "swn10a",
+        "repo": "dev",
+        "source": "astrid-dev release/18/plan-136"
+      },
+      {
+        "ancestor": true,
+        "build": "378fc0ab18924c56b561e2c407cfcb63c457b9df",
+        "receipt": "swn7",
+        "repo": "agent",
+        "source": "astrid-agent release/18/main"
+      },
+      {
+        "ancestor": true,
+        "build": "378fc0ab18924c56b561e2c407cfcb63c457b9df",
+        "receipt": "arc6",
+        "repo": "agent",
+        "source": "astrid-agent release/18/main"
+      }
+    ],
     "receipts": {
       "arc6": "7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a",
       "pg4": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",

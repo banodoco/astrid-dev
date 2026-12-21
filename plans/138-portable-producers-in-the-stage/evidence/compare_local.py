@@ -48,6 +48,8 @@ the good receipt and every negative control.
 
 import hashlib
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -92,6 +94,46 @@ JOIN_RECEIPT_SCHEMA = "pg5.joined-receipt/v1"
 JOIN_MANIFEST_SCHEMA = "pg5.pinned-manifest/v1"
 JOIN_FIXTURE_SCHEMA = "pg5.join-fixture/v1"
 JOIN_TARGET_FIELDS = ["project", "timeline"]
+PIN_RE = re.compile(r"[0-9a-f]{40}")
+JOIN_COMMIT_BUILD_FIELDS = ("dev", "agent", "app", "runtime")
+
+# R1.7: which pinned commit joined each receipt. A receipt pinned only by
+# length proves nothing - the oracle could accept a build that never joined
+# it - so every receipt carries a provenance record naming the repository
+# commit that contains it, and check_join_provenance refuses a receipt whose
+# build lacks it (`unjoined_build:<repo>:<name>`) or a pin that is not a full
+# lowercase commit sha (`invalid_pinned_receipt:<name>`, `invalid_build_pin:<repo>`).
+# verify_join_provenance re-derives each record from the real repositories.
+JOIN_PROVENANCE = [
+    {
+        "receipt": "pg4",
+        "repo": "dev",
+        "build": "d7b60c7bf436c5971ed5413f6cb58f05fc8b026a",
+        "source": "astrid-dev release/18/plan-138",
+        "ancestor": True,
+    },
+    {
+        "receipt": "swn10a",
+        "repo": "dev",
+        "build": "c2a7e7ed314aee719c3dafb733f6b00813ba09e8",
+        "source": "astrid-dev release/18/plan-136",
+        "ancestor": True,
+    },
+    {
+        "receipt": "swn7",
+        "repo": "agent",
+        "build": "378fc0ab18924c56b561e2c407cfcb63c457b9df",
+        "source": "astrid-agent release/18/main",
+        "ancestor": True,
+    },
+    {
+        "receipt": "arc6",
+        "repo": "agent",
+        "build": "378fc0ab18924c56b561e2c407cfcb63c457b9df",
+        "source": "astrid-agent release/18/main",
+        "ancestor": True,
+    },
+]
 
 SHIFT_RANGE = range(-3, 4)
 
@@ -1031,6 +1073,7 @@ def build_join_manifest() -> dict:
             "arc6": "7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a",
             "pg4": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
         },
+        "provenance": [dict(record) for record in JOIN_PROVENANCE],
     }
 
 
@@ -1193,6 +1236,89 @@ def build_join_fixture() -> dict:
     }
 
 
+def check_join_provenance(manifest) -> list[str]:
+    """R1.7: every pinned receipt must name the commit that joined it.
+
+    A receipt pinned by length alone proves nothing, so an oracle built on it
+    can accept a build that never joined it. Each receipt in ``receipts``
+    must be a full lowercase commit sha and carry a ``provenance`` record
+    naming the repository commit that contains it, and that record's
+    ``ancestor`` must hold. A pin that is not a sha reports
+    ``invalid_pinned_receipt:<name>`` (``invalid_build_pin:<repo>`` for a
+    build pin), and a receipt whose pinned build lacks it reports
+    ``unjoined_build:<repo>:<name>``.
+    """
+    problems: list[str] = []
+    receipts = manifest.get("receipts")
+    if not isinstance(receipts, dict) or not receipts:
+        return ["missing_pinned_receipts"]
+    build = manifest.get("build")
+    if not isinstance(build, dict):
+        build = {}
+    for name, commit in sorted(receipts.items()):
+        if not isinstance(commit, str) or not PIN_RE.fullmatch(commit):
+            problems.append(f"invalid_pinned_receipt:{name}")
+    for field in JOIN_COMMIT_BUILD_FIELDS:
+        commit = build.get(field)
+        if not isinstance(commit, str) or not PIN_RE.fullmatch(commit):
+            problems.append(f"invalid_build_pin:{field}")
+    records = manifest.get("provenance")
+    if not isinstance(records, list) or not records:
+        return problems + ["missing_join_provenance"]
+    covered = set()
+    for record in records:
+        if not isinstance(record, dict):
+            problems.append("malformed_provenance_record")
+            continue
+        name = record.get("receipt")
+        repo = record.get("repo")
+        joined = record.get("build")
+        covered.add(name)
+        if name not in receipts:
+            problems.append(f"unknown_receipt_pin:{name}")
+        if repo not in build:
+            problems.append(f"unknown_build_repo:{repo}")
+        if not isinstance(joined, str) or not PIN_RE.fullmatch(joined):
+            problems.append(f"invalid_build_pin:{repo}")
+        if record.get("ancestor") is not True:
+            problems.append(f"unjoined_build:{repo}:{name}")
+    for name in sorted(receipts):
+        if name not in covered:
+            problems.append(f"unjoined_receipt:{name}")
+    return problems
+
+
+def verify_join_provenance(repo_dir, manifest=None) -> list[str]:
+    """Re-derive every provenance record from the real repositories (R1.7).
+
+    ``repo_dir`` holds one checkout per repository name (``astrid-dev``,
+    ``astrid-agent``, ``astrid-app``, ``astrid-runtime``). A receipt that its
+    recorded commit does not contain reports ``unjoined_build:<repo>:<name>``
+    and a missing checkout reports ``missing_repository:<repo>``.
+    """
+    manifest = build_join_manifest() if manifest is None else manifest
+    problems: list[str] = []
+    for record in manifest.get("provenance", []):
+        name = record.get("receipt")
+        repo = record.get("repo")
+        joined = record.get("build")
+        commit = manifest.get("receipts", {}).get(name, "")
+        checkout = Path(repo_dir) / f"astrid-{repo}"
+        if not checkout.exists():
+            problems.append(f"missing_repository:{repo}")
+            continue
+        contained = subprocess.run(
+            ["git", "-C", str(checkout), "merge-base", "--is-ancestor", commit, joined],
+            capture_output=True,
+            text=True,
+        )
+        if contained.returncode != 0:
+            problems.append(f"unjoined_build:{repo}:{name}")
+        elif record.get("ancestor") is not True:
+            problems.append(f"stale_ancestry_record:{name}")
+    return problems
+
+
 def join_fixture_problems(fixture: dict) -> list[str]:
     """Return every way a joined-replay fixture disagrees with its rules."""
     problems: list[str] = []
@@ -1210,13 +1336,7 @@ def join_fixture_problems(fixture: dict) -> list[str]:
         problems.append("unknown_manifest_schema")
     if not isinstance(receipt, dict):
         return problems + ["missing_receipt"]
-    receipts = manifest.get("receipts")
-    if not isinstance(receipts, dict) or not receipts:
-        problems.append("missing_pinned_receipts")
-    else:
-        for name, commit in sorted(receipts.items()):
-            if not isinstance(commit, str) or len(commit) != 40:
-                problems.append(f"invalid_pinned_receipt:{name}")
+    problems.extend(check_join_provenance(manifest))
     for problem in compare_join(receipt, manifest)["problems"]:
         problems.append(f"join_receipt_not_good:{problem}")
     controls = fixture.get("negative_controls")
@@ -1269,6 +1389,24 @@ def main(argv=None) -> int:
         for control in fixture["negative_controls"]:
             print(f"OK rejected {control['id']} ({control['rule']})")
         return 0
+    if args[:1] == ["--verify-join-provenance"]:
+        if len(args) != 3 or args[1] != "--repo-dir":
+            print(
+                "usage: compare_local.py --verify-join-provenance --repo-dir DIR",
+                file=sys.stderr,
+            )
+            return 2
+        problems = verify_join_provenance(args[2])
+        for record in build_join_manifest()["provenance"]:
+            if problems:
+                break
+            print(
+                f"OK {record['receipt']} joined by {record['repo']} "
+                f"{record['build'][:8]} ({record['source']})"
+            )
+        for problem in problems:
+            print(f"FAIL {problem}")
+        return 1 if problems else 0
     if len(args) == 1 and not args[0].startswith("-"):
         sample = json.loads(Path(args[0]).read_text(encoding="utf-8"))
         result = compare_sample(sample)
@@ -1281,8 +1419,8 @@ def main(argv=None) -> int:
         return 1
     print(
         "usage: compare_local.py SAMPLE.json | --fixture FIXTURE.json | "
-        "--emit-fixture PATH | --join JOIN.json | --emit-join PATH",
-        file=sys.stderr,
+        "--emit-fixture PATH | --join JOIN.json | --emit-join PATH | "
+        "--verify-join-provenance --repo-dir DIR",
     )
     return 2
 

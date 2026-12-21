@@ -85,6 +85,10 @@ JOIN_REQUIRED_TOKENS = [
     "missing_transcript:",
     "missing_comparison:",
     "comparison_mismatch:",
+    "invalid_pinned_receipt:",
+    "invalid_build_pin:",
+    "unjoined_build:",
+    "unjoined_receipt:",
     "stale_presented_as_current",
     "copy_stale",
     "cafe-twice",
@@ -581,6 +585,50 @@ class JoinedReplayTest(unittest.TestCase):
         fixture["manifest"]["receipts"]["swn7"] = "not-a-sha"
         problems = cl.join_fixture_problems(fixture)
         self.assertIn("invalid_pinned_receipt:swn7", problems)
+
+    def test_a_non_hex_pinned_receipt_is_rejected(self) -> None:
+        # R1.7: a pin of the right length but not hex is still not a commit.
+        fixture = copy.deepcopy(JOIN)
+        fixture["manifest"]["receipts"]["swn7"] = "z" * 40
+        problems = cl.join_fixture_problems(fixture)
+        self.assertIn("invalid_pinned_receipt:swn7", problems)
+
+    def test_a_non_hex_build_pin_is_rejected(self) -> None:
+        # R1.7: the pinned build itself must be a full lowercase commit sha.
+        fixture = copy.deepcopy(JOIN)
+        fixture["manifest"]["build"]["agent"] = "e8b95bf337bc881d81394a96f32500a30a5999ag"
+        problems = cl.join_fixture_problems(fixture)
+        self.assertIn("invalid_build_pin:agent", problems)
+
+    def test_a_receipt_whose_pinned_build_lacks_it_is_rejected(self) -> None:
+        # R1.7: the oracle must refuse a build that never joined the receipt,
+        # instead of accepting a receipt pinned only by its own length.
+        fixture = copy.deepcopy(JOIN)
+        for record in fixture["manifest"]["provenance"]:
+            if record["receipt"] == "swn7":
+                record["ancestor"] = False
+        problems = cl.join_fixture_problems(fixture)
+        self.assertIn("unjoined_build:agent:swn7", problems)
+
+    def test_a_receipt_no_build_declares_is_rejected(self) -> None:
+        # R1.7: a pinned receipt that no provenance record covers is unjoined.
+        fixture = copy.deepcopy(JOIN)
+        fixture["manifest"]["provenance"] = [
+            record
+            for record in fixture["manifest"]["provenance"]
+            if record["receipt"] != "arc6"
+        ]
+        problems = cl.join_fixture_problems(fixture)
+        self.assertIn("unjoined_receipt:arc6", problems)
+
+    def test_every_pinned_receipt_names_the_commit_that_joined_it(self) -> None:
+        # R1.7: the committed fixture ties each receipt to its own commit.
+        provenance = {record["receipt"]: record for record in JOIN["manifest"]["provenance"]}
+        self.assertEqual(sorted(provenance), sorted(JOIN["manifest"]["receipts"]))
+        for name, record in provenance.items():
+            self.assertTrue(cl.PIN_RE.fullmatch(record["build"]), name)
+            self.assertIs(record["ancestor"], True, name)
+            self.assertIn(record["repo"], cl.JOIN_COMMIT_BUILD_FIELDS, name)
 
 
 class PinnedCopyIdentityTest(unittest.TestCase):

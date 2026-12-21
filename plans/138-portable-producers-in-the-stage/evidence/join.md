@@ -55,8 +55,30 @@ The manifest also pins the replay target — project `cafe-twice`, timeline
 transcript set (declared `pg5-transcript-main`, excluded
 `pg5-draft-transcript`), and the comparison matrix below. The joined
 receipts name a 40-hex commit for each of the four joined records
-(`swn7`, `swn10a`, `arc6`, `pg4`); a missing or short commit reports
-`invalid_pinned_receipt:<name>`.
+(`swn7`, `swn10a`, `arc6`, `pg4`); a missing, short or non-hex commit
+reports `invalid_pinned_receipt:<name>`, and a build pin that is not a
+full lowercase commit sha reports `invalid_build_pin:<repo>`.
+
+**Join provenance (R1.7).** A receipt pinned only by its own length
+proves nothing about the build that ran it, so the manifest also carries
+one `provenance` record per joined receipt, naming the repository commit
+that contains it. A receipt the record's build does not contain reports
+`unjoined_build:<repo>:<name>`, and a pinned receipt no record covers
+reports `unjoined_receipt:<name>`, so an unjoined build can never be
+presented as the joined one. The records are re-derived from the real
+checkouts, and `--verify-join-provenance` re-checks each one:
+
+```text
+python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py \
+  --verify-join-provenance --repo-dir ..
+```
+
+| Receipt | Joined by | Commit |
+| --- | --- | --- |
+| `pg4` | `astrid-dev` `release/18/plan-138` | `d7b60c7bf436c5971ed5413f6cb58f05fc8b026a` |
+| `swn10a` | `astrid-dev` `release/18/plan-136` | `c2a7e7ed314aee719c3dafb733f6b00813ba09e8` |
+| `swn7` | `astrid-agent` `release/18/main` | `378fc0ab18924c56b561e2c407cfcb63c457b9df` |
+| `arc6` | `astrid-agent` `release/18/main` | `378fc0ab18924c56b561e2c407cfcb63c457b9df` |
 
 The manifest pins the portability rules [capabilities.md:440](capabilities.md)
 routes here — publication-media membership, the `project_*` pack export
@@ -83,6 +105,10 @@ so a failure names its cause.
 | comparisons | `missing_comparison:<key>`, `comparison_mismatch:<key>` |
 | copy | `identity_mismatch:revision`, `identity_mismatch:snapshot`, `stale_presented_as_current`, `copy_stale`, `copy_unavailable`, `unknown_status` |
 | portability | `publication_media_missing:<id>`, `publication_media_extra:<id>`, `zip_entry_missing:<name>`, `zip_entry_extra:<name>`, `remap_missing:<id>`, `remap_undeclared:<id>`, `project_pack_export_not_refused:<element>`, `project_pack_export_wrong_element:<element>`, `descriptor_accepted_without_match:<state>`, `descriptor_matched_not_imported`, `copy_without_declared_binding`, `admission_on_open:<n>`, `execution_on_open:<n>` |
+
+| Join | Codes |
+| --- | --- |
+| provenance | `invalid_pinned_receipt:<name>`, `invalid_build_pin:<repo>`, `unjoined_build:<repo>:<name>`, `unjoined_receipt:<name>`, `unknown_build_repo:<repo>`, `unknown_receipt_pin:<name>` |
 
 **Target.** The replay must have run on the pinned project and timeline, and
 on both pinned graphics. A receipt for another film is `target_swapped:project`;
