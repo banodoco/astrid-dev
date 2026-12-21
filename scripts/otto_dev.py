@@ -1955,7 +1955,16 @@ def _dev_dependency_record_correction(ctx, row):
     if not isinstance(items, list) or not items or len(items) >= 100:
         raise ValueError(f"record correction PR #{number} needs a complete bounded file list")
     changed = {item.get("filename") for item in items if isinstance(item, dict)}
-    allowed = {(ctx.path / name).as_posix() for name in ("plan.md", "inputs.md", "tasks.md")}
+    # A blocking finding whose fix only repairs this plan's canonical records may also repair
+    # the plan's own evidence files (`evidence/*.md`), which sit inside the same plan directory.
+    # `ctx.path` is workspace-relative, so the directory is resolved against the workspace root;
+    # nothing outside the plan directory is ever a plan record, so anything else stays refused.
+    records = [ctx.path / name for name in ("plan.md", "inputs.md", "tasks.md")]
+    evidence = ctx.workspace.root / ctx.path / "evidence"
+    if evidence.is_dir():
+        records.extend(sorted(ctx.path / "evidence" / entry.name
+                              for entry in evidence.glob("*.md") if entry.is_file()))
+    allowed = {path.as_posix() for path in records}
     tasks = (ctx.path / "tasks.md").as_posix()
     if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):
         raise ValueError(f"record correction PR #{number} has an invalid file list")
@@ -7686,20 +7695,20 @@ def _dev_plan_landing(ctx, repository, branch):
     return f"release/{ctx.release}/main"
 
 
-def _dev_plan_contained_in_release(ctx, repository, sources):
-    """The plan's recorded work already sits on release/<N>/main, so no plan PR exists.
+def _dev_plan_contained_in(repository, branch, sources):
+    """The plan's recorded work already sits on `branch`, so no plan PR exists.
 
-    A product repository whose plan branch was merged straight into the release
-    branch records no plan PR: its recorded plan tip, and every earlier recorded
-    source, must be an ancestor of `release/<N>/main`. Returns that branch's tip.
+    A repository whose plan branch was merged straight into a landing branch
+    records no plan PR: its recorded plan tip, and every earlier recorded source,
+    must be an ancestor of that branch. Returns the branch tip. Used for a product
+    repository's `release/<N>/main` and for a Dev-only plan's records branch `main`.
     """
-    tip = _dev_remote_tip(repository, f"release/{ctx.release}/main")
+    tip = _dev_remote_tip(repository, branch)
     if not tip:
-        raise ValueError(f"{repository}: no release/{ctx.release}/main holds the plan's work")
+        raise ValueError(f"{repository}: no {branch} holds the plan's work")
     for sha, description in sources.items():
         if not _dev_dependency_ancestor(repository, sha, tip):
-            raise ValueError(f"{repository}: {description} {sha} is not on "
-                             f"release/{ctx.release}/main")
+            raise ValueError(f"{repository}: {description} {sha} is not on {branch}")
     return tip
 
 
@@ -7733,6 +7742,10 @@ def _dev_complete_state(workspace, args):
             if _dev_is_38_continuation(ctx, row):
                 _dev_dependency_merge(ctx, row, board, _dev_board_run(workspace, board))
             if row.progress.startswith("declined: "):
+                continue
+            # A blocking review finding whose fix repairs only this plan's own records has no
+            # product merge; `_dev_dependency_record_correction` verifies its record-only PR.
+            if _dev_dependency_record_correction(ctx, row):
                 continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
             if not merged:
@@ -7792,19 +7805,25 @@ def _dev_complete_state(workspace, args):
                 raise ValueError(diagnostic)
         links.append(link)
     missing = sorted(set(pairs) - seen)
-    # astrid-dev holds the plan records: its PR lands on `main` and is still required.
+    # astrid-dev holds the plan records: its PR lands on `main` and is still required, unless
+    # this is a Dev-only plan (its only recorded repository is the records repository) whose
+    # recorded plan branch is a release name the release record reserves for records only
+    # (`releases/<N>.md` Branches: "Planning PRs target main"). Such a plan lands its evidence
+    # straight on `main` and records no plan PR; its recorded sources must then already be there.
+    dev_only = set(pairs) == {ctx.repository.casefold()}
     unrecorded = [repository for repository in missing
                   if not pairs[repository].startswith("release/")
-                  or repository == ctx.repository.casefold()]
+                  or (repository == ctx.repository.casefold() and not dev_only)]
     if unrecorded:
         raise ValueError("missing merged plan PR for " + ", ".join(unrecorded))
     # A product repository whose plan branch was merged straight into the release
     # branch records no plan PR; its recorded plan tip must already be on
-    # release/<N>/main.
+    # release/<N>/main. A Dev-only plan's records must already be on `main`.
     for repository in missing:
         if not required[repository]:
             raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
-        tip = _dev_plan_contained_in_release(ctx, repository, required[repository])
+        branch = "main" if dev_only else f"release/{ctx.release}/main"
+        tip = _dev_plan_contained_in(repository, branch, required[repository])
         links.append(f"https://github.com/{repository}/compare/"
                      f"{next(reversed(required[repository]))}...{tip}")
     evidence = "; ".join(sorted(links))

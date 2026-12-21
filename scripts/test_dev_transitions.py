@@ -955,6 +955,128 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
         self.assertEqual(otto_dev._dev_plan_landing(ctx, self.AGENT, "project/137-demo"), "main")
 
 
+class DevPlanCompleteDevOnlyTests(unittest.TestCase):
+    """Plan 106: a Dev-only plan whose only recorded repository is the records repository.
+
+    The release record reserves its astrid-dev `release/<N>/plan-<P>` name for records only
+    ("Planning PRs target main"), so such a plan lands its evidence straight on `main` and
+    records no plan PR. Its recorded sources must then already be on `main`. Nothing here
+    relaxes a plan that names any product repository.
+    """
+
+    DEV = "banodoco/astrid-dev"
+    AGENT = "banodoco/astrid-agent"
+    DEV_TIP = "1" * 40
+    AGENT_TIP = "2" * 40
+    MAIN_TIP = "3" * 40
+    FI_MERGE = "4" * 40
+    PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
+
+    def complete(self, *, branch_record=None, reviewed=None, main_tip=MAIN_TIP, contained=True,
+                 prs=(), rows=None):
+        import otto_dev
+        from unittest import mock
+
+        calls = []
+
+        def api(method, path):
+            calls.append(path)
+            if path == f"/repos/{self.DEV}/git/ref/heads/main":
+                if main_tip is None:
+                    raise ValueError("branch is gone")
+                return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": main_tip}}
+            pull = re.fullmatch(r"/repos/([^/]+/[^/]+)/pulls/(\d+)", path)
+            if pull:
+                return {"merged": True, "merge_commit_sha": self.FI_MERGE,
+                        "head": {"ref": "release/19/plan-106", "sha": self.DEV_TIP,
+                                 "repo": {"full_name": pull[1]}},
+                        "base": {"ref": "main", "repo": {"full_name": pull[1]}}}
+            if re.fullmatch(r"/repos/[^/]+/[^/]+/pulls/\d+/files\?per_page=100", path):
+                return [{"filename": "plans/106-demo/plan.md"},
+                        {"filename": "plans/106-demo/tasks.md"}]
+            comparison = re.fullmatch(
+                r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
+            if comparison:
+                base = comparison[1] if contained else "9" * 40
+                return {"status": "ahead" if contained else "diverged",
+                        "base_commit": {"sha": base}, "merge_base_commit": {"sha": base}}
+            raise AssertionError(f"unexpected API read {method} {path}")
+
+        ctx = SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")), path=Path("plans/106-demo"),
+            number=106, release=19, repository=self.DEV,
+            branch_record=branch_record
+            or f"banodoco/astrid-dev: release/19/plan-106 into main",
+            plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
+            rows=rows if rows is not None else [
+                SimpleNamespace(task_id="FI-1", progress=f"[x] merged {self.FI_MERGE}", outcome=""),
+                SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
+        outcome = SimpleNamespace(error=None, calls=calls)
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+                mock.patch.object(otto_dev, "_dev_board",
+                                  return_value={"number": 1, "state": "open"}), \
+                mock.patch.object(otto_dev, "_dev_verified_review_record",
+                                  return_value=reviewed or [(self.DEV, self.DEV_TIP)]), \
+                mock.patch.object(otto_dev, "_dev_merge_repository",
+                                  return_value=(self.DEV, "release/19/plan-106")), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            try:
+                _, _, plan, evidence = otto_dev._dev_complete_state(
+                    SimpleNamespace(root=Path(".")), SimpleNamespace(pr=list(prs)))
+            except ValueError as exc:
+                outcome.error = str(exc)
+            else:
+                outcome.plan, outcome.evidence = plan, evidence
+        return outcome
+
+    def test_a_dev_only_plan_completes_without_a_plan_pr_on_main(self):
+        outcome = self.complete()
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/git/ref/heads/main", outcome.calls)
+        self.assertIn(f"https://github.com/{self.DEV}/compare/{self.DEV_TIP}...{self.MAIN_TIP}",
+                      outcome.evidence)
+        self.assertIn("**Status:** done", outcome.plan)
+
+    def test_a_dev_only_plan_still_accepts_its_recorded_plan_pr(self):
+        outcome = self.complete(prs=[f"https://github.com/{self.DEV}/pull/5401"])
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"https://github.com/{self.DEV}/pull/5401", outcome.evidence)
+
+    def test_a_dev_only_source_off_main_or_a_missing_main_is_refused(self):
+        outcome = self.complete(contained=False)
+        self.assertEqual(
+            outcome.error,
+            f"{self.DEV}: FI-1: closed task merge {self.FI_MERGE} is not on main")
+        outcome = self.complete(main_tip=None)
+        self.assertEqual(outcome.error, f"{self.DEV}: no main holds the plan's work")
+
+    def test_a_dev_only_standalone_plan_still_needs_its_plan_pr(self):
+        outcome = self.complete(branch_record="banodoco/astrid-dev: project/106-demo into main")
+        self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
+
+    def test_a_product_repository_is_never_relaxed_by_the_dev_only_path(self):
+        # The records repository is excused only when it is the plan's only repository; here a
+        # product repository still needs its own merged plan PR or its tip on release/19/main.
+        records = ("banodoco/astrid-dev: release/19/plan-106 into main; "
+                   "banodoco/astrid-agent: release/19/plan-106 into release/19/main")
+        outcome = self.complete(branch_record=records, reviewed=[(self.DEV, self.DEV_TIP)])
+        self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
+
+    def test_a_dev_only_record_correction_finding_row_completes(self):
+        # Fault #7907953943 (1): a Dev-only review-finding row closed by a record-only PR has no
+        # product merge; plan completion must accept it, at the `_dev_dependency_record_correction` gate.
+        rows = [
+            SimpleNamespace(task_id="FI-1", progress=f"[x] merged {self.FI_MERGE}", outcome=""),
+            SimpleNamespace(task_id="R1.1",
+                            progress="[x] record correction landed in astrid-dev#5401: record fixed",
+                            outcome="", scope="plans/106-demo/plan.md"),
+            SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+        ]
+        outcome = self.complete(rows=rows)
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/pulls/5401/files?per_page=100", outcome.calls)
+
+
 class DevRetainedScratchTests(unittest.TestCase):
     def setUp(self):
         import otto_dev as dev
@@ -7292,6 +7414,75 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("files do not exactly match", "task-claim", *claim)
 
         state["pull_files"]["17"] = state["pull_files"]["17"][:3]
+        self.set_state(state)
+        self.accepted("task-claim", *claim)
+
+    def test_review_finding_record_correction_accepts_the_plans_own_evidence_markdown(self):
+        # Plan 100 RS1.1-RS1.11 (#5351): a blocking review finding whose fix repairs the plan's
+        # own evidence has no product merge, so its record-only PR may touch `evidence/*.md`
+        # inside the same plan directory — and nothing outside it.
+        self.define()
+        self.claim()
+        self.reserve("D-1", self.WORKER)
+        head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        ready = self.ready_proof("D-1", self.WORKER, head)
+        proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed")
+        self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        plan_path = self.folder.relative_to(self.root).as_posix()
+        evidence = self.folder / "evidence"
+        evidence.mkdir()
+        (evidence / "nf-2.md").write_text("# Findings\n\nCorrected.\n", encoding="utf-8")
+        verdict = (
+            f"HOLD — exact reviewed head {merge}.\n\n"
+            "### Finding 1. Correct the evidence record\n"
+            "Outcome: Correct the evidence record\nRoute: N\n"
+            f"Scope: {plan_path}/plan.md and {plan_path}/evidence/nf-2.md\n"
+            "Depends on: D-1\nFocused proof: read the corrected evidence\nBlocking: yes"
+        )
+        hold = self.message("HOLD", self.REVIEWER, "reviewer", verdict, "evidence-correction-hold")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.REVIEWER, "--as", "reviewer")
+        with self.tasks.open("a", encoding="utf-8") as handle:
+            handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
+        original = self.tasks.read_text(encoding="utf-8")
+        corrected = re.sub(
+            r"(?m)^(\| R1\.1 .+ \| )\[ \]( \|)$",
+            r"\1[x] record correction landed in astrid-dev#17: plan and evidence corrected\2",
+            original)
+        self.assertNotEqual(corrected, original)
+        self.tasks.write_text(corrected, encoding="utf-8")
+        self.document.write_text(hold, encoding="utf-8")
+        self.accepted("review-verdict", self.plan, "R", self.document,
+                      "--session", self.MANAGER, "--as", "manager")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
+        record_merge = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                                "-p", self.base, "-m", "record correction")
+        self.git("update-ref", "refs/remotes/origin/main", record_merge)
+        files = [{"filename": f"{plan_path}/tasks.md"},
+                 {"filename": f"{plan_path}/plan.md"},
+                 {"filename": f"{plan_path}/evidence/nf-2.md"}]
+        state = self.state()
+        state["pull_files"] = {"17": list(files)}
+        state["pulls"]["17"] = {
+            "merged": True, "merge_commit_sha": record_merge,
+            "base": {"ref": "main", "repo": {"full_name": self.REPOSITORY}},
+        }
+        self.set_state(state)
+
+        # A file outside the plan directory is never one of the finding's plan records.
+        for leaked in ({"filename": "scripts/otto_dev.py"},
+                       {"filename": f"{plan_path}/evidence/../../notes.md"}):
+            with self.subTest(leaked=leaked["filename"]):
+                state = self.state()
+                state["pull_files"]["17"] = [*files, leaked]
+                self.set_state(state)
+                self.refused("files do not exactly match", "task-claim", *claim)
+
+        # The plan's own evidence markdown is accepted.
+        state = self.state()
+        state["pull_files"]["17"] = list(files)
         self.set_state(state)
         self.accepted("task-claim", *claim)
 
