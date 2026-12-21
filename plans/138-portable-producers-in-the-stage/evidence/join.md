@@ -6,10 +6,13 @@ Plan 138 · [Tasks](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md)
 19 December 2026. This file records the PG-5 comparison: one joined receipt
 is checked against the pinned Plan 138 manifest, and a deliberately wrong
 receipt — a **swapped target**, a **stale copy**, an **extra transcript**, an
-excluded draft, an opaque lookalike or a **mismatched build** — must fail on
-its own comparison. It extends the PG-4 oracle in [local.md](local.md) and
-[compare_local.py](compare_local.py); the machine-readable manifest, the good
-receipt and every negative control are pinned in [join.json](join.json), and
+excluded draft, an opaque lookalike, a **mismatched build**, a **nonzero
+admission on open**, a **missing or mismatched descriptor accepted at
+import**, a **`project_*` export not refused** or a **copy carried without a
+declared binding** — must fail on its own comparison. It extends the PG-4
+oracle in [local.md](local.md) and [compare_local.py](compare_local.py); the
+machine-readable landed receipts, manifest, good receipt and every negative
+control are pinned in [join.json](join.json), and
 [test_local.py](test_local.py) re-derives all of them.
 
 No product command ran from Dev for this record. Nothing here is an installed
@@ -55,10 +58,21 @@ receipts name a 40-hex commit for each of the four joined records
 (`swn7`, `swn10a`, `arc6`, `pg4`); a missing or short commit reports
 `invalid_pinned_receipt:<name>`.
 
+The manifest pins the portability rules [capabilities.md:440](capabilities.md)
+routes here — publication-media membership, the `project_*` pack export
+refusal, ZIP entry names and declared remaps, descriptor refusal before
+import, the declared managed-copy binding, and the admission and execution
+counts on open — and the joined receipt must reproduce them. The pins and the
+receipt's observations are both read from the landed receipts
+([join.json](join.json) `landed`): SWN-7 fixed the request samples, ARC-6 the
+ZIP entry names and declared remaps, PG-4 the case matrix, and the binding is
+the PG-3 held binding. No value is a literal in the checker, and a control
+that changes the receipt changes the verdict.
+
 ## Comparison rules
 
 The joined receipt is `pg5.joined-receipt/v1`; the manifest is
-`pg5.pinned-manifest/v1`. Five sections are checked, each with its own codes
+`pg5.pinned-manifest/v1`. Six sections are checked, each with its own codes
 so a failure names its cause.
 
 | Section | Codes |
@@ -68,6 +82,7 @@ so a failure names its cause.
 | transcripts | `extra_transcript:<id>`, `excluded_transcript_present:<id>`, `opaque_lookalike_counted:<id>`, `missing_transcript:<id>` |
 | comparisons | `missing_comparison:<key>`, `comparison_mismatch:<key>` |
 | copy | `identity_mismatch:revision`, `identity_mismatch:snapshot`, `stale_presented_as_current`, `copy_stale`, `copy_unavailable`, `unknown_status` |
+| portability | `publication_media_missing:<id>`, `publication_media_extra:<id>`, `zip_entry_missing:<name>`, `zip_entry_extra:<name>`, `remap_missing:<id>`, `remap_undeclared:<id>`, `project_pack_export_not_refused:<element>`, `project_pack_export_wrong_element:<element>`, `descriptor_accepted_without_match:<state>`, `descriptor_matched_not_imported`, `copy_without_declared_binding`, `admission_on_open:<n>`, `execution_on_open:<n>` |
 
 **Target.** The replay must have run on the pinned project and timeline, and
 on both pinned graphics. A receipt for another film is `target_swapped:project`;
@@ -97,6 +112,28 @@ channel at 24 fps, and the full PG-4 case matrix (`managed-file`,
 `py-fixture-rgba`, `remotion-js`, `py-fixture-rgba-B`). A missing entry is
 `missing_comparison:<key>`; a different value is `comparison_mismatch:<key>`.
 
+**Portability — the capabilities.md:440 route.** The manifest pins the
+publication-media membership, the ARC-6 ZIP entry names and declared remaps,
+the `project_*` pack export refusal, the descriptor, the declared
+managed-copy binding and the admission and execution counts on open; the
+joined receipt records what the replay observed, and every expected value is
+read from the pinned manifest rather than written into the checker. A
+publication media id the manifest does not pin is
+`publication_media_extra:<id>` and a pinned one the receipt drops is
+`publication_media_missing:<id>`; the same pair names ZIP entries
+(`zip_entry_missing:<name>`, `zip_entry_extra:<name>`) and remaps
+(`remap_missing:<id>`, `remap_undeclared:<id>`). A `project_*` element the
+export did not refuse reports `project_pack_export_not_refused:<element>`,
+and an export of a different element reports
+`project_pack_export_wrong_element:<element>`. A missing or mismatched
+descriptor accepted at import reports
+`descriptor_accepted_without_match:<state>`; a matched descriptor that was
+never imported reports `descriptor_matched_not_imported`. A carried copy with
+no declared binding reports `copy_without_declared_binding`: the held
+binding is an explicit rejection case, never a silent pass. A nonzero
+automatic task on open reports `admission_on_open:<n>` and a producer that
+ran on open reports `execution_on_open:<n>`; both are pinned at zero.
+
 ## Negative controls
 
 Each control is the good receipt with exactly one deliberate change, and
@@ -111,6 +148,12 @@ is *not* detected, so the fixture cannot quietly lose a control.
 | `excluded-draft` | the excluded draft presented | `excluded_transcript_present:pg5-draft-transcript` |
 | `opaque-lookalike` | an opaque-only id presented as a reference | `opaque_lookalike_counted:pg5-opaque-lookalike` |
 | `mismatched-build` | `rendering_pack` pinned to `0.9.0` | `build_mismatch:rendering_pack` |
+| `admission-on-open` | one automatic task admitted on open | `admission_on_open:1` |
+| `execution-on-open` | one producer execution on open | `execution_on_open:1` |
+| `descriptor-missing-accepted` | the missing descriptor imported | `descriptor_accepted_without_match:missing` |
+| `descriptor-mismatched-accepted` | the mismatched descriptor imported | `descriptor_accepted_without_match:mismatched` |
+| `project-pack-export-not-refused` | the `project_*` export not refused | `project_pack_export_not_refused:project_stage` |
+| `copy-without-declared-binding` | the carried copy declares no binding | `copy_without_declared_binding` |
 
 ## Replay instructions
 
@@ -144,6 +187,11 @@ generator; the tests assert the round trip.
   journey negative controls run in the product rather than in this oracle.
 - Every number in this record is synthetic and is not a measurement; the
   timing, cost and admission counts stay with TF-3 and TF-4.
+- The portability section is a synthetic oracle over the plan-tip landed
+  receipts: the publication-media membership, ZIP entry names, remaps,
+  descriptor refusal, binding and admission/execution counts are read from
+  the pinned records, not measured on the frozen candidate. TF-4 re-reads
+  every one of them in the product.
 - The manifest is a plan-tip manifest. Until Plan 136 lands on
   `release/18/main` and its Dev records reach `main`, the Agent and App
   `plan-136` heads are not ancestors of their `release/18/main` heads.

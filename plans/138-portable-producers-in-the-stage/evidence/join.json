@@ -1,4 +1,146 @@
 {
+  "landed": {
+    "arc6": {
+      "remaps": [
+        {
+          "from": "pg5-graphic-a",
+          "to": "pg5-graphic-a"
+        },
+        {
+          "from": "pg5-graphic-b",
+          "to": "pg5-graphic-b"
+        }
+      ],
+      "zip_entries": [
+        "astrid.timeline/manifest.json",
+        "astrid.timeline/timeline.json",
+        "astrid.timeline/media/pg5-plate.bin",
+        "astrid.timeline/transcripts/pg5-transcript-main.json"
+      ]
+    },
+    "binding": "astrid.managed-copy-binding.v1",
+    "build": {
+      "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+      "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+      "archive_format": "astrid.timeline/1",
+      "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+      "remotion_npm": "4.0.509",
+      "rendering_pack": "1.0.0",
+      "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+      "timeline_composition_tgz": "0.0.19"
+    },
+    "descriptor": "pg5-element-descriptor/v1",
+    "pg4": {
+      "cases": [
+        "managed-file",
+        "py-fixture-rgba",
+        "remotion-js",
+        "py-fixture-rgba-B"
+      ]
+    },
+    "project_pack": "project_stage",
+    "publication_media": [
+      "pg5-plate",
+      "pg5-shot-text-binding"
+    ],
+    "swn7": {
+      "fps": 24,
+      "frames": {
+        "131": [
+          83,
+          83,
+          83
+        ],
+        "132": [
+          0,
+          0,
+          0
+        ],
+        "133": [
+          0,
+          0,
+          0
+        ],
+        "134": [
+          0,
+          0,
+          0
+        ],
+        "135": [
+          0,
+          0,
+          0
+        ],
+        "136": [
+          0,
+          0,
+          0
+        ],
+        "137": [
+          0,
+          0,
+          0
+        ],
+        "138": [
+          0,
+          0,
+          0
+        ],
+        "139": [
+          0,
+          0,
+          0
+        ],
+        "140": [
+          0,
+          0,
+          0
+        ],
+        "141": [
+          0,
+          0,
+          0
+        ],
+        "142": [
+          0,
+          0,
+          0
+        ],
+        "143": [
+          0,
+          0,
+          0
+        ],
+        "71": [
+          95,
+          95,
+          95
+        ],
+        "72": [
+          24,
+          24,
+          24
+        ]
+      },
+      "score_samples_per_channel": 288000
+    },
+    "target": {
+      "graphic_ids": [
+        "pg5-graphic-a",
+        "pg5-graphic-b"
+      ],
+      "project": "cafe-twice",
+      "timeline": "pg5-joined-timeline"
+    },
+    "transcripts": {
+      "declared": [
+        "pg5-transcript-main"
+      ],
+      "excluded": [
+        "pg5-draft-transcript"
+      ]
+    }
+  },
   "manifest": {
     "build": {
       "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
@@ -110,6 +252,33 @@
       "timeline": "pg5-joined-timeline"
     },
     "note": "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are release/18/plan-138, runtime is release/18/main (no Runtime plan-138 branch exists), dev is this plan branch's PG-4 tip.",
+    "portability": {
+      "admissions_on_open": 0,
+      "declared_binding": "astrid.managed-copy-binding.v1",
+      "descriptor": "pg5-element-descriptor/v1",
+      "executions_on_open": 0,
+      "project_pack_element": "project_stage",
+      "publication_media": [
+        "pg5-plate",
+        "pg5-shot-text-binding"
+      ],
+      "remaps": [
+        {
+          "from": "pg5-graphic-a",
+          "to": "pg5-graphic-a"
+        },
+        {
+          "from": "pg5-graphic-b",
+          "to": "pg5-graphic-b"
+        }
+      ],
+      "zip_entries": [
+        "astrid.timeline/manifest.json",
+        "astrid.timeline/timeline.json",
+        "astrid.timeline/media/pg5-plate.bin",
+        "astrid.timeline/transcripts/pg5-transcript-main.json"
+      ]
+    },
     "receipts": {
       "arc6": "7ae3c7fdef16e64b14756defcb6ffc1ecfa8d25a",
       "pg4": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
@@ -251,6 +420,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -399,6 +606,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -547,6 +792,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -696,6 +979,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -845,6 +1166,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -995,6 +1354,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -1140,6 +1537,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": null,
           "clip": null,
@@ -1285,6 +1720,44 @@
           "status": "current"
         },
         "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
         "saved_identity": {
           "checked_sources": [
             "pg5-plate",
@@ -1316,9 +1789,1125 @@
         }
       },
       "rule": "identity_not_pinned:revision"
+    },
+    {
+      "id": "admission-on-open",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "133": [
+              0,
+              0,
+              0
+            ],
+            "134": [
+              0,
+              0,
+              0
+            ],
+            "135": [
+              0,
+              0,
+              0
+            ],
+            "136": [
+              0,
+              0,
+              0
+            ],
+            "137": [
+              0,
+              0,
+              0
+            ],
+            "138": [
+              0,
+              0,
+              0
+            ],
+            "139": [
+              0,
+              0,
+              0
+            ],
+            "140": [
+              0,
+              0,
+              0
+            ],
+            "141": [
+              0,
+              0,
+              0
+            ],
+            "142": [
+              0,
+              0,
+              0
+            ],
+            "143": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-B",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 1,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-B",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "admission_on_open:1"
+    },
+    {
+      "id": "execution-on-open",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "133": [
+              0,
+              0,
+              0
+            ],
+            "134": [
+              0,
+              0,
+              0
+            ],
+            "135": [
+              0,
+              0,
+              0
+            ],
+            "136": [
+              0,
+              0,
+              0
+            ],
+            "137": [
+              0,
+              0,
+              0
+            ],
+            "138": [
+              0,
+              0,
+              0
+            ],
+            "139": [
+              0,
+              0,
+              0
+            ],
+            "140": [
+              0,
+              0,
+              0
+            ],
+            "141": [
+              0,
+              0,
+              0
+            ],
+            "142": [
+              0,
+              0,
+              0
+            ],
+            "143": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-B",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 1,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-B",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "execution_on_open:1"
+    },
+    {
+      "id": "descriptor-missing-accepted",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "133": [
+              0,
+              0,
+              0
+            ],
+            "134": [
+              0,
+              0,
+              0
+            ],
+            "135": [
+              0,
+              0,
+              0
+            ],
+            "136": [
+              0,
+              0,
+              0
+            ],
+            "137": [
+              0,
+              0,
+              0
+            ],
+            "138": [
+              0,
+              0,
+              0
+            ],
+            "139": [
+              0,
+              0,
+              0
+            ],
+            "140": [
+              0,
+              0,
+              0
+            ],
+            "141": [
+              0,
+              0,
+              0
+            ],
+            "142": [
+              0,
+              0,
+              0
+            ],
+            "143": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-B",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "missing"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-B",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "descriptor_accepted_without_match:missing"
+    },
+    {
+      "id": "descriptor-mismatched-accepted",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "133": [
+              0,
+              0,
+              0
+            ],
+            "134": [
+              0,
+              0,
+              0
+            ],
+            "135": [
+              0,
+              0,
+              0
+            ],
+            "136": [
+              0,
+              0,
+              0
+            ],
+            "137": [
+              0,
+              0,
+              0
+            ],
+            "138": [
+              0,
+              0,
+              0
+            ],
+            "139": [
+              0,
+              0,
+              0
+            ],
+            "140": [
+              0,
+              0,
+              0
+            ],
+            "141": [
+              0,
+              0,
+              0
+            ],
+            "142": [
+              0,
+              0,
+              0
+            ],
+            "143": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-B",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "mismatched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-B",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "descriptor_accepted_without_match:mismatched"
+    },
+    {
+      "id": "project-pack-export-not-refused",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "133": [
+              0,
+              0,
+              0
+            ],
+            "134": [
+              0,
+              0,
+              0
+            ],
+            "135": [
+              0,
+              0,
+              0
+            ],
+            "136": [
+              0,
+              0,
+              0
+            ],
+            "137": [
+              0,
+              0,
+              0
+            ],
+            "138": [
+              0,
+              0,
+              0
+            ],
+            "139": [
+              0,
+              0,
+              0
+            ],
+            "140": [
+              0,
+              0,
+              0
+            ],
+            "141": [
+              0,
+              0,
+              0
+            ],
+            "142": [
+              0,
+              0,
+              0
+            ],
+            "143": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-B",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": "astrid.managed-copy-binding.v1"
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": null,
+            "refused": false
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-B",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "project_pack_export_not_refused:project_stage"
+    },
+    {
+      "id": "copy-without-declared-binding",
+      "receipt": {
+        "build": {
+          "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
+          "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
+          "archive_format": "astrid.timeline/1",
+          "dev": "3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3",
+          "remotion_npm": "4.0.509",
+          "rendering_pack": "1.0.0",
+          "runtime": "889a4159bb84699a6be51a7e886291446d3bb938",
+          "timeline_composition_tgz": "0.0.19"
+        },
+        "comparisons": {
+          "fps": 24,
+          "frames": {
+            "131": [
+              83,
+              83,
+              83
+            ],
+            "132": [
+              0,
+              0,
+              0
+            ],
+            "133": [
+              0,
+              0,
+              0
+            ],
+            "134": [
+              0,
+              0,
+              0
+            ],
+            "135": [
+              0,
+              0,
+              0
+            ],
+            "136": [
+              0,
+              0,
+              0
+            ],
+            "137": [
+              0,
+              0,
+              0
+            ],
+            "138": [
+              0,
+              0,
+              0
+            ],
+            "139": [
+              0,
+              0,
+              0
+            ],
+            "140": [
+              0,
+              0,
+              0
+            ],
+            "141": [
+              0,
+              0,
+              0
+            ],
+            "142": [
+              0,
+              0,
+              0
+            ],
+            "143": [
+              0,
+              0,
+              0
+            ],
+            "71": [
+              95,
+              95,
+              95
+            ],
+            "72": [
+              24,
+              24,
+              24
+            ]
+          },
+          "pg4_cases": [
+            "managed-file",
+            "py-fixture-rgba",
+            "remotion-js",
+            "py-fixture-rgba-B"
+          ],
+          "score_samples_per_channel": 288000
+        },
+        "copy": {
+          "identity": {
+            "checked_sources": [
+              "pg5-plate",
+              "pg5-transcript-main"
+            ],
+            "clip": "pg5-graphic-b",
+            "contract": "astrid.clip-copy.v1",
+            "renderer": "py-fixture-rgba",
+            "revision": "rev-B",
+            "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+            "timeline": "pg5-joined-timeline"
+          },
+          "status": "current"
+        },
+        "id": "joined-replay",
+        "portability": {
+          "admissions_on_open": 0,
+          "binding": {
+            "copy": "pg5-graphic-b",
+            "declared": null
+          },
+          "descriptor": {
+            "id": "pg5-element-descriptor/v1",
+            "imported": true,
+            "state": "matched"
+          },
+          "executions_on_open": 0,
+          "project_pack_export": {
+            "element": "project_stage",
+            "reason": "custom effects can't travel yet",
+            "refused": true
+          },
+          "publication_media": [
+            "pg5-plate",
+            "pg5-shot-text-binding"
+          ],
+          "remaps": [
+            {
+              "from": "pg5-graphic-a",
+              "to": "pg5-graphic-a"
+            },
+            {
+              "from": "pg5-graphic-b",
+              "to": "pg5-graphic-b"
+            }
+          ],
+          "zip_entries": [
+            "astrid.timeline/manifest.json",
+            "astrid.timeline/timeline.json",
+            "astrid.timeline/media/pg5-plate.bin",
+            "astrid.timeline/transcripts/pg5-transcript-main.json"
+          ]
+        },
+        "saved_identity": {
+          "checked_sources": [
+            "pg5-plate",
+            "pg5-transcript-main"
+          ],
+          "clip": "pg5-graphic-b",
+          "contract": "astrid.clip-copy.v1",
+          "renderer": "py-fixture-rgba",
+          "revision": "rev-B",
+          "snapshot": "sha256:11fc8590908989588bb103fcdf953a4271f34bec41269cfcee04f05f03007e12",
+          "timeline": "pg5-joined-timeline"
+        },
+        "schema": "pg5.joined-receipt/v1",
+        "target": {
+          "graphic_ids": [
+            "pg5-graphic-a",
+            "pg5-graphic-b"
+          ],
+          "project": "cafe-twice",
+          "timeline": "pg5-joined-timeline"
+        },
+        "transcripts": {
+          "opaque": [
+            "pg5-draft-transcript"
+          ],
+          "present": [
+            "pg5-transcript-main"
+          ]
+        }
+      },
+      "rule": "copy_without_declared_binding"
     }
   ],
-  "purpose": "Synthetic PG-5 joined receipt pinned by join.md. No product command ran; test_local.py re-derives the manifest, the good receipt and every negative control.",
+  "purpose": "Synthetic PG-5 joined receipt pinned by join.md. No product command ran; test_local.py re-derives the landed receipts, the manifest, the good receipt and every negative control.",
   "receipt": {
     "build": {
       "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
@@ -1433,6 +3022,44 @@
       "status": "current"
     },
     "id": "joined-replay",
+    "portability": {
+      "admissions_on_open": 0,
+      "binding": {
+        "copy": "pg5-graphic-b",
+        "declared": "astrid.managed-copy-binding.v1"
+      },
+      "descriptor": {
+        "id": "pg5-element-descriptor/v1",
+        "imported": true,
+        "state": "matched"
+      },
+      "executions_on_open": 0,
+      "project_pack_export": {
+        "element": "project_stage",
+        "reason": "custom effects can't travel yet",
+        "refused": true
+      },
+      "publication_media": [
+        "pg5-plate",
+        "pg5-shot-text-binding"
+      ],
+      "remaps": [
+        {
+          "from": "pg5-graphic-a",
+          "to": "pg5-graphic-a"
+        },
+        {
+          "from": "pg5-graphic-b",
+          "to": "pg5-graphic-b"
+        }
+      ],
+      "zip_entries": [
+        "astrid.timeline/manifest.json",
+        "astrid.timeline/timeline.json",
+        "astrid.timeline/media/pg5-plate.bin",
+        "astrid.timeline/transcripts/pg5-transcript-main.json"
+      ]
+    },
     "saved_identity": {
       "checked_sources": [
         "pg5-plate",
