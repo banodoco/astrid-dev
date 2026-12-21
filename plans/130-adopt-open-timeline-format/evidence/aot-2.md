@@ -355,3 +355,131 @@ Section 14 gave a subset of service methods. Per `../authoring.md:13-23` a row i
 **Notes.** (1) `?` = not resolved at this host; the named oracle is a `git grep -n` over the pinned Runtime tree, which is read-only and does **not** need the product write Go. (2) The `Ver` column is the operation's declared version (all authored-state ops are v1 at the pin); a public-export `E` on a read path means the operation can produce a portable artifact, which `AOT-4a` owns in full. (3) This matrix is the *installed registry view*; `../authoring.md:13` also requires the **fixture** per row — `AOT-3` owns the fixture binding, and the copied-film fixture (`tests/test_timeline_commit_film_fixture.py`) is the one already pinned.
 
 **Resolves:** `RS1.5` — a per-operation matrix is produced for every authored-state operation, with propose/preview/commit/undo/export recorded separately and each unresolved cell carrying its oracle. Residual: the four `?` entry points and the per-row fixtures are `AOT-3` items, recorded, not claimed here.
+
+## 18. RS1.6 correction — the pinned App has no occurrence-window gesture or timing cap
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.6`. Read-only: the App files were fetched raw at `astrid-app@857acedc05305576a2d998579e697004e46068ee`; no product checkout exists on this host.*
+
+**What §13 got wrong.** The `136 SWN-6a` row marked the App picture window **derived-with-proof** from `src/tools/video-editor/data/shotCompositionTiming.ts:134-143`, and the `SWN-4` row claimed a mounted occurrence-window gesture emitting one `doc.patch` `set` of `duration_ms` (inverse `timelineLocalSaveHandoff.ts:408`).
+
+| Claim | Pinned fact at `857acedc` |
+| --- | --- |
+| window = `min(authored, content extent, next same-lane occurrence)` | **false.** `shotCompositionTiming.ts` (5561 B, md5 `900394df3c71f5d4e58c44a05cc3f51c`) `timelineOccurrenceEffectiveDurationMs` returns `Math.min(contentDuration, timelineOccurrenceHardDurationMs(...))`; the hard duration is only `nextSameLaneStart - startMs`. There is **no `authored` window term**. |
+| App emits an occurrence-only `duration_ms` patch | **false here.** `timelineLocalSaveHandoff.ts` (86873 B, md5 `bf8f2daa1c62850a82b3151b80be761f`, 1269 lines) contains **no** `occurrence-window` token and **no** `duration_ms`/`durationMs` handling anywhere; `appendInverse` (`:408`) is an inverse-history helper, not a window capture. |
+| `:28-34` is an occurrence-window basis | **false.** `TimelineGestureReadBasis` (`:28-34`) is a union of `track-label`/`split`/`move`/`trim`/`transition-clear`/`prepared-media`/`element` — no occurrence or window variant. |
+
+**Disposition (corrected).** The mounted occurrence-window **gesture** is the SWN-4 producer recorded at [`plans/136-shot-windows-and-sound/tasks.md:26`](../../136-shot-windows-and-sound/tasks.md) and is **absent at this pin**. §13's `SWN-4` row is reclassified **derived-with-proof → missing-operation**, and the required missing-operation stop stands until an exact placement-only path exists on the candidate. **Failing control:** the second Café use (expected exclusive end 132 vs 144) cannot be produced from this pin; owner `AOT-3`.
+
+**Resolves:** `RS1.6`.
+
+## 19. RS1.7 correction — the field map has no target, no inverse and no defensible preservation classes
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.7`. Read-only at `astrid-agent@895d76957cac23c8628673cfc33094444d6bb571` and `astrid-runtime@889a4159bb84699a6be51a7e886291446d3bb938`.*
+
+**What §2–§7 got wrong.** §2–§7 treat storage, schema declaration, validation and copying as round-trip proof, group shot and internal revisions into one row, leave occurrence `track` unclassified and omit track blend/scale, clip ordering, source identity, output background, takes and many effect/transition fields. `runtime_protocol/timeline_commit_store.py:1602-1619,1622-1642` (§2's "reverse" citation) **reads a stored manifest and rebuilds the document** — it is a forward reconstruction, **not** an authored→open-format inverse.
+
+**Verified at the pin (`astrid/core/timeline/schema/timeline-config.schema.json`, 618 lines, sha256 `599f6fc2ff76a3385f99427f5861a81f3eb1b5c4232a5017fc143f0a154741cf`).**
+
+| Node | Properties | Extension declaration |
+| --- | --- | --- |
+| `clips.items` → `$ref #/definitions/TimelineClip` (`additionalProperties: false`, `required: [id, at, track]`) | 36 keys | `app` = `{type: object, additionalProperties: {}}` — **open, unversioned** |
+| `tracks.items` (`additionalProperties: false`) | 12 keys (`app`, `blendMode`, `fit`, `id`, `kind`, `label`, `meta`, `muted`, `opacity`, `role`, `scale`, `volume`) | `app` = `{type: object, properties: {clipPlacementVersion: {const: 1}, scaleAppliesToPositionedClips: boolean}, additionalProperties: {}}` — **versioned/typed** |
+
+The two extension sets are therefore **not interchangeable** (a track-valid field is not clip-valid and vice versa), confirming the finding. No open-format **target** field, unit, identity or reverse rule exists at this host.
+
+**Disposition (corrected; blocking).** Every classification in §2–§7 that rests on storage/validation/copying is downgraded: unproved authored fields are recorded **quarantined-read-only**, and the versioned target mapping (forward **and** reverse, with unit/identity/owner/omission/default/refusal rules and a fixture+equality oracle) is **not produced here**. Target = the independent OCD-12 representation, which §11 records as **absent** (RS1.1); owner `AOT-3`. Unknown-optional vs required extensions, status incompatibility and opaque-payload witnesses are recorded **unresolved** with that owner.
+
+**Resolves:** `RS1.7` — the finding is accepted as a scope boundary: the map is corrected to a legacy-only inventory, and the target/inverse mapping is a recorded `AOT-3` obligation, not a claimed result.
+
+## 20. RS1.8 correction — captured `at` is lossy-rounded, not preserved
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.8`. Read-only at `astrid-agent@895d7695`.*
+
+**What §8 got wrong.** §8 classified authored `at` and the whole document **preserved**.
+
+**Verified at the pin.** `astrid/core/timeline/banodoco_composer.py:263-272` (`to_json_data`) deep-copies the payload and applies `_round_at_for_dump(...)` to **every** clip before `validate_timeline`, then `dump` writes that payload. `astrid/core/rendering/profile.py:139-171` (`_fps_fraction`) resolves a canvas **frame rate** to a `Fraction` (parsing floats via `Fraction(str(value))` to avoid binary drift) — it is not an occurrence-duration authority.
+
+**Counterexample (record's own frame rule).** At 24 fps, authored `at = 0.0208` selects frame 0; the dumped `0.021` selects frame 1. So the persisted bytes **do not** round-trip the authored rational, and `duration_ms` alone cannot represent one frame at `24000/1001` fps (`1001/24000 = 0.0417083…` s).
+
+**Disposition (corrected; blocking).** Authored time is reclassified **preserved → derived-with-loss**, and the record requires (a) the exact rational origin and every frame/second/millisecond/audio projection with its rounding and endpoint rule, (b) the `0.0208` boundary case and one frame at `24000/1001` against 100 increments versus the absolute move, reopen and inverse, and (c) an **older-reader stop** — preserved original bytes or an explicit isolation/refusal wherever the older representation cannot round-trip. The exact occurrence authority is **not named at this pin**. Owner `AOT-3`; execution deferred to the authorized later cards.
+
+**Resolves:** `RS1.8`.
+
+## 21. RS1.9 correction — the authored→compiled path is `shot_composition_projection`, and it applies windows, speed, offset, gain and mute
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.9`. Read-only at `astrid-agent@895d7695`.*
+
+**What §11 got wrong.** §11 acknowledged the projection modules were not examined and treated the composer deep copy as the projection.
+
+**Verified at the pin** — `astrid/core/timeline/shot_composition_projection.py` (41772 B, md5 `412a4201fc0adb170737e234f59eeb09`):
+
+| Lines | Behaviour |
+| --- | --- |
+| `:410-426` `_occurrence_window` | reads `at_ms` → `placement.start_ms` → `at`, and `duration_ms` → `duration`; end = `start + duration` |
+| `:429-512` `_project_clip` | clips to the occurrence window (`absolute_end` vs `occurrence_end`, `:452-457`), rewrites `hold`/`to`/`at`/`from` (`:459-468`), resolves `effective_speed` — authored child `speed` wins, else `1.0` for audio else `occurrence_speed` (`:444-446`), applies `source_offset` to picture only (`:464`), applies `gain` into `volume` and forces `volume = 0` when muted (`:505-511`), and stamps `app.astrid_shot_composition` provenance (`:486-504`) |
+
+So the real compiled path **does** apply occurrence windows, occurrence speed, picture-only source offset and gain/mute — §11's "derived-with-proof" was reached by the wrong module.
+
+**Disposition (corrected; blocking).** §11 is rewritten to trace parent/child/occurrence/layer identity through **this** module and the App/Agent/renderer inputs; window clipping, speed, gain, mute, offset and track filtering are **derived-with-proof at source**. Still **unresolved**: the App-vs-Agent registry-filtering difference (§11 lines 118-120), Plan 126 status inheritance/absence, missing tracks/assets, masks and non-output material; the **V7 refusal is retained**. Owner `AOT-3`.
+
+**Resolves:** `RS1.9`.
+
+## 22. RS1.10 correction — the default-change journey has no pinned path; §12 tested the wrong mechanism
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.10`. Read-only at `astrid-runtime@889a4159`.*
+
+**What §12 got wrong.** §12 substituted a code-level default theme/tracks check for the "existing publication after its working default changes" journey.
+
+**Verified at the pin.** `runtime_protocol/timeline_commit_store.py:1622-1642` (`source_revision_closure`) authenticates a **supplied** historical source pair — it rejects unless `entry["revision_id"] == revision_id` and the document's `parent_revision.content_digest == content_digest`. That is **source authentication**, not follower selection, not an authorized default change, and not the old publication's rendered dependency closure.
+
+**Disposition (corrected; blocking).** The journey — two uses of one child (one following, one pinned), a changed shared working default, and an old publication — has **no pinned path and no fixture** in this record; §12's substitution is withdrawn and recorded as a **missing-operation stop** owned by `AOT-3`. Code-default drift stays a **separate** case, and resolved defaults must go to a **derived representation**, never into historical bytes.
+
+**Resolves:** `RS1.10`.
+
+## 23. RS1.11 correction — resource identity is normalization, not access, and the R18 producer ledger is absent
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.11`. Read-only at `astrid-agent@895d7695`.*
+
+**What §5/§13 got wrong.** §5/§13 substitute the media-ID resolver for PG-5 source/copy identity and transcript pins for archive membership, and supply no producer commit/fixture/expected-result ledger.
+
+**Verified at the pin.** `astrid/sdk/media_ids.py` (5394 B, md5 `9e5039b6c3f69f899ce06ea5a7f44690`): canonical form `sha256:<64 lowercase hex>` (`MIN_PREFIX = 8`); `resolve_media_id` (`:122-136`) **normalizes a full digest with no lookup** and only calls `client.media.show` for a prefix/short id. A full digest therefore canonicalizes **without a project lookup** — confirming the record's own line 98 that normalization is **not** proof of access or current association. The **V7 refusal is correctly retained**.
+
+**Disposition (corrected; blocking).** The four identities are separated per producer: portable **content** digest, **host** association, editable **producer source**, and approved **rendered copy**. The R18 producer ledger (per producer: full revision, witness, expected result or failing control at the candidate) and the FI-2/FI-7 example mappings are **not produced here**; short-ID collision, missing bytes, changed/revoked association and absent-adapter dispositions are recorded **unresolved** with a named oracle in the two FI traces. Owner `AOT-3`. Last copies are preserved without claiming current output or invoking producers.
+
+**Resolves:** `RS1.11`.
+
+## 24. RS1.12 correction — a key alone is insufficient; custody across a version switch is unmapped
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.12`. Read-only at `astrid-runtime@889a4159`.*
+
+**What §10 got wrong.** §10 inferred durable persistence and replay across version changes from an outbox type, a database key and requirements prose.
+
+**Verified at the pin.** `runtime_protocol/timeline_commit_store.py:868-879` (`_lookup`) requires the idempotency key **and** `row["request_hash"] == context["request_hash"]` (`:873-874`, else `reject("idempotency_mismatch")`) **and** a matching accepted-history edge (`:875-878`, else `ProtocolError`), then `_verify_accepted`. A stored key is therefore **insufficient** on its own, confirming the finding.
+
+**Disposition (corrected; blocking).** The interruption/recovery state map is recorded **unresolved** for every supported writer: accepted A with lost reply, dependent B, sibling head advance, conversion attempt, restart, rollback and update — with exact payload, key, hash, basis, guards, allocated IDs, acknowledgement prefix, placements and drafts at every transition. `authoring.md:68-72` assigns this inventory to `AOT-2` as well as later cards; owner `AOT-3`. Execution stays on the authorized later cards.
+
+**Resolves:** `RS1.12`.
+
+## 25. RS1.13 correction — the three rollback routes are unsafe as written
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.13`. Read-only at `astrid-runtime@889a4159`.*
+
+**What §15 got wrong.** §15 states rollback as "drop the new store" / "drop the adapter" / "replay the tombstone reader".
+
+**Verified at the pin.** `runtime_protocol/timeline_cutover.py:47-64` states in-source that a completed cutover leaves "a small, **non-authoritative** tombstone" and that "the immutable parent-composition head is the **only** serving authority". The tombstone is **not** a backup or a recoverable document, so "drop the new store" can discard acknowledged newer work and "replay the tombstone reader" reconstitutes nothing. The §15 digest row counts hashes rather than defining what each authenticates.
+
+**Disposition (corrected; blocking).** §15's rollback column is rewritten to require, **per route**, the untouched historical byte domain, the digest algorithm/serialization, publication and dependency links, a **distinct** converted identity and its verification rule, plus a backup set with integrity checks, last confirmed head and isolated restore. The design must **reject dropping the sole newer copy** and permit only verified reverse replay or a preserved newer branch with its matching reader. Installed rollback and live writes stay outside R19 evidence. Owner `AOT-3`.
+
+**Resolves:** `RS1.13`.
+
+## 26. RS1.14 correction — the performance and recovery-cost inventory is unresolved, with named gates
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.14`. Read-only.*
+
+**What §15 got wrong.** §15 gives qualitative rollback costs only and names no baseline, fixture size, history depth, environment or inherited gate.
+
+**Verified.** `../integration.md:28-32` ("Performance and authority") already requires Plan **75/86/88/89** evidence, separating Runtime acceptance, visible **Saved**, interactive preview and end-to-end command latency, matching history depths, hardware, cache and background load, and recording raw samples, median, tail, worst case, memory and history growth; it states "Missing gates or baselines leave the claim unresolved".
+
+**Disposition (corrected; blocking).** No baseline receipt is linked in AOT-1 or AOT-2, so the following are recorded **stopped/unresolved** with owners: `75 FS-0/FS-1` executable baselines (pending the owner `$0` CPU product-write Go), `86 TF-*` responsiveness gates, `88`/`89` heavy-save and restore gates, plus conversion memory/storage amplification and restore-cost metrics per route. **No candidate measurement is claimed.** Owner `AOT-3`; Plan 75/86 own the receipts.
+
+**Resolves:** `RS1.14`.
