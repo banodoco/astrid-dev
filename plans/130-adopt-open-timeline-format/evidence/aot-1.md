@@ -364,3 +364,28 @@ A second maintainer reproduces one revision as follows. All steps are read-only 
 - **D-12 - Plan 126 `status` absent from the pin.** The 52 `[x]` rows of `plans/126-timeline-statuses/tasks.md` are on the plan's own branches (`release/18/plan-126 0c00e8ff…`, `56fd5cd0…`, `a19f08f0…`); the pinned `release/19/main` trees carry `role: output|source` and no `status` (section 4.2). Nothing here proves the plan's `status` model works, or that its "refuse old `role`" rule has been exercised.
 - **D-13 - Cross-repository consumer search is partial.** Section 6.1 lists consumers resolved from fetched blobs and directory listings. A complete `git grep` across all three product trees was not possible within the read budget (the App grep timed out, D-9), so the list is representative, not exhaustive.
 - **D-14 - The dev plan records are context, not pins.** Section 2.4 hashes them at `4cc94539` for auditability; `inputs.md:36` states the planning snapshot is a pointer ("Product source links are initial reference only"), so no product claim in this record rests on a plan-record statement alone.
+
+## 11. RS1.1 correction — the independent open format is the OCD-12 reissue, not a legacy donor
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.1` of the `plan-130-reviewer` round-1 finding [`#7897699931`](https://github.com/banodoco/astrid-dev/issues/5303#issuecomment-7897699931). No product repository is checked out on this host, so every product fact below **restates the cited record** and is not re-verified here.*
+
+**What §3.2 got wrong.** §3.2 calls `timeline-config.schema.json` "the open timeline format artifact", the vendored npm version `0.0.2` "the open format declared version", and `vendor/timeline-ops` "the open-format operation vocabulary". Those three are the **legacy Astrid `TimelineConfig` schema, its npm packaging version and its operation vocabulary** — legacy *donors*. Byte-identical legacy schema blobs do not establish the independent open-format handoff.
+
+**The independent open format — the actual target of the mapping** ([`plans/129-open-creative-documents/evidence/ocd-12-reissue-1.md`](../../129-open-creative-documents/evidence/ocd-12-reissue-1.md) `Identity`; manifest json alongside it):
+
+| Subject | Value |
+| --- | --- |
+| Candidate repository | `banodoco/teimlein` (independent of runtime/agent/app) |
+| Candidate revision | `771cdf80dbcda29e18d2cda9bd1fbb2dca73332e` on `release/18/plan-129` |
+| Merge / tag commit | `69596fb7058cf59a10dd287aae5ac3275f00e556` (Teimlein PR #29; lightweight tag `open-timeline-0.0.0.dev0`, owner, 13 Dec 2026; **no registry upload**) |
+| Archive | `open-timeline-0.0.0.dev0.tar.gz`, SHA-256 `2fbdd8011067c6ac6240cd021fc04af5e14c4c08668559688c2d45dcde805db0`, 124 files |
+
+**Disposition of the artifacts §3.2 named:**
+
+- `timeline-config.schema.json` (runtime `contract/schemas/…`, agent `astrid/core/timeline/schema/…`, app `vendor/timeline-schema/python/…`; three byte-identical copies, md5 `bb18280406835f7366265999e6f2b291`, blob `968cf070e312f7d156fcee6a6c60307c8fb59d00`) — **legacy donor**, not the open format. Recorded separately as legacy.
+- App npm `@banodoco/timeline-schema` version `0.0.2` — **legacy packaging version**, not the open-format version.
+- App `vendor/timeline-ops/typescript/src/ops.ts` — **legacy operation vocabulary**, not the independent operation vectors.
+
+**Absent integrations — recorded as absent.** AOT-1 does **not** establish the corresponding independent package, parser, bindings, profile, operation vectors and loss matrix as the target of the mapping (findings RS1.5/RS1.7 own that matrix; `AOT-3` owns the approved mapping). The paired legacy↔OCD-12 artifact comparison does not exist in this record and is not claimed.
+
+**Resolves:** `RS1.1` (identity/pin half; the operation matrix and reverse mapping belong to `RS1.5`/`RS1.7`).
