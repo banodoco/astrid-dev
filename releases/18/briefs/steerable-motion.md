@@ -134,7 +134,7 @@ Give X, S and review authors fresh Ember helpers for fact finding, mechanical wo
 ## Standing rulings
 
 - **Placement:** All four projects share one lane. The owner's 15 Dec 2026 exception overrides the release pause for this lane ([ruling](../../18.md#rulings)); Release 17 priority and CI order are unchanged.
-- **Steerable-Motion Release 18 base branch:** Release 18 Astrid pack cards in `banodoco/Steerable-Motion` (e.g. `EX-8`, `SM-2`, `SM-4`, `SM-15`) cut from and pin `release/18/main` (root `c12077c2`, current head `2e30449add5c05fff467f02e6a4930f8d42a320a`), never frozen legacy `main` (`1b18a647`, unrelated history). Only legacy-recovery cards (`EX-2`, `EX-2a`) read `1b18a647`. (Lead, 20 Dec 2026)
+- **Steerable-Motion Release 18 base branch:** Release 18 Astrid pack cards in `banodoco/Steerable-Motion` (e.g. `EX-8`, `SM-2`, `SM-4`, `SM-15`) cut from and pin `release/18/main` (root `c12077c2`, current head `eb478967fc9dc7b07663528009fccac3b03641da`), never frozen legacy `main` (`1b18a647`, unrelated history). Only legacy-recovery cards (`EX-2`, `EX-2a`) read `1b18a647`. (Lead, 21 Dec 2026)
 
 ## Context
 
