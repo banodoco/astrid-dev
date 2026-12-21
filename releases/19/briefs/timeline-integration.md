@@ -92,6 +92,8 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 - **Manager board, Plan 130:** https://github.com/banodoco/astrid-dev/issues/5303
 
+- **Manager board, Plan 102:** https://github.com/banodoco/astrid-dev/issues/5446
+
 ## Standing rulings
 
 - **AWS fleet direct execution & North Star priority:** On AWS fleet hosts where no local deployer timer runs, the fleet parent tick is the wake path and the orchestrator executes eligible lane work directly (single-writer or bounded in-tick subagents); do not enable a local deployer timer without owner direction. Order the remaining read-only Dev repairs to reach executable code fastest: close Plan 106 (`R`), batch `100 RS1.1–RS1.11` contract repairs to unblock `102 TE-1` rejection fixtures, then batch `130 RS1.1–RS1.15` evidence repairs to unblock `130 AOT-3` (release-19-lead, 21 Dec 2026).
