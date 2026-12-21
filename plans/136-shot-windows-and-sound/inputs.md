@@ -52,7 +52,3 @@ Investigation samples on `release/18/main` were Agent `f7efe996fec5c32a7d6be3f73
 ## References
 
 [Café twice](../129-open-creative-documents/acceptance.md#café-twice) · [Plan 106 clock investigation](../106-creative-foundation-investigation/investigation.md) · [Timeline editing](../18-timeline-editing/tasks.md)
-
-## Referral — Minkhole R18 battle-test (20 Dec 2026)
-
-[astrid-dev#5290](https://github.com/banodoco/astrid-dev/issues/5290) (`H2-F1 ≡ H3-F2`, from the [battle-test evidence](../../releases/18/evidence/minkhole-battle-test-2026-12-20.md)) refers a duration-fit finding to Plan 136: fit a generated music cover to the exact target clip window **at assembly**, without shifting the score or other uses. The Minkhole target is `room-to-sky` = track A5, frames 2611–3176 (`108.792–132.333 s` = **23.542 s**); the H2 receipt registered **25.0 s** (the H2 covers were 30.000 s). This is fit-at-assembly, **not** generator-duration equality; cite the H3 `25.0 s` receipt where a verified number is presented. A referral only — Plan 136's existing review stops and proof boundaries apply.
