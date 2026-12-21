@@ -10,7 +10,7 @@
 
 **Status:** active
 
-**Owner:** dependable-orchestrator (Release 17 lane, carried work); release-17-lead accountable ([13 Dec 2026](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7678924582))
+**Owner:** `release-18-lead` (Release 18 Lead; carried row, Lead reassignment 20 Dec 2026)
 
 **Estimate:** TBD — R16 exact-plan plus inherited P56 residual only; historical estimate about 10 engineering days after P56
 

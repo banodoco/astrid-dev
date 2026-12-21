@@ -6,7 +6,7 @@
 
 **Status:** paused
 
-**Owner:** Unassigned
+**Owner:** generation-speed-orchestrator
 
 **Estimate:** about 5–6
 

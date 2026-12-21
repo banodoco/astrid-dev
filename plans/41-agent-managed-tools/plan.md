@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** molten-workspace-orchestrator
 
 **Target milestone:** 0.3
 
@@ -68,4 +68,4 @@ Demonstrate initial tool creation, real creative use and a clean rollback. A rea
 
 **Move B exit.** The unified admission and loading path is done when `DynamicComponentRegistry.ts` is deleted and **every** consumer — `DynamicEffectRegistry.ts:7`, `DynamicSequenceRegistry.ts:12`, `effects/index.tsx:102` and the DB-stored user effect/sequence source at `sequences/registry.ts:274` — runs on the one content-addressed loader over one manifest authority, with the thin HMR/disposal, subscription and Python-discovery projections described in the Owner amendments preserved.
 
-**Authorization:** Draft, unassigned, queued. Starting it is the lane's ordinary go under the [run contract](../../agent/shared/run-contract.md), not a separate owner-decision gate; the focused checks stay.
+**Authorization:** Draft, queued; `41` and `78` wait on measured priorities and exclusive shared-file ownership ([Release 19 hard stops](../../releases/19.md)). Starting it is the lane's ordinary go under the [run contract](../../agent/shared/run-contract.md), not a separate owner-decision gate; the focused checks stay.

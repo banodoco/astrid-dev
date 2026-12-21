@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 

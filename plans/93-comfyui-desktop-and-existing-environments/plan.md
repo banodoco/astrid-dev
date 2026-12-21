@@ -10,7 +10,7 @@
 
 **Status:** active
 
-**Owner:** dependable-orchestrator
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** 5–7 engineering days: the readiness ladder 2, existing-install rungs and next steps 2–3, wording 0.5, review 0.5–1, all on CPU. The installed Desktop witness is later work.
 

@@ -1,6 +1,6 @@
 # Faster cloud takes
 
-> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-132 f7b2a7df340bb84edeaa973c4fc0c027251d85c2. Preserve the branch and holder. Agent #798 remains held on 40 new Lanes IDs.
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 19](../../releases/19.md) under the [generation-speed lane](../../releases/19/briefs/generation-speed.md); the Release 18 binding `release/18/plan-132` (`f7b2a7df`) is superseded. Continue `release/19/plan-132` at `895d7695` ([R19 rebase record](../../releases/19/evidence/generation-speed-plan132-r19-rebase-finding.md)). Preserve the branch and holder. Paid GPU and rented-machine live measurement stay held. Agent #798 remains held on 40 new Lanes IDs.
 
 **Project:** Faster cloud takes
 
@@ -8,11 +8,11 @@
 
 **Status:** active
 
-**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
+**Owner:** generation-speed-orchestrator
 
 **Estimate:** About 3–4 engineering days.
 
-**Waiting on:** The dependable deployer's eligible cards; CT-1 and CT-9 are N (Ember), and M additionally waits for the owner's go on spend.
+**Waiting on:** the [generation-speed lane](../../releases/19/briefs/generation-speed.md) routes and its eligible cards; CT-1 and CT-9 are `N`, and M additionally waits for the owner's go on spend.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it.
 

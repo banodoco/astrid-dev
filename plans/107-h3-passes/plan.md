@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** 01a257d2-96ea-7000-913a-a4cb5b862afd
+**Owner:** `steerable-motion-orchestrator` (Release 18 [steerable-motion lane](../../releases/18/briefs/steerable-motion.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** 15.5–23.5 days including the existing closing review (CPU only; units of at most 3 days; planning figures, not measurements; live check separately authorized)
 

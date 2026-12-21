@@ -6,7 +6,7 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Target milestone:** 0.3
 

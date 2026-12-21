@@ -14,7 +14,7 @@
 
 **Status:** active
 
-**Owner:** core-orchestrator
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); carried row, Lead reassignment 20 Dec 2026)
 
 **Estimate:** 1–2 engineering days for ER-0 and ER-1, then estimated from that baseline. Once ER-0 has chosen the route, the install branch, GPU rung, resumable downloads and skill wiring are likely 6–10 more, all on CPU. The live rounds are later work.
 

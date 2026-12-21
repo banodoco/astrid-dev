@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); adopted 19 Dec 2026, Lead reassignment 20 Dec 2026 — the Release 17 dependable lane is retired)
 
 **Estimate:** TBD — residual only; prior whole-plan estimate 12.5 (9.5–18) engineering days
 

@@ -10,7 +10,7 @@
 
 **Status:** active
 
-**Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
+**Owner:** `fixes-orchestrator` (Release 18 [fixes lane](../../releases/18/briefs/fixes.md); Lead reassignment 20 Dec 2026)
 
 **Estimate:** Historical estimate 7–9 engineering days; re-size using existing transport and P77 retry path
 

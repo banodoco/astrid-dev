@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** Plan 78 manager
+**Owner:** molten-workspace-orchestrator
 
 **Estimate:** 4–6 engineering days, one phase.
 
