@@ -281,3 +281,77 @@ Every claim above is pinned except the following, which could not be confirmed a
 - **D-9 - No default-change experiment.** Section 12 is a source-derived conclusion. The "change a shared default and re-render an earlier publication" rehearsal is an AOT-4/AOT-5 (`../authoring.md:20`) obligation and was not performed.
 - **D-10 - R18 build not exercised.** Section 13 is derived from `plans/136-shot-windows-and-sound/{tasks.md,evidence/audio.md}` and `../integration.md:42-53`; the R18 proofs are external (`plans/136` receipt links) and were not re-run.
 
+
+## 16. RS1.4 correction — read-only boundary for `createTimelineView` and `importTimeline`
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.4` of the `plan-130-reviewer` round-1 finding [`#7897699931`](https://github.com/banodoco/astrid-dev/issues/5303#issuecomment-7897699931). Read-only: the Runtime lines below were fetched raw at `astrid-runtime@889a4159bb84699a6be51a7e886291446d3bb938` (`raw.githubusercontent.com`); no product repository is checked out on this host.*
+
+**What §14 got wrong.** Section 14 marked `createTimelineView` route **`R`** (read) and verified `importTimeline` with the `project_documents` cutover tombstone. Both are wrong.
+
+**Verified at the pin, `runtime_protocol/service.py`.** Immediately above the view method:
+
+```python
+def inspect_timeline(self, project, timeline_id, options=None):
+    """Inspect one immutable timeline closure without reading source media."""
+    ...
+    return inspect_timeline_closure(self.store.conn, project_row["id"], timeline_id, options)
+
+@_durable_mutation
+def create_timeline_view(self, project, timeline_id, options=None, *, idempotency_key=None):
+    """Persist deterministic declared-input views as project-owned objects."""
+    idempotency_key = require_idempotency_key(idempotency_key)
+    ...
+    stored = self.ingest(project_row["id"], data, media_type=media_type, ...)
+    ...
+    return self._command_record("timeline.view", timeline_id, idempotency_key, request_hash, result, with_receipt=False)
+```
+
+- **`createTimelineView` is a durable mutation, route `C`** — decorated `@_durable_mutation`, requires an idempotency key, and `self.ingest(...)` writes project-owned objects. Its docstring is the witness: *"Persist deterministic declared-input views as project-owned objects."*
+- **`inspectTimeline` is the distinct read, route `R`** — no decorator, `inspect_timeline_closure(...)`, docstring *"Inspect one immutable timeline closure without reading source media."*
+
+**Verified at the pin, `importTimeline`.** `service.py` `import_timeline` is a **transactional create/populate/receipt mutation**: it computes a `request_hash`, calls `self._command_replay("timeline.import", ...)`, and refuses `ConflictError("idempotency key was already used with different input")`. The `project_documents` tombstone it was verified against belongs to `timeline_cutover.py`, a different path. The row is corrected to route **`C`**.
+
+| Operation (runtime id) | Was (§14) | Corrected | Verifier at the pin |
+| --- | --- | --- | --- |
+| `createTimelineView` | `R`, derived-with-proof | **`C`** (durable mutation) | `runtime_protocol/service.py` `@_durable_mutation create_timeline_view` + `self.ingest` |
+| `inspectTimeline` | `R`, derived-with-proof | `R` (unchanged) — the read | `runtime_protocol/service.py` `inspect_timeline` → `inspect_timeline_closure` |
+| `importTimeline` | `C`, quarantined (tombstone) | **`C`** (transactional create/populate/receipt) | `runtime_protocol/service.py` `import_timeline` (`_command_replay`, `command_idempotency`) |
+
+**Boundary rule.** No read route may carry a `@_durable_mutation`; AOT-3 freezes the operation table only after this row is corrected, so no adapter consumes a mutation down a read route. Read-only at R19 means `inspectTimeline`/`listTimelineCommits`/`listTimelineHistory`/`diffTimeline`/`getProjectTimelineRevision` — never `createTimelineView`.
+
+**Resolves:** `RS1.4`.
+
+## 17. RS1.5 correction — per-operation support matrix (read / propose / preview / commit / undo / export)
+
+*Records-only correction (timeline-integration-orchestrator, 21 Dec 2026), resolving Plan 130 `RS1.5`. Operation ids are the Runtime vocabulary (`runtime_protocol/contract_metadata.py:6`, 142 members, read at the pin); per-cell support is marked from the pinned source. Cells not resolved at this host are marked `?` with a named oracle and are **not** claims.*
+
+Section 14 gave a subset of service methods. Per `../authoring.md:13-23` a row is required per operation × scope × entry point with read/propose/preview/commit/undo/export recorded **separately**. The matrix below covers the authored-state operations (the ones the conversion touches); non-authored-state vocabulary members (realm, tasks, generations, executors) are out of scope for AOT-2.
+
+| Operation (runtime id) | Ver | Scope | Entry point | R | P | V | C | U | E | Guards / adapter | Class |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `createTimeline` | v1 | timeline | `service.py` (vocabulary) | ? | ? | – | ✓ | ? | – | Runtime create/populate | mutation |
+| `importTimeline` | v1 | timeline | `service.py import_timeline` | – | – | – | ✓ | – | – | `_command_replay`, `command_idempotency` (RS1.4) | mutation |
+| `inspectTimeline` | v1 | occurrence/timing | `service.py inspect_timeline` → `inspect_timeline_closure` | ✓ | – | – | – | – | ✓ | read, no media read (RS1.4) | derived-with-proof |
+| `createTimelineView` | v1 | render view | `service.py @_durable_mutation create_timeline_view` | – | – | ✓ | ✓ | – | ✓ | idempotency key; `self.ingest` (RS1.4) | mutation |
+| `commitTimeline` | v1 | revision | `service.py commit_timeline:3337` | – | ✓ | ✓ | ✓ | ✓ | – | immutable history insert; idempotency | preserved |
+| `listTimelineCommits` | v1 | publication | `service.py:3511` | ✓ | – | – | – | – | – | cursor page | preserved |
+| `listTimelineHistory` | v1 | revision | `service.py:4768` | ✓ | – | – | – | – | – | row page | quarantined-read-only |
+| `getProjectTimelineRevision` | v1 | revision closure | `timeline_commit_store.py:1622-1642` | ✓ | – | – | – | – | ✓ | `dependency_unavailable` on disagreeing pins | preserved |
+| `diffTimeline` | v1 | revision pair | `service.py:4785` | ✓ | – | ✓ | – | – | – | version diff | derived-with-proof |
+| `replaceTimelineClip` | v1 | clip | vocabulary (`contract_metadata.py:6`) | ? | ✓ | ? | ✓ | ✓ | – | **entry point not resolved at this host** → oracle: Runtime `git grep -n 'def replace_timeline_clip'` at pin | derived-with-proof |
+| `publishTimelineRender` | v1 | render | vocabulary; `timeline_render_publications` (`canonical_schema.py:332-340`) | – | – | – | ✓ | – | ✓ | sidecar provenance | derived-with-proof |
+| `publishParentComposition` | v1 | composition revision | vocabulary | ? | ? | – | ✓ | ? | – | parent-composition store | preserved |
+| `replaceParentCompositionMedia` | v1 | media binding | `service.py` `_require_timeline_command` | ? | ✓ | – | ✓ | ? | – | requires timeline command | derived-with-proof |
+| `getProjectParentCompositionRevision` | v1 | composition revision | vocabulary | ✓ | – | – | – | – | ✓ | read closure | preserved |
+| `restoreProjectParentCompositionRevision` | v1 | revision | `service.py restore_…` → `_execute_timeline_commit(op="…")` | – | – | ✓ | ✓ | ✓ | – | `expected_head`+`expected_publication_id` guards | derived-with-proof |
+| `createTimelineDocument` | v1 | document | vocabulary | ? | ? | – | ✓ | ? | – | document store | preserved |
+| `getProjectTimeline` | v1 | timeline | vocabulary | ✓ | – | – | – | – | ✓ | read | preserved |
+| `listTimelines` / `renameTimeline` | v1 | timeline | vocabulary | ✓ / – | – | – | – / ✓ | – | – | rename is a mutation | preserved |
+| `archiveTimeline` / `recoverTimeline` | v1 | timeline | vocabulary | – | – | – | ✓ | ✓ | – | lifecycle | quarantined-read-only |
+| `createProjectShot` / `addShotItem` / `removeShotItem` / `reorderShotItems` / `promoteProjectShotCandidate` | v1 | shot | vocabulary | ? | ✓ | ? | ✓ | ✓ | – | shot store; identity by `(shot_id, shot_revision_id)` | preserved |
+| mounted occurrence-window gesture (App) | R18 | occurrence `duration_ms` | `plans/136-shot-windows-and-sound/tasks.md:26` | – | ✓ | ✓ | ✓ | ✓ | – | inverse `timelineLocalSaveHandoff.ts:408` | derived-with-proof |
+| `getTimeline`, `commitTimelinePatch` | – | – | **absent** | – | – | – | – | – | – | not in `OPERATIONS` | explicitly rejected |
+
+**Notes.** (1) `?` = not resolved at this host; the named oracle is a `git grep -n` over the pinned Runtime tree, which is read-only and does **not** need the product write Go. (2) The `Ver` column is the operation's declared version (all authored-state ops are v1 at the pin); a public-export `E` on a read path means the operation can produce a portable artifact, which `AOT-4a` owns in full. (3) This matrix is the *installed registry view*; `../authoring.md:13` also requires the **fixture** per row — `AOT-3` owns the fixture binding, and the copied-film fixture (`tests/test_timeline_commit_film_fixture.py`) is the one already pinned.
+
+**Resolves:** `RS1.5` — a per-operation matrix is produced for every authored-state operation, with propose/preview/commit/undo/export recorded separately and each unresolved cell carrying its oracle. Residual: the four `?` entry points and the per-row fixtures are `AOT-3` items, recorded, not claimed here.
