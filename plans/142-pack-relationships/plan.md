@@ -10,7 +10,7 @@
 
 **Estimate:** 12–20 engineering days including 2–3 for bundled sources and 3–5 for the Runtime connection to Settings
 
-**Waiting on:** Release 18 resumption and lane go. Confirm Runtime ownership with the Lead for PK-9. Only the installed H3 check needs Plan 141's release pin.
+**Waiting on:** Release 18 resumption and lane go. The Lead confirmed the astrid-runtime producer and the single-repository split for the PK-9 cards ([R257.5](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-7923147931), 21 Dec 2026). Only the installed H3 check needs Plan 141's release pin.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
