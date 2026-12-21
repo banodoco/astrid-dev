@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -3822,7 +3823,19 @@ class TaskDispatchTests(unittest.TestCase):
         # Plan 141 records drive the rest offline (no gh auth needed).
         self.stub(d.dev, "_dev_board", {"number": 4870, "title": "board", "state": "open"})
         spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
-        r18_pack_pin = "2e30449add5c05fff467f02e6a4930f8d42a320a"
+        # The pin is the plan's own record, never a literal here: read the Steerable-Motion pin
+        # Plan 141 declares in its inputs, in either form the runner reads, so that a
+        # Steerable-Motion merge which moves the recorded pin (inputs.md updated, no code change)
+        # can never break this test. The card must resolve exactly that one declared pin.
+        declared = {m.group(1).casefold() for m in re.finditer(
+            r"github\.com/banodoco/Steerable-Motion/(?:tree|blob)/([0-9a-f]{40})\b",
+            (d.ROOT / "plans/141-steerable-motion-extraction/inputs.md").read_text(), re.I)}
+        declared |= {m.group(1).casefold() for m in re.finditer(
+            r"\|\s*`?Steerable-Motion`?\s*\|\s*`([0-9a-f]{40})`",
+            (d.ROOT / "plans/141-steerable-motion-extraction/inputs.md").read_text(), re.I)}
+        self.assertEqual(len(declared), 1, f"Plan 141 inputs.md must record one Steerable-Motion pin, found {sorted(declared)}")
+        r18_pack_pin = declared.pop()
+        self.assertRegex(r18_pack_pin, r"^[0-9a-f]{40}$")
         self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
                          ("banodoco/steerable-motion", r18_pack_pin, r18_pack_pin, "pack-pr"))
         self.assertEqual(spec.task_branch, "task/141/EX-2")
