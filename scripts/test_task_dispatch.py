@@ -543,6 +543,51 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((code, out["error"]), (2, "need current dispatcher, brief, activation reference and unexpired permission"))
         self.assertEqual(saved["exit"], 2)
 
+    def test_cli_exits_zero_for_routine_independent_review_holds(self):
+        """A due independent review pauses only its own plan and is not a host/pass failure (#7924358970)."""
+        self.stub(d, "current")
+        self.stub(d, "check_permit")
+        receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
+
+        def run_cli(mode, holds, results=()):
+            report = self.empty_report(holds=list(holds), results=list(results))
+            self.stub(d, "tick", side_effect=lambda *a, **k: dict(report))
+            argv = ["task_dispatch.py", "--lane", self.spec.lane, f"--{mode}", str(self.args.execute),
+                    "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue())
+
+        for mode in ("execute", "preflight"):
+            for hold in (
+                "Plan 140 awaits independent review",
+                "140/SM-5: independent review due",
+                "140/SM-5: orchestrator: independent review due",
+            ):
+                code, out = run_cli(mode, [hold])
+                self.assertEqual(code, 0, (mode, hold))
+                self.assertEqual(out["holds"], [hold])
+                if mode == "execute":
+                    saved = json.loads(receipt.read_text())
+                    self.assertEqual((saved["exit"], saved["holds"]), (0, [hold]))
+
+        # Combining a review hold with a real pass-level hold or failed delivery still exits 1.
+        code, out = run_cli("execute", [
+            "Plan 140 awaits independent review",
+            "Release 18 paused. Check releases/18.md before resuming.",
+        ])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(receipt.read_text())["exit"], 1)
+
+        code, out = run_cli(
+            "execute",
+            ["Plan 140 awaits independent review"],
+            results=[{"card": "SM-5", "status": "RECONCILE"}],
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(receipt.read_text())["exit"], 1)
+
     def test_detach_starts_the_same_command_again_in_a_session_of_its_own(self):
         """`--detach` only launches: the same command again with `--detached`, run from ROOT in a new session
         with its output in a log under the state directory. It returns before any pass runs, and a relative

@@ -3799,6 +3799,17 @@ def detach(args):
     return 0
 
 
+# Routine per-plan/per-card waits for an independent review pause only that plan; they are
+# reported in `holds` for the orchestrator, never pass/host failures (TOOL-FAULT #7924358970).
+REVIEW_HOLD = re.compile(
+    r"^(?:Plan \d+ awaits independent review|\d+/\S+: (?:orchestrator: )?independent review due)$")
+
+
+def pass_failure_holds(holds):
+    """Holds that represent a pass-level stop or failure, excluding routine due-review waits."""
+    return [hold for hold in (holds or ()) if not REVIEW_HOLD.fullmatch(hold)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope_args = parser.add_mutually_exclusive_group(required=True)
@@ -3893,7 +3904,7 @@ def main():
             done = refresh_count()
             report = tick(args)
             report.update(refreshed(done))
-        code = int(bool((args.execute or args.preflight) and report.get("holds"))
+        code = int(bool((args.execute or args.preflight) and pass_failure_holds(report.get("holds")))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
                    or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
     except BlockingIOError:
