@@ -4,9 +4,9 @@
 
 **Goal:** People and agents make the same timeline edits through the editor, Python SDK or CLI using the independent open timeline semantic engine, with one authoritative Runtime commit path, responsive previews and dependable history.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Target milestone:** 0.3
 
