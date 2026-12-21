@@ -72,6 +72,17 @@ Two traces of the same op, one from the UI and one from the SDK/CLI. Both conver
 | operation transport | `app/src/integrations/runtime/operationHost.ts:54-311` (`RuntimeOperationHost.bind`, `transmit` at `:280-307`) — same-origin, launch-identity-pinned, refuses a body whose `project_id`/`timeline_id`/`dry_run` disagrees with the saved scope (`:284-291`) |
 | provider client | `app/src/integrations/runtime/dataProvider.ts:124-139` (`RuntimeDataProvider`; "owns no storage: the generated WorkspaceClient is the only IO authority"), `:776-797` (`commitTimeline`), `:836-843` (`acceptedCommitResult`) |
 
+**R1.1 correction — the mounted resize gesture does not follow the trace above.** The table above is the **command-session / capture-port** path (`clipTrimGesture` → `clipTrimCapture` → `commitSession` → outbox). It is not demonstrably the path the mounted editor resize takes. At the App pin `857acedc`, the actual mounted chain is:
+
+| Step | Path / symbol at the pin |
+| --- | --- |
+| gesture | `app/src/tools/video-editor/hooks/useClipResize.ts:377-395` calls `applyEdit` with a trim gesture basis |
+| local-save handoff | `app/src/tools/video-editor/hooks/useTimelineSave.ts:491` constructs the local-save handoff |
+| ownership / sibling check | `app/src/tools/video-editor/hooks/timelineLocalSaveHandoff.ts:573,707-730,1038-1059` checks ownership and sibling dependencies and, for an ordinary trim, takes the **document-append** route |
+| guarded command + outbox | `app/src/tools/video-editor/commands/localSaveSession.ts:330-338,506-514` builds the guarded `doc.patch` and runs it through the durable outbox |
+
+Two discriminators make the distinction load-bearing: the mounted path **refuses the pinned-group trim** at `timelineLocalSaveHandoff.ts:707-710`, and it treats a concurrent same-track sibling change as a document append rather than a new command session. `plans/136-shot-windows-and-sound/evidence/mapping.md:139-158` already distinguishes the mounted handoff from the command-session ports. The frozen native capture (`clipTrimCapture.ts`) **exists**, but its use by the mounted resize gesture is **not established** by the source read here. The "duplicated transformation" claim in §3.5, the "single op encoder" removal in §6 and FI-10 F-4/L-22 therefore describe the **capture-port** route and must not be read as the mounted editor's write path; reassessing which implementation can be removed requires the mounted chain above.
+
 ### 3.2 SDK / CLI trim
 
 | Step | Path / symbol at the pin |
@@ -115,6 +126,8 @@ Two traces of the same op, one from the UI and one from the SDK/CLI. Both conver
 ### 3.6 Shared-shot boundary (tasks.md row)
 
 The tasks table asks this lane to trace the [shared-shot boundary](../../136-shot-windows-and-sound/inputs.md) through preview, authority, publication and inverse. At this pin the source path is: op `occurrence.place-shared` (Agent registry `ag/astrid/sdk/timeline/commands.py:95-96`; **not** in the Runtime schema op union, §2) → `ag/astrid/sdk/timeline/native_occurrence_shared.py:186-203` (`_place_foreign`: refuses a same-timeline source, requires exactly one Runtime-authenticated source, refuses legacy `pinnedShotGroups` as `migration_needed`) → authority/immutable images installed by `:154-183` (`install_shared_source`, refusing a changed revision or immutable image) → dependencies `shared.foreign`/`shared.shot`/`shared.*` verified against accepted history (`:40-95`) → inverse requires accepted history (`:40`). Publication is the ordinary commit; there is no separate published artifact for a shared placement, which is the interesting asymmetry: the *source* is cross-timeline, while the *placement* is a normal occurrence on the destination.
+
+**R1.2 correction — this is not the shared-shot boundary trace.** §3.6 traces the op `occurrence.place-shared` and its historic-source validation. That is **not** the preview, authority, publication and inverse of the shared-shot boundary the row asked for (`tasks.md:12`): a **foreign-source placement** is a different operation from **shortening one use of a shared shot while preserving the other use and its child source**. The pinned mounted App path explicitly **refuses** the pinned-group trim at `src/tools/video-editor/hooks/timelineLocalSaveHandoff.ts:707-710`, and Agent `astrid/sdk/timeline/native_occurrence_shared.py:35-61` concerns **accepted historical placement sources**, not a second-use window edit. The `place-shared` path and the historic-source facts above remain useful distinct observations, but the requested preview / authority / publication / inverse of a shared-shot second-use edit is **not established** at this pin. Residual: trace the second-use window edit through its first actual refusal or accepted path and identify which preview/publication/inverse evidence belongs to later Plan 136 heads — owner Plan 136 with Plan 100 `NF-6`, or the lane orchestrator.
 
 ## 4. Generic document edit vs 3D/canvas-like layer edit
 
@@ -241,3 +254,10 @@ Named as unresolved; **no universal graph and no generic CRDT is claimed or requ
 - **To Plan 100 `NF-1`:** the contract draft may cite (i) the op envelope and its claim fields, (ii) the `(revision, publication)` base pair and idempotency-first lookup, (iii) the `DocumentPin` retention mechanism, and (iv) the refusal/receipt shapes — each with the exact files named above. The three carry-forward items are: the duplicated App/Agent write implementations, the two byte-identical `edit-command` copies with one-sided enforcement, and the absence of a second-client witness for the commit path.
 - **To `FI-9`:** §7 is the witness design this lane owes; §8.6 is the specific conformance gap to fill before any second domain is declared proven.
 - **To `FI-3`/`FI-4`/`FI-5`:** reuse §2 rather than re-deriving identities; the extension-persistence surface (`ProjectDocumentSurface`, `app/src/sdk/context.ts:103-110`) and the client-local operation transport (`operationHost.ts`) are the two app-side seams this lane touched least.
+
+## R1 corrections
+
+R round 1 review (verdict HOLD, reviewer `plan-106-reviewer`, 21 Dec 2026): https://github.com/banodoco/astrid-dev/issues/5230#issuecomment-7903854719. Corrections to this record, each answering one finding:
+
+1. **R1.1 — the mounted trim path.** §3.1's table is the command-session / capture-port path, not the mounted resize gesture. The mounted chain at `857acedc` is `useClipResize.ts:377-395` → `useTimelineSave.ts:491` → `timelineLocalSaveHandoff.ts:573,707-730,1038-1059` (ownership + sibling checks, document-append route for ordinary trim) → `localSaveSession.ts:330-338,506-514` (guarded `doc.patch` through the durable outbox); the pinned-group trim is refused at `timelineLocalSaveHandoff.ts:707-710`. The frozen native capture exists but its use by the mounted gesture is not established, so the §3.5/§6 removal and parity claims describe the capture-port route only.
+2. **R1.2 — the shared-shot boundary.** §3.6 traces `occurrence.place-shared` and historic-source validation, which is not the requested preview/authority/publication/inverse of a shared-shot second-use edit. A foreign-source placement is not shortening one use while preserving the other use and child source; the mounted App path refuses the pinned-group trim (`timelineLocalSaveHandoff.ts:707-710`) and `native_occurrence_shared.py:35-61` concerns accepted historical placement sources. The shared-shot preview/publication/inverse is marked **not established**, residual owned by Plan 136 with Plan 100 `NF-6`.

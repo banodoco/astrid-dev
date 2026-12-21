@@ -134,6 +134,8 @@ A **local-orchestrator** action is a declared-but-divergent route: `metadata.loc
 
 Sibling route (same declaration site, different target — intentionally distinct): `rendering.transcript` (`pack.yaml:1488`, `type: editor`, `target: video-editor`) projects into React as `defineExtension(...)` — `packs/rendering/ui/transcript/extension.tsx:18`. Same pattern for `rendering.threejs-live-editor` (`pack.yaml:1493`).
 
+**R1.4 correction — the three cross-transport journeys are distinct operations.** The traces in §6 are deliberately separate and share **no caller and no operation identity**: (a) `clip.trim` is the **built-in** timeline edit registered at `ag/astrid/sdk/timeline/commands.py:106`, with the semantic commit provider at `ag/astrid/sdk/timeline/commit.py:1269-1284`; (b) `generation.generate_image` is **pack capability execution** whose MCP projection is `invoke` (`ag/astrid/mcp_server.py:109-112,384-412`, which distinguishes parser-derived tools from `invoke` and carries capability ids, not argv); (c) `rendering.video-editor` is a **whole-Tool session UI launch** with no MCP projection (§6c). Placing them in one row set does **not** demonstrate one shared operation identity, so any cross-repo operation identity (D-1, FI-10 L-9) is a **hypothesis requiring a new contract**, not an observed fact.
+
 ## 7. Duplicate-definition and drift inventory (with owner)
 
 **Drift (same fact, different bytes or re-derived):**
@@ -154,6 +156,13 @@ Sibling route (same declaration site, different target — intentionally distinc
 **Intentional (not defects):** frozen App copy of `clip.trim` (D1-parity test); `timelines edit --trim-in` vs `media trim --range` (same word, different op); declaration module ≠ dispatch module for `timelines` (`domain_product.py:299` vs `packs/timeline/cli.py:286`); MCP `invoke` taking capability ids, not argv; session-gated Tool refusing to mount without a verified project/timeline; Runtime/App op-schema copies as byte-identical pins (`rt/runtime_protocol/schemas/edit-command.json:5`).
 
 **Retain-and-invalidate (do not collapse into a god-object):** `_DiscoveryCache:63`/`reuse_pack_projection:178`; `family-maturity.json`; `VIDEO_FAMILY_LEGACY_MILESTONE_MAP`; `KNOWN_CONTRIBUTION_KINDS(_SET)`; `ADAPTER_DISPATCH`; `VIDEO_EDITOR_FAMILY_ADAPTER_REGISTRY`; `astrid-capability-census.lock.json`; `cli-surface.json`; `capabilities.md`. Each is a faithful projection of one canonical input with its own revocation/regeneration contract.
+
+**R1.13 correction — counts and removal proofs distinguish authoritative definitions from projections.** Reconciling this lane's drift inventory (FI-10 §5 and its authoritative-declaration counts depend on it):
+
+- **D-8 (`ToolResultFamily`).** §7 already names the canonical union (`agentTools.ts:127`), a runtime array (`agentToolContracts.ts:SUPPORTED_TOOL_RESULT_FAMILIES:30`), a schema enum (`astrid-extension.schema.json`), and **two partial UI sets** (`AgentToolsPanel.tsx:FAMILY_LABEL:95`, `CopilotPrompt.tsx:COPILOT_RESULT_FAMILIES:134`, 5 of 7). That is **one authority plus four projections with different responsibilities**, not "four handwritten authorities for one fact": the runtime array and schema enum are machine-enforced mirrors, and the two UI sets are intentional subsets. The removal proof is "derive every projection from the union", not "delete independent definitions".
+- **D-7 (three lifecycle vocabularies).** Request policy (`execution_request.py:_LIFECYCLE_MODES:22`), machine-extension declaration (`machine.yaml:14`) and driver validation (`machine_protocol.py:_check_driver:221`) are **three vocabularies with different semantics**; the source read does not establish that they are interchangeable or that one may be removed. This is a **machine-enforcement deficit**, kept separate from semantic ownership.
+- **D-3 (action-id qualification).** The canonical qualifier is `canonical.py:declaration_id:284`; `canonical.py:284-292` checks **membership** in the qualified-id set and carries an **element-specific identity exception**, so a single-grep equivalence proof is insufficient — the removal check must exercise qualified-id membership and the element exception, not just that the qualifier string is the only one.
+- **D-2 (generic `agentToolId` overlap).** The generic `ExtensionContribution.agentToolId?` (`manifest.ts:120`) and the typed `AgentToolContribution.toolId` (`agentTools.ts:59`) overlap; their not being used together in-tree does not by itself prove that deleting the generic public field preserves every supported caller, so the removal needs a caller/equivalence check.
 
 ## 8. Minimal pack (actual current public v3 format)
 
@@ -204,6 +213,20 @@ actions:
 def run(value: str) -> str:
     return value
 ```
+
+**R1.3 correction — the §8 minimal pack and its proposed CLI route are incomplete.** Two defects make the example unrunnable as written, and neither establishes the claimed App/Agent identity mismatch:
+
+- **Missing documentation file.** `docs/SKILL.md` is declared (`documentation.kind: skill` is path-const to `docs/SKILL.md`) but not supplied; `astrid/core/pack/canonical.py:681-682,810-827` resolves declared documentation as a **file**, so admission refuses the pack until it exists. The file it needs:
+
+```markdown
+# Hello Pack
+
+Echo one value through the v3 action route.
+```
+
+- **No public CLI runs an arbitrary installed action.** `astrid/core/action_cli.py:32-35,49-64` has an **empty `ACTIONS` mapping**, constrains the action id to that mapping's keys, and requires `--request`, `--asset-map`, `--placement` and `--out` — it declares **no `--value`**. The probe `astrid action run hello.echo --value x` (FI-9 §3.2, FI-10 F-1) therefore fails before any discovery comparison.
+
+Recorded result: **no public CLI accepts an arbitrary installed pack action**, so the identity-mismatch comparison cannot be driven through that route. It must go through the surfaces that actually admit an action — MCP `invoke` (`mcp_server.py:_invoke:384`, matching `capability_id`/`kind` against `pack.actions`) and App `agentTool` registration — which are **separate** surfaces (D-1). No pack was executed for this review.
 
 ## 9. Supported vs reserved/deferred
 
@@ -265,3 +288,11 @@ FI-4 owns only the **contribution/operation declaration-and-discovery** finding:
 - **To `FI-9`/`FI-10`:** the minimal-pack example (§8) and the declaration→projection map (§3–§6) are the reusable baseline; the cross-repo join gap (D-1) and the effect-fact gap (D-11) are the two findings a contributor journey must exercise.
 - **To Plan 100 `NF-1`:** the canonical pack authority is `pack.yaml` + `schemas/v3/pack.json` (`canonical.py:declaration_id:284`); the App authority is `manifest.ts` + `agentTools.ts`; the two share no id (D-1). The v3 field inventory (§3), the retained derivative indexes (§7), and the supported-vs-reserved table (§9) are the contract facts to fold in.
 - **To the orchestrator:** FI-4 completeness is the declaration→projection map (§3–§6), the minimal pack (§8), the duplicate/drift inventory with owners (§7), the minimal-changes/deletion list (§10), the supported-vs-reserved table (§9) and the limits (§11).
+
+## R1 corrections
+
+R round 1 review (verdict HOLD, reviewer `plan-106-reviewer`, 21 Dec 2026): https://github.com/banodoco/astrid-dev/issues/5230#issuecomment-7903854719. Corrections to this record, each answering one finding:
+
+1. **R1.3 — the minimal pack and its CLI route.** §8's example must supply `hello/docs/SKILL.md` (`canonical.py:681-682,810-827` resolves declared documentation as a file), and `astrid action run hello.echo --value x` is invalid: `astrid/core/action_cli.py:32-35,49-64` has an empty `ACTIONS` mapping, constrains the id to its keys, requires `--request/--asset-map/--placement/--out`, and declares no `--value`. The recorded result is that no public CLI accepts an arbitrary installed action; the comparison belongs on MCP `invoke` and App `agentTool` registration, which are separate surfaces.
+2. **R1.4 — three journeys, not one operation.** §6 traces the built-in `clip.trim` (`commands.py:106`, provider `commit.py:1269-1284`), pack capability execution (`mcp_server.py:109-112,384-412`), and whole-Tool session launch (§6c) as distinct journeys with no shared caller. The "two authoritative declarations of one fact" is a hypothesis requiring a new contract, not an observed identity.
+3. **R1.13 — counts vs responsibilities.** D-8 is one canonical union plus four projections (not four authorities); D-7's three lifecycle vocabularies have different semantics and are a machine-enforcement deficit, not a duplicate fact; D-3's `canonical.py:284-292` membership check with an element-specific identity exception makes a single-grep proof insufficient; D-2 needs a caller/equivalence check before deleting the generic field.

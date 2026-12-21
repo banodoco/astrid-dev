@@ -218,6 +218,16 @@ What the plan records as controls:
 - The R18 record marks every **decoded** claim as "claims left: the installed build is TF-1" (Plan 136 qualification). FI-7 does not assert decoded results; it records that the projected/decoded split is exactly the R18 carry, and that the two-track reversal ("reverse order at fixed times") and the linked clap ("the clap follows picture by exactly 30 frames while the score remains fixed") exist as **test/fixture evidence**, not as an installed-behaviour claim.
 - Two qualifications the plan itself records: R1.7/RS1.7 - there is **no bus vector** in either projection (V7 and the bus-gain rule were declined and carried to R19 under Lead decision (c)); and SWN-5a's fallback names the V5 defect by sample counts (u2 clap `336,336 -> 288,288`; u1 `144,144`) if the shared-contract card had not been accepted. At the pinned product SHAs (R18 forward-merge heads) both are carry facts, not shipped behaviour.
 
+**R1.12 correction — V2, V4 and V5 are separate Plan 136 vectors; the clap positions are not V4.** §11 attributed the clap sample positions to V4. The Plan 136 definition (`plans/136-shot-windows-and-sound/evidence/audio.md:170-175`) separates them:
+
+| Vector | Meaning | Fixture | Projected values | Decoded comparison | Source SHA |
+| --- | --- | --- | --- | --- | --- |
+| V2 | reversed fixed-time identity | two identically keyed child tracks | order reversed at fixed times (SWN-2) | not decoded here | `a8227cddaafb127ec9e43f13733015f39a1b42b0` (SWN-2a, merged) |
+| V4 | linked trim at 24 fps | occurrence-media fixture, source in at frame 24 | frames 71/72/131/132 = 95/24/83/black (SWN-5/SWN-7) | fixed-frame decode (SWN-7) | `1f30c185ad84495d93b16b9ff82f10fdc69481b5` (SWN-7, merged) |
+| V5 | separate 1.001 s clap-source shift | separate fixture, 30000/1001 fps | clap follows picture by 30 frames while the score stays fixed | sample-count comparison | `eb3da161bde950cc273906934e4eca7f77ca453f` (SWN-5a, merged) |
+
+The clap sample counts `336,336 -> 288,288` (u2) and `144,144` (u1) in §11 belong to **V5's** pre/post-fix sample-count comparison, not to V4's frame projection. The cited candidate `tests/timeline/test_shot_composition_projection.py:30-54` loads a **shared media-projection fixture**; its presence is not proof that it exercises every later Plan 136 vector, so which vector is reachable at which pin is recorded per row above (candidate at the pinned SHAs vs later merged Plan 136 evidence). Bus vectors, installed playback and performance claims stay deferred to their named gates (R19 / Plan 85).
+
 ## 12. Failure probes and negative oracles (design only)
 
 No probe was executed. Each names the exact throw/refusal it would exercise.
@@ -245,7 +255,7 @@ No probe was executed. Each names the exact throw/refusal it would exercise.
 
 1. **Installed build not verified.** Out of the read-only gate; the plan's TF-1 runs on the frozen Linux venue (Plan 136 qualification). Oracle: TF-1.
 2. **No performance numbers.** Deliberately none asserted. Oracle: Plan 85's measurement venue.
-3. **`banodoco/pinokio` read refused** by broker permissions (FI-1 section 3). Out of scope; recorded, not a capability gap.
+3. **`banodoco/astrid-pinokio` read refused** by broker permissions (FI-1 §3). Out of scope; recorded, not a capability gap. (R1.9: the repository is `banodoco/astrid-pinokio`, not `banodoco/pinokio`.)
 4. **App preview host not located.** The `Player` wrapper above `TimelineRenderer` (the file that renders `component={<TimelineRenderer/>}`) was not found by this session's tree search. Oracle: `git grep -n "component={TimelineRenderer}" src` in `astrid-app@857acedc`.
 5. **Element offline renderer module not read.** Which renderer draws an `elementRef` animation/effect offline (vs the preview) was not read line-by-line. Oracle: read the renderer that consumes `ffmpeg/support.py:145 is_element_clip`.
 6. **Two-language live-scene validator not diffed.** The TS/Python duplication (section 9) is asserted from both files' existence, not a line-by-line equivalence check. Oracle: diff `runtime.ts parsePackageBody` against `shared/live_scenes/package.py validate_package`.
@@ -257,3 +267,10 @@ No probe was executed. Each names the exact throw/refusal it would exercise.
 - **To Plan 85:** sections 8 and 14 - no numbers here; the discriminators to measure are the three structural forks in section 8.
 - **To Plan 69/78/125/128:** sections 4 and 9 - the admitted-element identity `{packId, kind, id, revision}` and the element pass are the shared contract; do not add a second element loader.
 - **To Plan 145:** section 5 - the 3D scene has its own two clocks and its own renderer identity (`engine="threejs"`), reusing the Remotion capture host and render lock only.
+
+## R1 corrections
+
+R round 1 review (verdict HOLD, reviewer `plan-106-reviewer`, 21 Dec 2026): https://github.com/banodoco/astrid-dev/issues/5230#issuecomment-7903854719. Corrections to this record, each answering one finding:
+
+1. **R1.12 — the clap positions are V5, not V4.** §11 attributed the clap sample counts to V4. Plan 136 (`evidence/audio.md:170-175`) defines V2 as reversed fixed-time identity, V4 as the linked trim at 24 fps (frames 71/72/131/132 = 95/24/83/black), and V5 as the separate 1.001 s clap-source shift (clap 30 frames behind picture, score fixed). V2/V4/V5 are now separate rows with fixture, projected values, decoded comparison and source SHA; the candidate `test_shot_composition_projection.py:30-54` loads a shared fixture and does not prove later-vector coverage, and bus/installed/performance claims stay at their named gates.
+2. **R1.9 (name) — Pinokio repository.** §14.3 now names `banodoco/astrid-pinokio` (not `banodoco/pinokio`) for the refused read.

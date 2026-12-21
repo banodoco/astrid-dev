@@ -43,6 +43,13 @@ Only #3 is wired into the product: the Runtime `DataProvider` does **not** imple
 
 The rename migration makes the exposure concrete rather than theoretical: it copies 12 browser keys/stores from the old `reigh.*` names, but deliberately **skips extension state and proposal data, extension ids embedded in keys or values, the dev-disable list, the transcript-lane preference and Cache Storage** (`src/migrations/astridRenameBrowserMigration.ts:1-11`). Extension enablement and settings therefore do **not** survive the origin rename in the migrated copy — and because browser storage is origin-scoped, "this copier cannot reach data from another origin" (`:4-5`) is the same limit that makes any purely browser-local extension state non-portable.
 
+**R1.8 correction — implementation #4 is live Runtime settings backing, not another enablement store.** §2 treats #4 as one more enablement store and says only #3 is wired. At `857acedc` the App wires **two** of the four mechanisms, with different responsibilities:
+
+- `src/tools/video-editor/runtime/extensionContextFactory.ts:21,277` uses `createRuntimeSettingsBacking`, and `extensionSettingsBacking.ts:6-34` implements **individual settings** over per-extension Runtime `ext.<id>` groups (#4 — live Runtime backing).
+- `browserLocalPersistenceStore.ts:4-10,413-417,487-504` **separately commits full scoped snapshots** in IndexedDB and maintains a localStorage fallback mirror (#3 — authoritative local snapshot + fallback).
+
+Only #1 (`extensionStateRepositoryProvider`) and #2 (`extensionStateRepositoryIndexedDB`) are unused repository variants. #4 is therefore **not** a second enablement store: it is the Runtime settings backing, already acknowledged here in §3.10 (`ext.<id>`) and in FI-6 §3.2. The four mechanisms are **not four redundant authorities for one fact**, and the FI-10 F-8 / L-17 / L-18 first-paint demotion proof cannot rest on that count — it must account for the full scoped snapshot, the proposals path and the fallback mirror (R1.8).
+
 ## 3. State-ownership and lifecycle matrix
 
 Categories are lane D's, verbatim. "Version" is the concurrency token; "Replication" is how a second client/machine learns of a change.
@@ -227,6 +234,8 @@ Every row is a **browser-local shadow of a fact that has (or could have) a Runti
 
 R3/R7/R8/R9 are the only rows that are true duplicates of Runtime facts; R1/R2 are dead code. R4/R5/R6/R11/R12 are legitimately browser-local and should be **named as such**, not migrated.
 
+**R1.8 correction — the R1–R3 dispositions depend on the §2 correction.** R1/R2 stay unused repository variants (no non-test caller) and may be deleted. R3's demotion to "first-paint snapshot only" must **keep** the full scoped IndexedDB snapshot and the localStorage fallback mirror that `browserLocalPersistenceStore.ts:4-10,413-417,487-504` commits, and must name a source-backed recovery oracle for offline state, interrupted persistence and existing pending work; #4 (`extensionSettingsBacking`, live Runtime `ext.<id>` groups) is the settings owner, not a duplicate of R3.
+
 ## 6. Reconnect and live-swap failure cases
 
 | Case | Failure mode at the pin | Owner |
@@ -269,3 +278,9 @@ R3/R7/R8/R9 are the only rows that are true duplicates of Runtime facts; R1/R2 a
 - **To Plan 46:** §4 is the target-session input. The two gaps it must close are the target-less open path (§4 point 1) and the missing mount ack (§4 point 3).
 - **To Plan 100 `NF-1`:** §2's M1 record shape (one value per key, `expected_version`, 16 KiB ceiling) is the smallest app-state contract the pins already enforce.
 - **To the orchestrator:** `FI-5` completeness is the matrix (§3), the session trace (§4), the side-store list (§5), the failure cases (§6), the ownership statement (§7) and the deficits (§8).
+
+## R1 corrections
+
+R round 1 review (verdict HOLD, reviewer `plan-106-reviewer`, 21 Dec 2026): https://github.com/banodoco/astrid-dev/issues/5230#issuecomment-7903854719. Corrections to this record, each answering one finding:
+
+1. **R1.8 — extension settings and enablement counted as four authorities.** §2 said only #3 was wired and treated #4 as another enablement store. Corrected: `extensionContextFactory.ts:21,277` uses `createRuntimeSettingsBacking` and `extensionSettingsBacking.ts:6-34` implements individual settings over Runtime `ext.<id>` groups (#4, live Runtime backing); `browserLocalPersistenceStore.ts:4-10,413-417,487-504` commits full scoped IndexedDB snapshots and a fallback mirror (#3, authoritative local snapshot). Only #1/#2 are unused variants, so this is not four redundant authorities for one fact, and the F-8/L-17/L-18 demotion proof must preserve the full snapshot, proposals and fallback (oracle required for offline/interrupted state).
