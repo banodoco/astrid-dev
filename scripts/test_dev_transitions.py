@@ -826,6 +826,139 @@ class DevPackVenuePairsTests(unittest.TestCase):
         self.assertEqual((repository, branch), ("banodoco/poms_packs", "main"))
 
 
+class DevPackVenueReviewRangesTests(unittest.TestCase):
+    """`_dev_review_ranges` honors `_DEV_PACK_VENUES` for recorded pack-PR venues (#7924606772)."""
+
+    def _init_repo(self, path, origin_url):
+        import subprocess
+
+        path.mkdir(parents=True, exist_ok=True)
+
+        def run(*args):
+            result = subprocess.run(["git", *args], cwd=path, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout.strip()
+
+        run("init", "-q", "-b", "main")
+        run("config", "user.name", "Test")
+        run("config", "user.email", "test@example.com")
+        run("remote", "add", "origin", origin_url)
+        return run
+
+    def _commit(self, run, filename, content, message, *, parent=None, orphan=False):
+        if orphan:
+            run("checkout", "--orphan", "tmp-orphan")
+            run("rm", "-rf", "--ignore-unmatch", ".")
+        elif parent is not None:
+            run("checkout", "-q", "--detach", parent)
+        tree_file = Path(run("rev-parse", "--show-toplevel")) / filename
+        tree_file.write_text(content, encoding="utf-8")
+        run("add", filename)
+        run("commit", "-q", "-m", message)
+        return run("rev-parse", "HEAD")
+
+    def test_review_ranges_accepts_steerable_motion_and_poms_packs_pack_pr_venues(self):
+        import otto_dev as dev
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            agent = root / "astrid-agent"
+            sm = root / "Steerable-Motion"
+            poms = root / "poms_packs"
+
+            agent_git = self._init_repo(agent, "https://github.com/banodoco/astrid-agent.git")
+            agent_base = self._commit(agent_git, "a.txt", "1\n", "agent base")
+            agent_head = self._commit(agent_git, "a.txt", "2\n", "agent work", parent=agent_base)
+            agent_git("update-ref", "refs/remotes/origin/release/18/plan-140", agent_head)
+
+            # Steerable-Motion has an unrelated legacy origin/main AND a clean-start origin/release/18/main.
+            sm_git = self._init_repo(sm, "https://github.com/banodoco/Steerable-Motion.git")
+            legacy_main = self._commit(sm_git, "legacy.txt", "old\n", "legacy main")
+            sm_git("update-ref", "refs/remotes/origin/main", legacy_main)
+            sm_base = self._commit(sm_git, "pack.txt", "base\n", "r18 base", orphan=True)
+            sm_head = self._commit(sm_git, "pack.txt", "sm2\n", "sm2 merge", parent=sm_base)
+            sm_later = self._commit(sm_git, "pack.txt", "ex8\n", "other plan pack PR", parent=sm_head)
+            sm_git("update-ref", "refs/remotes/origin/release/18/main", sm_later)
+
+            # poms_packs lands directly on origin/main.
+            poms_git = self._init_repo(poms, "https://github.com/banodoco/poms_packs.git")
+            poms_base = self._commit(poms_git, "p.txt", "1\n", "poms base")
+            poms_head = self._commit(poms_git, "p.txt", "2\n", "poms work", parent=poms_base)
+            poms_later = self._commit(poms_git, "p.txt", "3\n", "poms later", parent=poms_head)
+            poms_git("update-ref", "refs/remotes/origin/main", poms_later)
+
+            ctx = SimpleNamespace(
+                repository="banodoco/astrid-dev",
+                release=18,
+                number=140,
+                branch_record=("`banodoco/astrid-agent: release/18/plan-140`; "
+                               "`banodoco/astrid-app: release/18/plan-140`; "
+                               "`banodoco/astrid-dev: release/18/plan-140`, "
+                               "Steerable-Motion and poms_packs by pack PR"),
+            )
+            ws = SimpleNamespace(root=root)
+            args = SimpleNamespace(
+                repository="banodoco/astrid-agent",
+                base=agent_base,
+                head=agent_head,
+                checkout=str(agent),
+                range=[
+                    f"banodoco/Steerable-Motion={sm_base}...{sm_head}={sm}",
+                    f"banodoco/poms_packs={poms_base}...{poms_head}={poms}",
+                ],
+            )
+            ranges = dev._dev_review_ranges(ws, ctx, args)
+            self.assertEqual(
+                {repo: (base, head) for repo, (base, head, _) in ranges.items()},
+                {
+                    "banodoco/astrid-agent": (agent_base, agent_head),
+                    "banodoco/steerable-motion": (sm_base, sm_head),
+                    "banodoco/poms_packs": (poms_base, poms_head),
+                },
+            )
+
+            # Legacy origin/main head is NOT an ancestor of origin/release/18/main and must be refused.
+            bad_legacy = SimpleNamespace(
+                repository="banodoco/astrid-agent",
+                base=agent_base,
+                head=agent_head,
+                checkout=str(agent),
+                range=[f"banodoco/Steerable-Motion={legacy_main}...{legacy_main}={sm}"],
+            )
+            with self.assertRaisesRegex(ValueError, "origin/release/18/main"):
+                dev._dev_review_ranges(ws, ctx, bad_legacy)
+
+            # A plan that does NOT declare Steerable-Motion by pack PR still refuses it.
+            no_pack_ctx = SimpleNamespace(
+                repository="banodoco/astrid-dev",
+                release=18,
+                number=140,
+                branch_record="`banodoco/astrid-agent: release/18/plan-140`",
+            )
+            with self.assertRaisesRegex(ValueError, "no recorded plan branch for banodoco/steerable-motion"):
+                dev._dev_review_ranges(ws, no_pack_ctx, SimpleNamespace(
+                    repository="banodoco/astrid-agent",
+                    base=agent_base,
+                    head=agent_head,
+                    checkout=str(agent),
+                    range=[f"banodoco/Steerable-Motion={sm_base}...{sm_head}={sm}"],
+                ))
+
+            # Canonical direct release-main landing (`task close --pr`) is accepted by author evidence.
+            sm_row = SimpleNamespace(
+                task_id="SM-2",
+                depends_on="none",
+                progress=(f"[x] landed banodoco/steerable-motion@{sm_head} on release/18/main; "
+                          "accepted receipt https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-1; "
+                          "READY-PROOF https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-2; "
+                          "claims left: none"),
+            )
+            rs1_row = SimpleNamespace(task_id="RS1", depends_on="SM-2", progress="[ ] (rounds used: 0 of 1)")
+            ctx.rows = [sm_row, rs1_row]
+            authors = dev._dev_review_author_evidence(ws, ctx, rs1_row, ranges, {"number": 4873})
+            self.assertEqual(authors, set())
+
+
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
 
