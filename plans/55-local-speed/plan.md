@@ -4,15 +4,15 @@
 
 **Goal:** On your own computer with the model already loaded, a generation comes back in the time the model takes: Astrid adds under a tenth of a second for a caller that is already connected.
 
-**Status:** paused
+**Status:** queued
 
-**Owner:** Release 14 Lead (`session_011EzfW3Zy19ncNecpQnKb7D`), by [packet dispatch](../../releases/14/run.md)
+**Owner:** `generation-speed-orchestrator` (lane [generation-speed](../../releases/19/briefs/generation-speed.md)), the Release 19 accountable session
 
 **Target milestone:** 0.2
 
 **Estimate:** 2–3
 
-**Waiting on:** Release 15. On 22 November 2026 the owner moved the under-a-second work into separate plans: [Plan 81](../81-once-per-command/plan.md) starts from this plan’s meter, and [Plan 82](../82-reuse-across-commands/plan.md) follows it. This plan’s resident-session redesign remains deferred.
+**Waiting on:** Nothing for the `$0` CPU cards. Plan 54 `SP-0a`, the shared Move D execution request / content-digest / receipt / lifecycle contract, landed at `banodoco/astrid-agent@3ebb3f7f2` (20 Dec 2026). Live GPU proof (LS-1, LS-13, LS-14) and any re-pin stay owner-gated.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each, then run `python3 scripts/astrid_dev.py sync`. Its priority is its place in [priority.md](../../plans/priority.md).
 

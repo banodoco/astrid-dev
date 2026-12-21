@@ -32,7 +32,7 @@
 
 **Proof and limits:** Completion is defined in [plan.md](plan.md#completion). Every time in the floor table is an estimate until LS-1 reports. The 30 s baseline was measured against a stand-in, not a real ComfyUI. Windows' slowest cases are unknown. The targets are medians for a small output on an idle queue; queue wait, large outputs and new inputs are reported, not promised.
 
-**Review rounds:** Accepted — the owner's 15 November 2026 start message authorizes exactly one design stop, RS1 (one round), and one final round, R. Both have 0 rounds consumed. RS1 guards LS-4, LS-7, LS-8, LS-15, LS-9 and LS-10. Notify the owner when LS-3 is ready for review and when the completion PR is up.
+**Review rounds:** Accepted — the owner's 15 November 2026 start message authorizes exactly one design stop RS1 with a maximum of 1 round and one final round R with a maximum of 1 round. Both are unconsumed for the Release 19 activation. RS1 guards LS-4, LS-7, LS-8, LS-15, LS-9 and LS-10. Notify the owner when LS-3 is ready for review and when the completion PR is up.
 
 **Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); local reuses Plan 54's early shared execution contract (SP-0a) with a different transport. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
@@ -159,6 +159,7 @@ New here: the measured floor (LS-1), the fast-lane key and target generation (LS
 
 Pull request 660 proposed staged local targets and a durability decision inside Plan 54; both are superseded by D1 and D2 here.
 
+**Readiness:** 2026-12-21 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:c1d15d4e65a39b676536e268253bd07096a839caa4358cd224ce27abaee91ad7
 ## Owner decisions
 
 **Accepted — 15 November 2026, in the owner's run-start message.** D1 to D8 are each accepted as recommended. The operative decisions are below; the original options that follow remain as planning rationale, not pending decisions.
