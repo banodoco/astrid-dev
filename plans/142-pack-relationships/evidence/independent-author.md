@@ -109,7 +109,7 @@ or that rendered output changed and was restored across update and rollback. Tho
 acceptance requirements remain open.
 
 Not proved here, and left to the card's dependants: the App transport and the Runtime
-connection (PK-9/PK-3), the production pins and bundled sources (PK-10), the installed
+connection (PK-9-runtime, PK-9-agent, PK-9-app and PK-3), the production pins and bundled sources (PK-10), the installed
 Steerable Motion contract itself, and any live GPU or generation path. The trial is a
 CPU-only, fixture-only session: no host source was edited and no contribution code was
 imported by the relationship view.
