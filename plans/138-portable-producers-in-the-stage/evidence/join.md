@@ -90,11 +90,12 @@ field equals the saved revision; an older copy labelled `current` reports
 `copy_stale` and keeps final output denied.
 
 **Comparisons.** The joined receipt must carry the SWN-7 frame samples —
-frames 71, 72 and 131 at `95`, `24` and `83`, and frame 132 black past the
-cut — the `288000` score samples per channel at 24 fps, and the full PG-4
-case matrix (`managed-file`, `py-fixture-rgba`, `remotion-js`,
-`py-fixture-rgba-B`). A missing entry is `missing_comparison:<key>`; a
-different value is `comparison_mismatch:<key>`.
+frames 71, 72 and 131 at `95`, `24` and `83`, and frames 132–143 black past
+the cut (journey step 2's full black range, pinned frame by frame so a
+receipt that drops any of them fails) — the `288000` score samples per
+channel at 24 fps, and the full PG-4 case matrix (`managed-file`,
+`py-fixture-rgba`, `remotion-js`, `py-fixture-rgba-B`). A missing entry is
+`missing_comparison:<key>`; a different value is `comparison_mismatch:<key>`.
 
 ## Negative controls
 

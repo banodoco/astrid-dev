@@ -474,6 +474,24 @@ class JoinedReplayTest(unittest.TestCase):
         problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
         self.assertIn("comparison_mismatch:frames:131", problems)
 
+    def test_every_black_frame_in_the_journey_range_is_pinned_and_required(self) -> None:
+        # R1.16: journey step 2 requires black picture throughout 132-143, so the
+        # manifest pins every one of them and a receipt that drops any single frame
+        # fails on its own code.
+        self.assertEqual(
+            [frame for frame in cl.JOIN_FRAMES if int(frame) >= 132],
+            [str(frame) for frame in cl.JOIN_BLACK_FRAMES],
+        )
+        self.assertEqual(
+            sorted(JOIN["manifest"]["comparisons"]["frames"], key=int),
+            sorted(cl.JOIN_FRAMES, key=int),
+        )
+        for frame in cl.JOIN_BLACK_FRAMES:
+            receipt = copy.deepcopy(JOIN["receipt"])
+            del receipt["comparisons"]["frames"][str(frame)]
+            problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
+            self.assertIn(f"missing_comparison:frames:{frame}", problems, frame)
+
     def test_undetected_control_fails_the_fixture(self) -> None:
         fixture = copy.deepcopy(JOIN)
         fixture["negative_controls"][0]["rule"] = "never_reported"
