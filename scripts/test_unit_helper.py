@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -20,6 +21,15 @@ if str(SCRIPTS_DIR) not in sys.path:
 import ember_runner  # noqa: E402
 import glm_runner  # noqa: E402
 import unit_helper  # noqa: E402
+import otto  # noqa: E402  (imported via ember_runner -> workspace; the pinned package)
+
+# The helper runs in a subprocess with a private HOME (see `setUp`). CI installs
+# Otto into the real user site (`~/.local/...`), which a private HOME hides, so the
+# subprocess must import it identically: pin the resolved package root and any
+# inherited PYTHONPATH rather than relying on HOME-derived site discovery.
+OTTO_PYTHONPATH = os.pathsep.join(
+    [str(Path(otto.__file__).resolve().parents[1])]
+    + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
 
 HELPER = SCRIPTS_DIR / "unit_helper.py"
 META_KEY = "fake-meta-key-7f3a"
@@ -120,7 +130,8 @@ class UnitHelperTests(unittest.TestCase):
         self.env = {key: value for key, value in os.environ.items()
                     if key not in {"CODEX_HOME", "MUSE_HOME", "PI_CODING_AGENT_DIR", "GIT_DIR", "GIT_INDEX_FILE"}}
         self.env.update(PATH=f"{self.bin}:{os.environ['PATH']}", HOME=str(home),
-                        META_API_KEY=META_KEY, MODAL_PROXY_TOKEN=MODAL_KEY)
+                        META_API_KEY=META_KEY, MODAL_PROXY_TOKEN=MODAL_KEY,
+                        PYTHONPATH=OTTO_PYTHONPATH)
 
     def fake(self, tool):
         path = self.bin / tool
@@ -268,7 +279,7 @@ class UnitHelperTests(unittest.TestCase):
         # The allowed range is widened so the test does not wait ten minutes; the CLI still checks it.
         with mock.patch.object(unit_helper, "TIMEOUT_MINUTES", (0, 120)), \
                 mock.patch.dict(os.environ, self.env, clear=True), \
-                mock.patch("sys.stdout", new_callable=mock.Mock), mock.patch("sys.stderr") as stderr:
+                mock.patch("sys.stdout", new=io.StringIO()), mock.patch("sys.stderr", new=io.StringIO()):
             code = unit_helper.main(["run", "--route", "N", "--worktree", str(self.caller), "--prompt-file",
                                      str(self.prompt), "--output", str(self.output), "--timeout-minutes", "0"])
         self.assertEqual(self.calls("muse"), [])  # stopped before it could record its call
