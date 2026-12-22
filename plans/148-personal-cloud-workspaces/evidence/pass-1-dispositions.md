@@ -1,0 +1,25 @@
+# Pass 1 Sense-Check Dispositions — Plan 148
+
+- **Source report:** [Pass 1: Deep sense check of Plan 148 (`aws/us.anthropic.claude-opus-5-6`)](pass-1-opus-5-6-sense-check.md)
+- **Reviewed head:** `banodoco/astrid-dev@834c51c496ec21558769cdf38a41cd41a897c086`
+- **Verdict:** **HOLD** (6 blocking: `F1`–`F6`; 8 non-blocking: `F7`–`F14`)
+- **Reconciled by:** `astrid-initiative-lead` (`i-0f2ef7ee60661fde4`), 22 Dec 2026
+
+All 14 findings were checked against live source (`plans/80-use-media-in-place/inputs.md:40-41,90`, `releases/21.md:28,54,60`, `releases/22.md:57,61`, and the pinned Runtime/App/Otto sources) and **all 14 are adopted** in the revised pack before Pass 2 (`aws/us.openai.gpt-6.3-astra`).
+
+| ID | Blocking | Disposition | Change made in revised pack |
+| --- | --- | --- | --- |
+| **F1** | yes | **Adopted** | Added **fork-and-return (return beside original A)** as Option A alongside single-writer custody lease (Option B) in `inputs.md` D2 with explicit losses; added `PC-3a` (`N`) to run a real two-realm `.astrid` round trip and measure every asset, history, setting, and identity loss before justifying any lease. |
+| **F2** | yes | **Adopted** | Specified non-default remote door port (`17341`), identical local forwarded port (`17341`), `ASTRID_APP_DIRECT_DOOR_PORT=17341` (`scripts/hosted-build-origin.mjs`), exact HTTPS origin configured on `door.py`, `hosted-browser.mjs` reuse, and explicit proof that the laptop Runtime stays up on `17340` throughout `PC-2`. |
+| **F3** | yes | **Adopted** | Required `PC-2` to run over a shaped link (`80 ms` RTT, `25 Mbps` cap) with a realistic-bitrate clip (`10 Mbps` H.264/MP4) and pre-stated thresholds (TTFF `<= 2.0 s`, seek `<= 1.5 s`), labeled `"simulated"` with egress math separate; explicitly stated a replaceable machine still needs a durable off-host backup (direct streaming avoids only a second *playback* bucket). |
+| **F4** | yes | **Adopted** | Verified `plans/80-use-media-in-place/inputs.md:40-41,90` (links withdrawn/rejected; no path kept after import). Removed every external-media-reference requirement across `plan.md`, `inputs.md`, `tasks.md`, and `step-0-source-trace.md`; replaced with a Plan 80 managed-store import plus one missing-object refusal case. |
+| **F5** | yes | **Adopted** | Added all 4 missing recovery interleavings to `PC-3b` (backup restored predating lease; acked `/commit` before checkpoint; paid job admitted before checkpoint; replacement started while old host is only unreachable), requiring an out-of-DB epoch if a lease survives F1, durable off-host checkpoint before paid-job admission, and acceptable lost-work window in D2. |
+| **F6** | yes | **Adopted** | Verified `releases/21.md:60` and `releases/22.md:57`. Narrowed Plan 148's live tasks strictly to the bounded exploration (`PC-1`, `PC-2`, `PC-3a`, `PC-3b`, `RS1` + Plan 103 handoff) and moved former `PC-4`–`PC-8` + `R` into a concise **Deferred work & receiving owners** table (`103`, `105`, `26`, standalone Runtime issue, Otto `#646` H4). Zero Python custody shim between R20 and R21. |
+| **F7** | no | **Adopted** | Updated D1 recommendation from a dedicated R19 lane to **hold `queued` until an existing R19 lane has room**, then run `PC-1`–`PC-3b` + `RS1` as non-gating guest rows stopping cleanly at freeze. |
+| **F8** | no | **Adopted** | Consolidated the Plan 103 pre-freeze interface handoff into 5 sharp, testable cases (each with input, expected result, and failing example; custody policy moved to `105`, `Range` reframed as parity test extending `tests/test_door_transport.py:371-400`) and made `RS1` completion require a landed PR into `plans/103-native-workspace-runtime/inputs.md` for `NR-1`. |
+| **F9** | no | **Adopted** | Removed Otto `#646` H6 as a fix dependency (documented single-op boundary) and specified that any future workspace Runtime runs as a host service outside Otto agent jobs so H4 daemon reaping never stops it. |
+| **F10** | no | **Adopted** | Decoupled the `workspace_adopt.py:46` missing external-key parameter fix from `RS1` as a standalone Runtime issue with a focused test in `tests/test_workspace_adopt.py`; kept encryption choice in D2. |
+| **F11** | no | **Adopted** | Added `bootstrap.py:594-602` separate `actor_id` check to `PC-3b` first (test minting a new bearer token bound to restored `actor_id` before specifying new identity machinery; never copy bearer tokens). |
+| **F12** | no | **Adopted** | Corrected all 6 source line citations (`workspace_adopt.py:46`, `L285-288`, `bootstrap.py:587-606`, `door.py:170`, `L595-598`, `workspace-v1.yaml:327-333`) across `inputs.md`, `tasks.md`, and `step-0-source-trace.md`. |
+| **F13** | no | **Adopted** | Split `PC-3` into `PC-3a` (`N`) + `PC-3b` (`X`), downgraded `PC-2` to `N` now that F2/F3 are concrete, added one-line route reasons for `X`/`S`, added exact test commands and `hosted-browser.mjs`, and refreshed `plan.md`'s stale `Waiting on` header. |
+| **F14** | no | **Adopted** | Replaced `"read-only harness"` on `PC-2` with `"no product code changes; writes only to disposable fixtures; not qualification evidence"`. |
