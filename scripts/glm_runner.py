@@ -81,6 +81,7 @@ def route_spec(route: str) -> Route:
 
 DEFAULT_RESERVE = 10.0
 DEFAULT_TIMEOUT = 45 * 60
+DEFAULT_TERMINATE_GRACE = 5.0
 PASSTHROUGH_ENV = ("PATH", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS",
                    "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy",
                    "no_proxy", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE")
@@ -384,6 +385,63 @@ def require_token(route: str = "glm") -> None:
                            f"without it the attempt fails closed and nothing is spent")
 
 
+def _process_group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def terminate_process_group(proc: subprocess.Popen, grace: float | None = None) -> None:
+    """Terminate ``proc``'s process group cleanly: SIGTERM, wait up to ``grace``, then SIGKILL.
+
+    Safe to call after ``proc`` has already exited (reaps any surviving children/grandchildren in
+    its process group, returning immediately when none remain).
+    """
+    if grace is None:
+        grace = DEFAULT_TERMINATE_GRACE
+    pgid = proc.pid
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except ProcessLookupError:
+        if proc.poll() is None:
+            proc.wait()
+        return
+    deadline = time.monotonic() + max(0.0, grace)
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+            if proc.poll() is None:
+                if remaining <= 0:
+                    break
+                try:
+                    proc.wait(timeout=remaining)
+                except subprocess.TimeoutExpired:
+                    break
+            if not _process_group_alive(pgid):
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.05, remaining))
+    except BaseException:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(pgid, signal.SIGKILL)
+        if proc.poll() is None:
+            proc.wait()
+        raise
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(pgid, signal.SIGKILL)
+    if proc.poll() is None:
+        proc.wait()
+    kill_deadline = time.monotonic() + 2.0
+    while _process_group_alive(pgid) and time.monotonic() < kill_deadline:
+        time.sleep(0.02)
+
+
 def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int,
             omp: str = "omp", events_path: Path | None = None, route: str = "glm",
             on_spawn: Callable[[dict], None] | None = None) -> RunResult:
@@ -411,19 +469,21 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
               else tempfile.TemporaryFile(mode="w+", encoding="utf-8")) as events, \
              tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors:
             with subprocess.Popen(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
-                                  stdout=events, stderr=errors, text=True) as proc:
-                if on_spawn:
-                    on_spawn(process_identity(proc.pid))
+                                  stdout=events, stderr=errors, text=True,
+                                  start_new_session=True) as proc:
                 try:
+                    if on_spawn:
+                        on_spawn(process_identity(proc.pid))
                     proc.wait(timeout=timeout)
                 except subprocess.TimeoutExpired:
                     # As `subprocess.run` does: omp is stopped, and what it wrote until then is kept.
                     timed_out = True
-                    proc.kill()
-                except BaseException:
-                    proc.kill()  # A stop signal raised in `wait`: omp must not outlive the runner.
-                    raise
-                exit_code = proc.returncode
+                finally:
+                    # Always reap the worker's process group (SIGTERM -> grace -> SIGKILL), whether
+                    # the attempt timed out, received a stop signal, or exited while leaving behind
+                    # child/grandchild processes such as pytest.
+                    terminate_process_group(proc)
+                exit_code = None if timed_out else proc.returncode
             events.seek(0)
             stdout = events.read()
         final_text, usage, models = parse_events(stdout.splitlines())

@@ -824,6 +824,147 @@ class GlmRunnerTests(unittest.TestCase):
         self.assertEqual(len(refused), 6)
         self.assertEqual(self.totals()["reserved"], 20.0)
 
+    def test_timeout_terminates_worker_process_group_sigterm_then_sigkill(self):
+        """TOOL-FAULT #7931478388: timeout must run omp in its own process group and killpg
+        (SIGTERM -> grace -> SIGKILL) so child/grandchild processes like pytest never outlive it."""
+        pids_path = self.tmp / "pgroup-pids.json"
+        graceful_ready = self.tmp / "graceful-ready"
+        stubborn_ready = self.tmp / "stubborn-ready"
+        graceful_marker = self.tmp / "graceful-sigterm.txt"
+        omp = self.tmp / "omp-pgroup-timeout"
+        omp.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "graceful_code = (\n"
+            "    'import signal, sys, time; from pathlib import Path\\n'\n"
+            f"    'def h(_s, _f): Path({json.dumps(str(graceful_marker))}).write_text(\"sigterm\"); sys.exit(0)\\n'\n"
+            "    'signal.signal(signal.SIGTERM, h)\\n'\n"
+            f"    'Path({json.dumps(str(graceful_ready))}).touch()\\n'\n"
+            "    'time.sleep(600)\\n'\n"
+            ")\n"
+            "stubborn_code = (\n"
+            "    'import signal, time; from pathlib import Path\\n'\n"
+            "    'signal.signal(signal.SIGTERM, signal.SIG_IGN)\\n'\n"
+            f"    'Path({json.dumps(str(stubborn_ready))}).touch()\\n'\n"
+            "    'time.sleep(600)\\n'\n"
+            ")\n"
+            "graceful = subprocess.Popen([sys.executable, '-c', graceful_code], stdin=subprocess.DEVNULL)\n"
+            "stubborn = subprocess.Popen([sys.executable, '-c', stubborn_code], stdin=subprocess.DEVNULL)\n"
+            f"while not (Path({str(graceful_ready)!r}).exists() and Path({str(stubborn_ready)!r}).exists()):\n"
+            "    time.sleep(0.01)\n"
+            f"Path({str(pids_path)!r}).write_text(json.dumps({{\n"
+            "    'worker': os.getpid(), 'pgid': os.getpgid(0),\n"
+            "    'graceful': graceful.pid, 'stubborn': stubborn.pid,\n"
+            "}))\n"
+            "time.sleep(600)\n"
+        )
+        omp.chmod(0o755)
+
+        def cleanup():
+            if not pids_path.exists():
+                return
+            info = json.loads(pids_path.read_text())
+            for key in ("worker", "graceful", "stubborn"):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(info[key], SIGKILL)
+
+        self.addCleanup(cleanup)
+        with mock.patch.object(glm_runner, "DEFAULT_TERMINATE_GRACE", 0.3):
+            result = glm_runner.run_omp(
+                self.worktree, "do the card", "https://example.invalid/v1",
+                "zai-org/GLM-5.4", timeout=2, omp=str(omp))
+        self.assertTrue(result.timed_out)
+        self.assertIsNone(result.exit_code)
+        self.assertIsNone(result.charge)
+        info = json.loads(pids_path.read_text())
+        self.assertEqual(info["pgid"], info["worker"])
+        self.assertNotEqual(info["pgid"], os.getpgid(0))
+        self.assertTrue(graceful_marker.exists(), "SIGTERM must be delivered before SIGKILL escalation")
+        self.assertEqual(graceful_marker.read_text(), "sigterm")
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(info["pgid"], 0)
+
+    def test_normal_exit_reaps_surviving_grandchild_in_worker_process_group(self):
+        """A worker that exits normally while leaving a background grandchild in its process group
+        must still have that process group reaped before run_omp returns."""
+        child_path = self.tmp / "exit-grandchild.json"
+        child_ready = self.tmp / "exit-grandchild-ready"
+        omp = self.tmp / "omp-exit-leaks-child"
+        omp.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "agent = Path(os.environ['PI_CODING_AGENT_DIR'])\n"
+            "provider, = json.loads((agent / 'models.yml').read_text())['providers'].values()\n"
+            "model, = provider['models']\n"
+            "child_code = (\n"
+            "    'import signal, time; from pathlib import Path\\n'\n"
+            "    'signal.signal(signal.SIGTERM, signal.SIG_IGN)\\n'\n"
+            f"    'Path({json.dumps(str(child_ready))}).touch()\\n'\n"
+            "    'time.sleep(600)\\n'\n"
+            ")\n"
+            "child = subprocess.Popen([sys.executable, '-c', child_code],\n"
+            "    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+            f"while not Path({str(child_ready)!r}).exists():\n"
+            "    time.sleep(0.01)\n"
+            f"Path({str(child_path)!r}).write_text(json.dumps({{'pid': child.pid, 'pgid': os.getpgid(0)}}))\n"
+            "usage = {'input': 1000, 'output': 2000, 'cacheRead': 4000, 'cacheWrite': 0}\n"
+            "msg = {'role': 'assistant', 'model': model['id'],\n"
+            "       'content': [{'type': 'text', 'text': 'OK'}], 'usage': usage}\n"
+            "print(json.dumps({'type': 'message_end', 'message': msg}))\n"
+        )
+        omp.chmod(0o755)
+
+        def cleanup():
+            if child_path.exists():
+                info = json.loads(child_path.read_text())
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(info["pid"], SIGKILL)
+
+        self.addCleanup(cleanup)
+        with mock.patch.object(glm_runner, "DEFAULT_TERMINATE_GRACE", 0.2):
+            result = glm_runner.run_omp(
+                self.worktree, "do the card", "https://example.invalid/v1",
+                "zai-org/GLM-5.4", timeout=10, omp=str(omp))
+        self.assertEqual((result.exit_code, result.timed_out), (0, False))
+        self.assertAlmostEqual(result.charge, 0.0158, places=6)
+        info = json.loads(child_path.read_text())
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(info["pgid"], 0)
+
+    def test_stop_signal_terminates_worker_process_group(self):
+        """Stopping the runner with SIGTERM tears down omp and its child processes."""
+        pids_path = self.tmp / "stop-pgroup-pids.json"
+        omp = self.tmp / "omp-stop-child"
+        omp.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, subprocess, sys, time\n"
+            "from pathlib import Path\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'],\n"
+            "    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+            f"Path({str(pids_path)!r}).write_text(json.dumps({{'worker': os.getpid(), 'child': child.pid, 'pgid': os.getpgid(0)}}))\n"
+            "time.sleep(600)\n"
+        )
+        omp.chmod(0o755)
+        runner = self.start_runner(omp)
+        worker_id = child_id = None
+        try:
+            self.wait_for(pids_path.exists, "omp and child never started")
+            info = json.loads(pids_path.read_text())
+            worker_id = glm_runner.process_identity(info["worker"])
+            child_id = glm_runner.process_identity(info["child"])
+            runner.send_signal(SIGTERM)
+            self.assertEqual(runner.wait(timeout=20), 128 + SIGTERM)
+        finally:
+            self.stopped(runner)
+            for identity in (worker_id, child_id):
+                if identity and glm_runner.liveness(identity) == glm_runner.ALIVE:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(identity["pid"], SIGKILL)
+        self.wait_for(lambda: self.gone(worker_id) and self.gone(child_id),
+                      "worker or child process outlived stopped runner")
+
 
 if __name__ == "__main__":
     unittest.main()
