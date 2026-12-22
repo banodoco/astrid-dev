@@ -877,6 +877,82 @@ class EmberRunnerTests(unittest.TestCase):
                 self.assertRaisesRegex(ember_runner.ProofUnavailable, "lost"):
             ember_runner.open_pack_pr(spec, branch, head, 100)
 
+    def test_a_pack_pr_read_has_no_trailing_slash_and_lands_on_the_branch_its_pin_sits_on(self):
+        """TOOL-FAULT #7950609266 (22 Dec 2026): `gh api repos/{repo}/` answers 404 for every
+        repository, so every pack-PR card stopped at `pr-to-open` before its draft was looked for.
+        The repository read carries no trailing slash, and the draft PR goes to the branch its pin
+        sits on — Release 18's `release/18/main`, never the repository's frozen legacy `main`."""
+        import dataclasses
+
+        repo, branch, pin, head = ("banodoco/steerable-motion", "task/140/SM-17", "c" * 40, "d" * 40)
+        spec = dataclasses.replace(self._spec(), plan="140", card="SM-17", repo=repo,
+                                   pinned_sha=pin, landing="pack-pr", release="18")
+        pr = {"number": 109, "state": "open", "draft": True,
+              "html_url": "https://github.com/banodoco/Steerable-Motion/pull/109",
+              "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": branch, "sha": head}}
+        deadline = time.monotonic() + 30
+        seen, created = [], []
+
+        def reply(cmd, code=0, stdout="", stderr=""):
+            return subprocess.CompletedProcess(cmd, code, stdout, stderr)
+
+        def host(compare="behind", creation=0):
+            """`gh` as the fleet host serves it: the repository read, the pin's compare against the
+            release branch, the pack-PR listing, the creation, and the `gh pr create` fallback."""
+            def run(cmd, **kwargs):
+                seen.append(list(cmd))
+                if cmd[:2] != ["gh", "api"]:  # The write `gh api` was refused, tried through `gh pr create`.
+                    return reply(cmd, 1, "", "gh: Resource not accessible by integration (HTTP 403)")
+                self.assertFalse(cmd[2].endswith("/"), f"a repository read has no trailing slash: {cmd[2]}")
+                if cmd[2] == f"repos/{repo}":
+                    return reply(cmd, 0, json.dumps({"default_branch": "main"}))
+                if cmd[2] == f"repos/{repo}/compare/release/18/main...{pin}":
+                    return reply(cmd, 0, "{}") if compare == "behind" else reply(cmd, 1, "", compare)
+                if cmd[2] == f"repos/{repo}/pulls":
+                    if creation:
+                        return reply(cmd, creation, "", "gh: Resource not accessible by integration (HTTP 403)")
+                    created.append(json.loads(kwargs["input_text"]))
+                    return reply(cmd, 0, json.dumps(pr))
+                if cmd[2].startswith(f"repos/{repo}/pulls?"):
+                    return reply(cmd, 0, json.dumps([pr] if created else []))
+                raise AssertionError(cmd[2])
+            return run
+
+        with mock.patch.object(ember_runner, "_run", side_effect=host()):
+            self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, deadline), pr)
+        self.assertEqual(seen[0], ["gh", "api", f"repos/{repo}"])
+        self.assertEqual(created, [{"head": branch, "base": "release/18/main", "draft": True,
+                                    "title": "SM-17 pack proof",
+                                    "body": f"{spec.board_url}\n\nHead: {head}"}])
+        # A pin sharing no history with that release branch, and a repository with no such branch,
+        # land on the default branch.
+        for stderr in (f"gh: No common ancestor between release/18/main and {pin}. (HTTP 404)",
+                       "gh: Branch not found (HTTP 404)"):
+            created.clear(), seen.clear()
+            with self.subTest(compare=stderr), mock.patch.object(
+                    ember_runner, "_run", side_effect=host(compare=stderr)):
+                ember_runner.open_pack_pr(spec, branch, head, deadline)
+            self.assertEqual(created[0]["base"], "main")
+        # A card recording no release looks none up.
+        created.clear(), seen.clear()
+        with mock.patch.object(ember_runner, "_run", side_effect=host()):
+            ember_runner.open_pack_pr(dataclasses.replace(spec, release=""), branch, head, deadline)
+        self.assertEqual(created[0]["base"], "main")
+        self.assertEqual([cmd for cmd in seen if "compare" in cmd[2]], [])
+        created.clear(), seen.clear()
+        # A creation GitHub refuses names the branch the Lead opens the draft on.
+        with mock.patch.object(ember_runner, "_run", side_effect=host(creation=403)), \
+                self.assertRaises(ember_runner.PrRefused) as raised:
+            ember_runner.open_pack_pr(spec, branch, head, deadline)
+        self.assertEqual(raised.exception.base, "release/18/main")
+        # The repository's own read names its path, with no trailing slash, when GitHub refuses it.
+        with mock.patch.object(ember_runner, "_run", return_value=reply(
+                ["gh", "api", f"repos/{repo}"], 1, "", "gh: Not Found (HTTP 404)")), \
+                self.assertRaises(ember_runner.ProofRefused) as missing:
+            ember_runner._proof_api(repo, "", time.monotonic() + 30)
+        self.assertEqual(str(missing.exception), f"GitHub request refused at repos/{repo}: "
+                                                 f"gh exited 1: gh api repos/{repo} | stderr: gh: Not Found (HTTP 404)")
+
     def test_a_failed_gh_call_is_named_with_its_argv_and_stderr_and_without_credentials(self):
         """A recorded reason names the call that failed: its program and exit code, its argv and the
         last lines of its stderr, with tokens and a URL's credentials removed."""

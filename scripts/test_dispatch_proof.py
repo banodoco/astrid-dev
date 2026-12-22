@@ -191,7 +191,7 @@ class HostedProofTests(unittest.TestCase):
     def use_pack_venue(self):
         """The same writer in a pack repository at its recorded pin, proving on its draft PR's checks."""
         pack = replace(self.spec, repo="banodoco/steerable-motion", plan_branch=self.base,
-                       pinned_sha=self.base, landing="pack-pr")
+                       pinned_sha=self.base, landing="pack-pr", release="18")
         grant = dict(self.permit["cards"][self.key], repo=pack.repo, proof_venue="pack-pr")
         self.permit["cards"][self.key] = grant
         self.args.execute.write_text(json.dumps(self.permit))
@@ -207,6 +207,8 @@ class HostedProofTests(unittest.TestCase):
         def hosted(repo, endpoint, deadline, *, payload=None):
             if endpoint == "":
                 return {"default_branch": "main"}
+            if endpoint == f"compare/release/18/main...{self.base}":
+                return {"status": "behind"}  # The pin sits on the release branch.
             if endpoint == "pulls":
                 self.pulls.append(payload)
                 self.listed.append(self.pr)  # GitHub lists the draft once it exists.
@@ -225,7 +227,7 @@ class HostedProofTests(unittest.TestCase):
         result = self.start()
         self.assertEqual((result["status"], result["pack_pr"], result["run_url"], result["workflow"],
                           result["proof_venue"]), ("PROOF_PENDING", 98, self.pr["html_url"], "", "pack-pr"))
-        self.assertEqual(self.pulls, [dict(head=f"task/{self.key}", base="main", draft=True,
+        self.assertEqual(self.pulls, [dict(head=f"task/{self.key}", base="release/18/main", draft=True,
                                            title="RS1.18 pack proof", body=f"{self.job.spec.board_url}\n\nHead: {self.head}")])
         self.checks[1].update(status="completed", conclusion="success")
         d.tick(self.args)
@@ -293,7 +295,7 @@ class HostedProofTests(unittest.TestCase):
         refused = d.runner.ProofRefused(
             "GitHub request refused at pulls: gh exited 1: gh api repos/banodoco/steerable-motion/pulls"
             " --method POST --input - | stderr: gh: Resource not accessible by integration (HTTP 403)")
-        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> main (draft at {self.head}) ({refused})"
+        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> release/18/main (draft at {self.head}) ({refused})"
 
         def no_creation(repo, endpoint, deadline, *, payload=None):
             # A host whose gh reads the repository and lists its PRs, but cannot create one.
