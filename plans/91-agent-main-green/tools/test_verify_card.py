@@ -607,6 +607,23 @@ def test_second():
         self.assertTrue(fresh.exists())
         self.assertTrue(owned.exists())  # a live verifier owns it
 
+    def test_unopenable_stale_workdir_is_removed(self):
+        # A 0000 directory (no read/execute) makes shutil.rmtree report the failure with os.open, which needs a
+        # flags argument; the old handler called func(path) and raised TypeError, aborting cleanup and losing the
+        # verdict (AG-A5, 22 Dec 2026). rmtree_hard must clear it and still return a verdict.
+        root = self.tmp / "tmproot2"
+        root.mkdir()
+        d = root / "verify-card-open"
+        (d / "base.env" / "lib" / "sub").mkdir(parents=True)
+        (d / "base.env" / "lib" / "sub" / "x").write_text("x")
+        for p in [d, *d.rglob("*")]:           # backdate first: rglob cannot descend an unopenable dir
+            os.utime(p, (1, 1), follow_symlinks=False)
+        os.chmod(d / "base.env" / "lib", 0o000)  # unopenable: os.open fails, not just unlink
+        head = self.commit({"pkg/calc.py": FIXED_CALC})
+        out = self.verify(head, self.ADD, "product-bug", ["pkg/calc.py"], extra=["--tmp-root", str(root)])
+        self.assertVerdict(out, "PASS")
+        self.assertFalse(d.exists())
+
     def test_bad_input_is_error(self):
         out = self.verify("deadbeef", self.ADD, "product-bug", ["pkg/calc.py"])
         self.assertVerdict(out, "ERROR", "escalate")
