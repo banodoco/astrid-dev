@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — One contract review (RS1) before any persisted format, and one integrated review (R) after live proof, at most 1 round each; the first protects persisted edits and the second protects compatibility and cost claims. Next: the owner confirms the review budget, which is separate from the Wave 1 investigation authorization.
 
-**Run start:** Pending — No plan run is authorized; five Wave 1 investigation lanes were authorized separately on 22 December 2026 and are recorded under [Execution waves](tasks.md#execution-waves). Next: the owner records the fields above when the plan itself starts.
+**Run start:** Pending — No plan run is authorized; six Wave 1 investigation lanes were authorized separately on 22 December 2026 and are recorded under [Execution waves](tasks.md#execution-waves). Next: the owner records the fields above when the plan itself starts.
 
 ### Worked example
 
@@ -25,47 +25,65 @@ A proposed data shape for discussion. It is **not frozen**: `astrid.signal/candi
 ```yaml
 signal:
   schema: astrid.signal/candidate-1
+  id: kick_events_v1
   kind: events                 # or curve
   source: {digest: sha256:…, stream: a0, decode_policy: …}
+  time_authority: decoded_audio   # or cfr_video_frames, …; declared by @signal, never inferred
   timebase: {rate: [48000, 1], range: [0, 240000]}   # half-open
   quantity: kick_onset
   unit: normalized
   normalization: {range: [0, 240000], rule: min_max}
   observation_resolution: 480
-  timing_uncertainty: unknown  # never inferred from resolution
+  timing_uncertainty: unknown  # never inferred from resolution or time authority
   events: [{id: k1, at: 3000, value: 1}]
   made_by: {action: rhythm.detect, digest: …, settings: …}
 
+# Drawn overrides are a separate layer, not part of the analysed signal.
+overrides:
+  signal: kick_events_v1
+  match: {time_authority: decoded_audio, source_digest: sha256:…}
+  keys: [{at: 3000, value: 1.0}, {at: 8000, value: 0.4}]
+
+# The creator writes only the target, the source and shape; the pack owns projection.
 binding:
   binding_version: 2
   target: {family: dial, instance: rack_1/row_b, field: mix, operation: dial.mix, version: 1}
   input:
     kind: signal
-    source: {follow: song_occurrence_2}   # or {pinned: sha256:…}
-    shape: [{use: rhythm.scurve@1, with: {tension: 0.4}, inputs: {grid: kick_grid}},
-            {range: [0, 0.6]}]
-    projection:
-      stage: project                      # shape, project, lower
-      axis: frame
-      origin: clip_start
-      cells: h3_groups
-      reduction: mean
-      interpolation: hold
-      precision: f32
-      held: repeat_value_no_refire
-      kept: keep_event_ids
-      padded: pad_with_last_value
-      outside: clamp
+    source: {signal: kick_events_v1, follow: song_occurrence_2}   # one primary source; or {pinned: sha256:…}
+    shape: [{envelope: {attack: 2, release: 12}},                 # the drawn envelope comes first
+            {use: rhythm.scurve@1, with: {tension: 0.4},
+             inputs: {sidechain: {signal: energy_curve_v1, follow: song_occurrence_2}}}]
+  overrides:                      # the artist may only touch fields the target explicitly exposes
+    mix: {range: [0, 0.6]}
+
+# The pack declares the target and its sampling spec; the consumer owns projection.
+target_descriptor:
+  target: dial.mix@1
+  sampling:
+    stage: project
+    axis: frame
+    origin: clip_start
+    cells: h3_groups
+    reduction: mean
+    interpolation: hold
+    event_assignment: floor        # an event lands in the cell that contains its start time
+    precision: f32
+    held: repeat_value_no_refire
+    kept: keep_event_ids
+    padded: pad_with_last_value
+    outside: clamp
+  lowering: {preset: scalar_per_h3_group}
 ```
 
-`dial.mix@1` is illustrative; no such public operation exists yet. Scalar operations stay frozen (`reference.strength@1` is a number from 0 to 1) and temporal support is negotiated explicitly. The shot address and placement revision resolve against the selected project. Keep the analysis on the song clock. Project cues through the placement into the shot and each pass. Read the resulting values with the target’s declared rule. A phase gate limits sampling steps independently of clip time. Reuse an existing control’s address where it works. Keep spatial masks and reference-video time explicit until a provider proves their meaning.
+`dial.mix@1` is illustrative; no such public operation exists yet. Scalar operations stay frozen (`reference.strength@1` is a number from 0 to 1) and temporal support is negotiated explicitly. **One primary source per binding; auxiliary operator inputs are typed signal references included in the projection key.** Every input — primary or auxiliary — is a full reference `{signal: <id>, follow: <occurrence>}` or `{pinned: <digest>}`, never a bare name such as the old `kick_grid`, so a song swap recomputes against the current source rather than a stale one. The pack, not the creator, owns `projection` (cells, reduction, precision, held and `event_assignment: floor`): retargeting from a Dial (mean) to Kent (peak) must not carry the wrong reduction. **Drawn overrides sit in their own layer**: after re-analysis on a song swap, an override that still matches its signal's time authority and source digest is kept and the rest are flagged for the creator — never silently discarded. The shot address and placement revision resolve against the selected project. Keep the analysis on the song clock. Project cues through the placement into the shot and each pass. Read the resulting values with the target's declared rule. A phase gate limits sampling steps independently of clip time. Reuse an existing control's address where it works. Keep spatial masks and reference-video time explicit until a provider proves their meaning. A kick list is never reported as a beat grid, so no operator input is named a grid.
 
 ## Owner decisions
 
 Ruled on 22 December 2026; the earlier defaults lapse.
 
-- **D1 Delivery boundary:** Accepted — a reusable single-pass contract of Signal, Target and Binding plus a derived resolved execution plan, proving interchangeability with one reference, one colour effect, one timed Dial and one LoRA adapter. Space, block depth and generated-time reference transitions stay future capabilities (owner, 22 Dec 2026, [plan PR #5639](https://github.com/banodoco/astrid-dev/pull/5639)).
-- **D2 Placement:** Accepted — keep the project outside Release 18 on its own branch and offer compatibility fixtures to the active writers. Release 18 receives test cases within existing scope and no new card, field, gate or review round. Five Wave 1 investigation lanes are authorized on one `proto/149/<lane>` branch each with `--tools on` and `--workspace home`, restricted to new files and forbidden from opening pull requests into `release/18/*` or `task/140/*` (owner, 22 Dec 2026).
+- **D1 Delivery boundary:** Accepted — a reusable single-pass contract of Signal, Target and Binding plus a derived resolved execution plan, proving interchangeability with one constant-only reference (`reference.strength@1`), one colour effect, one timed Dial and one LoRA adapter. Space, block depth and generated-time reference transitions stay future capabilities (owner, 22 Dec 2026, [plan PR #5639](https://github.com/banodoco/astrid-dev/pull/5639)).
+- **D2 Placement:** Accepted — keep the project outside Release 18 on its own branch and offer compatibility fixtures to the active writers. Release 18 receives test cases within existing scope and no new card, field, gate or review round. Six Wave 1 investigation lanes (P1–P4, V1 and the new P5 Extension lane) are authorized on one `proto/149/<lane>` branch each with `--tools on` and `--workspace home`, restricted to new files and forbidden from opening pull requests into `release/18/*` or `task/140/*` (owner, 22 Dec 2026).
 - **D3 Delayed Dials delivery:** Accepted — hold the two-method claim until a real rack and loader are qualified. A test double never counts as a working Dial, and the transferable work continues in the meantime (owner, 22 Dec 2026). MOD-7 records the refusal while the transferable work lands.
 
 ### Technical questions to resolve by experiment
@@ -80,7 +98,7 @@ Ruled on 22 December 2026; the earlier defaults lapse.
 | When may pack code run inside a binding? | Pure operators only: named inputs, no I/O, no undeclared randomness, recomputed under `follow`, with the evaluated output frozen with each take. | If an operator needs I/O, models or hidden state it becomes an action with the same recompute rule. If a target needs a genuinely new socket, clock or write surface, it returns to core review. |
 | How much proof does a local draft need? | A draft runs immediately with an "application unobserved" warning while timing, conflict, permission and spend checks still apply. | A draft cannot be published or support a sync claim; promotion waits until `pack check` reports every requirement as met. |
 | How are colour collisions resolved? | Advance state for every event and emit the final colour for that frame, preserving event lineage. | If dropping a cue would shift every later colour or breaks the integrated-composition proof (T12), keep the advancing rule. |
-| Which sources are in scope for exact sync? | Decoded audio at a constant positive speed, constant frame rate and a single H3 pass. | Optical flow, MIDI, VFR, live OSC and generated-time beat bindings need their own time authority; refuse exact sync and name the missing authority rather than approximating it. |
+| Which sources are in scope for exact sync? | Decoded audio at a constant positive speed, constant frame rate and a single H3 pass; a constant-frame-rate rehearsal video also qualifies as a movement curve with frame-index time authority and no onset-accuracy claim. | Optical flow, MIDI, VFR, live OSC and generated-time beat bindings need their own time authority; refuse exact sync and name the missing authority rather than approximating it. |
 | Is a private feasibility slice enough for completion? | No. It proves timing, refused routes and one private fixture only. | Completion needs a real Dial, a compatible motion LoRA, exact colour, bounded stacking and live qualification, and the slice's own format is deleted afterwards. |
 
 ## Source identities
@@ -90,7 +108,7 @@ Inspection snapshot on 22 December 2026. Rebase the evidence at intake. No relea
 - [Astrid-dev](https://github.com/banodoco/astrid-dev/commit/b1f99d07bd21f6d7b87ef87046c5967a6c446381) is the planning baseline. [Steerable Motion 6448b39](https://github.com/banodoco/Steerable-Motion/commit/6448b39b84244ffc8f8f779a469cf3e960bf8ee0) is the inspected pack on `release/18/main`. [Agent PR 954](https://github.com/banodoco/astrid-agent/pull/954) delivered the [installed fixture](https://github.com/banodoco/astrid-agent/blob/3e4683a2aed77e88105535ef8d39922dd29b9046/tests/packs/h3_av/test_provider_snapshot_integration.py#L75-L142) on `release/18/plan-141`. Agent [main](https://github.com/banodoco/astrid-agent/blob/4b85af52990e4655ff3bbabf8df1b1ce4559f289/astrid/packs/h3_av/pack.yaml) and [Release 18 main](https://github.com/banodoco/astrid-agent/blob/f0e3fa1d3bb0f3903e8a6bcd0e316646f12f795a/astrid/packs/h3_av/pack.yaml) still contained the old donor at inspection.
 - [SM-17 dispatch](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-7949568781) and [open PR 109](https://github.com/banodoco/Steerable-Motion/pull/109) establish active integration. The [registered rack](https://github.com/banodoco/Steerable-Motion/blob/6448b39b84244ffc8f8f779a469cf3e960bf8ee0/subpacks/dials/extensions/steerable_motion.provider/rack.yaml#L168-L176) describes a fixed row. The [candidate test](https://github.com/banodoco/Steerable-Motion/blob/8ac686a81de37e3b311c5b94e0f8288b65cbf8cc/subpacks/nkd/tests/test_steering_delivery.py#L182-L221) expects an unprovisioned loader and unavailable rack. Verify real loader, library, single rack identity, timed invocation and observed result individually. Coordinate with [140](../140-h3-reference-controls/tasks.md) before assigning any missing work.
 - [Teimlein 69596fb](https://github.com/banodoco/teimlein/blob/69596fb7058cf59a10dd287aae5ac3275f00e556/open_timeline/compose.py#L43-L60) evaluates rational keys and distinguishes local and composition time. [Agent preflight tests](https://github.com/banodoco/astrid-agent/blob/4a9c4802f9766ffc37c81cb4db7a1ea813a9cf87/tests/core/pack/test_public_capabilities.py#L584-L743) exercise stale choices and revision binding. Reuse those behaviours in both clients.
-- [Kent 69596fb](https://github.com/Kentskooking/ComfyUI-MiniMaxH3-Experiment/tree/e5d518a8c27c945ec2995fa76873b1f7055cfe99) and [Dials a0a8a8f6](https://github.com/matlowai/ComfyUI-Dials/tree/a0a8a8f6ebe3f2b78904a6a106501f1bfdcb3a0c) are external pins, not Astrid packs: neither has a `pack.yaml`, so both are read as source evidence rather than installed add-ons. Each Wave 1 experiment records its own bases instead of sharing one pair of pins.
+- [Kent e5d518a8](https://github.com/Kentskooking/ComfyUI-MiniMaxH3-Experiment/tree/e5d518a8c27c945ec2995fa76873b1f7055cfe99) and [Dials a0a8a8f6](https://github.com/matlowai/ComfyUI-Dials/tree/a0a8a8f6ebe3f2b78904a6a106501f1bfdcb3a0c) are external pins, not Astrid packs: neither has a `pack.yaml`, so both are read as source evidence rather than installed add-ons (Kent therefore needs the wrapper pack built in MOD-6). Each Wave 1 experiment records its own bases instead of sharing one pair of pins.
 
 ## References
 
