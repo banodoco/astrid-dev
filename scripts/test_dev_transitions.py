@@ -6033,6 +6033,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-accept", *self.accept_args("--approved", self.ruling(sender=local)))
         self.assertEqual(self.plan_ref(), self.head)
 
+    def test_accept_takes_a_ruling_from_an_orchestrator_recorded_by_an_ec2_instance_id(self):
+        """EC2-hosted lane orchestrators (TOOL-FAULT #7937175746): the brief's Orchestrator line
+        records an EC2 instance ID (`i-…`), and its RULING is accepted by `task accept --approved`."""
+        from otto_dev import _dev_named_identities
+
+        self.assertEqual(
+            _dev_named_identities("EC2 host `i-0329d7a543e566939`, signing `steerable-motion-orchestrator`", "orchestrator"),
+            {"i-0329d7a543e566939", "steerable-motion-orchestrator"},
+        )
+        self.assertEqual(_dev_named_identities("EC2 host i-01234567", "orchestrator"), {"i-01234567"})
+        self.assertEqual(_dev_named_identities("EC2 host `i-0329d7a543e566939`", "manager"), set())
+        self.assertEqual(_dev_named_identities("EC2 host `i-0123456` `i-0123456789abcdef01` `x-i-01234567`", "orchestrator"), set())
+
+        self.accept_setup("Windows not run")
+        ec2_host = "i-0329d7a543e566939"
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        text = brief.read_text(encoding="utf-8")
+        brief.write_text(text.replace(f"**Orchestrator:** mailbox `{self.ORCHESTRATOR}`",
+                                      f"**Orchestrator:** EC2 host `{ec2_host}`, signing `{self.ORCHESTRATOR}`"),
+                         encoding="utf-8")
+        self.refused_accept("not a recorded orchestrator", "--approved",
+                            self.ruling(sender="i-0329d7a543e566930"))
+        self.accepted("task-accept", *self.accept_args("--approved", self.ruling(sender=ec2_host)))
+        self.assertEqual(self.plan_ref(), self.head)
+
     def test_accept_takes_a_lead_ruling_only_for_a_proof_routed_to_that_lead(self):
         """A silent-orchestrator fallback routes the proof to the Release Lead; the Lead rules and
         the recorded dispatcher still executes acceptance."""
