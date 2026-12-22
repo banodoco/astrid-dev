@@ -88,6 +88,7 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 - **Early start and routes (owner, 13 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)):** the lane runs now under the Entry gate's early-start terms, on the Routes above.
 - **Placement:** one R18 lane for the three product projects. Keep the independent format and R19 adoption separate (owner, 13 Dec 2026, [scope request](https://github.com/banodoco/astrid-dev/pull/4428)).
 - **Dispatcher custody (Lead, 19 Dec 2026, [R163](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7874162737)):** host `i-034273ed68e01968a` holds the timeline-fit dispatcher custody, sharing the host with Steerable Motion and keeping a separate state directory per lane; that dispatcher starts the Plan 138 `R` S-route reviewer.
+- **Focused-proof commit trailers (orchestrator, 22 Dec 2026):** every dispatched writer ends its last commit with exactly one `Proof:` trailer holding the card's bare selector(s) — pytest node ids or Vitest file paths, space-separated — never a command, flags, quoting or shell syntax; the dispatch prompt quotes the card's bare selector, not the whole command, and hosted `focused-proof.yml`/the Agent proof workflow builds the command (recurrence: `R1.11`, `R1.1b-app`, `R1.3`, `R1.9`, [#4449](https://github.com/banodoco/astrid-dev/issues/4449#issuecomment-7936678275)).
 
 ## Context
 
