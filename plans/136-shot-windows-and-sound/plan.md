@@ -4,7 +4,7 @@
 
 **Goal:** A creator can shorten one use of a shot without changing another use, spilling audio settings or shifting the score.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-fit-orchestrator
 
@@ -43,3 +43,5 @@ On a disposable project, preview and save the second-use cut, reload, export, un
 ## Delivery
 
 Give [PG-5](../138-portable-producers-in-the-stage/journey.md) a runnable project builder, versioned expected frames and samples, request, inverse and retry evidence from SWN-7. Record the actual commands and hashes. Budget one local install and a replay after landing. Record CPU time and scratch space separately from engineering days.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/838; https://github.com/banodoco/astrid-app/pull/465; https://github.com/banodoco/astrid-dev/pull/5686; https://github.com/banodoco/astrid-runtime/pull/175
