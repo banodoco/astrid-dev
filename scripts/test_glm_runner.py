@@ -267,6 +267,14 @@ class GlmRunnerTests(unittest.TestCase):
             glm_runner.reserve(self.ledger, 30, 10, "new", allow_uncertain=("old",),
                                owner_authority="owner-123")
 
+    def test_clean_ledger_accepts_owner_authority_without_uncertain_override(self):
+        attempt = glm_runner.reserve(self.ledger, 30, 10, "clean-with-authority",
+                                     owner_authority="#1/7903096840")
+        data = json.loads(self.ledger.read_text())
+        self.assertEqual(data["attempts"][attempt]["owner_authority"], "#1/7903096840")
+        self.assertNotIn("owner_override", data["attempts"][attempt])
+        self.assertEqual(self.run_cli("--owner-authority", "#1/7903096840"), 0)
+
     def test_dispatcher_reservation_preserves_uncertain_accounting(self):
         import ember_runner
         first = glm_runner.reserve(self.ledger, 30, 10, "old", route="deepseek-flash")

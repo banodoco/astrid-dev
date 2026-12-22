@@ -222,7 +222,7 @@ def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str 
     """Reserve ``amount`` against ``ceiling``; return the attempt ID or raise."""
     with _locked(ledger) as data:
         totals = ledger_totals(data)
-        if ((totals["uncertain"] or allow_uncertain or owner_authority)
+        if ((totals["uncertain"] or allow_uncertain)
                 and (set(allow_uncertain) != set(totals["uncertain"])
                      or not totals["uncertain"] or not owner_authority.strip())):
             raise LedgerRefused("uncertain charge on " + ", ".join(totals["uncertain"])
@@ -235,6 +235,8 @@ def reserve(ledger: Path, ceiling: float, amount: float, label: str, route: str 
                                         "started": time.time(), "runner": runner_identity()}
         if totals["uncertain"]:
             data["attempts"][attempt_id]["owner_override"] = {"authority": owner_authority, "uncertain": sorted(totals["uncertain"])}
+        elif owner_authority.strip():
+            data["attempts"][attempt_id]["owner_authority"] = owner_authority.strip()
         return attempt_id
 
 
