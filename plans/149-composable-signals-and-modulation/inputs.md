@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — One contract review (RS1) before any persisted format, and one integrated review (R) after live proof, at most 1 round each; the first protects persisted edits and the second protects compatibility and cost claims. Next: the owner confirms the review budget, which is separate from the Wave 1 investigation authorization.
 
-**Run start:** Pending — No plan run is authorized; six Wave 1 investigation lanes were authorized separately on 22 December 2026 and are recorded under [Execution waves](tasks.md#execution-waves). Next: the owner records the fields above when the plan itself starts.
+**Run start:** Lane [open-h3](../../releases/19/briefs/open-h3.md): the brief records the owner's go, authority and limits. Owner go recorded 22 Dec 2026 ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)): Release 19 `open-h3` lane on `i-0f147bffe8386d24d` (`release/19/plan-149`, strictly zero PRs/merges into `release/18/*`). **Check-ins:** Fast Pulse + 3 h fresh-Opus Deep Dive. Stop on pause or closure.
 
 ### Worked example
 
