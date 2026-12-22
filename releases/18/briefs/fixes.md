@@ -64,7 +64,7 @@ Creators stop hitting the friction triaged for Release 18. Each sweep row is fix
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | Release 17 freeze or publication, open bring-ins, `copy.ts` writer order | lane done |
-| Zoom-out | off | none | — |
+| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4423](https://github.com/banodoco/astrid-dev/issues/4423) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | lane done |
 
 Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
