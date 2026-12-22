@@ -86,6 +86,7 @@
         "scripts/test_task_dispatch.py",
         "scripts/test_task_dispatch_e2e.py",
         "scripts/test_transfer_replay.py",
+        "scripts/test_unit_helper.py",
         "scripts/test_views.py",
         "scripts/test_vision_roadmap.py",
         "scripts/test_vision_subject.py",

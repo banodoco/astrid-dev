@@ -236,6 +236,32 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual((self.dispatches, self.listings), ([], 0))
         self.post.assert_called_once()
 
+    def test_pack_pr_venue_polls_and_publishes_reordered_subpack_selectors(self):
+        self.use_pack_venue()
+        pack = replace(
+            self.job.spec,
+            scope="Steerable-Motion `providers/reference_contract.py`, `subpacks/context_smashing` fixtures",
+            proof=("From the Steerable-Motion root run `python -m pytest -q "
+                   "tests/packs/steerable_motion/test_reference_contract.py`, then from the subpack run "
+                   "`python -m pytest -q tests/test_omni_blend.py`."),
+        )
+        grant = self.permit["cards"][self.key]
+        self.job = replace(self.job, spec=pack, authority=d.proof_authority(self.permit, pack, grant))
+        self.load.return_value = pack
+        trailer = "subpacks/context_smashing/tests/test_omni_blend.py tests/packs/steerable_motion/test_reference_contract.py"
+        self.worker.side_effect = lambda on_start, before_push, focused_handoff, **kw: (
+            on_start(self.base), before_push(), focused_handoff(self.base, self.head, trailer, self.args.base_dir/"worktree")
+        )[-1]
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="in_progress", conclusion=None)]
+        result = self.start()
+        self.assertEqual((result["status"], result["selectors"]), ("PROOF_PENDING", trailer))
+        self.checks[1].update(status="completed", conclusion="success")
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.assertIn(f"READY-PROOF banodoco/steerable-motion task/{self.key} {self.head} {trailer} "
+                      f"(pack PR checks: {self.pr['html_url']}) claims left: none", self.comments[-1]["body"])
+
     def test_pack_pr_venue_publishes_one_block_for_a_failed_check(self):
         self.use_pack_venue()
         self.checks = [dict(name="lint", status="completed", conclusion="success"),

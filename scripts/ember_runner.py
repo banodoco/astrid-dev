@@ -97,7 +97,11 @@ RECORDS_PROOF_BASE_REF = "origin/main"
 _APP_SELECTOR_RE = re.compile(r"(?:src|config/vite|supabase/functions)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*"
                               r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.test\.tsx?")
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
-_SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
+_SELECTOR_RE = re.compile(
+    r"(?:(?<![\w./:-])(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*tests?/[^\s`]+\.(?:py|tsx?)"
+    r"|src/[\w./-]+\.test\.tsx?"
+    r"|(?<![\w./:-])(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*test_\w+\.py)(?:::[\w:.\[\]-]+)?"
+)
 # Keep the entire Vitest token, including unsupported prefixes and suffixes.
 # The push validator must see e.g. a line number or .snap and refuse it.
 _APP_CARD_RE = re.compile(r"\S+\.test\.tsx?\S*|" + _SELECTOR_RE.pattern)
@@ -1226,6 +1230,14 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
                           "command run just `--collect-only -q` on its files. Hosted proof runs the full "
                           "integration suites on your pushed commit. Commit before you finish. ")
 
+# A native author judges instead of typing: its routine work goes to scripts/unit_helper.py
+# (owner, 14 Dec 2026: Opus provides judgment and Muse or GLM do the work).
+FARM_OUT_NOTE = (
+    "You are the judge, not the typist: send implementation, search, test runs and mechanical edits to "
+    "`scripts/unit_helper.py` (route N for routine work, route X for hard work), which runs one bounded "
+    "sub-task in a scratch worktree and returns its diff. Review each returned diff, apply what is right, "
+    "write yourself only what needs your judgment, and name each helper call in your reply.\n")
+
 
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
@@ -1263,6 +1275,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         )
         + f"Decide yourself anything inside May touch that keeps every existing assertion. "
         f"Then stop. Do not merge, tick tasks.md or start another task.\n"
+        + (FARM_OUT_NOTE if native else "")
     )
 
 
@@ -1291,6 +1304,83 @@ def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
                 normalized.append(sel)
         return " ".join(dict.fromkeys(normalized))
     return ""
+
+
+def _subpack_prefix_allowed(prefix: str, scope: str) -> bool:
+    """Whether `prefix` (without trailing slash) is a valid pack/subpack root for a relative selector."""
+    parts = prefix.split("/")
+    if not parts or any(p in {"", ".", ".."} for p in parts):
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", prefix):
+        return False
+    # A `subpacks/<name>` prefix is a standard pack sub-root; any other nested prefix must be
+    # explicitly named in the card's Scope.
+    if len(parts) >= 2 and parts[0] == "subpacks":
+        return True
+    return bool(scope) and bool(re.search(rf"(?<![\w./-]){re.escape(prefix)}(?![\w.-])", scope))
+
+
+def _selector_matches_expected(actual: str, expected: str, *, repo: str = "", scope: str = "",
+                               worktree: Path | None = None) -> bool:
+    if actual == expected:
+        return True
+    if repo == "banodoco/astrid-app":
+        return False
+    if not _SELECTOR_RE.fullmatch(actual):
+        return False
+    suffix = "/" + expected
+    if not actual.endswith(suffix):
+        return False
+    prefix = actual[:-len(suffix)]
+    if not _subpack_prefix_allowed(prefix, scope):
+        return False
+    if worktree is not None:
+        # Never let a nested file shadow an existing root-level selector named on the card.
+        expected_file = worktree / expected.split("::", 1)[0]
+        actual_file = worktree / actual.split("::", 1)[0]
+        if expected_file.exists() or not actual_file.exists():
+            return False
+    return True
+
+
+def proof_selectors_match(actual: str, expected: str, *, repo: str = "", scope: str = "",
+                          worktree: Path | None = None) -> bool:
+    """Whether a commit's `Proof:` selectors match the card's expected selectors.
+
+    Matching is order-insensitive (exact 1-to-1 correspondence without duplicates or extras).
+    Outside `banodoco/astrid-app`, a repo-rooted pack/subpack selector (`<prefix>/<expected>`,
+    such as `subpacks/context_smashing/tests/test_omni_blend.py`) also matches a card's
+    subpack-relative selector (`tests/test_omni_blend.py`) when `<prefix>` is a valid subpack
+    root (or named in the card's Scope) and, when a worktree is available, the unprefixed path
+    does not exist while the repo-rooted path does.
+    """
+    actual_tokens = actual.split()
+    expected_tokens = expected.split()
+    if not actual_tokens or not expected_tokens:
+        return False
+    if len(actual_tokens) != len(expected_tokens) or len(set(actual_tokens)) != len(actual_tokens):
+        return False
+    if set(actual_tokens) == set(expected_tokens):
+        return True
+    if repo == "banodoco/astrid-app":
+        return False
+    expected_set = set(expected_tokens)
+    actual_set = set(actual_tokens)
+    unmatched_actual = [t for t in actual_tokens if t not in expected_set]
+    unmatched_expected = [t for t in expected_tokens if t not in actual_set]
+    if len(unmatched_actual) != len(unmatched_expected):
+        return False
+    remaining = list(unmatched_expected)
+    for act in unmatched_actual:
+        match_idx = next(
+            (i for i, exp in enumerate(remaining)
+             if _selector_matches_expected(act, exp, repo=repo, scope=scope, worktree=worktree)),
+            None,
+        )
+        if match_idx is None:
+            return False
+        remaining.pop(match_idx)
+    return not remaining
 
 
 def parse_muse_json_steps(stdout: str) -> int:
@@ -1550,6 +1640,65 @@ def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False)
     return env
 
 
+def worker_command(provider: str, model: str, prompt_file: Path, response: Path, worktree_path: Path, *,
+                    max_steps: int = DEFAULT_MAX_STEPS, effort: str | None = None,
+                    muse_cli_login: bool = False, codex_binding: dict | None = None) -> tuple[list[str], str]:
+    """One CLI worker's argv and its stdin: `muse exec` for Muse, `codex exec` for Codex.
+
+    Muse Standard reads `META_API_KEY` from stdin only (`--api-key-stdin`), never from argv. A bound
+    Codex route confines its shell commands to `CODEX_COMMAND_ENV`; the key itself is passed by
+    `run_worker`, by environment name only.
+    """
+    if provider == "muse":
+        cmd = ["muse", "exec", "--provider", "meta", "--model", model,
+               "--contributor-mode", "off", "--prompt-file", str(prompt_file),
+               "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
+               "--json", "--yolo"]
+        stdin = ""
+        if not muse_cli_login:
+            if not os.environ.get("META_API_KEY"):
+                raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
+            cmd.append("--api-key-stdin")
+            stdin = os.environ["META_API_KEY"] + "\n"
+    else:
+        cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
+               "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+        if codex_binding:
+            names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+            cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                          "-c", "shell_environment_policy.ignore_default_excludes=true"]
+        stdin = prompt_file.read_text(encoding="utf-8")
+    return cmd, stdin
+
+
+def run_worker(cmd: list[str], stdin: str, worktree_path: Path, *, provider: str, cache_dir: Path,
+               timeout_seconds: float, muse_cli_login: bool = False,
+               codex_binding: dict | None = None) -> subprocess.CompletedProcess[str]:
+    """Run one CLI worker (`worker_command`) in `worktree_path` under a fresh HOME (`_worker_env`).
+
+    A bound Codex route gets a private CODEX_HOME inside that HOME, removed with it. The key goes by
+    environment only, by name from the binding, never in argv, files or logs.
+    """
+    worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
+    try:
+        if codex_binding:
+            home = Path(worker_env["HOME"]) / ".codex"
+            home.mkdir(mode=0o700)
+            shutil.copyfile(codex_binding["config"], home / "config.toml")
+            (home / "config.toml").chmod(0o600)
+            worker_env["CODEX_HOME"] = str(home)
+            key_env = codex_binding.get("key_env")
+            if key_env:
+                if not os.environ.get(key_env):
+                    raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+                worker_env[key_env] = os.environ[key_env]
+        return subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
+                               input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+    finally:
+        if worker_env.get("HOME") != os.environ.get("HOME"):
+            shutil.rmtree(worker_env["HOME"], ignore_errors=True)
+
+
 def run_ember_card(**kwargs) -> dict:
     """Compatibility entry point for the existing Ember CLI and callers."""
     if not kwargs.get("muse_cli_login") and not os.environ.get("META_API_KEY"):
@@ -1789,27 +1938,12 @@ def run_card(
                        "Proof: <selectors> line, and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
         stage = f"{provider} exec"
-        if provider == "muse":
-            cmd = ["muse", "exec", "--provider", "meta", "--model", model,
-                   "--contributor-mode", "off", "--prompt-file", str(prompt_file),
-                   "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
-                   "--json", "--yolo"]
-            stdin = ""
-            if not muse_cli_login:
-                if not os.environ.get("META_API_KEY"):
-                    raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
-                cmd.append("--api-key-stdin")
-                stdin = os.environ["META_API_KEY"] + "\n"
-        elif provider == "deepseek-flash":
+        if provider == "deepseek-flash":
             pass  # Runs through the Modal OMP harness below, not a local CLI.
         elif not native_handoff:
-            cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
-                   "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
-            if codex_binding:
-                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
-                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
-                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
-            stdin = prompt_file.read_text(encoding="utf-8")
+            cmd, stdin = worker_command(provider, model, prompt_file, response, worktree_path,
+                                        max_steps=max_steps, effort=effort, muse_cli_login=muse_cli_login,
+                                        codex_binding=codex_binding)
         attempt = None
         if provider == "deepseek-flash":
             # The ledger reserves before the start acknowledgement: a refused reserve starts no
@@ -1847,26 +1981,9 @@ def run_card(
                 raise _WorkerBlocked(f"{stage} failed (exit {exit_code}, steps={steps})")
         else:
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
-            worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
-            try:
-                if codex_binding:
-                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
-                    # environment only, by name from the permit, never in argv, files or logs.
-                    home = Path(worker_env["HOME"]) / ".codex"
-                    home.mkdir(mode=0o700)
-                    shutil.copyfile(codex_binding["config"], home / "config.toml")
-                    (home / "config.toml").chmod(0o600)
-                    worker_env["CODEX_HOME"] = str(home)
-                    key_env = codex_binding.get("key_env")
-                    if key_env:
-                        if not os.environ.get(key_env):
-                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
-                        worker_env[key_env] = os.environ[key_env]
-                proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
-                                      input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
-            finally:
-                if worker_env.get("HOME") != os.environ.get("HOME"):
-                    shutil.rmtree(worker_env["HOME"], ignore_errors=True)
+            proc = run_worker(cmd, stdin, worktree_path, provider=provider, cache_dir=cache_dir,
+                              timeout_seconds=timeout_seconds, muse_cli_login=muse_cli_login,
+                              codex_binding=codex_binding)
             if provider == "muse":
                 steps = parse_muse_json_steps(proc.stdout)
             else:
@@ -1926,10 +2043,11 @@ def run_card(
         def verify_selectors():
             expected = extract_proof_selectors("", spec.proof, spec.repo)
             if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
-                    or (expected and selectors.split() != expected.split())):
+                    or (expected and not proof_selectors_match(
+                        selectors, expected, repo=spec.repo, scope=spec.scope, worktree=worktree_path))):
                 raise ProofError("missing focused selectors or Proof trailer differs from the card")
             if event == "push":
-                check_push_trailer(commit_msg, expected or selectors, repo=spec.repo)
+                check_push_trailer(commit_msg, selectors, repo=spec.repo)
 
         if focused_handoff and not records_proof_route(spec.repo):
             # The dispatcher owns publication after this point. Keep the checkout
