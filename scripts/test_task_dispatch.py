@@ -4675,6 +4675,68 @@ class ClaimRefusalSummaryTests(unittest.TestCase):
         self.assertIn("unverified dependency Plan 141 EX-1", summary)
         self.assertNotIn("close-task.md#the-closed-line", summary)
 
+class NativeBudgetAndAppSelectorTests(unittest.TestCase):
+    def test_native_reply_grants_full_worker_budget_after_author_takes_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            state.mkdir()
+            prompt = Path(tmp) / "prompts" / "start.txt"
+            prompt.parent.mkdir()
+            prompt.write_text("prompt body", encoding="utf-8")
+            job = d.Job(fixtures.EmberRunnerTests()._spec(), "lane-141-EX-5-3", d.PARENT,
+                        "modal/zai-org/GLM-5.4", "default", ("docs/a",), native=True)
+            # Initial deadline is 100 + 100 = 200; author takes at t=195 (only 5s left on pre-take clock)
+            # and replies at t=260, well past the original 200 deadline but within its 100s worker_budget.
+            clock = [100.0]
+            step = [0]
+
+            def fake_monotonic():
+                return clock[0]
+            taken_snapshot = {}
+
+            def fake_sleep(_):
+                step[0] += 1
+                if step[0] == 1:
+                    clock[0] = 195.0
+                    d.relay(state, job.holder, "sm-ex5-x3")
+                elif step[0] == 2:
+                    taken_snapshot.update(json.loads((state / f"{job.holder}.json").read_text()))
+                    clock[0] = 260.0
+                    d.relay(state, job.holder, "sm-ex5-x3", "COMMIT docs/a\nProof: test_a.py")
+                else:
+                    clock[0] += 500.0
+
+            with patch.object(d.time, "monotonic", side_effect=fake_monotonic), \
+                    patch.object(d.time, "sleep", side_effect=fake_sleep):
+                reply = d.native_reply(job, state, prompt, Path(tmp), 200.0, worker_budget=100.0)
+            self.assertEqual(reply, "COMMIT docs/a\nProof: test_a.py")
+            self.assertEqual(taken_snapshot["native_agent"], "sm-ex5-x3")
+            self.assertIn("taken_at", taken_snapshot)
+
+    def test_app_node_test_only_card_reports_non_vitest_selector_cause(self):
+        spec = replace(
+            fixtures.EmberRunnerTests()._spec(),
+            repo="banodoco/astrid-app",
+            proof="Local: `node --test scripts/installer/release-sync.test.mjs` passes.",
+        )
+        ctx = SimpleNamespace(number="31", lane="fixes", brief_path="releases/18/briefs/fixes.md")
+        permit = {
+            "session": "disp-1",
+            "cards": {"31/RS1.18": {"paths": ["scripts/installer/release-sync.mjs"],
+                                    "claims_left": "local node --test only"}},
+            "astra": "gpt-6.3-astra",
+            "astra_transport": "cli",
+        }
+        args = SimpleNamespace(native_parent=False, native_astra=None, muse_cli_login=False)
+        with patch.object(d, "context", return_value=ctx), \
+                patch.object(d, "plan_dispatcher", return_value={"session": "disp-1"}), \
+                patch.object(d, "card_specs", return_value=[spec]), \
+                patch.object(d, "pack_pr_venue", return_value=""):
+            with self.assertRaisesRegex(ValueError,
+                                        r"record focused test selectors.*focused-proof\.py.*release-sync\.test\.mjs"):
+                d.prepare("31/RS1.18", "START", permit, args)
+
+
 def detached_pass(config_path):
     """One execute pass under the stubs a real child process cannot inherit, for the tests that start a pass
     with --detach, and the launcher that starts it: both run this file with the config in `DETACHED_PASS`.

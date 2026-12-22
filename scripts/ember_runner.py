@@ -26,6 +26,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import glm_runner as modal  # noqa: E402
+import otto.runtime.routing as otto_routing  # noqa: E402
 from workspace import ROOT, get_workspace  # noqa: E402
 
 DEFAULT_MODEL = "muse-ember-1.1"
@@ -35,6 +36,33 @@ DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
 # and relays its final message through the native handoff. Its exact binding comes from the permit.
 PARENT_PROVIDER = "parent"
 MANAGED_PROFILE = "modal-v1"
+_CODEX_WORKER = re.compile(r"^codex(?:[/-]|$)")
+_MANAGED_DEFAULTS = {
+    "N": ("deepseek-flash", modal.MANAGED_DEEPSEEK_MODEL, None),
+    "X": (PARENT_PROVIDER, "aws/us.anthropic.claude-sonnet-5-5", "default"),
+    "S": (PARENT_PROVIDER, "gcp/google/gemini-4-neon", "high"),
+}
+
+
+def managed_profile_binding(root: Path, route: str) -> tuple[str, str, str | None] | None:
+    """Expected (provider, model, effort) for `route` under `MANAGED_PROFILE`.
+
+    Reads `otto.runtime.routing.optional_routing(workspace=root)` identically to
+    `task_dispatch.managed_routes`, falling back to `_MANAGED_DEFAULTS` when no
+    routing table defines the route.
+    """
+    if route not in _MANAGED_DEFAULTS:
+        return None
+    table = otto_routing.optional_routing(workspace=root)
+    entry = (table.get("routes") or {}).get(route) if table else None
+    if entry is None:
+        return _MANAGED_DEFAULTS[route]
+    model = entry["model"]
+    if route == "N":
+        return ("deepseek-flash", model, None)
+    transport = "cli" if _CODEX_WORKER.match(model) else entry["transport"]
+    expected_provider = "codex" if transport == "cli" else PARENT_PROVIDER
+    return (expected_provider, model, entry["effort"])
 _PARENT_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}")
 _PARENT_EFFORT = re.compile(r"[a-z][a-z0-9-]{0,15}")
 
@@ -105,6 +133,11 @@ _SELECTOR_RE = re.compile(
 # Keep the entire Vitest token, including unsupported prefixes and suffixes.
 # The push validator must see e.g. a line number or .snap and refuse it.
 _APP_CARD_RE = re.compile(r"\S+\.test\.tsx?\S*|" + _SELECTOR_RE.pattern)
+# Non-Vitest node --test files in banodoco/astrid-app (e.g. scripts/installer/*.test.mjs);
+# not executable by astrid-app/.github/focused-proof.py until that workflow adds node --test.
+_APP_NODE_TEST_RE = re.compile(
+    r"(?<![\w./:-])(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.test\.mjs\b"
+)
 
 
 @dataclass(frozen=True)
@@ -1557,12 +1590,19 @@ def _check_scope(paths: list[str], allowed: tuple[str, ...]) -> None:
 
 
 def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
-                            allowed: tuple[str, ...]) -> None:
-    """Codex workspace-write can edit files but may have read-only Git metadata."""
+                            allowed: tuple[str, ...], *, allow_trailer_only: bool = False) -> None:
+    """Codex workspace-write can edit files but may have read-only Git metadata.
+
+    When `allow_trailer_only` is true (a supervised `task_tip` retry whose tree is already
+    committed and only its `Proof:` trailer needs correction), an unchanged worktree with a
+    card-matching `Proof:` line creates a fast-forward `--allow-empty` commit preserving the
+    exact tree without rewriting history.
+    """
     if not allowed or not response.is_file() or response.stat().st_size > 8192:
         return
     lines = response.read_text(encoding="utf-8").strip().splitlines()
-    if len(lines) < 2 or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
+    min_lines = 1 if allow_trailer_only else 2
+    if len(lines) < min_lines or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
         return
     paths = []
     for line in lines[:-1]:
@@ -1572,11 +1612,27 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
         if (worktree / match[1]).is_dir():
             return
         paths.append(match[1])
-    _check_scope(paths, allowed)
-    _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
-    _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
-          "-m", lines[-1], "--", *paths], cwd=worktree)
-
+    if paths:
+        _check_scope(paths, allowed)
+        _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
+    staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
+    staged_paths = [p for p in staged.stdout.split("\0") if p]
+    if staged_paths:
+        _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
+              "-m", lines[-1], "--", *paths], cwd=worktree)
+        return
+    if not allow_trailer_only or _run(["git", "status", "--porcelain"], cwd=worktree).stdout:
+        return
+    trailer_selectors = lines[-1][6:].strip()
+    expected = extract_proof_selectors("", spec.proof, spec.repo)
+    if (not trailer_selectors
+            or (expected and not proof_selectors_match(
+                trailer_selectors, expected, repo=spec.repo, scope=spec.scope, worktree=worktree))
+            or (spec.repo == "banodoco/astrid-app"
+                and not all(_APP_SELECTOR_RE.fullmatch(w) for w in trailer_selectors.split()))):
+        return
+    _run(["git", "commit", "--allow-empty", "-m", f"{spec.card} ({spec.plan})",
+          "-m", lines[-1]], cwd=worktree)
 
 CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
 
@@ -1827,19 +1883,16 @@ def run_card(
     spec = spec or load_card_spec(root, plan, card, lane=lane, repo_override=repo, branch_override=base_ref)
     if (str(plan), card) != (spec.plan, spec.card):
         raise ValueError("resolved card does not match request")
+    expected_managed = managed_profile_binding(root, spec.route) if managed_profile else None
     if managed_profile:
-        if managed_profile != MANAGED_PROFILE or not (
-                spec.route == "N" and provider == "deepseek-flash"
-                or spec.route == "X" and provider == PARENT_PROVIDER
-                and (model, effort) == ("aws/us.anthropic.claude-sonnet-5-5", "default")
-                or spec.route == "S" and provider == PARENT_PROVIDER
-                and (model, effort) == ("gcp/google/gemini-4-neon", "high")):
+        if (managed_profile != MANAGED_PROFILE or expected_managed is None
+                or (provider, model, effort) != expected_managed):
             raise ValueError("worker disagrees with managed profile")
     if provider == "muse":
         if spec.route != "N" or model != DEFAULT_MODEL or effort is not None:
             raise ValueError("Muse requires an N card and Ember Standard")
     elif provider == "deepseek-flash":
-        expected_model = modal.MANAGED_DEEPSEEK_MODEL
+        expected_model = expected_managed[1] if expected_managed is not None else modal.MANAGED_DEEPSEEK_MODEL
         if (spec.route != "N" or model != expected_model or effort is not None
                 or native_handoff or not modal_binding
                 or "ledger" not in modal_binding or "ceiling" not in modal_binding):
@@ -1964,6 +2017,10 @@ def run_card(
             awaiting_agent = True
             try:
                 message = native_handoff(prompt_file, worktree_path, start_time + timeout_seconds)
+            except ValueError as exc:
+                return dict(status="RECONCILE",
+                            reason=str(exc) or "native reply missing or invalid, verify worker stopped",
+                            base_sha=base_sha, worktree=str(worktree_path))
             except Exception:
                 return dict(status="RECONCILE", reason="native reply missing or invalid, verify worker stopped",
                             base_sha=base_sha, worktree=str(worktree_path))
@@ -2000,7 +2057,8 @@ def run_card(
         if _run([*git, "branch", "--show-current"]).stdout.strip() != task_branch:
             raise _WorkerBlocked("worker switched branches")
         if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha:
-            _commit_requested_files(worktree_path, response, spec, allowed_paths)
+            _commit_requested_files(worktree_path, response, spec, allowed_paths,
+                                    allow_trailer_only=bool(task_tip))
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False
         if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
@@ -2016,7 +2074,9 @@ def run_card(
             # A push publishes the whole history, including later-reverted changes.
             changed = _run([*git, "log", "--format=", "--diff-merges=first-parent", "--no-renames",
                             "--name-only", "-z", f"{base_sha}..{head_sha}"])
-            _check_scope(changed.stdout.rstrip("\0").split("\0"), allowed_paths)
+            changed_paths = [p for p in changed.stdout.split("\0") if p]
+            if changed_paths:
+                _check_scope(changed_paths, allowed_paths)
         commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
         if before_push:
             stage = "rechecking reservation"

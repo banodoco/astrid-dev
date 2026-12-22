@@ -458,6 +458,84 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
         self.assertTrue((Path(result["worktree"]) / "inputs.md").exists())
 
+    def test_managed_profile_accepts_model_routing_override_and_rejects_mismatch(self):
+        routing = self.trees.parent / "model-routing.yaml"
+        routing.write_text(
+            "default_route: X\n"
+            "defaults_by_role:\n  worker: X\n"
+            "routes:\n"
+            "  X:\n    model: modal/zai-org/GLM-5.4\n    effort: default\n    transport: native\n",
+            encoding="utf-8",
+        )
+
+        def author(prompt, worktree, deadline):
+            (worktree / "inputs.md").write_text("Overridden X change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        with mock.patch.dict(os.environ, {"OTTO_MODEL_ROUTING": str(routing)}):
+            with self.assertRaisesRegex(ValueError, "worker disagrees with managed profile"):
+                runner.run_card(**self.options, spec=replace(self.spec, route="X"),
+                                provider=runner.PARENT_PROVIDER,
+                                model="aws/us.anthropic.claude-sonnet-5-5", effort="default",
+                                managed_profile="modal-v1", native_handoff=author)
+            result = runner.run_card(**self.options, spec=replace(self.spec, route="X"),
+                                     provider=runner.PARENT_PROVIDER,
+                                     model="modal/zai-org/GLM-5.4", effort="default",
+                                     managed_profile="modal-v1", native_handoff=author)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Overridden X change")
+
+    def test_task_tip_retry_accepts_trailer_only_fast_forward_commit(self):
+        # Seed a preserved remote task branch whose tree is already right, with a narrowed Proof trailer.
+        seed = self.trees.parent / "seed-retry"
+        self.real(["git", "clone", "-q", str(self.remote), str(seed)], check=True)
+        self.git(seed, "config", "user.name", "Author")
+        self.git(seed, "checkout", "-q", "-b", self.branch, "origin/main")
+        (seed / "inputs.md").write_text("Already verified tree")
+        self.git(seed, "add", "inputs.md")
+        self.git(seed, "commit", "-q", "-m", "RS1.18 (125)", "-m", "Proof: test_check_docs.py::only_one")
+        preserved_tip = self.git(seed, "rev-parse", "HEAD")
+        preserved_tree = self.git(seed, "rev-parse", "HEAD^{tree}")
+        self.git(seed, "push", "-q", "origin", f"HEAD:refs/heads/{self.branch}")
+
+        # A fresh non-retry run still blocks when the worker makes no file changes.
+        bad = runner.run_card(
+            **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
+            provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
+            native_handoff=lambda p, w, d: "Proof: test_check_docs.py\n",
+        )
+        self.assertEqual(bad["status"], "BLOCKED")
+        self.assertIn("no new commit", bad["reason"])
+
+        # A task_tip retry with a wrong Proof trailer still blocks.
+        wrong = runner.run_card(
+            **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
+            provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
+            task_tip=preserved_tip,
+            native_handoff=lambda p, w, d: "COMMIT inputs.md\nProof: test_check_docs.py::only_one\n",
+        )
+        self.assertEqual(wrong["status"], "BLOCKED")
+
+        # A task_tip retry with a card-matching Proof trailer creates a fast-forward empty commit.
+        ok = runner.run_card(
+            **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
+            provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
+            task_tip=preserved_tip, before_push=lambda: None,
+            native_handoff=lambda p, w, d: "COMMIT inputs.md\nProof: test_check_docs.py\n",
+        )
+        self.assertEqual(ok["status"], "READY-PROOF")
+        new_tip = self.git(self.remote, "rev-parse", f"refs/heads/{self.branch}")
+        self.assertNotEqual(new_tip, preserved_tip)
+        self.assertEqual(self.git(self.remote, "rev-parse", f"{new_tip}~1"), preserved_tip)
+        self.assertEqual(self.git(self.remote, "rev-parse", f"{new_tip}^{{tree}}"), preserved_tree)
+        self.assertIn("Proof: test_check_docs.py", self.git(self.remote, "log", "-1", "--format=%B", new_tip))
+
+    def test_native_handoff_value_error_reason_is_preserved(self):
+        result = self.codex(native_handoff=mock.Mock(
+            side_effect=ValueError("native handoff expired, check the parent and worker before recovery")))
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("native handoff expired", result["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

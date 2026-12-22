@@ -919,22 +919,36 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
-def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None):
-    """One trusted, same-host Codex parent relays a fresh subagent's final message."""
+def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
+    """One trusted, same-host Codex parent relays a fresh subagent's final message.
+
+    `deadline` caps how long an untaken handoff waits. Once an author takes the handoff
+    (`author.txt` appears), the deadline extends to grant the full `worker_budget` from
+    the take moment so pre-take wait time never terminates a live author mid-flight.
+    """
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     agent = None
+    entered = time.monotonic()
+    budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
            dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat())
     while time.monotonic() < deadline:
         if agent is None and owner.exists():
             agent = owner.read_text()
+            deadline = max(deadline, time.monotonic() + budget)
             record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
-                   prompt=str(prompt), dispatcher_pid=os.getpid())
+                   prompt=str(prompt), dispatcher_pid=os.getpid(),
+                   taken_at=datetime.now(timezone.utc).isoformat())
         if agent and reply.exists():
             record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
             return reply.read_text()
         time.sleep(1)
+    if agent is None and owner.exists():
+        agent = owner.read_text()
+    if agent and reply.exists():
+        record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
+        return reply.read_text()
     raise ValueError("native handoff expired, check the parent and worker before recovery")
 
 
@@ -1429,7 +1443,9 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             options["integrate"] = lambda base, *a: prove_current(job, clone, job.fork_base or base, *a,
                                                                   authorize=authorize)
         if job.native:
-            options["native_handoff"] = lambda *a: native_reply(holder, state_dir, *a, child=child)
+            budget = job.timeout_seconds if job.timeout_seconds is not None else 2700
+            options["native_handoff"] = lambda *a: native_reply(
+                holder, state_dir, *a, child=child, worker_budget=budget)
         if job.managed_profile:
             options["managed_profile"] = job.managed_profile
         if job.codex_config:
@@ -2120,6 +2136,15 @@ def prepare(key, admission, permit, args):
     for subject in specs:
         if not runner.records_proof_route(subject.repo):
             if not runner.extract_proof_selectors("", subject.proof, subject.repo):
+                if subject.repo == "banodoco/astrid-app":
+                    node_tests = runner._APP_NODE_TEST_RE.findall(subject.proof)
+                    if node_tests:
+                        raise ValueError(
+                            "record focused test selectors on the card before dispatch "
+                            "(banodoco/astrid-app/.github/focused-proof.py runs only Vitest selectors "
+                            "under src/, config/vite/, or supabase/functions/; found non-Vitest "
+                            f"node --test selector(s): {', '.join(dict.fromkeys(node_tests))})"
+                        )
                 raise ValueError("record focused test selectors on the card before dispatch")
             if venue:
                 continue
