@@ -4,9 +4,9 @@
 
 **Goal:** One optional `destination` on the generate request (SDK and CLI) makes the result a variant of an existing generation, promotes it to main, and places it on the timeline at a given time and track, with no follow-up calls; refusals come before any work, and a failed timeline step keeps the generation and names the exact retry.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** generation-speed-orchestrator
 
 **Estimate:** about 5–6
 

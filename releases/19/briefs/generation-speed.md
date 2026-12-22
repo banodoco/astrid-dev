@@ -81,6 +81,8 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 - **Manager board, Plan 55:** https://github.com/banodoco/astrid-dev/issues/5428
 
+- **Manager board, Plan 37:** https://github.com/banodoco/astrid-dev/issues/5535
+
 ## Standing rulings
 
 - **One breakdown first & `$0` CPU-only product writes (owner, 20–21 Dec 2026, [#5142#issuecomment-7891378297](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-7891378297), [#5142#issuecomment-7912713102](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-7912713102)).** Merged `#5153`'s 2×2 ranking is accepted and `$0` CPU-only product writes are authorized for Plans 54, 132 (R17→R19 rebase + CPU prep), 55, and 37 (unpaused, lower priority than Plans 54/55 on shared writers; clean carry to next release if unfinished at freeze) on their `release/19/plan-*` branches; paid GPU/rented live measurements stay held. Plan 146 remains a pre-dispatch dependency running offline on CPU.
