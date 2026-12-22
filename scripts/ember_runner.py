@@ -97,7 +97,11 @@ RECORDS_PROOF_BASE_REF = "origin/main"
 _APP_SELECTOR_RE = re.compile(r"(?:src|config/vite|supabase/functions)/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*"
                               r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.test\.tsx?")
 _PROOF_TRAILER_RE = re.compile(r"^Proof:\s*(.+)$", re.M)
-_SELECTOR_RE = re.compile(r"(?:tests?/[^\s`]+\.(?:py|tsx?)|src/[\w./-]+\.test\.tsx?|test_\w+\.py)(?:::[\w:.\[\]-]+)?")
+_SELECTOR_RE = re.compile(
+    r"(?:(?<![\w./:-])(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*tests?/[^\s`]+\.(?:py|tsx?)"
+    r"|src/[\w./-]+\.test\.tsx?"
+    r"|(?<![\w./:-])(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*test_\w+\.py)(?:::[\w:.\[\]-]+)?"
+)
 # Keep the entire Vitest token, including unsupported prefixes and suffixes.
 # The push validator must see e.g. a line number or .snap and refuse it.
 _APP_CARD_RE = re.compile(r"\S+\.test\.tsx?\S*|" + _SELECTOR_RE.pattern)
@@ -1293,6 +1297,83 @@ def extract_proof_selectors(commit_msg: str, card_proof: str, repo: str) -> str:
     return ""
 
 
+def _subpack_prefix_allowed(prefix: str, scope: str) -> bool:
+    """Whether `prefix` (without trailing slash) is a valid pack/subpack root for a relative selector."""
+    parts = prefix.split("/")
+    if not parts or any(p in {"", ".", ".."} for p in parts):
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", prefix):
+        return False
+    # A `subpacks/<name>` prefix is a standard pack sub-root; any other nested prefix must be
+    # explicitly named in the card's Scope.
+    if len(parts) >= 2 and parts[0] == "subpacks":
+        return True
+    return bool(scope) and bool(re.search(rf"(?<![\w./-]){re.escape(prefix)}(?![\w.-])", scope))
+
+
+def _selector_matches_expected(actual: str, expected: str, *, repo: str = "", scope: str = "",
+                               worktree: Path | None = None) -> bool:
+    if actual == expected:
+        return True
+    if repo == "banodoco/astrid-app":
+        return False
+    if not _SELECTOR_RE.fullmatch(actual):
+        return False
+    suffix = "/" + expected
+    if not actual.endswith(suffix):
+        return False
+    prefix = actual[:-len(suffix)]
+    if not _subpack_prefix_allowed(prefix, scope):
+        return False
+    if worktree is not None:
+        # Never let a nested file shadow an existing root-level selector named on the card.
+        expected_file = worktree / expected.split("::", 1)[0]
+        actual_file = worktree / actual.split("::", 1)[0]
+        if expected_file.exists() or not actual_file.exists():
+            return False
+    return True
+
+
+def proof_selectors_match(actual: str, expected: str, *, repo: str = "", scope: str = "",
+                          worktree: Path | None = None) -> bool:
+    """Whether a commit's `Proof:` selectors match the card's expected selectors.
+
+    Matching is order-insensitive (exact 1-to-1 correspondence without duplicates or extras).
+    Outside `banodoco/astrid-app`, a repo-rooted pack/subpack selector (`<prefix>/<expected>`,
+    such as `subpacks/context_smashing/tests/test_omni_blend.py`) also matches a card's
+    subpack-relative selector (`tests/test_omni_blend.py`) when `<prefix>` is a valid subpack
+    root (or named in the card's Scope) and, when a worktree is available, the unprefixed path
+    does not exist while the repo-rooted path does.
+    """
+    actual_tokens = actual.split()
+    expected_tokens = expected.split()
+    if not actual_tokens or not expected_tokens:
+        return False
+    if len(actual_tokens) != len(expected_tokens) or len(set(actual_tokens)) != len(actual_tokens):
+        return False
+    if set(actual_tokens) == set(expected_tokens):
+        return True
+    if repo == "banodoco/astrid-app":
+        return False
+    expected_set = set(expected_tokens)
+    actual_set = set(actual_tokens)
+    unmatched_actual = [t for t in actual_tokens if t not in expected_set]
+    unmatched_expected = [t for t in expected_tokens if t not in actual_set]
+    if len(unmatched_actual) != len(unmatched_expected):
+        return False
+    remaining = list(unmatched_expected)
+    for act in unmatched_actual:
+        match_idx = next(
+            (i for i, exp in enumerate(remaining)
+             if _selector_matches_expected(act, exp, repo=repo, scope=scope, worktree=worktree)),
+            None,
+        )
+        if match_idx is None:
+            return False
+        remaining.pop(match_idx)
+    return not remaining
+
+
 def parse_muse_json_steps(stdout: str) -> int:
     usage_calls = 0
     proposed = 0
@@ -1926,10 +2007,11 @@ def run_card(
         def verify_selectors():
             expected = extract_proof_selectors("", spec.proof, spec.repo)
             if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
-                    or (expected and selectors.split() != expected.split())):
+                    or (expected and not proof_selectors_match(
+                        selectors, expected, repo=spec.repo, scope=spec.scope, worktree=worktree_path))):
                 raise ProofError("missing focused selectors or Proof trailer differs from the card")
             if event == "push":
-                check_push_trailer(commit_msg, expected or selectors, repo=spec.repo)
+                check_push_trailer(commit_msg, selectors, repo=spec.repo)
 
         if focused_handoff and not records_proof_route(spec.repo):
             # The dispatcher owns publication after this point. Keep the checkout
