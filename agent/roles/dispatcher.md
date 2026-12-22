@@ -24,6 +24,18 @@ During a [lane handover](../shared/workstreams/hand-over-a-lane.md), retain cust
 
 A brief with `- **Programmatic dispatch:** on` assigns first attempts to the [scoped programmatic dispatcher](../../docs/task-dispatch.md). Follow the [orchestrator’s check-in](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in) for decisions and recovery. For a live Codex parent use [Deploy native Astra subagents](dispatcher/native-astra.md). Keep chat deployment off for the same cards. The chat duties below apply to the chat route.
 
+## Unit helper
+
+An S unit or an orchestrator is the judge, not the typist: it sends one bounded sub-task to `scripts/unit_helper.py` and judges the diff that comes back (owner, 14 Dec 2026: Opus provides judgment and Muse or GLM do the work).
+
+```sh
+python3 scripts/unit_helper.py run --route N --worktree <caller worktree> --prompt-file <file> --output <file> [--paths <p1,p2>] [--timeout-minutes 10-120]
+```
+
+- **Routes.** `N` runs Muse Ember 1.1 (`muse exec`) for routine work; `X` runs GLM-5.4 on Modal (`codex exec`) for hard work. Both run as `scripts/ember_runner.py` runs them: `META_API_KEY` by stdin only, the GLM key (`MODAL_PROXY_TOKEN`) by environment name only.
+- **Scratch.** The helper copies the caller worktree's HEAD plus its uncommitted changes into a detached scratch worktree, runs the worker there once, writes the worker's unified diff (limited to `--paths` when given) and its final message to `--output`, a file outside the caller worktree, and removes the scratch. It never commits, pushes, posts, retries or writes to the caller worktree.
+- **Exit codes.** `0` done; `2` refused, so nothing ran (bad arguments, paths, key, config or a missing `muse` or `codex`); `3` the worker failed or timed out, and `--output` stays unwritten.
+
 ## Authority
 
 **May:**

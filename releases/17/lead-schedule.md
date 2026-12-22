@@ -26,6 +26,8 @@ Deep check-in as release-17-lead: follow agent/shared/workstreams/check-in.md an
 
 **Host capabilities.** Check the [current workers and helpers](../17.md#release-17-worker-routes) on the actual host. If required Astra High review, native S execution or the assigned helper route is unavailable, keep the affected work held, name the gap and ask the owner for a supported route. Continue authorized work. Preserve spending restrictions and exact-SHA publication approval. No RunPod or paid GPU.
 
+**Keep-alive.** The cloud setup script and the `codex-hold-daemon.sh` SessionStart hook reach only containers built after them, so a lane that hosts Codex checks its own: `~/.claude/settings.json` for the hook, and `pgrep -f codex-hold-daemon` for a running daemon. Until both are there, it relies on the tracked hold: `codex-hold.sh` armed through the Bash tool's `run_in_background` at every wake. A process started with `&`, `nohup` or `setsid` keeps nothing alive ([why](../../agent/shared/workstreams/codex-in-claude-cloud.md#arm-the-keep-alive-as-a-tracked-background-task)).
+
 ## What is not in the records
 
 - Auto-merge is on in astrid-agent, astrid-app and astrid-runtime (owner, 13 Dec 2026). The Lead queues each landing PR into `release/<NN>/main` after its by-ID proof and the shared-file check. Each pending landing is listed in the latest Lead STATUS.
