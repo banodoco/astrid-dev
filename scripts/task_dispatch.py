@@ -1026,8 +1026,13 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
                          + ", inspect the shared paths before integrating")
     message = f"Integrate {spec.plan}/{spec.card} on {target[:12]}"
     if runner.automatic_focus(spec.repo, branch.removeprefix("refs/heads/")):
-        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-        runner.check_push_trailer(git("show", "-s", "--format=%B", head), selectors, repo=spec.repo)
+        expected = runner.extract_proof_selectors("", spec.proof, spec.repo)
+        head_msg = git("show", "-s", "--format=%B", head)
+        selectors = runner.extract_proof_selectors(head_msg, "", spec.repo)
+        if not selectors or (expected and not runner.proof_selectors_match(
+                selectors, expected, repo=spec.repo, scope=spec.scope)):
+            raise runner.ProofError("missing focused selectors or Proof trailer differs from the card")
+        runner.check_push_trailer(head_msg, selectors, repo=spec.repo)
         message += f"\n\nProof: {selectors}"
     merge = git("commit-tree", tree, "-p", target, "-p", head, "-m", message)
     guard()
@@ -2805,7 +2810,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
             or spec.plan_branch != row.get("plan_branch") or spec.board_url != row["board"]
             or grant["paths"] != row["paths"] or grant.get("integration") != "clean"
             or grant["accept_sha"] != head or not re.fullmatch("[0-9a-f]{40}", head)
-            or not selectors or selectors.split() != row["selectors"].split()
+            or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope)
             or grant["claims_left"] != row["claims_left"] or row["claims_left"].casefold() != "none"):
         raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
     job = SimpleNamespace(spec=spec, holder=row["holder"])
@@ -3180,7 +3185,7 @@ def proof_job(permit, holder, row, part, spec, grant=None):
             or spec.plan_branch != row["plan_branch"] or part["paths"] != row["paths"]
             or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{spec.plan}/{spec.card}"
             or row["workflow"] != ("" if venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}")
-            or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
+            or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope) or row["run_attempt"] != 1
             or part.get("base_sha", row.get("fork_base", row["worker_base"]))
             != row.get("fork_base", row["worker_base"])):
         raise ValueError("original authority, card or proof scope changed")

@@ -1145,6 +1145,132 @@ class EmberRunnerTests(unittest.TestCase):
             "", "`tests/test_one.py::test_two` and `src/file.test.tsx`", "banodoco/astrid-runtime"),
             "tests/test_one.py::test_two src/file.test.tsx")
 
+    def test_selector_extraction_preserves_pack_and_subpack_paths_without_matching_urls(self):
+        self.assertEqual(
+            ember_runner.extract_proof_selectors(
+                "", "`subpacks/context_smashing/tests/test_omni_blend.py`", "banodoco/steerable-motion"),
+            "subpacks/context_smashing/tests/test_omni_blend.py",
+        )
+        self.assertEqual(
+            ember_runner.extract_proof_selectors(
+                "",
+                "From the root run `python -m pytest -q subpacks/context_smashing/tests/test_installed_blend.py::test_mid` "
+                "and `subpacks/dials/test_dial_loader.py` (see https://github.com/banodoco/Steerable-Motion/blob/main/tests/test_ignored.py).",
+                "banodoco/steerable-motion",
+            ),
+            "subpacks/context_smashing/tests/test_installed_blend.py::test_mid subpacks/dials/test_dial_loader.py",
+        )
+        self.assertEqual(
+            ember_runner.extract_proof_selectors("", "`scripts/test_ember_runner.py`", "banodoco/astrid-dev"),
+            "scripts/test_ember_runner.py",
+        )
+
+    def test_proof_selectors_match_accepts_reordered_and_subpack_paths_and_rejects_substitutions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = Path(tmp)
+            (wt / "tests/packs/steerable_motion").mkdir(parents=True)
+            (wt / "tests/packs/steerable_motion/test_reference_contract.py").write_text("", encoding="utf-8")
+            (wt / "subpacks/context_smashing/tests").mkdir(parents=True)
+            (wt / "subpacks/context_smashing/tests/test_omni_blend.py").write_text("", encoding="utf-8")
+            (wt / "evil/tests").mkdir(parents=True)
+            (wt / "evil/tests/test_omni_blend.py").write_text("", encoding="utf-8")
+
+            scope = "Steerable-Motion `providers/reference_contract.py`, `subpacks/context_smashing` fixtures."
+            expected_rs14 = "tests/packs/steerable_motion/test_reference_contract.py tests/test_omni_blend.py"
+            actual_rs14 = "subpacks/context_smashing/tests/test_omni_blend.py tests/packs/steerable_motion/test_reference_contract.py"
+            self.assertTrue(ember_runner.proof_selectors_match(
+                actual_rs14, expected_rs14, repo="banodoco/steerable-motion", scope=scope, worktree=wt))
+            self.assertTrue(ember_runner.proof_selectors_match(
+                "subpacks/context_smashing/tests/test_omni_blend.py", "tests/test_omni_blend.py",
+                repo="banodoco/steerable-motion", scope=scope, worktree=wt))
+            # Order-insensitive exact match.
+            self.assertTrue(ember_runner.proof_selectors_match(
+                "tests/test_b.py tests/test_a.py", "tests/test_a.py tests/test_b.py",
+                repo="banodoco/astrid-agent"))
+
+            # Refusals: missing file, unapproved prefix, traversal, truncation, duplicate, drop, substitute, App prefix.
+            for actual, expected, repo in (
+                ("subpacks/context_smashing/tests/test_missing.py", "tests/test_missing.py", "banodoco/steerable-motion"),
+                ("evil/tests/test_omni_blend.py", "tests/test_omni_blend.py", "banodoco/steerable-motion"),
+                ("subpacks/../tests/test_omni_blend.py", "tests/test_omni_blend.py", "banodoco/steerable-motion"),
+                ("tests/test_installed_blend.py", "subpacks/context_smashing/tests/test_installed_blend.py", "banodoco/steerable-motion"),
+                ("tests/packs/steerable_motion/test_reference_contract.py", expected_rs14, "banodoco/steerable-motion"),
+                ("tests/test_omni_blend.py tests/test_omni_blend.py", expected_rs14, "banodoco/steerable-motion"),
+                ("tests/test_other.py tests/packs/steerable_motion/test_reference_contract.py", expected_rs14, "banodoco/steerable-motion"),
+                ("nested/src/a.test.ts", "src/a.test.ts", "banodoco/astrid-app"),
+            ):
+                with self.subTest(actual=actual, expected=expected, repo=repo):
+                    self.assertFalse(ember_runner.proof_selectors_match(
+                        actual, expected, repo=repo, scope=scope, worktree=wt))
+
+            # Shadowing: once a root-level `tests/test_omni_blend.py` exists, a subpack copy cannot substitute for it.
+            (wt / "tests/test_omni_blend.py").write_text("", encoding="utf-8")
+            self.assertFalse(ember_runner.proof_selectors_match(
+                actual_rs14, expected_rs14, repo="banodoco/steerable-motion", scope=scope, worktree=wt))
+
+    def test_pack_pr_native_handoff_accepts_repo_rooted_subpack_proof_trailer(self):
+        import dataclasses
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote, base_sha = self._seed_remote(root, "steerable-motion")
+            seed = root / "seed_sm"
+            subprocess.run(["git", "clone", str(remote), str(seed)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(seed), "checkout", "release/17/plan-125"], check=True, capture_output=True)
+            (seed / "tests/packs/steerable_motion").mkdir(parents=True)
+            (seed / "tests/packs/steerable_motion/test_reference_contract.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+            (seed / "subpacks/context_smashing/tests").mkdir(parents=True)
+            (seed / "subpacks/context_smashing/tests/test_omni_blend.py").write_text("def test_blend(): pass\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(seed), "commit", "-m", "seed pack tests"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "push", "origin", "release/17/plan-125"], check=True, capture_output=True)
+            base_sha = subprocess.run(["git", "-C", str(seed), "rev-parse", "HEAD"], check=True, text=True, capture_output=True).stdout.strip()
+            subprocess.run(["git", "-C", str(root / "base/steerable-motion"), "fetch", "origin"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root / "base/steerable-motion"), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(root / "base/steerable-motion"), "config", "user.name", "Test"], check=True)
+
+            spec = dataclasses.replace(
+                self._spec(
+                    repo="banodoco/steerable-motion",
+                    proof=("From the Steerable-Motion root run `python -m pytest -q "
+                           "tests/packs/steerable_motion/test_reference_contract.py`, then from the subpack run "
+                           "`python -m pytest -q tests/test_omni_blend.py`."),
+                ),
+                plan="140",
+                card="RS1.4",
+                route="X",
+                scope="Steerable-Motion `tests/packs/steerable_motion/test_reference_contract.py`, `subpacks/context_smashing`",
+                plan_branch=base_sha,
+                pinned_sha=base_sha,
+                landing="pack-pr",
+            )
+            trailer = "subpacks/context_smashing/tests/test_omni_blend.py tests/packs/steerable_motion/test_reference_contract.py"
+            handed = {}
+
+            def native_reply(_prompt_file, worktree_path, _deadline):
+                target = worktree_path / "subpacks/context_smashing/tests/test_omni_blend.py"
+                target.write_text("def test_blend(): assert True\n", encoding="utf-8")
+                return f"COMMIT subpacks/context_smashing/tests/test_omni_blend.py\nProof: {trailer}\n"
+
+            def handoff(base, head, selectors, worktree_path):
+                handed.update(base=base, head=head, selectors=selectors, worktree=str(worktree_path))
+                return dict(status="PROOF_PENDING", base_sha=base, head_sha=head, selectors=selectors)
+
+            with mock.patch.object(ember_runner, "load_card_spec", return_value=spec):
+                result = ember_runner.run_card(
+                    root=SCRIPTS_DIR.parent, plan=spec.plan, card=spec.card,
+                    holder="steerable-motion-140-RS1.4-1", max_steps=40,
+                    provider=ember_runner.PARENT_PROVIDER, model="claude-sonnet-5-5", effort="high",
+                    allowed_paths=("subpacks/context_smashing", "tests/packs/steerable_motion"),
+                    native_handoff=native_reply, focused_handoff=handoff,
+                    base_dir=root / "base", worktree_dir=root / "worktrees", cache_dir=root / "cache",
+                    poll_interval=0,
+                )
+            self.assertEqual(result["status"], "PROOF_PENDING", result)
+            self.assertEqual(handed["selectors"], trailer)
+
     def test_records_matrix_needs_complete_distinct_successful_jobs_and_aggregate(self):
         jobs = self._jobs()
         run = self._records_run("head")
