@@ -416,6 +416,53 @@ class TaskDispatchTests(unittest.TestCase):
         claim.assert_not_called()
         run.assert_not_called()
 
+    def test_an_expiry_only_restamp_mid_pass_is_the_same_permit(self):
+        """`renew-permit.py` rewrites the canonical permit every scheduler tick, moving only its
+        expiry. A pass must not die because a restamp landed while it was already admitted and
+        running: the agent-green permit-restamp kill (#1/7962677223). An expiry-only change is the
+        same permit; a changed authority still refuses."""
+        source = self.args.execute
+        restamped = dict(self.permit, expires="2099-06-01T00:00:00Z")
+        self.assertNotEqual(self.permit["expires"], restamped["expires"])
+
+        def queue(args, permit=None, *, snapshot=None):
+            source.write_text(json.dumps(restamped))  # The supervisor's tick lands mid-pass.
+            return self.empty_report()
+
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=queue)
+        report = d.tick(self.args)
+        self.assertEqual(report.get("permit"), "checked")
+        # The pass adopted the refreshed expiry rather than refusing.
+        self.assertEqual(json.loads(source.read_text())["expires"], restamped["expires"])
+
+    def test_a_changed_authority_mid_pass_still_refuses(self):
+        """Only the expiry may drift. A restamp that moves the session, brief, activation or cards is
+        a different permit and refuses, exactly as a whole-file comparison did."""
+        source = self.args.execute
+
+        def queue(args, permit=None, *, snapshot=None):
+            source.write_text(json.dumps(self.permit | {"activation": "changed"}))
+            return self.empty_report()
+
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=queue)
+        with self.assertRaisesRegex(ValueError, "permission changed or expired"):
+            d.tick(self.args)
+
+    def test_current_or_refresh_tolerates_a_restamp_but_refuses_a_changed_authority(self):
+        """The rerun carries the permit's identity, not its bytes: `ASTRID_DISPATCH_PERMIT_SHA256`
+        is honoured for an expiry-only restamp and rejected for a changed authority."""
+        self.stub(d, "current")
+        identity = d.permit_identity(self.permit)
+        digest = d.permit_identity_digest(identity)
+        with patch.dict(d.os.environ, {d.REFRESH_PERMIT_ENV: digest}):
+            # A restamped body with the same authority is the same permit.
+            d.current_or_refresh(json.dumps(dict(self.permit, expires="2099-06-01T00:00:00Z")).encode())
+            # A different authority under the same digest refuses.
+            with self.assertRaisesRegex(ValueError, "permission changed or expired"):
+                d.current_or_refresh(json.dumps(dict(self.permit, session="other")).encode())
+
     def test_preview_stays_unchecked(self):
         self.args.execute = None
         self.args.preflight = None
@@ -1428,7 +1475,8 @@ class TaskDispatchTests(unittest.TestCase):
         c.land("first landing")
         c.land("second landing")
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
-        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(self.args.execute.read_bytes()).hexdigest()
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.permit_identity_digest(
+            d.permit_identity(json.loads(self.args.execute.read_bytes())))
         last = dict(scope="lane-tf", finished="2026-12-16T19:16:00+00:00", exit=0)
         receipt = self.args.state_dir / "passes" / "lane-tf.json"
         receipt.parent.mkdir(parents=True)
@@ -1466,7 +1514,8 @@ class TaskDispatchTests(unittest.TestCase):
         argv = ["task_dispatch.py", "--lane", "tf", "--execute", str(self.args.execute), "--state-dir",
                 str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detached"]
         env = {d.REFRESH_ENV: str(d.REFRESH_LIMIT),
-               d.REFRESH_PERMIT_ENV: d.hashlib.sha256(self.args.execute.read_bytes()).hexdigest()}
+               d.REFRESH_PERMIT_ENV: d.permit_identity_digest(
+                   d.permit_identity(json.loads(self.args.execute.read_bytes())))}
         out = io.StringIO()
         with patch.dict(d.os.environ, env), patch("sys.argv", argv), contextlib.redirect_stdout(out):
             self.assertEqual(d.main(), 0)
@@ -3701,13 +3750,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
         claim = self.stub(d, "claim", "progress-url")
         raw = self.args.execute.read_bytes()
+        digest = d.permit_identity_digest(d.permit_identity(json.loads(raw)))
         # The first process saw another permit: the rerun refuses before it reads the lane.
-        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw + b" ").hexdigest()
+        d.os.environ[d.REFRESH_PERMIT_ENV] = digest[:-1] + ("0" if digest[-1] != "0" else "1")
         with self.assertRaisesRegex(ValueError, "permission changed"):
             d.tick(self.args)
         queue.assert_not_called()
         # The new main changed the brief: the permit's hash no longer matches.
-        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw).hexdigest()
+        d.os.environ[d.REFRESH_PERMIT_ENV] = digest
         self.report["brief_sha256"] = "changed on the new main"
         with self.assertRaisesRegex(ValueError, "brief"):
             d.tick(self.args)

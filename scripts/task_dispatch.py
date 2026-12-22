@@ -952,20 +952,50 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     raise ValueError("native handoff expired, check the parent and worker before recovery")
 
 
+# A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
+# clock, not authority: `renew-permit.py` rewrites the canonical file every scheduler tick, moving
+# only the expiry instant, so a whole-file comparison kills a live pass the moment a restamp lands
+# mid-admission (its workers with it) — the agent-green permit-restamp kill, #1/7962677223. Compare
+# these fields, never the bytes, so an expiry refresh is tolerated; a changed session, brief,
+# activation, cards or route is still refused.
+PERMIT_IDENTITY_FIELDS = ("session", "brief_sha256", "activation", "cards", "astra", "astra_transport",
+                          "managed_profile", "grant_ready", "routes")
+
+
+def permit_identity(permit):
+    """The permit's authorising fields, with its moving `expires` left out."""
+    return {field: permit.get(field) for field in PERMIT_IDENTITY_FIELDS if field in permit}
+
+
+def permit_expired(permit):
+    try:
+        return datetime.fromisoformat(permit.get("expires") or "") <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        return True
+
+
 def check_permit(args, permit):
     source = (getattr(args, "permit", None) or getattr(args, "execute", None)
               or getattr(args, "preflight", None))
-    if (source is None or json.loads(source.read_text()) != permit
-            or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+    if source is None:
+        raise ValueError("permission changed or expired")
+    try:
+        current = json.loads(source.read_text())
+    except (OSError, ValueError):
+        raise ValueError("permission changed or expired") from None
+    # Only the authority must match the file the pass loaded. A restamp of the expiry alone, while
+    # the identity is unchanged, is the supervisor renewing the same permit under a live pass: adopt
+    # the fresh expiry rather than refusing. A changed identity is still a refusal.
+    if permit_identity(current) != permit_identity(permit):
+        raise ValueError("permission changed or expired")
+    permit["expires"] = current.get("expires", permit.get("expires"))
+    if permit_expired(permit):
         raise ValueError("permission changed or expired")
 
 
 def validate_permit(permit, report):
     """Session, brief, activation and expiry must match the lane being dispatched."""
-    try:
-        expired = datetime.fromisoformat(permit.get("expires") or "") <= datetime.now(timezone.utc)
-    except (TypeError, ValueError):
-        expired = True
+    expired = permit_expired(permit)
     if (permit.get("session") != report.get("session")
             or permit.get("brief_sha256") != report.get("brief_sha256")
             or not permit.get("activation") or expired):
@@ -2492,16 +2522,23 @@ def refreshed(done):
 def current_or_refresh(permit_bytes):
     """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command runs again on the new code. Every other
-    state still refuses. The rerun carries the permit's digest: a permit changed in between
-    refuses, and the new code checks the brief hash again."""
-    digest = hashlib.sha256(permit_bytes).hexdigest()
-    if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
+    state still refuses. The rerun carries the permit's *identity*: a permit whose authority changed
+    in between refuses, but the supervisor's expiry-only restamp — the same session, brief,
+    activation and cards under a later `expires` — is the same permit and does not, and the new code
+    checks the brief hash again."""
+    identity = permit_identity(json.loads(permit_bytes))
+    if os.environ.get(REFRESH_PERMIT_ENV, permit_identity_digest(identity)) != permit_identity_digest(identity):
         raise ValueError("permission changed or expired")
     try:
         current()
     except ValueError:
-        fast_forward(digest)  # Replaces this process when it can refresh.
+        fast_forward(permit_identity_digest(identity))  # Replaces this process when it can refresh.
         raise
+
+
+def permit_identity_digest(identity):
+    """A stable digest of a permit's authorising fields, for the rerun's digest check."""
+    return hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def fast_forward(permit_digest):
