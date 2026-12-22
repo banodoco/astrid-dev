@@ -122,6 +122,27 @@ class BoardsTest(unittest.TestCase):
         self.assertIn("page=2", m.call_args[0][0])
 
 
+    def test_find_boards_discovers_initiative_lead_board(self):
+        initiative = {
+            "title": "board: initiative lead — Astrid Programme & Cross-Release Intake",
+            "number": 5476,
+        }
+        other = {"title": "board: initiative notes", "number": 9999}
+        r18 = {"title": "board: release 18 lead", "number": 4341}
+
+        def fake_api(path):
+            if "initiative%20lead" in path:
+                return {"items": [initiative, other]}
+            if "release%2018" in path:
+                return {"items": [r18]}
+            return {"items": []}
+
+        with mock.patch.object(boards, "api", side_effect=fake_api), \
+                mock.patch.object(boards, "lane_names", return_value=[]):
+            self.assertEqual([b["number"] for b in boards.find_initiative_boards()], [5476])
+            self.assertEqual([b["number"] for b in boards.find_boards("initiative")], [5476])
+            self.assertEqual([b["number"] for b in boards.find_boards("18")], [4341, 5476])
+
 IDENTITY = {"name": "r17-p87-manager-1", "session": "session_MGR1", "run": "r17", "board": 2696}
 
 

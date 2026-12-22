@@ -68,6 +68,7 @@ class Context:
     flags_since: datetime | None = None
     closed_since: datetime | None = None
     lead_names: tuple[str, ...] = ()
+    issues: list[dict] | None = None
 
 
 def parse(comment: dict, board: int) -> Post:
@@ -709,6 +710,104 @@ def no_output(ctx: Context) -> list[Finding]:
             for name, rel, ticked, open_rows in _ticked(ctx, OUTPUT_HOURS) or [] if open_rows and not ticked]
 
 
+UNTRIAGED_HOURS = 24.0
+TRIAGED_LABELS = frozenset({"backlog", "planned", "claimed"})
+UNTRIAGED_REF_LIMIT = 10
+
+
+def open_issues(root: Path = ROOT) -> list[dict]:
+    """All open non-PR, non-board issues in the planning repository."""
+    from boards import api, planning_repository
+    repository = planning_repository(root)
+    issues: list[dict] = []
+    page = 1
+    while True:
+        chunk = api(f"/repos/{repository}/issues?state=open&per_page=100&page={page}")
+        if not isinstance(chunk, list):
+            raise ValueError(f"expected issue list on page {page}, got {type(chunk).__name__}")
+        for item in chunk:
+            if not isinstance(item, dict):
+                raise ValueError(f"expected issue object on page {page}, got {type(item).__name__}")
+            if "pull_request" in item:
+                continue
+            if str(item.get("title") or "").lower().startswith("board:"):
+                continue
+            issues.append(item)
+        if len(chunk) < 100:
+            return issues
+        page += 1
+
+
+def _issue_labels(issue: dict) -> set[str]:
+    labels = issue.get("labels") or []
+    out: set[str] = set()
+    for label in labels:
+        name = label.get("name") if isinstance(label, dict) else str(label)
+        if name:
+            out.add(str(name).strip().lower())
+    return out
+
+
+def _age_label(hours: float) -> str:
+    return f"{hours:.0f} h" if hours < 48 else f"{hours / 24:.0f} d"
+
+
+def _issue_refs(items: list[tuple[datetime, int]]) -> list[str]:
+    ordered = sorted(items, key=lambda pair: (pair[0], pair[1]), reverse=True)
+    refs = [f"#{number}" for _, number in ordered[:UNTRIAGED_REF_LIMIT]]
+    if len(ordered) > UNTRIAGED_REF_LIMIT:
+        refs.append(f"+{len(ordered) - UNTRIAGED_REF_LIMIT} more")
+    return refs
+
+
+def untriaged(ctx: Context) -> list[Finding]:
+    """Open issues older than 24 h without backlog, planned or claimed (pending ideas counted separately; read errors report unknown)."""
+    try:
+        raw = ctx.issues if ctx.issues is not None else open_issues(ctx.root)
+        cutoff = timedelta(hours=UNTRIAGED_HOURS)
+        regular: list[tuple[datetime, int]] = []
+        ideas: list[tuple[datetime, int]] = []
+        for item in raw:
+            if not isinstance(item, dict):
+                raise ValueError(f"expected issue object, got {type(item).__name__}")
+            if "pull_request" in item:
+                continue
+            if str(item.get("title") or "").lower().startswith("board:"):
+                continue
+            created_raw = item.get("created_at")
+            if not isinstance(created_raw, str) or not created_raw:
+                raise ValueError(f"issue #{item.get('number', '?')} missing created_at")
+            created_at = datetime.fromisoformat(created_raw.replace("Z", "+00:00"))
+            if (ctx.now - created_at) <= cutoff:
+                continue
+            labels = _issue_labels(item)
+            if labels & TRIAGED_LABELS:
+                continue
+            number = int(item["number"])
+            if "idea" in labels:
+                ideas.append((created_at, number))
+            else:
+                regular.append((created_at, number))
+    except Exception as exc:
+        return [Finding("untriaged", "unknown", f"failed to read open issues: {exc}")]
+    out: list[Finding] = []
+    if regular:
+        oldest_h = max((ctx.now - dt).total_seconds() / 3600 for dt, _ in regular)
+        out.append(Finding(
+            "untriaged", "issues",
+            f"{len(regular)} open issue(s) >24 h without backlog/planned/claimed (oldest {_age_label(oldest_h)})",
+            _issue_refs(regular),
+        ))
+    if ideas:
+        oldest_h = max((ctx.now - dt).total_seconds() / 3600 for dt, _ in ideas)
+        out.append(Finding(
+            "untriaged", "pending-ideas",
+            f"{len(ideas)} open idea(s) >24 h without backlog/planned/claimed (oldest {_age_label(oldest_h)})",
+            _issue_refs(ideas),
+        ))
+    return out
+
+
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "quiet": quiet,
     "unanswered": unanswered,
@@ -721,6 +820,7 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "silence": silence,
     "output": output,
     "no-output": no_output,
+    "untriaged": untriaged,
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
                  "silence"}
@@ -738,8 +838,10 @@ def health_boards(release: str, root: Path = ROOT) -> list[dict]:
     """The release's open boards and each lane's dispatcher board (`board: lane <lane> dispatcher`;
     boards titled before the rename, `... deployer`, still found), where a dispatcher posts its tick
     STATUS and, on standby, its hourly `standby` STATUS."""
-    from boards import find_boards, lane_names, search_boards
+    from boards import INITIATIVE_BOARD_PATTERN, find_boards, lane_names, search_boards
     found = find_boards(release, root)
+    if str(release).strip().lower() != "initiative":
+        found = [board for board in found if not INITIATIVE_BOARD_PATTERN.match(board.get("title") or "")]
     for lane in lane_names(release, root):
         for suffix in ("dispatcher", "deployer"):
             found += search_boards(f"board: lane {lane} {suffix}",
@@ -772,9 +874,12 @@ def release_number(release: str) -> str:
 
 
 def lead_names(release: str) -> tuple[str, ...]:
-    """The Lead's names for `16`, `release-16` or `r16`: `release-<N>-lead`, as it signs, plus `h3-lead`."""
-    return (f"release-{release_number(release)}-lead", "h3-lead")
-
+    """The Lead's names for `16`, `release-16` or `r16`: `release-<N>-lead`, as it signs, plus `h3-lead`;
+    for `initiative`: `astrid-initiative-lead`."""
+    num = release_number(release)
+    if num.lower() == "initiative":
+        return ("astrid-initiative-lead",)
+    return (f"release-{num}-lead", "h3-lead")
 
 def render(findings: list[Finding]) -> str:
     if not findings:
@@ -810,4 +915,6 @@ def main(args) -> int:
                   lead_names(args.release))
     found = run(ctx, only)
     print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
+    if any(f.signal == "untriaged" and f.subject == "unknown" for f in found):
+        return 1
     return 0

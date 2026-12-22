@@ -27,6 +27,26 @@ A sweep pack, or new rows on an existing one, that a manager can run without re-
 
 Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). Terms follow the [glossary](../glossary.md). Use [Otto's intake triage](https://github.com/banodoco/otto/blob/3518cfada9c412b762cca59939adad81da3b2213/otto/starter/agent/triage.md) for the shared type, authority, disposition and project-link rules. The steps below apply them to Dev's release sweeps; Dev's existing release routing and permission rules still apply.
 
+
+## Cross-release front door (`#5476`)
+
+Every incoming cross-release item — Friction Scout finding, cross-release contributor PR/issue, bug report or vision-gap intake — lands on the Initiative Lead board **`#5476`** (`board: initiative lead — Astrid Programme & Cross-Release Intake`) first and is routed to **exactly one** terminal home:
+
+| # | Outcome | Terminal home |
+| --- | --- | --- |
+| 1 | **Fix now** — bounded, verifiable, this session/next green | PR merged to the owning repo `main` (shared `astrid-dev` plumbing/records PRs here; product fixes route via Outcome 2 or 3), issue closed with merge SHA |
+| 2 | **Assign to R18** — belongs to the running release | Standing intake row on `#4341` (`release:18`) |
+| 3 | **Assign to R19** — belongs to the next release | Standing intake row on `#5140` (`release:19`) |
+| 4 | **Defer** — real but not now | R20/backlog (`backlog` label), read at triage |
+| 5 | **Decline** — not real / out of scope | Closed with an explicit reason |
+| 6 | **Escalate to Peter** — scope, spend, machine, publication, or a scope decision | Single consolidated recommendation to `@peteromallet`, flagged separately |
+
+**Front-door rules:**
+- Never spray an item across lane boards and never write an item directly into `plans/*/inputs.md`.
+- An item is only routed once it carries a **row link**, **closure proof (merge SHA)**, or **dated next check** — never assert a release placement that the target Release Lead has not accepted.
+- Use `python3 scripts/boards.py` as the canonical board discovery surface (`find_boards` discovers `#5476` alongside live release and lane boards) before assigning or rerouting sweep items.
+- Run `python3 scripts/boards.py health initiative --only untriaged` on a 24 h cadence to surface open issues older than 24 h lacking `backlog`, `planned` or `claimed` (with pending `idea`s counted separately; a failed read reports `unknown` and exits non-zero rather than passing silently).
+
 ## Steps
 
 1. **Collect the release's issues.** For a release, the set is:

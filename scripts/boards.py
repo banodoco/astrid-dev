@@ -79,14 +79,29 @@ def search_boards(title: str, pattern: re.Pattern, *, root: Path = ROOT) -> list
     return [i for i in found if pattern.match(i["title"])]
 
 
+INITIATIVE_BOARD_TITLE = "board: initiative lead"
+INITIATIVE_BOARD_PATTERN = re.compile(r"^board: initiative lead(?:\s.*|$)")
+
+
+def find_initiative_boards(root: Path = ROOT) -> list[dict]:
+    """Open initiative-level coordination boards (`board: initiative lead ...`)."""
+    return sorted(
+        search_boards(INITIATIVE_BOARD_TITLE, INITIATIVE_BOARD_PATTERN, root=root),
+        key=lambda i: i["number"],
+    )
+
+
 def find_boards(release: str, root: Path = ROOT) -> list[dict]:
-    """Open release boards (`board: release <N> ...`) and, for each lane brief listing <N>, its `board: lane <lane>` and its managers' `board: lane <lane> plan <P>`."""
+    """Open release boards (`board: release <N> ...`), initiative lead boards (`board: initiative lead ...`),
+    and, for each lane brief listing <N>, its `board: lane <lane>` and its managers' `board: lane <lane> plan <P>`."""
+    if str(release).strip().lower() == "initiative":
+        return find_initiative_boards(root)
     found = search_boards(f"board: release {release}", re.compile(rf"^board: release {re.escape(release)}( .+)?$"), root=root)
     for lane in lane_names(release, root):
         found += search_boards(f"board: lane {lane}", re.compile(rf"^board: lane {re.escape(lane)}( plan \S+)?$"), root=root)
+    found += find_initiative_boards(root)
     unique = {i["number"]: i for i in found}
     return sorted(unique.values(), key=lambda i: i["number"])
-
 
 def comments(number: int, *, root: Path = ROOT) -> list[dict]:
     repository = planning_repository(root)
