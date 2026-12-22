@@ -78,7 +78,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 | --- | --- | --- | --- |
 | Orchestrator | 60 min | Reconcile holders, proof, blockers and permits. Check throughput, delays and the next action. Handle urgent and native handoffs immediately. | Lane paused or done |
 | Dispatcher | 15 min | Independent Ember passes only after supervised proof. Share state and locks. | Hold, expired permit or done |
-| Zoom-out | off | Throughput is part of the hourly report. | — |
+| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4080](https://github.com/banodoco/astrid-dev/issues/4080) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | Lane paused or done |
 
 ## Roles
 

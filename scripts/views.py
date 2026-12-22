@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from otto import views as _otto_views
 from otto.views import (
-    View as _OttoView, BLOCK_MARKER, _FENCE, _blank_fences, _block_regions,
+    View as _OttoView, BLOCK_MARKER, _blank_fences, _block_regions,
     _index_parts, _owner_body, _render_block, _with_marker, expected,
     rebase_links, touched,
 )

@@ -967,8 +967,10 @@ def _dev_named_identities(value, role=None):
     ids = set(re.findall(r"\bsession_[A-Za-z0-9]+\b", value))
     if role in {"orchestrator", "lead"}:
         # A field that names one role may record a host's bare session UUID (a Claude Code session on
-        # the owner's Mac, 8 Dec 2026): the field, not the token, carries the role.
+        # the owner's Mac, 8 Dec 2026) or an EC2 instance ID (TOOL-FAULT #7937175746, 22 Dec 2026):
+        # the field, not the token, carries the role.
         ids.update(re.findall(r"\x60([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\x60", value))
+        ids.update(re.findall(r"(?<![A-Za-z0-9_-])(i-[0-9a-f]{8,17})(?![A-Za-z0-9_-])", value))
     ids.update(token for token in re.findall(r"\x60([^\x60]+)\x60", value)
                if _DEV_SESSION.fullmatch(token) and (role == "lead" or _dev_name_has_role(token, role)))
     if role is None and not ids:

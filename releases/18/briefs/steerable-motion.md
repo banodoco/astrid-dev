@@ -76,7 +76,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | Resolve holds on the [Lead issue](https://github.com/banodoco/astrid-dev/issues/4341) until activation, then [supervise and report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from personal launch until cancellation, handoff, a new pause or lane closure |
-| Zoom-out | off | none | — |
+| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4869](https://github.com/banodoco/astrid-dev/issues/4869) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | from personal launch until cancellation, handoff, a new pause or lane closure |
 
 ## Roles
 
@@ -135,6 +135,7 @@ Give X, S and review authors fresh Ember helpers for fact finding, mechanical wo
 
 - **Placement:** All four projects share one lane. The owner's 15 Dec 2026 exception overrides the release pause for this lane ([ruling](../../18.md#rulings)); Release 17 priority and CI order are unchanged.
 - **Steerable-Motion Release 18 base branch:** Release 18 Astrid pack cards in `banodoco/Steerable-Motion` (e.g. `EX-8`, `SM-2`, `SM-4`, `SM-15`) cut from and pin `release/18/main` (root `c12077c2`, current head `eb478967fc9dc7b07663528009fccac3b03641da`), never frozen legacy `main` (`1b18a647`, unrelated history). Only legacy-recovery cards (`EX-2`, `EX-2a`) read `1b18a647`. (Lead, 21 Dec 2026)
+- **Card file reservations:** Narrowing a card's file reservation to its own declared Scope files — strictly inside the card's Scope, zero assertion changes — is an orchestrator decision, recorded in the lane permit and the card's `tasks.md` row; it is never a Lead escalation. A terminal receipt (`DIED`, `BLOCKED`, or an accepted card's `READY-PROOF`/`RECONCILE`) is archived by the orchestrator so it stops reserving paths. (Lead, 22 Dec 2026, [#4869/7940574539](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-7940574539))
 
 ## Context
 

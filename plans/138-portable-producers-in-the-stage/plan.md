@@ -4,7 +4,7 @@
 
 **Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine with the registered descriptor but no executable producer.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-fit-orchestrator
 
