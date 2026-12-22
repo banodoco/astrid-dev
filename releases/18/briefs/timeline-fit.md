@@ -62,7 +62,7 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | Reconcile holders, receipts, pending reviews, landed pins, next eligible work, machine wait and measured cost. Flag stalled joins to the Lead | pause or lane closure |
-| Zoom-out | off | none | — |
+| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4449](https://github.com/banodoco/astrid-dev/issues/4449) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | pause or lane closure |
 
 ## Roles
 

@@ -76,7 +76,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | Resolve holds on the [Lead issue](https://github.com/banodoco/astrid-dev/issues/4341) until activation, then [supervise and report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from personal launch until cancellation, handoff, a new pause or lane closure |
-| Zoom-out | off | none | — |
+| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4869](https://github.com/banodoco/astrid-dev/issues/4869) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | from personal launch until cancellation, handoff, a new pause or lane closure |
 
 ## Roles
 
