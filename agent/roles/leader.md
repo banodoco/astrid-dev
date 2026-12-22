@@ -87,6 +87,10 @@ To take over a running release, follow [take over as Lead](leader/take-over-as-l
 
 Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures. When the owner asks to pause a release, or part of one, follow [pause a release](../shared/workstreams/pause-a-release.md), and [resume a release](../shared/workstreams/resume-a-release.md) when the owner says to resume.
 
+## Scope
+
+With two or more releases open, one Lead works at workspace scope as Initiative Lead, on #5476, and runs [Programme triage](otto:workstreams/programme-triage). Each Release Lead keeps full authority inside its release. With one release open, there is no extra layer ([scope](otto:roles/leader#scope)).
+
 ## Always: Lead responsibilities
 
 1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope. **Keep every lane's queue deeper than its free slots:** [place the next plan](leader/place-a-project-in-a-release.md) before its current ones run dry. A lane with free slots and nothing READY is the Lead's miss, not the lane's.
