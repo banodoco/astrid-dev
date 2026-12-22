@@ -2828,7 +2828,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
                          "that branch and closes it with task close --pr, never task accept")
     if pack_pr(spec):
         raise ValueError(f"lands by pack PR from pinned {spec.pinned_sha}: draft PR only, "
-                         "never task accept, merge or push the default branch")
+                         "never task accept, merge or push that base branch")
     branch = f"task/{plan}/{card}"
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]

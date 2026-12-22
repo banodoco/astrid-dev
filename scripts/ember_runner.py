@@ -161,6 +161,9 @@ class CardSpec:
     # plan branch, and lands as a draft PR only. Empty on every other route.
     pinned_sha: str = ""
     landing: str = ""
+    # The card's release as its plan records it: the release branch a pack PR targets when the
+    # repository has one and the pin sits on it (`pack_pr_base`). Empty on every other route.
+    release: str = ""
 
     @property
     def pack_pr(self) -> bool:
@@ -366,7 +369,9 @@ def _open_pr_via_gh(repo: str, payload: dict, deadline: float) -> dict:
 
 
 def _proof_api(repo: str, endpoint: str, deadline: float, *, payload: dict | None = None):
-    cmd = ["gh", "api", f"repos/{repo}/{endpoint}"]
+    # A repository's own read has no endpoint. GitHub answers 404 for the trailing slash a bare
+    # `repos/{repo}/` spells, so the path is built without one (TOOL-FAULT #7950609266).
+    cmd = ["gh", "api", f"repos/{repo}/{endpoint}" if endpoint else f"repos/{repo}"]
     if payload is not None:
         cmd += ["--method", "POST", "--input", "-"]
     try:
@@ -1039,10 +1044,36 @@ def find_pack_pr(repo: str, branch: str, head_sha: str, deadline: float) -> dict
     return pr
 
 
+def pack_pr_base(repo: str, release: str, pinned_sha: str, deadline: float) -> str:
+    """Where a pack PR goes: the branch its pin sits on — the repository's release branch for the
+    card's release (`release/<N>/main`) when the pin is on it, the repository's default branch
+    otherwise (`agent/shared/pipeline.md#branches-and-pull-requests`). A repository without that
+    release branch, and a pin whose frozen legacy history shares none with it, land on the default
+    branch. The default branch is read first, so a refusal below still names where the PR goes."""
+    default = _proof_api(repo, "", deadline)["default_branch"]
+    branch = f"release/{release}/main" if release else ""
+    return branch if branch and _pin_on_branch(repo, branch, pinned_sha, deadline) else default
+
+
+def _pin_on_branch(repo: str, branch: str, pinned_sha: str, deadline: float) -> bool:
+    """Whether the pin sits on `branch`: a compare GitHub answers 404 for when the two share no
+    history, and for a branch the repository does not have (`proof_workflow_path`'s convention).
+    False when there is no pin to test; any other refused or failed read is raised as it is."""
+    if not re.fullmatch(r"[0-9a-f]{40}", pinned_sha or ""):
+        return False
+    try:
+        _proof_api(repo, f"compare/{branch}...{pinned_sha}", deadline)
+    except ProofRefused as exc:
+        if re.search(r"\bHTTP 404\b", str(exc)):
+            return False
+        raise
+    return True
+
+
 def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) -> dict:
     """The draft PR a pack-PR card proves on: the open draft PR of its task branch at `head_sha`, or one
-    opened from that branch to the repository's default branch. Draft only: the dispatcher never
-    merges it or pushes the default branch.
+    opened from that branch to the branch its pin sits on (`pack_pr_base`). Draft only: the dispatcher
+    never merges it or pushes that base.
 
     Unlike an ephemeral `records proof` draft, this PR is the card's landing vehicle, not a throwaway
     of the proof run: it stays open for the owner to land (`task_dispatch` persists its number and
@@ -1051,7 +1082,7 @@ def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) ->
     nothing here (`PrRefused`): the receipt then names the PR the Lead opens by hand."""
     base = None
     try:
-        base = _proof_api(spec.repo, "", deadline)["default_branch"]
+        base = pack_pr_base(spec.repo, spec.release, spec.pinned_sha, deadline)
         pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
         if pr is not None:
             return pr
@@ -1253,6 +1284,7 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
         lane=lane_name,
         orchestrator=orchestrator,
         run_id=run_id,
+        release=str(getattr(ctx, "release", "") or ""),
         pinned_sha=pinned_sha,
         landing=landing,
     )
@@ -1302,7 +1334,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
             f"are the venue, so a local pass is not the proof.\n"
             if records_proof_route(spec.repo)
             else f"on the draft pack PR opened for {task_branch} from the pinned {spec.pinned_sha}: "
-                 f"draft PR only, never merge it yourself and never push the default branch.\n"
+                 f"draft PR only, never merge it yourself and never push that base branch.\n"
             if getattr(spec, "landing", "") == "pack-pr"
             else f"after dispatching {DEFAULT_PROOF_WORKFLOW} on {task_branch}.\n"
         )
