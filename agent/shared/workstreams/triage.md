@@ -30,7 +30,7 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 
 ## Cross-release front door (`#5476`)
 
-Every incoming cross-release item — Friction Scout finding, cross-release contributor PR/issue, bug report or vision-gap intake — lands on the Initiative Lead board **`#5476`** (`board: initiative lead — Astrid Programme & Cross-Release Intake`) first and is routed to **exactly one** terminal home:
+Every incoming cross-release item — Friction Scout finding, cross-release contributor PR/issue, bug report or vision-gap intake — lands on the Initiative Lead board **`#5476`** (`board: initiative lead — Astrid Programme & Cross-Release Intake`) first and resolves to **exactly one** terminal home. Route each item by [Otto's programme-triage first-match rubric](otto:workstreams/programme-triage#the-first-match-rubric) — read down its seven steps and take the **first that matches**, because the order runs cheapest and most reversible first and only its last owner step asks the owner. Dev names only the terminal home each matched outcome lands in; it adds **no second rubric**:
 
 | # | Outcome | Terminal home |
 | --- | --- | --- |
@@ -46,6 +46,12 @@ Every incoming cross-release item — Friction Scout finding, cross-release cont
 - An item is only routed once it carries a **row link**, **closure proof (merge SHA)**, or **dated next check** — never assert a release placement that the target Release Lead has not accepted.
 - Use `python3 scripts/boards.py` as the canonical board discovery surface (`find_boards` discovers `#5476` alongside live release and lane boards) before assigning or rerouting sweep items.
 - Run `python3 scripts/boards.py health initiative --only untriaged` on a 24 h cadence to surface open issues older than 24 h lacking `backlog`, `planned` or `claimed` (with pending `idea`s counted separately; a failed read reports `unknown` and exits non-zero rather than passing silently).
+
+**Calibrate the front door.** A rubric is a claim about where items belong, worth only what its placements prove. Recalibrate on [Otto's fixed loop](otto:workstreams/programme-triage#calibrating-the-rubric) rather than defending the wording:
+- Score up to **twenty new resolved placements** a week, retaining incomplete samples until twenty are scored, and reconcile each placement once.
+- Score the **misfires, not the total**: a placement that ended somewhere the matched step would not have sent it — routed to the owner when the release step would have taken it, filed on a lane that could not merge it, carried when it should have been closed.
+- **Amend at the threshold.** Two or more misfires in twenty is a rubric fault, not twenty item-specific mistakes: change the offending step in Otto's programme triage and re-run the loop on the next twenty. One misfire is noise; a repeated one is a missing rule.
+- **Record the amendment, not the argument.** The loop's product is a shorter, sharper rubric with its evidence, never a longer thread about individual items.
 
 ## Steps
 

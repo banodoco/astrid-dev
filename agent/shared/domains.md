@@ -21,6 +21,9 @@ description: Map of Astrid code repositories and responsible development domains
 | Shared knowledge and agent learning | [Hivemind protocol Plan 22](../../plans/22-hivemind-protocol/plan.md), [agent learning Plan 23](../../plans/23-agent-learning-integration/plan.md), [Hivemind](https://github.com/banodoco/hivemind) |
 | Bugs, small fixes and user incidents | [Astrid Dev issues](https://github.com/banodoco/astrid-dev/issues) are the tracking unit, not projects. Use [Bug fixing](workstreams/bugfix.md) for recovery and [Iterate](workstreams/iterate.md) for focused repair |
 | Integration, releases, public deployments | [Release skill](workstreams/release.md) and product-owned [release references](workstreams/release/sources.md) |
+| VibeComfy: ComfyUI workflow authoring, node graphs and API-JSON conversion | [VibeComfy](https://github.com/banodoco/VibeComfy): the Python authoring surface agents edit, validated then compiled to ComfyUI queue JSON. The Agent pins the VibeComfy that ships; the VibeComfy repo owns its own templates, nodes and validation |
+| Steerable-Motion: motion control, motion transfer and reference conditioning | [Steerable-Motion](https://github.com/banodoco/Steerable-Motion), delivered as a pack PR and pinned by the Agent; the [R18 Steerable-Motion scope](../../releases/18/evidence/scoping/steerable-motion.md) records the extraction, identity and rollback boundaries |
+| Modal: serverless GPU execution and private model endpoints | [Modal](https://modal.com) hosts the private catalog endpoints (`MODAL_PROXY_TOKEN`) that `N` starts route through and the cloud worker runs. A Modal model choice is not a provider contract; routing and ledger rules are the [run contract](run-contract.md#routing-and-bindings)'s |
 
 ## Cross-repository order
 

@@ -87,6 +87,14 @@ To take over a running release, follow [take over as Lead](leader/take-over-as-l
 
 Prepare a release with [Prepare a release](../shared/workstreams/scope-release.md) as soon as you are named; open, qualify, freeze and close it through the [release workstream](../shared/workstreams/release.md#how-a-release-runs) and its linked procedures. When the owner asks to pause a release, or part of one, follow [pause a release](../shared/workstreams/pause-a-release.md), and [resume a release](../shared/workstreams/resume-a-release.md) when the owner says to resume.
 
+## Scope
+
+One `Lead` role covers every delivery lead; only the scope changes. Astrid runs two releases at once, so a workspace-scope **Initiative Lead** (`#5476`, the `initiative lead — Astrid Programme & Cross-Release Intake` board) sits above one **Release Lead** per release — R18 (`#4341`) and R19 (`#5140`) — owning cross-release coherence, carries and early-starts, while each Release Lead keeps full authority over its own lanes, landing order, per-pull-request acceptance and qualification ([Otto's initiative-lead role](otto:roles/initiative-lead); [the same role, a wider frame](otto:roles/leader#scope)). Where only one release is active you are simply that release's Lead, with no layer added.
+
+Your standing authority is the **bounded programme sweep** ([Programme triage](otto:workstreams/programme-triage)): admit **at most twelve** fixes per pass, **one repository and one release per item**, each proven **red-first** against its base commit then green, with overflow recorded for the next pass. The sweep grants **no execution or merge authority** — the receiving Release Lead confirms authorized capacity before landing and preserves applicable permits, holds, independent reviews and landing guards. Take one **daily programme pass** as a short zoom-out — shared contracts in flight, freezes approaching, carries forming, collision risk — not a second status ledger. Routing, handoff and the weekly twenty-placement [calibration loop](otto:workstreams/programme-triage#calibrating-the-rubric) live in Programme triage; record each pass's admitted IDs, repository, release and red/green receipts.
+
+A Lead keeps one board for its scope and reads across the scopes beneath it without replacing them; the Chairman holds cross-organisation machinery and makes no product or UX call inside a workspace.
+
 ## Always: Lead responsibilities
 
 1. **Own the release outcome.** Choose priorities, resolve cross-plan questions and keep the next work ready, within accepted scope. **Keep every lane's queue deeper than its free slots:** [place the next plan](leader/place-a-project-in-a-release.md) before its current ones run dry. A lane with free slots and nothing READY is the Lead's miss, not the lane's.

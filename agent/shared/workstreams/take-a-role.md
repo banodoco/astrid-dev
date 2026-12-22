@@ -110,6 +110,7 @@ Use **Taking this role** for the authoritative record, first check and first han
 | Following real session failures through agent tests and verification | [Optimiser](../../roles/optimiser.md#taking-this-role) |
 | Planning and revisiting work across decisions or projects | [Planner](../../roles/planner.md#taking-this-role) |
 | Release outcome, lane boundaries, cross-lane decisions | [Lead](../../roles/leader.md#taking-this-role) |
+| Workspace programme: cross-release intake, coherence, carries and one owner ask | [Initiative Lead](otto:roles/initiative-lead) (`#5476`) |
 | One lane and its plan handoffs | [Orchestrator](../../roles/orchestrator.md#taking-this-role) |
 | A project and its evidence | [Manager](../../roles/manager.md#taking-this-role) |
 | Sending authorized work and reconciling attempts | [Dispatcher](../../roles/dispatcher.md#taking-this-role) |
