@@ -4,9 +4,9 @@
 
 **Goal:** On a heavy timeline in the compiled editor, the things a person does every minute (open, scrub, play, drag, save) each meet a stated time, shown by a measurement anyone can repeat, and the costs that measurement ranks highest are fixed.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** About 6 engineering days for the measuring half, starting with moving the playhead. The fixing half is written and estimated only once the measurement has ranked the costs; no figure is set for it in advance.
 
@@ -43,6 +43,12 @@ Two plans already cover part of timeline speed. [Plan 77](../77-saving-holds-on-
 **Two halves.** First measure, on a harness made fit for it. Then the owner sets the times (D1) from real numbers, and the fixing tasks are written from the ranking, as [Plan 13](../13-execution-host-refactor/plan.md) did with its re-estimate. No fix is chosen before the measurement.
 
 **Not included:** what Plan 77 and Plan 75 already own (the save holding on a heavy timeline; the Runtime's acceptance time), which are scenarios here only so that their numbers sit in the same table; generation speed; export quality; anything on a GPU.
+
+## End-artist UX fixes (Gemini 4 Neon, 19 Dec 2026)
+
+- **NLE transport** (`useKeyboardShortcuts.ts:264-274`). Bind `←/→` to ±1 frame (`Shift` = ±1 s) and add a `J/K/L` shuttle, so the editor moves at an editor's cadence.
+- **Non-destructive preview click** (`PreviewPanel.tsx:128`). A preview click no longer wipes the timeline clip selection.
+- **Engineer chrome out of the artist view.** Strip the `Dirty`/`Saved` pills, raw `revisionId` hashes, centisecond readouts (show `MM:SS:FF`) and picture error overlays from the artist surface; they belong in the developer drawer ([Release 19 ruling](../../releases/19.md#rulings)).
 
 ## Existing work and decision
 

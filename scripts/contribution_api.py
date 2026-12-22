@@ -54,18 +54,27 @@ def plan_text(repository: str, ref: str, folder: str) -> str | None:
 
 
 def request(method: str, path: str, payload=None):
+    return _send(method, path, payload, "Bearer " + os.environ["GH_TOKEN"])
+
+
+def public_get(path: str):
+    """GET a public REST path with no credentials, for a host where `gh` is not logged in.
+    GitHub answers 404 for a private resource and allows 60 such reads an hour per address."""
+    return _send("GET", path, None, None)
+
+
+def _send(method: str, path: str, payload, authorization: str | None):
     api_root = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
     data = json.dumps(payload).encode() if payload is not None else None
-    req = urllib.request.Request(
-        api_root + path, data=data, method=method,
-        headers={
-            "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "astrid-dev-contributions",
-            **({"Content-Type": "application/json"} if data is not None else {}),
-        },
-    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "astrid-dev-contributions",
+        **({"Content-Type": "application/json"} if data is not None else {}),
+    }
+    if authorization:
+        headers["Authorization"] = authorization
+    req = urllib.request.Request(api_root + path, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=20) as response:
             return json.loads(response.read())

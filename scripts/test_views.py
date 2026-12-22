@@ -1128,14 +1128,16 @@ class StrategyViewTests(unittest.TestCase):
 class AgentIndexTests(unittest.TestCase):
     TABLE = ("| Route | Work | Claude | Codex |\n| --- | --- | --- | --- |\n"
              "| N | Bounded work | First family | Second family |\n")
-    ROLES = ("deployer", "leader", "manager", "orchestrator", "worker")
+    ROLES = ("dispatcher", "leader", "manager", "optimiser", "orchestrator", "planner", "worker")
     NAMES = ({f"workstream-index-{role}" for role in ROLES}
              | {f"shared-workstream-index-{role}" for role in ROLES}
              | {"shared-workstream-index"})
 
-    def declarations(self):
+    def declarations(self, root=None):
+        """Every agent index Dev syncs, including the ones Otto declares for it."""
         import views
-        return tuple(view for view in views.VIEWS if view.name in self.NAMES)
+        declared, _ = views.views_for(Path(root) if root else Path(__file__).resolve().parents[1])
+        return tuple(view for view in declared if view.name in self.NAMES)
 
     def fixture(self, root):
         from test_agent_documents import ROLE, REF
@@ -1173,7 +1175,7 @@ class AgentIndexTests(unittest.TestCase):
         import views
         from agent_documents import discover_documents
         root = Path(__file__).resolve().parents[1]
-        declarations = self.declarations()
+        declarations = self.declarations(root)
         self.assertEqual(len(declarations), 2 * len(self.ROLES) + 1)
         expected = {"shared-workstream-index": "agent/README.md"}
         for role in self.ROLES:
@@ -1206,7 +1208,7 @@ class AgentIndexTests(unittest.TestCase):
             root = Path(directory)
             self.fixture(root)
             first = self.stream(root, "roles/manager/alpha.md")
-            view = next(view for view in self.declarations() if view.name == "workstream-index-manager")
+            view = next(view for view in self.declarations(root) if view.name == "workstream-index-manager")
             original = views.expected(view, root)
             self.assertIn("[Alpha](manager/alpha.md)", original)
             second = self.stream(root, "roles/manager/beta.md", "Beta")
@@ -1231,26 +1233,28 @@ class AgentIndexTests(unittest.TestCase):
             self.fixture(root)
             self.stream(root, "shared/workstreams/alpha.md", "Alpha", skill=False)
             self.stream(root, "shared/workstreams/beta.md", "Beta", skill=True)
-            view = next(view for view in self.declarations() if view.name == "shared-workstream-index")
+            view = next(view for view in self.declarations(root) if view.name == "shared-workstream-index")
             rendered = views.expected(view, root)
             self.assertIn("- [Alpha](shared/workstreams/alpha.md)", rendered)
             self.assertIn("- [Beta](shared/workstreams/beta.md)", rendered)
             self.assertNotIn("Plan an independently useful outcome.", rendered)
             self.assertLess(rendered.index("[Alpha]"), rendered.index("[Beta]"))
 
-    def test_shared_changes_refresh_all_roles_and_worker_workstreams_stay_local(self):
+    def test_shared_changes_refresh_all_roles_and_role_workstreams_stay_local(self):
         import views
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             self.fixture(root)
-            declarations = self.declarations()
+            declarations = self.declarations(root)
             with patch.object(views, "VIEWS", declarations):
                 sync(root)
                 self.stream(root, "roles/worker/one-task.md", "One task")
                 self.assertEqual(sync(root), ["agent/roles/worker.md"])
                 worker = (root / "agent/roles/worker.md").read_text(encoding="utf-8")
                 self.assertIn("[One task](worker/one-task.md) — Plan an independently useful outcome.", worker)
+                self.stream(root, "roles/planner/reassess.md", "Reassess")
+                self.assertEqual(sync(root), ["agent/roles/planner.md"])
                 self.stream(root, "shared/workstreams/shared.md", "Shared", skill=False)
                 self.assertEqual(set(sync(root)), {"agent/README.md", *(f"agent/roles/{role}.md" for role in self.ROLES)})
                 for role in self.ROLES:
@@ -1259,6 +1263,7 @@ class AgentIndexTests(unittest.TestCase):
                     self.assertIn("[Shared](../shared/workstreams/shared.md)", shared)
                     self.assertNotIn("Plan an independently useful outcome.", shared)
                     self.assertEqual("[One task]" in body, role == "worker")
+                    self.assertEqual("[Reassess]" in body, role == "planner")
                 (root / "agent/shared/workstreams/shared.md").unlink()
                 self.assertEqual(set(sync(root)), {"agent/README.md", *(f"agent/roles/{role}.md" for role in self.ROLES)})
                 self.assertEqual(check(root), [])
@@ -1271,7 +1276,7 @@ class AgentIndexTests(unittest.TestCase):
             self.fixture(root)
             self.stream(root, "roles/manager/alpha.md")
             self.stream(root, "shared/workstreams/shared.md", "Shared")
-            declarations = self.declarations()
+            declarations = self.declarations(root)
             before = {view.target: (root / view.target).read_text(encoding="utf-8") for view in declarations}
             with patch.object(views, "VIEWS", declarations):
                 self.assertEqual(set(sync(root)), set(before))
@@ -1300,7 +1305,7 @@ class AgentIndexTests(unittest.TestCase):
             root = Path(directory)
             self.fixture(root)
             self.stream(root, "roles/manager/alpha.md")
-            declarations = self.declarations()
+            declarations = self.declarations(root)
             view = next(view for view in declarations if view.name == "workstream-index-manager")
             with patch.object(views, "VIEWS", declarations), \
                  patch.object(checks, "_catalog", return_value=[]), \
@@ -1320,12 +1325,13 @@ class AgentIndexTests(unittest.TestCase):
     def test_every_marker_failure_refuses_before_any_generated_write(self):
         import views
         from unittest.mock import patch
-        declarations = self.declarations()
-        for view in declarations:
+        for name in sorted(self.NAMES):
             for kind in ("missing", "repeated", "reversed"):
-                with self.subTest(target=view.target, kind=kind), tempfile.TemporaryDirectory() as directory:
+                with self.subTest(view=name, kind=kind), tempfile.TemporaryDirectory() as directory:
                     root = Path(directory)
                     self.fixture(root)
+                    declarations = self.declarations(root)
+                    view = next(item for item in declarations if item.name == name)
                     start, end = f"<!-- {view.region}:start -->", f"<!-- {view.region}:end -->"
                     target = root / view.target
                     original = target.read_text(encoding="utf-8")
@@ -1356,14 +1362,17 @@ class AgentIndexTests(unittest.TestCase):
             self.fixture(root)
             (root / "agent/roles/stranger.md").write_text(ROLE, encoding="utf-8")
             self.stream(root, "roles/stranger/work.md")
-            declarations = self.declarations()
+            declarations = self.declarations(root)
             safe = root / "safe.md"
             safe.write_text("untouched\n", encoding="utf-8")
             first = View("sentinel", ("input.md",), "safe.md", lambda root: "changed\n")
+            # Dev declares no index for a role the workspace does not register,
+            # and both the always-on gate and sync refuse before any write.
+            self.assertNotIn("agent/roles/stranger.md",
+                             {view.target for view in views.VIEWS if view.name in self.NAMES})
             with patch.object(views, "VIEWS", (first, *declarations)):
                 errors = checks._workstream_structure(checks.Context(root))
                 self.assertTrue(any("unregistered parent agent/roles/stranger.md" in error for error in errors), errors)
-                self.assertNotIn("agent/roles/stranger.md", {view.target for view in views.views_for(root)[0]})
                 with self.assertRaisesRegex(ValueError, "unregistered parent"):
                     sync(root)
             self.assertEqual(safe.read_text(encoding="utf-8"), "untouched\n")
@@ -1427,7 +1436,7 @@ class AgentIndexTests(unittest.TestCase):
             copy.write_text(REF + "\n<!-- block:routing:start -->\n<!-- block:routing:end -->\n", encoding="utf-8")
             git(root, "init", "-q")
             git(root, "add", "agent")
-            with patch.object(views, "VIEWS", self.declarations()):
+            with patch.object(views, "VIEWS", self.declarations(root)):
                 sync(root)
                 self.assertEqual(check(root), [])
                 self.assertEqual(checks._workstream_structure(checks.Context(root)), [])

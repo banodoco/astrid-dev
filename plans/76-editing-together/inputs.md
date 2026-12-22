@@ -21,7 +21,7 @@
 
 **Review rounds:** Recommended: one (R, at the end), because it changes what writers declare on every route. Pending the owner's agreement.
 
-**Run start:** Pending — no run is authorized. Next: when the owner starts a run, record the date, the tasks it covers, the accountable session, what it may do without asking, what needs her go, and the advisor session.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); ET-0/ET-1/ET-5 wait on Plan 63's CC-16/CC-13 carry and the editor half on CC-4/CC-4b/CC-5b. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 ### Deferred
 

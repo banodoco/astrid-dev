@@ -153,7 +153,7 @@ Owner only.
 
 ## Launch
 ```text
-Owner launch.
+Follow astrid-dev-orchestrator with releases/99/briefs/sample.md on main.
 ```
 
 ## Status

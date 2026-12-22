@@ -23,10 +23,12 @@
 
 **Review rounds:** One closing review (R: at most 1 round). Agreed by the Lead (release-17-lead DECISION, 8 Dec 2026, #2090 7533161344), who named the maximum for the H3 lane.
 
-**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [steerable-motion](../../releases/18/briefs/steerable-motion.md): the brief records the owner's go, authority and limits.
 
 **Readiness:** 2026-12-09 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:703e6d85ba46067f8bdf9da192ce9fd2cd0adfc25caa4512bff669de53aeca03
 ## Owner decisions
+
+- 15 Dec 2026 · Owner accepted the [processing scope](../144-composable-processing/inputs.md#planning-evidence). Keep de-rope as the integration proof and expose verified output for independent processing. At the next authorized reconciliation the lane orchestrator checks the changed proofs against the current donor and holder before dispatch. Existing release, grant and review limits stand.
 
 None open. Recorded: 28 Nov 2026, the owner placed this project in Release 17 and confirmed that licensing is settled (all components used are open source).
 

@@ -1,0 +1,41 @@
+{
+  "id": "111-R1.3",
+  "route": "N",
+  "base": "f29cdb460cf4a3fa83a860a520b7deecb259f251",
+  "reference": "65467c61a07cab3380fa21981843d796c99d9f7a",
+  "otto": null,
+  "brief": "A Run start can authorize one plan while refusing another. Accept explicit restrictions applying only to other plan numbers. Keep blocking refusals covering the selected plan, including padded numbers, compound lists, ambiguous refusals and a second refusal of this run. Preserve existing launch checks and add local regression examples.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/c75633223d16c7cdbaa8d4a3f067d96c6fa7cdca/plans/111-outside-lane-run-start/tasks.md#L27",
+  "writable": [
+    "scripts/records.py",
+    "scripts/test_run_check_start.py"
+  ],
+  "overlay": [
+    "scripts/test_run_check_start.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_check_start.py",
+    "-k",
+    "requires_exactly_one_selected_plan"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_run_check_start.py",
+    "-k",
+    "allows_owner_restriction_explicitly_about_another_plan"
+  ],
+  "context": [
+    "scripts/records.py",
+    "scripts/test_run_check_start.py",
+    "plans/111-outside-lane-run-start/tasks.md"
+  ]
+}

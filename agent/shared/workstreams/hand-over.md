@@ -1,4 +1,5 @@
 ---
+parent: otto:workstreams/coordination
 description: Hand in-flight work to whoever replaces a session or an author, in four steps: push every head, write the continue ref, post one HANDOVER, and let the old session stop.
 ---
 
@@ -41,6 +42,12 @@ Run [move work to another release](move-to-release.md): its marker is the `conti
 ### Another session
 
 Replace a session only at a landing or a breakpoint, never mid-card, and only when the current one has drifted (going round in circles, or about half its context used). The replacement gets the same launch line as the session it replaces ([start a session](start-session.md#procedure)), plus the last STATUS and the HANDOVER.
+
+### Project manager
+
+1. **Identify the accountable holder.** Check [the exact project](take-a-role.md#find-the-assignment), Owner, Run start, latest STATUS and HANDOVER. In a lane ask the orchestrator to confirm who manages it. A programmatic lane may have no separate manager. For a standalone run verify the accountable session and appointing authority. A worker assignment cannot transfer a project.
+2. **Reconcile at the breakpoint.** Compare open task holders and branches, PRs, last proof, review rounds used, decisions due, board cursor and schedules. Verify the outgoing duty stopped. Keep active writers in place. If custody is uncertain, report the gap to the sender and hold the affected work.
+3. **Verify the authorized change.** The responsible assigner reconciles the plan Owner and applicable lane or standalone assignment through the supported record procedure. Verify on main. Keep the existing board. During a pause acknowledge standby only. Once authorized, [take the manager role](../../roles/manager.md#taking-this-role), confirm the first STATUS and [continue the project](../../roles/manager/whole-project.md). Never repeat a project claim to replace a holder.
 
 ### Another author
 

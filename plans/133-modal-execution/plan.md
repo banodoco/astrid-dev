@@ -4,7 +4,7 @@
 
 **Goal:** A creator can send an existing H3 take to Modal, follow or cancel it and receive verified media in the same project, then use the same provider with a compatible native Wan2GP entry.
 
-**Status:** active
+**Status:** done
 
 **Owner:** portable-generation-orchestrator
 
@@ -41,3 +41,5 @@ Hand over the provider package digest, worker build instructions and platform, S
 ## Completion
 
 One offline job reaches verified import through the ordinary SDK, host and worker, including restart after submission. A declined, expired, over-limit, uncertain or corrupt attempt never starts a duplicate paid call or publishes unverified media. The live H3 and unchanged Wan combination remain explicit claims for Plan 34. Do not mark the provider supported until those receipts exist.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/889; https://github.com/banodoco/astrid-dev/pull/5530

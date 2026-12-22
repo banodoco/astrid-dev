@@ -8,7 +8,7 @@ import unittest
 
 from pathlib import Path
 from views import VIEWS, expected
-from export_public_vision import build, rewrite_links, render_root_readme, render_root_summary, canonical_agent_prompt
+from export_public_vision import build, feed_state, rewrite_links, render_root_readme, render_root_summary, canonical_agent_prompt
 
 
 SHA = "a" * 40
@@ -128,6 +128,17 @@ with TemporaryDirectory() as directory:
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
         cls.page = build(cls.fixture_root, SHA)
+
+    def test_feed_state_maps_released_to_final(self):
+        # DT-7 migration: records carry the package vocabulary (Released);
+        # the public feed keeps the app's finished term (Final).
+        self.assertEqual(feed_state("Released"), "Final")
+        self.assertEqual(feed_state("Draft"), "Draft")
+        self.assertEqual(feed_state("Final"), "Final")
+        page = build(Path(__file__).resolve().parents[1], SHA)
+        states = [r["state"] for v in page["roadmap"] for r in v["releases"]]
+        self.assertNotIn("Released", states)
+        self.assertTrue(states)
 
     def test_pillars_come_from_vision_in_declared_order(self):
         self.assertEqual(

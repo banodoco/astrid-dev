@@ -4,15 +4,15 @@
 
 **Goal:** On your own computer with the model already loaded, a generation comes back in the time the model takes: Astrid adds under a tenth of a second for a caller that is already connected.
 
-**Status:** paused
+**Status:** active
 
-**Owner:** Release 14 Lead (`session_011EzfW3Zy19ncNecpQnKb7D`), by [packet dispatch](../../releases/14/run.md)
+**Owner:** generation-speed-orchestrator
 
 **Target milestone:** 0.2
 
 **Estimate:** 2–3
 
-**Waiting on:** Release 15. On 22 November 2026 the owner moved the under-a-second work into separate plans: [Plan 81](../81-once-per-command/plan.md) starts from this plan’s meter, and [Plan 82](../82-reuse-across-commands/plan.md) follows it. This plan’s resident-session redesign remains deferred.
+**Waiting on:** Nothing for the `$0` CPU cards. Plan 54 `SP-0a`, the shared Move D execution request / content-digest / receipt / lifecycle contract, landed at `banodoco/astrid-agent@3ebb3f7f2` (20 Dec 2026). Live GPU proof (LS-1, LS-13, LS-14) and any re-pin stay owner-gated.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each, then run `python3 scripts/astrid_dev.py sync`. Its priority is its place in [priority.md](../../plans/priority.md).
 
@@ -49,6 +49,8 @@ Everything else Astrid does today answers a question whose answer only changes w
 - **A thin request.** The caller sends what was asked (which workflow, which values). Working out what that means moves to the resident side, where the answers are already in memory. The command line becomes a small client; the agent tool server calls in-process instead of starting the command line.
 - **Success keeps its meaning.** A reply still means a stored, recorded result. The saving comes from doing the forced disk writes once and together, not from replying early (D2).
 - **Cancel only what is ours.** A cancel names the job. Astrid never uses ComfyUI's global interrupt, which can stop someone else's work on a person's ComfyUI.
+
+**Move D — one shared execution and receipt contract (owner, 19 Dec 2026).** This plan (local machine: fenced pack sessions, job-specific cancellation) and [Plan 54](../54-warm-latency/plan.md) (rented GPU: custody, reset, settlement, watchdog) are **not two resident-executor designs**. They implement **one shared execution request, content-digest, receipt and lifecycle contract** behind one door — explicitly **not** a replayable Plan 100 document edit log — while each keeps its **own transport implementation and qualification gate**. The `One door.` and resident-session rules above are that shared door; the contract is what both plans consume and produce. Canonical statement in [Release 19's Rulings](../../releases/19.md#rulings).
 
 ### What stays
 

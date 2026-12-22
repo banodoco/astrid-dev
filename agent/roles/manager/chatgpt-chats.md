@@ -6,6 +6,8 @@ description: Run ChatGPT web chats from the Codex app: a plan's task chats and r
 
 ## When to use
 
+If the manager itself is silent, its parent follows [orchestrator supervision](../orchestrator/supervise-check-in.md#procedure). The chat steps below are for that manager’s children.
+
 For a report-only research or review chat, see [research and review chats](#research-and-review-chats). Everything else on this page applies when a lane brief's How it runs names the `chatgpt` option for your plan, and you are its manager: a Codex-app thread on the owner's computer, launched from the [manager launch message](#manager-launch-message). Each chat you open follows [do one task in a ChatGPT chat](../worker/chatgpt-task.md), which its start message names.
 
 ## Outcome
@@ -52,7 +54,7 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
 - **Only a new normal chat in ChatGPT on the web:** chatgpt.com in Chrome, signed in to the owner's own account. Never ChatGPT for Work, never Codex. The clicks are in [codex-app.md](../../shared/workstreams/codex-app.md#open-and-name-a-chatgpt-chat).
 - **Use the OMP browser relay in your own tabs without a lease** ([Share Chrome](../../shared/workstreams/codex-app.md#share-chrome); Lead, 5 Dec 2026). Follow [the relay procedure](../../shared/workstreams/chatgpt-browser-relay.md) for all ChatGPT actions and recovery. Several managers' threads use Chrome at once: each works in its own tab group. Open or resume every chat in a new tab your thread opened, and never type into another thread's tab. If a message box already holds text you did not type, open a fresh tab and send there. Never wait for, post or release a Chrome lease: send as soon as a task is Ready. If two messages ever land in one chat, or another thread takes over your tab, post both chat URLs on #2795.
 - **The task's route sets the chat's mode, every time:** N High, X Extra High, S Pro ([run contract](../../shared/run-contract.md#chatgpt-session-modes)). If a mode isn't offered, say so in STATUS and ask the owner.
-- **One task, one fresh chat.** Fixes go back to the same chat, or to a fresh chat at its branch head; never to a second writer, and never to you ([fixes go to the task's chat](../leader/lane-orchestrators.md#at-each-lead-check-in)).
+- **One task, one fresh chat.** Fixes go back to the same chat, or to a fresh chat at its branch head; never to a second writer, and never to you ([fixes go to the task's chat](../leader/run-a-lead-check-in.md)).
 - **At most the brief's cap** of chats run at once, and never more than the account can run.
 
 ## Start
@@ -74,7 +76,7 @@ Proof follows [who proves what](../../shared/pipeline.md#who-proves-what):
    - how many ChatGPT sessions this account can run at once.
 5. **Find earlier sessions.** Find every earlier manager or chat on your plan. Stop any you can reach, and name for the owner any you cannot. List each one's task branch with its head.
 6. **First task alone.** Its early STATUS proves a chat can push a branch and comment. Each later chat's early STATUS proves its own repository.
-7. **One new chat per Ready task.** (In a lane with a [deployer](../deployer.md) there is no plan manager and the deployer does this.) For supported release-linked plans, choose the holder identity and reserve the card with `task claim <plan> <card> --session <manager> --holder <chat>` from the shell before sending it the [task start message](#task-start-message). Open the chat in its route mode and name it in your next STATUS. A reservation is not a launch; the chat's identity in its posts must match the holder. See [workflow commands](../../../docs/workflow-transitions.md).
+7. **One new chat per Ready task.** (In a lane with a [dispatcher](../dispatcher.md) there is no plan manager and the dispatcher does this.) For supported release-linked plans, choose the holder identity and reserve the card with `task claim <plan> <card> --session <manager> --holder <chat>` from the shell before sending it the [task start message](#task-start-message). Open the chat in its route mode and name it in your next STATUS. A reservation is not a launch; the chat's identity in its posts must match the holder. See [workflow commands](../../../docs/workflow-transitions.md).
 
 ## Manager launch message
 

@@ -4,9 +4,9 @@
 
 **Goal:** A one-clip edit on a long-lived timeline is accepted by the Runtime in 300 ms at the median (under 1 s as the first milestone), the same at 3 and at 300 history entries and while an import runs, because the Runtime has one acceptor per timeline that applies what a change wrote and checks only what it introduced, and a commit costs the change and not the history.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** About 24.5 engineering days committed, plus about 2 conditional (FS-4); no stage 2. On 23 November 2026 [Plan 89](../89-heavy-saves-in-seconds/plan.md) took on FS-0, FS-1, a narrow CC-1 (copy and compare counts at 3, 30 and 300 entries) and CC-11, and Plan 77's save run the verified-base part of CC-2; re-estimate the rest from Plan 89's final measurement.
 

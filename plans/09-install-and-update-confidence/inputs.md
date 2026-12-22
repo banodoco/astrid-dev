@@ -4,7 +4,7 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
-**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits.
 
 - **Check-ins:** Every 30 minutes at :03 and :33; additions: Release 16 capacity and machine bookings; until the core lane closes.
 

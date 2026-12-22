@@ -1,19 +1,32 @@
 """Dispatcher policy tests. No network or provider calls."""
+import contextlib
 import fcntl
+import hashlib
+import io
 import json
+import os
+import re
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+import shlex
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
 import test_ember_runner as fixtures
+
+DETACHED_PASS = "ASTRID_TEST_DETACHED_PASS"  # Names the config of the pass `detached_pass` runs.
+# The board post a claim publishes: what a pass's `progress` and its receipts name.
+RESERVATION = f"https://github.com/{d.runner.RECORDS_PROOF_REPO}/issues/2691#issuecomment-7750000001"
 
 
 class TaskDispatchTests(unittest.TestCase):
@@ -32,7 +45,14 @@ class TaskDispatchTests(unittest.TestCase):
                                                       claims_left="joined playback")})
         self.args.execute.write_text(json.dumps(self.permit))
         self.report = dict(lane=self.spec.lane, session="deploy", brief_sha256="hash",
-                           candidates=[("125", "RS1.18", "EMBER")], holds=[])
+                           candidates=[("125", "RS1.18", "EMBER")], holds=[], skipped=[])
+
+        # A managed permit resolves its routes from the routing file. Point that source at a path
+        # that is not there so the suite never reads the developer's real ~/.omp/agent table; the
+        # managed-routing tests below opt in to a routing file of their own.
+        routing = patch.dict(d.os.environ, {"OTTO_MODEL_ROUTING": str(home / "absent-model-routing.yaml")})
+        routing.start()
+        self.addCleanup(routing.stop)
 
     def stub(self, obj, name, value=None, **kwargs):
         p = patch.object(obj, name, return_value=value, **kwargs)
@@ -59,13 +79,40 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.admissions(lines, None, 2, 2), [])
         self.assertEqual(d.admissions(["CHECK RESERVATION mismatch"] + lines, None, 4, 4), [])
 
+    def test_capacity_no_cap_admits_every_candidate(self):
+        lines = ["HELD [125] A by a-e1 chat: ember:1 base: x state: stale act-on: 3",
+                 "ADMIT START [125] C1", "ADMIT START [125] C2", "ADMIT EMBER [125] RS1.18"]
+        self.assertEqual(d.admissions(lines, None, None, None),
+                         [("125", "C1", "START"), ("125", "C2", "START"), ("125", "RS1.18", "EMBER")])
+        # A numeric per-tick limit or cap still bounds an otherwise uncapped lane.
+        self.assertEqual(len(d.admissions(lines, None, None, 1)), 1)
+        self.assertEqual(d.admissions(lines, None, 1, None), [])
+
+    def test_limit_is_unbounded_and_defaults_to_every_eligible_card(self):
+        import argparse
+        self.assertEqual(d._positive_int("99"), 99)
+        with self.assertRaises(argparse.ArgumentTypeError):
+            d._positive_int("0")
+        self.stub(d, "current")
+        self.report["candidates"] = [("125", "RS1.18", "EMBER"), ("125", "R1.1", "START")]
+        self.stub(d, "queue", self.report)
+        jobs = iter((replace(self.job, holder="h-one", paths=("docs/one",)),
+                     replace(self.job, holder="h-two", paths=("docs/two",))))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        self.args.limit = None
+        with patch.object(d, "prepare", side_effect=lambda *a: next(jobs)):
+            report = d.tick(self.args)
+        self.assertEqual(len(report["results"]), 2)
+
     def test_review_stops_author_until_verdict(self):
         self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
                                dict(state="running", lane="test", go="granted")))
-        self.stub(d, "lane_deployer", dict(plans={121, 125}, session="deploy"))
+        self.stub(d, "lane_dispatcher", dict(plans={121, 125}, session="deploy"))
         self.stub(d.dev, "_dev_lane_limits", ([121, 125], 2, 2, ""))
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
         self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
 
         def ready(ws, args):
             self.assertFalse(args.dispatch_filter(121, "RS1.18", "N"))
@@ -79,7 +126,66 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(report["candidates"], [])
         self.assertIn("independent review", report["holds"][0])
 
-    def test_wrong_deployer_stale_brief_and_expiry_prevent_claim(self):
+    def test_landing_cards_stay_with_the_orchestrator(self):
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={66, 90}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([66, 90], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([66, 90], []))
+        self.stub(d, "load_workspace")
+        self.args.plan = None
+
+        landings = {(66, "LAND-1"), (66, "90-LAND"), (66, "38-LAND"), (66, "LAND-09P")}
+        self.stub(d, "landing_card", side_effect=lambda ws, number, card: (number, card) in landings)
+
+        def ready(ws, args):
+            for card in ("LAND-1", "90-LAND", "38-LAND", "LAND-09P"):
+                self.assertFalse(args.dispatch_filter(66, card, "X"), card)
+            for card in ("LAND-0b", "LAND-0", "WS-3d", "R1.1"):
+                self.assertTrue(args.dispatch_filter(66, card, "X"), card)
+            return ["ADMIT START [66] LAND-1"] if args.dispatch_filter(66, "LAND-1", "X") else []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("LANDING [66] LAND-1 stays with the orchestrator; the dispatcher never starts a landing card",
+                      report["attention"])
+        self.assertEqual(sum(a.startswith("LANDING [66] LAND-1 ") for a in report["attention"]), 1)
+
+    def test_landing_card_reads_the_row_title_not_the_id(self):
+        head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+        table = head + "".join(f"| {c} | X | none | s | p | [ ] open |\n" for c in (
+            "LAND-09P Partially land Plan 09's rows", "LAND-0b Fix Plan 116's own failing test before LAND",
+            "LAND Land Plan 116", "90-LAND Land Plan 90's accepted rows", "WS-3T Testers run the apply beta"))
+        self.assertTrue(d.landing_title(table, "LAND-09P"))
+        self.assertFalse(d.landing_title(table, "LAND-0b"))
+        self.assertTrue(d.landing_title(table, "LAND"))
+        self.assertTrue(d.landing_title(table, "90-LAND"))
+        self.assertFalse(d.landing_title(table, "WS-3T"))
+        self.assertFalse(d.landing_title(table, "MISSING"))
+
+    def test_card_timeout_is_bounded_and_optional(self):
+        self.assertIsNone(d.card_timeout({}))
+        self.assertEqual(d.card_timeout({"timeout_minutes": 120}), 7200)
+        self.assertEqual(d.card_timeout({"timeout_minutes": 10}), 600)
+        self.assertEqual(d.card_timeout({"timeout_minutes": 240}), 14400)
+        for bad in (9, 241, 0, -5, 60.0, "120", True):
+            with self.assertRaises(ValueError):
+                d.card_timeout({"timeout_minutes": bad})
+
+    def test_lane_dispatcher_reads_plans_after_a_parenthetical_note(self):
+        text = ("# Lane\n\n## Roles\n\n- **Dispatcher:** `deploy`. Plans: 31, 124 (QJ-1 only; Lead, 13 Dec 2026)"
+                " and 127 (DP-7 only; 14 Dec 2026). It follows the role.\n")
+        self.assertEqual(d.lane_dispatcher(text), {"session": "deploy", "plans": {31, 124, 127}})
+
+    def test_lane_dispatcher_accepts_both_role_labels(self):
+        # New briefs say Dispatcher; briefs written before the rename say Deployer.
+        for label in ("Dispatcher", "Deployer"):
+            text = f"# Lane\n\n## Roles\n\n- **{label}:** `deploy`. Plans: 121, 125.\n"
+            self.assertEqual(d.lane_dispatcher(text), {"session": "deploy", "plans": {121, 125}})
+        self.assertIs(d.lane_deployer, d.lane_dispatcher)
+
+    def test_wrong_dispatcher_stale_brief_and_expiry_prevent_claim(self):
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         claim = self.stub(d, "claim")
@@ -89,6 +195,234 @@ class TaskDispatchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 d.tick(self.args)
         claim.assert_not_called()
+
+    def empty_report(self, **extra):
+        report = dict(lane=self.spec.lane, mode="programmatic", session="deploy",
+                      brief_sha256="hash", candidates=[], holds=[], attention=[], lines=[])
+        report.update(extra)
+        return report
+
+    def use_mode(self, mode):
+        path = getattr(self.args, "execute", None) or getattr(self.args, "preflight", None)
+        self.args.execute = path if mode == "execute" else None
+        self.args.preflight = None if mode == "execute" else path
+        return path
+
+    def test_empty_queue_invalid_permit_refuses_execute_and_preflight(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
+        claim = self.stub(d, "claim")
+        prepare = self.stub(d, "prepare")
+        run = self.stub(d, "run_one")
+        for mode in ("execute", "preflight"):
+            path = self.use_mode(mode)
+            for change in (dict(session="other"), dict(brief_sha256="stale"), dict(activation=""),
+                           dict(expires="2020-04-01T00:00:00Z")):
+                with self.subTest(mode=mode, change=change):
+                    path.write_text(json.dumps(self.permit | change))
+                    with self.assertRaises(ValueError):
+                        d.tick(self.args)
+        claim.assert_not_called()
+        prepare.assert_not_called()
+        run.assert_not_called()
+
+    def test_empty_queue_valid_permit_reports_checked_and_starts_nothing(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
+        claim = self.stub(d, "claim")
+        prepare = self.stub(d, "prepare")
+        run = self.stub(d, "run_one")
+        for mode in ("execute", "preflight"):
+            with self.subTest(mode=mode):
+                path = self.use_mode(mode)
+                path.write_text(json.dumps(self.permit))
+                report = d.tick(self.args)
+                self.assertEqual(report["permit"], "checked")
+                self.assertEqual(report["preview"]["permit"], "checked")
+                self.assertEqual(report["preview"]["workers_started"], 0)
+                self.assertEqual(report["preview"]["handoffs"], [])
+                self.assertEqual(report["candidates"], [])
+                self.assertEqual(report["holds"], [])
+        claim.assert_not_called()
+        prepare.assert_not_called()
+        run.assert_not_called()
+
+    def test_empty_queue_paused_and_release_holds_unchanged(self):
+        self.stub(d, "current")
+        held = []
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(held[0], holds=list(held[0]["holds"])))
+        claim = self.stub(d, "claim")
+        run = self.stub(d, "run_one")
+        holds = ("Release 18 paused. Check releases/18.md before resuming.", "lane has no current go")
+        for hold in holds:
+            report = self.empty_report(holds=[hold])
+            del report["session"]  # queue returns a hold before any session exists
+            held.append(report)
+            for mode in ("execute", "preflight"):
+                with self.subTest(hold=hold, mode=mode):
+                    path = self.use_mode(mode)
+                    path.write_text(json.dumps(self.permit))
+                    result = d.tick(self.args)
+                    self.assertEqual(result["holds"], [hold])
+                    self.assertEqual(result["candidates"], [])
+                    self.assertNotIn("session", result)
+            held.pop()
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def empty_lane(self, plans, ready_lines):
+        """A running programmatic lane `sm` whose reader returns `ready_lines` for its one plan."""
+        self.args.plan, self.args.lane = None, "sm"
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="sm", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans=set(plans), session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", (plans, None, None, ""))
+        self.stub(d.dev, "_dev_split_active_plans", (plans, []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
+
+        def read(ws, args):
+            item = ready_lines.pop(0)
+            return item(ws, args) if callable(item) else list(item)
+
+        return self.stub(d.dev, "_dev_task_ready_lines", side_effect=read)
+
+    def test_empty_permit_with_ready_cards_warns_loudly_and_the_pass_still_succeeds(self):
+        """Steerable Motion, 16 Dec: an empty permit while `task ready` listed READY cards (R70)."""
+        seen = []
+
+        def ready(ws, args):
+            seen[:] = [args.dispatch_filter(142, card, "N") for card in ("PK-1", "PK-10", "PK-8")]
+            return ["ADMIT RESUME [142] EX-1 to steerable-motion-141-EX-1-e1 reply: 5"]
+
+        lines = self.empty_lane([142], [ready, [], []])
+        permit = dict(self.permit, cards={})
+        warning = ("EMPTY PERMIT: 3 READY cards not granted (R70): 142/PK-1, 142/PK-10, 142/PK-8"
+                    "; execute proceeds, then grant these cards (R70)")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.queue(self.args, permit)
+        self.assertEqual(seen, [False, False, False])
+        self.assertEqual((report["candidates"], report["holds"]), ([], []))
+        self.assertIn(warning, report["attention"])
+        self.assertIn(warning + "; write a grant for every READY card\n", err.getvalue())
+        # A permit that grants by `grant_ready`, or that grants cards, is not an empty permit.
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            for other in (dict(permit, grant_ready=True, grant_defaults=dict(
+                              claims_left="none", paths={"astrid-dev": ["plans/142-steerable-motion/"]})),
+                          dict(permit, cards={"142/PK-1": dict(paths=["docs/a"], claims_left="none")})):
+                report = d.queue(self.args, other)
+                self.assertNotIn("EMPTY PERMIT", report["attention"])
+            self.assertEqual(err.getvalue(), "")
+        # The warning is attention, not a hold: the pass exits 0 and its record keeps the warning.
+        self.stub(d, "current")
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report(
+            attention=[warning + "; write a grant for every READY card"], lines=[]))
+        self.args.execute.write_text(json.dumps(permit))
+        argv = ["task_dispatch.py", "--lane", "sm", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        saved = json.loads((self.args.state_dir / "passes" / "lane-sm.json").read_text())
+        self.assertEqual((code, saved["exit"], out.getvalue().count("EMPTY PERMIT")), (0, 0, 1))
+
+    def test_a_spent_delivery_is_not_ready_for_an_empty_permit_or_grant_ready(self):
+        """Timeline Format 12/E1 and Steerable Motion EX-1/EX-2, 16 Dec: a READY card whose worker
+        already ran (receipt RECONCILE, task head pushed, review pending) was listed as READY but
+        not granted, and the lane held execute every pass."""
+        seen = []
+
+        def ready(ws, args):
+            seen[:] = [args.dispatch_filter(142, card, "N") for card in ("EX-1", "EX-2", "PK-1")]
+            return []
+
+        self.empty_lane([142], [ready, ready, ready, ready])
+
+        def attempt(holder, card):
+            return replace(self.job, holder=holder, spec=replace(self.spec, plan="142", card=card, lane="sm"))
+
+        state = self.args.state_dir
+        d.record(state, attempt("steerable-motion-142-EX-1-e1", "EX-1"), "RECONCILE", head_sha="b" * 40)
+        d.record(state, attempt("steerable-motion-142-EX-2-e1", "EX-2"), "BLOCKED")
+        spent = ["SPENT [142] EX-1: spent delivery awaiting review/reconcile: not new work "
+                 "(steerable-motion-142-EX-1-e1 RECONCILE)",
+                 "SPENT [142] EX-2: spent delivery awaiting review/reconcile: not new work "
+                 "(steerable-motion-142-EX-2-e1 BLOCKED)"]
+        permit = dict(self.permit, cards={})
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.queue(self.args, permit)
+        # Only the clean card is warned of, as advisory; each spent delivery is named as not new work.
+        self.assertEqual(seen, [False, False, False])
+        warning = ("EMPTY PERMIT: 1 READY cards not granted (R70): 142/PK-1"
+                   "; execute proceeds, then grant these cards (R70)")
+        self.assertEqual(report["attention"], [*spent, warning])
+        self.assertEqual((report["candidates"], report["holds"]), ([], []))
+        self.assertEqual(err.getvalue(), warning + "; write a grant for every READY card\n")
+        # A later attempt that only claimed the card and expired unstarted is its latest receipt: new work.
+        d.record(state, attempt("steerable-motion-142-EX-2-e2", "EX-2"), "CLAIMED")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.queue(self.args, permit)
+        self.assertEqual(report["attention"], [spent[0], (
+            "EMPTY PERMIT: 2 READY cards not granted (R70): 142/EX-2, 142/PK-1"
+            "; execute proceeds, then grant these cards (R70)")])
+        self.assertIn("write a grant for every READY card\n", err.getvalue())
+        # `grant_ready` never grants a spent delivery, so none is rerun; the clean cards are granted.
+        permit = self.grant_ready()
+        d.record(self.args.state_dir, self.job, "RECONCILE")
+        note = ("SPENT [125] RS1.18: spent delivery awaiting review/reconcile: not new work "
+                "(dependable-125-RS1.18-e1 RECONCILE)")
+        report = d.queue(self.args, permit)
+        self.assertEqual((report["candidates"], report["attention"]),
+                         ([("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], [note]))
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {"125/RS1.19": self.DERIVED["125/RS1.19"],
+                                                 "125/RS1.22": self.DERIVED["125/RS1.18"]})
+        self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.19", "RS1.22"])
+        self.assertEqual(report["skipped"], [])
+        # An explicit grant, a retry's, still takes the card and is not called a spent delivery.
+        retry = dict(self.DERIVED["125/RS1.18"], retry_after="dependable-125-RS1.18-e1")
+        report = d.queue(self.args, dict(permit, cards={"125/RS1.18": retry}))
+        self.assertEqual((report["candidates"], report["attention"]),
+                         ([("125", "RS1.18", "EMBER"), ("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], []))
+        # A receipt that only claimed a card is no spent delivery: that card is still granted.
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.19-e1",
+                                              spec=replace(self.spec, card="RS1.19")), "CLAIMED")
+        report = d.queue(self.args, permit)
+        self.assertEqual((report["candidates"], report["attention"]),
+                         ([("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], [note]))
+
+    def test_empty_queue_changed_permit_refuses(self):
+        self.stub(d, "current")
+        path = self.args.execute
+
+        def changed_queue(*a, **k):
+            path.write_text(json.dumps(self.permit | {"activation": "changed"}))
+            return self.empty_report()
+
+        self.stub(d, "queue", side_effect=changed_queue)
+        claim = self.stub(d, "claim")
+        run = self.stub(d, "run_one")
+        for mode in ("execute", "preflight"):
+            with self.subTest(mode=mode):
+                self.use_mode(mode)
+                path.write_text(json.dumps(self.permit))
+                with self.assertRaisesRegex(ValueError, "permission changed"):
+                    d.tick(self.args)
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def test_preview_stays_unchecked(self):
+        self.args.execute = None
+        self.args.preflight = None
+        self.stub(d, "scope", (None, "", dict(state="prepared", lane="test", go="Pending")))
+        report = d.tick(self.args)
+        self.assertEqual(report["preview"]["permit"], "not checked")
+        self.assertEqual(report["preview"]["workers_started"], 0)
 
     def test_active_shared_lock_prevents_second_pass(self):
         self.args.state_dir.mkdir()
@@ -107,12 +441,392 @@ class TaskDispatchTests(unittest.TestCase):
             d.tick(self.args)
         receipt, = d.receipts(self.args.state_dir)
         self.assertEqual(receipt["status"], "RECONCILE")
-        d.tick(self.args)
-        self.assertIn("prior receipt", self.report["holds"][-1])
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="prior receipt exists, reconcile before retry")])
+        self.assertEqual(report["holds"], [])
         self.assertTrue(d.overlaps(("docs",), self.job.paths))
         self.assertFalse(d.overlaps(("docs/ab",), self.job.paths))
         claim.assert_called_once()
         run.assert_not_called()
+
+    def skipping_pass(self, refusal):
+        """A three-card pass whose middle card's prepare raises `refusal`; the other two prepare."""
+        self.stub(d, "current")
+        candidates = [("125", "R1.1", "START"), ("125", "RS1.18", "EMBER"), ("125", "R1.2", "START")]
+        lines = [f"ADMIT {route} [125] {card}" for _, card, route in candidates]
+
+        def queue(args, permit=None, *, snapshot=None):
+            snapshot.limits = (args.plan, 4, 4, [], [])
+            snapshot.select = lambda excluded: [line for line in lines if line.split()[-1] not in
+                                                {key.split("/")[1] for key in excluded}]
+            return dict(self.report, candidates=list(candidates), holds=[], skipped=[])
+
+        jobs = {"125/R1.1": replace(self.job, spec=replace(self.spec, card="R1.1"), holder="skip-125-R1.1", paths=("docs/one",)),
+                "125/R1.2": replace(self.job, spec=replace(self.spec, card="R1.2"), holder="skip-125-R1.2", paths=("docs/two",))}
+        self.stub(d, "queue", side_effect=queue)
+
+        def prepare(key, *a):
+            if key == "125/RS1.18":
+                raise refusal
+            return jobs[key]
+        self.stub(d, "prepare", side_effect=prepare)
+        self.claim = self.stub(d, "claim", "progress-url")
+        self.run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="READY-PROOF", card=job.spec.card))
+
+    def test_one_cards_refusal_is_skipped_and_the_rest_start(self):
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        skipped = [dict(task="125/RS1.18", reason="missing focused proof workflow or repository access")]
+        for mode in ("preflight", "execute"):
+            with self.subTest(mode=mode):
+                self.use_mode(mode).write_text(json.dumps(self.permit))
+                report = d.tick(self.args)
+                self.assertEqual(report["skipped"], skipped)
+                self.assertEqual(report["holds"], [])
+                self.assertEqual(report["candidates"], [("125", "R1.1", "START"), ("125", "R1.2", "START")])
+        self.assertEqual([j.spec.card for j in self.claim.call_args.args[0]], ["R1.1", "R1.2"])
+        self.assertEqual(self.run.call_count, 2)
+        # An unexpected error is not a card's refusal: the pass still fails closed.
+        self.stub(d, "prepare", side_effect=TypeError("bug"))
+        with self.assertRaises(TypeError):
+            d.tick(self.args)
+
+    def test_a_refused_card_reports_its_record_to_fix_in_json_and_in_printed_text(self):
+        self.skipping_pass(d.Refused("missing focused proof workflow or repository access",
+                                     "releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks"))
+        refused = dict(task="125/RS1.18", reason="missing focused proof workflow or repository access",
+                       fix="releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks")
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out, err = io.StringIO(), io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main()
+        report = json.loads(out.getvalue())
+        # The JSON, the printed text and the pass record each carry the card, its reason and the fix.
+        self.assertEqual((code, report["skipped"]), (0, [refused]))
+        self.assertEqual(err.getvalue().splitlines(), [
+            "REFUSED 125/RS1.18: missing focused proof workflow or repository access Fix: "
+            "releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks"])
+        saved = json.loads((self.args.state_dir / "passes" / "plan-125.json").read_text())
+        self.assertEqual((saved["exit"], saved["skipped"]), (0, [refused]))
+        # A refusal that names no record keeps its reason alone.
+        self.assertEqual(d.refusal("125/R1.2", ValueError("reserved path overlap")),
+                         dict(task="125/R1.2", reason="reserved path overlap"))
+        self.assertEqual(d.refusal_lines([refused, dict(task="125/R1.2", reason="reserved path overlap")]), [
+            "REFUSED 125/RS1.18: missing focused proof workflow or repository access Fix: "
+            "releases/18/briefs/steerable-motion.md: add `Steerable-Motion` in backticks",
+            "REFUSED 125/R1.2: reserved path overlap"])
+
+    def test_cli_exits_nonzero_only_for_a_pass_level_failure(self):
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        skipped = [dict(task="125/RS1.18", reason="missing focused proof workflow or repository access")]
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+
+        def run_cli():
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        code, out, saved = run_cli()
+        self.assertEqual((code, out["skipped"], saved["exit"], saved["skipped"]), (0, skipped, 0, skipped))
+        self.assertEqual([r["card"] for r in out["results"]], ["R1.1", "R1.2"])
+        paused = dict(lane=self.spec.lane, mode="programmatic", candidates=[],
+                      holds=["Release 18 paused. Check releases/18.md before resuming."])
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(paused))
+        self.assertEqual(run_cli()[0], 1)
+        self.assertEqual(json.loads(receipt.read_text())["holds"], paused["holds"])
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
+        self.args.execute.write_text(json.dumps(self.permit | dict(expires="2020-04-01T00:00:00Z")))
+        code, out, saved = run_cli()
+        self.assertEqual((code, out["error"]), (2, "need current dispatcher, brief, activation reference and unexpired permission"))
+        self.assertEqual(saved["exit"], 2)
+
+    def test_cli_exits_zero_for_routine_independent_review_holds(self):
+        """A due independent review pauses only its own plan and is not a host/pass failure (#7924358970)."""
+        self.stub(d, "current")
+        self.stub(d, "check_permit")
+        receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
+
+        def run_cli(mode, holds, results=()):
+            report = self.empty_report(holds=list(holds), results=list(results))
+            self.stub(d, "tick", side_effect=lambda *a, **k: dict(report))
+            argv = ["task_dispatch.py", "--lane", self.spec.lane, f"--{mode}", str(self.args.execute),
+                    "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue())
+
+        for mode in ("execute", "preflight"):
+            for hold in (
+                "Plan 140 awaits independent review",
+                "140/SM-5: independent review due",
+                "140/SM-5: orchestrator: independent review due",
+            ):
+                code, out = run_cli(mode, [hold])
+                self.assertEqual(code, 0, (mode, hold))
+                self.assertEqual(out["holds"], [hold])
+                if mode == "execute":
+                    saved = json.loads(receipt.read_text())
+                    self.assertEqual((saved["exit"], saved["holds"]), (0, [hold]))
+
+        # Combining a review hold with a real pass-level hold or failed delivery still exits 1.
+        code, out = run_cli("execute", [
+            "Plan 140 awaits independent review",
+            "Release 18 paused. Check releases/18.md before resuming.",
+        ])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(receipt.read_text())["exit"], 1)
+
+        code, out = run_cli(
+            "execute",
+            ["Plan 140 awaits independent review"],
+            results=[{"card": "SM-5", "status": "RECONCILE"}],
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(receipt.read_text())["exit"], 1)
+
+    def test_cli_exits_zero_for_routine_blocked_deliveries(self):
+        """A cleanly delivered BLOCKED result or proof is a normal card stop, not a host/pass failure (#7927658010)."""
+        self.stub(d, "current")
+        self.stub(d, "check_permit")
+        receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
+
+        def run_cli(holds=(), results=(), proofs=()):
+            report = self.empty_report(holds=list(holds), results=list(results))
+            if proofs:
+                report["proofs"] = list(proofs)
+            self.stub(d, "tick", side_effect=lambda *a, **k: dict(report))
+            argv = ["task_dispatch.py", "--lane", self.spec.lane, "--execute", str(self.args.execute),
+                    "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        blocked = {
+            "holder": "steerable-motion-141-EX-5-1",
+            "card": "EX-5",
+            "status": "BLOCKED",
+            "reason": "worker left no new commit or has uncommitted changes",
+        }
+        # Exact #7927658010 trigger: routine review hold + delivered BLOCKED result.
+        code, out, saved = run_cli(holds=["Plan 140 awaits independent review"], results=[blocked])
+        self.assertEqual((code, saved["exit"]), (0, 0))
+        self.assertEqual(out["holds"], ["Plan 140 awaits independent review"])
+        self.assertEqual(out["results"], [blocked])
+
+        # Standalone BLOCKED and mixed normal delivery statuses exit 0.
+        code, out, saved = run_cli(results=[
+            blocked,
+            {"card": "EX-6", "status": "READY-PROOF"},
+            {"card": "EX-7", "status": "PROOF_PENDING"},
+        ])
+        self.assertEqual((code, saved["exit"]), (0, 0))
+
+        # Combining BLOCKED with genuinely bad deliveries or a pass-level hold still exits 1.
+        for bad_status in ("RECONCILE", "DIED", "PUBLISHING"):
+            code, _, saved = run_cli(results=[blocked, {"card": "EX-8", "status": bad_status}])
+            self.assertEqual((code, saved["exit"]), (1, 1), bad_status)
+        code, _, saved = run_cli(
+            holds=["Release 18 paused. Check releases/18.md before resuming."],
+            results=[blocked],
+        )
+        self.assertEqual((code, saved["exit"]), (1, 1))
+
+    def test_cli_exits_zero_for_resumed_blocked_proof(self):
+        """A resumed hosted proof that cleanly publishes BLOCKED records in proofs and exits 0 (#7927658010)."""
+        self.stub(d, "current")
+        self.stub(d, "check_permit")
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.args.execute.write_text(json.dumps(self.permit))
+        base_report = dict(lane=self.spec.lane, mode="programmatic", session="deploy",
+                           brief_sha256=self.permit["brief_sha256"], attention=[], holds=[], candidates=[])
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(base_report, holds=[], candidates=[]))
+        argv = ["task_dispatch.py", "--lane", self.spec.lane, "--execute", str(self.args.execute),
+                "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
+
+        def run_cli():
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        self.stub(d, "resume_proof", {
+            "holder": pending.holder,
+            "status": "BLOCKED",
+            "proof_state": "failure",
+            "reason": "focused proof run 123 failed",
+            "comment": "https://github.com/banodoco/astrid-dev/issues/1#issuecomment-2",
+        })
+        code, out, saved = run_cli()
+        self.assertEqual((code, saved["exit"]), (0, 0))
+        self.assertEqual(out["holds"], [])
+        self.assertEqual(out["proofs"][0]["status"], "BLOCKED")
+        self.assertEqual(saved["proofs"][0]["status"], "BLOCKED")
+
+        # A resumed proof that fails delivery (RECONCILE) still raises a pass-failure hold and exits 1.
+        self.stub(d, "resume_proof", {
+            "holder": pending.holder,
+            "status": "RECONCILE",
+            "reason": "publication failed",
+        })
+        code, out, saved = run_cli()
+        self.assertEqual((code, saved["exit"]), (1, 1))
+        self.assertEqual(out["holds"], ["125/RS1.18: publication failed"])
+
+    def test_detach_starts_the_same_command_again_in_a_session_of_its_own(self):
+        """`--detach` only launches: the same command again with `--detached`, run from ROOT in a new session
+        with its output in a log under the state directory. It returns before any pass runs, and a relative
+        path reaches the pass as an absolute one. The native-parent execute pass launches the same way."""
+        relative = os.path.relpath(self.args.state_dir)
+        script = str(Path(d.__file__).resolve())
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir", relative,
+                "--base-dir", str(self.args.base_dir), "--limit", "1", "--detach"]
+        tick = self.stub(d, "tick")
+        out = io.StringIO()
+        with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, "-BW", script, *argv[1:]]), \
+                patch("subprocess.Popen") as popen, contextlib.redirect_stdout(out):
+            popen.return_value.pid = 4242
+            self.assertEqual(d.main(), 0)
+        command, options = popen.call_args.args[0], popen.call_args.kwargs
+        self.assertEqual(command, [sys.executable, "-BW", script, *argv[1:], "--state-dir",
+                                    str(Path.cwd() / relative), "--detached"])
+        self.assertEqual((options["cwd"], options["start_new_session"]), (d.ROOT, True))
+        self.assertEqual((options["stdin"], options["stderr"]), (subprocess.DEVNULL, subprocess.STDOUT))
+        log = Path(options["stdout"].name)
+        self.assertEqual((log.parent.resolve(), log.read_text()), ((self.args.state_dir / "passes").resolve(), ""))
+        self.assertEqual(out.getvalue(), json.dumps(dict(detached=True, pid=4242, log=str(log.resolve()))) + "\n")
+        tick.assert_not_called()
+        self.assertEqual(os.listdir(self.args.state_dir), ["passes"])  # No admission lock and no pass record.
+        # Interpreter options are not the script: started as `python3 -W ignore scripts/task_dispatch.py` from
+        # a directory other than the repository root, the pass runs the script by its absolute path.
+        for name, flags, options in (("plan-125", ["--plan", "125", "--native-parent"], []),
+                                     ("lane-tf", ["--lane", "tf", "--native-astra", "gpt-6.3-astra"], ["-B"]),
+                                     ("plan-125", ["--plan", "125"], ["-W", "ignore"])):
+            argv = ["scripts/task_dispatch.py", *flags, "--execute", str(self.args.execute), "--state-dir",
+                    str(self.args.state_dir), "--detach"]
+            with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, *options, *argv]), \
+                    patch("subprocess.Popen") as popen, contextlib.redirect_stdout(io.StringIO()):
+                popen.return_value.pid = 4243
+                self.assertEqual(d.main(), 0)
+            popen.assert_called_once()
+            self.assertEqual(popen.call_args.args[0], [sys.executable, *options, script, *argv[1:], "--detached"])
+            self.assertTrue(Path(popen.call_args.kwargs["stdout"].name).name.startswith(name + "-"))
+        # Nothing but an execute pass detaches.
+        err = io.StringIO()
+        argv = ["task_dispatch.py", "--plan", "125", "--preflight", str(self.args.execute), "--detach"]
+        with patch("sys.argv", argv), patch("subprocess.Popen") as popen, \
+                contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            d.main()
+        self.assertIn("--detach belongs to an execute pass", err.getvalue())
+        popen.assert_not_called()
+
+    def detached_config(self):
+        """What a pass started with --detach under test reads from `detached_pass`: its stubbed queue, the
+        holder it claims and the file that, once it exists, ends its worker."""
+        release, config = self.args.base_dir / "release", self.args.base_dir / "detached.json"
+        config.write_text(json.dumps(dict(state_dir=str(self.args.state_dir), base_dir=str(self.args.base_dir),
+                                          release=str(release), report=self.report, holder=self.job.holder)))
+        return release, config
+
+    def detached_launcher(self, config):
+        """A pass started with `--detach` through this file (`detached_pass`), from a directory other than
+        ROOT and under interpreter options of its own. The launcher returns at once with one line naming the
+        pass and its log; the pass then runs until the config's release appears. Returns its identity."""
+        launcher = subprocess.run([sys.executable, "-W", "ignore", str(Path(__file__).resolve()), "--plan", "125",
+                                   "--execute", str(self.args.execute), "--state-dir", str(self.args.state_dir),
+                                   "--base-dir", str(self.args.base_dir), "--detach"],
+                                  env=dict(os.environ, **{DETACHED_PASS: str(config)}), cwd=self.args.base_dir,
+                                  capture_output=True, text=True, timeout=120)
+        # The command has exited. Its one line names the pass it started and the log that pass writes to.
+        self.assertEqual((launcher.returncode, launcher.stderr), (0, ""))
+        launched, = [json.loads(line) for line in launcher.stdout.splitlines()]
+        self.assertEqual((set(launched), launched["detached"], Path(launched["log"]).parent),
+                         ({"detached", "pid", "log"}, True, self.args.state_dir / "passes"))
+        child = d.modal.process_identity(launched["pid"])
+        self.addCleanup(self.stop, child)
+        # The pass runs the same interpreter options and this file by absolute path, wherever it was started from.
+        command = Path(f"/proc/{child['pid']}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+        self.assertEqual(command[1:4], [b"-W", b"ignore", str(Path(__file__).resolve()).encode()])
+        self.assertEqual(command[-1:], [b"--detached"])
+        return child
+
+    def test_a_detached_execute_returns_at_once_and_its_pass_completes_after_it_exits(self):
+        """A harness ends a tool call by killing the process tree that ran it, and with it every worker a pass
+        ran in its own process. `--detach` returns before any pass runs. The pass, in a session of its own, is
+        then admitted, names itself in its pass record and completes once that command has exited."""
+        release, config = self.detached_config()
+        child = self.detached_launcher(config)
+        record = self.args.state_dir / "passes" / "plan-125.json"
+        self.wait_until(lambda: record.exists() and "detached" in json.loads(record.read_text()))
+        running = json.loads(record.read_text())
+        self.assertEqual((running["scope"], running["detached"]), ("plan-125", [child]))
+        self.wait_until(lambda: [r["status"] for r in d.receipts(self.args.state_dir)] == ["CLAIMED"])
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["runner"], child)  # Written by the detached pass itself, in its own session.
+        self.assertEqual(self.status()["detached"], [dict(child, scope="plan-125", state="alive")])
+        release.touch()
+        self.wait_until(lambda: "finished" in json.loads(record.read_text()))
+        finished = json.loads(record.read_text())
+        self.assertEqual((finished["scope"], finished["exit"], "error" in finished), ("plan-125", 0, False))
+        self.assertNotIn("detached", finished)  # The pass wrote its result: no detached pass is open any more.
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual((receipt["status"], receipt["runner"], receipt["head_sha"]), ("READY-PROOF", child, "b" * 40))
+        log, = (self.args.state_dir / "passes").glob("plan-125-*.log")
+        report = json.loads(log.read_text())  # The pass's own output, where the launcher sent it.
+        self.assertEqual(report["results"], [dict(status="READY-PROOF", card="RS1.18")])
+        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
+        # A later --status lists no detached pass any more.
+        self.assertEqual(self.status()["detached"], [])
+
+    def test_a_later_detached_pass_leaves_a_running_one_in_the_status(self):
+        """The admission lock is released once its claims end, so a second pass started with --detach on the
+        same scope is admitted while the first still runs its workers. It refuses the first pass's holder and
+        ends. Its result replaces the record's last one and keeps the pass that still runs: `--status` lists
+        it as before."""
+        release, config = self.detached_config()
+        first = self.detached_launcher(config)
+        self.wait_until(lambda: [r["status"] for r in d.receipts(self.args.state_dir)] == ["CLAIMED"])
+        second = self.detached_launcher(config)
+        self.wait_until(lambda: d.modal.liveness(second) == d.modal.GONE)
+        record = self.args.state_dir / "passes" / "plan-125.json"
+        later = json.loads(record.read_text())
+        self.assertEqual((later["scope"], later["exit"], later["detached"]), ("plan-125", 0, [first]))
+        self.assertIn("prior receipt exists", json.dumps(later["skipped"]))
+        self.assertEqual(self.status()["detached"], [dict(first, scope="plan-125", state="alive")])
+        release.touch()
+        self.wait_until(lambda: d.modal.liveness(first) == d.modal.GONE)
+        finished = json.loads(record.read_text())  # The first pass's own result, with nothing refused.
+        self.assertEqual((finished["exit"], finished["skipped"], "detached" in finished), (0, [], False))
+
+    def test_a_detached_pass_that_dies_stays_gone_until_a_later_pass_writes_a_result(self):
+        """A detached pass killed where it ran writes no result, and `--status` reports it `gone` for whoever
+        reads its log. Its entry leaves the record only with the result of a later pass on its scope, which
+        was admitted after it died and so has reconciled its receipts."""
+        _, config = self.detached_config()
+        dead = self.detached_launcher(config)
+        self.wait_until(lambda: [r["status"] for r in d.receipts(self.args.state_dir)] == ["CLAIMED"])
+        self.stop(dead)
+        self.wait_until(lambda: d.modal.liveness(dead) == d.modal.GONE)
+        self.assertEqual(self.status()["detached"], [dict(dead, scope="plan-125", state="gone")])
+        later = self.detached_launcher(config)
+        self.wait_until(lambda: d.modal.liveness(later) == d.modal.GONE)
+        self.assertEqual(self.status()["detached"], [])
+        record = json.loads((self.args.state_dir / "passes" / "plan-125.json").read_text())
+        self.assertEqual((record["exit"], "detached" in record), (0, False))
+
+    def status(self):
+        """What `--status` prints for the state directory, as one object."""
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["task_dispatch.py", "--status", "--state-dir", str(self.args.state_dir)]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        return json.loads(out.getvalue())
 
     def test_failed_board_delivery_preserves_proof_for_parent(self):
         self.stub(d, "check_holder")
@@ -146,6 +860,34 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             d.relay(state, job.holder, "second")
 
+    def test_ledger_beside_receipts_is_not_an_attempt(self):
+        """A lane's GLM ledger sits in the state root beside the receipts, whatever its file name."""
+        job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        d.record(state, job, "RUNNING", prompt=str(prompt), dispatcher_pid=os.getpid())
+        ledger = state / "plan-125-glm-ledger.json"
+        attempt = d.modal.reserve(ledger, 10.0, 2.0, job.holder)
+        d.modal.settle(ledger, attempt, 1.5, dict(input=1000, output=100))
+        (state / "notes.json").write_text("[1, 2]")
+        d.save(state / "passes" / "plan-125.json", dict(scope="plan-125", finished="2026-12-16T10:00:00+00:00", exit=0))
+        self.assertEqual([r["holder"] for r in d.receipts(state)], [job.holder])
+        argv = ["task_dispatch.py", "--status", "--state-dir", str(state)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        report = json.loads(out.getvalue())
+        self.assertEqual((code, [r["holder"] for r in report["receipts"]], [p["scope"] for p in report["passes"]]),
+                         (0, [job.holder], ["plan-125"]))
+        self.assertEqual(d.relay(state, job.holder, "author")["instructions"], "test prompt")
+        message = "COMMIT a\nProof: test_a.py"
+        argv = ["task_dispatch.py", "--reply-native", job.holder, "--agent", "author", "--state-dir", str(state)]
+        with patch("sys.argv", argv), patch("sys.stdin", io.StringIO(message)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = d.main()
+        self.assertEqual((code, prompt.with_name("answer.txt").read_text()), (0, message))
+
     def test_orchestrator_is_first_signature_and_not_a_lane_default(self):
         self.assertEqual(d.runner._extract_orchestrator(
             "**Orchestrator:** signing \x60first\x60. Dispatcher signing \x60second\x60."), "first")
@@ -153,8 +895,8 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_codex_preflight_binds_effort_and_claims(self):
         self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
-        self.stub(d.dev, "_dev_deployer_plan", True)
-        self.stub(d.dev, "_dev_deployer", {"session": "deploy"})
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
         self.stub(d.dev, "_dev_board")
         self.stub(d.dev, "_dev_holder_chain", [])
         self.stub(d, "remote_base", "a"*40)
@@ -167,6 +909,99 @@ class TaskDispatchTests(unittest.TestCase):
         self.permit["astra"] = "gpt-6-astra"
         with self.assertRaisesRegex(ValueError, "does not advertise"):
             d.prepare("125/RS1.18", "START", self.permit, self.args)
+
+    def prepared(self, route):
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a"*40)
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route=route))
+        return self.stub(d, "command")
+
+    def config(self, key="EXAMPLE_PROVIDER_KEY", **extra):
+        path = self.args.base_dir / "codex-x.toml"
+        body = ('model_provider = "example"\n[model_providers.example]\nbase_url = "http://127.0.0.1:9/v1"\n'
+                f'env_key = "{key}"\n' + "".join(f'{k} = "{v}"\n' for k, v in extra.items()))
+        path.write_text(body)
+        path.chmod(0o600)
+        return str(path)
+
+    def test_native_routes_binding_is_exclusive_and_needs_no_astra(self):
+        lookup = self.prepared("S")
+        which = self.stub(d.shutil, "which")
+        binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
+        permit = dict(self.permit, routes={"S": binding})
+        del permit["astra"]
+        with self.assertRaisesRegex(ValueError, "--native-parent"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        self.args.native_parent = True
+        job = d.prepare("125/RS1.18", "START", permit, self.args)
+        self.assertEqual((job.provider, job.model, job.effort, job.native),
+                         (d.PARENT, "example-parent-model", "max", True))
+        self.assertEqual(job.authority, d.proof_authority(permit, job.spec))
+        self.assertNotEqual(job.authority, d.proof_authority(
+            dict(permit, routes={"S": dict(binding, effort="high")}), job.spec))
+        self.args.native_astra = "gpt-6.3-astra"
+        with self.assertRaisesRegex(ValueError, "--native-parent"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        which.assert_not_called()
+        lookup.assert_not_called()
+        for routes in ({"N": binding}, {"X": dict(binding, extra="x")}, {"S": dict(binding, model="a b")},
+                       {"S": dict(binding, transport="other")}, {"X": dict(binding, transport="cli")}, []):
+            with self.subTest(routes=routes), self.assertRaisesRegex(ValueError, "routes"):
+                d.check_routes(dict(permit, routes=routes))
+        with self.assertRaisesRegex(ValueError, "astra_transport"):
+            d.check_routes(dict(permit, astra_transport={"N": "native"}))
+
+    def test_cli_routes_binding_runs_codex_on_its_private_config_and_named_key(self):
+        lookup = self.prepared("X")
+        self.stub(d.shutil, "which", "/bin/codex")
+        binding = {"transport": "cli", "model": "example-x-model", "effort": "high",
+                   "codex_config": self.config(), "key_env": "EXAMPLE_PROVIDER_KEY"}
+        permit = dict(self.permit, routes={"X": binding}, astra_transport="native")
+        with patch.dict(d.os.environ, {"EXAMPLE_PROVIDER_KEY": ""}), \
+                self.assertRaisesRegex(ValueError, "EXAMPLE_PROVIDER_KEY is not set"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        with patch.dict(d.os.environ, {"EXAMPLE_PROVIDER_KEY": "sentinel"}):
+            job = d.prepare("125/RS1.18", "START", permit, self.args)
+            self.assertEqual((job.provider, job.model, job.effort, job.native, job.codex_config, job.key_env),
+                             ("codex", "example-x-model", "high", False, binding["codex_config"],
+                              "EXAMPLE_PROVIDER_KEY"))
+            self.assertNotIn("sentinel", json.dumps(d.record(self.args.state_dir, job, "CLAIMED")))
+            for bad in (dict(binding, codex_config=self.config(experimental_bearer_token="inline")),
+                        dict(binding, key_env="OTHER_KEY"), dict(binding, codex_config="relative.toml")):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    d.prepare("125/RS1.18", "START", dict(permit, routes={"X": bad}), self.args)
+            Path(self.config()).chmod(0o644)
+            with self.assertRaisesRegex(ValueError, "private"):
+                d.prepare("125/RS1.18", "START", permit, self.args)
+        lookup.assert_not_called()
+
+    def test_status_and_preview_name_waiting_native_handoffs(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        state = self.args.state_dir
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1)
+        waiting, = d.waiting_native(d.receipts(state))
+        self.assertEqual((waiting["holder"], waiting["provider"], waiting["effort"]), (job.holder, "parent", "max"))
+        d.record(state, job, "RUNNING", native_agent="author")
+        self.assertEqual(d.waiting_native(d.receipts(state)), [])
+
+    def test_parent_acknowledgement_names_its_route_model_and_effort(self):
+        posts = []
+        self.stub(d, "reservation", (SimpleNamespace(workspace=None), None))
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_reservation_message_id", "7")
+        self.stub(d.dev, "_dev_post", side_effect=lambda *a, **kw: posts.append(a[5]) or
+                  SimpleNamespace(needed=lambda: False))
+        job = replace(self.job, provider=d.PARENT, model="example-parent-model", effort="max", native=True)
+        d.acknowledge(job, "a"*40)
+        d.acknowledge(replace(self.job, provider="codex", model="gpt-6.3-astra", native=True), "a"*40)
+        self.assertEqual(posts[0], f"chat: parent-native:{job.holder}\nbase: {'a'*40}\n"
+                                   "model: example-parent-model\neffort: max")
+        self.assertTrue(posts[1].startswith(f"chat: astra-native:{job.holder}\n"))
+        self.assertNotIn("effort", posts[1])
 
     def upstream(self, depends, *rows):
         source = SimpleNamespace(workspace=None, number=66, repository=self.spec.repo, rows=rows)
@@ -230,7 +1065,8 @@ class TaskDispatchTests(unittest.TestCase):
         ctx = self.upstream("Plan 66 CC-1", dep)
         message = SimpleNamespace(run="test", from_role="manager", body=f"MERGED CC-1 {merge}\nREADY-PROOF ready")
         self.stub(d.dev, "_dev_merged_closure", (message, ["closed: accepted by fast-forward, proof run "
-                  f"(READY-PROOF ready), {also}claims left: none, branch retained at {merge}"]))
+                  f"(READY-PROOF ready), {also}claims left: none, branch retained at {merge}"], "test",
+                  (None, None)))
         self.stub(d.dev, "_dev_merge_repository", (primary, "release/17/plan-66"))
         self.stub(d.dev, "_dev_branch_pairs", {secondary: "release/17/plan-66"})
         self.stub(d.dev, "_dev_remote_tip", tip)
@@ -246,6 +1082,32 @@ class TaskDispatchTests(unittest.TestCase):
                   "a"*40 + "\trefs/heads/main\n" + "b"*40 + "\trefs/heads/task/125/RS1.18"])
         with self.assertRaisesRegex(ValueError, "already exists"):
             d.remote_base(self.args.base_dir, self.spec)
+
+
+    def test_remote_base_names_the_clone_and_base_dir_of_a_missing_base_clone(self):
+        """A pass whose `--base-dir` holds no clone of the card's repository names the path it looked
+        at and says to pass `--base-dir` (20 Dec 2026: a lane whose supervisor passed none stopped with
+        no word of the directory it used)."""
+        clone = self.args.base_dir / "base" / "astrid-dev"
+        with self.assertRaises(ValueError) as raised:
+            d.remote_base(clone, self.spec)
+        self.assertEqual(d.reason(raised.exception),
+                         f"missing or incorrect base clone for {self.spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
+        # The runner's own refusal, which a receipt records in place of the exception's type, names
+        # the path the same way.
+        with self.assertRaises(ValueError) as raised:
+            d.runner.check_base_repo(clone, self.spec.repo)
+        self.assertEqual(d.reason(raised.exception),
+                         f"base clone of {self.spec.repo} not found: {clone} does not exist; "
+                         "pass --base-dir <directory holding a clone of astrid-dev>")
+        # Retries and start_tip passes call remote_task_tip before remote_base; a missing base
+        # clone must produce the same path-and-flag refusal instead of raw FileNotFoundError.
+        with self.assertRaises(ValueError) as raised:
+            d.remote_task_tip(clone, self.spec)
+        self.assertEqual(d.reason(raised.exception),
+                         f"missing or incorrect base clone for {self.spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
 
     def test_moving_base_before_launch_push_or_proof_stops_publication(self):
         base = "a" * 40
@@ -275,12 +1137,182 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task head changed"):
             d.remote_base(self.args.base_dir, self.spec, "c"*40)
 
+    def test_ember_route_switches_at_the_free_window_cutoff(self):
+        clock = self.stub(d, "datetime")
+        clock.side_effect = datetime
+        clock.now.return_value = datetime(2026, 12, 16, 6, 30, tzinfo=timezone.utc)
+        self.assertEqual(d.ember_route(3600), ("muse", d.runner.DEFAULT_MODEL, None))
+        clock.now.return_value = datetime(2026, 12, 16, 7, 20, tzinfo=timezone.utc)
+        self.assertEqual(d.ember_route(), (d.DEEPSEEK_FLASH_PROVIDER,
+                                           d.modal.MANAGED_DEEPSEEK_MODEL, None))
+
+    def test_managed_n_uses_versioned_omp_even_without_ember_and_refuses_substitution(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "ember_route", side_effect=AssertionError)
+        n = dict(model=d.modal.MANAGED_DEEPSEEK_MODEL, effort="default", transport="cli")
+        permit = dict(self.permit, managed_profile="modal-v1", deepseek_ceiling=50, routes={"N": n})
+        del permit["astra"]
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "fixture"}):
+            job = d.prepare("125/RS1.18", "START", permit, self.args)
+            self.assertEqual((job.provider, job.model, job.modal_binding["ceiling"]),
+                             ("deepseek-flash", n["model"], 50))
+            self.assertFalse(job.native)
+            row = d.record(self.args.state_dir, job, "CLAIMED")
+            d.check_managed_receipt(permit, job.spec, row)
+            for other in (dict(row, provider="muse"), dict(row, transport="native"),
+                          dict(row, model="unversioned")):
+                with self.assertRaisesRegex(ValueError, "managed route changed"):
+                    d.check_managed_receipt(permit, job.spec, other)
+            with self.assertRaisesRegex(ValueError, "profile changed"):
+                d.check_managed_receipt(self.permit, job.spec, row)
+            with self.assertRaisesRegex(ValueError, "unsupported managed"):
+                d.route_binding(permit, "T")
+            with self.assertRaisesRegex(ValueError, "deepseek_ceiling"):
+                d.prepare("125/RS1.18", "START", dict(permit, deepseek_ceiling=None), self.args)
+            for bad in (dict(permit, managed_profile="unknown"), dict(permit, managed_profile=None),
+                        dict(permit, astra_transport="cli"), dict(permit, astra="gpt-6-astra"),
+                        dict(permit, routes={"N": dict(n, model="unversioned")}),
+                        dict(permit, routes={"S": dict(d.MANAGED_ASTRA, effort="xhigh")})):
+                with self.assertRaises(ValueError):
+                    d.prepare("125/RS1.18", "EMBER", bad, self.args)
+            for card in ("R", "RS1", "RS2a"):
+                with self.assertRaisesRegex(ValueError, "independent aws/us.openai.gpt-6.3-astra high"):
+                    d.prepare("125/" + card, "START", permit, self.args)
+
+    def test_managed_x_requires_supervisor_and_omp_on_the_host(self):
+        self.prepared("X")
+        binding = dict(d.MANAGED_XHARD, model="fixture-x")
+        permit = dict(self.permit, managed_profile="modal-v1", routes={"X": binding})
+        del permit["astra"]
+        with self.assertRaisesRegex(ValueError, "managed routes must match"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        binding["model"] = d.MANAGED_XHARD["model"]
+        with self.assertRaisesRegex(ValueError, "--native-parent"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+        self.args.native_parent = True
+        self.stub(d.shutil, "which")
+        with self.assertRaisesRegex(ValueError, "requires omp"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+
+    def test_n_card_before_cutoff_prepares_muse_and_after_it_deepseek(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window")  # Window open: Muse Ember.
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.provider, job.model, job.effort),
+                         ("muse", d.runner.DEFAULT_MODEL, None))
+        self.assertIsNone(job.modal_binding)
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        permit = dict(self.permit, deepseek_ceiling=50)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertEqual((job.provider, job.model, job.effort),
+                         (d.DEEPSEEK_FLASH_PROVIDER, d.modal.MANAGED_DEEPSEEK_MODEL, None))
+        self.assertEqual(job.modal_binding["ceiling"], 50.0)
+        self.assertTrue(job.modal_binding["ledger"].endswith("deepseek-flash-ledger.json"))
+        self.assertNotIn("sentinel", json.dumps(job.modal_binding))
+
+    def test_deepseek_override_is_card_scoped_and_requires_exact_authority_fields(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window", side_effect=ValueError("window closed"))
+        card = dict(self.permit["cards"]["125/RS1.18"])
+        permit = dict(self.permit, deepseek_ceiling=50, cards={"125/RS1.18": card})
+        valid = {"attempts": ["attempt-1", "attempt-2"], "authority": "owner-message-123"}
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            card["uncertain_override"] = valid
+            job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+            self.assertEqual(job.modal_binding["uncertain_override"], valid)
+            for invalid in ({"attempts": [], "authority": "owner"},
+                            {"attempts": ["a", "a"], "authority": "owner"},
+                            {"attempts": ["a"], "authority": " "},
+                            {"attempts": ["a"], "authority": "owner", "extra": True}):
+                with self.subTest(invalid=invalid):
+                    card["uncertain_override"] = invalid
+                    with self.assertRaisesRegex(ValueError, "uncertain_override"):
+                        d.prepare("125/RS1.18", "EMBER", permit, self.args)
+
+    def test_deepseek_route_without_token_or_ceiling_fails_closed(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        permit = dict(self.permit, deepseek_ceiling=50)
+        with patch.dict(d.os.environ):
+            d.os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN must be set for the DeepSeek Flash route"):
+                d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            with self.assertRaisesRegex(ValueError, "deepseek_ceiling"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_deepseek_non_finite_ceiling_or_reserve_fails_closed(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        env = {"MODAL_PROXY_TOKEN": "sentinel"}
+        # json.loads accepts NaN/Infinity, so a permit can carry them as floats.
+        for permit in (dict(self.permit, deepseek_ceiling=float("nan")),
+                       dict(self.permit, deepseek_ceiling=float("inf")),
+                       dict(self.permit, deepseek_ceiling=json.loads("NaN")),
+                       dict(self.permit, deepseek_ceiling=50, deepseek_reserve=float("nan")),
+                       dict(self.permit, deepseek_ceiling=50, deepseek_reserve=float("-inf"))):
+            with self.subTest(permit={k: permit[k] for k in permit if k.startswith("deepseek")}):
+                with patch.dict(d.os.environ, env):
+                    with self.assertRaisesRegex(ValueError, "finite"):
+                        d.prepare("125/RS1.18", "EMBER", permit, self.args)
+
+    def test_deepseek_route_without_endpoint_fails_in_prepare(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", "/bin/omp")
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        permit = dict(self.permit, deepseek_ceiling=50)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            self.stub(d.modal, "default_base_url", None)
+            with self.assertRaisesRegex(ValueError, "missing catalog endpoint for the DeepSeek Flash route"):
+                d.prepare("125/RS1.18", "EMBER", permit, self.args)
+
+    def test_deepseek_route_without_omp_names_omp(self):
+        self.prepared("N")
+        self.stub(d.shutil, "which", None)
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        permit = dict(self.permit, deepseek_ceiling=50)
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            with self.assertRaises(ValueError) as caught:
+                d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertIn("omp is unavailable", str(caught.exception))
+        self.assertNotIn("deepseek-flash is unavailable", str(caught.exception))
+
+    def test_glm_bound_x_card_is_unchanged_after_the_cutoff(self):
+        self.prepared("X")
+        self.stub(d.shutil, "which", "/bin/codex")
+        self.stub(d, "free_window",
+                  side_effect=ValueError("Ember free window exhausted, new owner decision required"))
+        binding = {"transport": "cli", "model": "example-x-model", "effort": "high",
+                   "codex_config": self.config(), "key_env": "EXAMPLE_PROVIDER_KEY"}
+        permit = dict(self.permit, routes={"X": binding}, astra_transport="native",
+                      deepseek_ceiling=50)
+        with patch.dict(d.os.environ, {"EXAMPLE_PROVIDER_KEY": "sentinel", "MODAL_PROXY_TOKEN": "s"}):
+            job = d.prepare("125/RS1.18", "START", permit, self.args)
+        self.assertEqual((job.provider, job.model, job.effort, job.codex_config),
+                         ("codex", "example-x-model", "high", binding["codex_config"]))
+        self.assertIsNone(job.modal_binding)
+
     def test_ember_budget_includes_worker_timeout(self):
         clock = self.stub(d, "datetime")
         clock.side_effect = datetime
         clock.now.return_value = datetime(2026, 12, 16, 7, 20, tzinfo=timezone.utc)
         with self.assertRaisesRegex(ValueError, "free window"):
             d.free_window()
+        clock.now.return_value = datetime(2026, 12, 16, 6, 30, tzinfo=timezone.utc)
+        d.free_window(3600)
+        with self.assertRaisesRegex(ValueError, "free window"):
+            d.free_window(7200)
 
     def test_preflight_then_one_pass_and_no_repeat_on_stale_queue(self):
         self.stub(d, "current")
@@ -305,6 +1337,3430 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertTrue(result["post_failed"])
         send.assert_called_once()
 
+    # Gap: a moved main between the lane's pull and its pass. Refresh only a clean dedicated main.
+
+    def controller(self):
+        """A dedicated controller clone of a bare origin, as the dispatcher reads it."""
+        home = self.args.base_dir
+        origin, ctl, other = home / "origin.git", home / "controller", home / "other"
+        run = lambda *a, cwd=home: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True,
+                                                  text=True).stdout.strip()
+        run("init", "-q", "--bare", "-b", "main", str(origin))
+        run("clone", "-q", str(origin), str(other))
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+            run("config", key, value, cwd=other)
+        run("commit", "-q", "--allow-empty", "-m", "start", cwd=other)
+        run("push", "-q", "origin", "HEAD:main", cwd=other)
+        run("clone", "-q", str(origin), str(ctl))
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+            run("config", key, value, cwd=ctl)
+        root = patch.object(d, "ROOT", ctl)
+        root.start()
+        self.addCleanup(root.stop)
+        self.stub(d, "repository_identity", d.runner.RECORDS_PROOF_REPO)
+        self.stub(d.dev, "_dev_remote_tip", side_effect=lambda repo, branch: run("rev-parse", branch, cwd=origin))
+        environ = patch.dict(d.os.environ)
+        environ.start()
+        self.addCleanup(environ.stop)
+        d.os.environ.pop(d.REPOSITORY_ENV, None)
+        d.os.environ.pop(d.REFRESH_ENV, None)
+        d.os.environ.pop(d.REFRESH_PERMIT_ENV, None)
+        execs = self.stub(d.os, "execve", side_effect=SystemExit("re-executed"))
+
+        def land(message="landing"):
+            run("commit", "-q", "--allow-empty", "-m", message, cwd=other)
+            run("push", "-q", "origin", "HEAD:main", cwd=other)
+            return run("rev-parse", "HEAD", cwd=other)
+
+        return SimpleNamespace(ctl=ctl, run=run, land=land, execs=execs,
+                               head=lambda: run("rev-parse", "HEAD", cwd=ctl))
+
+    def test_clean_controller_behind_main_fast_forwards_and_reruns_the_same_command(self):
+        c = self.controller()
+        c.land("sibling landing")
+        tip = c.land("progress PR")
+        with self.assertRaisesRegex(SystemExit, "re-executed"):
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.head(), tip)
+        (path, argv, env), _ = c.execs.call_args
+        self.assertEqual((path, argv[0]), (sys.executable, sys.executable))
+        self.assertEqual(argv[1:], sys.orig_argv[1:])
+        self.assertEqual(env[d.REFRESH_ENV], "1")
+        # The rerun refuses a permit that changed in between.
+        self.assertEqual(env[d.REFRESH_PERMIT_ENV], d.hashlib.sha256(b"{}").hexdigest())
+        d.current()  # The rerun finds the checkout at main.
+        c.execs.reset_mock()
+        d.current_or_refresh(b"{}")
+        c.execs.assert_not_called()
+
+    def test_refresh_is_bounded_across_reruns(self):
+        c = self.controller()
+        before = c.head()
+        c.land()
+        d.os.environ[d.REFRESH_ENV] = "2"
+        with self.assertRaises(SystemExit):
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "3")
+        c.run("reset", "-q", "--hard", before, cwd=c.ctl)
+        c.execs.reset_mock()
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        with self.assertRaisesRegex(d.RefreshDeferred, "kept moving across 3 controller refreshes, retry next pass"):
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.head(), before)
+        c.execs.assert_not_called()
+        # A count that is not a number counts as none: the checkout refreshes. A pass warns once,
+        # where it first reads its count; this read, before a fast-forward, is quiet.
+        d.os.environ[d.REFRESH_ENV] = "x"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            d.current_or_refresh(b"{}")
+        rerun, = err.getvalue().splitlines()
+        self.assertTrue(rerun.endswith(", rerunning (1/3)"), rerun)
+        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
+        d.current()  # The rerun finds the checkout at main.
+
+    def test_a_pass_that_cannot_catch_up_defers_to_the_next_pass(self):
+        """Timeline Fit, 16 Dec 2026: a self fast-forward must never leave a lane paused. A main that
+        kept moving through every refresh is no failed pass: nothing was claimed, and the pass exits
+        0 as deferred, leaving the last complete pass record for the scheduler to read."""
+        c = self.controller()
+        before = c.head()
+        c.land("first landing")
+        c.land("second landing")
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(self.args.execute.read_bytes()).hexdigest()
+        last = dict(scope="lane-tf", finished="2026-12-16T19:16:00+00:00", exit=0)
+        receipt = self.args.state_dir / "passes" / "lane-tf.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps(last))
+        argv = ["task_dispatch.py", "--lane", "tf", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())), (0, {
+            "deferred": "main kept moving across 3 controller refreshes, retry next pass",
+            "controller": {"head": before, "refreshed": 3}}))
+        self.assertEqual(json.loads(receipt.read_text()), last)
+        self.assertEqual(c.head(), before)
+        c.execs.assert_not_called()
+        # The scheduler's own pull clears it: the same command then passes its refresh check.
+        c.run("fetch", "-q", "origin", cwd=c.ctl)
+        c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
+        d.os.environ.pop(d.REFRESH_ENV)
+        d.current_or_refresh(self.args.execute.read_bytes())
+        c.execs.assert_not_called()
+
+    def test_a_detached_pass_that_defers_leaves_the_last_complete_pass_record(self):
+        """A detached pass names itself in its pass record when it is admitted. One that then defers wrote no
+        result: its name goes again, a pass the record already named stays, and `--status` does not report
+        the deferring pass as if it had died."""
+        c = self.controller()
+        before = c.head()
+        c.land("first landing")
+        elsewhere = dict(d.modal.runner_identity(), host="elsewhere")
+        last = dict(scope="lane-tf", finished="2026-12-16T19:16:00+00:00", exit=0, detached=[elsewhere])
+        receipt = self.args.state_dir / "passes" / "lane-tf.json"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text(json.dumps(last))
+        argv = ["task_dispatch.py", "--lane", "tf", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detached"]
+        env = {d.REFRESH_ENV: str(d.REFRESH_LIMIT),
+               d.REFRESH_PERMIT_ENV: d.hashlib.sha256(self.args.execute.read_bytes()).hexdigest()}
+        out = io.StringIO()
+        with patch.dict(d.os.environ, env), patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertIn("deferred", json.loads(out.getvalue()))
+        self.assertEqual(json.loads(receipt.read_text()), last)
+        self.assertEqual(d.detached_passes(receipt.parent), [dict(elsewhere, scope="lane-tf", state="unknown")])
+        self.assertEqual(c.head(), before)
+
+    def test_a_pass_that_writes_its_result_keeps_the_detached_passes_that_do_not_read_gone(self):
+        """A result replaces a pass record's result and keeps naming each detached pass that still runs or
+        cannot be judged from this host. One that reads `gone` goes with it: the writing pass was admitted
+        after that pass died, so it has reconciled that pass's receipts."""
+        alive = d.modal.runner_identity()
+        gone, elsewhere = dict(alive, started="0"), dict(alive, host="elsewhere")
+        record = self.args.state_dir / "passes" / "plan-125.json"
+        record.parent.mkdir(parents=True)
+        record.write_text(json.dumps(dict(scope="plan-125", finished="2026-12-16T19:16:00+00:00", exit=0,
+                                          detached=[alive, gone, elsewhere])))
+        self.assertEqual(d.detached_passes(record.parent),
+                         [dict(alive, scope="plan-125", state="alive"), dict(gone, scope="plan-125", state="gone"),
+                          dict(elsewhere, scope="plan-125", state="unknown")])
+        self.stub(d, "tick", {"holds": [], "skipped": []})
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir)]
+        with patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(d.main(), 0)
+        saved = json.loads(record.read_text())
+        self.assertEqual((saved["exit"], saved["detached"]), (0, [alive, elsewhere]))
+        self.assertGreater(saved["finished"], "2026-12-16T19:16:00+00:00")
+
+    def test_a_refreshed_pass_reports_the_controller_it_ran_on(self):
+        """Timeline Fit, 16 Dec 2026: the supervisor's controller-hash guard paused on the fast-forward
+        the pass itself made. The rerun names the checkout it finished on, so that guard re-snapshots."""
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        command = self.stub(d, "command", "47786c5ec0de")
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+
+        def run_cli():
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                return d.main(), json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}):
+            code, out, saved = run_cli()
+        controller = {"head": "47786c5ec0de", "refreshed": 1}
+        self.assertEqual((code, out["controller"], saved["controller"]), (0, controller, controller))
+        command.assert_called_once_with("git", "rev-parse", "HEAD")
+        # A pass that moved nothing reports no controller.
+        code, out, saved = run_cli()
+        self.assertEqual((code, "controller" in out, "controller" in saved), (0, False, False))
+        # A pass that moved nothing reports no controller.
+        code, out, saved = run_cli()
+        self.assertEqual((code, "controller" in out, "controller" in saved), (0, False, False))
+
+    def test_a_failed_rerun_still_reports_the_controller_it_ran_on(self):
+        """A rerun that fails after its fast-forward names the checkout it ran on in its JSON and pass
+        record, as a complete pass does: the scheduler re-snapshots either and never pauses on the
+        pass's own fast-forward."""
+        self.stub(d, "current")
+        command = self.stub(d, "command", "47786c5ec0de")
+        self.stub(d, "queue", side_effect=ValueError("permit expired"))
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out = io.StringIO()
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}), patch("sys.argv", argv), \
+                contextlib.redirect_stdout(out):
+            code = d.main()
+        controller = {"head": "47786c5ec0de", "refreshed": 1}
+        self.assertEqual((code, json.loads(out.getvalue())), (2, {
+            "error": "permit expired", "action": "reconcile before retry", "controller": controller}))
+        failed = json.loads(receipt.read_text())
+        self.assertEqual((failed["exit"], failed["error"], failed["controller"]), (2, "permit expired", controller))
+        # A rerun that finds the admission busy keeps that record and still names the head.
+        flock = self.stub(d.fcntl, "flock", side_effect=BlockingIOError)
+        out = io.StringIO()
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}), patch("sys.argv", argv), \
+                contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())), (0, {
+            "deferred": "admission busy, retry next pass", "controller": controller}))
+        flock.assert_called_once()
+        self.assertEqual(json.loads(receipt.read_text()), failed)
+        self.assertEqual(command.call_args_list, [call("git", "rev-parse", "HEAD")] * 2)
+
+    def test_a_malformed_refresh_count_never_fails_a_pass_that_ran(self):
+        """The count is read before the pass runs. A value that is not a number counts as none, with
+        a warning: a pass that ran keeps its results, progress and exit code."""
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        receipt = self.args.state_dir / "passes" / "plan-125.json"
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(d.os.environ, {d.REFRESH_ENV: "x"}), patch("sys.argv", argv), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main()
+        report, saved = json.loads(out.getvalue()), json.loads(receipt.read_text())
+        self.assertEqual((code, [r["card"] for r in report["results"]], "error" in report, "controller" in report),
+                         (0, ["R1.1", "R1.2"], False, False))
+        self.assertEqual((saved["exit"], "error" in saved, "controller" in saved), (0, False, False))
+        # The warning precedes the pass's own lines.
+        self.assertEqual(err.getvalue().splitlines()[0],
+                         "ASTRID_DISPATCH_REFRESHES='x' is not a number of refreshes, counting 0")
+
+    def test_a_negative_refresh_count_is_malformed(self):
+        """A count below 0 is malformed, like one that is not a number: it counts as none, with
+        one warning per pass. It used to pass as a number, so the fast-forward re-executed with `0`
+        and the rerun reported no controller although HEAD had moved."""
+        c = self.controller()
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        for raw in ("-1", "x"):
+            before, tip = c.head(), c.land()
+            d.os.environ[d.REFRESH_ENV] = raw
+            err = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+                d.main()
+            self.assertEqual(err.getvalue().splitlines(), [
+                f"{d.REFRESH_ENV}={raw!r} is not a number of refreshes, counting 0",
+                f"controller fast-forwarded {before[:12]}..{tip[:12]}, rerunning (1/3)"])
+            self.assertEqual((c.head(), c.execs.call_args[0][2][d.REFRESH_ENV]), (tip, "1"))
+        # The rerun counts that fast-forward, so it reports the controller it ran on.
+        self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
+        d.os.environ[d.REFRESH_ENV] = c.execs.call_args[0][2][d.REFRESH_ENV]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())["controller"]), (0, dict(head=c.head(), refreshed=1)))
+
+    def test_dirty_diverged_ahead_detached_or_operator_checkouts_still_refuse(self):
+        c = self.controller()
+        start = c.head()
+        c.land()
+
+        def refused(label):
+            with self.subTest(label), self.assertRaisesRegex(ValueError, "current main SHA"):
+                d.current_or_refresh(b"{}")
+            c.execs.assert_not_called()
+
+        (c.ctl / "scratch.txt").write_text("operator edit")
+        refused("untracked file")
+        c.run("add", "scratch.txt", cwd=c.ctl)
+        refused("staged change")
+        c.run("commit", "-qm", "local work", cwd=c.ctl)
+        local = c.head()
+        refused("diverged history")
+        self.assertEqual(c.head(), local)
+        c.run("reset", "-q", "--hard", start, cwd=c.ctl)
+        c.run("checkout", "-q", "--detach", cwd=c.ctl)
+        refused("detached head")
+        c.run("checkout", "-q", "main", cwd=c.ctl)
+        d.os.environ[d.REPOSITORY_ENV] = d.runner.RECORDS_PROOF_REPO
+        refused("operator working directory")
+        del d.os.environ[d.REPOSITORY_ENV]
+        self.assertEqual(c.head(), start)
+        c.run("fetch", "-q", "origin", cwd=c.ctl)
+        c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
+        c.run("commit", "-q", "--allow-empty", "-m", "ahead", cwd=c.ctl)
+        refused("ahead of main")
+
+    def test_refresh_only_before_side_effects(self):
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        refresh = self.stub(d, "current_or_refresh")
+        strict = self.stub(d, "current")
+        d.tick(self.args)
+        self.assertEqual((refresh.call_count, strict.call_count), (2, 0))
+        # A resumed proof may already have dispatched or posted: a moved main then refuses.
+        refresh.reset_mock()
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.stub(d, "resume_proof", {"holder": pending.holder, "status": "PROOF_PENDING"})
+        self.report.update(mode="programmatic", candidates=[("125", "RS1.18", "EMBER")], holds=[])
+        self.stub(d, "prepare", replace(self.job, holder="dependable-125-RS1.18-e9", paths=("docs/b",)))
+        d.tick(self.args)
+        self.assertEqual((refresh.call_count, strict.call_count), (1, 1))
+
+    # Gap: a supervised retry named by the permit, one attempt after a released holder.
+
+    def retry_setup(self, route="N", chain=("dependable-125-RS1.18-e1",), open_holder=None, **grant):
+        remote, base_dir = fixtures.EmberRunnerTests()._seed_remote(self.args.base_dir / "repos")
+        self.args.base_dir = base_dir
+        self.remote = remote
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")]))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.chain = self.stub(d.dev, "_dev_holder_chain", [(h, i) for i, h in enumerate(chain, 1)])
+        self.held = self.stub(d.dev, "_dev_open_reservation", open_holder)
+        self.stub(d, "repository_identity", self.spec.repo)
+        self.stub(d, "_origin_identity", self.spec.repo)
+        self.stub(d, "free_window")
+        self.stub(d.shutil, "which", "/bin/test")
+        self.stub(d.runner, "load_card_spec", replace(self.spec, route=route))
+        self.permit["cards"]["125/RS1.18"].update(grant)
+        return self.git
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-C", str(cwd or self.remote), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def preserve(self, start="origin/main", content="prior attempt"):
+        seed = self.args.base_dir.parent / "seed"
+        self.git("fetch", "-q", "origin", cwd=seed)
+        self.git("checkout", "-q", "-B", "prior", start, cwd=seed)
+        (seed / "inputs.md").write_text(content)
+        self.git("commit", "-qam", content, cwd=seed)
+        self.git("push", "-qf", "origin", "HEAD:refs/heads/task/125/RS1.18", cwd=seed)
+        return self.git("rev-parse", "HEAD", cwd=seed)
+
+    def advance_main(self):
+        seed = self.args.base_dir.parent / "seed"
+        self.git("fetch", "-q", "origin", cwd=seed)
+        self.git("checkout", "-q", "-B", "landing", "origin/main", cwd=seed)
+        self.git("commit", "-q", "--allow-empty", "-m", "sibling landing", cwd=seed)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=seed)
+        return self.git("rev-parse", "main")
+
+    def test_without_retry_grant_a_previous_attempt_still_refuses(self):
+        self.retry_setup()
+        with self.assertRaisesRegex(ValueError, "previous attempt exists, parent must reconcile retry"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.preserve()
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_continues_the_preserved_tip_with_the_next_holder(self):
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1")
+        main = self.git("rev-parse", "main")
+        tip = self.preserve()
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, tip, main))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        # A released attempt that never pushed starts fresh from the destination.
+        self.git("update-ref", "-d", "refs/heads/task/125/RS1.18")
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, "", ""))
+        # A finished, terminal receipt of the earlier holder does not block its retry.
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.18-e1"), "BLOCKED")
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e2")
+
+    def test_a_retry_naming_an_earlier_released_holder_heals_to_the_next_holder(self):
+        """R18 steerable-motion 141/EX-3: the permit named `-6` while the board had already released `-7`."""
+        self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
+                         retry_after="dependable-125-RS1.18-e1")
+        self.preserve()
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e3")
+        # A later holder the board still holds is what must be released, not the stale name the permit carries.
+        self.held.return_value = "dependable-125-RS1.18-e2"
+        with self.assertRaisesRegex(ValueError, "release dependable-125-RS1.18-e2"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_refuses_a_name_the_board_never_recorded_and_an_active_receipt(self):
+        self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),
+                         retry_after="dependable-125-RS1.18-e1")
+        self.preserve()
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e9"
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e2"
+        prior = replace(self.job, holder="dependable-125-RS1.18-e2")
+        for status in ("CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "PROOF_PENDING"):
+            d.record(self.args.state_dir, prior, status)
+            with self.subTest(status=status), self.assertRaisesRegex(ValueError, "archive it before a retry"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (self.args.state_dir / (prior.holder + ".json")).unlink()  # Archived after reconciliation.
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
+                         "dependable-125-RS1.18-e3")
+        self.chain.return_value = []
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_refuses_a_retained_local_branch_or_a_stale_preserved_base(self):
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1")
+        old = self.git("rev-parse", "main")
+        tip = self.preserve()
+        clone = self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        self.git("branch", "task/125/RS1.18", "origin/task/125/RS1.18", cwd=clone)
+        with self.assertRaisesRegex(ValueError, "local task branch is retained"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.git("branch", "-D", "task/125/RS1.18", cwd=clone)
+        main = self.advance_main()
+        with self.assertRaisesRegex(ValueError, "predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["base_sha"] = main
+        with self.assertRaisesRegex(ValueError, "predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        del self.permit["cards"]["125/RS1.18"]["base_sha"]
+        self.permit["cards"]["125/RS1.18"]["integration"] = "clean"
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.expected_base, job.retry_tip, job.fork_base, job.integrate), (main, tip, old, True))
+
+    def test_start_tip_continues_pushed_merge_plumbing_as_the_first_holder(self):
+        self.retry_setup(chain=())
+        main = self.git("rev-parse", "main")
+        tip = self.preserve(content="mechanical merge")
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        for bad in ("abc", tip[:12], 7):
+            self.permit["cards"]["125/RS1.18"]["start_tip"] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "full sha"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = main
+        with self.assertRaisesRegex(ValueError, "equal the pushed task branch head"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = tip
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e1", main, tip, main))
+        # Together they are a retry that pins the verified tip: the holder must still be released.
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e1"
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        del self.permit["cards"]["125/RS1.18"]["retry_after"]
+        self.chain.return_value = [("dependable-125-RS1.18-e1", 1)]
+        with self.assertRaisesRegex(ValueError, "previous attempt exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.chain.return_value = []
+        self.advance_main()
+        with self.assertRaisesRegex(ValueError, "start_tip predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_retry_with_start_tip_continues_the_verified_branch(self):
+        """Timeline Format E1: the retry follows its released holder and still pins the preserved tip."""
+        self.retry_setup(retry_after="dependable-125-RS1.18-e1")
+        main = self.git("rev-parse", "main")
+        tip = self.preserve()
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = tip
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, tip, main))
+        # The Lead pushed merge plumbing onto that branch. The retry continues from its current
+        # head, which still contains the verified tip.
+        seed = self.args.base_dir.parent / "seed"
+        self.git("checkout", "-q", "-B", "prior", tip, cwd=seed)
+        self.git("commit", "-q", "--allow-empty", "-m", "merge plumbing", cwd=seed)
+        moved = self.git("rev-parse", "HEAD", cwd=seed)
+        self.git("push", "-qf", "origin", "HEAD:refs/heads/task/125/RS1.18", cwd=seed)
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.retry_tip, job.fork_base), ("dependable-125-RS1.18-e2", moved, main))
+        # A tip the preserved branch no longer contains continues nothing.
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = self.git("rev-parse", "release/17/plan-125")
+        with self.assertRaisesRegex(ValueError, "head or an ancestor of it"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Nor does a task branch that is gone.
+        self.git("push", "-qf", "origin", ":refs/heads/task/125/RS1.18", cwd=seed)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = moved
+        with self.assertRaisesRegex(ValueError, "head or an ancestor of it"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.git("push", "-qf", "origin", f"{moved}:refs/heads/task/125/RS1.18", cwd=seed)
+        self.permit["cards"]["125/RS1.18"]["start_tip"] = tip
+        # Every retry guard stays: the last holder released, its receipt archived and the clone free.
+        self.held.return_value = "dependable-125-RS1.18-e1"
+        with self.assertRaisesRegex(ValueError, "release dependable-125-RS1.18-e1"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.held.return_value = None
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.18-e1"), "RECONCILE")
+        with self.assertRaisesRegex(ValueError, "archive it before a retry"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (self.args.state_dir / "dependable-125-RS1.18-e1.json").unlink()
+        clone = self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        self.git("branch", "task/125/RS1.18", "origin/task/125/RS1.18", cwd=clone)
+        with self.assertRaisesRegex(ValueError, "local task branch is retained"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.git("branch", "-D", "task/125/RS1.18", cwd=clone)
+        self.advance_main()
+        with self.assertRaisesRegex(ValueError, "preserved task branch predates the destination"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.permit["cards"]["125/RS1.18"]["base_sha"] = main
+        with self.assertRaisesRegex(ValueError, "approved base_sha is stale"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    # Gap: a card whose scope spans two repositories runs as one holder with one worker per repository.
+
+    TWO_PROOF = ("astrid-agent `python -m pytest -q tests/test_a.py::test_one`; "
+                 "astrid-app `npm run test:app -- src/b.test.ts`; joined hosted proof")
+
+    def two_repositories(self, scope="astrid-agent `astrid/a.py`; astrid-app `src/b.ts`", proof=TWO_PROOF):
+        self.retry_setup(route="N", chain=())
+        # A base clone per granted repository, each with its own remote and plan branch.
+        for name in ("astrid-agent", "astrid-app"):
+            _, seeded = fixtures.EmberRunnerTests()._seed_remote(self.args.base_dir.parent / f"seed-{name}", name)
+            (seeded / name).rename(self.args.base_dir / name)
+        row = SimpleNamespace(task_id=self.spec.card, depends_on="—", outcome=self.spec.outcome,
+                              scope=scope, proof=proof)
+        self.stub(d, "context", SimpleNamespace(rows=[row]))
+        pairs = {"banodoco/astrid-agent": "release/17/plan-125", "banodoco/astrid-app": "release/17/plan-125",
+                 "banodoco/astrid-dev": "release/17/plan-125", "banodoco/astrid-runtime": "release/17/plan-125"}
+
+        def load(root, plan, card, repo_override=None, multi_repository=False, **_):
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(row), repo_override,
+                                           many=multi_repository)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo], proof=proof)
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.stub(d.runner, "proof_workflow_path", side_effect=lambda *a, **k: ".github/workflows/focused-proof.yml")
+        self.mains = {f"banodoco/{name}": self.git("rev-parse", "origin/release/17/plan-125", cwd=self.args.base_dir / name)
+                      for name in ("astrid-agent", "astrid-app")}
+        self.stub(d, "remote_base", side_effect=lambda clone, spec, pushed_head=None: self.mains[spec.repo])
+        self.permit["cards"]["125/RS1.18"].update(
+            repo="banodoco/astrid-agent", paths=["astrid/a.py"], claims_left="joined proof",
+            also={"astrid-app": {"paths": ["src/b.ts"]}})
+        return self.permit["cards"]["125/RS1.18"]
+
+    def test_two_repository_card_runs_as_one_holder_with_a_worker_per_repository(self):
+        grant = self.two_repositories()
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        agent, app = job.repositories
+        self.assertEqual((job.holder, job.provider), ("dependable-125-RS1.18-e1", "muse"))
+        self.assertEqual([(c.spec.repo, c.paths, c.expected_base) for c in (agent, app)],
+                         [("banodoco/astrid-agent", ("astrid/a.py",), self.mains["banodoco/astrid-agent"]),
+                          ("banodoco/astrid-app", ("src/b.ts",), self.mains["banodoco/astrid-app"])])
+        # Each worker proves only its own repository's labelled selectors; the rest of the Proof cell stays.
+        self.assertEqual([d.runner.extract_proof_selectors("", c.spec.proof, c.spec.repo) for c in (agent, app)],
+                         ["tests/test_a.py::test_one", "src/b.test.ts"])
+        self.assertTrue(all(c.spec.proof.endswith("; joined hosted proof") for c in (agent, app)))
+        self.assertEqual((app.holder, app.model, app.effort, app.timeout_seconds), (job.holder, job.model, None, None))
+        self.assertEqual([d.proof_authority(self.permit, c.spec) for c in (agent, app)],
+                         [agent.authority, app.authority])
+        self.assertNotEqual(agent.authority, app.authority)
+        self.assertEqual(d.prepared(job)["also"], [dict(repo="banodoco/astrid-app", destination="release/17/plan-125",
+                                                       base=self.mains["banodoco/astrid-app"], paths=["src/b.ts"],
+                                                       clean_refresh=False)])
+        # The same card recorded with the plan's Agent and App aliases, as Plan 136 writes them.
+        for scope in ("Agent `astrid/a.py`; App `src/b.ts`", "astrid-agent `astrid/a.py` and astrid-app `src/b.ts`"):
+            self.two_repositories(scope=scope, proof="Agent `python -m pytest -q tests/test_a.py`; "
+                                                     "App `npm run test:app -- src/b.test.ts`; joined proof")
+            agent, app = d.prepare("125/RS1.18", "EMBER", self.permit, self.args).repositories
+            self.assertEqual((agent.spec.repo, app.spec.repo), ("banodoco/astrid-agent", "banodoco/astrid-app"))
+            self.assertEqual((agent.spec.proof, app.spec.proof), ("Agent `python -m pytest -q tests/test_a.py`; joined proof",
+                                                                  "App `npm run test:app -- src/b.test.ts`; joined proof"))
+
+    def test_two_repository_card_keeps_every_other_refusal(self):
+        grant = self.two_repositories()
+        # One grant still covers only one repository unless it names the card's others.
+        del grant["also"]
+        with self.assertRaisesRegex(ValueError, "multi-repository card requires the orchestrator"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Every repository the card names literally is granted: one more, or one fewer, refuses.
+        self.two_repositories(scope="astrid-agent `astrid/a.py`; astrid-app `src/b.ts`; astrid-runtime `x.py`")
+        with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
+                                                 "astrid-agent, astrid-app, astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # One named by an alias that labels paths counts too: a grant never silently drops it.
+        self.two_repositories(scope="Agent `astrid/a.py`; App `src/b.ts`; Runtime `runtime_protocol/x.py`",
+                              proof="Agent `python -m pytest -q tests/test_a.py`; App `npm run test:app -- src/b.test.ts`")
+        with self.assertRaisesRegex(ValueError, "names exactly the repositories the card names: "
+                                                 "astrid-agent, astrid-app, astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant = self.two_repositories()
+        # A repository the plan records no plan branch for, the records repository and one already granted.
+        for also in ({"astrid-runtime": {"paths": ["x"]}}, {"astrid-dev": {"paths": ["x"]}},
+                     {"astrid-agent": {"paths": ["x"]}}):
+            grant["also"] = also
+            with self.subTest(also=also), self.assertRaises(ValueError):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["also"] = {"astrid-app": {"paths": ["src/b.ts"]}}
+        # Paths are literal and repository-relative in every repository.
+        for paths in ([], ["../x"], "src", ["/abs"]):
+            grant["also"]["astrid-app"]["paths"] = paths
+            with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "literal repository-relative"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["also"]["astrid-app"]["paths"] = ["src/b.ts"]
+        # A selector under no repository's label cannot be proved in either one, and the grant
+        # covers every repository the Proof cell labels.
+        self.two_repositories(proof="python -m pytest -q tests/test_a.py; App `npm run test:app -- src/b.test.ts`")
+        with self.assertRaisesRegex(ValueError, "label every proof selector"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.two_repositories(proof="astrid-agent `python -m pytest -q tests/test_a.py`; "
+                                    "astrid-app `npm run test:app -- src/b.test.ts`; astrid-runtime `tests/test_c.py`")
+        with self.assertRaisesRegex(ValueError, "proof names banodoco/astrid-runtime"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # A single-repository grant never silently takes a card whose proof names a second one,
+        # even when the card names it only by the plan's Agent and App aliases.
+        grant = self.two_repositories(scope="Agent `astrid/a.py`; App `src/b.ts`",
+                                      proof="Agent `python -m pytest -q tests/test_a.py`; App `npm run test:app -- src/b.test.ts`")
+        del grant["also"]
+        with self.assertRaisesRegex(ValueError, "proof names banodoco/astrid-app"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_other_repositorys_paths_reserve_their_own_scope(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        app = replace(self.job, spec=replace(self.spec, repo="banodoco/astrid-app"), paths=("docs/app",))
+        self.stub(d, "prepare", replace(self.job, paths=("docs/a",), also=(app,)))
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-R1.1-e1",
+                                              spec=replace(self.spec, repo="banodoco/astrid-app"),
+                                              paths=("docs/app/other.py",)), "RUNNING")
+        claim = self.stub(d, "claim", "progress-url")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
+        claim.assert_not_called()
+
+    def test_a_two_repository_receipt_reserves_its_other_repositorys_paths(self):
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        app = replace(self.job, holder="dependable-125-RS1.18-e0", spec=replace(self.spec, repo="banodoco/astrid-app"),
+                      paths=("docs/app/other.py",))
+        holder = replace(app, spec=self.spec, paths=("docs/a",), also=(app,))
+        # The first repository awaits its proof while the second repository's worker runs under `also`.
+        d.record(self.args.state_dir, holder, "PROOF_PENDING")
+        d.record(self.args.state_dir, holder, "RUNNING", child=app)
+        # A single-repository App card overlapping that repository's paths starts no second writer;
+        # one outside them is still admitted.
+        self.stub(d, "prepare", replace(self.job, spec=replace(app.spec, card="R1.1"), holder="dependable-125-R1.1-e1",
+                                        paths=("docs/app",)))
+        claim = self.stub(d, "claim", "progress-url")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
+        claim.assert_not_called()
+        self.stub(d, "prepare", replace(self.job, spec=replace(app.spec, card="R1.1"), holder="dependable-125-R1.1-e1",
+                                        paths=("docs/other",)))
+        d.tick(self.args)
+        claim.assert_called_once()
+
+    def test_other_repositorys_native_prompt_is_found_and_never_accepted_or_bound_alone(self):
+        app = replace(self.job, spec=replace(self.spec, repo="banodoco/astrid-app"), paths=("docs/app",))
+        prompt = self.args.state_dir / "prompt" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        prompt.write_text("instructions")
+        row = dict(plan="125", card=self.spec.card, holder=self.job.holder, status="PROOF_PENDING", transport="cli",
+                   also={app.spec.repo: dict(
+                       holder=self.job.holder, repo=app.spec.repo, status="RUNNING", transport="native",
+                       prompt=str(prompt), model="codex-bound", effort="high", provider="codex",
+                       updated="2026-12-16T00:00:00+00:00", dispatcher_pid=os.getpid())})
+        (self.args.state_dir / (self.job.holder + ".json")).write_text(json.dumps(row))
+        waiting, = d.waiting_native(d.receipts(self.args.state_dir))
+        self.assertEqual(waiting["holder"], self.job.holder)
+        request = d.relay(self.args.state_dir, self.job.holder, "author")
+        self.assertEqual((request["native_agent"], request["instructions"]), ("author", "instructions"))
+        args = SimpleNamespace(state_dir=self.args.state_dir, base_dir=self.args.base_dir)
+        with self.assertRaisesRegex(ValueError, "accepted by the orchestrator"):
+            d.accept_product(args, self.permit, row, dict(self.permit["cards"]["125/RS1.18"], also={}), None)
+        with self.assertRaisesRegex(ValueError, "bind no separate proof"):
+            d.bind_step(args, self.permit, dict(row, status="RECONCILE"))
+
+    def test_native_parent_retry_admits_the_same_way(self):
+        binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
+        self.retry_setup(route="S", chain=("dependable-125-RS1.18-1",), retry_after="dependable-125-RS1.18-1")
+        permit = dict(self.permit, routes={"S": binding})
+        self.args.native_parent = True
+        tip = self.preserve()
+        job = d.prepare("125/RS1.18", "START", permit, self.args)
+        self.assertEqual((job.holder, job.provider, job.native, job.retry_tip),
+                         ("dependable-125-RS1.18-2", d.PARENT, True, tip))
+        d.record(self.args.state_dir, replace(job, holder="dependable-125-RS1.18-1"), "RUNNING")
+        with self.assertRaisesRegex(ValueError, "archive it before a retry"):
+            d.prepare("125/RS1.18", "START", permit, self.args)
+
+    # Gap: a holder the orchestrator claimed by hand that never started (Timeline Fit SWN-5b, 16 Dec).
+
+    HELD = "HELD [136] SWN-5b by timeline-fit-136-SWN-5b-e1 chat: none base: none state: unstarted act-on: 7766406779"
+    SWN = dict(paths=["astrid/a.py"], repo="banodoco/astrid-agent", claims_left="joined proof",
+               holder="timeline-fit-136-SWN-5b-e1")
+
+    def test_a_reserved_first_start_takes_no_free_slot_but_a_per_tick_start(self):
+        reserved = ("136", "SWN-5b", "EMBER")
+        lines = [self.HELD, "ADMIT START [136] PG-5"]
+        # The lane's one open writer is that holder: no fresh claim fits, the first start still does.
+        self.assertEqual(d.admissions(lines, 136, 1, 2, [], [reserved]), [reserved])
+        self.assertEqual(d.admissions(lines, 136, 2, 1, [], [reserved]), [reserved])
+        self.assertEqual(d.admissions(lines, 136, 2, 2, [], [reserved]), [reserved, ("136", "PG-5", "START")])
+        self.assertEqual(d.admissions(lines, None, None, None, [], [reserved, ("137", "R", "START")]),
+                         [reserved, ("137", "R", "START"), ("136", "PG-5", "START")])
+        self.assertEqual(d.admissions(lines, 137, None, None, [], [reserved]), [])
+        self.assertEqual(d.admissions(["CHECK [136] SWN-5b: RESERVATION mismatch"] + lines, 136, None, None,
+                                      [], [reserved]), [])
+        # A held card admits nothing unless a grant names its holder.
+        self.assertEqual(d.admissions(lines, 136, 2, 2), [("136", "PG-5", "START")])
+
+    def test_queue_admits_only_the_unstarted_holder_its_grant_names(self):
+        started = self.HELD.replace("chat: none base: none state: unstarted", "chat: ember:1 base: abcdef state: active")
+        lines = self.empty_lane([136], [[self.HELD], [self.HELD], [started], [self.HELD], [self.HELD]])
+        self.args.lane = "timeline-fit"
+        table = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                 "| --- | --- | --- | --- | --- | --- |\n"
+                 "| SWN-5b Shot windows | N | — | a.py | pytest | [ ] holder: timeline-fit-136-SWN-5b-e1 |\n")
+        self.stub(d, "plan_tasks", table)
+        permit = dict(self.permit, cards={"136/SWN-5b": dict(self.SWN)})
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [("136", "SWN-5b", "START")])
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [("136", "SWN-5b", "EMBER")])
+        # A holder that already started, or a grant naming another holder, admits nothing.
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [])
+        permit["cards"]["136/SWN-5b"]["holder"] = "timeline-fit-136-SWN-5b-e9"
+        self.assertEqual(d.queue(self.args, permit)["candidates"], [])
+        permit["cards"]["136/SWN-5b"]["holder"] = "timeline-fit-136-SWN-5b-e1"
+        # An independent review due on the plan stops this author like any other.
+        lines.side_effect = lambda ws, args: args.attention.append("REVIEW [136] RS due") or [self.HELD]
+        report = d.queue(self.args, permit)
+        self.assertEqual((report["candidates"], report["holds"]), ([], ["Plan 136 awaits independent review"]))
+
+    def reserved_setup(self, **grant):
+        holder = "dependable-125-RS1.18-e1"
+        self.retry_setup(chain=(holder,))
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")],
+                                               number=125))
+        self.permit["cards"]["125/RS1.18"].update(holder=holder, **grant)
+        self.held.return_value = holder
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d.dev, "_dev_board_posts", [])
+        self.stub(d, "board_orchestrators", set())
+        self.unstarted = self.stub(d.dev, "_dev_holder_states", [
+            dict(card=self.spec.card, holder=holder, state="unstarted", chat=None, base=None)])
+        return holder
+
+    def test_first_start_under_the_reserved_holder_keeps_every_guard(self):
+        holder = self.reserved_setup()
+        main = self.git("rev-parse", "main")
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.expected_base, job.retry_tip), (holder, True, main, ""))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        unstarted = list(self.unstarted.return_value)
+        # The named holder is the board's last and open holder, and no worker of it ever started.
+        self.chain.return_value = [(holder, 1), ("dependable-125-RS1.18-e2", 2)]
+        with self.assertRaisesRegex(ValueError, "last holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.chain.return_value = [(holder, 1)]
+        self.held.return_value = None
+        with self.assertRaisesRegex(ValueError, "board no longer holds"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.held.return_value = holder
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="active")]
+        with self.assertRaisesRegex(ValueError, "already started"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.unstarted.return_value = unstarted
+        # A receipt showing a started worker, or an earlier holder still active, refuses; a claim that never
+        # started does not.
+        state = self.args.state_dir
+        prior = replace(self.job, holder=holder)
+        d.record(state, prior, "RUNNING")
+        with self.assertRaisesRegex(ValueError, f"{holder} receipt is RUNNING"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (state / (holder + ".json")).unlink()
+        d.record(state, replace(self.job, holder="dependable-125-RS1.18-e0"), "RECONCILE")
+        with self.assertRaisesRegex(ValueError, "dependable-125-RS1.18-e0 receipt is RECONCILE"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        (state / "dependable-125-RS1.18-e0.json").unlink()
+        d.record(state, prior, "CLAIMED", progress="progress-url")
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder, holder)
+        (state / (holder + ".json")).unlink()
+        # A grant names either a released holder or a reserved one, by name; a task branch already pushed refuses.
+        grant = self.permit["cards"]["125/RS1.18"]
+        grant["retry_after"] = holder
+        with self.assertRaisesRegex(ValueError, "not both"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        del grant["retry_after"]
+        grant["holder"] = 1
+        with self.assertRaisesRegex(ValueError, "must name the reserved holder"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["holder"] = holder
+        self.preserve()
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_a_reserved_first_start_claims_nothing_and_reserves_no_path_against_itself(self):
+        self.stub(d, "current")
+        reserved = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
+        fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", paths=("docs/one",),
+                        spec=replace(self.spec, card="R1.1"))
+        # An earlier pass claimed the reserved holder and stopped before launching: its receipt is not a writer.
+        d.record(self.args.state_dir, reserved, "CLAIMED", progress=RESERVATION)
+        self.report.update(candidates=[("125", "RS1.18", "EMBER"), ("125", "R1.1", "EMBER")])
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report))
+        self.stub(d, "prepare", side_effect=lambda key, *a: reserved if key == "125/RS1.18" else fresh)
+        check = self.stub(d, "check_holder")
+        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
+        progress_pr = self.stub(d, "progress_pr")
+        checkout = self.stub(d, "records_checkout", side_effect=lambda: contextlib.nullcontext(d.ROOT))
+        run = self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual((report["skipped"], report["progress"]), ([], RESERVATION))
+        # Only the fresh claim is claimed, in one throwaway checkout, and no progress PR is opened.
+        checkout.assert_called_once()
+        progress_pr.assert_not_called()
+        self.assertEqual([c.args[1:] for c in invoke.call_args_list], [("task-claim", [fresh.spec.plan, fresh.spec.card,
+                                                                      "--session", "deploy", "--holder", fresh.holder])])
+        self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
+        self.assertEqual([c.args[0].holder for c in run.call_args_list], [reserved.holder, fresh.holder])
+        rows = {r["holder"]: r["status"] for r in d.receipts(self.args.state_dir)}
+        self.assertEqual(rows, {reserved.holder: "CLAIMED", fresh.holder: "CLAIMED"})
+        # Each receipt names the board post the pass published, not a PR.
+        self.assertEqual({r["progress"] for r in d.receipts(self.args.state_dir)}, {RESERVATION})
+        # A pass of reserved starts alone claims nothing, opens nothing and writes nothing anywhere.
+        self.report["candidates"] = [("125", "RS1.18", "EMBER")]
+        checkout.reset_mock()
+        report = d.tick(self.args)
+        self.assertEqual((report["skipped"], "progress" in report), ([], False))
+        checkout.assert_not_called()
+        progress_pr.assert_not_called()
+
+    def test_a_claim_posts_the_board_reservation_and_opens_no_records_pr(self):
+        """The claim is the board's own RESERVATION post. A pass per lane used to push a
+        `Record <lane> reservations` PR whose whole content was these transitory cells; a claim now
+        clones locally, posts the reservation and stops there — no branch, commit, push or PR — and
+        the pass reports the post it published (`progress`) for reconciliation."""
+        reserved = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
+        fresh = replace(self.job, holder="timeline-fit-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        calls = []
+        origin = "https://github.com/banodoco/astrid-dev.git"
+        self.stub(d, "command", side_effect=lambda *argv, **kw: calls.append(list(argv)) or (
+            origin if argv[1:3] == ("config", "--get") else ""))
+        self.stub(d, "load_workspace")
+        invoke = self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
+        check = self.stub(d, "check_holder")
+        progress_pr = self.stub(d, "progress_pr")
+        self.assertEqual(d.claim([reserved, fresh], "deploy", self.args.state_dir), RESERVATION)
+        # Only the fresh holder is claimed; the reserved start is verified against the board.
+        self.assertEqual([c.args[1:] for c in invoke.call_args_list],
+                         [("task-claim", ["125", "R1.1", "--session", "deploy", "--holder", fresh.holder])])
+        self.assertEqual([c.args[0].holder for c in check.call_args_list], [reserved.holder, fresh.holder])
+        # One local clone to run the transition in, carrying ROOT's own origin URL onto it, and
+        # nothing else: no push, no PR, no branch.
+        self.assertEqual([argv[:2] for argv in calls
+                          if argv[:2] not in (["git", "config"], ["git", "remote"])],
+                         [["git", "clone"]])
+        progress_pr.assert_not_called()
+        # A pass of reserved starts alone claims nothing and writes nothing anywhere.
+        calls.clear()
+        self.assertIsNone(d.claim([reserved], "deploy", self.args.state_dir))
+        self.assertEqual(calls, [])
+        self.assertEqual(invoke.call_count, 1)
+
+    def test_a_records_checkout_carries_the_checkout_origin_so_its_identity_resolves(self):
+        """TOOL-FAULT dispatch-records-checkout-origin-identity, 21 Dec 2026: `git clone --local`
+        pointed the throwaway clone's origin at ROOT's filesystem path, which
+        `workspace.repository_identity()` refuses, so every programmatic claim died inside
+        `task-claim` with "cannot determine repository identity from git origin". The clone carries
+        ROOT's own origin URL, verbatim and with no ASTRID_DEV_REPOSITORY override, while a ROOT
+        without one stays exactly as usable as it was."""
+        home = Path(tempfile.mkdtemp(prefix="dispatch-origin-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        source = home / "records"
+        source.mkdir()
+
+        def git(*argv):
+            return subprocess.run(["git", "-C", str(source), "-c", "user.name=Test",
+                                   "-c", "user.email=test@example.invalid", *argv],
+                                  check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "--quiet", "--initial-branch", "main")
+        (source / "records.md").write_text("records\n", encoding="utf-8")
+        git("add", "records.md")
+        git("commit", "--quiet", "-m", "records")
+        overridden = patch.dict(os.environ)
+        overridden.start()
+        self.addCleanup(overridden.stop)
+        os.environ.pop(d.REPOSITORY_ENV, None)
+        with patch.object(d, "ROOT", source):
+            # A ROOT with no origin of its own: the clone is left exactly as `git clone` made it.
+            with d.records_checkout() as clone:
+                self.assertTrue((clone / "records.md").is_file())
+                self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
+                                 str(source))
+            git("remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")
+            with d.records_checkout() as clone:
+                self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
+                                 "https://github.com/banodoco/astrid-dev.git")
+                self.assertEqual(d.repository_identity(clone), "banodoco/astrid-dev")
+
+    def progress_github(self):
+        """A `command` stand-in for the real `progress_pr`: a tiny GitHub holding the lane's open
+        PRs, and no real git (every non-`gh` command is a no-op string)."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        github = {"open": [], "next": 900, "calls": []}
+
+        def command(*argv, cwd=None):
+            github["calls"].append(list(argv))
+            if argv[:2] != ("gh", "api"):
+                return ""
+            if argv[2].startswith(f"repos/{repo}/pulls?"):
+                # One plain REST page of the lane's open PRs, short of 100 rows.
+                return json.dumps([dict(number=pr["number"], html_url=pr["url"], head={"ref": pr["ref"]})
+                                   for pr in github["open"]])
+            if argv[2] == f"repos/{repo}/pulls":
+                github["next"] += 1
+                head = next(a.split("=", 1)[1] for a in argv if a.startswith("head="))
+                url = f"https://github.com/{repo}/pull/{github['next']}"
+                github["open"].append({"number": github["next"], "ref": head, "url": url})
+                return json.dumps({"html_url": url})
+            self.fail(f"unexpected request {argv}")
+
+        return github, command
+
+    def progress_patches(self, command):
+        """The stand-ins the real `progress_pr` needs: no workspace load, plan context or clone."""
+        def clone_dir(**kw):
+            path = tempfile.mkdtemp(prefix="dispatch-")
+            self.addCleanup(shutil.rmtree, path, ignore_errors=True)
+            return contextlib.nullcontext(path)
+
+        return [
+            patch.object(d, "command", side_effect=command), patch.object(d, "load_workspace"),
+            patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))),
+            patch.object(d.tempfile, "TemporaryDirectory", clone_dir)]
+
+    def test_repeated_progress_passes_keep_one_open_pr_per_lane(self):
+        """Each claim pass used to open a fresh `progress/<lane>-<hex>` PR, so main advancing made the
+        older ones dirty and they piled up. A lane's existing open progress PR is now reused: the
+        pass bases its record on that PR's own head and advances it in place."""
+        github, command = self.progress_github()
+        with patch.object(d, "command", side_effect=command), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            first = d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+            branch = github["open"][0]["ref"]
+            second = d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        self.assertTrue(branch.startswith(f"progress/{self.spec.lane}-"))
+        self.assertEqual([pr["ref"] for pr in github["open"]], [branch])
+        self.assertEqual(first, second, "the second pass reuses the lane's one open PR")
+        self.assertEqual(len(github["open"]), 1, "the lane keeps exactly one open progress PR")
+        posts = [c for c in github["calls"] if c[:2] == ["gh", "api"] and c[2].endswith("/pulls")]
+        self.assertEqual(len(posts), 1, "only the first pass opens a PR")
+        # The second pass fetched and based its commit on the open PR's own branch, then pushed it.
+        self.assertIn(["git", "fetch", "--quiet", "origin", f"refs/heads/{branch}"], github["calls"])
+        self.assertIn(["git", "switch", "--quiet", "-c", branch, "FETCH_HEAD"], github["calls"])
+
+    def test_a_lane_with_no_open_progress_pr_opens_one_branch_named_for_the_lane(self):
+        github, command = self.progress_github()
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(command):
+                stack.enter_context(patched)
+            url = d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        self.assertEqual(url, github["open"][0]["url"])
+        self.assertTrue(github["open"][0]["ref"].startswith(f"progress/{self.spec.lane}-"))
+        self.assertIn(["git", "switch", "-c", github["open"][0]["ref"]], github["calls"])
+        # Plain REST pages, decoded by the dispatcher: neither `--paginate` nor `--jq` is sent.
+        self.assertEqual([c for c in github["calls"] if c[:2] == ["gh", "api"]][0][:4],
+                         ["gh", "api", f"repos/{d.runner.RECORDS_PROOF_REPO}/pulls?state=open&base=main&per_page=100&page=1"
+                          "&sort=created&direction=asc"])
+
+    def test_a_refused_progress_pr_is_recorded_for_the_lead_and_the_reservations_are_pushed(self):
+        """20 Dec 2026: on a host whose `gh` shim exits 4, or with an App that cannot open pull
+        requests (HTTP 403), the claim step stopped every lane with "gh exited 4". The PR is only a
+        record: the branch is pushed and the pass carries `PR to open: <repo> <head> -> <base>`,
+        with the refused call and its stderr, in place of the PR's URL. A refused REST call is first
+        tried once more through `gh pr create`; refused there too, the record names both calls."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        for code, stderr in ((4, "gh: unserved call"), (1, "gh: Resource not accessible by integration (HTTP 403)")):
+            github, command = self.progress_github()
+            refusals = []
+
+            def refusing(*argv, cwd=None):
+                if (argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls") or argv[:3] == ("gh", "pr", "create"):
+                    refusals.append(subprocess.CalledProcessError(code, list(argv), stderr=stderr))
+                    raise refusals[-1]
+                return command(*argv, cwd=cwd)
+
+            with self.subTest(exit=code), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    contextlib.ExitStack() as stack:
+                for patched in self.progress_patches(refusing):
+                    stack.enter_context(patched)
+                progress = d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+            branch = next(c[3].removeprefix("HEAD:refs/heads/") for c in github["calls"]
+                          if c[:3] == ["git", "push", "origin"])
+            self.assertTrue(branch.startswith(f"progress/{self.spec.lane}-"))
+            # The `gh pr create` that followed the refused REST call, then that call: both are named.
+            self.assertTrue(progress.startswith(f"PR to open: {repo} {branch} -> main (gh exited {code}: gh pr create "
+                                                f"--repo {repo} --base main --head {branch} "), progress)
+            self.assertIn(f" (after gh exited {code}: gh api repos/{repo}/pulls --method POST -f base=main "
+                          f"-f head={branch} ", progress)
+            self.assertTrue(progress.endswith(f"| stderr: {stderr}))"), progress)
+            self.assertEqual(progress, f"PR to open: {repo} {branch} -> main "
+                             f"({d.reason(refusals[1])} (after {d.reason(refusals[0])}))")
+            self.assertNotIn("\n", progress)
+            self.assertEqual(github["open"], [], "nothing claimed a PR exists")
+            self.assertEqual(err.getvalue().count("progress PR refused: " + progress), 1)
+            # The branch is remembered for the next pass that is refused again.
+            self.assertEqual(json.loads((self.args.state_dir / f"progress-{self.spec.lane}.json").read_text()),
+                             dict(lane=self.spec.lane, branch=branch))
+
+    def progress_pass(self, command):
+        """One `progress_pr` pass against a `command` stand-in: what it records in place of the PR's URL."""
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(command):
+                stack.enter_context(patched)
+            return d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+
+    def pushed(self, github):
+        """The branch each `git push` of the stand-in was asked to push to."""
+        return [c[3].removeprefix("HEAD:refs/heads/") for c in github["calls"] if c[:3] == ["git", "push", "origin"]]
+
+    def test_a_refused_progress_pr_lookup_pushes_the_branch_and_creates_no_pr(self):
+        """A shim that refuses the listing (exit 4) hides the lane's open PRs, so whether one exists is
+        unknown: no PR is created. The branch is pushed and the pass carries `PR to open: <repo> <head>
+        -> main` with the refused call, in place of the URL."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        unserved = subprocess.CalledProcessError(
+            4, ["gh", "api", f"repos/{repo}/pulls?state=open&base=main&per_page=100&page=1&sort=created&direction=asc"],
+            stderr="gh: unserved call")
+        github, command = self.progress_github()
+        hidden = f"progress/{self.spec.lane}-existing"
+        github["open"].append({"number": 7, "ref": hidden, "url": "https://github.com/x/pull/7"})
+
+        def refusing(*argv, cwd=None):
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                raise unserved
+            return command(*argv, cwd=cwd)
+
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            progress = self.progress_pass(refusing)
+        branch, = self.pushed(github)
+        self.assertTrue(branch.startswith(f"progress/{self.spec.lane}-"))
+        self.assertEqual(progress, f"PR to open: {repo} {branch} -> main ({d.reason(unserved)})")
+        self.assertEqual(err.getvalue(), "progress PR refused: " + progress + "\n")
+        self.assertEqual([pr["number"] for pr in github["open"]], [7], "no PR was created beside the hidden one")
+        # The hidden open PR is neither fetched nor based on: its rows are unknown to this pass.
+        self.assertNotIn(["git", "fetch", "--quiet", "origin", f"refs/heads/{hidden}"], github["calls"])
+        # The branch is remembered for the next pass that is refused again.
+        self.assertEqual(json.loads((self.args.state_dir / f"progress-{self.spec.lane}.json").read_text()),
+                         dict(lane=self.spec.lane, branch=branch))
+
+    def test_a_gh_call_that_may_have_created_a_pr_still_stops_the_pass(self):
+        """Only an outright refusal is tolerated. An HTTP 502 answer or a timeout may have created a PR,
+        on the listing, on the REST creation or on the `gh pr create` that follows a refused one, so
+        each stops the pass with the call named, is tried no further and records no PR to open."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        failures = (subprocess.CalledProcessError(1, ["gh", "api", f"repos/{repo}/pulls"],
+                                                  stderr="gh: HTTP 502: Bad Gateway (HTTP 502)"),
+                    subprocess.TimeoutExpired(["gh", "api", f"repos/{repo}/pulls"], 120))
+        for stage in ("listing", "creation", "fallback"):
+            for failure in failures:
+                github, command = self.progress_github()
+                creates = []
+
+                def failing(*argv, cwd=None):
+                    if argv[:3] == ("gh", "pr", "create"):
+                        creates.append(list(argv))
+                        if stage == "fallback":
+                            raise failure
+                    if argv[:2] != ("gh", "api"):
+                        return command(*argv, cwd=cwd)
+                    if stage == "fallback" and argv[2] == f"repos/{repo}/pulls":
+                        raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+                    if stage == "listing" and argv[2].startswith(f"repos/{repo}/pulls?") \
+                            or stage == "creation" and argv[2] == f"repos/{repo}/pulls":
+                        raise failure
+                    return command(*argv, cwd=cwd)
+
+                with self.subTest(call=stage, failure=type(failure).__name__), contextlib.ExitStack() as stack:
+                    for patched in self.progress_patches(failing):
+                        stack.enter_context(patched)
+                    with self.assertRaises(type(failure)) as raised:
+                        d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+                    self.assertIs(raised.exception, failure)
+                    self.assertEqual(github["open"], [], "nothing claimed a PR exists")
+                    self.assertFalse((self.args.state_dir / f"progress-{self.spec.lane}.json").exists())
+                    self.assertEqual(len(creates), 1 if stage == "fallback" else 0, "a failed creation is not tried again")
+        self.assertEqual(d.reason(failures[1]), "external command timed out")
+
+    def test_a_failed_listing_of_closed_pull_requests_still_stops_the_pass(self):
+        """A remembered branch is read as landed by the closed pull requests GitHub lists for its head.
+        That listing is read like the open one: refused outright, it leaves the patch IDs to decide; an
+        HTTP 502 answer or a timeout, which may hide a landing, stops the pass with the call named, the
+        record kept and nothing pushed."""
+        repo, lane = d.runner.RECORDS_PROOF_REPO, self.spec.lane
+        old = f"progress/{lane}-0123456789ab"
+        remembered = self.args.state_dir / f"progress-{lane}.json"
+        for failure in (subprocess.CalledProcessError(
+                1, ["gh", "api", f"repos/{repo}/pulls?state=closed"], stderr="gh: HTTP 502: Bad Gateway (HTTP 502)"),
+                subprocess.TimeoutExpired(["gh", "api", f"repos/{repo}/pulls?state=closed"], 120)):
+            with self.subTest(failure=type(failure).__name__):
+                d.save(remembered, dict(lane=lane, branch=old))
+                github, hosted = self.progress_github()
+
+                def origin(*argv, cwd=None):
+                    if argv[:2] == ("git", "ls-remote"):
+                        return f"{'a' * 40}\trefs/heads/{old}"
+                    if argv[:2] == ("gh", "api") and "state=closed" in argv[2]:
+                        raise failure
+                    if argv[:3] == ("git", "merge-tree", "--write-tree"):
+                        return "b" * 40
+                    return "c" * 40 if argv[:2] == ("git", "rev-parse") else hosted(*argv, cwd=cwd)
+
+                with self.assertRaises(type(failure)) as raised:
+                    self.progress_pass(origin)
+                self.assertIs(raised.exception, failure)
+                self.assertEqual(self.pushed(github), [], "nothing is pushed for an unknown listing")
+                self.assertEqual(json.loads(remembered.read_text()), dict(lane=lane, branch=old))
+
+    def test_passes_refused_a_progress_pr_again_and_again_leave_one_branch_and_one_pr_to_open(self):
+        """A host whose `gh` is refused on every pass used to cut a new `progress/<lane>-<hex>` branch
+        each time, so the Lead had a PR to open for each of them. The branch a pass pushed without
+        opening its PR is kept in the lane's state directory: a later pass that is refused again, on
+        the listing or on the creation, records on that branch and names the same PR to open."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        for stage in ("listing", "creation"):
+            with self.subTest(refused_at=stage):
+                github, hosted = self.progress_github()
+
+                def refused_call(endpoint):
+                    return (endpoint.startswith(f"repos/{repo}/pulls?") if stage == "listing"
+                            else endpoint == f"repos/{repo}/pulls")
+
+                def refusing(*argv, cwd=None):
+                    # Refused on the REST call and on the `gh pr create` that follows it.
+                    if argv[:2] == ("gh", "api") and refused_call(argv[2]) or argv[:3] == ("gh", "pr", "create"):
+                        github["calls"].append(list(argv))
+                        raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+                    return hosted(*argv, cwd=cwd)
+
+                with contextlib.redirect_stderr(io.StringIO()):
+                    first = self.progress_pass(refusing)
+                branch, = self.pushed(github)
+
+                def origin(*argv, cwd=None):
+                    # The first pass's branch is still on origin, with records of its own to land.
+                    if argv[:2] == ("git", "ls-remote"):
+                        return f"{'a' * 40}\trefs/heads/{branch}"
+                    if argv[:3] == ("git", "merge-tree", "--write-tree"):
+                        return "b" * 40
+                    return "c" * 40 if argv[:2] == ("git", "rev-parse") else refusing(*argv, cwd=cwd)
+
+                with contextlib.redirect_stderr(io.StringIO()):
+                    second = self.progress_pass(origin)
+                self.assertEqual(second, first)
+                self.assertEqual(self.pushed(github), [branch, branch], "the second pass records on the first's branch")
+                self.assertIn(["git", "switch", "--quiet", "-c", branch, "FETCH_HEAD"], github["calls"])
+                posts = [c for c in github["calls"] if c[:2] == ["gh", "api"] and c[2] == f"repos/{repo}/pulls"]
+                self.assertEqual(len(posts), 2 if stage == "creation" else 0, "a refused listing creates nothing")
+                self.assertEqual(github["open"], [])
+                self.assertEqual(json.loads((self.args.state_dir / f"progress-{self.spec.lane}.json").read_text()),
+                                 dict(lane=self.spec.lane, branch=branch))
+
+    def test_a_remembered_progress_branch_is_reused_only_while_it_still_has_records_to_land(self):
+        """The branch is reused while it is on origin, merges cleanly into main and still holds records of
+        its own. This repository lands pull requests by squash commit, which leaves the branch on origin
+        outside main's history, so what landed is read as a merge: a branch whose records are all on main,
+        one that no longer merges cleanly and one that is gone are each left for a fresh branch. Once a PR
+        is opened or found, no branch needs remembering."""
+        repo, lane = d.runner.RECORDS_PROOF_REPO, self.spec.lane
+        remembered = self.args.state_dir / f"progress-{lane}.json"
+        old = f"progress/{lane}-0123456789ab"
+        listed = {"number": 7, "ref": f"progress/{lane}-existing", "url": "https://github.com/x/pull/7"}
+        there, conflict = f"{'a' * 40}\trefs/heads/{old}", subprocess.CalledProcessError(1, ["git", "merge-tree"])
+        for name, ref, merge, open_, expected in (
+                ("gone", "", "b" * 40, [], None),
+                ("landed", there, "c" * 40, [], None),
+                ("conflicting", there, conflict, [], None),
+                ("unlanded", there, "b" * 40, [], old),
+                ("listed", there, "b" * 40, [listed], listed["ref"])):
+            with self.subTest(origin=name):
+                d.save(remembered, dict(lane=lane, branch=old))
+                github, hosted = self.progress_github()
+                github["open"].extend(open_)
+
+                def origin(*argv, cwd=None):
+                    if argv[:2] == ("git", "ls-remote"):
+                        return ref
+                    if argv[:3] == ("git", "merge-tree", "--write-tree"):
+                        if merge is conflict:
+                            raise conflict
+                        return merge
+                    return "c" * 40 if argv[:2] == ("git", "rev-parse") else hosted(*argv, cwd=cwd)
+
+                with contextlib.redirect_stderr(io.StringIO()):
+                    url = self.progress_pass(origin)
+                branch, = self.pushed(github)
+                self.assertEqual(url, github["open"][0]["url"], "the pass opened, or reused, the lane's one PR")
+                if expected is None:  # A fresh branch from main; the remembered one is not based on.
+                    self.assertNotEqual(branch, old)
+                    self.assertTrue(branch.startswith(f"progress/{lane}-"))
+                    self.assertIn(["git", "switch", "-c", branch], github["calls"])
+                    self.assertNotIn(["git", "switch", "--quiet", "-c", old, "FETCH_HEAD"], github["calls"])
+                else:
+                    self.assertEqual(branch, expected)
+                self.assertFalse(remembered.exists())
+
+    TASKS = "\n".join(["| Card | Route | Depends | Paths | Proof | Status |", "| --- | --- | --- | --- | --- | --- |"]
+                      + [f"| {card} record | N | — | `docs/a` | test | [ ] |"
+                         for card in ("RS1.20", "RS1.19", "RS1.18", "RS1.17", "R1.1", "R1.2")])
+
+    @staticmethod
+    def row(card, holder=None):
+        return f"| {card} record | N | — | `docs/a` | test | [ ]{' ' + holder if holder else ''} |"
+
+    def progress_origin(self, refused):
+        """A real origin for the real `progress_pr`: a bare repository and the dispatcher's checkout of
+        its `main`, holding one plan's `tasks.md`. The clone's `origin` is the records repository's
+        GitHub URL, rewritten to the bare repository, so every git call runs for real; only `gh` is
+        answered here. Exit 4 refuses the pull request listing (`open`), the creation (`create`) or
+        nothing (None). `self.closed` is GitHub's listing of closed pull requests: `(number, head)`."""
+        home = Path(tempfile.mkdtemp(prefix="dispatch-origin-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        self.remote, self.root, self.closed = home / "records.git", home / "records", []
+        repo = d.runner.RECORDS_PROOF_REPO
+        config = {"init.defaultBranch": "main", "user.name": "Test", "user.email": "test@example.invalid",
+                  f"url.{self.remote}.insteadOf": f"https://github.com/{repo}.git"}
+        env = {"GIT_CONFIG_COUNT": str(len(config))}
+        for i, (key, value) in enumerate(config.items()):
+            env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"] = key, value
+        for patcher in (patch.dict(os.environ, env), patch.object(d, "ROOT", self.root)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        real = d.command
+        unserved = {"open": lambda endpoint: endpoint.startswith(f"repos/{repo}/pulls?"),
+                    "create": lambda endpoint: endpoint == f"repos/{repo}/pulls"}.get(refused)
+
+        def command(*argv, cwd=None):
+            if argv[:3] == ("gh", "pr", "create"):
+                # The fallback after a refused REST creation: a host that refuses one refuses both.
+                if refused == "create":
+                    raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+                self.fail(f"unexpected request {argv}")
+            if argv[:2] != ("gh", "api"):
+                return real(*argv, cwd=cwd)
+            if unserved and unserved(argv[2]):
+                raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+            if "state=closed" in argv[2]:
+                return json.dumps([dict(number=number, head={"ref": ref}) for number, ref in self.closed])
+            if argv[2].startswith(f"repos/{repo}/pulls?"):
+                return "[]"  # The lane has no open progress PR.
+            self.fail(f"unexpected request {argv}")
+
+        self.stub(d, "command", side_effect=command)
+        self.stub(d, "load_workspace", side_effect=lambda path, **_: Path(path))  # The clone itself.
+        self.stub(d, "context", SimpleNamespace(path=Path("plans/125")))
+        self.git("init", "--bare", str(self.remote), cwd=home)
+        self.git("clone", "--quiet", str(self.remote), str(self.root), cwd=home)
+        (self.root / "plans/125").mkdir(parents=True)
+        (self.root / "plans/125/tasks.md").write_text(self.TASKS)
+        self.git("add", "-A", cwd=self.root)
+        self.git("commit", "-qm", "Plan 125 board", cwd=self.root)
+        self.git("push", "-q", "-u", "origin", "main", cwd=self.root)
+
+    def real_pass(self, *claims):
+        """One `progress_pr` pass on the real origin, refused its PR; its transition claims each
+        `(card, holder)` row in the clone. What it records in place of the PR's URL, and the branch it
+        pushed: the head that line names."""
+        def transition(ws, branch):
+            path = ws / "plans/125/tasks.md"
+            text = path.read_text()
+            for card, holder in claims:
+                text = text.replace(self.row(card), self.row(card, holder))
+            path.write_text(text)
+
+        with contextlib.redirect_stderr(io.StringIO()):
+            line = d.progress_pr([self.job], "reservations", transition, self.args.state_dir)
+        return line, line.split()[4]
+
+    def remembered(self):
+        return json.loads((self.args.state_dir / f"progress-{self.spec.lane}.json").read_text())["branch"]
+
+    def land_by_squash(self, branch, number, *released):
+        """The Lead opens the PR of `branch` and it lands by squash commit; a release then restores the
+        rows of the `(card, holder)` pairs to their unclaimed text. The dispatcher's checkout
+        fast-forwards to `main`, as it does before a pass."""
+        self.git("fetch", "-q", "origin", f"refs/heads/{branch}", cwd=self.root)
+        self.git("merge", "--squash", "FETCH_HEAD", cwd=self.root)
+        self.git("commit", "-qm", f"Record {self.spec.lane} task reservations (#{number})", cwd=self.root)
+        path = self.root / "plans/125/tasks.md"
+        text = path.read_text()
+        for card, holder in released:
+            text = text.replace(self.row(card, holder), self.row(card))
+        path.write_text(text)
+        self.git("commit", "-qam", "Release 18: release the holders", cwd=self.root)
+        self.git("push", "-q", "origin", "main", cwd=self.root)
+        self.git("pull", "-q", "--ff-only", "origin", "main", cwd=self.root)
+
+    def test_a_remembered_branch_that_landed_by_squash_is_left_for_a_fresh_one(self):
+        """Real git against a real origin. This repository lands pull requests by squash commit, which
+        leaves the branch on origin outside main's history: once a release restored its row on main, the
+        trial merge read the old claim as records still to land, and the next refused pass recorded on
+        that branch again, re-adding a holder main had released. A commit on origin's main since the
+        merge-base with the stable patch ID of the branch's diff now marks it landed: its record is
+        dropped and the pass cuts a fresh branch from main. Until then the branch is reused."""
+        self.progress_origin("open")
+        first, branch = self.real_pass(("RS1.18", "dependable-125-RS1.18-e1"))
+        self.assertEqual(self.remembered(), branch)
+        # Unlanded: the next refused pass records on the same branch and keeps its claim.
+        second, again = self.real_pass(("RS1.17", "dependable-125-RS1.17-e1"))
+        self.assertEqual((second, again, self.remembered()), (first, branch, branch))
+        self.assertIn(self.row("RS1.18", "dependable-125-RS1.18-e1"), self.git("show", f"{branch}:plans/125/tasks.md"))
+        self.land_by_squash(branch, 7, ("RS1.18", "dependable-125-RS1.18-e1"), ("RS1.17", "dependable-125-RS1.17-e1"))
+        landed = self.git("rev-parse", branch)
+        _, fresh = self.real_pass(("R1.1", "dependable-125-R1.1-e1"))
+        self.assertNotEqual(fresh, branch)
+        self.assertTrue(fresh.startswith(f"progress/{self.spec.lane}-"))
+        self.assertEqual(self.remembered(), fresh)
+        self.assertEqual(self.git("rev-parse", branch), landed, "nothing more is recorded on the landed branch")
+        # Cut from main: its parent is main's tip, and its rows are main's plus this pass's own claim.
+        self.assertEqual(self.git("rev-parse", f"{fresh}^"), self.git("rev-parse", "main"))
+        self.assertEqual(self.git("show", f"{fresh}:plans/125/tasks.md"),
+                         self.TASKS.replace(self.row("R1.1"), self.row("R1.1", "dependable-125-R1.1-e1")))
+
+    def test_a_remembered_branch_with_a_closed_pull_request_is_left_for_a_fresh_one(self):
+        """A squash landing keeps a branch's lines but not their context: with a neighbouring row on main
+        changed first, the squash commit's patch ID differs from the branch's. GitHub's listing of closed
+        pull requests for that head then marks the branch landed, where the host serves it; one for
+        another head leaves the branch reusable."""
+        self.progress_origin("create")
+        _, branch = self.real_pass(("RS1.18", "dependable-125-RS1.18-e1"))
+        self.closed = [(5, f"progress/{self.spec.lane}-0123456789ab")]
+        _, again = self.real_pass(("RS1.17", "dependable-125-RS1.17-e1"))
+        self.assertEqual((again, self.remembered()), (branch, branch))
+        # Another lane's claim lands two rows away first, so the squash commit's context differs.
+        path = self.root / "plans/125/tasks.md"
+        path.write_text(path.read_text().replace(self.row("RS1.20"), self.row("RS1.20", "other-125-RS1.20-e1")))
+        self.git("commit", "-qam", "Another lane claims a neighbouring row", cwd=self.root)
+        self.git("push", "-q", "origin", "main", cwd=self.root)
+        self.land_by_squash(branch, 8, ("RS1.18", "dependable-125-RS1.18-e1"), ("RS1.17", "dependable-125-RS1.17-e1"))
+
+        def ids(*argv):
+            """The stable patch IDs of a patch read on the origin, where every commit is."""
+            done = subprocess.run(["git", "-C", str(self.remote), "patch-id", "--stable"], input=self.git(*argv),
+                                  check=True, capture_output=True, text=True)
+            return {line.split()[0] for line in done.stdout.splitlines()}
+
+        base = self.git("merge-base", "main", branch)
+        self.assertFalse(ids("diff", base, branch) & ids("log", "--no-merges", "--patch", f"{base}..main", "--",
+                                                       "plans/125/tasks.md"),
+                         "no commit on main carries the branch's patch ID")
+        # The trial merge alone would reuse the branch: it is clean and reads the old claims as records.
+        self.assertNotEqual(self.git("merge-tree", "--write-tree", "main", branch).split()[0],
+                            self.git("rev-parse", "main^{tree}"))
+        self.closed = [(8, branch)]
+        _, fresh = self.real_pass(("R1.1", "dependable-125-R1.1-e1"))
+        self.assertNotEqual(fresh, branch)
+        self.assertEqual(self.remembered(), fresh)
+        self.assertEqual(self.git("show", f"{fresh}:plans/125/tasks.md"),
+                         self.git("show", "main:plans/125/tasks.md").replace(
+                             self.row("R1.1"), self.row("R1.1", "dependable-125-R1.1-e1")))
+
+    def test_a_remembered_branch_that_is_not_the_lanes_progress_branch_is_dropped(self):
+        """The record names the branch a refused pass records on and pushes to. One that is not this
+        lane's `progress/<lane>-…` — `main`, a task branch, another lane's — is never recorded on: the
+        record is dropped and a fresh branch is cut from main."""
+        self.progress_origin("open")
+        main = self.git("rev-parse", "main")
+        for foreign in ("main", f"task/125/{self.spec.card}", f"progress/{self.spec.lane}",
+                        f"progress/{self.spec.lane}x-0123456789ab", "progress/other-0123456789ab"):
+            with self.subTest(branch=foreign):
+                d.save(self.args.state_dir / f"progress-{self.spec.lane}.json", dict(lane=self.spec.lane, branch=foreign))
+                _, fresh = self.real_pass(("RS1.18", "dependable-125-RS1.18-e1"))
+                self.assertNotEqual(fresh, foreign)
+                self.assertEqual(self.remembered(), fresh)
+                self.assertEqual(self.git("rev-parse", "main"), main)
+                heads = self.git("for-each-ref", "--format=%(refname)").splitlines()
+                self.assertEqual(f"refs/heads/{fresh}" in heads, True)
+                self.assertEqual(f"refs/heads/{foreign}" in heads, foreign == "main")
+
+    def test_the_progress_pr_listing_reads_every_page_and_never_stops_at_a_full_hundredth(self):
+        """The listing is paged oldest first until a short page. The lane's PR on the second page is
+        found behind a full first one; a repository whose open pull requests to main fill a hundred
+        pages is refused rather than read as holding none of the lane's."""
+        repo = d.runner.RECORDS_PROOF_REPO
+        listed = {"number": 7, "ref": f"progress/{self.spec.lane}-existing", "url": "https://github.com/x/pull/7"}
+        full = [dict(number=1000 - i, html_url=f"https://github.com/x/pull/{1000 - i}", head={"ref": f"feature/{i}"})
+                for i in range(100)]
+        github, command = self.progress_github()
+
+        def paged(github, hosted, lane_pr_second):
+            """Pages of 100 other pull requests; with `lane_pr_second`, the lane's PR alone on page 2."""
+            def run(*argv, cwd=None):
+                if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                    github["calls"].append(list(argv))
+                    page = int(argv[2].rsplit("page=", 1)[1].split("&")[0])
+                    return json.dumps([dict(listed, html_url=listed["url"], head={"ref": listed["ref"]})]
+                                      if lane_pr_second and page == 2 else full)
+                return hosted(*argv, cwd=cwd)
+            return run
+
+        pages = f"repos/{repo}/pulls?state=open&base=main&per_page=100&page="
+        listed_calls = [pages + "1&sort=created&direction=asc", pages + "2&sort=created&direction=asc"]
+        github, command = self.progress_github()
+        url = self.progress_pass(paged(github, command, True))
+        self.assertEqual(url, listed["url"])
+        self.assertEqual(self.pushed(github), [listed["ref"]], "the lane's PR behind the full first page is reused")
+        self.assertEqual([c[2] for c in github["calls"] if c[:2] == ["gh", "api"] and c[2].startswith(pages)],
+                         listed_calls)
+        # A hundred full pages: the lane's PR may be on the hundred-and-first, so the listing is refused.
+        github, command = self.progress_github()
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(paged(github, command, False)):
+                stack.enter_context(patched)
+            with self.assertRaisesRegex(ValueError, "100 pages of 100"):
+                d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        self.assertEqual([c[2] for c in github["calls"] if c[:2] == ["gh", "api"] and c[2].startswith(pages)],
+                         [pages + f"{page}&sort=created&direction=asc" for page in range(1, 101)])
+        self.assertEqual(self.pushed(github), [], "nothing was pushed for an unknown listing")
+
+    def test_a_failed_push_or_refused_claim_still_stops_the_pass(self):
+        """Only a refused PR lookup or creation is tolerated. A progress branch that could not be
+        pushed, or a claim the board refused, stops the pass and names the call."""
+        github, command = self.progress_github()
+
+        def unpushable(*argv, cwd=None):
+            if argv[:3] == ("git", "push", "origin"):
+                raise subprocess.CalledProcessError(128, list(argv), stderr="fatal: remote error: denied")
+            return command(*argv, cwd=cwd)
+
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(unpushable):
+                stack.enter_context(patched)
+            with self.assertRaises(subprocess.CalledProcessError) as raised:
+                d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        # The reason names the push that failed and GitHub's last stderr line.
+        self.assertEqual(d.reason(raised.exception), "git exited 128: " + shlex.join(raised.exception.cmd)
+                         + " | stderr: fatal: remote error: denied")
+        self.assertEqual(d.reason(subprocess.CalledProcessError(2, ["codex", "exec", "--model", "x"], stderr="private")),
+                         "codex exited 2", "a worker command's arguments stay out of a recorded reason")
+        def refused(ws, branch):
+            raise ValueError("claim refused for 125/RS1.18: held")
+
+        with contextlib.ExitStack() as stack:
+            for patched in self.progress_patches(command):
+                stack.enter_context(patched)
+            with self.assertRaisesRegex(ValueError, "claim refused"):
+                d.progress_pr([self.job], "reservations", refused, self.args.state_dir)
+        self.assertEqual(github["open"], [], "a refused claim opens no PR")
+
+    def test_a_claim_pass_reaches_no_github_pull_request_at_all(self):
+        """The pass itself, 20 Dec 2026: card 141/EX-12 was admitted and then recorded RECONCILE with
+        "gh exited 4" and no head, and no worker started — the claim could not open the PR that
+        carried its transitory cells. A claim opens no PR at all now: it posts the board's
+        RESERVATION — the holder `task ready --held` and admission already read — starts the worker
+        and calls no GitHub command, so no GitHub answer can stop a lane from starting."""
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "check_holder")
+        self.stub(d, "invoke", SimpleNamespace(ok=True, posted=[RESERVATION]))
+        run = self.stub(d, "run_one", dict(status="PROOF_PENDING"))
+        real = d.command
+        calls = []
+
+        def unserved(*argv, **kwargs):
+            calls.append(list(argv))
+            if argv[0] == "gh":
+                raise subprocess.CalledProcessError(4, list(argv), stderr="gh: unserved call")
+            return real(*argv, **kwargs)
+
+        with patch.object(d, "command", side_effect=unserved), contextlib.redirect_stderr(io.StringIO()):
+            report = d.tick(self.args)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], self.job)
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual((receipt["status"], receipt["holder"], receipt["progress"]),
+                         ("CLAIMED", self.job.holder, RESERVATION))
+        self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))
+        self.assertNotIn("error", report)
+        self.assertEqual([argv for argv in calls if argv[0] == "gh"], [], "a claim asks GitHub for nothing")
+        self.assertEqual([argv[:2] for argv in calls
+                          if argv[:2] not in (["git", "config"], ["git", "remote"])],
+                         [["git", "clone"]],
+                         "one throwaway local clone to claim in, carrying ROOT's own origin URL, "
+                         "and no branch or push")
+
+    def test_refused_claim_in_batch_writes_no_phantom_reconcile_for_unclaimed_jobs(self):
+        """TOOL-FAULT dispatch-phantom-reconcile-on-abort: when a batch's task-claim refuses one
+        card without posting, neither the refused card nor later unreached cards leave phantom
+        RECONCILE receipts on disk; only cards whose claim actually posted (or failed uncertainly)
+        record RECONCILE."""
+        first = replace(self.job, holder="dependable-125-R1.1-e1",
+                        spec=replace(self.spec, card="R1.1"), paths=("docs/a",))
+        refused = replace(self.job, holder="dependable-125-R1.2-e1",
+                          spec=replace(self.spec, card="R1.2"), paths=("docs/b",))
+        later = replace(self.job, holder="dependable-125-R1.3-e1",
+                        spec=replace(self.spec, card="R1.3"), paths=("docs/c",))
+        by_key = {"125/R1.1": first, "125/R1.2": refused, "125/R1.3": later}
+        self.stub(d, "current")
+        self.stub(d, "queue", dict(self.report, candidates=[
+            ("125", "R1.1", "START"), ("125", "R1.2", "START"), ("125", "R1.3", "START"),
+        ]))
+        self.stub(d, "prepare", side_effect=lambda key, *a, **k: by_key[key])
+        self.stub(d, "check_holder")
+        self.stub(d, "run_one")
+
+        def fake_invoke(ws, transition, argv):
+            if argv[1] == "R1.1":
+                return SimpleNamespace(ok=True, posted=[RESERVATION], render=lambda: "ok")
+            return SimpleNamespace(ok=False, posted=[], render=lambda: "guard refused R1.2")
+
+        self.stub(d, "invoke", side_effect=fake_invoke)
+        with self.assertRaisesRegex(ValueError, "claim refused for 125/R1.2"):
+            d.tick(self.args)
+        rows = d.receipts(self.args.state_dir)
+        self.assertEqual([(r["holder"], r["status"]) for r in rows],
+                         [(first.holder, "RECONCILE")],
+                         "only the already-claimed card records RECONCILE; refused and unreached cards write nothing")
+        self.assertFalse((self.args.state_dir / f"{refused.holder}.json").exists())
+        self.assertFalse((self.args.state_dir / f"{later.holder}.json").exists())
+
+    def test_cli_pass_surfaces_native_only_x_card_in_attention(self):
+        """An ordinary CLI pass that skips a READY X/S card bound to a native transport records
+        an explicit TRANSPORT attention note rather than silently dropping the card."""
+        self.args.plan = None
+        permit = dict(self.permit, managed_profile="modal-v1",
+                      routes={"N": dict(transport="cli", model=d.modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
+                              "X": dict(d.MANAGED_XHARD), "S": dict(d.MANAGED_SHARD)})
+        del permit["astra"]
+        brief = dict(lane="portable-generation", state="running", go="go",
+                     plans=[("133", "Modal")], branches=[], role="dispatcher")
+        self.stub(d, "scope", (Path("releases/18/briefs/portable-generation.md"), "Programmatic dispatch: on\nEmber: on", brief))
+        self.stub(d, "lane_dispatcher", {"name": "disp", "session": "s", "plans": ["133"]})
+        self.stub(d, "dispatch_mode", "programmatic")
+        self.stub(d.dev, "_dev_lane_limits", (["133"], 4, 4, None))
+        self.stub(d.dev, "_dev_split_active_plans", (["133"], []))
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.stub(d.dev, "_dev_reads_once", side_effect=contextlib.nullcontext)
+        self.stub(d, "load_workspace", SimpleNamespace())
+
+        def fake_ready(ws, opts):
+            self.assertFalse(opts.dispatch_filter("133", "M9", "X"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=fake_ready)
+        report = d.queue(self.args, permit)
+        self.assertTrue(any("TRANSPORT [133] M9" in line and "--native-parent" in line for line in report["attention"]),
+                        report["attention"])
+
+    def test_progress_pr_falls_back_to_gh_pr_create_when_broker_declines_write_api(self):
+        repo = d.runner.RECORDS_PROOF_REPO
+        calls = []
+
+        def broker_command(*argv, cwd=None):
+            calls.append(list(argv))
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                return "[]"  # The lane's open progress PRs, as one plain REST page: none.
+            if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                raise subprocess.CalledProcessError(4, list(argv), stderr="gh: To use GitHub CLI in automation")
+            if argv[:3] == ("gh", "pr", "create"):
+                return f"https://github.com/{repo}/pull/9123"
+            return ""
+
+        with patch.object(d, "command", side_effect=broker_command), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            url = d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        self.assertEqual(url, f"https://github.com/{repo}/pull/9123")
+        pr_creates = [c for c in calls if c[:3] == ["gh", "pr", "create"]]
+        self.assertEqual(len(pr_creates), 1)
+        self.assertIn("--repo", pr_creates[0])
+        self.assertIn(repo, pr_creates[0])
+        self.assertIn("--base", pr_creates[0])
+        self.assertIn("main", pr_creates[0])
+
+    def test_progress_pr_rejects_unexpected_gh_pr_create_output(self):
+        repo = d.runner.RECORDS_PROOF_REPO
+
+        calls = []
+
+        def bad_broker(*argv, cwd=None):
+            calls.append(list(argv))
+            if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{repo}/pulls?"):
+                return "[]"
+            if argv[:2] == ("gh", "api") and argv[2] == f"repos/{repo}/pulls":
+                raise subprocess.CalledProcessError(4, list(argv))
+            if argv[:3] == ("gh", "pr", "create"):
+                return "not-a-pr-url"
+            return ""
+
+        with patch.object(d, "command", side_effect=bad_broker), \
+                patch.object(d, "load_workspace"), \
+                patch.object(d, "context", return_value=SimpleNamespace(path=Path("plans/125"))), \
+                patch.object(d.tempfile, "TemporaryDirectory",
+                             lambda **kw: contextlib.nullcontext(tempfile.mkdtemp())):
+            with self.assertRaisesRegex(ValueError, "unexpected gh pr create output"):
+                d.progress_pr([self.job], "reservations", lambda ws, branch: None, self.args.state_dir)
+        # The PR may exist: nothing is tried after it and no PR to open is recorded.
+        self.assertEqual(sum(c[:3] == ["gh", "pr", "create"] for c in calls), 1)
+        self.assertFalse((self.args.state_dir / f"progress-{self.spec.lane}.json").exists())
+
+    def test_several_reserved_starts_run_in_one_pass(self):
+        """Two claimed holders that never started both run in one pass. A third whose start is
+        refused is skipped once, and the paths the first two reserve still hold for what follows."""
+        self.stub(d, "current")
+        first = replace(self.job, holder="timeline-fit-125-RS1.18-e1", reserved=True)
+        second = replace(self.job, holder="timeline-fit-125-R1.1-e1", paths=("docs/two",),
+                         spec=replace(self.spec, card="R1.1"), reserved=True)
+        refused = replace(self.job, holder="timeline-fit-125-R1.2-e1", spec=replace(self.spec, card="R1.2"))
+        overlap = replace(second, holder="timeline-fit-125-R1.3-e1", spec=replace(self.spec, card="R1.3"))
+        candidates = [("125", "RS1.18", "EMBER"), ("125", "R1.1", "EMBER"), ("125", "R1.2", "EMBER"),
+                     ("125", "R1.3", "EMBER")]
+
+        def queue(args, permit=None, *, snapshot=None):
+            snapshot.limits = (args.plan, 4, 4, [], candidates)
+            snapshot.select = lambda excluded: []
+            return dict(self.report, candidates=list(candidates), holds=[], skipped=[])
+
+        jobs = {"125/RS1.18": first, "125/R1.1": second, "125/R1.2": refused, "125/R1.3": overlap}
+
+        def prepare(key, *a):
+            if key == "125/R1.2":
+                raise ValueError("remote task branch already exists")
+            return jobs[key]
+
+        self.stub(d, "queue", side_effect=queue)
+        self.stub(d, "prepare", side_effect=prepare)
+        self.stub(d, "check_holder")
+        progress_pr = self.stub(d, "progress_pr")
+        run = self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/R1.2", reason="remote task branch already exists"),
+                                             dict(task="125/R1.3", reason="reserved path overlap")])
+        self.assertEqual([c.args[0].holder for c in run.call_args_list], [first.holder, second.holder])
+        # A pass of reserved starts alone claims nothing and opens no progress PR.
+        progress_pr.assert_not_called()
+        self.assertEqual(sorted(r["holder"] for r in d.receipts(self.args.state_dir)),
+                         sorted([first.holder, second.holder]))
+
+    def test_an_auto_granted_card_starts_under_the_reservation_the_board_holds(self):
+        """A `grant_ready` card claimed by hand, HELD and never started: no grant names its holder."""
+        permit = self.grant_ready()
+        holder = "dependable-125-RS1.18-e1"
+        held = f"HELD [125] RS1.18 by {holder} chat: none base: none state: unstarted act-on: 7766406779"
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            f"| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: {holder} |\n"))
+        reserved = ("125", "RS1.18", "EMBER")
+        # The reader admits it as a reserved start, ahead of any other candidate and without a free slot.
+        lines = [held, "ADMIT START [125] RS1.22"]
+        self.assertEqual(d.reserved_starts(permit, lines, None, True, 125, []), [reserved])
+        self.assertEqual(d.admissions(lines, 125, 1, 1, [], [reserved]), [reserved])
+        # A holder that already started admits nothing.
+        started = held.replace("chat: none base: none state: unstarted", "chat: ember:1 base: abcdef state: active")
+        self.assertEqual(d.reserved_starts(permit, [started], None, True, 125, []), [])
+        self.stub(d, "context", SimpleNamespace(rows=self.rows, number=125))
+        self.chain = self.stub(d.dev, "_dev_holder_chain", [(holder, 1)])
+        self.held = self.stub(d.dev, "_dev_open_reservation", holder)
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d.dev, "_dev_board_posts", [])
+        self.stub(d, "board_orchestrators", set())
+        self.unstarted = self.stub(d.dev, "_dev_holder_states", [
+            dict(card="RS1.18", holder=holder, state="unstarted", chat=None, base=None)])
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        grant = dict(self.DERIVED["125/RS1.18"], holder=holder)
+        self.assertEqual((job.holder, job.reserved, job.retry_tip), (holder, True, ""))
+        # The derived grant binds the reservation like a written one: the same guards and proof authority.
+        self.assertEqual(job.authority, d.proof_authority(permit, job.spec, grant))
+        d.record(self.args.state_dir, job, "PROOF_PENDING", worker_base=job.expected_base, worker_sha="b" * 40,
+                 base_sha=job.expected_base, head_sha="b" * 40, branch=f"task/125/{job.spec.card}",
+                 selectors="test_check_docs.py", workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                 run_id=7, run_url=f"https://github.com/{job.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        poll = self.stub(d, "proof_step", dict(status="READY-PROOF", proof_state="success"))
+        d.resume_proof(self.args, permit, holder)
+        self.assertEqual(poll.call_args.args[0].authority, job.authority)
+        # A holder that already started, or one the board released, is no first start: it needs a retry grant.
+        self.unstarted.return_value = [dict(card="RS1.18", holder=holder, state="active")]
+        with self.assertRaisesRegex(ValueError, "already started"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.held.return_value = None
+        with self.assertRaisesRegex(ValueError, "previous attempt exists"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        # A card the permit grants itself still names its holder to start a reserved one.
+        permit["cards"]["125/RS1.18"] = dict(self.DERIVED["125/RS1.18"])
+        self.held.return_value = holder
+        self.unstarted.return_value = [dict(card="RS1.18", holder=holder, state="unstarted")]
+        with self.assertRaisesRegex(ValueError, "previous attempt exists"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        lines = ["HELD [125] RS1.22 by dependable-125-RS1.22-e1 chat: none base: none state: unstarted act-on: 1"]
+        self.assertEqual(d.reserved_starts(permit, lines, None, True, 125, []), [])
+
+    def test_an_auto_granted_card_leaves_another_sessions_reservation_unstarted(self):
+        """A card claimed by hand for another session's own chat: the pass skips it and says why."""
+        permit = self.grant_ready()
+        holder = "h3-orchestrator"
+        claimed = {"RS1.18": holder}
+        self.stub(d.dev, "_dev_open_reservation", side_effect=lambda ctx, board, card: claimed.get(card))
+        self.stub(d.dev, "_dev_holder_chain", side_effect=lambda ctx, board, card: [(claimed[card], 1)] if card in claimed else [])
+        self.stub(d.dev, "_dev_holder_states", side_effect=lambda posts, *a: [
+            dict(card=card, holder=name, state="unstarted") for card, name in claimed.items()])
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            f"| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: {holder} |\n"))
+        self.stub(d.dev, "_dev_lane_ember", (True, None))
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d, "context", SimpleNamespace(rows=self.rows, number=125))
+        self.stub(d, "board_orchestrators", set())
+
+        def reservation(session):
+            """The board's open RESERVATION of RS1.18, posted by `session` under the claimed name."""
+            name = claimed["RS1.18"]
+            body = (f"from_session: {session}\ntype: STATUS\n\nRESERVATION RS1.18 holder: {name}\n\n"
+                    f"<!-- otto:plan:125:task:RS1.18:holder:{name} -->\n")
+            self.stub(d.dev, "_dev_board_posts", [dict(id="1", kind="STATUS", sender=session, body=body)])
+
+        reservation("h3-orchestrator")
+        with self.assertRaisesRegex(ValueError, "reserved by another session"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        # The pass skips the card with that reason and still grants the cards beside it.
+        held = f"HELD [125] RS1.18 by {holder} chat: none base: none state: unstarted act-on: 7766406779"
+
+        def ready(ws, args):
+            lines = [held] + [f"ADMIT EMBER [125] {row.task_id}" for row in self.rows[1:]]
+            if getattr(args, "dispatch_snapshot", None) is not None:
+                args.dispatch_snapshot.select = lambda excluded: [
+                    line for line in lines if line.split()[-1] not in {key.split("/")[1] for key in excluded}]
+            return lines
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved by another session")])
+        self.assertEqual(sorted(report["auto_granted"]), ["125/RS1.19", "125/RS1.22"])
+        self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.19", "RS1.22"])
+        # The permit's own session's claim, or a name the dispatcher mints for the card, is started.
+        reservation("deploy")
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertEqual((job.holder, job.reserved), (holder, True))
+        minted = "dependable-125-RS1.18-e1"
+        claimed["RS1.18"] = minted
+        reservation("h3-orchestrator")
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertEqual((job.holder, job.reserved), (minted, True))
+
+    # Gap: a worker's pass that died left a RUNNING receipt, its paths reserved and its ledger open.
+
+    def dead_running(self, job, ledger=None, **fields):
+        """`job`'s RUNNING receipt, written by a process that has since exited: its runner is gone and
+        it wrote nothing terminal. With `ledger`, its open reservation names a worker that exited as
+        well: a verified death. Without one, a Muse or Codex CLI worker that no ledger names."""
+        code = ("import dataclasses, json, subprocess, sys; from pathlib import Path; sys.path.insert(0, %r)\n"
+                "import test_ember_runner as fixtures, glm_runner, task_dispatch as d\n"
+                "job, ledger, state, fields = json.loads(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), json.loads(sys.argv[4])\n"
+                "spec = dataclasses.replace(fixtures.EmberRunnerTests()._spec(), claims_left=job.pop('claims_left'),\n"
+                "                          plan=job.pop('plan'), card=job.pop('card'))\n"
+                "if ledger:\n"
+                "    attempt = glm_runner.reserve_attempt(Path(ledger), 50, 10, job['holder'], route='deepseek-flash')\n"
+                "    worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'],\n"
+                "                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "    glm_runner.name_worker(Path(ledger), attempt, glm_runner.process_identity(worker.pid))\n"
+                "    worker.kill()\n"
+                "    worker.wait()\n"
+                "d.record(state, d.Job(spec, job['holder'], 'deepseek-flash' if ledger else job['provider'],\n"
+                "                      d.runner.DEFAULT_MODEL, None, tuple(job['paths']),\n"
+                "                      recovery=job['recovery'],\n"
+                "                      modal_binding={'ledger': ledger, 'ceiling': 50, 'reserve': 10} if ledger else None),\n"
+                "         'RUNNING', **dict({'base_sha': 'a' * 40}, **fields))\n"
+                ) % str(Path(__file__).resolve().parent)
+        subprocess.run([sys.executable, "-c", code,
+                        json.dumps(dict(holder=job.holder, provider=job.provider, paths=job.paths, plan=job.spec.plan,
+                                        card=job.spec.card, recovery=job.recovery, claims_left=job.spec.claims_left)),
+                        str(ledger or ""), str(self.args.state_dir),
+                        json.dumps(dict(fields, **({"ledger": str(ledger)} if ledger else {})))],
+                       check=True, capture_output=True, env=dict(os.environ, MODAL_PROXY_TOKEN="fixture"))
+
+    def test_a_dead_runner_is_recorded_died_its_ledger_settled_and_its_paths_freed(self):
+        """Steerable Motion PK-1 and Fixes S35-2dL (16 Dec): a DeepSeek worker's pass died, its
+        receipt stayed RUNNING and blocked the next card by reserved path overlap, and its ledger
+        reservation stayed open. The next pass records DIED before it admits anything."""
+        state = self.args.state_dir
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        holder = "dependable-125-RS1.18-e1"
+        self.dead_running(replace(self.job, holder=holder), ledger)
+        live = replace(self.job, holder="dependable-125-R1.2-e1", spec=replace(self.spec, card="R1.2"),
+                       paths=("docs/other",))
+        d.record(state, live, "RUNNING")
+        self.assertIn(d.receipts(state)[0]["status"], d.ACTIVE)
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=0.0, reserved=10.0, uncertain=[]))
+        self.stub(d, "current")
+        # The next card writes the same path: it starts once the dead holder's receipt is terminal.
+        other = replace(self.job, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        self.report["candidates"] = [("125", "R1.1", "EMBER")]
+        self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", other)
+        self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="BLOCKED", card=job.spec.card))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual(err.getvalue().splitlines(), ["RECOVERED 125/RS1.18"])
+        self.assertEqual((report["recovered"], report["skipped"]), (["125/RS1.18"], []))
+        run.assert_called_once()
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        died, running = rows[holder], rows[live.holder]
+        self.assertEqual((died["status"], running["status"]), ("DIED", "RUNNING"))  # A live runner is left alone.
+        self.assertEqual(rows[other.holder]["status"], "CLAIMED")  # The next card was admitted.
+        self.assertRegex(died["reason"], r"^runner \d+ is gone and left no terminal receipt$")
+        self.assertIn(f"Grant holder {holder} for one recovery under its open reservation", died["action"])
+        attempt, = json.loads(ledger.read_text())["attempts"]
+        self.assertEqual(died["ledger_settled"], [dict(attempt=attempt, label=holder, charge=10.0)])
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=10.0, reserved=0.0, uncertain=[]))
+        record = json.loads(d.modal.exit_record(ledger, attempt).read_text())
+        self.assertEqual((record["status"], record["exit"]), ("DIED", None))
+        self.assertNotIn("DIED", d.ACTIVE)
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), [])  # Nothing is recovered twice.
+
+    def test_the_same_holder_recovers_once_under_its_open_reservation(self):
+        """A DIED receipt admits one more start under the same holder, never a new delivery; the dead
+        worker's checkout keeps its unpushed work but no longer holds the task branch."""
+        holder = self.reserved_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        main = self.git("rev-parse", "main")
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        self.dead_running(replace(self.job, holder=holder), ledger, base_sha=main)
+        self.git("fetch", "-q", "origin", cwd=clone)
+        retained = state / "worktrees" / "dead"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(retained.resolve()), "origin/main",
+                 cwd=clone)
+        (retained / "inputs.md").write_text("unpushed work\n")
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual(died["worktree"], str(retained.resolve()))
+        self.assertIn(f"Unpushed work is kept in {retained.resolve()}.", died["action"])
+        self.assertEqual((retained / "inputs.md").read_text(), "unpushed work\n")
+        for cwd, args in ((clone, ("rev-parse", "--verify", "-q", "refs/heads/task/125/RS1.18")),
+                          (retained, ("symbolic-ref", "-q", "HEAD"))):
+            with self.subTest(cwd=cwd), self.assertRaises(subprocess.CalledProcessError):
+                self.git(*args, cwd=cwd)
+        # The board shows the holder as started: its grant admits it once, with the DIED receipt.
+        self.stub(d, "landing_card", False)
+        self.stub(d, "plan_tasks", (
+            "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+            "| --- | --- | --- | --- | --- | --- |\n"
+            "| RS1.18 Record | N | — | astrid-dev records | test_check_docs.py | [ ] holder: x |\n"))
+        started = f"HELD [125] RS1.18 by {holder} chat: ember:{holder} base: {main} state: stale act-on: 99"
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], d.receipts(state)),
+                         [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], []), [])
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="stale",
+                                            chat=f"ember:{holder}", base=main)]
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base), (holder, True, 1, main))
+        # A retry under the next holder is not held by the DIED receipt either.
+        self.held.return_value = None  # Once the board has released the holder.
+        retry = d.prepare("125/RS1.18", "EMBER", dict(self.permit, cards={
+            "125/RS1.18": dict(paths=["docs/a"], repo=self.spec.repo, claims_left="joined playback",
+                               retry_after=holder)}), self.args)
+        self.assertEqual((retry.holder, retry.reserved, retry.recovery), ("dependable-125-RS1.18-e2", False, 0))
+        self.held.return_value = holder
+        self.assertEqual(d.record(state, job, "CLAIMED")["recovery"], 1)
+        # The recovery dies too: the same holder recovers no further.
+        self.dead_running(replace(self.job, holder=holder, recovery=1), ledger, base_sha=main)
+        self.assertEqual(d.recover_runners(state, self.args.base_dir), ["125/RS1.18"])
+        self.assertIn(f"{holder} died again after its recovery; release it on the board and grant retry_after",
+                      d.receipts(state)[0]["action"])
+        self.assertEqual(d.reserved_starts(self.permit, [started], None, True, 125, [], d.receipts(state)), [])
+        with self.assertRaisesRegex(ValueError, "died again after its recovery"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_died_holder_recovery_continues_from_pushed_task_branch(self):
+        """A DIED holder that pushed task/<plan>/<card> before dying recovers from that pushed tip
+        under its open reservation, while a first start or retained local branch still refuses."""
+        holder = self.reserved_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        main = self.git("rev-parse", "main")
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        work = state / "worktrees" / "pushed"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(work.resolve()), "origin/main",
+                 cwd=clone)
+        (work / "inputs.md").write_text("wip commit\n")
+        self.git("add", "inputs.md", cwd=work)
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "wip", cwd=work)
+        pushed = self.git("rev-parse", "HEAD", cwd=work)
+        self.git("push", "-q", "origin", "HEAD:refs/heads/task/125/RS1.18", cwd=work)
+        # Before DIED: a first start under an open reservation still refuses an existing remote branch.
+        with self.assertRaisesRegex(ValueError, "base missing or remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Record DIED while a local branch is still retained (e.g. recover_runners ran with another base_dir).
+        self.dead_running(replace(self.job, holder=holder), ledger, base_sha=main)
+        self.assertEqual(d.recover_runners(state, self.args.state_dir / "missing-base"), ["125/RS1.18"])
+        self.unstarted.return_value = [dict(card=self.spec.card, holder=holder, state="stale",
+                                            chat=f"ember:{holder}", base=main)]
+        with self.assertRaisesRegex(ValueError, "a local task branch is retained in the base clone"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        # Once the dead worktree is detached from the task branch, recovery continues from the pushed tip.
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), str(work.resolve()))
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base, job.retry_tip, job.fork_base),
+                         (holder, True, 1, main, pushed, main))
+
+    def test_a_clean_checkout_of_a_dead_worker_is_removed_and_one_with_work_is_kept(self):
+        self.retry_setup()
+        state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
+        self.git("fetch", "-q", "origin", cwd=clone)
+        main = self.git("rev-parse", "origin/main", cwd=clone)
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), "")
+        clean = state / "worktrees" / "clean"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(clean.resolve()), "origin/main", cwd=clone)
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), "")
+        self.assertFalse(clean.exists())
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("rev-parse", "--verify", "-q", "refs/heads/task/125/RS1.18", cwd=clone)
+        kept = state / "worktrees" / "kept"
+        self.git("worktree", "add", "--no-track", "-b", "task/125/RS1.18", str(kept.resolve()), "origin/main", cwd=clone)
+        (kept / "inputs.md").write_text("half done\n")
+        self.assertEqual(d.release_dead_worktree(clone, "task/125/RS1.18", main), str(kept.resolve()))
+        self.assertEqual((kept / "inputs.md").read_text(), "half done\n")
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=kept), main)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("symbolic-ref", "-q", "HEAD", cwd=kept)
+
+    def test_a_runner_that_died_after_its_proof_handoff_has_its_proof_resumed(self):
+        """The work is pushed and the handoff is recorded, but no proof was dispatched: the next
+        execution pass polls that proof instead of recording DIED or sending another author."""
+        permit = self.grant_ready()
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        base, head = "a" * 40, "b" * 40
+        fields = dict(worker_base=base, worker_sha=head, base_sha=base, ack_base=base, head_sha=head,
+                      branch="task/125/RS1.18", selectors="test_check_docs.py",
+                      workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                      proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        holder = "dependable-125-RS1.18-e1"
+        poll = self.stub(d, "proof_step", dict(status="PROOF_PENDING", proof_state="active"))
+        # A live runner polls its own proof: nothing resumes under it.
+        d.record(self.args.state_dir, job, "RUNNING", **fields)
+        self.assertIsNone(d.resume_proof(self.args, permit, holder))
+        poll.assert_not_called()
+        self.dead_running(job, **fields)
+        self.use_mode("execute").write_text(json.dumps(permit))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(status="PROOF_PENDING", proof_state="active")])
+        self.assertTrue(poll.call_args.kwargs["initial"])
+        self.assertEqual((poll.call_args.args[0].holder, poll.call_args.args[3]["status"]), (holder, "RUNNING"))
+        self.assertEqual(report["recovered"], [])
+
+    def test_status_and_preview_name_a_receipt_whose_runner_is_gone(self):
+        state = self.args.state_dir
+        self.dead_running(replace(self.job, holder="dependable-125-RS1.18-e1"), state.parent / "deepseek-flash-ledger.json")
+        live = replace(self.job, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        d.record(state, live, "RUNNING")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(sys, "argv", ["task_dispatch.py", "--status",
+                                                                         "--state-dir", str(state)]):
+            self.assertEqual(d.main(), 0)
+        rows = {r["holder"]: r for r in json.loads(out.getvalue())["receipts"]}
+        self.assertEqual(rows["dependable-125-RS1.18-e1"]["runner"], "gone")
+        self.assertEqual(rows[live.holder]["runner"]["pid"], os.getpid())
+        self.empty_lane([125], [[]])
+        self.assertIn("DEAD [125] RS1.18: the runner of dependable-125-RS1.18-e1 is gone; the next pass "
+                      "records DIED and frees its paths", d.queue(self.args)["attention"])
+
+    def test_a_muse_or_codex_worker_no_ledger_names_is_unverified_never_died(self):
+        """A Muse or Codex CLI worker is named in no ledger. `kill -9` of its pass left it running, yet
+        the next pass read its receipt as gone, recorded DIED, freed its paths and admitted a recovery
+        beside that worker. Its death cannot be verified: the receipt stays RUNNING and its paths
+        reserved until it is reconciled by hand."""
+        state, base = self.args.state_dir, self.args.base_dir
+        muse = replace(self.job, holder="dependable-125-RS1.18-e1")
+        codex = replace(self.job, provider="codex", holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        for job in (muse, codex):
+            self.dead_running(job)
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        self.assertEqual({holder: d.runner_state(row) for holder, row in rows.items()},
+                         {muse.holder: d.UNVERIFIED, codex.holder: d.UNVERIFIED})
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), muse.holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED, "125/R1.1": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertEqual(sorted(n for n in d.queue(self.args)["attention"] if n.startswith("UNVERIFIED")), sorted(
+            f"UNVERIFIED [125] {card}: the runner of {holder} is gone and no readable ledger shows that its worker "
+            "is gone too; its paths stay reserved until it is reconciled by hand"
+            for holder, card in ((muse.holder, "RS1.18"), (codex.holder, "R1.1"))))
+        # A pass recovers nothing and names each one.
+        self.stub(d, "current")
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        self.stub(d, "run_one")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual((report["recovered"], err.getvalue().splitlines()), ([], [
+            "UNVERIFIED 125/R1.1: its paths stay reserved; check that nothing of it runs, then reconcile it by hand",
+            "UNVERIFIED 125/RS1.18: its paths stay reserved; check that nothing of it runs, then reconcile it by hand"]))
+        self.assertEqual({r["status"] for r in d.receipts(state)}, {"RUNNING"})
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["task_dispatch.py", "--status", "--state-dir", str(state)]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(sorted(r["runner"] for r in json.loads(out.getvalue())["receipts"]), ["unverified"] * 2)
+
+    # Gap: a pass killed where it stood can leave its worker running: omp, or an X handoff's GLM runner.
+
+    def wait_until(self, check, timeout=20):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and not check():
+            time.sleep(0.02)
+        self.assertTrue(check(), "not reached in time")
+
+    def stop(self, identity):
+        try:
+            os.kill(identity["pid"], signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def in_subprocess(self, code, *args):
+        return subprocess.run([sys.executable, "-c", code, *args], check=True, capture_output=True, text=True,
+                              env=dict(os.environ, MODAL_PROXY_TOKEN="fixture"))
+
+    def orphaned_running(self, job, ledger, **fields):
+        """`job`'s RUNNING receipt and open ledger reservation, written by a pass that launched omp,
+        named it in the reservation and then died: the worker outlived it."""
+        code = ("import dataclasses, json, subprocess, sys; from pathlib import Path; sys.path.insert(0, %r)\n"
+                "import test_ember_runner as fixtures, glm_runner, task_dispatch as d\n"
+                "job, ledger, state, fields = json.loads(sys.argv[1]), sys.argv[2], Path(sys.argv[3]), json.loads(sys.argv[4])\n"
+                "spec = dataclasses.replace(fixtures.EmberRunnerTests()._spec(), claims_left=job.pop('claims_left'))\n"
+                "attempt = glm_runner.reserve_attempt(Path(ledger), 50, 10, job['holder'], route='deepseek-flash')\n"
+                "d.record(state, d.Job(spec, job['holder'], 'muse', d.runner.DEFAULT_MODEL, None, tuple(job['paths']),\n"
+                "                      modal_binding={'ledger': ledger, 'ceiling': 50, 'reserve': 10}),\n"
+                "         'RUNNING', **dict({'base_sha': 'a' * 40, 'ledger': str(ledger)}, **fields))\n"
+                "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'],\n"
+                "                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "glm_runner.name_worker(Path(ledger), attempt, glm_runner.process_identity(worker.pid))\n"
+                ) % str(Path(__file__).resolve().parent)
+        self.in_subprocess(code, json.dumps(dict(holder=job.holder, paths=job.paths, claims_left=job.spec.claims_left)),
+                           str(ledger), str(self.args.state_dir), json.dumps(fields))
+        attempt, = json.loads(Path(ledger).read_text())["attempts"].values()
+        self.addCleanup(self.stop, attempt["worker"])
+
+    def dead_identity(self):
+        """The runner identity of a process that has since exited."""
+        code = ("import json, sys; sys.path.insert(0, %r); import glm_runner; "
+                "print(json.dumps(glm_runner.runner_identity()))") % str(Path(d.__file__).resolve().parent)
+        return json.loads(self.in_subprocess(code).stdout)
+
+    def dead_receipt(self, job, **fields):
+        """`job`'s RUNNING receipt, written as a pass that has since exited wrote it."""
+        with patch.object(d.modal, "runner_identity", return_value=self.dead_identity()):
+            return d.record(self.args.state_dir, job, "RUNNING", **fields)
+
+    def live_runner(self, ledger, label):
+        """A process that reserved `label` in `ledger`, launched and named a worker and runs until the
+        test stops it: an X handoff's GLM runner. Returns its identity."""
+        code = ("import subprocess, sys, time; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
+                "attempt = glm_runner.reserve(Path(sys.argv[1]), 100, 10, sys.argv[2])\n"
+                "worker = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
+                "glm_runner.name_worker(Path(sys.argv[1]), attempt, glm_runner.process_identity(worker.pid))\n"
+                "time.sleep(600)\n") % str(Path(d.__file__).resolve().parent)
+        runner = subprocess.Popen([sys.executable, "-c", code, str(ledger), label], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(runner.wait)
+        self.addCleanup(runner.kill)
+        # A ledger may hold earlier attempts under other labels, or under this one: wait for this runner's.
+        named = lambda: [a for a in json.loads(ledger.read_text()).get("attempts", {}).values()
+                         if a.get("label") == label and a.get("worker")] if ledger.exists() else []
+        self.wait_until(lambda: named())
+        attempt, = named()
+        self.addCleanup(self.stop, attempt["worker"])
+        return attempt["runner"]
+
+    def take_native(self, holder, ledger):
+        """Take `holder`'s waiting handoff for an author, naming `ledger` as the one its GLM runner
+        reserves in."""
+        argv = ["task_dispatch.py", "--take-native", holder, "--agent", "author", "--native-ledger", str(ledger),
+                "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        return json.loads(out.getvalue())
+
+    def dead_handoff(self, holder, prompt):
+        """A native handoff whose supervising pass has since exited, its prompt waiting at `prompt`."""
+        prompt.parent.mkdir(parents=True, exist_ok=True)
+        prompt.write_text("do the X card")
+        self.dead_receipt(replace(self.job, holder=holder, native=True, provider=d.PARENT),
+                          prompt=str(prompt), dispatcher_pid=os.getpid())
+
+    def test_an_orphaned_worker_keeps_its_receipt_running_its_paths_and_its_charge(self):
+        """A DeepSeek pass killed where it stood left omp running. The next pass recorded DIED, freed
+        the paths, settled the ledger at its reserve and admitted a recovery beside that live worker."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger = state.parent / "deepseek-flash-ledger.json"
+        holder = "dependable-125-RS1.18-e1"
+        self.orphaned_running(replace(self.job, holder=holder), ledger)
+        attempt_id, = json.loads(ledger.read_text())["attempts"]
+        attempt = json.loads(ledger.read_text())["attempts"][attempt_id]
+        self.assertEqual(d.modal.liveness(attempt["worker"]), d.modal.ALIVE)  # omp outlived its pass.
+        self.assertEqual(d.recover_runners(state, base), [])
+        row, = d.receipts(state)
+        self.assertEqual((row["status"], d.runner_state(row), "worktree" in row), ("RUNNING", d.ORPHAN, False))
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=0.0, reserved=10.0, uncertain=[]))
+        self.assertFalse(d.recoverable(d.receipts(state), holder))  # Nothing is admitted under the holder.
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.ORPHAN})
+        self.empty_lane([125], [[]])
+        self.assertIn(f"ORPHAN [125] RS1.18: the runner of {holder} is gone but its worker still runs; its paths "
+                      "stay reserved and its holder does not recover: stop the worker, then reconcile its charge "
+                      "and receipt by hand", d.queue(self.args)["attention"])
+        argv = ["task_dispatch.py", "--status", "--state-dir", str(state)]
+        out = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual(json.loads(out.getvalue())["receipts"][0]["runner"], "orphan")
+        # A pass names it and recovers nothing.
+        self.stub(d, "current")
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual((report["recovered"], err.getvalue().splitlines()), ([], [
+            "ORPHAN 125/RS1.18: its paths stay reserved; stop the worker and reconcile it by hand"]))
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
+        # The worker stopped, the attempt is dead: DIED, its paths free and its reservation settled.
+        self.stop(attempt["worker"])
+        self.wait_until(lambda: d.modal.liveness(attempt["worker"]) == d.modal.GONE)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual(died["ledger_settled"], [dict(attempt=attempt_id, label=holder, charge=10.0)])
+        self.assertEqual((died["status"], d.recoverable(d.receipts(state), holder)), (d.DIED, True))
+
+    def test_a_taken_x_handoff_is_an_orphan_while_its_glm_runner_lives(self):
+        """Only the supervising pass died while the orchestrator's GLM runner still worked an X
+        handoff: its paths were released and the same holder recovered beside it. The taker names the
+        ledger that runner reserves in, so a later pass can check it."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger = state.parent / "glm-ledger.json"
+        holder = "timeline-fit-136-SWN-5b-e1"
+        prompt = state.parent / "handoff" / "start.txt"
+        prompt.parent.mkdir()
+        prompt.write_text("do the X card")
+        # The supervising pass is gone; its handoff waits to be taken.
+        self.dead_receipt(replace(self.job, holder=holder, native=True, provider=d.PARENT),
+                          prompt=str(prompt), dispatcher_pid=os.getpid())
+        argv = ["task_dispatch.py", "--take-native", holder, "--agent", "author", "--native-ledger", str(ledger),
+                "--state-dir", str(state)]
+        out = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual((json.loads(out.getvalue())["instructions"], prompt.with_name("ledger.txt").read_text()),
+                         ("do the X card", str(ledger)))
+        with patch.object(sys, "argv", argv[:1] + ["--reply-native", holder, "--agent", "author",
+                                                   "--native-ledger", str(ledger), "--state-dir", str(state)]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                d.main()  # A ledger belongs to the take alone.
+        runner = self.live_runner(ledger, holder)
+        self.assertEqual(d.modal.liveness(runner), d.modal.ALIVE)
+        self.assertEqual(d.recover_runners(state, base), [])
+        row, = d.receipts(state)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.ORPHAN))
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.ORPHAN})
+        self.empty_lane([125], [[]])
+        self.assertEqual(d.queue(self.args)["attention"], [
+            f"ORPHAN [125] RS1.18: the runner of {holder} is gone but its worker still runs; its paths stay reserved "
+            "and its holder does not recover: stop the worker, then reconcile its charge and receipt by hand"])
+        # Its runner killed where it stood, the worker it launched keeps the handoff an orphan.
+        self.stop(runner)
+        self.wait_until(lambda: d.modal.liveness(runner) == d.modal.GONE)
+        attempt, reservation = next(iter(json.loads(ledger.read_text())["attempts"].items()))
+        self.assertEqual((d.runner_state(row), d.recover_runners(state, base)), (d.ORPHAN, []))
+        # The worker stopped as well: nothing of the handoff runs, so its death is verified.
+        self.stop(reservation["worker"])
+        self.wait_until(lambda: d.modal.liveness(reservation["worker"]) == d.modal.GONE)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        died, = d.receipts(state)
+        self.assertEqual((died["status"], died["ledger_settled"]),
+                         (d.DIED, [dict(attempt=attempt, label=holder, charge=10.0)]))
+        self.assertEqual(d.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=10.0, reserved=0.0, uncertain=[]))
+
+    def test_a_taken_handoff_whose_named_ledger_is_missing_or_relative_is_unverified(self):
+        """`--take-native H --agent a --native-ledger /typo/ledger.json`: the pass died and the GLM runner
+        still worked under H, but the next pass read the missing ledger as a dead handoff and admitted a
+        recovery beside it. A ledger that is missing, or relative to a directory no later pass knows,
+        verifies nothing."""
+        state, base = self.args.state_dir, self.args.base_dir
+        holder = "timeline-fit-136-SWN-5b-e1"
+        prompt = state.parent / "handoff" / "start.txt"
+        ledger = state.parent / "glm-ledger.json"
+        self.dead_handoff(holder, prompt)
+        self.take_native(holder, "/typo/ledger.json")
+        runner = self.live_runner(ledger, holder)  # The GLM runner works under the handoff.
+        row = next(r for r in d.receipts(state) if r["holder"] == holder)
+        named = prompt.with_name("ledger.txt")
+        cwd = os.getcwd()
+        os.chdir(state.parent)
+        try:
+            for path in ("/typo/ledger.json", "glm-ledger.json"):  # Missing; then relative to a directory no pass knows.
+                named.write_text(path)
+                self.assertEqual(d.runner_state(row), d.UNVERIFIED)
+                self.assertEqual(d.recover_runners(state, base), [])
+                self.assertFalse(d.recoverable(d.receipts(state), holder))
+                self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+            # Named absolutely, the ledger shows the runner still working: an orphan.
+            named.write_text(str(ledger))
+            self.assertEqual((d.runner_state(row), d.recover_runners(state, base)), (d.ORPHAN, []))
+        finally:
+            os.chdir(cwd)
+        # Runner and worker stopped, the death is verified.
+        self.stop(runner)
+        self.wait_until(lambda: d.modal.liveness(runner) == d.modal.GONE)
+        worker = next(iter(json.loads(ledger.read_text())["attempts"].values()))["worker"]
+        self.stop(worker)
+        self.wait_until(lambda: d.modal.liveness(worker) == d.modal.GONE)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        # `relay` keeps the ledger as an absolute path, so a later pass finds it from any directory.
+        second = "timeline-fit-136-SWN-5b-e2"
+        other = state.parent / "second" / "start.txt"
+        self.dead_handoff(second, other)
+        os.chdir(state.parent)
+        try:
+            self.take_native(second, "glm-ledger.json")
+        finally:
+            os.chdir(cwd)
+        taken = next(r for r in d.receipts(state) if r["holder"] == second)
+        self.assertEqual(other.with_name("ledger.txt").read_text(), str(ledger.resolve()))
+        # Found from any directory, the ledger shows the GLM runner working under the second handoff.
+        self.live_runner(ledger, second)
+        self.assertEqual(d.runner_state(taken), d.ORPHAN)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertEqual(next(r for r in d.receipts(state) if r["holder"] == second)["status"], "RUNNING")
+
+    def test_a_taken_handoff_whose_ledger_holds_no_open_attempt_is_unverified_never_died(self):
+        """`--take-native H --agent a --native-ledger L`, with L on disk: the supervising pass stopped
+        before the taker's GLM runner reserved. No record names that runner, which may be about to
+        run, yet the next pass read the handoff as gone, recorded DIED and admitted a recovery under
+        a holder whose runner then reserved and launched omp."""
+        state, base = self.args.state_dir, self.args.base_dir
+        ledger, holder = state.parent / "glm-ledger.json", "timeline-fit-136-SWN-5b-e1"
+        self.dead_handoff(holder, state.parent / "handoff" / "start.txt")
+        ledger.write_text(json.dumps({"attempts": {}}))
+        self.take_native(holder, ledger)
+        row = next(r for r in d.receipts(state) if r["holder"] == holder)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.UNVERIFIED))
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertEqual(d.queue(self.args)["attention"], [
+            f"UNVERIFIED [125] RS1.18: the runner of {holder} is gone and no readable ledger shows that its "
+            "worker is gone too; its paths stay reserved until it is reconciled by hand"])
+        # The taker's GLM runner then reserves and launches omp: an orphan, and still nothing recovers.
+        self.live_runner(ledger, holder)
+        self.assertEqual(d.runner_state(row), d.ORPHAN)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
+
+    def test_a_handoff_whose_glm_runner_died_before_naming_its_worker_is_unverified(self):
+        """The taker's GLM runner reserved under the handoff and was killed before it named omp, which
+        may still run under that reservation. Nothing is recovered until the charge is reconciled by
+        hand; the handoff then names its taker nowhere and stays unverified until its receipt is
+        archived by hand."""
+        state, base = self.args.state_dir, self.args.base_dir
+        holder = "timeline-fit-136-SWN-5b-e1"
+        ledger = state.parent / "glm-ledger.json"
+        self.dead_handoff(holder, state.parent / "handoff" / "start.txt")
+        self.take_native(holder, ledger)
+        code = ("import sys; from pathlib import Path; sys.path.insert(0, %r); import glm_runner\n"
+                "glm_runner.reserve(Path(sys.argv[1]), 100, 10, sys.argv[2])\n") % str(Path(d.__file__).resolve().parent)
+        self.in_subprocess(code, str(ledger), holder)
+        attempt, = json.loads(ledger.read_text())["attempts"]
+        self.assertEqual(d.runner_state(d.receipts(state)[0]), d.UNVERIFIED)
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        # By hand, once omp is checked stopped, the charge is settled: no attempt is then open under the
+        # holder, so nothing names the taker's runner and no pass records the handoff DIED.
+        d.modal.reconcile(ledger, attempt, 10.0, "omp stopped; booked at the reserve")
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), holder))
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        self.assertEqual(d.receipts(state)[0]["status"], "RUNNING")
+
+    def test_a_taken_handoff_no_ledger_names_is_unverified_and_an_untaken_one_is_dead(self):
+        """An S author, or a taker that named no ledger, is no process this host can check: its
+        handoff is never recorded DIED. A handoff no author took yet is dead."""
+        state, base = self.args.state_dir, self.args.base_dir
+        untaken = replace(self.job, holder="dependable-125-RS1.18-e1", native=True, provider="codex")
+        self.dead_receipt(untaken, prompt=str(state / "one.txt"), dispatcher_pid=1)
+        self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        taken = replace(untaken, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
+        prompt = state.parent / "handoff" / "start.txt"
+        prompt.parent.mkdir()
+        prompt.write_text("do the S card")
+        self.dead_receipt(taken, prompt=str(prompt), dispatcher_pid=os.getpid())
+        d.relay(state, taken.holder, "author")
+        row = next(r for r in d.receipts(state) if r["holder"] == taken.holder)
+        self.assertEqual((row["status"], d.runner_state(row)), ("RUNNING", d.UNVERIFIED))
+        self.assertEqual(d.recover_runners(state, base), [])
+        self.assertFalse(d.recoverable(d.receipts(state), taken.holder))
+        self.assertEqual(d.stranded_runners(state), {"125/R1.1": d.UNVERIFIED})
+        self.empty_lane([125], [[]])
+        self.assertIn("UNVERIFIED [125] R1.1: the runner of dependable-125-R1.1-e1 is gone and no readable ledger shows "
+                      "that its worker is gone too; its paths stay reserved until it is reconciled by hand",
+                      d.queue(self.args)["attention"])
+
+    def test_a_receipt_from_another_host_or_one_this_host_cannot_read_is_unverified_never_died(self):
+        """A runner on another host, alive there, and an unreadable process table both read as gone:
+        the admission lock was all that kept a live runner from being recorded DIED."""
+        state, base = self.args.state_dir, self.args.base_dir
+        far = replace(self.job, holder="far-125-RS1.18-e1")
+        local = replace(self.job, holder="local-125-R1.2-e1", spec=replace(self.spec, card="R1.2"))
+        self.dead_running(far)
+        self.dead_running(local, state.parent / "deepseek-flash-ledger.json")
+        target = state / (far.holder + ".json")
+        row = json.loads(target.read_text())
+        row["runner"]["host"] = "far-host pid:[4026531836]"
+        d.save(target, row)
+        self.assertEqual(d.runner_state(row), d.UNVERIFIED)
+        with patch.object(d.modal, "process_state", side_effect=PermissionError("denied")):
+            self.assertEqual(d.recover_runners(state, base), [])
+            self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED, "125/R1.2": d.UNVERIFIED})
+        # Readable again, the local pass is dead; the far one is left to its own host.
+        self.assertEqual(d.recover_runners(state, base), ["125/R1.2"])
+        self.assertEqual(d.stranded_runners(state), {"125/RS1.18": d.UNVERIFIED})
+        rows = {r["holder"]: r for r in d.receipts(state)}
+        self.assertEqual((rows[far.holder]["status"], rows[far.holder]["runner"]["host"]),
+                         ("RUNNING", "far-host pid:[4026531836]"))
+        self.assertEqual(rows[local.holder]["status"], d.DIED)
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["task_dispatch.py", "--status", "--state-dir", str(state)]), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        self.assertEqual({r["holder"]: r["runner"] for r in json.loads(out.getvalue())["receipts"]},
+                         {far.holder: "unverified", local.holder: rows[local.holder]["runner"]})
+
+    def test_a_rerun_refuses_a_changed_permit_or_brief(self):
+        environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
+        environ.start()
+        self.addCleanup(environ.stop)
+        self.stub(d, "current")
+        queue = self.stub(d, "queue", self.report)
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "check_holder")
+        self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
+        claim = self.stub(d, "claim", "progress-url")
+        raw = self.args.execute.read_bytes()
+        # The first process saw another permit: the rerun refuses before it reads the lane.
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw + b" ").hexdigest()
+        with self.assertRaisesRegex(ValueError, "permission changed"):
+            d.tick(self.args)
+        queue.assert_not_called()
+        # The new main changed the brief: the permit's hash no longer matches.
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.hashlib.sha256(raw).hexdigest()
+        self.report["brief_sha256"] = "changed on the new main"
+        with self.assertRaisesRegex(ValueError, "brief"):
+            d.tick(self.args)
+        claim.assert_not_called()
+        self.report["brief_sha256"] = "hash"
+        d.tick(self.args)
+        claim.assert_called_once()
+
+    def test_a_main_move_after_proof_steps_defers_new_admissions(self):
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report, holds=[], attention=[],
+                                                                         mode="programmatic"))
+        self.stub(d, "prepare", replace(self.job, holder="dependable-125-RS1.18-e9", paths=("docs/b",)))
+        claim = self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one")
+        self.stub(d, "current_or_refresh")
+        self.stub(d, "current", side_effect=ValueError("run in a clean astrid-dev checkout at the current main SHA"))
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.stub(d, "resume_proof", {"holder": pending.holder, "status": "PROOF_PENDING"})
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [{"holder": pending.holder, "status": "PROOF_PENDING"}])
+        self.assertIn("new admissions wait for the next pass: run in a clean", report["holds"][-1])
+        claim.assert_not_called()
+        run.assert_not_called()
+
+    def test_retry_after_must_name_a_holder(self):
+        self.retry_setup(retry_after=1)
+        with self.assertRaisesRegex(ValueError, "a holder of the card"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    # Gap: a plan with no lane of its own, listed on one lane brief's Dispatcher line (Plan 124).
+
+    def outside(self, *listings):
+        """A lane-less plan 124 and lane briefs whose Dispatcher lines list `listings`."""
+        from test_lane_briefs import brief
+
+        root = self.args.base_dir / "records"
+        for lane, release, session, plans in listings:
+            text = brief(lane=lane, releases=str(release), state="running", go="granted").replace(
+                "## Standing rulings", f"- **Dispatcher:** `{session}`. Plans: {plans}.\n"
+                "- **Programmatic dispatch:** on\n\n## Standing rulings", 1)
+            path = root / "releases" / str(release) / "briefs" / f"{lane}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        ctx = SimpleNamespace(workspace=SimpleNamespace(root=root), lane=None, lane_text="", lane_path=None,
+                              number=124, release=17, fields={"Status": "active"},
+                              rows=[SimpleNamespace(task_id="QJ-2", depends_on="—")])
+        self.stub(d, "context", ctx)
+        spec = replace(self.spec, plan="124", card="QJ-2", brief_path="", lane="", orchestrator="all")
+        self.stub(d.runner, "load_card_spec", spec)
+        self.stub(d.dev, "_dev_board", dict(number=spec.board_number))
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a" * 40)
+        self.stub(d, "check_upstream")
+        self.stub(d, "free_window")
+        self.stub(d.shutil, "which", "/bin/test")
+        self.permit["cards"] = {"124/QJ-2": dict(paths=["docs/a"], repo=self.spec.repo, claims_left="joined playback")}
+        return root, ctx
+
+    def test_lane_less_plan_takes_the_one_lane_brief_that_lists_it(self):
+        root, ctx = self.outside(("dependable", 16, "deploy", "125, 124"), ("h3", 17, "h3-orchestrator", "66"))
+        self.assertEqual(d.plan_dispatcher(ctx), {"session": "deploy", "plans": {124, 125}})
+        self.assertTrue(d.plan_dispatched(ctx))
+        self.assertEqual(d.dispatch_brief(ctx)[0], "releases/16/briefs/dependable.md")
+        job = d.prepare("124/QJ-2", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.spec.lane, job.spec.brief_path, job.spec.orchestrator),
+                         ("dependable-124-QJ-2-e1", "dependable", "releases/16/briefs/dependable.md",
+                          "dependable-orchestrator"))
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        # The reservation reads that lane's state, and the board counts the plan's manager.
+        self.stub(d.dev, "_dev_open_reservation", job.holder)
+        self.assertIs(d.reservation(job)[0], ctx)
+        roles = self.stub(d.dev, "_dev_role_ids", side_effect=lambda ws, ctx, role: {f"{role}-session"})
+        self.assertEqual(d.board_orchestrators(ctx), {"orchestrator-session", "manager-session"})
+        roles.assert_any_call(ctx.workspace, ctx, "manager")
+        # --plan 124 reads the same brief.
+        (root / "releases/16.md").touch()
+        with patch.object(d, "ROOT", root):
+            path, _, found = d.scope(SimpleNamespace(plan=124, lane=None))
+        self.assertEqual((path.as_posix(), found["lane"]), ("releases/16/briefs/dependable.md", "dependable"))
+        # Another session is still a different dispatcher.
+        with self.assertRaisesRegex(ValueError, "different plan dispatcher"):
+            d.prepare("124/QJ-2", "EMBER", dict(self.permit, session="other"), self.args)
+
+    def test_lane_less_plan_listed_twice_or_nowhere_still_refuses(self):
+        _, ctx = self.outside(("dependable", 16, "deploy", "125, 124"), ("core", 17, "core-orchestrator", "9, 124"))
+        for call in (lambda: d.prepare("124/QJ-2", "EMBER", self.permit, self.args), lambda: d.plan_dispatched(ctx),
+                     lambda: d.reservation(replace(self.job, spec=replace(self.spec, plan="124", card="QJ-2")))):
+            with self.assertRaisesRegex(ValueError, "ambiguous dispatcher for plan 124"):
+                call()
+        _, ctx = self.outside()
+        for path in (ctx.workspace.root / "releases").glob("*/briefs/*.md"):
+            path.unlink()
+        self.assertIsNone(d.plan_dispatcher(ctx))
+        with self.assertRaisesRegex(ValueError, "different plan dispatcher"):
+            d.prepare("124/QJ-2", "EMBER", self.permit, self.args)
+        with self.assertRaisesRegex(ValueError, "no lane dispatcher"):
+            d.scope(SimpleNamespace(plan=124, lane=None))
+        # A plan whose own lane does not list it gains nothing from another brief.
+        ctx.lane = dict(lane="own", state="running")
+        self.stub(d.dev, "_dev_dispatcher_plan", False)
+        self.assertIsNone(d.plan_dispatcher(ctx))
+        self.assertFalse(d.plan_dispatched(ctx))
+
+    # Gap: a waiting native handoff names its age, so a Lead can see one left over 15 minutes.
+
+    def test_waiting_native_handoffs_show_their_age(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        state = self.args.state_dir
+        now = datetime.now(timezone.utc)
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1,
+                 waiting_since=(now - d.timedelta(minutes=20)).isoformat())
+        other = replace(job, holder="dependable-125-RS1.19-1")
+        d.record(state, other, "RUNNING", prompt=str(state / "other.txt"), dispatcher_pid=1,
+                 waiting_since=now.isoformat())
+        late, fresh = d.waiting_native(d.receipts(state))
+        self.assertEqual((late["holder"], late["age_minutes"], late["overdue"]), (job.holder, 20, True))
+        self.assertEqual((fresh["holder"], fresh["age_minutes"], fresh["overdue"]), (other.holder, 0, False))
+        # A receipt from before `waiting_since` dates the handoff by its last update.
+        row = json.loads((state / (other.holder + ".json")).read_text())
+        del row["waiting_since"]
+        row["updated"] = (now - d.timedelta(minutes=16)).isoformat()
+        d.save(state / (other.holder + ".json"), row)
+        self.assertEqual([w["overdue"] for w in d.waiting_native(d.receipts(state))], [True, True])
+
+    def test_native_reply_dates_its_waiting_handoff(self):
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        prompt = self.args.state_dir / "prompts" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "native handoff expired"):
+            d.native_reply(job, self.args.state_dir, prompt, self.args.base_dir, 0)
+        waiting, = d.waiting_native(d.receipts(self.args.state_dir))
+        self.assertEqual((waiting["age_minutes"], waiting["overdue"]), (0, False))
+        self.assertIsNotNone(waiting["waiting_since"])
+
+    # A plan whose cards land by their own PR directly on release/<N>/main (Plan 124, #4696).
+
+    def direct_ctx(self, landing, record="** Qualification records by astrid-dev PR to `main`"):
+        inputs = (f"**Run start:** **Go:** Owner. **Release and landing:** {landing} **May do alone:** "
+                  "evidence. **Advisor:** None.\n")
+        row = SimpleNamespace(task_id="QG-8", outcome="Stabilise an astrid-agent test", scope="a fix PR",
+                              depends_on="—", progress="[ ]")
+        return SimpleNamespace(release=17, number=124, repository="banodoco/astrid-dev", branch_record=record,
+                               inputs=inputs, rows=[row], path=Path("plans/124-x"),
+                               workspace=SimpleNamespace(root=self.args.base_dir))
+
+    def test_direct_landing_needs_no_plan_branch_and_the_releases_own_main(self):
+        plan124 = ("Qualification records by astrid-dev PR to `main`; product release branches "
+                   "`release/17/main`, Lead controls landing.")
+        self.assertEqual(d.direct_landing(self.direct_ctx(plan124)), "release/17/main")
+        for landing in ("astrid-dev PR to `main`.", "product release branch `release/18/main`.",
+                        "product branch `release/17/main-next`.", "Lead controls landing."):
+            with self.subTest(landing=landing):
+                self.assertIsNone(d.direct_landing(self.direct_ctx(landing)))
+        # A recorded plan branch keeps its plan-branch route; a faulty record still refuses.
+        self.assertIsNone(d.direct_landing(self.direct_ctx(plan124, "astrid-agent: `release/17/plan-124`")))
+        with self.assertRaisesRegex(ValueError, "different release or plan"):
+            d.direct_landing(self.direct_ctx(plan124, "astrid-agent: `release/17/plan-99`"))
+
+    def test_direct_landing_card_spec_targets_release_main(self):
+        landing = "product release branches `release/17/main`, Lead controls landing."
+        ctx = self.direct_ctx(landing)
+        self.stub(d, "context", ctx)
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            if pairs is None:
+                raise ValueError("plan branch is not explicitly recorded in Plans and order / Run start")
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(ctx.rows[0]), repo_override)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo])
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        spec = d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+        self.assertEqual((spec.repo, spec.plan_branch), ("banodoco/astrid-agent", "release/17/main"))
+        self.assertTrue(d.direct_main(spec))
+        self.assertFalse(d.direct_main(self.spec))
+        # Every other refusal stays: another repository, a records card, two repositories.
+        for repo in ("banodoco/astrid-app", "banodoco/astrid-dev"):
+            with self.subTest(repo=repo), self.assertRaisesRegex(ValueError, "target disagrees"):
+                d.card_spec("124", "QG-8", repo)
+        ctx.rows[0].scope = "astrid-agent and astrid-app"
+        with self.assertRaisesRegex(ValueError, "multi-repository"):
+            d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+        ctx.inputs = ctx.inputs.replace("release/17/main", "release/18/main")
+        with self.assertRaisesRegex(ValueError, "not explicitly recorded"):
+            d.card_spec("124", "QG-8", "banodoco/astrid-agent")
+
+    # A card in a repository the plan records no plan branch for, reached by pack PR (Plan 141 EX-2).
+
+    PACK_PIN = "1b18a647f70528076156d6b9867d4684bab0e148"
+
+    def pack_ctx(self):
+        record = ("`banodoco/astrid-agent: release/18/plan-141`; "
+                  "`banodoco/astrid-dev: release/18/plan-141`, Steerable-Motion and poms_packs by pack PR")
+        inputs = (f"**Run start:** Lane steerable-motion.\n[Steerable Motion]"
+                  f"(https://github.com/banodoco/Steerable-Motion/tree/{self.PACK_PIN}) is the original package.\n")
+        row = SimpleNamespace(task_id="EX-2", outcome="Draft legacy recovery",
+                              scope="Steerable-Motion transition checklist", depends_on="R18-0",
+                              progress="[ ]", proof="p", route="N")
+        return SimpleNamespace(release=18, number=141, repository="banodoco/astrid-dev",
+                               branch_record=record, inputs=inputs, plan="", lane_text="",
+                               rows=[row], path=Path("plans/141-x"),
+                               workspace=SimpleNamespace(root=self.args.base_dir))
+
+    def test_pack_pr_card_spec_uses_recorded_pin_and_draft_landing(self):
+        ctx = self.pack_ctx()
+        self.stub(d, "context", ctx)
+        recorded = {"banodoco/astrid-agent": "release/18/plan-141",
+                    "banodoco/astrid-dev": "release/18/plan-141"}
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            pairs = recorded if pairs is None else pairs
+            repo = d.runner.resolve_target(pairs, d.dev._dev_card_repositories(ctx.rows[0]), repo_override)
+            return replace(self.spec, plan=plan, card=card, repo=repo, plan_branch=pairs[repo])
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+        self.assertTrue(d.pack_pr(spec))
+        self.assertTrue(spec.pack_pr)
+        self.assertEqual(spec.task_branch, "task/141/EX-2")
+        self.assertEqual(d.runner.records_start_ref(spec.repo, spec.plan_branch), self.PACK_PIN)
+        # Agent and Dev cards keep their recorded plan branch, with no pack landing.
+        for repo in ("banodoco/astrid-agent", "banodoco/astrid-dev"):
+            unchanged = d.card_spec("141", "EX-2", repo)
+            self.assertEqual((unchanged.repo, unchanged.plan_branch, unchanged.pinned_sha, unchanged.landing),
+                             (repo, "release/18/plan-141", "", ""))
+            self.assertFalse(d.pack_pr(unchanged))
+        # An unrecorded repository, and a pack-PR name with no recorded pin, still refuse.
+        for repo in ("banodoco/astrid-app", "banodoco/poms_packs", "banodoco/unknown-pack"):
+            with self.subTest(repo=repo), self.assertRaisesRegex(ValueError, "target disagrees"):
+                d.card_spec("141", "EX-2", repo)
+        ctx.inputs = "No pin is recorded for Steerable-Motion.\n"
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        # A table-row pin records the same single pin, so the pack landing is accepted from it.
+        ctx.inputs = f"| Steerable-Motion | `{self.PACK_PIN}` |\n"
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", self.PACK_PIN, self.PACK_PIN, "pack-pr"))
+        # Two distinct pins for one repository are not a single recorded pin, so it refuses.
+        ctx.inputs = (f"[one](https://github.com/banodoco/Steerable-Motion/tree/{self.PACK_PIN})\n"
+                      f"[two](https://github.com/banodoco/Steerable-Motion/tree/{'b' * 40})\n")
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+
+    def test_pack_pr_card_spec_for_plan_141_ex2(self):
+        # The board read is the only live read on this path; stub it so the real
+        # Plan 141 records drive the rest offline (no gh auth needed).
+        self.stub(d.dev, "_dev_board", {"number": 4870, "title": "board", "state": "open"})
+        spec = d.card_spec("141", "EX-2", "banodoco/Steerable-Motion")
+        # The pin is the plan's own record, never a literal here: read the Steerable-Motion pin
+        # Plan 141 declares in its inputs, in either form the runner reads, so that a
+        # Steerable-Motion merge which moves the recorded pin (inputs.md updated, no code change)
+        # can never break this test. The card must resolve exactly that one declared pin.
+        declared = {m.group(1).casefold() for m in re.finditer(
+            r"github\.com/banodoco/Steerable-Motion/(?:tree|blob)/([0-9a-f]{40})\b",
+            (d.ROOT / "plans/141-steerable-motion-extraction/inputs.md").read_text(), re.I)}
+        declared |= {m.group(1).casefold() for m in re.finditer(
+            r"\|\s*`?Steerable-Motion`?\s*\|\s*`([0-9a-f]{40})`",
+            (d.ROOT / "plans/141-steerable-motion-extraction/inputs.md").read_text(), re.I)}
+        self.assertEqual(len(declared), 1, f"Plan 141 inputs.md must record one Steerable-Motion pin, found {sorted(declared)}")
+        r18_pack_pin = declared.pop()
+        self.assertRegex(r18_pack_pin, r"^[0-9a-f]{40}$")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", r18_pack_pin, r18_pack_pin, "pack-pr"))
+        self.assertEqual(spec.task_branch, "task/141/EX-2")
+        agent = d.card_spec("141", "EX-1", "banodoco/astrid-agent")
+        self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
+                         ("banodoco/astrid-agent", "release/18/plan-141", "", ""))
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            d.card_spec("141", "EX-2", "banodoco/astrid-app")
+
+    def pack_spec(self):
+        return replace(self.spec, plan="141", card="EX-2", repo="banodoco/steerable-motion",
+                       plan_branch=self.PACK_PIN, pinned_sha=self.PACK_PIN, landing="pack-pr")
+
+    def test_pack_pr_remote_base_is_the_recorded_pin(self):
+        pack = self.pack_spec()
+        self.stub(d, "repository_identity", pack.repo)
+        self.stub(d, "_origin_identity", pack.repo)
+        seen = []
+
+        def fake_command(*argv, **kw):
+            seen.append(argv)
+            return ""
+
+        self.stub(d, "command", side_effect=fake_command)
+        self.assertEqual(d.remote_base(self.args.base_dir, pack), self.PACK_PIN)
+        self.assertIn("refs/heads/task/141/EX-2", seen[-1])
+        self.assertNotIn(f"refs/heads/{self.PACK_PIN}", seen[-1])
+
+    def test_pack_pr_retry_fork_does_not_fetch_pin_as_branch(self):
+        """A pack-PR retry's destination is a recorded commit pin, not a branch under refs/heads/."""
+        pack = self.pack_spec()
+        tip = "b" * 40
+        seen = []
+
+        def fake_command(*argv, **kw):
+            seen.append(argv)
+            if argv[:2] == ("git", "rev-parse"):
+                return tip
+            if argv[:2] == ("git", "merge-base"):
+                return self.PACK_PIN
+            return ""
+
+        self.stub(d, "command", side_effect=fake_command)
+        self.stub(d.subprocess, "run", SimpleNamespace(returncode=0))
+        self.assertEqual(d.retry_fork(self.args.base_dir, pack, tip, self.PACK_PIN), self.PACK_PIN)
+        fetch_args = seen[0]
+        self.assertEqual(fetch_args[:5], ("git", "fetch", "--quiet", "--no-tags", "origin"))
+        self.assertIn("+refs/heads/task/141/EX-2:refs/remotes/origin/task/141/EX-2", fetch_args)
+        self.assertNotIn(f"+refs/heads/{self.PACK_PIN}:refs/remotes/origin/{self.PACK_PIN}", fetch_args)
+        # When the pin commit is not yet in the base clone, retry_fork falls back to a plain fetch.
+        seen.clear()
+        self.stub(d.subprocess, "run", SimpleNamespace(returncode=1))
+        self.assertEqual(d.retry_fork(self.args.base_dir, pack, tip, self.PACK_PIN), self.PACK_PIN)
+        self.assertEqual(seen[1], ("git", "fetch", "--quiet", "--no-tags", "origin"))
+
+    def test_pack_pr_card_is_never_accepted(self):
+        self.stub(d, "card_spec", self.pack_spec())
+        reservation = self.stub(d, "reservation")
+        row = dict(plan="141", card="EX-2", head_sha="b" * 40)
+        with self.assertRaisesRegex(ValueError, "draft PR only.*never task accept"):
+            d.accept_product(self.args, self.permit, row, dict(repo="banodoco/steerable-motion",
+                                                               accept_sha="b" * 40), None)
+        reservation.assert_not_called()
+
+    def test_pack_pr_venue_replaces_the_focused_proof_workflow_only_when_recorded(self):
+        grant = dict(repo="banodoco/steerable-motion", paths=["README.md"], claims_left="runtime check")
+        # Without focused-proof.yml and without a recorded venue, the refusal stays and names the
+        # record to fix: the venue line of the lane brief deploying the card.
+        permit = self.pack_venue(grant)
+        with self.assertRaisesRegex(ValueError, "missing focused proof workflow or repository access") as refused:
+            d.prepare("141/EX-2", "EMBER", permit, self.args)
+        self.assertEqual(refused.exception.fix,
+                         "releases/18/briefs/steerable-motion.md: no **Pack-PR proof venue:** Roles line names "
+                         "`Steerable-Motion` in a form the dispatcher reads; add it in backticks on that line, "
+                         "e.g. - **Pack-PR proof venue:** `Steerable-Motion`, each proving on its own PR checks.")
+        self.lookup.assert_called_once_with("banodoco/steerable-motion", "focused-proof.yml")
+        # The grant records the venue: no workflow is looked up and the job carries it.
+        job = d.prepare("141/EX-2", "EMBER", self.pack_venue(dict(grant, proof_venue="pack-pr")), self.args)
+        self.assertEqual((job.proof_venue, d.prepared(job)["proof_venue"]), ("pack-pr", "pack-pr"))
+        # So does the lane brief deploying the card, for any of its pack cards in that repository.
+        permit = self.pack_venue(dict(grant))
+        self.ctx.lane_text = ("## Roles\n\n- **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs` "
+                              "prove on their own PR checks.\n")
+        job = d.prepare("141/EX-2", "EMBER", permit, self.args)
+        self.assertEqual(job.proof_venue, "pack-pr")
+        self.assertEqual(job.authority, d.proof_authority(permit, job.spec, grant))
+        self.assertEqual(d.pack_pr_venues(self.ctx.lane_text),
+                         {"banodoco/steerable-motion", "banodoco/poms_packs"})
+        self.assertEqual(d.pack_pr_venues("## Roles\n\n- **Pack-PR proof venue:** Steerable-Motion, no backticks\n"), set())
+        # Only backticks record a venue: a plain name the workspace knows records none either, so a
+        # pass's grants never rest on prose. `plain_venues` names each for the check to refuse.
+        prose = "## Roles\n\n- **Pack-PR proof venue:** `Steerable-Motion`; Dev, App and Runtime keep the " \
+                "dispatched focused proof, and astrid-pinokio proves on its own.\n"
+        self.assertEqual(d.pack_pr_venues(prose), {"banodoco/steerable-motion"})
+        self.assertEqual(d.plain_venues(prose), ["Dev", "App", "Runtime", "astrid-pinokio"])
+        self.assertEqual(d.plain_venues("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`; every app proves on its checks.\n"), [])
+        self.assertEqual(d.plain_venues("## How it runs\n\n- **Pack-PR proof venue:** App\n"), [])
+        # Another pack repository on that line, or a brief without the line, grants nothing.
+        for brief in ("## Roles\n\n- **Pack-PR proof venue:** `poms_packs`\n",
+                      "## Roles\n\n- **Reviewer:** `lead`\n"):
+            self.ctx.lane_text = brief
+            with self.assertRaisesRegex(ValueError, "missing focused proof workflow"):
+                d.prepare("141/EX-2", "EMBER", permit, self.args)
+        # A venue card still needs its focused selectors on the card.
+        permit = self.pack_venue(dict(grant, proof_venue="pack-pr"))
+        self.stub(d.runner, "load_card_spec", replace(self.pack_spec(), proof=""))
+        with self.assertRaisesRegex(ValueError, "record focused test selectors"):
+            d.prepare("141/EX-2", "EMBER", permit, self.args)
+        # An unknown venue, or the venue on a card that does not land by pack PR, refuses.
+        with self.assertRaisesRegex(ValueError, 'proof_venue is "pack-pr" or absent'):
+            d.prepare("141/EX-2", "EMBER", self.pack_venue(dict(grant, proof_venue="pr")), self.args)
+        permit = self.pack_venue(dict(grant, proof_venue="pack-pr"))
+        self.stub(d.runner, "load_card_spec", self.spec)
+        with self.assertRaisesRegex(ValueError, "lands by pack PR"):
+            d.prepare("141/EX-2", "EMBER", permit, self.args)
+
+    def pack_venue(self, grant):
+        """`prepare`'s offline stubs for a pack-PR card at its recorded pin; the pack has no workflow."""
+        pack = self.pack_spec()
+        row = SimpleNamespace(task_id="EX-2", depends_on="—", outcome=pack.outcome, scope=pack.scope,
+                              proof=pack.proof, route="N")
+        self.ctx = SimpleNamespace(rows=[row], lane=True, lane_text="",
+                                  lane_path=Path("releases/18/briefs/steerable-motion.md"))
+        self.stub(d, "context", self.ctx)
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d, "remote_base", self.PACK_PIN)
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window")
+        self.stub(d.runner, "load_card_spec", pack)
+        self.lookup = self.stub(d.runner, "proof_workflow_path", None)
+        self.permit = dict(self.permit, cards={"141/EX-2": grant})
+        return self.permit
+
+    def grant_ready(self, cards=None, **changes):
+        """A `grant_ready` permit whose ready reader admits two unlisted N cards in the records
+        repository, with `prepare` reading each card's row; `rows` can take more."""
+        rows = [SimpleNamespace(task_id=card, depends_on="—", outcome=f"Record {card}",
+                                scope=f"{repo} records: {card}", proof="test_check_docs.py", route="N")
+                for card, repo in (("RS1.18", "astrid-dev"), ("RS1.19", "astrid-agent"),
+                                                   ("RS1.22", "astrid-dev"))]
+        self.rows = rows
+        self.stub(d, "current")
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane=self.spec.lane, go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={125}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([125], 4, 4, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([125], []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
+
+        def ready(ws, args):
+            lines = [f"ADMIT EMBER [125] {row.task_id}" for row in rows
+                     if args.dispatch_filter(125, row.task_id, "N")]
+            if getattr(args, "dispatch_snapshot", None) is not None:
+                args.dispatch_snapshot.select = lambda excluded: [
+                    line for line in lines if line.split()[-1] not in {key.split("/")[1] for key in excluded}]
+            return lines
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        self.stub(d, "context", SimpleNamespace(rows=rows))
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
+        self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
+        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_holder_chain", [])
+        self.stub(d, "remote_base", "a" * 40)
+        self.stub(d.shutil, "which", "/bin/worker")
+        self.stub(d, "free_window")
+        self.stub(d.runner, "proof_workflow_path", ".github/workflows/focused-proof.yml")
+        self.stub(d.runner, "load_card_spec", side_effect=lambda root, plan, card, repo_override=None, **_:
+                  replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo))
+        self.stub(d.dev, "_dev_open_reservation", None)  # No hand claim holds a card of this lane.
+        permit = dict(self.permit, brief_sha256=hashlib.sha256(b"## Roles\n\n- **Programmatic dispatch:** on").hexdigest(),
+                      cards=cards or {}, grant_ready=True, grant_defaults=dict(
+                          claims_left="independent inspection of the records",
+                          paths={"astrid-dev": ["plans/125-element-runtime-adapters/"],
+                                 "astrid-agent": ["astrid/", "tests/"]}))
+        permit.update(changes)
+        return permit
+
+    DERIVED = {"125/RS1.18": dict(repo="banodoco/astrid-dev", paths=["plans/125-element-runtime-adapters/"],
+                                  claims_left="independent inspection of the records"),
+               "125/RS1.19": dict(repo="banodoco/astrid-agent", paths=["astrid/", "tests/"],
+                                 claims_left="independent inspection of the records")}
+
+    def test_grant_ready_grants_every_ready_card_and_preflight_prints_which(self):
+        permit = self.grant_ready()
+        self.assertEqual(d.queue(self.args, permit)["candidates"],
+                         [("125", "RS1.18", "EMBER"), ("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")])
+        # The same ready reader admits only what an ordinary permit lists.
+        self.assertEqual(d.queue(self.args, dict(self.permit))["candidates"], [("125", "RS1.18", "EMBER")])
+        self.assertEqual(d.queue(self.args, dict(self.permit, cards={}))["candidates"], [])
+        granted = self.DERIVED
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], granted)
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19"])
+        self.assertEqual({p["model"] for p in report["prepared"]}, {d.runner.DEFAULT_MODEL})
+        # Two derived grants of one repository share its default paths, so one reserves them per pass.
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        # After the Muse window the same derived grant takes the permit's DeepSeek ceiling and reserve.
+        self.stub(d, "free_window", side_effect=ValueError("Ember free window exhausted"))
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            self.use_mode("preflight").write_text(json.dumps(dict(permit, deepseek_ceiling=50)))
+            report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], granted)
+        self.assertEqual({p["model"] for p in report["prepared"]}, {d.modal.MANAGED_DEEPSEEK_MODEL})
+        # Execution claims and runs every granted card.
+        claim = self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="READY-PROOF"))
+        self.use_mode("execute").write_text(json.dumps(dict(permit, deepseek_ceiling=50)))
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            self.assertEqual(d.tick(self.args)["auto_granted"], granted)
+        self.assertEqual([j.spec.card for j in claim.call_args.args[0]], ["RS1.18", "RS1.19"])
+        self.assertEqual({call.args[0].provider for call in run.call_args_list}, {"deepseek-flash"})
+        self.assertEqual(run.call_count, 2)
+
+    def test_grant_ready_explicit_grants_override_and_ungoverned_cards_are_skipped(self):
+        explicit = dict(repo="banodoco/astrid-dev", paths=["plans/125-x/only.md"], claims_left="named in the permit")
+        permit = self.grant_ready({"125/RS1.19": explicit})
+        # A card spanning two repositories keeps their guards (a selector under no label proves in
+        # neither), and one in a repository without default paths needs an explicit grant.
+        for card, scope in (("RS1.20", "astrid-agent `a.py`; astrid-app `b.ts`"), ("RS1.21", "astrid-runtime records")):
+            self.rows.append(SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope,
+                                             proof="test_check_docs.py", route="N"))
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {"125/RS1.18": self.DERIVED["125/RS1.18"]})
+        self.assertEqual(report["skipped"], [
+            dict(task="125/RS1.22", reason="reserved path overlap"),
+            dict(task="125/RS1.20", reason="multi-repository card: label every proof selector with its repository"),
+            dict(task="125/RS1.21", reason="grant_ready has no default paths for banodoco/astrid-runtime; grant the card explicitly",
+                 fix="the permit's grant_defaults.paths has no \"astrid-runtime\" entry and the card's Scope names no "
+                     "path there; add \"astrid-runtime\": [\"<paths>\"] to grant_defaults.paths in the permit, or "
+                     "grant 125/RS1.21 explicitly under cards with repo and paths")])
+        prepared = {p["card"]: p for p in report["prepared"]}
+        self.assertEqual(sorted(prepared), ["RS1.18", "RS1.19"])
+        self.assertEqual((prepared["RS1.19"]["repo"], prepared["RS1.19"]["base"]), ("banodoco/astrid-dev", "a" * 40))
+
+    def test_malformed_grant_ready_fails_the_pass_before_any_start(self):
+        permit = self.grant_ready()
+        claim = self.stub(d, "claim", "progress-url")
+        prepare = self.stub(d, "prepare")
+        defaults = permit["grant_defaults"]
+        for bad in (dict(grant_ready="yes"), dict(grant_ready=True, grant_defaults=None),
+                    dict(grant_defaults=dict(defaults, claims_left=" ")),
+                    dict(grant_defaults=dict(defaults, paths={})),
+                    dict(grant_defaults=dict(defaults, paths={"banodoco/astrid-dev": ["plans/"]})),
+                    dict(grant_defaults=dict(defaults, paths={"astrid-dev": ["../x"]})),
+                    dict(grant_defaults=dict(defaults, paths={"astrid-dev": "plans/"}))):
+            path = self.use_mode("preflight")
+            path.write_text(json.dumps(dict(permit, **bad)))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "grant_ready|grant_defaults"):
+                d.tick(self.args)
+        claim.assert_not_called()
+        prepare.assert_not_called()
+
+    def test_grant_ready_permit_may_omit_cards_and_non_grant_ready_refuses_cleanly(self):
+        """Fixes 20 Dec 2026: a `grant_ready: true` permit without a `cards` key raised opaque
+        `KeyError` instead of deriving every READY card cleanly (while keeping the permit file
+        unmutated for `check_permit`)."""
+        permit = {k: v for k, v in self.grant_ready().items() if k != "cards"}
+        self.assertNotIn("cards", permit)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["permit"], "checked")
+        self.assertEqual(sorted(report["auto_granted"]), ["125/RS1.18", "125/RS1.19"])
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19"])
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        # Execution keeps `check_permit` intact (no in-place mutation of `permit`).
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one", lambda job, *_args, **_kw: {"holder": job.holder, "status": "READY-PROOF"})
+        self.use_mode("execute").write_text(json.dumps(permit))
+        executed = d.tick(self.args)
+        self.assertEqual(len(executed["results"]), 2)
+        # Without `grant_ready: true`, a missing or non-mapping `cards` fails with ValueError, not KeyError.
+        for bad in ({k: v for k, v in permit.items() if k != "grant_ready"},
+                    dict(permit, cards=["125/RS1.18"])):
+            self.use_mode("preflight").write_text(json.dumps(bad))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "permit cards must be a mapping"):
+                d.tick(self.args)
+
+    def test_tick_prepare_reads_each_plan_board_once_across_candidates(self):
+        """Agent Green 20 Dec 2026: preparing many READY cards on one plan re-read the same board
+        and comments endpoint once per card because `tick` ran `prepare` outside `_dev_reads_once`."""
+        permit = self.grant_ready()
+        endpoints = []
+        board = {"number": 4932, "title": "board: lane dependable plan 125", "state": "open", "comments": 0, "body": ""}
+
+        def fake_api_send(method, endpoint, payload=None):
+            endpoints.append((method, endpoint))
+            if endpoint.endswith("/comments?per_page=100&page=1"):
+                return []
+            return board
+
+        self.stub(d.dev, "_dev_api_send", side_effect=fake_api_send)
+        self.stub(d.dev, "_dev_board", side_effect=lambda ctx, **kw: d.dev._dev_api("GET", "/repos/banodoco/astrid-dev/issues/4932"))
+        self.stub(d.dev, "_dev_holder_chain", side_effect=lambda ctx, b, card: (
+            d.dev._dev_api("GET", f"/repos/banodoco/astrid-dev/issues/{b['number']}/comments?per_page=100&page=1"), [])[1])
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        # All three candidates ran `prepare()` (RS1.22 was skipped after preparation on path overlap).
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19"])
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        self.assertEqual(endpoints.count(("GET", "/repos/banodoco/astrid-dev/issues/4932")), 1)
+        self.assertEqual(endpoints.count(("GET", "/repos/banodoco/astrid-dev/issues/4932/comments?per_page=100&page=1")), 1)
+
+    def test_pending_proof_of_an_auto_granted_card_resumes_and_its_holder_guard_stays(self):
+        permit = self.grant_ready()
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        d.record(self.args.state_dir, job, "PROOF_PENDING", worker_base=job.expected_base, worker_sha="b" * 40,
+                 base_sha=job.expected_base, head_sha="b" * 40, branch=f"task/125/{job.spec.card}",
+                 selectors="test_check_docs.py", workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                 run_id=7, run_url=f"https://github.com/{job.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        poll = self.stub(d, "proof_step", dict(status="READY-PROOF", proof_state="success"))
+        self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one")
+        self.use_mode("execute").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(status="READY-PROOF", proof_state="success")])
+        self.assertEqual(poll.call_args.args[0].authority, job.authority)
+        # The card's delivery is spent: a later pass never grants it again, which needs an explicit
+        # retry. Its paths stay reserved against later writers.
+        self.assertEqual(report["auto_granted"], {"125/RS1.19": self.DERIVED["125/RS1.19"]})
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        self.assertIn("SPENT [125] RS1.18: spent delivery awaiting review/reconcile: not new work "
+                      "(dependable-125-RS1.18-e1 PROOF_PENDING)", report["attention"])
+        # An ordinary permit does not list the card, so it resumes nothing.
+        poll.reset_mock()
+        self.args.execute.write_text(json.dumps({k: v for k, v in permit.items() if k != "grant_ready"}))
+        d.tick(self.args)
+        poll.assert_not_called()
+
+    def test_grant_ready_takes_each_cards_paths_from_its_own_scope(self):
+        permit = self.grant_ready()
+        # Two cards of one repository name paths of their own: neither reserves the other's.
+        scopes = {"RS1.18": "astrid-dev `plans/125-element-runtime-adapters/inputs.md` and `evidence/run.md`",
+                  "RS1.22": "astrid-dev `plans/125-element-runtime-adapters/evidence/`"}
+        for row in self.rows:
+            row.scope = scopes.get(row.task_id, row.scope)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        claims = permit["grant_defaults"]["claims_left"]
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/astrid-dev", claims_left=claims, paths=[
+                "plans/125-element-runtime-adapters/inputs.md", "evidence/run.md"]),
+            # A row naming no path keeps its repository's default paths.
+            "125/RS1.19": self.DERIVED["125/RS1.19"],
+            "125/RS1.22": dict(repo="banodoco/astrid-dev", claims_left=claims,
+                               paths=["plans/125-element-runtime-adapters/evidence"])})
+        self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.18", "RS1.19", "RS1.22"])
+        # A card naming a path another holds still reserves it.
+        self.rows[2].scope = "astrid-dev `evidence/` and `plans/125-element-runtime-adapters/inputs.md`"
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        # A Scope's paths belong to the repository it names before them.
+        scope = ("astrid-agent `.github/workflows/ci.yml`, `.github/workflows/lanes.yml` (the `on:` blocks "
+                 "and `-rA` only), `ci/agent-ceiling.tsv`; astrid-dev `env/x.py`")
+        self.assertEqual(d.card_paths(SimpleNamespace(scope=scope), "banodoco/astrid-agent"),
+                         [".github/workflows/ci.yml", ".github/workflows/lanes.yml", "ci/agent-ceiling.tsv"])
+        self.assertEqual(d.card_paths(SimpleNamespace(scope=scope), "banodoco/astrid-dev"), ["env/x.py"])
+        self.assertEqual(d.card_paths(SimpleNamespace(scope="read-only"), "banodoco/astrid-agent"), [])
+
+    def test_grant_ready_counts_neither_a_link_nor_a_glob_and_a_pack_document_names_no_repository(self):
+        permit = self.grant_ready()
+        document = "[identity map](../../releases/18/evidence/scoping/steerable-motion-subpacks.md#upgrades)"
+        for row, scope in zip(self.rows, (f"astrid-dev records per {document} and `tests/**/test_all.py`",
+                                          f"astrid-agent `astrid/core/pack/` projection; {document}",
+                                          f"Agent pack transactions; apply {document}")):
+            row.scope = scope
+        # A pack repository the plan records by pack PR, named as such, is where such a card writes.
+        self.rows.append(SimpleNamespace(task_id="RS1.23", depends_on="—", outcome="Stage NKD",
+                                         scope=f"Steerable-Motion `subpacks/nkd/`; {document}",
+                                         proof="test_check_docs.py", route="N"))
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        self.stub(d.dev, "_dev_branch_pairs", {})
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {
+            # A link's target and a glob name no path: the repository's default paths stand in.
+            "125/RS1.18": self.DERIVED["125/RS1.18"],
+            "125/RS1.19": dict(self.DERIVED["125/RS1.19"], paths=["astrid/core/pack"]),
+            "125/RS1.23": dict(repo="banodoco/steerable-motion", paths=["subpacks/nkd"],
+                               claims_left=permit["grant_defaults"]["claims_left"])})
+        # A link into a pack repository's documents is evidence, not a write there.
+        self.assertEqual(report["skipped"], [dict(
+            task="125/RS1.22", reason="grant_ready cannot name one repository for the card; grant it explicitly",
+            fix="the card's outcome and Scope name no repository the plan records a branch or a pack pin for; "
+                "grant 125/RS1.22 explicitly in the permit's cards with repo and paths, or name one recorded "
+                "repository in its Scope")])
+
+    def test_an_unpinned_pack_card_is_refused_with_the_record_to_fix(self):
+        """Steerable Motion, 16 Dec 2026: Plans 140 and 143 recorded no pack pin, so every card
+        naming a pack repository was refused and the lane could not tell which record to fix."""
+        permit = self.grant_ready()
+        self.rows.append(SimpleNamespace(task_id="RS1.23", depends_on="—", outcome="Stage NKD",
+                                         scope="Steerable-Motion `subpacks/nkd/`", proof="test_check_docs.py", route="N"))
+        self.stub(d, "context", SimpleNamespace(rows=self.rows, path=Path("plans/125-x"), number=125))
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {})
+        self.stub(d.dev, "_dev_branch_pairs", {})
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual([s for s in report["skipped"] if s["task"] == "125/RS1.23"], [dict(
+            task="125/RS1.23", reason="grant_ready cannot name one repository for the card; grant it explicitly",
+            fix="plans/125-x/inputs.md records no single pinned revision for `Steerable-Motion`, which the card "
+                "names and the plan routes by pack PR; record one there: a link such as "
+                "https://github.com/banodoco/steerable-motion/tree/<40-character commit>, or a table row "
+                "| Steerable-Motion | `<40-character commit>` |")])
+        self.assertNotIn("125/RS1.23", report["auto_granted"])
+        # The same card is granted once the plan records the pin.
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        permit["grant_defaults"]["paths"]["steerable-motion"] = ["subpacks/nkd"]
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertNotIn("125/RS1.23", [s["task"] for s in report["skipped"]])
+        self.assertEqual(report["auto_granted"]["125/RS1.23"],
+                         dict(repo="banodoco/steerable-motion", paths=["subpacks/nkd"],
+                              claims_left=permit["grant_defaults"]["claims_left"]))
+
+    def test_grant_ready_resolves_aliases_and_grants_a_card_spanning_two_repositories(self):
+        permit = self.grant_ready()
+        claims = permit["grant_defaults"]["claims_left"]
+        self.rows[:] = [SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope, proof=proof, route="N")
+                        for card, scope, proof in (
+                            # An alias labels the paths after it; one in prose names no repository.
+                            ("RS1.18", "Agent `astrid/core/pack/` projection; Dev evidence",
+                             "Agent `python -m pytest -q tests/core/pack/test_relationships.py`"),
+                            # A Scope naming two repositories is one holder's grant: `repo` then `also`.
+                            ("RS1.19", "Runtime `runtime_protocol/door.py`; App `src/integrations/runtime/client.ts`. "
+                                       "Reuse Agent receipts on retries",
+                             "Runtime `python -m pytest -q tests/test_door.py`; App `npm run test:app -- src/b.test.ts`"),
+                            # A bare path after an alias belongs to it.
+                            ("RS1.22", "App src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx and SchemaForm",
+                             "`npm run test:app -- src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.test.tsx`"),
+                            # A pack repository does not join a product repository under `also`.
+                            ("RS1.24", "Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
+                             "Agent `python -m pytest -q tests/sdk/test_shot_plan.py`"))]
+        self.stub(d.runner, "pack_pr_route", {"banodoco/steerable-motion": "Steerable-Motion"})
+        self.stub(d.runner, "pack_pr_pins", {"banodoco/steerable-motion": "c" * 40})
+        permit["grant_defaults"]["paths"]["steerable-motion"] = ["docs/recipes"]
+
+        def load(root, plan, card, repo_override=None, pairs=None, **_):
+            if repo_override == "banodoco/steerable-motion" and pairs is None:
+                raise ValueError("target disagrees with the card or its recorded plan branches")
+            return replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo,
+                           proof=next(row.proof for row in self.rows if row.task_id == card))
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.args.limit = 4
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/astrid-agent", paths=["astrid/core/pack"], claims_left=claims),
+            "125/RS1.19": dict(repo="banodoco/astrid-runtime", paths=["runtime_protocol/door.py"], claims_left=claims,
+                               also={"astrid-app": dict(paths=["src/integrations/runtime/client.ts"])}),
+            "125/RS1.22": dict(repo="banodoco/astrid-app",
+                               paths=["src/tools/video-editor/components/PropertiesPanel/ShotPlanCard.tsx"],
+                               claims_left=claims)})
+        self.assertEqual(report["skipped"], [dict(
+            task="125/RS1.24",
+            reason="a card spanning several repositories runs in product repositories on recorded plan branches")])
+        runtime, = [p for p in report["prepared"] if p["card"] == "RS1.19"]
+        self.assertEqual([(a["repo"], a["paths"]) for a in runtime["also"]],
+                         [("banodoco/astrid-app", ["src/integrations/runtime/client.ts"])])
+        self.assertEqual([p["card"] for p in report["prepared"]], ["RS1.18", "RS1.19", "RS1.22"])
+        # A pack repository the plan routes by pack PR but records no single pin for names none of
+        # the card's repositories: the rest is never granted alone.
+        row = SimpleNamespace(task_id="RS1.25", depends_on="—", outcome="Stage", route="N",
+                              scope="Agent `astrid/sdk/shot_plan.py` and Steerable-Motion `docs/recipes/references.json`",
+                              proof="Agent `python -m pytest -q tests/sdk/test_shot_plan.py`")
+        ctx = SimpleNamespace(rows=[row], path=Path("plans/125-x"))
+        self.assertEqual(d.card_repositories(ctx, row), ["banodoco/astrid-agent", "banodoco/steerable-motion"])
+        self.stub(d.runner, "pack_pr_pins", {})
+        with self.assertRaisesRegex(ValueError, "cannot name one repository") as refused:
+            d.ready_grant(permit, "125", "RS1.25", ctx)
+        self.assertEqual(refused.exception.fix,
+                         "plans/125-x/inputs.md records no single pinned revision for `Steerable-Motion`, which the "
+                         "card names and the plan routes by pack PR; record one there: a link such as "
+                         "https://github.com/banodoco/steerable-motion/tree/<40-character commit>, or a table row "
+                         "| Steerable-Motion | `<40-character commit>` |")
+
+    def test_grant_ready_scopes_paths_after_vibecomfy_as_landing_scope_spells_it(self):
+        permit = self.grant_ready()
+        claims = permit["grant_defaults"]["claims_left"]
+        # `landing_scope.scope_paths` recognises a repository only as `landing_scope.REPOSITORIES` spells it.
+        self.rows[:] = [SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope, proof=proof, route="N")
+                        for card, scope, proof in (
+                            ("RS1.18", "VibeComfy `src/y.py` and `docs/z.md`", "test_check_docs.py"),
+                            ("RS1.19", "Agent `astrid/a.py`; VibeComfy `src/v/y.tsx`",
+                             "Agent `python -m pytest -q tests/core/pack/test_relationships.py`; "
+                             "VibeComfy `npm run test -- src/v/y.test.ts`"))]
+        permit["grant_defaults"]["paths"]["vibecomfy"] = ["config/"]
+
+        def load(root, plan, card, repo_override=None, **_):
+            return replace(self.spec, card=card, route="N", repo=repo_override or self.spec.repo,
+                           proof=next(row.proof for row in self.rows if row.task_id == card))
+
+        self.stub(d.runner, "load_card_spec", side_effect=load)
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        report = d.tick(self.args)
+        self.assertEqual(report["skipped"], [])
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": dict(repo="banodoco/vibecomfy", paths=["src/y.py", "docs/z.md"], claims_left=claims),
+            # The paths after `VibeComfy` are granted to it alone: neither to the repository named before
+            # it nor as its default paths.
+            "125/RS1.19": dict(repo="banodoco/astrid-agent", paths=["astrid/a.py"], claims_left=claims,
+                               also={"vibecomfy": dict(paths=["src/v/y.tsx"])})})
+        agent, = [p for p in report["prepared"] if p["card"] == "RS1.19"]
+        self.assertEqual([(a["repo"], a["paths"]) for a in agent["also"]], [("banodoco/vibecomfy", ["src/v/y.tsx"])])
+
+    def test_direct_landing_is_closed_by_pr_never_accepted(self):
+        self.stub(d, "card_spec", replace(self.spec, plan="124", card="QG-8", plan_branch="release/17/main"))
+        reservation = self.stub(d, "reservation")
+        row = dict(plan="124", card="QG-8", head_sha="b" * 40)
+        with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
+            d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
+        reservation.assert_not_called()
+
+
+class ManagedRoutingOverrideTests(unittest.TestCase):
+    """`managed_routes` reads the routing file when one is configured and its static MANAGED_*
+    defaults when none is, so a managed model change is one line in one file, never a Python edit."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.permit = dict(managed_profile="modal-v1", session="deploy", brief_sha256="hash",
+                           activation="approved", cards={})
+
+    def routing_file(self, text):
+        """Write a routing table and make it the one `OTTO_MODEL_ROUTING` names."""
+        path = self.home / "model-routing.yaml"
+        path.write_text(text)
+        env = patch.dict(d.os.environ, {"OTTO_MODEL_ROUTING": str(path)})
+        env.start()
+        self.addCleanup(env.stop)
+        return path
+
+    def test_routing_file_switches_managed_routes_with_no_code_change(self):
+        self.routing_file(
+            "default_route: N\n"
+            "defaults_by_role:\n  worker: N\n  reviewer: review\n"
+            "aliases:\n  sonnet: aws/us.anthropic.claude-sonnet-5-5\n"
+            "routes:\n"
+            "  N:\n    model: deepseek-flash\n    effort: default\n    transport: cli\n"
+            "  X:\n    model: sonnet\n    effort: default\n    transport: native\n"
+            "  S:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  review:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  plan_judgment:\n    model: codex-astra\n    effort: high\n    transport: native\n")
+        bindings = d.managed_routes(self.permit)
+        # `codex-astra` is a Codex CLI worker: its declared `native` transport is corrected to cli.
+        self.assertEqual(bindings["S"], {"transport": "cli", "model": "codex-astra", "effort": "high"})
+        # An alias is expanded to the concrete model id the file names, with transport preserved.
+        self.assertEqual(bindings["X"], {"transport": "native",
+                                         "model": "aws/us.anthropic.claude-sonnet-5-5",
+                                         "effort": "default"})
+        self.assertEqual(bindings["N"], {"transport": "cli", "model": "deepseek-flash", "effort": "default"})
+        # The review roles read the same file rather than a second hard-coded id.
+        self.assertEqual(d._load_routing_overrides()["plan_judgment"],
+                         {"transport": "cli", "model": "codex-astra", "effort": "high"})
+        self.assertEqual(d.managed_review(),
+                         {"transport": "cli", "model": "codex-astra", "effort": "high",
+                          "independent": True, "launch": False})
+
+    def test_a_permit_that_pins_a_stale_model_is_refused(self):
+        self.routing_file(
+            "default_route: S\n"
+            "defaults_by_role:\n  worker: S\n"
+            "routes:\n"
+            "  N:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  X:\n    model: codex-astra\n    effort: high\n    transport: native\n"
+            "  S:\n    model: codex-astra\n    effort: high\n    transport: native\n")
+        with self.assertRaisesRegex(ValueError, "managed routes must match"):
+            d.managed_routes(dict(self.permit, routes={"S": dict(d.MANAGED_SHARD)}))
+        bound = d.managed_routes(dict(self.permit, routes={
+            "S": {"transport": "cli", "model": "codex-astra", "effort": "high"}}))
+        self.assertEqual(bound["S"], {"transport": "cli", "model": "codex-astra", "effort": "high"})
+
+    def test_no_routing_file_falls_back_to_the_static_managed_defaults(self):
+        with patch.dict(d.os.environ), patch.object(Path, "home", return_value=self.home):
+            d.os.environ.pop("OTTO_MODEL_ROUTING", None)
+            bindings = d.managed_routes(self.permit)
+            review = d.managed_review()
+        self.assertEqual(bindings["N"], {"transport": "cli", "model": d.modal.MANAGED_DEEPSEEK_MODEL,
+                                         "effort": "default"})
+        self.assertEqual(bindings["X"], d.MANAGED_XHARD)
+        self.assertEqual(bindings["S"], d.MANAGED_SHARD)
+        self.assertEqual(review, dict(**d.MANAGED_ASTRA, independent=True, launch=False))
+
+
+class CleanForwardTests(unittest.TestCase):
+    """`clean_forward` on real Git: a worker's task branch integrated onto a destination that moved."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.remote = home / "remote.git"
+        self.clone = home / "clone"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.remote)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.clone)], check=True)
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "core.hooksPath", "/dev/null")
+        self.git("remote", "add", "origin", str(self.remote))
+        self.base = self.commit(dict(a="one\ntwo\nthree\nfour\n", b="base\n", c="base\n"), "base", start=None)
+        self.spec = fixtures.EmberRunnerTests()._spec()
+        self.branch = f"refs/heads/task/{self.spec.plan}/{self.spec.card}"
+        patches = [patch.object(d.runner, name, value) for name, value in (
+            ("_fetch_origin", lambda *a: None), ("automatic_focus", lambda *a: False),
+            ("records_proof_route", lambda *a: False))]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-C", str(cwd or self.clone), *args], check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def commit(self, files, message, start="main"):
+        """A commit that changes `files` (a path to text, or None to delete) on top of `start`."""
+        if start:
+            self.git("checkout", "-q", "--detach", start)
+        for path, text in files.items():
+            if text is None:
+                (self.clone / path).unlink()
+            else:
+                (self.clone / path).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD")
+
+    def integrate(self, worker, target):
+        """Push the worker's `head` and the destination's `target`, then integrate the former onto the latter."""
+        head, landed = self.commit(worker, "worker", self.base), self.commit(target, "landing", self.base)
+        self.git("push", "-q", "--force", "origin", f"{head}:{self.branch}", f"{landed}:refs/heads/main")
+        self.stub_remote = patch.object(d, "remote_base", lambda *a: landed)
+        self.stub_remote.start()
+        self.addCleanup(self.stub_remote.stop)
+        merge, _ = d.clean_forward(self.clone, self.spec, self.base, head, landed, lambda: None)
+        self.assertEqual(self.git("ls-remote", "origin", self.branch).split()[0], merge)
+        return merge, head, landed
+
+    def test_the_merge_adds_exactly_the_workers_change_to_the_moved_destination(self):
+        merge, head, landed = self.integrate(dict(a="ONE\ntwo\n"), dict(b="landed\n"))
+        self.assertEqual([self.git("show", f"{merge}:{p}") for p in ("a", "b")],
+                         [self.git("show", f"{head}:a"), self.git("show", f"{landed}:b")])
+        raw = ("diff", "--raw", "--no-abbrev")
+        self.assertEqual(self.git(*raw, landed, merge), self.git(*raw, self.base, head))
+
+    def test_a_path_both_sides_changed_identically_does_not_refuse(self):
+        """Timeline Format E1 (16 Dec): five files the destination already carried in the same form."""
+        merge, head, landed = self.integrate(dict(a="same\n", b="worker\n"), dict(a="same\n", c="landed\n"))
+        # `a` is already on the destination exactly as the worker wrote it: the merge adds only `b`.
+        self.assertEqual(self.git("diff", "--name-only", landed, merge), "b")
+        self.assertEqual(self.git("show", f"{merge}:a"), self.git("show", f"{head}:a"))
+        merge, _, landed = self.integrate(dict(c=None), dict(c=None, b="landed\n"))  # both deleted it
+        self.assertEqual(self.git("diff", "--name-only", landed, merge), "")
+
+    def test_a_true_overlap_still_refuses_even_when_the_text_merges_cleanly(self):
+        """The worker changed the first line and the destination the last: Git merges the text, the
+        guard still refuses the shared path."""
+        head = self.commit(dict(a="ONE\ntwo\nthree\nfour\n", b="worker\n"), "worker", self.base)
+        landed = self.commit(dict(a="one\ntwo\nthree\nFOUR\n"), "landing", self.base)
+        # Git itself merges the two edits cleanly: only the guard stands between the branches.
+        self.assertRegex(self.git("merge-tree", "--write-tree", landed, head), r"^[0-9a-f]{40}$")
+        self.git("push", "-q", "--force", "origin", f"{head}:{self.branch}", f"{landed}:refs/heads/main")
+        with patch.object(d, "remote_base", lambda *a: landed), self.assertRaisesRegex(
+                ValueError, "both sides changed a, inspect the shared paths"):
+            d.clean_forward(self.clone, self.spec, self.base, head, landed, lambda: None)
+        self.assertEqual(self.git("ls-remote", "origin", self.branch).split()[0], head)
+
+    def test_nothing_to_integrate_refuses(self):
+        self.git("push", "-q", "--force", "origin", f"{self.base}:{self.branch}")
+        with patch.object(d, "remote_base", lambda *a: self.base), self.assertRaisesRegex(
+                ValueError, "integration changes the worker delta"):
+            d.clean_forward(self.clone, self.spec, self.base, self.base, self.base, lambda: None)
+
+
+class ClaimRefusalSummaryTests(unittest.TestCase):
+    def test_refusal_summary_surfaces_cause_instead_of_rule_urls(self):
+        receipt = SimpleNamespace(
+            ok=False,
+            missing=(
+                "dependencies-and-holder: unverified dependency Plan 141 EX-1: record the exact merge — "
+                "governing rule: https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/shared/workstreams/close-task.md#the-closed-line; "
+                "https://github.com/banodoco/astrid-dev/blob/deadbeef/agent/roles/manager/review.md#steps",
+            ),
+            errors=(),
+            render=lambda: "transition task-claim: refused\n" + "x" * 300 + "close-task.md#the-closed-line",
+        )
+        summary = d._claim_refusal_summary(receipt)
+        self.assertIn("unverified dependency Plan 141 EX-1", summary)
+        self.assertNotIn("close-task.md#the-closed-line", summary)
+
+class NativeBudgetAndAppSelectorTests(unittest.TestCase):
+    def test_native_reply_grants_full_worker_budget_after_author_takes_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            state.mkdir()
+            prompt = Path(tmp) / "prompts" / "start.txt"
+            prompt.parent.mkdir()
+            prompt.write_text("prompt body", encoding="utf-8")
+            job = d.Job(fixtures.EmberRunnerTests()._spec(), "lane-141-EX-5-3", d.PARENT,
+                        "modal/zai-org/GLM-5.4", "default", ("docs/a",), native=True)
+            # Initial deadline is 100 + 100 = 200; author takes at t=195 (only 5s left on pre-take clock)
+            # and replies at t=260, well past the original 200 deadline but within its 100s worker_budget.
+            clock = [100.0]
+            step = [0]
+
+            def fake_monotonic():
+                return clock[0]
+            taken_snapshot = {}
+
+            def fake_sleep(_):
+                step[0] += 1
+                if step[0] == 1:
+                    clock[0] = 195.0
+                    d.relay(state, job.holder, "sm-ex5-x3")
+                elif step[0] == 2:
+                    taken_snapshot.update(json.loads((state / f"{job.holder}.json").read_text()))
+                    clock[0] = 260.0
+                    d.relay(state, job.holder, "sm-ex5-x3", "COMMIT docs/a\nProof: test_a.py")
+                else:
+                    clock[0] += 500.0
+
+            with patch.object(d.time, "monotonic", side_effect=fake_monotonic), \
+                    patch.object(d.time, "sleep", side_effect=fake_sleep):
+                reply = d.native_reply(job, state, prompt, Path(tmp), 200.0, worker_budget=100.0)
+            self.assertEqual(reply, "COMMIT docs/a\nProof: test_a.py")
+            self.assertEqual(taken_snapshot["native_agent"], "sm-ex5-x3")
+            self.assertIn("taken_at", taken_snapshot)
+
+    def test_app_node_test_only_card_reports_non_vitest_selector_cause(self):
+        spec = replace(
+            fixtures.EmberRunnerTests()._spec(),
+            repo="banodoco/astrid-app",
+            proof="Local: `node --test scripts/installer/release-sync.test.mjs` passes.",
+        )
+        ctx = SimpleNamespace(number="31", lane="fixes", brief_path="releases/18/briefs/fixes.md")
+        permit = {
+            "session": "disp-1",
+            "cards": {"31/RS1.18": {"paths": ["scripts/installer/release-sync.mjs"],
+                                    "claims_left": "local node --test only"}},
+            "astra": "gpt-6.3-astra",
+            "astra_transport": "cli",
+        }
+        args = SimpleNamespace(native_parent=False, native_astra=None, muse_cli_login=False)
+        with patch.object(d, "context", return_value=ctx), \
+                patch.object(d, "plan_dispatcher", return_value={"session": "disp-1"}), \
+                patch.object(d, "card_specs", return_value=[spec]), \
+                patch.object(d, "pack_pr_venue", return_value=""):
+            with self.assertRaisesRegex(ValueError,
+                                        r"record focused test selectors.*focused-proof\.py.*release-sync\.test\.mjs"):
+                d.prepare("31/RS1.18", "START", permit, args)
+
+
+def detached_pass(config_path):
+    """One execute pass under the stubs a real child process cannot inherit, for the tests that start a pass
+    with --detach, and the launcher that starts it: both run this file with the config in `DETACHED_PASS`.
+    This file stands in for task_dispatch.py on the pass's command line, so the launcher names it as the
+    script it starts again."""
+    config = json.loads(Path(config_path).read_text())
+    d.__file__ = __file__
+    job = d.Job(fixtures.EmberRunnerTests()._spec(), config["holder"], "muse", d.runner.DEFAULT_MODEL, None, ("docs/a",))
+    for name, value in (("current", None), ("queue", config["report"]), ("prepare", job), ("claim", "progress-url")):
+        patch.object(d, name, return_value=value).start()
+    release = Path(config["release"])
+
+    def run_one(job, state_dir, base_dir, **_):
+        deadline = time.monotonic() + 300
+        while not release.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        d.record(state_dir, job, "READY-PROOF", head_sha="b" * 40, run_id=45)
+        return dict(status="READY-PROOF", card=job.spec.card)
+
+    patch.object(d, "run_one", side_effect=run_one).start()
+    return d.main()
+
 
 if __name__ == "__main__":
+    if os.environ.get(DETACHED_PASS):
+        raise SystemExit(detached_pass(os.environ[DETACHED_PASS]))
     unittest.main()

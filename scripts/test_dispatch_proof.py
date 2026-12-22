@@ -45,7 +45,9 @@ class HostedProofTests(unittest.TestCase):
         self.report = dict(lane=s.lane, mode="programmatic", session="deploy",
                            brief_sha256=self.permit["brief_sha256"], attention=[], holds=[], candidates=[])
         self.stub(d, "current")
-        self.command = self.stub(d, "command", "")
+        # An empty brief contents read (plain REST): its hash is the permit's.
+        self.command = self.stub(d, "command", side_effect=lambda *argv, **kw: (
+            json.dumps({"content": ""}) if argv[:2] == ("gh", "api") else ""))
         self.claim = self.stub(d, "claim", "progress")
         self.ack = self.stub(d, "acknowledge")
         self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report, holds=[], candidates=(
@@ -55,7 +57,7 @@ class HostedProofTests(unittest.TestCase):
         self.remote = self.stub(d, "remote_base", self.base)
         self.load = self.stub(d.runner, "load_card_spec", s)
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=125), {}))
-        self.stub(d.dev, "_dev_deployer_plan", True)
+        self.stub(d.dev, "_dev_dispatcher_plan", True)
         self.task = SimpleNamespace(progress="holder: " + self.holder)
         self.stub(d.dev, "_dev_task_row", self.task)
         self.stub(d.dev, "_dev_board_run", s.run_id)
@@ -137,8 +139,39 @@ class HostedProofTests(unittest.TestCase):
         for action in (self.worker, self.claim, self.ack, self.post):
             action.assert_called_once()
 
-    def use_manual_route(self):
-        spec = self.spec = replace(self.spec, repo="banodoco/astrid-runtime")
+    def use_app_route(self):
+        self.use_product_route("banodoco/astrid-app", "src/editor.test.tsx src/save.test.ts")
+        self.run.update(event="push", head_commit=dict(id=self.head, message=f"Update\n\nProof: {self.spec.proof}"))
+
+    def test_app_waits_for_its_push_across_restart_without_dispatch(self):
+        self.use_app_route()
+        self.api.side_effect = [{"total_count": 0, "workflow_runs": []}]
+        initial = self.start()
+        self.assertEqual((initial["proof_event"], initial["proof_state"], initial["run_id"]),
+                         ("push", "listing", None))
+        self.api.side_effect = self.hosted
+        d.tick(self.args)
+        row = self.receipt()
+        self.assertEqual((row["status"], row["run_id"], row["selectors"], row["attempt"]),
+                         ("READY-PROOF", self.run["id"], self.spec.proof, initial["attempt"]))
+        self.assertEqual(self.dispatches, [])
+        self.worker.assert_called_once()
+        self.post.assert_called_once()
+
+    def test_app_preserves_existing_dispatch_receipt(self):
+        self.use_app_route()
+        self.run.update(event="workflow_dispatch")
+        with patch.object(d.runner, "automatic_focus", return_value=False):
+            initial = self.start()
+        d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], self.receipt()["run_id"], self.receipt()["proof_event"]),
+                         ("READY-PROOF", initial["run_id"], "workflow_dispatch"))
+        self.assertEqual(len(self.dispatches), 1)
+        self.assertEqual(self.listings, 0)
+        self.post.assert_called_once()
+
+    def use_product_route(self, repo="banodoco/astrid-runtime", proof="tests/test_inputs.py"):
+        spec = self.spec = replace(self.spec, repo=repo, proof=proof)
         self.load.return_value = spec
         self.permit["cards"][self.key]["repo"] = spec.repo
         self.args.execute.write_text(json.dumps(self.permit))
@@ -146,7 +179,7 @@ class HostedProofTests(unittest.TestCase):
         self.run.update(repository={"full_name": spec.repo}, event="workflow_dispatch")
 
     def test_manual_product_keeps_one_dispatch_and_polls_its_receipt(self):
-        self.use_manual_route()
+        self.use_product_route()
         self.start()
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "READY-PROOF", self.receipt())
@@ -155,8 +188,171 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.listings, 0)
         self.post.assert_called_once()
 
+    def use_pack_venue(self):
+        """The same writer in a pack repository at its recorded pin, proving on its draft PR's checks."""
+        pack = replace(self.spec, repo="banodoco/steerable-motion", plan_branch=self.base,
+                       pinned_sha=self.base, landing="pack-pr")
+        grant = dict(self.permit["cards"][self.key], repo=pack.repo, proof_venue="pack-pr")
+        self.permit["cards"][self.key] = grant
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.job = replace(self.job, spec=pack, authority=d.proof_authority(self.permit, pack, grant),
+                           proof_venue="pack-pr")
+        self.load.return_value = pack
+        # GitHub spells the repository as its name is cased; the card's repository is casefolded.
+        self.pr = {"number": 98, "state": "open", "draft": True, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+                   "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": f"task/{self.key}",
+                            "sha": self.head}}
+        self.pulls, self.checks, self.listed = [], [], []
+
+        def hosted(repo, endpoint, deadline, *, payload=None):
+            if endpoint == "":
+                return {"default_branch": "main"}
+            if endpoint == "pulls":
+                self.pulls.append(payload)
+                self.listed.append(self.pr)  # GitHub lists the draft once it exists.
+                return self.pr
+            if endpoint.startswith("pulls?"):
+                return self.listed
+            self.assertEqual(endpoint, f"commits/{self.head}/check-runs?per_page=100")
+            return {"total_count": len(self.checks), "check_runs": self.checks}
+
+        self.pack_hosted, self.api.side_effect = hosted, hosted
+
+    def test_pack_pr_venue_opens_one_draft_pr_polls_its_checks_and_never_dispatches(self):
+        self.use_pack_venue()
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="in_progress", conclusion=None)]
+        result = self.start()
+        self.assertEqual((result["status"], result["pack_pr"], result["run_url"], result["workflow"],
+                          result["proof_venue"]), ("PROOF_PENDING", 98, self.pr["html_url"], "", "pack-pr"))
+        self.assertEqual(self.pulls, [dict(head=f"task/{self.key}", base="main", draft=True,
+                                           title="RS1.18 pack proof", body=f"{self.job.spec.board_url}\n\nHead: {self.head}")])
+        self.checks[1].update(status="completed", conclusion="success")
+        d.tick(self.args)
+        d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], len(self.pulls)), ("READY-PROOF", 1))
+        self.assertIn(f"READY-PROOF banodoco/steerable-motion task/{self.key} {self.head} tests/test_inputs.py "
+                      f"(pack PR checks: {self.pr['html_url']}) claims left: none", self.comments[-1]["body"])
+        self.assertEqual((self.dispatches, self.listings), ([], 0))
+        self.post.assert_called_once()
+
+    def test_pack_pr_venue_polls_and_publishes_reordered_subpack_selectors(self):
+        self.use_pack_venue()
+        pack = replace(
+            self.job.spec,
+            scope="Steerable-Motion `providers/reference_contract.py`, `subpacks/context_smashing` fixtures",
+            proof=("From the Steerable-Motion root run `python -m pytest -q "
+                   "tests/packs/steerable_motion/test_reference_contract.py`, then from the subpack run "
+                   "`python -m pytest -q tests/test_omni_blend.py`."),
+        )
+        grant = self.permit["cards"][self.key]
+        self.job = replace(self.job, spec=pack, authority=d.proof_authority(self.permit, pack, grant))
+        self.load.return_value = pack
+        trailer = "subpacks/context_smashing/tests/test_omni_blend.py tests/packs/steerable_motion/test_reference_contract.py"
+        self.worker.side_effect = lambda on_start, before_push, focused_handoff, **kw: (
+            on_start(self.base), before_push(), focused_handoff(self.base, self.head, trailer, self.args.base_dir/"worktree")
+        )[-1]
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="in_progress", conclusion=None)]
+        result = self.start()
+        self.assertEqual((result["status"], result["selectors"]), ("PROOF_PENDING", trailer))
+        self.checks[1].update(status="completed", conclusion="success")
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.assertIn(f"READY-PROOF banodoco/steerable-motion task/{self.key} {self.head} {trailer} "
+                      f"(pack PR checks: {self.pr['html_url']}) claims left: none", self.comments[-1]["body"])
+
+    def test_pack_pr_venue_publishes_one_block_for_a_failed_check(self):
+        self.use_pack_venue()
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="completed", conclusion="failure")]
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["reason"]), ("BLOCKED", "pack PR #98 check tests failure"))
+        self.assertEqual(self.receipt()["status"], "BLOCKED")
+        self.assertIn(f"recommendation: inspect {self.pr['html_url']} before retrying", self.comments[-1]["body"])
+        self.post.assert_called_once()
+
+    def test_pack_pr_venue_refuses_a_pr_marked_ready_for_review(self):
+        self.use_pack_venue()
+        # An open PR at the exact head that someone marked ready for review is not the dispatcher's draft.
+        self.listed = [dict(self.pr, draft=False)]
+        self.checks = [dict(name="lint", status="completed", conclusion="success")]
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["reason"]), (
+            "RECONCILE", "pack PR outcome unknown: pack PR does not match "
+                         f"task/{self.key} at {self.head} as a draft"))
+        self.assertEqual((self.receipt()["status"], self.pulls), ("RECONCILE", []))
+        self.post.assert_not_called()
+
+    def test_a_pack_pr_draft_github_refused_to_open_waits_for_the_lead_and_proves_on_theirs(self):
+        """Card 141/EX-12's route (20 Dec 2026): the worker pushed its task branch and the receipt
+        then stopped RECONCILE because the host could not open the draft PR it proves on. A draft
+        GitHub refuses to create now leaves the receipt proof pending with `PR to open: <repo> <head>
+        -> <base>`; the draft the Lead opens is found and proved on a later pass."""
+        self.use_pack_venue()
+        refused = d.runner.ProofRefused(
+            "GitHub request refused at pulls: gh exited 1: gh api repos/banodoco/steerable-motion/pulls"
+            " --method POST --input - | stderr: gh: Resource not accessible by integration (HTTP 403)")
+        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> main (draft at {self.head}) ({refused})"
+
+        def no_creation(repo, endpoint, deadline, *, payload=None):
+            # A host whose gh reads the repository and lists its PRs, but cannot create one.
+            if endpoint == "pulls":
+                self.pulls.append(payload)
+                raise refused
+            return self.pack_hosted(repo, endpoint, deadline, payload=payload)
+
+        self.api.side_effect = no_creation
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["proof_state"], result["pr_to_open"]), ("PROOF_PENDING", d.PR_TO_OPEN, line))
+        row = self.receipt()
+        self.assertEqual((row["status"], row["proof_state"], row["pr_to_open"]), ("PROOF_PENDING", d.PR_TO_OPEN, line))
+        self.assertEqual([k for k in ("pack_pr", "worktree", "reason") if k in row], [])
+        self.post.assert_not_called()
+        # Still refused on the next pass: still waiting, and the pass reports the PR to open.
+        report = d.tick(self.args)
+        self.assertEqual([(p["status"], p["proof_state"], p["pr_to_open"]) for p in report["proofs"]],
+                         [("PROOF_PENDING", d.PR_TO_OPEN, line)])
+        self.assertEqual((self.receipt()["status"], len(self.pulls)), ("PROOF_PENDING", 2))
+        self.post.assert_not_called()
+        # The Lead opens a draft at the pushed head: the next pass finds it and polls its checks.
+        self.api.side_effect, self.listed = self.pack_hosted, [self.pr]
+        self.checks = [dict(name="lint", status="completed", conclusion="success"),
+                       dict(name="tests", status="in_progress", conclusion=None)]
+        report = d.tick(self.args)
+        self.assertEqual(report["proofs"], [dict(holder=self.holder, status="PROOF_PENDING", proof_state="active",
+                                                 run_url=self.pr["html_url"])])
+        self.assertEqual((self.receipt()["status"], self.receipt()["pack_pr"], len(self.pulls)), ("PROOF_PENDING", 98, 2))
+        self.checks[1].update(status="completed", conclusion="success")
+        d.tick(self.args)
+        self.assertEqual((self.receipt()["status"], self.post.call_count), ("READY-PROOF", 1))
+
+    def test_a_pack_pr_host_refusing_every_gh_read_names_the_base_from_the_clone(self):
+        """A `gh` shim that exits 4 for each of these calls hides even the repository's default
+        branch. It is read from the base clone instead, so the PR to open still names its base; the
+        proof deadline still ends the wait."""
+        self.use_pack_venue()
+        refused = d.runner.ProofRefused("GitHub request refused at repos/banodoco/steerable-motion: gh exited 4: "
+                                         "gh api repos/banodoco/steerable-motion | stderr: gh: unserved")
+        self.api.side_effect = refused
+        self.command.side_effect = lambda *argv, **kw: (
+            f"ref: refs/heads/develop\tHEAD\n{'a' * 40}\tHEAD" if "--symref" in argv
+            else json.dumps({"content": ""}) if argv[:2] == ("gh", "api") else "")
+        result, = d.tick(self.args)["results"]
+        line = f"PR to open: banodoco/steerable-motion task/{self.key} -> develop (draft at {self.head}) ({refused})"
+        self.assertEqual(result["pr_to_open"], line)
+        self.command.assert_any_call("git", "ls-remote", "--symref", "origin", "HEAD", cwd=self.args.base_dir / "steerable-motion")
+        self.post.assert_not_called()
+        # The wait is still a proof: past its deadline the receipt stops for reconciliation.
+        self.now += timedelta(minutes=4 * 60)
+        report = d.tick(self.args)
+        # The reason names the PR to open: there is no run or workflow to inspect.
+        self.assertEqual((self.receipt()["status"], self.receipt()["reason"]), ("RECONCILE", "hosted proof overdue, inspect " + line))
+        self.assertEqual(report["proofs"][0]["status"], "RECONCILE")
+        self.post.assert_not_called()
+
     def test_lost_response_or_interrupted_dispatch_never_repeats(self):
-        self.use_manual_route()
+        self.use_product_route()
         self.api.side_effect = d.runner.ProofUnavailable("lost response")
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "RECONCILE")
@@ -243,7 +439,7 @@ class HostedProofTests(unittest.TestCase):
                 report = d.tick(self.args)
                 self.assertEqual(bool(report["holds"]), "activation" in change)
         self.args.execute.write_text(json.dumps(self.permit))
-        self.report["mode"] = "chat deployer"
+        self.report["mode"] = "chat dispatcher"
         d.tick(self.args)
         self.report["mode"] = "programmatic"
         self.report["attention"] = ["REVIEW [125] due"]
@@ -304,7 +500,8 @@ class HostedProofTests(unittest.TestCase):
 
     def test_changed_brief(self):
         self.start()
-        self.command.return_value = "bmV3"
+        self.command.side_effect = lambda *argv, **kw: (
+            json.dumps({"content": "bmV3"}) if argv[:2] == ("gh", "api") else "")
         d.tick(self.args)
         self.assertIn("brief changed", self.receipt()["reason"])
         self.post.assert_not_called()

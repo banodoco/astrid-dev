@@ -32,9 +32,9 @@
 
 **Proof and limits:** Completion is defined in [plan.md](plan.md#completion). Every time in the floor table is an estimate until LS-1 reports. The 30 s baseline was measured against a stand-in, not a real ComfyUI. Windows' slowest cases are unknown. The targets are medians for a small output on an idle queue; queue wait, large outputs and new inputs are reported, not promised.
 
-**Review rounds:** Accepted — the owner's 15 November 2026 start message authorizes exactly one design stop, RS1 (one round), and one final round, R. Both have 0 rounds consumed. RS1 guards LS-4, LS-7, LS-8, LS-15, LS-9 and LS-10. Notify the owner when LS-3 is ready for review and when the completion PR is up.
+**Review rounds:** Accepted — the owner's 15 November 2026 start message authorizes exactly one design stop RS1 with a maximum of 1 round and one final round R with a maximum of 1 round. Both are unconsumed for the Release 19 activation. RS1 guards LS-4, LS-7, LS-8, LS-15, LS-9 and LS-10. Notify the owner when LS-3 is ready for review and when the completion PR is up.
 
-**Run start:** Accepted — 17 November 2026, by the owner's own message in the Release 14 Lead's session (`session_011EzfW3Zy19ncNecpQnKb7D`): every Release 14 plan except Plan 59 runs by [fresh-packet dispatch](../../agent/roles/leader/lane-orchestrators.md). **Accountable agent:** the Release 14 Lead, that session. What it, the Orchestrator and each packet session may do, and what needs the owner, is on the [run board](../../releases/14/run.md#authority); this run covers LS-1 to LS-15, RS1 and R. Approved decisions D10 to D13 stand.
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); local reuses Plan 54's early shared execution contract (SP-0a) with a different transport. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 **Previous run start (historical):** Accepted — 15 November 2026 (Europe/Berlin), by the owner's own message in accountable manager session `chatgpt-workspace-6ee41b0f0cca/root`. This session answers for LS-1 to LS-15, RS1 and R finishing, follows astrid-dev → astrid-dev-manage, and owns this active plan. It may create branches and PRs, merge task PRs into `int/55-local-speed`, merge its own progress PRs on astrid-dev, and run each task's named CPU tests without asking. The first progress PR records this start and decisions; later progress PRs change tasks.md only. It must ask the owner before any product-repository main merge, any re-pin, any paid action (including GPU rental for LS-1 or LS-14), arranging a Windows tester for LS-13, any scope or decision change, and anything concerning publication of Release 14. A refused command is reported to the owner, never retried. Approved spend: zero. Advisor: no existing advisor session is attached; the configured judgment route will be commissioned for a genuine blocker. This manager was selected directly by the owner, with bounded task workers. Release 13 publication has been verified against the deployed manifest and its successful live canary; exact source identities are below. Without verified publication, only LS-1 and LS-2 would be allowed. Notify the owner when LS-1's measurements are in.
 
@@ -147,7 +147,7 @@ The 30.2 s warm job on a person's own ComfyUI, measured by the test lane on `9ac
 | SP-13 completion by push; SP-32 progress to the caller | LS-5 |
 | SP-14 read once, hash once; SP-35 failed fetch leaves nothing; thumbnail after the result | LS-6 |
 | SP-15 no polling on the local path; durable-write budget | LS-7 |
-| SP-25 one execution path (local half); local resident executor | LS-8 (core capability), LS-15 (the VibeComfy pack on it) |
+| SP-0a the early **Move D** shared execution contract — one shared execution request, content-digest, receipt and lifecycle, implemented behind the local transport (local half); local resident executor | LS-8 (core capability), LS-15 (the VibeComfy pack on it) |
 | SP-24 errors translated; SP-31 unknown inputs are ComfyUI's to judge | LS-9 |
 | SP-17 thin command line; SP-27 start-up hygiene | LS-10 |
 | SP-12 inputs by content | LS-11 |
@@ -159,6 +159,7 @@ New here: the measured floor (LS-1), the fast-lane key and target generation (LS
 
 Pull request 660 proposed staged local targets and a durability decision inside Plan 54; both are superseded by D1 and D2 here.
 
+**Readiness:** 2026-12-21 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:c1d15d4e65a39b676536e268253bd07096a839caa4358cd224ce27abaee91ad7
 ## Owner decisions
 
 **Accepted — 15 November 2026, in the owner's run-start message.** D1 to D8 are each accepted as recommended. The operative decisions are below; the original options that follow remain as planning rationale, not pending decisions.

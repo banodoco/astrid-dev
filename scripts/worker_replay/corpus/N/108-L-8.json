@@ -1,0 +1,48 @@
+{
+  "id": "108-L-8",
+  "route": "N",
+  "base": "a95322d353ae1ce03825f907535f7b0735045eb9",
+  "reference": "22631ae03fa8869b81353849191ae3f6b666ae6c",
+  "otto": null,
+  "brief": "Show the lane for each plan in release status and flag included plans without a lane. The board roster must also discover lane boards from briefs that list the requested release. Keep existing release board behavior. Add focused tests for the status table and roster using local fixtures. Use lane_names(release, root) and find_boards(release, root). Insert Lane just after Plan, using \u2014 for absent values. Report \u201c- Plan <N> has no lane: the Lead proposes lanes with the owner (agent/roles/leader.md#divide-the-release-into-lanes).\u201d",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/a95322d353ae1ce03825f907535f7b0735045eb9/plans/108-lane-briefs/tasks.md#L20",
+  "writable": [
+    "scripts/boards.py",
+    "scripts/release_status.py",
+    "scripts/test_boards.py",
+    "scripts/test_release_status.py"
+  ],
+  "overlay": [
+    "scripts/test_boards.py",
+    "scripts/test_release_status.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_release_status.py",
+    "scripts/test_boards.py",
+    "-k",
+    "progress_only_task_tables or find_boards_filters_titles_and_roster_output"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "scripts/test_release_status.py",
+    "scripts/test_boards.py",
+    "-k",
+    "roster_finds_lane_boards_for_briefs_listing_the_release or lane_column_and_no_lane_prompt"
+  ],
+  "context": [
+    "scripts/boards.py",
+    "scripts/release_status.py",
+    "scripts/test_boards.py",
+    "scripts/test_release_status.py",
+    "plans/108-lane-briefs/tasks.md"
+  ]
+}

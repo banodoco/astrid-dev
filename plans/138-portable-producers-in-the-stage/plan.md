@@ -4,13 +4,13 @@
 
 **Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine with the registered descriptor but no executable producer.
 
-**Status:** active
+**Status:** done
 
-**Owner:** session_011EzfW3SABzR8hdbAU5mw5P
+**Owner:** timeline-fit-orchestrator
 
 **Estimate:** 7–12 engineering days provisionally, including 1–2 for installed capability checks and 2–3 for local render, transfer and recovery proof. Re-estimate after PG-1 measures the host. Queue time for a shared machine is separate.
 
-**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and owner launch. Confirm the installed local producer subset and execution limits in D1.
+**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and scoped RESUME. Confirm the installed local producer subset and execution limits in D1.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 
@@ -18,11 +18,13 @@
 
 ## Outcome and scope
 
-Use one Stage inspector for a transparent graphic with three sources. Demonstrate one Python producer, one JavaScript producer and a previously rendered asset over a trimmed local video. Show inputs, editable controls where present, provenance, render quality and current, stale or unavailable status. A rendered asset with no source exposes no fictitious controls.
+Use one Stage inspector for a transparent graphic with three sources. Demonstrate the previously rendered managed asset and the registered JavaScript composition via Remotion as the two installed sources over a trimmed local video; the Python adapter is exercised only through the Agent `py_fixture` test fixture, which is not an installed example. Show inputs, editable controls where present, provenance, render quality and current, stale or unavailable status. A rendered asset with no source exposes no fictitious controls.
 
 ## Existing work and decision
 
 Reuse [125](../125-element-runtime-adapters/plan.md), [128](../128-pack-renderers-assembled/plan.md) and the existing clip registry. The new outcome is an editable producer surviving transfer between machines. No new render service, automatic code execution on open, custom language runtime, arbitrary nesting or distributed execution.
+
+R1.1b is split into two single-repository `X` cards — `R1.1b-agent` (`banodoco/astrid-agent`, the declared `managedCopy` producer and copy binding) and `R1.1b-app` (`banodoco/astrid-app`, the clip-copy client wiring) — each authored through `scripts/glm_runner.py run --route glm` (Lead R253.2, 21 Dec 2026); the App part consumes the exact binding payload the Agent part pins.
 
 ## Sequence and readiness
 
@@ -36,8 +38,8 @@ Consume immutable producer and input identities, source clock, parameters, statu
 
 Plan review covers the candidate and reproducible controls. The Qualifier verifies the following installed claims under [Release 18 qualification](../../releases/18/qualification.md#timeline-fit-and-finish) before lane closure.
 
-Change the tint on just the second use, preview, accept once, undo and reopen offline. Preserve required pins. Refuse missing or mismatched descriptors before import. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
+Change the tint on just the second use, preview, accept once, undo and reopen offline. The editable producer exercised here is the Remotion composition; the Python adapter is fixture-only, so no installed Python producer is promised. Preserve required pins. Refuse missing or mismatched descriptors before import. Compare a moving plate and transparent overlay against the pre-rendered reference at the same source frames. Verify audio and unchanged first use. A stale copy must be visibly stale and cannot silently stand in for a current final export.
 
 ## Delivery
 
-Hand Plan 130 the reproducible local project, producer versions, approved parameters, output identities and comparison commands. Record unsupported combinations and measured cold and warm cost. A source-free clip passes as a rendered asset only. It cannot satisfy either editable example.
+Hand Plan 130 the reproducible local project, the exact versions of the carried examples — the managed asset and the Remotion composition — approved parameters, output identities and comparison commands. Record unsupported combinations and measured cold and warm cost. A source-free clip passes as a rendered asset only. It cannot satisfy either editable example.

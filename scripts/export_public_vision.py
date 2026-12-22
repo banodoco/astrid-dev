@@ -95,6 +95,15 @@ INTRO_FILE = Path(f"{VISION}/intro.md")  # hand-written Ambition and "Build Astr
 
 
 
+def feed_state(state: str) -> str:
+    """Map the package's Released terminal state to the app feed's Final.
+
+    DT-7 migration: astrid-dev records use the v0.5.0 package vocabulary
+    (Released); the public feed keeps the app's existing finished term.
+    """
+    return "Final" if state == "Released" else state
+
+
 def build_roadmap(root: Path, revision: str) -> list[dict] | None:
     """Project authored strategy aims and canonical release membership, never copy the generated links."""
     from records import release_brief, strategy_milestones
@@ -143,7 +152,7 @@ def build_roadmap(root: Path, revision: str) -> list[dict] | None:
                 "number": number,
                 "title": brief["title"],
                 "kind": brief["kind"],
-                "state": brief["state"],
+                "state": feed_state(brief["state"]),
                 "highlightMarkdown": rewrite_links(brief["highlight"], release_path, revision, root),
                 "githubUrl": f"{repo_url}/blob/{revision}/{release_path.as_posix()}",
                 "projectIds": list(dict.fromkeys(plan["folder"] for plan in brief["plans"])),

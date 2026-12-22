@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,6 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import ember_runner  # noqa: E402
+from ci_shards import SHARDS  # noqa: E402
 
 
 class EmberRunnerTests(unittest.TestCase):
@@ -129,7 +131,7 @@ class EmberRunnerTests(unittest.TestCase):
                         return subprocess.CompletedProcess(cmd, 0, json.dumps(run), "")
                     if cmd[:2] == ["gh", "api"]:
                         return subprocess.CompletedProcess(
-                            cmd, 0, stdout=".github/workflows/focused-proof.yml\n", stderr=""
+                            cmd, 0, stdout=json.dumps({"path": ".github/workflows/focused-proof.yml"}), stderr=""
                         )
                     return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -243,7 +245,7 @@ class EmberRunnerTests(unittest.TestCase):
                         return subprocess.CompletedProcess(cmd, 0, json.dumps(run), "")
                     if cmd[:2] == ["gh", "api"]:
                         return subprocess.CompletedProcess(
-                            cmd, 0, stdout=".github/workflows/focused-proof.yml\n", stderr=""
+                            cmd, 0, stdout=json.dumps({"path": ".github/workflows/focused-proof.yml"}), stderr=""
                         )
                     return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -371,6 +373,21 @@ class EmberRunnerTests(unittest.TestCase):
         short = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
         self.assertNotIn("--collect-only", short)
 
+    def test_native_start_message_farms_work_out_and_the_plain_one_does_not(self):
+        """Only a native author, the judge and not the typist, is told to call the unit helper."""
+        plain = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
+        native = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x",
+                                                       native=True)
+        for phrase in ("judge, not the typist", "`scripts/unit_helper.py`", "route N", "route X",
+                       "Review each returned diff", "name each helper call in your reply"):
+            self.assertIn(phrase, native)
+            self.assertNotIn(phrase, plain)
+        # One paragraph, whole and last: nothing else in either message names the helper.
+        [paragraph] = [line for line in native.splitlines() if "judge, not the typist" in line]
+        self.assertTrue(native.endswith(paragraph + "\n"))
+        self.assertEqual(native.count("unit_helper"), 1)
+        self.assertNotIn("unit_helper", plain)
+
     def test_load_card_spec_board_number_is_int_not_issue_dict(self):
         import otto_dev
         import otto.config
@@ -391,6 +408,46 @@ class EmberRunnerTests(unittest.TestCase):
         self.assertEqual(spec.board_number, 3192)
         self.assertTrue(spec.board_url.endswith("/issues/3192"))
 
+
+    def test_load_card_spec_accepts_recorded_pack_pr_repository_at_its_pin(self):
+        import otto_dev
+        import otto.config
+        import records
+        pin = "1b18a647f70528076156d6b9867d4684bab0e148"
+        row = mock.Mock(outcome="Draft legacy recovery", scope="Steerable-Motion transition checklist",
+                        proof="p", route="N")
+        ctx = mock.Mock(
+            lane=None, lane_text="**Lane:** steerable-motion\n", release=18, run_id=None,
+            path=Path("plans/141-x"), repository="banodoco/astrid-dev",
+            branch_record=("`banodoco/astrid-agent: release/18/plan-141`; "
+                           "`banodoco/astrid-dev: release/18/plan-141`, Steerable-Motion by pack PR"),
+            inputs=f"[Steerable Motion](https://github.com/banodoco/Steerable-Motion/tree/{pin})", plan="")
+        board = {"number": 4870, "title": "board", "state": "open"}
+        patches = [
+            mock.patch.object(otto.config, "load_workspace", return_value=mock.Mock()),
+            mock.patch.object(records, "source_repository", return_value="banodoco/astrid-dev"),
+            mock.patch.object(otto_dev, "_dev_context", return_value=ctx),
+            mock.patch.object(otto_dev, "_dev_task_row", return_value=row),
+            mock.patch.object(otto_dev, "_dev_board", return_value=board),
+            mock.patch.object(otto_dev, "_dev_branch_pairs", return_value={
+                "banodoco/astrid-agent": "release/18/plan-141",
+                "banodoco/astrid-dev": "release/18/plan-141"}),
+        ]
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        spec = ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
+                                           repo_override="banodoco/Steerable-Motion")
+        self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
+                         ("banodoco/steerable-motion", pin, pin, "pack-pr"))
+        self.assertEqual(spec.task_branch, "task/141/EX-2")
+        agent = ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
+                                            repo_override="banodoco/astrid-agent")
+        self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
+                         ("banodoco/astrid-agent", "release/18/plan-141", "", ""))
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
+                                        repo_override="banodoco/astrid-app")
 
     def _seed_remote(self, tmp_path, repo_short="astrid-dev"):
         """A bare remote carrying the plan branch, plus the base clone the runner reads."""
@@ -461,7 +518,14 @@ class EmberRunnerTests(unittest.TestCase):
                 if api_404:
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="HTTP 404: Not Found")
                 if "/contents/" in cmd[2]:
-                    return subprocess.CompletedProcess(cmd, 0, ".github/workflows/focused-proof.yml", "")
+                    return subprocess.CompletedProcess(
+                        cmd, 0, json.dumps({"path": ".github/workflows/focused-proof.yml"}), "")
+                if "/issues/" in cmd[2] and cmd[2].endswith("/comments"):
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps({"id": 1}), "")
+                if "/pulls/" in cmd[2] and "PATCH" in cmd:
+                    # An ephemeral proof draft this run opened, closed on the way out.
+                    self.assertIn("state=closed", cmd)
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps({"state": "closed"}), "")
                 if "/pulls?" in cmd[2]:
                     payload = pulls
                 elif cmd[2].endswith("/pulls"):
@@ -524,7 +588,7 @@ class EmberRunnerTests(unittest.TestCase):
 
     def _jobs(self):
         return [{"name": name, "status": "completed", "conclusion": "success"}
-                for name in ["documentation", *(f"documentation-tests ({i})" for i in range(6))]]
+                for name in ["documentation", *(f"documentation-tests ({i})" for i in range(SHARDS))]]
 
     def _product_run(self, sha, **overrides):
         return {"id": 99901, "path": ".github/workflows/focused-proof.yml", "event": "workflow_dispatch",
@@ -598,8 +662,52 @@ class EmberRunnerTests(unittest.TestCase):
             with self.subTest(suffix=suffix), self.assertRaises(ember_runner.ProofError):
                 ember_runner.check_push_trailer("Update\n\n" + suffix, selectors)
 
+    def test_app_card_does_not_narrow_an_invalid_selector_to_a_valid_file(self):
+        repo = "banodoco/astrid-app"
+        for invalid in ("nested/src/a.test.ts", "src/a.test.tsx::case", "tests/test_a.py",
+                        "config/vite/setup.test.ts:15", "supabase/functions/a.test.ts.snap",
+                        "src/a.test.tsx#case", "src/a.test.ts?test=one", "src/a.test.ts(x)",
+                        "src/a.test.ts.", "src/a.test.ts;other", "src/a.test.ts/other"):
+            with self.subTest(invalid=invalid):
+                selectors = ember_runner.extract_proof_selectors("", f"`src/good.test.ts` and `{invalid}`", repo)
+                self.assertEqual(selectors, f"src/good.test.ts {invalid}")
+                with self.assertRaises(ember_runner.ProofError):
+                    ember_runner.check_push_trailer(f"Update\n\nProof: {selectors}", selectors, repo=repo)
+
+    def test_app_card_allows_prose_and_backtick_delimiters(self):
+        proof = ("Check `src/view.test.tsx`, (config/vite/setup.test.ts), then "
+                 "`npm run test -- supabase/functions/a.test.ts` and src/end.test.ts.")
+        self.assertEqual(ember_runner.extract_proof_selectors("", proof, "banodoco/astrid-app"),
+                         "src/view.test.tsx config/vite/setup.test.ts supabase/functions/a.test.ts src/end.test.ts")
+
+    def test_app_push_binds_exact_vitest_files_and_unique_run(self):
+        repo, branch, head = "banodoco/astrid-app", "task/125/RS1.18", "b"*40
+        selectors = "src/editor.test.tsx config/vite/setup.test.ts supabase/functions/a-b/test.test.ts"
+        self.assertEqual(ember_runner.extract_proof_selectors("", selectors, repo), selectors)
+        run = self._push_run(head, selectors, repository={"full_name": repo})
+        with mock.patch.object(ember_runner, "_proof_api") as api:
+            api.return_value = {"total_count": 1, "workflow_runs": [run]}
+            self.assertEqual(ember_runner.push_focus(repo, branch, head, selectors, 100), run["id"])
+            for runs in ([run, dict(run, id=2)], [dict(run, event="workflow_dispatch")],
+                         [dict(run, head_branch="other")], [dict(run, head_sha="wrong")],
+                         [dict(run, path="other.yml")], [dict(run, head_commit=dict(id=head, message="Update"))]):
+                api.return_value = {"total_count": len(runs), "workflow_runs": runs}
+                with self.subTest(runs=runs), self.assertRaises(ember_runner.ProofError):
+                    ember_runner.push_focus(repo, branch, head, selectors, 100)
+            api.return_value = run
+            with self.assertRaises(ember_runner.ProofError):
+                ember_runner.focus_green(repo, branch, head, "src/editor.test.tsx", run["id"], 100,
+                                         run["path"], event="push")
+            for invalid in ("tests/test_editor.py", "src/../editor.test.ts", "src/b.test.ts --help",
+                            "tests/e2e/editor.spec.ts", "src/editor.test.tsx::case"):
+                api.return_value = self._push_run(head, invalid, repository={"full_name": repo})
+                with self.subTest(invalid=invalid), self.assertRaises(ember_runner.ProofError):
+                    ember_runner.focus_green(repo, branch, head, invalid, run["id"], 100, run["path"], event="push")
+
     def test_manual_proof_routes_keep_the_dispatch_receipt(self):
         for repo, branch, workflow in (("banodoco/astrid-runtime", "task/126/TS-2", "focused-proof.yml"),
+                                       ("banodoco/astrid-app", "other", "focused-proof.yml"),
+                                       ("banodoco/astrid-app", "task/126/TS-2", "custom.yml"),
                                        ("banodoco/astrid-agent", "other", "focused-proof.yml"),
                                        ("banodoco/astrid-agent", "task/126/TS-2", "custom.yml")):
             with self.subTest(repo=repo, branch=branch, workflow=workflow):
@@ -694,10 +802,489 @@ class EmberRunnerTests(unittest.TestCase):
                 self.assertEqual(run.call_args_list[0].kwargs["timeout"], min(deadline, 45))
                 self.assertEqual(sleep.call_args_list, [mock.call(seconds) for seconds in waits])
 
+    def test_pack_pr_is_found_or_opened_once_as_a_draft(self):
+        import dataclasses
+
+        # GitHub spells a repository as its name is cased; the card's repository is casefolded.
+        repo, branch, head = "banodoco/steerable-motion", "task/141/EX-8", "c" * 40
+        spec = dataclasses.replace(self._spec(), plan="141", card="EX-8", repo=repo, landing="pack-pr")
+        pr = {"number": 98, "state": "open", "draft": True, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/98",
+              "head": {"repo": {"full_name": "banodoco/Steerable-Motion"}, "ref": branch, "sha": head}}
+        # The default branch is read first, so a refusal anywhere below can still name where the PR goes.
+        found = lambda r, endpoint, deadline, **kw: {"default_branch": "main"} if endpoint == "" else [pr]
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=found) as api:
+            self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
+        self.assertEqual(api.call_args_list, [mock.call(repo, "", 100),
+                                              mock.call(repo, "pulls?state=open&head=banodoco%3Atask%2F141%2FEX-8", 100)])
+        created = []
+
+        def hosted(r, endpoint, deadline, *, payload=None):
+            if endpoint == "":
+                return {"default_branch": "main"}
+            if endpoint == "pulls":
+                created.append(payload)
+                return pr
+            return [pr] if created else []
+
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=hosted):
+            self.assertEqual(ember_runner.open_pack_pr(spec, branch, head, 100), pr)
+        self.assertEqual(created, [{"head": branch, "base": "main", "draft": True, "title": "EX-8 pack proof",
+                                    "body": f"{spec.board_url}\n\nHead: {head}"}])
+        # Two open PRs, one at another head, one of another repository or one marked ready for review
+        # refuse; one never listed after it opens refuses too.
+        def listing(pulls):
+            return lambda r, endpoint, deadline, **kw: {"default_branch": "main"} if endpoint == "" else pulls
+
+        for pulls in ([pr, pr], [dict(pr, head=dict(pr["head"], sha="d" * 40))],
+                      [dict(pr, head=dict(pr["head"], repo={"full_name": "banodoco/poms_packs"}))],
+                      [dict(pr, draft=False)]):
+            with self.subTest(pulls=pulls), mock.patch.object(ember_runner, "_proof_api", side_effect=listing(pulls)), \
+                    self.assertRaisesRegex(ember_runner.ProofError, "pack PR"):
+                ember_runner.open_pack_pr(spec, branch, head, 100)
+        never = lambda r, endpoint, deadline, **kw: {"default_branch": "main"} if endpoint == "" else []
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=never), \
+                self.assertRaisesRegex(ember_runner.ProofError, "not listed"):
+            ember_runner.open_pack_pr(spec, branch, head, 100)
+
+    def test_a_pack_pr_github_refuses_to_open_is_named_for_the_lead(self):
+        """An App without pull-request write (HTTP 403), or a host whose `gh` shim exits 4: GitHub
+        refuses the draft's lookup or creation outright, so none was created here and the refusal
+        names where the PR goes. A failure that may have changed something is no such refusal."""
+        import dataclasses
+
+        repo, branch, head = "banodoco/steerable-motion", "task/141/EX-12", "c" * 40
+        spec = dataclasses.replace(self._spec(), plan="141", card="EX-12", repo=repo, landing="pack-pr")
+        refused = ember_runner.ProofRefused("GitHub request refused at pulls: gh exited 1: gh api … (HTTP 403)")
+        listing = f"pulls?state=open&head=banodoco%3Atask%2F141%2FEX-12"
+        calls = []
+
+        def host(failing, error):
+            def api(r, endpoint, deadline, *, payload=None):
+                calls.append(endpoint)
+                if endpoint == failing:
+                    raise error
+                return {"default_branch": "main"} if endpoint == "" else []
+            return api
+
+        for failing, base in (("", None), (listing, "main"), ("pulls", "main")):
+            calls.clear()
+            with self.subTest(refused_at=failing), mock.patch.object(ember_runner, "_proof_api", side_effect=host(failing, refused)), \
+                    self.assertRaises(ember_runner.PrRefused) as raised:
+                ember_runner.open_pack_pr(spec, branch, head, 100)
+            self.assertEqual((raised.exception.base, raised.exception.detail), (base, str(refused)))
+            self.assertEqual(calls[-1] == "pulls", failing == "pulls", "only a refused creation reaches the POST")
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=host("pulls", ember_runner.ProofUnavailable("lost"))), \
+                self.assertRaisesRegex(ember_runner.ProofUnavailable, "lost"):
+            ember_runner.open_pack_pr(spec, branch, head, 100)
+
+    def test_a_failed_gh_call_is_named_with_its_argv_and_stderr_and_without_credentials(self):
+        """A recorded reason names the call that failed: its program and exit code, its argv and the
+        last lines of its stderr, with tokens and a URL's credentials removed."""
+        jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.eyJhIjoiYiJ9"
+        text = ember_runner.redact(
+            f"-H 'Authorization: token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234' -H 'Authorization: Bearer {jwt}' "
+            "https://x-access-token:ghs_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567@github.com/o/r.git?access_token=abc123 "
+            f"-f token=zzzz --token wwww Bearer {jwt} -H 'Authorization: token {'0123456789abcdef' * 3}' "
+            "https://github.com/banodoco/astrid-dev.git -f title=Record lane x")
+        self.assertNotRegex(text, r"ghp_|ghs_|eyJ|access_token=abc|token=zzzz|wwww|0123456789abcdef")
+        self.assertIn("https://github.com/banodoco/astrid-dev.git -f title=Record lane x", text)
+        self.assertEqual(text.count("***"), 8)
+        # A URL's userinfo goes; the `@` before its host stays.
+        self.assertIn("https://***@github.com/o/r.git?access_token=***", text)
+        # A signed URL's query credentials (with the rest of the URL after them), a legacy `v1.` token
+        # and a token flag at the very start are removed too; `sig` alone names no other field.
+        for field in ("sig", "signature", "X-Amz-Signature", "X-Amz-Credential", "credential", "jwt"):
+            with self.subTest(field=field):
+                self.assertEqual(ember_runner.redact(f"https://h.example/p?{field}=s3cr3t&x=1"),
+                                 f"https://h.example/p?{field}=***")
+        self.assertEqual(ember_runner.redact("v1." + "0123456789abcdef" * 2 + "01234567"), "***")
+        self.assertEqual(ember_runner.redact("--token wwww gh api x"), "--token *** gh api x")
+        self.assertEqual(ember_runner.redact("design=x assignment=y"), "design=x assignment=y")
+        self.assertEqual(ember_runner.command_failure(
+            ["git", "push", "origin", "HEAD:refs/heads/x"], 128, "remote: rejected\nfatal: failed to push\n"),
+            "git exited 128: git push origin HEAD:refs/heads/x | stderr: remote: rejected | fatal: failed to push")
+        # The last twenty lines of stderr, one line for an argument's line breaks, nothing without stderr.
+        self.assertEqual(ember_runner.command_failure(["gh", "api", "x"], 4, "one\ntwo\nthree\nfour\n\n"),
+                         "gh exited 4: gh api x | stderr: one | two | three | four")
+        self.assertEqual(ember_runner.command_failure(["gh", "api", "x", "-f", "body=a\n\nb"], 4, None),
+                         "gh exited 4: gh api x -f 'body=a  b'")
+        self.assertEqual(ember_runner.command_failure("gh api x", 1, b"bytes stderr"), "gh exited 1: gh api x | stderr: bytes stderr")
+        # The argv and the stderr tail are each bounded, so a reason stays a line a receipt can hold.
+        long = ember_runner.command_failure(["gh", "api", "x" * 700], 1, "\n".join("line" for _ in range(50)))
+        self.assertEqual(long, f"gh exited 1: gh api {'x' * 592}… | stderr: " + " | ".join(["line"] * 20))
+
+    def test_a_failed_command_carries_the_tail_of_its_stderr_and_no_credential(self):
+        """A failed command's reason holds the tail of its stderr, its last 20 lines within 2000
+        characters, and a longer tail keeps its end, where a command says why it failed. No credential
+        survives in it, from the argv or the stderr: tokens, a URL's userinfo, an `x-access-token:` or
+        `Authorization:` header and a token or signed query string are removed."""
+        lines = [f"line {n}" for n in range(1, 26)]
+        self.assertEqual(ember_runner.command_failure(["git", "fetch", "origin"], 128, "\n".join(lines)),
+                         "git exited 128: git fetch origin | stderr: " + " | ".join(lines[5:]))
+        wide = " | ".join(f"{n:04d} " + "y" * 190 for n in range(20))
+        cut = ember_runner.command_failure(["git", "x"], 1, "\n".join(wide.split(" | ")))
+        self.assertEqual(cut, f"git exited 1: git x | stderr: …{wide[-1999:]}")
+        text = ember_runner.command_failure(
+            ["git", "-C", "/home/u/ember/base/astrid-agent", "fetch", "origin",
+             "https://x-access-token:ghs_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567@github.com/o/r.git?token=abc123"], 128,
+            "fatal: unable to access 'https://user:s3cr3t@github.com/o/r.git/': Could not resolve host\n"
+            "curl -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.eyJhIjoiYiJ9' "
+            "https://h.example/p?sig=s3cr3t&x=1\n"
+            "GITHUB_TOKEN=ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234 remote: denied\n"
+            "fatal: Authentication failed")
+        self.assertNotRegex(text, r"ghs_|ghp_|eyJ|s3cr3t|abc123|user:|Bearer [A-Za-z0-9]")
+        self.assertIn("git exited 128: git -C /home/u/ember/base/astrid-agent fetch origin "
+                     "'https://***@github.com/o/r.git?token=***", text)
+        self.assertIn(" | stderr: fatal: unable to access 'https://***@github.com/o/r.git/': Could not resolve host"
+                      " | curl -H 'Authorization: Bearer *** https://h.example/p?sig=***"
+                      " | GITHUB_TOKEN=*** remote: denied | fatal: Authentication failed", text)
+
+    def test_a_missing_or_non_git_base_clone_is_refused_by_its_path_and_base_dir(self):
+        """No worker starts from a directory that is missing or is no git repository of its own: the
+        refusal names the clone's path and says to pass `--base-dir`. A lane whose supervisor passed
+        none stopped at the default directory with no word of the path it looked in (20 Dec 2026)."""
+        spec = self._spec(repo="banodoco/astrid-agent")
+        hint = "pass --base-dir <directory holding a clone of astrid-agent>"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _, base_dir = self._seed_remote(tmp_path, "astrid-agent")
+            (tmp_path / "empty" / "astrid-agent").mkdir(parents=True)
+            (tmp_path / "seed" / "astrid-agent").mkdir()  # Only a directory inside another checkout.
+            for name, wrong in (("elsewhere", "not found: {} does not exist"),
+                                ("empty", "is not a git repository of its own: {}"),
+                                ("seed", "is not a git repository of its own: {}")):
+                with self.subTest(base_dir=name), self.assertRaises(ValueError) as raised:
+                    ember_runner.run_card(root=SCRIPTS_DIR.parent, plan=spec.plan, card=spec.card,
+                                          holder="h3-RS1.18-e1", provider="muse", model=ember_runner.DEFAULT_MODEL,
+                                          spec=spec, base_dir=tmp_path / name, worktree_dir=tmp_path / "worktrees")
+                self.assertEqual(str(raised.exception), "base clone of banodoco/astrid-agent "
+                                 + wrong.format(tmp_path / name / "astrid-agent") + f"; {hint}")
+                self.assertFalse((tmp_path / "worktrees").exists(), "no worktree is made for a refused clone")
+            # A clone reached through a symlinked directory is still the clone.
+            (tmp_path / "linked").mkdir()
+            (tmp_path / "linked" / "astrid-agent").symlink_to(base_dir / "astrid-agent")
+            self.assertIsNone(ember_runner.check_base_repo(tmp_path / "linked" / "astrid-agent", spec.repo))
+
+    def test_a_failed_runner_git_call_is_named_in_the_blocked_reason(self):
+        """A git call of the runner that fails inside a card is named in the BLOCKED reason after its
+        stage: its argv and the tail of its stderr, with credentials removed. The worker's own failed
+        command stays out of it (`test_dispatch_workers`)."""
+        token = "ghs_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567"
+        url = f"https://x-access-token:{token}@github.com/"
+        failed = subprocess.CalledProcessError(128, ["git", "-C", "/home/u/ember/base/astrid-agent", "fetch", "origin"],
+                                                stderr=f"remote: Invalid username or password. Authentication failed for '{url}'\n"
+                                                       f"fatal: Authentication failed for '{url}'\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _, base_dir = self._seed_remote(tmp_path)
+            with mock.patch.object(ember_runner, "_fetch_origin", side_effect=failed):
+                result = ember_runner.run_card(root=SCRIPTS_DIR.parent, plan="125", card="RS1.18",
+                                               holder="h3-RS1.18-e1", provider="muse", model=ember_runner.DEFAULT_MODEL,
+                                               spec=self._spec(), base_dir=base_dir, worktree_dir=tmp_path / "worktrees",
+                                               cache_dir=tmp_path / "cache", no_post=True)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertEqual(result["reason"],
+                             "fetch failed (git exited 128: git -C /home/u/ember/base/astrid-agent fetch origin"
+                             " | stderr: remote: Invalid username or password. Authentication failed for"
+                             " 'https://***@github.com/' | fatal: Authentication failed for 'https://***@github.com/')")
+            self.assertNotIn(token, str(result))
+            self.assertEqual(list((tmp_path / "worktrees").iterdir()), [])
+
+    def test_proof_workflow_path_is_a_plain_rest_read_that_names_a_failed_lookup(self):
+        """The workflow read is `gh api <endpoint>` with the JSON decoded here, a form a restricted
+        `gh` shim serves where it may refuse `--jq`. An absent workflow is None; a lookup that failed
+        for any other reason raises, naming the call."""
+        endpoint = "repos/banodoco/astrid-agent/contents/.github/workflows/focused-proof.yml"
+
+        def reply(returncode, stdout, stderr=""):
+            return subprocess.CompletedProcess(["gh", "api", endpoint], returncode, stdout, stderr)
+
+        for result, expected in ((reply(0, json.dumps({"path": ".github/workflows/focused-proof.yml"})), ".github/workflows/focused-proof.yml"),
+                                 (reply(1, "", "gh: Not Found (HTTP 404)"), None),
+                                 (reply(1, "", "HTTP 404: Not Found"), None)):
+            with self.subTest(stderr=result.stderr), mock.patch.object(ember_runner, "_run", return_value=result) as run:
+                self.assertEqual(ember_runner.proof_workflow_path("banodoco/astrid-agent", "focused-proof.yml"), expected)
+            self.assertEqual(run.call_args.args[0], ["gh", "api", endpoint])
+        for result, kind in ((reply(4, "", "gh: unserved call"), ember_runner.ProofRefused),
+                             (reply(1, "", "gh: Resource not accessible by integration (HTTP 403)"), ember_runner.ProofRefused),
+                             (reply(1, "", "gh: HTTP 502 (HTTP 502)"), ember_runner.ProofUnavailable)):
+            with self.subTest(stderr=result.stderr), mock.patch.object(ember_runner, "_run", return_value=result), \
+                    self.assertRaises(kind) as raised:
+                ember_runner.proof_workflow_path("banodoco/astrid-agent", "focused-proof.yml")
+            self.assertIs(type(raised.exception), kind)
+            self.assertIn(f"gh api {endpoint} | stderr: {result.stderr}", str(raised.exception))
+        with mock.patch.object(ember_runner, "_run", return_value=reply(0, "not json")), \
+                self.assertRaisesRegex(ember_runner.ProofUnavailable, "returned no workflow path"):
+            ember_runner.proof_workflow_path("banodoco/astrid-agent", "focused-proof.yml")
+
+    def test_a_refused_gh_api_request_says_so_and_nothing_changed(self):
+        """`_proof_api` tells an outright refusal (exit 4, or an HTTP 4xx answer such as an App
+        without pull-request write) from a failure that may have changed something, and names the
+        call and its stderr in both. A refused creation is then tried once more through `gh pr
+        create`: refused there too, the refusal names both calls; any other outcome of that call
+        raises as it is and nothing follows it, since a PR may have opened."""
+        rest = ["gh", "api", "repos/banodoco/astrid-dev/pulls", "--method", "POST", "--input", "-"]
+        payload = {"head": "progress/x", "base": "main", "title": "Record dependable reservations",
+                   "body": "records\n\nHead: abc"}
+        fallback = ["gh", "pr", "create", "--repo", "banodoco/astrid-dev", "--base", "main", "--head", "progress/x",
+                    "--title", "Record dependable reservations", "--body", payload["body"]]
+        create = ("gh pr create --repo banodoco/astrid-dev --base main --head progress/x "
+                  "--title 'Record dependable reservations' --body 'records  Head: abc'")
+
+        def reply(cmd, returncode, stderr):
+            return subprocess.CompletedProcess(cmd, returncode, "", stderr)
+
+        def host(result, after):
+            """`_run` with `gh api` answering `result` and the `gh pr create` that follows a refusal
+            answering `after`, or raising it; and the commands it saw."""
+            seen = []
+
+            def run(cmd, **kwargs):
+                seen.append(list(cmd))
+                if cmd == fallback:
+                    if isinstance(after, Exception):
+                        raise after
+                    return after
+                return result
+            return seen, run
+
+        def proof_api():
+            return ember_runner._proof_api("banodoco/astrid-dev", "pulls", time.monotonic() + 30, payload=payload)
+
+        for code, stderr, kind in ((4, "gh: unserved call", ember_runner.ProofRefused),
+                                   (1, "gh: Resource not accessible by integration (HTTP 403)", ember_runner.ProofRefused),
+                                   (1, "gh: HTTP 502: Bad Gateway (HTTP 502)", ember_runner.ProofUnavailable),
+                                   (1, "gh: connection reset by peer", ember_runner.ProofUnavailable)):
+            seen, run = host(reply(rest, code, stderr), reply(fallback, 4, "gh: GraphQL is unserved"))
+            with self.subTest(stderr=stderr), mock.patch.object(ember_runner, "_run", side_effect=run), \
+                    self.assertRaises(kind) as raised:
+                proof_api()
+            self.assertIs(type(raised.exception), kind)
+            detail = f"gh exited {code}: gh api repos/banodoco/astrid-dev/pulls --method POST --input - | stderr: {stderr}"
+            if kind is ember_runner.ProofRefused:
+                # Nothing was created by the refused REST call, so `gh pr create` was tried once.
+                self.assertEqual(seen, [rest, fallback])
+                self.assertEqual(str(raised.exception), "GitHub request refused at pulls: gh exited 4: "
+                                 f"{create} | stderr: gh: GraphQL is unserved (after {detail})")
+            else:
+                self.assertEqual(seen, [rest], "a failure that may have changed something is not tried again")
+                self.assertEqual(str(raised.exception), f"GitHub request failed at pulls: {detail}")
+        # The `gh pr create` after a refused REST call may fail the same way: a 5xx answer, a timeout
+        # or an answer that is no PR URL may each have opened a PR. Each raises as it is, and nothing
+        # follows it.
+        for after, message in ((reply(fallback, 1, "gh: HTTP 502: Bad Gateway (HTTP 502)"),
+                                "GitHub request failed at pulls: gh exited 1: "
+                                f"{create} | stderr: gh: HTTP 502: Bad Gateway (HTTP 502)"),
+                               (subprocess.TimeoutExpired(fallback, 30), "hosted proof timed out at pulls"),
+                               (reply(fallback, 0, "unexpected output"), "missing or invalid GitHub response at pulls")):
+            seen, run = host(reply(rest, 4, "gh: unserved call"), after)
+            with self.subTest(fallback=type(after).__name__), mock.patch.object(ember_runner, "_run", side_effect=run), \
+                    self.assertRaises(ember_runner.ProofUnavailable) as raised:
+                proof_api()
+            self.assertIs(type(raised.exception), ember_runner.ProofUnavailable)
+            self.assertEqual(str(raised.exception), message)
+            self.assertEqual(seen, [rest, fallback])
+
+
+    def test_proof_api_pulls_falls_back_to_gh_pr_create_on_broker_exit_4(self):
+        seen = []
+
+        def fake_run(cmd, check=False, timeout=None, input_text=None):
+            seen.append(list(cmd))
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 4, stdout="", stderr="gh: To use GitHub CLI in automation")
+            if cmd[:3] == ["gh", "pr", "create"]:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="https://github.com/banodoco/Steerable-Motion/pull/104\n", stderr="")
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        payload = {"head": "task/141/EX-8", "base": "main", "draft": True,
+                   "title": "EX-8 pack proof", "body": "board\n\nHead: abc"}
+        with mock.patch.object(ember_runner, "_run", side_effect=fake_run):
+            opened = ember_runner._proof_api(
+                "banodoco/steerable-motion", "pulls", time.monotonic() + 30, payload=payload)
+        self.assertEqual(opened, {"number": 104, "html_url": "https://github.com/banodoco/Steerable-Motion/pull/104"})
+        self.assertEqual(seen[1][:3], ["gh", "pr", "create"])
+        self.assertIn("--draft", seen[1])
+        self.assertIn("banodoco/steerable-motion", seen[1])
+
+        def bad_run(cmd, check=False, timeout=None, input_text=None):
+            if cmd[:2] == ["gh", "api"]:
+                return subprocess.CompletedProcess(cmd, 4, stdout="", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="unexpected output\n", stderr="")
+
+        with mock.patch.object(ember_runner, "_run", side_effect=bad_run), \
+                self.assertRaisesRegex(ember_runner.ProofUnavailable, "invalid GitHub response"):
+            ember_runner._proof_api("banodoco/steerable-motion", "pulls", time.monotonic() + 30, payload=payload)
+
+    def test_pack_pr_checks_pass_fail_or_stay_pending(self):
+        def check(name, status="completed", conclusion="success"):
+            return dict(name=name, status=status, conclusion=conclusion)
+
+        repo, head = "banodoco/steerable-motion", "c" * 40
+        for runs, expected in (([check("lint"), check("tests", "in_progress", None)], False),
+                              ([check("lint"), check("tests", "queued", None)], False), ([], False),
+                              ([check("lint")], True), ([check("lint"), check("docs", conclusion="skipped"),
+                                                        check("info", conclusion="neutral")], True)):
+            with self.subTest(runs=runs), mock.patch.object(
+                    ember_runner, "_proof_api", return_value={"total_count": len(runs), "check_runs": runs}):
+                self.assertEqual(ember_runner.pack_pr_green(repo, 98, head, 100), expected)
+        for failed in (check("lint", conclusion="failure"), check("build", conclusion="cancelled"),
+                       check("e2e", conclusion="timed_out"), check("deploy", conclusion="action_required")):
+            with self.subTest(failed=failed), mock.patch.object(
+                    ember_runner, "_proof_api", return_value={"total_count": 1, "check_runs": [failed]}), \
+                    self.assertRaisesRegex(ember_runner.ProofFailed, f"pack PR #98 check {failed['name']} "):
+                ember_runner.pack_pr_green(repo, 98, head, 100)
+        with mock.patch.object(ember_runner, "_proof_api", return_value={"total_count": 2, "check_runs": [check("lint")]}), \
+                self.assertRaisesRegex(ember_runner.ProofError, "incomplete check list"):
+            ember_runner.pack_pr_green(repo, 98, head, 100)
+
+    def test_pack_pr_result_names_the_pr_where_a_run_would_be(self):
+        import dataclasses
+
+        spec = dataclasses.replace(self._spec(), repo="banodoco/steerable-motion", landing="pack-pr")
+        url = "https://github.com/banodoco/steerable-motion/pull/98"
+        ready = ember_runner.pack_pr_result(spec, "dependable-125-RS1.18-e1", "task/125/RS1.18", "a" * 40,
+                                            "b" * 40, "tests/test_inputs.py", url)
+        self.assertEqual((ready["status"], ready["run_id"], ready["run_url"], ready["selectors"]),
+                         ("READY-PROOF", None, url, "tests/test_inputs.py"))
+        self.assertIn(f"READY-PROOF banodoco/steerable-motion task/125/RS1.18 {'b' * 40} tests/test_inputs.py "
+                      f"(pack PR checks: {url}) claims left: none", ready["post"])
+        blocked = ember_runner.pack_pr_result(spec, "dependable-125-RS1.18-e1", "task/125/RS1.18", "a" * 40,
+                                              "b" * 40, "tests/test_inputs.py", url, "pack PR #98 check lint failure")
+        self.assertEqual((blocked["status"], blocked["reason"]), ("BLOCKED", "pack PR #98 check lint failure"))
+        self.assertIn(f"recommendation: inspect {url} before retrying", blocked["post"])
+
     def test_selector_extraction_preserves_node_and_tsx(self):
         self.assertEqual(ember_runner.extract_proof_selectors(
             "", "`tests/test_one.py::test_two` and `src/file.test.tsx`", "banodoco/astrid-runtime"),
             "tests/test_one.py::test_two src/file.test.tsx")
+
+    def test_selector_extraction_preserves_pack_and_subpack_paths_without_matching_urls(self):
+        self.assertEqual(
+            ember_runner.extract_proof_selectors(
+                "", "`subpacks/context_smashing/tests/test_omni_blend.py`", "banodoco/steerable-motion"),
+            "subpacks/context_smashing/tests/test_omni_blend.py",
+        )
+        self.assertEqual(
+            ember_runner.extract_proof_selectors(
+                "",
+                "From the root run `python -m pytest -q subpacks/context_smashing/tests/test_installed_blend.py::test_mid` "
+                "and `subpacks/dials/test_dial_loader.py` (see https://github.com/banodoco/Steerable-Motion/blob/main/tests/test_ignored.py).",
+                "banodoco/steerable-motion",
+            ),
+            "subpacks/context_smashing/tests/test_installed_blend.py::test_mid subpacks/dials/test_dial_loader.py",
+        )
+        self.assertEqual(
+            ember_runner.extract_proof_selectors("", "`scripts/test_ember_runner.py`", "banodoco/astrid-dev"),
+            "scripts/test_ember_runner.py",
+        )
+
+    def test_proof_selectors_match_accepts_reordered_and_subpack_paths_and_rejects_substitutions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = Path(tmp)
+            (wt / "tests/packs/steerable_motion").mkdir(parents=True)
+            (wt / "tests/packs/steerable_motion/test_reference_contract.py").write_text("", encoding="utf-8")
+            (wt / "subpacks/context_smashing/tests").mkdir(parents=True)
+            (wt / "subpacks/context_smashing/tests/test_omni_blend.py").write_text("", encoding="utf-8")
+            (wt / "evil/tests").mkdir(parents=True)
+            (wt / "evil/tests/test_omni_blend.py").write_text("", encoding="utf-8")
+
+            scope = "Steerable-Motion `providers/reference_contract.py`, `subpacks/context_smashing` fixtures."
+            expected_rs14 = "tests/packs/steerable_motion/test_reference_contract.py tests/test_omni_blend.py"
+            actual_rs14 = "subpacks/context_smashing/tests/test_omni_blend.py tests/packs/steerable_motion/test_reference_contract.py"
+            self.assertTrue(ember_runner.proof_selectors_match(
+                actual_rs14, expected_rs14, repo="banodoco/steerable-motion", scope=scope, worktree=wt))
+            self.assertTrue(ember_runner.proof_selectors_match(
+                "subpacks/context_smashing/tests/test_omni_blend.py", "tests/test_omni_blend.py",
+                repo="banodoco/steerable-motion", scope=scope, worktree=wt))
+            # Order-insensitive exact match.
+            self.assertTrue(ember_runner.proof_selectors_match(
+                "tests/test_b.py tests/test_a.py", "tests/test_a.py tests/test_b.py",
+                repo="banodoco/astrid-agent"))
+
+            # Refusals: missing file, unapproved prefix, traversal, truncation, duplicate, drop, substitute, App prefix.
+            for actual, expected, repo in (
+                ("subpacks/context_smashing/tests/test_missing.py", "tests/test_missing.py", "banodoco/steerable-motion"),
+                ("evil/tests/test_omni_blend.py", "tests/test_omni_blend.py", "banodoco/steerable-motion"),
+                ("subpacks/../tests/test_omni_blend.py", "tests/test_omni_blend.py", "banodoco/steerable-motion"),
+                ("tests/test_installed_blend.py", "subpacks/context_smashing/tests/test_installed_blend.py", "banodoco/steerable-motion"),
+                ("tests/packs/steerable_motion/test_reference_contract.py", expected_rs14, "banodoco/steerable-motion"),
+                ("tests/test_omni_blend.py tests/test_omni_blend.py", expected_rs14, "banodoco/steerable-motion"),
+                ("tests/test_other.py tests/packs/steerable_motion/test_reference_contract.py", expected_rs14, "banodoco/steerable-motion"),
+                ("nested/src/a.test.ts", "src/a.test.ts", "banodoco/astrid-app"),
+            ):
+                with self.subTest(actual=actual, expected=expected, repo=repo):
+                    self.assertFalse(ember_runner.proof_selectors_match(
+                        actual, expected, repo=repo, scope=scope, worktree=wt))
+
+            # Shadowing: once a root-level `tests/test_omni_blend.py` exists, a subpack copy cannot substitute for it.
+            (wt / "tests/test_omni_blend.py").write_text("", encoding="utf-8")
+            self.assertFalse(ember_runner.proof_selectors_match(
+                actual_rs14, expected_rs14, repo="banodoco/steerable-motion", scope=scope, worktree=wt))
+
+    def test_pack_pr_native_handoff_accepts_repo_rooted_subpack_proof_trailer(self):
+        import dataclasses
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote, base_sha = self._seed_remote(root, "steerable-motion")
+            seed = root / "seed_sm"
+            subprocess.run(["git", "clone", str(remote), str(seed)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(seed), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(seed), "checkout", "release/17/plan-125"], check=True, capture_output=True)
+            (seed / "tests/packs/steerable_motion").mkdir(parents=True)
+            (seed / "tests/packs/steerable_motion/test_reference_contract.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+            (seed / "subpacks/context_smashing/tests").mkdir(parents=True)
+            (seed / "subpacks/context_smashing/tests/test_omni_blend.py").write_text("def test_blend(): pass\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(seed), "commit", "-m", "seed pack tests"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(seed), "push", "origin", "release/17/plan-125"], check=True, capture_output=True)
+            base_sha = subprocess.run(["git", "-C", str(seed), "rev-parse", "HEAD"], check=True, text=True, capture_output=True).stdout.strip()
+            subprocess.run(["git", "-C", str(root / "base/steerable-motion"), "fetch", "origin"], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root / "base/steerable-motion"), "config", "user.email", "t@example.com"], check=True)
+            subprocess.run(["git", "-C", str(root / "base/steerable-motion"), "config", "user.name", "Test"], check=True)
+
+            spec = dataclasses.replace(
+                self._spec(
+                    repo="banodoco/steerable-motion",
+                    proof=("From the Steerable-Motion root run `python -m pytest -q "
+                           "tests/packs/steerable_motion/test_reference_contract.py`, then from the subpack run "
+                           "`python -m pytest -q tests/test_omni_blend.py`."),
+                ),
+                plan="140",
+                card="RS1.4",
+                route="X",
+                scope="Steerable-Motion `tests/packs/steerable_motion/test_reference_contract.py`, `subpacks/context_smashing`",
+                plan_branch=base_sha,
+                pinned_sha=base_sha,
+                landing="pack-pr",
+            )
+            trailer = "subpacks/context_smashing/tests/test_omni_blend.py tests/packs/steerable_motion/test_reference_contract.py"
+            handed = {}
+
+            def native_reply(_prompt_file, worktree_path, _deadline):
+                target = worktree_path / "subpacks/context_smashing/tests/test_omni_blend.py"
+                target.write_text("def test_blend(): assert True\n", encoding="utf-8")
+                return f"COMMIT subpacks/context_smashing/tests/test_omni_blend.py\nProof: {trailer}\n"
+
+            def handoff(base, head, selectors, worktree_path):
+                handed.update(base=base, head=head, selectors=selectors, worktree=str(worktree_path))
+                return dict(status="PROOF_PENDING", base_sha=base, head_sha=head, selectors=selectors)
+
+            with mock.patch.object(ember_runner, "load_card_spec", return_value=spec):
+                result = ember_runner.run_card(
+                    root=SCRIPTS_DIR.parent, plan=spec.plan, card=spec.card,
+                    holder="steerable-motion-140-RS1.4-1", max_steps=40,
+                    provider=ember_runner.PARENT_PROVIDER, model="claude-sonnet-5-5", effort="high",
+                    allowed_paths=("subpacks/context_smashing", "tests/packs/steerable_motion"),
+                    native_handoff=native_reply, focused_handoff=handoff,
+                    base_dir=root / "base", worktree_dir=root / "worktrees", cache_dir=root / "cache",
+                    poll_interval=0,
+                )
+            self.assertEqual(result["status"], "PROOF_PENDING", result)
+            self.assertEqual(handed["selectors"], trailer)
 
     def test_records_matrix_needs_complete_distinct_successful_jobs_and_aggregate(self):
         jobs = self._jobs()
@@ -721,6 +1308,132 @@ class EmberRunnerTests(unittest.TestCase):
             result = self._run_card(self._spec(), root, fake, create_records_pr=True)
             self.assertEqual(result["status"], "READY-PROOF")
             self.assertEqual(sum(cmd[2].endswith("/pulls") for cmd, _ in seen["gh_calls"]), 1)
+
+    def test_a_records_draft_github_refuses_to_open_is_named_in_the_block(self):
+        """An App without pull-request write, or a `gh` shim that exits 4: the draft this proof would
+        open is refused, by the REST call and by the `gh pr create` that follows a refusal. The
+        worker's branch is pushed, so the BLOCKED names the PR to open and both refused calls, and
+        nothing is closed."""
+        refused = "gh: Resource not accessible by integration (HTTP 403)"
+        spec = self._spec()
+        line = f"PR to open: banodoco/astrid-dev task/{spec.plan}/{spec.card} -> main"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            inner = self._gh_stub(seen, pulls=[], runs=[{}], jobs=[])
+            refused_calls = []
+
+            def fake(cmd, **kwargs):
+                # An App without pull-request write: refused by REST, then by `gh pr create`.
+                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd \
+                        or cmd[:3] == ["gh", "pr", "create"]:
+                    refused_calls.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 1, "", refused)
+                return inner(cmd, **kwargs)
+
+            result = self._run_card(spec, root, fake, create_records_pr=True)
+        self.assertEqual(refused_calls, [
+            ["gh", "api", "repos/banodoco/astrid-dev/pulls", "--method", "POST", "--input", "-"],
+            ["gh", "pr", "create", "--repo", "banodoco/astrid-dev", "--base", "main", "--head", "task/125/RS1.18",
+             "--title", "RS1.18 records proof", "--body", f"{spec.board_url}\n\nHead: {seen['head']}", "--draft"]])
+        self.assertEqual((result["status"], result["records_pr"]), ("BLOCKED", None))
+        self.assertEqual(result["reason"], line + " (GitHub request refused at pulls: gh exited 1: gh pr create "
+                         "--repo banodoco/astrid-dev --base main --head task/125/RS1.18 --title 'RS1.18 records proof' "
+                         f"--body '{spec.board_url}  Head: {seen['head']}' --draft | stderr: {refused} "
+                         "(after gh exited 1: gh api repos/banodoco/astrid-dev/pulls --method POST --input - "
+                         f"| stderr: {refused}))")
+        self.assertIn(f"BLOCKED {spec.card} {line}", result["post"])
+        self.assertFalse(any("PATCH" in cmd for cmd, _ in seen["gh_calls"]), "nothing was created to close")
+
+    def test_a_records_draft_refused_by_github_reaches_the_board_as_one_blocked_post(self):
+        """The refusal is published: one comment goes to the card's board, the BLOCKED naming the PR to
+        open and both refused calls, and nothing else is posted."""
+        refused = "gh: unserved call"
+        spec = self._spec()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            inner = self._gh_stub(seen, pulls=[], runs=[{}], jobs=[])
+
+            def fake(cmd, **kwargs):
+                # A `gh` shim that exits 4 on the REST call and on the `gh pr create` that follows.
+                if cmd[:2] == ["gh", "api"] and cmd[2].endswith("/pulls") and "POST" in cmd \
+                        or cmd[:3] == ["gh", "pr", "create"]:
+                    return subprocess.CompletedProcess(cmd, 4, "", refused)
+                return inner(cmd, **kwargs)
+
+            result = self._run_card(spec, root, fake, create_records_pr=True)
+            create = (f"gh pr create --repo banodoco/astrid-dev --base main --head task/{spec.plan}/{spec.card} "
+                      f"--title '{spec.card} records proof' --body '{spec.board_url}  Head: {seen['head']}' --draft")
+            line = (f"PR to open: banodoco/astrid-dev task/{spec.plan}/{spec.card} -> main (GitHub request refused at "
+                    f"pulls: gh exited 4: {create} | stderr: {refused} "
+                    f"(after gh exited 4: gh api repos/banodoco/astrid-dev/pulls --method POST --input - "
+                    f"| stderr: {refused}))")
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], line)
+        posts = [(cmd, body) for cmd, body in seen["gh_calls"] if cmd[:3] == ["gh", "issue", "comment"]]
+        self.assertEqual(posts, [(["gh", "issue", "comment", str(spec.board_number), "--repo", "banodoco/astrid-dev",
+                                  "--body-file", "-"], result["post"])])
+        self.assertIn(f"BLOCKED {spec.card} {line}", posts[0][1])
+        self.assertNotIn("READY-PROOF", posts[0][1])
+
+    def test_ephemeral_records_draft_is_closed_after_the_proof(self):
+        """A `records proof` draft the proof itself opens is closed on the way out, pass or fail, so
+        a proof run never leaves a zombie draft. The comment names why, then the REST close lands."""
+        repo = "banodoco/astrid-dev"
+        for jobs, status in ((self._jobs(), "READY-PROOF"),
+                             ([{"name": "documentation-tests", "status": "completed",
+                                "conclusion": "failure"}], "BLOCKED")):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._seed_remote(root)
+                seen = {"gh_calls": []}
+                fake = self._gh_stub(seen, pulls=[], runs=[{}], jobs=jobs)
+                result = self._run_card(self._spec(), root, fake, create_records_pr=True)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["records_pr"], 3947)
+                calls = [cmd for cmd, _ in seen["gh_calls"] if cmd[:2] == ["gh", "api"]]
+                self.assertEqual([c for c in calls if c[2].endswith("/pulls")],
+                                 [["gh", "api", f"repos/{repo}/pulls", "--method", "POST", "--input", "-"]])
+                self.assertEqual([c for c in calls if c[2].endswith("/comments")],
+                                 [["gh", "api", f"repos/{repo}/issues/3947/comments",
+                                   "--method", "POST", "--input", "-"]])
+                self.assertEqual([c for c in calls if "PATCH" in c],
+                                 [["gh", "api", f"repos/{repo}/pulls/3947",
+                                   "--method", "PATCH", "-f", "state=closed"]])
+
+    def test_a_pre_existing_records_pr_is_never_closed(self):
+        """The proof only ever verifies a PR it found; it closes only a draft it opened itself."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root)
+            seen = {"gh_calls": []}
+            fake = self._gh_stub(seen, pulls=[{}], runs=[{}], jobs=self._jobs())
+            result = self._run_card(self._spec(), root, fake)
+            self.assertEqual(result["status"], "READY-PROOF")
+            self.assertEqual(result["records_pr"], 3947)
+            calls = [cmd for cmd, _ in seen["gh_calls"] if cmd[:2] == ["gh", "api"]]
+            self.assertFalse(any(c[2].endswith("/pulls") or "PATCH" in c
+                                 or c[2].endswith("/comments") for c in calls))
+
+    def test_records_draft_cleanup_can_be_declined_without_touching_the_proof(self):
+        spec = self._spec()
+        branch, head, base = spec.task_branch, "b" * 40, "a" * 40
+        run, jobs = self._records_run(head), self._jobs()
+        opened = self._pr(head)
+        calls = [[], {"number": 77}, [opened], {"workflow_runs": [run]},
+                 {"total_count": len(jobs), "jobs": jobs}, [opened]]
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=calls), \
+                mock.patch.object(ember_runner, "close_ephemeral_pr") as close:
+            result = ember_runner.prove_on_records_pr(
+                spec, "dependable-125-RS1.18-e1", branch, head, "test_check_docs.py", no_post=True,
+                poll_interval=0, deadline=time.monotonic() + 30, steps=2, base_sha=base, start_time=0.0,
+                create_records_pr=True, close_created_pr=False)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertEqual(result["records_pr"], 3947)
+        close.assert_not_called()
 
     def test_run_ember_card_proves_on_the_records_pr_for_astrid_dev(self):
         """An astrid-dev card dispatches no workflow: its proof is its records PR's shards."""
@@ -906,6 +1619,18 @@ class EmberRunnerCloudTests(unittest.TestCase):
         self.assertIn(["git", "-C", "/base", "fetch", "origin"], seen)
         self.assertIn(["git", "-C", "/base", "fetch", "origin",
                        "+refs/heads/release/17/plan-126:refs/remotes/origin/release/17/plan-126"], seen)
+
+    def test_records_fetch_does_not_require_a_plan_branch_but_product_does(self):
+        from types import SimpleNamespace
+
+        with mock.patch.object(ember_runner, "_fetch_origin") as fetch:
+            dev = SimpleNamespace(repo="banodoco/astrid-dev", plan_branch="release/18/plan-142")
+            ember_runner._fetch_card_origin(["git", "-C", "/base"], 123, dev)
+            fetch.assert_called_once_with(["git", "-C", "/base"], 123, "")
+            fetch.reset_mock()
+            agent = SimpleNamespace(repo="banodoco/astrid-agent", plan_branch="release/18/plan-142")
+            ember_runner._fetch_card_origin(["git", "-C", "/base"], 123, agent)
+            fetch.assert_called_once_with(["git", "-C", "/base"], 123, "release/18/plan-142")
 
     def test_a_green_proof_with_only_a_failed_post_exits_zero_and_says_so(self):
         for status, post_failed, code in (("READY-PROOF", True, 0), ("READY-PROOF", False, 0), ("BLOCKED", False, 1)):

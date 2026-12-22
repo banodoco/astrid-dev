@@ -1,17 +1,21 @@
-"""One Astrid deployer pass. Preview by default. See docs/task-dispatch.md."""
+"""One Astrid programmatic dispatcher pass. Preview by default. See docs/task-dispatch.md."""
 from __future__ import annotations
 
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import fcntl
+import inspect
 import json
+import math
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -22,10 +26,15 @@ import uuid
 
 from otto.config import load_workspace
 from otto.transitions import invoke
+import otto.runtime.routing as otto_routing
 
 import ember_runner as runner
+import glm_runner as modal
+import landing_scope
 import otto_dev as dev
-from records import lane_brief, lane_deployer, section
+from records import lane_brief, lane_dispatcher, section
+
+lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
 
 
@@ -41,6 +50,152 @@ class Job:
     native: bool = False
     integrate: bool = False
     authority: str = ""
+    codex_config: str = ""
+    key_env: str = ""
+    modal_binding: dict | None = None  # DeepSeek Flash spend ledger for an N card.
+    retry_tip: str = ""  # A permitted retry starts on, and replaces only, this preserved task tip.
+    fork_base: str = ""  # Where that preserved branch joins the destination.
+    timeout_seconds: int | None = None  # A permitted per-card worker budget; None keeps the runner default.
+    managed_profile: str = ""
+    also: tuple = ()  # One job per other repository of a card that spans several (the grant's `also`).
+    reserved: bool = False  # A first start under the holder's own reservation: claimed already, never started.
+    proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
+    recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
+
+    @property
+    def repositories(self):
+        """This job, then each other repository's, in the order one holder runs them."""
+        return (self, *self.also)
+
+
+PARENT = runner.PARENT_PROVIDER
+TRANSPORTS = ("cli", "native")
+MANAGED_PROFILE = runner.MANAGED_PROFILE
+DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
+DEEPSEEK_LEDGER = "deepseek-flash-ledger.json"
+MANAGED_ASTRA = dict(transport="native", model="aws/us.openai.gpt-6.3-astra", effort="high")
+MANAGED_XHARD = dict(transport="native", model="aws/us.anthropic.claude-sonnet-5-5", effort="default")
+MANAGED_SHARD = dict(transport="native", model="gcp/google/gemini-4-neon", effort="high")
+
+#: The managed routes the routing file may define: N, X and S bind an author, review and
+#: plan_judgment the read-only review roles. Nothing else in a managed permit is overridable.
+MANAGED_ROUTES = ("N", "X", "S", "review", "plan_judgment")
+
+#: A resolved model whose leading segment names a Codex CLI worker (`codex-astra`, `codex-sol`).
+CODEX_WORKER = re.compile(r"^codex(?:[/-]|$)")
+
+
+TIMEOUT_MINUTES = (10, 240)
+
+
+def card_timeout(grant):
+    """The worker budget a permit grants one card, `timeout_minutes` (10 to 240), in seconds.
+    Absent means the runner's default. Anything else refuses, so a typo never runs unbounded."""
+    minutes = grant.get("timeout_minutes")
+    if minutes is None:
+        return None
+    if type(minutes) is not int or not TIMEOUT_MINUTES[0] <= minutes <= TIMEOUT_MINUTES[1]:
+        raise ValueError(f"timeout_minutes must be a whole number from {TIMEOUT_MINUTES[0]} to {TIMEOUT_MINUTES[1]}")
+    return minutes * 60
+
+
+def _binding_from_route(entry):
+    """One routing-file entry as a managed binding: its exact model and effort, and its declared
+    transport — except that a Codex CLI worker (`codex-astra`, `codex-sol`, …) always runs cli."""
+    transport = "cli" if CODEX_WORKER.match(entry["model"]) else entry["transport"]
+    binding = dict(transport=transport, model=entry["model"], effort=entry["effort"])
+    if transport == "cli":
+        binding.update({k: entry[k] for k in ("codex_config", "key_env") if entry.get(k)})
+    return binding
+
+
+def _load_routing_overrides():
+    """The managed route bindings the routing file defines, or {} when none is configured.
+
+    The routing file — `OTTO_MODEL_ROUTING`, else `<workspace>/model-routing.yaml`, else
+    `~/.omp/agent/model-routing.yaml` — is the one place a model choice lives, so a managed permit
+    resolves its routes here rather than pinning an id in Python. No file anywhere leaves every
+    route on its static MANAGED_* default, so an isolated run behaves exactly as before."""
+    table = otto_routing.optional_routing(workspace=ROOT)
+    if not table:
+        return {}
+    return {route: _binding_from_route(table["routes"][route])
+            for route in MANAGED_ROUTES if route in table["routes"]}
+
+
+def managed_review():
+    """The managed review route's binding: the routing file's `review` route when it defines one,
+    else the static Astra default. Always independent, never a launch grant."""
+    return dict(**(_load_routing_overrides().get("review") or MANAGED_ASTRA),
+                independent=True, launch=False)
+
+
+def managed_routes(permit):
+    """Resolve the opt-in profile to its canonical author routes. A native binding runs on the
+    supervising parent. Each route comes from the routing file when it defines one; with no file
+    anywhere every route keeps its static MANAGED_* default."""
+    if permit["managed_profile"] != MANAGED_PROFILE:
+        raise ValueError("unknown managed_profile")
+    if "astra" in permit or "astra_transport" in permit:
+        raise ValueError("remove legacy astra and astra_transport from a managed permit")
+    bindings = {
+        "N": dict(transport="cli", model=modal.MANAGED_DEEPSEEK_MODEL, effort="default"),
+        "X": MANAGED_XHARD.copy(),
+        "S": MANAGED_SHARD.copy(),
+    }
+    bindings.update({route: binding for route, binding in _load_routing_overrides().items()
+                     if route in bindings})
+    routes = permit.get("routes", {})
+    if not isinstance(routes, dict) or any(
+            route not in bindings or binding != bindings[route] for route, binding in routes.items()):
+        raise ValueError("managed routes must match the modal-v1 bindings")
+    return bindings
+
+
+def route_binding(permit, route):
+    """A per-route binding from the permit's `routes`, or None for the shared `astra` binding."""
+    if "managed_profile" in permit:
+        if route not in ("N", "X", "S"):
+            raise ValueError("unsupported managed author route")
+        return managed_routes(permit)[route]
+    return (permit.get("routes") or {}).get(route)
+
+
+def transport(permit, route):
+    binding = route_binding(permit, route)
+    if binding is not None:
+        return binding["transport"]
+    shared = permit.get("astra_transport", "cli")
+    return shared.get(route, "cli") if isinstance(shared, dict) else shared
+
+
+def lane_of(permit, route, args):
+    """Which pass takes this X/S route: cli (ordinary), astra (--native-astra) or parent (--native-parent)."""
+    if transport(permit, route) == "cli":
+        return "cli"
+    return "parent" if route_binding(permit, route) is not None else "astra"
+
+
+def check_routes(permit):
+    # Each binding names its exact model and effort. Python cannot verify a native author's model.
+    if "managed_profile" in permit:
+        managed_routes(permit)
+        return
+    routes, shared = permit.get("routes", {}), permit.get("astra_transport", "cli")
+    if not (shared in TRANSPORTS or isinstance(shared, dict) and all(
+            r in ("X", "S") and t in TRANSPORTS for r, t in shared.items())):
+        raise ValueError("astra_transport is cli or native, or a map of X and S to one of them")
+    if not isinstance(routes, dict):
+        raise ValueError("routes binds only X or S")
+    for route, b in routes.items():
+        keys = {"transport", "model", "effort"} | ({"codex_config", "key_env"} if isinstance(b, dict)
+                                                    and b.get("transport") == "cli" else set())
+        if (route not in ("X", "S") or not isinstance(b, dict) or b.get("transport") not in TRANSPORTS
+                or not {"transport", "model", "effort"} <= set(b) <= keys
+                or not runner.parent_binding_ok(b["model"], b["effort"])
+                or b["transport"] == "cli" and "codex_config" not in b):
+            raise ValueError("routes binds only X or S to a transport, exact model and effort, "
+                             "and a cli route to its codex_config")
 
 
 def context(plan):
@@ -48,12 +203,497 @@ def context(plan):
     return dev._dev_context(ws, SimpleNamespace(plan=str(plan)))
 
 
+def plan_dispatcher(ctx):
+    """The Dispatcher line that deploys this plan, exactly where otto_dev grants its session the
+    dispatcher role: the plan's own lane brief when that line lists the plan, or, for a plan with
+    no lane of its own, the one lane brief whose Dispatcher line lists it
+    (`_dev_outside_dispatcher`). None otherwise. Two lane briefs listing a lane-less plan raise
+    as ambiguous."""
+    if dev._dev_dispatcher_plan(ctx):
+        return dev._dev_dispatcher(ctx)
+    return None if ctx.lane else dev._dev_outside_dispatcher(ctx)
+
+
+def plan_dispatched(ctx):
+    return bool(dev._dev_dispatcher_plan(ctx) or not ctx.lane and dev._dev_outside_dispatcher(ctx))
+
+
+def dispatch_brief(ctx):
+    """(path, text) of the lane brief the plan is dispatched under, or None."""
+    if ctx.lane:
+        return ctx.lane_path.as_posix(), ctx.lane_text
+    found = dev._dev_outside_brief(ctx)
+    return found[:2] if found else None
+
+
+def board_orchestrators(ctx):
+    """Who may stop or resume a holder on the plan board, as `_dev_plan_holders` reads it: a plan
+    with no lane of its own also counts its manager."""
+    found = dev._dev_role_ids(ctx.workspace, ctx, "orchestrator")
+    if dev._dev_dispatcher_plan(ctx):
+        return found
+    return found | dev._dev_role_ids(ctx.workspace, ctx, "manager")
+
+
+def direct_landing(ctx):
+    """`release/<N>/main` when the plan records no plan branch and its branch record (Plans and
+    order, or Run start's Release and landing) names its own release's main branch (Plan 124).
+    Such a card branches `task/<plan>/<card>` from that tip and proves there; the orchestrator
+    lands it by its own PR and closes it with `task close --pr` (`_dev_direct_main_landing`).
+    None for any plan with a plan branch; other branch-record faults still raise."""
+    try:
+        dev._dev_branch_pairs(ctx)
+        return None
+    except ValueError as exc:
+        if "not explicitly recorded" not in str(exc):
+            raise
+    branch = f"release/{ctx.release}/main"
+    # Otto keeps only the first clause of Release and landing as the branch record; read it whole.
+    landing = re.search(r"\*\*Release and landing:\*\*([^\n]*?)(?=\s\*\*[A-Z][\w ]*:\*\*|\n|$)",
+                        getattr(ctx, "inputs", "") or "")
+    record = f"{ctx.branch_record or ''} {landing[1] if landing else ''}".replace("\x60", "")
+    return branch if re.search(rf"(?<![\w/-]){re.escape(branch)}(?![\w/-])", record) else None
+
+
+def direct_pairs(ctx, card, repo, branch):
+    """The code repositories a direct-landing card may write, each landing on `branch`: those the
+    card names, plus the permit's repository. An astrid-dev records card has no such landing."""
+    owner = ctx.repository.split("/")[0].casefold()
+    names = {name.casefold() for name in dev._dev_card_repositories(dev._dev_task_row(ctx, card))}
+    if repo:
+        names.add(repo.split("/")[-1].casefold())
+    return {f"{owner}/{name}": branch for name in names - {"astrid-dev"}}
+
+
+def direct_main(spec):
+    """Whether this card lands directly on its release's main branch instead of a plan branch."""
+    return re.fullmatch(r"release/\d+/main", spec.plan_branch) is not None
+
+
+def pack_pr_landing(ctx, repo):
+    """The pinned revision `repo` is recorded at for this plan's pack-PR route, or None.
+
+    The branch record names the pack repositories reached by pack PR (no release branch,
+    staged in isolation); the plan, its inputs or the lane brief pins each one's revision.
+    Both records are the plan's own (`runner.pack_pr_pins`), so a repository the plan does
+    not record that way, or records without a single pin, gets no landing here."""
+    if not repo:
+        return None
+    owner = (getattr(ctx, "repository", "") or "").split("/")[0]
+    key = repo if "/" in repo else f"{owner}/{repo}"
+    return runner.pack_pr_pins(ctx).get(key.casefold())
+
+
+def pack_pairs(ctx, card, repo, pin):
+    """The one repository a pack-PR card may write, branched `task/<plan>/<card>` from its pin.
+    Nothing else is writable: no plan-branch repository joins a pack card's pairs."""
+    owner = (getattr(ctx, "repository", "") or "").split("/")[0]
+    key = repo if "/" in repo else f"{owner}/{repo}"
+    return {key.casefold(): pin}
+
+
+def pack_pr(spec):
+    """Whether this card lands by draft pack PR from its recorded pin, never by merge."""
+    return getattr(spec, "landing", "") == "pack-pr"
+
+
+PACK_PR_VENUE = "pack-pr"
+_PACK_VENUE_LINE = re.compile(r"(?m)^[-*] \*\*Pack-PR proof venue:\*\*[ \t]*(.*)$")
+_ALIASES = dev._DEV_LEGACY_REPOSITORIES
+# A repository name the workspace resolves, written outside backticks: one `landing_scope` reads in a
+# Scope cell, or a standard alias.
+_PLAIN_VENUE = re.compile(r"(?<![\w/.-])(" + "|".join(map(re.escape, landing_scope.REPOSITORIES))
+                          + r")(?![\w#/.-])|(?<![\w/-])(" + "|".join(map(re.escape, _ALIASES)) + r")(?![\w/-])")
+
+
+def brief_text(ctx):
+    """The lane brief that deploys this plan: its own, or for a plan with no lane of its own the one
+    lane brief whose Dispatcher line lists it. "" when neither is recorded."""
+    if getattr(ctx, "lane", None):
+        return ctx.lane_text
+    found = dev._dev_outside_brief(ctx)
+    return found[1] if found else ""
+
+
+def venue_values(text):
+    """What each Roles line `**Pack-PR proof venue:**` of a lane brief says after its label."""
+    return _PACK_VENUE_LINE.findall(section(text, "Roles", missing="none") or "")
+
+
+def pack_pr_venues(text):
+    """The repositories a lane brief's Roles line `**Pack-PR proof venue:**` records, each by full
+    name under the owner, as `also` reads a short one: each proves on its own PR checks. Only
+    backticked names count, so prose around them records nothing."""
+    names = set()
+    for value in venue_values(text):
+        names.update(name.casefold() if "/" in name else f"banodoco/{name.casefold()}"
+                     for name in re.findall(r"`([^`]+)`", value))
+    return names
+
+
+def plain_venues(text):
+    """The repository names a lane brief's Roles lines `**Pack-PR proof venue:**` write outside
+    backticks, each once in order of mention, as written: a name `landing_scope` reads in a Scope
+    cell (`astrid-pinokio`, `VibeComfy`) or a standard alias (`App`, `Agent`). `pack_pr_venues` reads
+    none of them, so a card in that repository is still refused."""
+    names = [found.group(1) or found.group(2)
+             for value in venue_values(text) for found in _PLAIN_VENUE.finditer(re.sub(r"`[^`]+`", " ", value))]
+    return list(dict.fromkeys(names))
+
+
+def venue_fix(ctx, repo):
+    """The record to fix when a pack-PR card has no proof venue: the Roles line of the lane brief
+    that deploys it, which names each pack repository in backticks."""
+    name = runner.pack_pr_route(ctx).get(repo, repo.rsplit("/", 1)[-1])
+    brief = dispatch_brief(ctx)
+    return (f"{brief[0] + ': ' if brief else ''}no **Pack-PR proof venue:** Roles line names `{name}` in a "
+            f"form the dispatcher reads; add it in backticks on that line, e.g. "
+            f"- **Pack-PR proof venue:** `{name}`, each proving on its own PR checks.")
+
+
+def pack_pr_venue(ctx, grant, spec):
+    """How a card in a repository without `focused-proof.yml` proves: "pack-pr" when its grant records
+    `proof_venue` or the lane brief deploying it lists the repository on its **Pack-PR proof
+    venue:** line; else "" (the dispatched focused-proof workflow). Only a card landing by pack PR
+    (`card_spec`) takes the venue: its proof is its own draft PR's checks."""
+    if "proof_venue" in grant and grant["proof_venue"] != PACK_PR_VENUE:
+        raise ValueError('proof_venue is "pack-pr" or absent')
+    if grant.get("proof_venue") != PACK_PR_VENUE and (not pack_pr(spec)
+                                                       or spec.repo not in pack_pr_venues(brief_text(ctx))):
+        return ""
+    if not pack_pr(spec):
+        raise ValueError("a pack-PR proof venue is for a card that lands by pack PR")
+    return PACK_PR_VENUE
+
+
+def card_spec(plan, card, repo, ctx=None, *, many=False):
+    """The card as the runner reads it. A plan with no lane of its own takes its lane, brief and
+    orchestrator from the one lane brief that dispatches it; a plan that records a direct landing
+    on its release's main branch (`direct_landing`) takes that branch as its destination; a card
+    naming a repository the plan records only by pack PR (`pack_pr_landing`) takes that
+    repository at its recorded pin, landing as a draft PR only. Any other target still refuses.
+    `many` resolves one repository of a card that names several (`card_specs`)."""
+    try:
+        spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo, multi_repository=many)
+    except ValueError as exc:
+        if "target disagrees" in str(exc):
+            pack_ctx = ctx or context(plan)
+            pin = pack_pr_landing(pack_ctx, repo)
+            if not pin:
+                raise
+            spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                         pairs=pack_pairs(pack_ctx, card, repo, pin))
+            if not pack_pr(spec):
+                spec = replace(spec, plan_branch=pin, pinned_sha=pin, landing="pack-pr")
+        elif "not explicitly recorded" in str(exc):
+            ctx = ctx or context(plan)
+            branch = direct_landing(ctx)
+            if not branch:
+                raise
+            spec = runner.load_card_spec(ROOT, plan, card, repo_override=repo,
+                                         pairs=direct_pairs(ctx, card, repo, branch))
+        else:
+            raise
+    if spec.brief_path:
+        return spec
+    found = dev._dev_outside_brief(ctx or context(plan))
+    if not found:
+        return spec
+    path, text, _ = found
+    return replace(spec, brief_path=path, lane=runner._extract_lane_name(text, path),
+                   orchestrator=runner._extract_orchestrator(text))
+
+
+def grant_paths(part):
+    """The literal repository-relative paths a grant lets one worker write."""
+    paths = part["paths"]
+    if not isinstance(paths, list) or not paths or any(
+            not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
+            or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
+        raise ValueError("supply literal repository-relative file or directory paths")
+    return tuple(paths)
+
+
+def other_repositories(grant):
+    """`{repository: grant}` for the grant's `also`: every other repository of a card that spans
+    several, each with its own `paths` and optionally its own `start_tip` or `base_sha`.
+    A short name is under the repositories' owner, as `resolve_target` reads one."""
+    also = grant.get("also") or {}
+    if not isinstance(also, dict):
+        raise ValueError("also maps each other repository of the card to its own paths")
+    found = {}
+    for name, part in also.items():
+        repo = (name if "/" in name else f"banodoco/{name}").casefold()
+        if not isinstance(part, dict) or repo in found:
+            raise ValueError("also maps each other repository of the card, once, to its own paths")
+        found[repo] = part
+    return found
+
+
+def check_claims_left(grant):
+    """What a grant says its hosted tests leave unproved. Every grant states it."""
+    claims = grant.get("claims_left")
+    if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
+        raise ValueError("state what the hosted tests leave unproved in claims_left")
+    return claims
+
+
+def check_grant_ready(permit):
+    """`grant_ready` is exactly `true`, and each grant it derives takes `grant_defaults.claims_left`
+    and, when its row names no path of its own, the `grant_defaults.paths` of its repository, named
+    shortly as `also` names one."""
+    if "grant_ready" not in permit:
+        return
+    defaults = permit.get("grant_defaults")
+    if permit["grant_ready"] is not True or not isinstance(defaults, dict):
+        raise ValueError("grant_ready is true and needs grant_defaults: claims_left and paths by repository")
+    try:
+        check_claims_left(defaults)
+    except ValueError as exc:
+        raise ValueError(f"grant_defaults: {exc}") from None
+    paths = defaults.get("paths")
+    if not isinstance(paths, dict) or not paths or any(not isinstance(name, str) or "/" in name for name in paths):
+        raise ValueError("grant_defaults.paths maps each repository's short name to its default paths")
+    for name, part in paths.items():
+        try:
+            grant_paths({"paths": part})
+        except ValueError as exc:
+            raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
+
+
+# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
+# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
+# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
+_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_ALIASES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
+# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
+# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
+_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
+                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
+                 for alias, repo in _ALIASES.items()}
+
+
+def scope_text(scope):
+    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
+    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
+    alias by that repository, as it does after a literal name."""
+    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], scope or "")
+
+
+def named_repositories(row):
+    """The repositories a card's outcome and Scope name by a name of their own: literally
+    (`_dev_card_repositories`) or through an alias labelling paths, each as `banodoco/<name>`."""
+    scope = scope_text(row.scope)
+    named = {name.casefold() for name in dev._dev_card_repositories(row)}
+    named.update(name for name in landing_scope.scope_paths(scope) if name)
+    return [f"banodoco/{name}" for name in named]
+
+
+def card_text(row):
+    """The card's outcome and Scope as the repository readers match them: aliases resolved and each
+    link's target dropped, as it names evidence, never a write."""
+    return re.sub(r"\]\([^)]*\)|https?://\S+", " ", f"{row.outcome} {scope_text(row.scope)}").casefold()
+
+
+def names_repository(text, repo):
+    """Whether `text` names `repo` by its short name of its own, never inside a longer name
+    (`steerable-motion-subpacks.md`)."""
+    return re.search(rf"(?<![\w/-]){re.escape(repo.rsplit('/', 1)[-1])}(?![\w-])", text)
+
+
+def unpinned_pack_repositories(ctx, row):
+    """The pack repositories a card names that its plan cannot land: those the plan routes by pack
+    PR (`runner.pack_pr_route`) and records no single pinned revision for (`runner.pack_pr_pins`).
+    A `grant_ready` pass refuses such a card, never granting the rest of its repositories alone."""
+    pins, text = runner.pack_pr_pins(ctx), card_text(row)
+    return [repo for repo in runner.pack_pr_route(ctx) if repo not in pins and names_repository(text, repo)]
+
+
+def pin_record(ctx, repos):
+    """How a plan records the pinned revision of the pack repositories it routes by pack PR, exactly
+    as `runner.pack_pr_pins` reads one."""
+    repo = repos[0]
+    name = runner.pack_pr_route(ctx).get(repo, repo.rsplit("/", 1)[-1])
+    return (f"record {'one' if len(repos) == 1 else 'one for each'} there: a link such as "
+            f"https://github.com/{repo}/tree/<40-character commit>, or a table row "
+            f"| {name} | `<40-character commit>` |")
+
+
+def no_repository_fix(ctx, plan, card, row):
+    """The record to fix when a `grant_ready` card names no repository a grant can start from."""
+    unpinned = unpinned_pack_repositories(ctx, row)
+    if unpinned:
+        names = ", ".join(f"`{runner.pack_pr_route(ctx)[repo]}`" for repo in unpinned)
+        return (f"{(ctx.path / 'inputs.md').as_posix()} records no single pinned revision for {names}, "
+                f"which the card names and the plan routes by pack PR; {pin_record(ctx, unpinned)}")
+    return (f"the card's outcome and Scope name no repository the plan records a branch or a pack pin for; "
+            f"grant {plan}/{card} explicitly in the permit's cards with repo and paths, or name one "
+            f"recorded repository in its Scope")
+
+
+def card_repositories(ctx, row):
+    """The repositories a `grant_ready` card writes, in the order its outcome and scope first name
+    them: those `named_repositories` finds, counting a pack repository the plan records by pack PR
+    (by a name of its own in the row's text, never inside a link's target, evidence, or a longer
+    name such as `steerable-motion-subpacks.md`); or, when they name none, the plan's one recorded
+    repository. [] when neither names any, or when the row names a pack-PR repository the plan
+    records without a single pin: the card then needs an explicit grant."""
+    # A pack repository counts as `_dev_card_repositories` counts the others.
+    text = card_text(row)
+    named, route, pins = named_repositories(row), runner.pack_pr_route(ctx), runner.pack_pr_pins(ctx)
+    found = {}
+    for repo in [*named, *route]:
+        hit = names_repository(text, repo)
+        if hit:
+            if repo not in named and repo not in pins:
+                return []  # Named a pack repository the plan cannot land: never grant the rest alone.
+            found[hit.start()] = repo
+    repos = [repo for _, repo in sorted(found.items())]
+    if repos:
+        return repos
+    try:
+        pairs = dev._dev_branch_pairs(ctx)
+    except ValueError:
+        return []
+    return list(pairs) if len(pairs) == 1 else []
+
+
+def card_paths(row, repo):
+    """The paths a card's Scope cell names in `repo`, as `landing_scope.scope_paths` reads one card's
+    allowed paths (those under no repository name apply to every repository). A link's target names
+    evidence, not a write, and a glob or a brace list is nothing the runner can match (`_check_scope`),
+    so none counts. [] when nothing is left."""
+    named = landing_scope.scope_paths(re.sub(r"\]\([^)]*\)", "]", scope_text(row.scope)))
+    short = repo.rsplit("/", 1)[-1].casefold()
+    found = []
+    for path in named.get(None, []) + named.get(short, []):
+        path = path.rstrip("/")
+        if (path and not re.search(r"[*?\[\]]", path) and path not in found
+                and not {"", ".", "..", ".git"} & set(path.split("/"))):
+            found.append(path)
+    return found
+
+
+def ready_grant(permit, plan, card, ctx, *, start=False):
+    """The grant a `grant_ready` permit gives a card it does not grant explicitly (its defaults are
+    checked, `check_grant_ready`): each repository its outcome and scope name, the first as `repo` and
+    every other under `also`, as a hand-written grant of a card spanning several; the paths its own
+    Scope names in each or, when it names none, the permit's default paths for that repository; and
+    the default `claims_left`. Every guard reads it exactly as a hand-written grant, so cards naming
+    disjoint paths run together. A reservation the board still holds for the card is its `holder`, as
+    in a hand-written grant: with `start`, a holder that never started is started under it
+    (`reserved_start`) when the pass may start it itself (`dispatcher_claim`); a proof resuming under
+    the grant keeps its holder's authority."""
+    if permit.get("grant_ready") is not True:
+        raise ValueError("the permit does not grant ready cards")
+    defaults = permit["grant_defaults"]
+    row = dev._dev_task_row(ctx, card)
+    repos = card_repositories(ctx, row)
+    if not repos:
+        raise Refused("grant_ready cannot name one repository for the card; grant it explicitly",
+                      no_repository_fix(ctx, plan, card, row))
+    parts = []
+    for repo in repos:
+        paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
+        if not paths:
+            short = repo.rsplit("/", 1)[-1]
+            raise Refused(f"grant_ready has no default paths for {repo}; grant the card explicitly",
+                          f"the permit's grant_defaults.paths has no \"{short}\" entry and the card's Scope "
+                          f"names no path there; add \"{short}\": [\"<paths>\"] to grant_defaults.paths in the "
+                          f"permit, or grant {plan}/{card} explicitly under cards with repo and paths")
+        parts.append(dict(repo=repo, paths=list(paths)))
+    grant = dict(parts[0], claims_left=defaults["claims_left"])
+    if len(parts) > 1:
+        grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
+    holder = dev._dev_open_reservation(ctx, dev._dev_board(ctx), card)
+    if holder and start and not dispatcher_claim(ctx, plan, card, holder, permit["session"]):
+        raise ValueError("reserved by another session")
+    return dict(grant, holder=holder) if holder else grant
+
+
+def dispatcher_claim(ctx, plan, card, holder, session):
+    """Whether a `grant_ready` pass may itself start under `holder`'s unstarted reservation of
+    `card`: the permit's own session claimed it (an earlier pass of this dispatcher that stopped
+    before its worker launched), or the name is one the dispatcher mints for the card
+    (`{lane}-{plan}-{card}-e?N`, as `prepare` does), claimed by hand for the pass to start. Any
+    other reservation is another session's own writer: the pass leaves it unstarted."""
+    board = dev._dev_board(ctx)
+    marker = f"<!-- otto:plan:{ctx.number}:task:{card}:holder:{holder} -->"
+    claimed = next((post["sender"] for post in reversed(dev._dev_board_posts(dev._dev_comments(ctx, board)))
+                    if post["kind"] == "STATUS" and marker in post["body"].splitlines()), "")
+    if claimed and claimed == session:
+        return True
+    lane = card_spec(plan, card, card_repositories(ctx, dev._dev_task_row(ctx, card))[0], ctx).lane
+    return re.fullmatch(rf"{re.escape(lane)}-{plan}-{re.escape(card)}-(?:e\d+|\d+)", holder) is not None
+
+
+_PROOF_LABEL = re.compile(r"\s*(?:(Agent|App|Runtime|Dev|VibeComfy)|(astrid-[a-z-]+|otto))\s+`")
+
+
+def proof_part(part):
+    """The repository a Proof cell part opens with (`Agent `python -m pytest …``, `App `npm run …``),
+    or None for prose no repository labels."""
+    found = _PROOF_LABEL.match(part)
+    if not found:
+        return None
+    return (dev._DEV_LEGACY_REPOSITORIES[found[1]] if found[1] else f"banodoco/{found[2]}").casefold()
+
+
+def repository_proof(proof, repo):
+    """The Proof cell as one repository of a card spanning several reads it: its own labelled parts
+    and the prose no repository labels. A selector under no label cannot be run in one repository."""
+    parts = proof.split(";")
+    if any(proof_part(part) is None and runner.extract_proof_selectors("", part, repo)
+           for part in parts):
+        raise ValueError("multi-repository card: label every proof selector with its repository")
+    return "; ".join(part.strip() for part in parts if proof_part(part) in (None, repo))
+
+
+def labelled_repositories(proof, repo):
+    """The repositories whose label opens a Proof cell part holding a selector."""
+    return {proof_part(part) for part in proof.split(";") if runner.extract_proof_selectors("", part, repo)} - {None}
+
+
+def card_specs(plan, card, grant, ctx=None):
+    """The card as each repository of the grant reads it: the grant's `repo`, then every repository
+    of its `also`, in the order one holder runs them. A card spanning several repositories runs as
+    that holder with one worker, worktree and task branch per repository (`also`); each worker
+    proves only its own repository's labelled selectors. Without `also` this is `card_spec` alone."""
+    ctx = ctx or context(plan)
+    others = other_repositories(grant)
+    primary = (grant["repo"] if "/" in grant["repo"] else f"banodoco/{grant['repo']}").casefold()
+    if primary in others:
+        raise ValueError("also names only repositories other than the grant's repo")
+    specs = []
+    for repo in (primary, *others):
+        spec = card_spec(plan, card, repo, ctx, many=bool(others))
+        if others and (runner.records_proof_route(spec.repo) or pack_pr(spec) or direct_main(spec)):
+            raise ValueError("a card spanning several repositories runs in product repositories "
+                             "on recorded plan branches")
+        specs.append(spec)
+    if not others:
+        return specs
+    named = {repo.rsplit("/", 1)[-1] for repo in named_repositories(dev._dev_task_row(ctx, card))}
+    if named and named != {spec.repo.rsplit("/", 1)[-1] for spec in specs}:
+        raise ValueError("a grant with also names exactly the repositories the card names: "
+                         + ", ".join(sorted(named)))
+    ungranted = labelled_repositories(specs[0].proof, specs[0].repo) - {spec.repo for spec in specs}
+    if ungranted:
+        raise ValueError("the card's proof names " + ", ".join(sorted(ungranted))
+                         + ': grant every repository it names with "also"')
+    return [replace(spec, proof=repository_proof(spec.proof, spec.repo)) for spec in specs]
+
+
 def reservation(job):
     spec = job.spec
     ctx = context(spec.plan)
     board = dev._dev_board(ctx)
-    if (board["number"] != spec.board_number or ctx.fields["Status"] != "active"
-            or ctx.lane["state"] != "running" or ctx.lane["lane"] != spec.lane
+    lane = ctx.lane
+    if not lane:
+        # A plan with no lane of its own runs under the lane brief that dispatches it.
+        found = dispatch_brief(ctx)
+        lane = lane_brief(found[1], found[0]) if found else None
+    if (board["number"] != spec.board_number or ctx.fields["Status"] != "active" or not lane
+            or lane["state"] != "running" or lane["lane"] != spec.lane
             or dev._dev_open_reservation(ctx, board, spec.card) != job.holder):
         raise ValueError(f"{job.holder}: no matching active reservation")
     return ctx, board
@@ -70,15 +710,17 @@ def check_holder(job, *, proof=None):
     named = dev._DEV_HOLDER.search(task.progress)
     if dev._DEV_RECORDED_HOLD.match(task.progress):
         raise ValueError("recorded task hold, verify before proof")
-    if (not dev._dev_deployer_plan(ctx) or (named and named[1] != job.holder)
+    if (not plan_dispatched(ctx) or (named and named[1] != job.holder)
             or dev._dev_board_run(ctx.workspace, board) != spec.run_id
             or len(dev._dev_holder_reservations(ctx, board, spec.card, job.holder)) != 1):
-        raise ValueError("deployer, board or original reservation changed")
+        raise ValueError("dispatcher, board or original reservation changed")
     posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
-    states = dev._dev_holder_states(posts, ctx.number, dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"),
+    states = dev._dev_holder_states(posts, ctx.number, board_orchestrators(ctx),
                                     None, done=dev._dev_done_cards(ctx), leads=dev._dev_role_ids(ctx.workspace, ctx, "lead"))
     state = next((s for s in states if s["card"] == spec.card and s["holder"] == job.holder), None)
-    if not state or state["resume"] or state["base"] != proof["worker_base"]:
+    # A holder that wrote several repositories acknowledged the first one's base; every
+    # repository's proof is checked against that (`ack_base`).
+    if not state or state["resume"] or state["base"] != (proof.get("ack_base") or proof["worker_base"]):
         raise ValueError("board no longer has the original active holder and base")
     if proof["status"] == "PUBLISHING":
         matched = [p for p in posts if p["body"].strip() == proof["post"].strip()]
@@ -93,36 +735,101 @@ def check_holder(job, *, proof=None):
 
 def acknowledge(job, base_sha):
     ctx, board = reservation(job)
-    actor = dev._dev_deployer(ctx)["session"]
+    # The plan's own lane dispatcher, or the one that dispatches a plan with no lane of its own.
+    actor = (dev._dev_dispatcher(ctx) or dev._dev_outside_dispatcher(ctx))["session"]
     reply = dev._dev_reservation_message_id(ctx.workspace, ctx, board, job.spec.card, job.holder)
     tag = f"<!-- dispatch:{job.holder}:{reply} -->"
-    label = "astra-native" if job.native else "ember" if job.provider == "muse" else "codex"
-    body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {job.model}"
+    label = ("parent-native" if job.provider == PARENT else "astra-native" if job.native
+             else "ember" if job.provider == "muse"
+             else "deepseek-flash" if job.provider == DEEPSEEK_FLASH_PROVIDER else "codex")
+    # A handoff is a request, not observed provider evidence. Every managed binding names a public catalog ID.
+    model = job.model
+    if job.managed_profile:
+        model += " (requested)"
+    body = f"chat: {label}:{job.holder}\nbase: {base_sha}\nmodel: {model}"
+    if job.provider == PARENT:
+        body += f"\neffort: {job.effort}"
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
-                           "ACK", body, tag, role="deployer", reply_to=reply)
+                           "ACK", body, tag, role="dispatcher", reply_to=reply)
     if effect.needed():
         effect.apply()
 
 
-def record(state_dir, job, status, **fields):
-    """Atomic handoff for a polling parent. No provider transcript or process environment."""
+def receipt_path(folder, job):
+    return folder / (job.holder + ".json")
+
+
+def holder_row(folder, job):
+    """The holder's receipt as last saved, or {} before its first record."""
+    target = receipt_path(folder, job)
+    return json.loads(target.read_text()) if target.exists() else {}
+
+
+def attempt_rows(row):
+    """A receipt and, for a holder that wrote several repositories, each other repository's row."""
+    return [row, *(row.get("also") or {}).values()]
+
+
+def never_started(row):
+    """Whether a receipt shows that no worker of its holder ever started, in its repository or any
+    other one (`also`): claimed at most, never RUNNING."""
+    return all(r["status"] in {"CLAIMING", "CLAIMED"} for r in attempt_rows(row))
+
+
+def spent_deliveries(rows):
+    """{"plan/card": (holder, status)} of each card whose latest receipt shows a spent delivery: a
+    worker of that attempt started, in its repository or another one (`also`), so what it wrote,
+    proved or failed awaits review or reconciliation and the card is not new work. A receipt that
+    only claimed the card, of a holder since released or expired unstarted, shows none."""
+    latest = {}
+    for row in rows:
+        key = f"{row['plan']}/{row['card']}"
+        if key not in latest or (row.get("updated") or "") > (latest[key].get("updated") or ""):
+            latest[key] = row
+    return {key: (row["holder"], row["status"]) for key, row in latest.items() if not never_started(row)}
+
+
+def child_store(folder, job, repo):
+    """Persist one other repository's row inside its holder's receipt."""
+    def store(entry):
+        row = holder_row(folder, job)
+        row["also"] = dict(row.get("also") or {}, **{repo: entry})
+        save(receipt_path(folder, job), row)
+    return store
+
+
+def record(state_dir, job, status, *, child=None, **fields):
+    """Atomic handoff for a polling parent. No provider transcript or process environment.
+    One receipt per holder: a holder writing several repositories (`job.also`) keeps each other
+    repository's row under `also`; `child` records one of those rows."""
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    spec = job.spec
     target = state_dir / (job.holder + ".json")
-    if target.exists():
-        previous = json.loads(target.read_text())
-        for key in ("progress", "base_sha", "native_agent"):
-            if key in previous:
-                fields.setdefault(key, previous[key])
+    previous = json.loads(target.read_text()) if target.exists() else {}
+    spec = (child or job).spec
+    prior = previous if child is None else (previous.get("also") or {}).get(spec.repo, {})
+    for key in ("progress", "base_sha", "native_agent"):
+        if key in prior:
+            fields.setdefault(key, prior[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
-                 repo=spec.repo, paths=job.paths, board=spec.board_url, status=status, plan_branch=spec.plan_branch,
-                 model=job.model, effort=job.effort, claims_left=spec.claims_left,
-                 transport="native" if job.native else "cli",
+                 repo=spec.repo, paths=(child or job).paths, board=spec.board_url, status=status,
+                 plan_branch=spec.plan_branch, model=job.model, effort=job.effort, claims_left=spec.claims_left,
+                 transport="native" if job.native else "cli", provider=job.provider, recovery=job.recovery,
+                 runner=modal.runner_identity(),
                  updated=datetime.now(timezone.utc).isoformat(),
                  **fields)
+    if job.managed_profile:
+        entry["managed_profile"] = job.managed_profile
     if status in {"RECONCILE", "BLOCKED"}:
         entry.update(escalate_to=spec.orchestrator)
         entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
+    if child is not None:
+        child_store(state_dir, job, spec.repo)(entry)
+        return entry
+    others = dict(previous.get("also") or {})
+    for other in job.also:
+        others.setdefault(other.spec.repo, record(state_dir, job, "CLAIMED", child=other))
+    if others:
+        entry["also"] = others
     save(target, entry)
     return entry
 
@@ -134,19 +841,60 @@ def save(target, entry):
     os.replace(f.name, target)
 
 
+class Refused(ValueError):
+    """A card this pass refuses for a record its owner must fix: `fix` names that record, so the
+    lane can post it (16 Dec 2026: 14 Steerable Motion cards were refused with no word to the lane)."""
+
+    def __init__(self, reason, fix):
+        super().__init__(reason)
+        self.fix = fix
+
+
+def refusal(key, exc):
+    """One refused card as a pass reports it: its reason and, when the refusal names a record, the fix."""
+    entry = dict(task=key, reason=reason(exc))
+    if isinstance(exc, Refused):
+        entry["fix"] = exc.fix
+    return entry
+
+
+def refusal_lines(skipped):
+    """Each refused card as one line for the lane to post: its id, why the pass refused it and the
+    record to fix."""
+    return [f"REFUSED {entry['task']}: {entry['reason']}" + (f" Fix: {entry['fix']}" if entry.get("fix") else "")
+            for entry in skipped]
+
+
+# Commands whose failure a reason names in full: their argv carries no worker output or provider
+# diagnostics, and the call that failed is what nobody could see (20 Dec 2026: "gh exited 4").
+NAMED_COMMANDS = {"gh", "git"}
+
+
 def reason(exc):
+    """One failure as a receipt, a hold or a pass report records it. A failed gh or git command is named
+    in full (`runner.command_failure`): program, exit code, its argv with credentials removed and the
+    tail of its stderr; any other program (a worker, a provider CLI) only by name and exit code. The call that failed is what nobody could see (20 Dec 2026: "gh exited 4", then a lane
+    stopped at "git exited 128" with no word of the command or of the clone it ran in)."""
+    if isinstance(exc, (runner.ProofRefused, runner.PrRefused)):
+        return str(exc)  # Bounded and redacted by `runner.command_failure` already.
     if isinstance(exc, runner.ProofError):
         return str(exc)[:320]
     if isinstance(exc, subprocess.CalledProcessError):
+        if Path(exc.cmd[0]).name in NAMED_COMMANDS:
+            return runner.command_failure(exc.cmd, exc.returncode, exc.stderr)
         return f"{Path(exc.cmd[0]).name} exited {exc.returncode}"
     if isinstance(exc, subprocess.TimeoutExpired):
         return "external command timed out"
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
 
 
-def relay(state_dir, holder, agent, message=None):
-    """Take a prompt once, then return that named agent's final answer once."""
-    matches = [r for r in receipts(state_dir) if r["holder"] == holder and r["status"] == "RUNNING"
+def relay(state_dir, holder, agent, message=None, ledger=None):
+    """Take a prompt once, then return that named agent's final answer once. `ledger` names the
+    spend ledger a GLM runner takes the prompt under: it is kept beside the prompt, so a later pass
+    can tell that runner from a dead one once the pass that waited for it is gone. It is kept as an
+    absolute path, since a later pass may run from any directory."""
+    matches = [r for row in receipts(state_dir) for r in attempt_rows(row)
+               if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
     if len(matches) != 1 or not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
         raise ValueError("need a waiting native holder and a unique --agent name")
@@ -158,6 +906,10 @@ def relay(state_dir, holder, agent, message=None):
         with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
             f.write(agent)
         os.link(f.name, owner)
+        if ledger:
+            with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+                f.write(str(Path(ledger).resolve()))
+            os.link(f.name, prompt.with_name(NATIVE_LEDGER))
         return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
@@ -167,41 +919,84 @@ def relay(state_dir, holder, agent, message=None):
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
-def native_reply(job, state_dir, prompt, worktree, deadline):
-    """One trusted, same-host Codex parent relays a fresh subagent's final message."""
+def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
+    """One trusted, same-host Codex parent relays a fresh subagent's final message.
+
+    `deadline` caps how long an untaken handoff waits. Once an author takes the handoff
+    (`author.txt` appears), the deadline extends to grant the full `worker_budget` from
+    the take moment so pre-take wait time never terminates a live author mid-flight.
+    """
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     agent = None
-    record(state_dir, job, "RUNNING", prompt=str(prompt), worktree=str(worktree), dispatcher_pid=os.getpid())
+    entered = time.monotonic()
+    budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
+    record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
+           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat())
     while time.monotonic() < deadline:
         if agent is None and owner.exists():
             agent = owner.read_text()
-            record(state_dir, job, "RUNNING", native_agent=agent, worktree=str(worktree),
-                   prompt=str(prompt), dispatcher_pid=os.getpid())
+            deadline = max(deadline, time.monotonic() + budget)
+            record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
+                   prompt=str(prompt), dispatcher_pid=os.getpid(),
+                   taken_at=datetime.now(timezone.utc).isoformat())
         if agent and reply.exists():
-            record(state_dir, job, "RUNNING", worktree=str(worktree))
+            record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
             return reply.read_text()
         time.sleep(1)
+    if agent is None and owner.exists():
+        agent = owner.read_text()
+    if agent and reply.exists():
+        record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
+        return reply.read_text()
     raise ValueError("native handoff expired, check the parent and worker before recovery")
 
 
 def check_permit(args, permit):
-    if (json.loads(args.execute.read_text()) != permit
+    source = (getattr(args, "permit", None) or getattr(args, "execute", None)
+              or getattr(args, "preflight", None))
+    if (source is None or json.loads(source.read_text()) != permit
             or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
         raise ValueError("permission changed or expired")
+
+
+def validate_permit(permit, report):
+    """Session, brief, activation and expiry must match the lane being dispatched."""
+    try:
+        expired = datetime.fromisoformat(permit.get("expires") or "") <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        expired = True
+    if (permit.get("session") != report.get("session")
+            or permit.get("brief_sha256") != report.get("brief_sha256")
+            or not permit.get("activation") or expired):
+        raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
+    permit_cards(permit)
+
+
+def permit_cards(permit):
+    """The permit's explicit `cards` mapping. A `grant_ready` permit may omit `cards`."""
+    cards = permit.get("cards")
+    if cards is None and permit.get("grant_ready") is True:
+        return {}
+    if not isinstance(cards, dict):
+        raise ValueError("permit cards must be a mapping")
+    return cards
 
 
 def authorize_refresh(args, permit, spec):
     # The reservation PR can advance main. Check the actual brief, not the controller SHA.
     check_permit(args, permit)
-    data = command("gh", "api", f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main",
-                   "--jq", ".content")
-    if hashlib.sha256(base64.b64decode(data)).hexdigest() != permit["brief_sha256"]:
+    contents = rest(f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main")
+    if hashlib.sha256(base64.b64decode(contents["content"])).hexdigest() != permit["brief_sha256"]:
         raise ValueError("lane brief changed, verify authority before integration")
 
 
 def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
-    """Update only the task ref. Require exactly the original file delta on a newer destination."""
+    """Update only the task ref. Require exactly the original file delta on a newer destination.
+
+    Both deltas are read from the merge base: a path only the destination changed stays as the
+    destination has it, one both changed identically is already there, and the merge must add
+    exactly what the worker wrote everywhere else. A path both changed differently refuses."""
     branch = f"refs/heads/task/{spec.plan}/{spec.card}"
 
     def git(*args):
@@ -214,14 +1009,44 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
         tree = git("merge-tree", "--write-tree", target, head)
     except subprocess.CalledProcessError:
         raise ValueError("merge conflict, inspect both branches before resolving") from None
+
     diff = ("diff", "--raw", "--no-abbrev", "--no-renames", "-z")
-    original = git(*diff, base, head)
-    if not original or original != git(*diff, target, tree):
-        raise ValueError("integration changes the worker delta, inspect shared paths")
+
+    def delta(*revisions):
+        """{path: (old mode, new mode, old sha, new sha, status)} of one raw diff between two trees."""
+        found, fields = {}, None
+        for token in git(*diff, *revisions).split("\0"):
+            if token.startswith(":"):
+                fields = token.split()[1:]
+            elif fields:
+                found[token], fields = tuple(fields), None
+        return found
+
+    worker, landed, merged = delta(base, head), delta(base, target), delta(target, tree)
+    shared, altered = [], sorted(set(merged) - set(worker))
+    for path, change in worker.items():
+        if path not in landed:  # Only the worker changed it: the merge must add exactly that change.
+            if merged.get(path) != change:
+                altered.append(path)
+        elif landed[path][1:] == change[1:]:  # Both wrote the same content: the destination has it already.
+            if path in merged:
+                altered.append(path)
+        else:
+            shared.append(path)
+    if not worker or altered:
+        raise ValueError("integration changes the worker delta, inspect shared paths: " + ", ".join(altered))
+    if shared:
+        raise ValueError("both sides changed " + ", ".join(sorted(shared))
+                         + ", inspect the shared paths before integrating")
     message = f"Integrate {spec.plan}/{spec.card} on {target[:12]}"
     if runner.automatic_focus(spec.repo, branch.removeprefix("refs/heads/")):
-        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-        runner.check_push_trailer(git("show", "-s", "--format=%B", head), selectors)
+        expected = runner.extract_proof_selectors("", spec.proof, spec.repo)
+        head_msg = git("show", "-s", "--format=%B", head)
+        selectors = runner.extract_proof_selectors(head_msg, "", spec.repo)
+        if not selectors or (expected and not runner.proof_selectors_match(
+                selectors, expected, repo=spec.repo, scope=spec.scope)):
+            raise runner.ProofError("missing focused selectors or Proof trailer differs from the card")
+        runner.check_push_trailer(head_msg, selectors, repo=spec.repo)
         message += f"\n\nProof: {selectors}"
     merge = git("commit-tree", tree, "-p", target, "-p", head, "-m", message)
     guard()
@@ -273,27 +1098,57 @@ def prove_current(job, clone, base, head, prove, *, authorize):
 
 
 PROOF_STATES = {"DISPATCHING", "PROOF_PENDING", "PUBLISHING"}
+PR_TO_OPEN = "pr-to-open"  # A pack-PR venue whose draft GitHub refused to create: it waits for the Lead's.
 PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
-def proof_authority(permit, spec):
+def proof_authority(permit, spec, grant=None):
     # Other cards and permit renewals may change between passes.
-    grant = permit["cards"][f"{spec.plan}/{spec.card}"]
+    # `grant` is the card's own: its explicit grant, or the one a `grant_ready` permit derives.
+    if grant is None:
+        grant = permit_cards(permit)[f"{spec.plan}/{spec.card}"]
     identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
-    if spec.route in ("X", "S"):
+    if "managed_profile" in permit:
+        identity.extend(["managed_profile", permit["managed_profile"]])
+    binding = route_binding(permit, spec.route)
+    if binding is not None:
+        identity.extend(["routes", binding])
+    elif spec.route in ("X", "S"):
         identity.extend([permit["astra"], permit.get("astra_transport", "cli")])
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
-def proof_step(job, folder, clone, row, authorize, *, initial=False):
-    """Run at most one poll per dispatched head, under the holder lock."""
+def check_managed_receipt(permit, spec, row):
+    """Keep the original author binding through proof recovery and acceptance."""
+    if "managed_profile" not in permit and "managed_profile" not in row:
+        return
+    if row.get("managed_profile") != MANAGED_PROFILE or permit.get("managed_profile") != MANAGED_PROFILE:
+        raise ValueError("managed profile changed since the original attempt")
+    binding = route_binding(permit, spec.route)
+    provider = DEEPSEEK_FLASH_PROVIDER if spec.route == "N" else PARENT
+    effort = None if spec.route == "N" else binding["effort"]
+    if (row.get("provider"), row.get("model"), row.get("effort"), row.get("transport")) != (
+            provider, binding["model"], effort, binding["transport"]):
+        raise ValueError("managed route changed since the original attempt")
+
+
+def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False, store=None, others=()):
+    """Run at most one poll per dispatched head, under the holder lock.
+
+    `others` are the other repositories of a holder that wrote several, each a dict with its `job`,
+    `clone`, `row` and `store`: each is polled once here, and nothing is published until every
+    proof is green or one failed. `defer` polls one repository without publishing, for a worker
+    whose holder publishes later; `store` then persists its row inside the holder's receipt."""
     spec, branch = job.spec, row["branch"]
     target = folder / (job.holder + ".json")
-    recovering_post = row["status"] == "PUBLISHING"
+    recovering_post = row["status"] == "PUBLISHING" and not defer
 
     def persist(status, **changes):
         candidate = dict(row, **changes, status=status, updated=datetime.now(timezone.utc).isoformat())
-        save(target, candidate)
+        if store is None:
+            save(target, candidate)
+        else:
+            store(candidate)
         row.update(candidate)
         return row
 
@@ -310,7 +1165,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
 
     def check_deadline():
         if datetime.now(timezone.utc) >= datetime.fromisoformat(row["proof_deadline"]):
-            raise ValueError(f"hosted proof overdue, inspect {row.get('run_url') or row['workflow']}")
+            raise ValueError("hosted proof overdue, inspect "
+                             f"{row.get('run_url') or row.get('pr_to_open') or row['workflow']}")
 
     try:
         if row["status"] == "DISPATCHING":
@@ -321,16 +1177,36 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 raise ValueError("publication or destination changed, inspect the board")
             return persist(row["publication"], comment=comment)
 
+        # One holder, several repositories (`others`): another repository's failed proof is the
+        # card's before this repository's own proof is polled.
+        failure, result = "", None
+        for other in others:
+            state = other["row"] if other["row"]["status"] == "BLOCKED" else proof_step(
+                other["job"], folder, other["clone"], other["row"], authorize, defer=True, store=other["store"])
+            if state["status"] == "RECONCILE":
+                return reconcile(f"{other['job'].spec.repo}: {state.get('reason', state['status'])}")
+            if state["status"] == "BLOCKED":
+                failure = state.get("reason", "proof failed")
+                result = runner.focus_result(other["job"].spec, job.holder, state["branch"], state["base_sha"],
+                                             state["head_sha"], state["selectors"], state["run_id"], failure)
+                break
+
         # A pushed author tip can be refreshed before its first dispatch.
         # Once dispatched, finish checking that exact run before any clean merge.
         dispatch = initial
         green = False
-        while True:
-            check_deadline()
+        # A proof that is already green (`defer`, or while other repositories' proofs still run) is
+        # neither polled again nor held to its deadline; only its destination is still followed.
+        settled = bool(defer or others) and row.get("proof_state") == "success"
+        # A pack-PR venue has no dispatched workflow: it proves on its draft PR's own checks.
+        venue = row.get("proof_venue") == PACK_PR_VENUE
+        while result is None:
+            if not settled:
+                check_deadline()
             guard()
             base, head = row["base_sha"], row["head_sha"]
             tip = destination()
-            if tip != base and (dispatch or green):
+            if tip != base and (dispatch or green or settled):
                 if not job.integrate:
                     raise ValueError("base advanced during proof, integrate and retest")
                 if head != row["worker_sha"]:
@@ -341,7 +1217,10 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 row.update(base_sha=tip, head_sha=head, run_id=None, run_url=None)
                 dispatch = True
                 green = False
+                settled = False
                 continue
+            if settled:
+                break
             if dispatch and runner.automatic_focus(spec.repo, branch):
                 # The push has already requested proof. Save the exact lookup before
                 # reading Actions, including when a legacy receipt advances to a merge.
@@ -359,6 +1238,30 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                     return row
                 persist("PROOF_PENDING", proof_state="active", run_id=run_id,
                         run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+            elif venue and (dispatch or not row.get("pack_pr")):
+                # The dispatcher opens the draft PR once and reads it back, so an interrupted
+                # or repeated pass creates nothing twice. It never merges the PR. A receipt that
+                # waits for a PR GitHub refused to create (`pr_to_open`) looks again each pass: the
+                # Lead's PR is found, or the dispatcher's own is opened once the host can.
+                def waiting(exc):
+                    # Nothing was created and nothing was dispatched. The push waits for the PR the
+                    # Lead opens; the receipt stays proof pending and names it: a draft at the pushed
+                    # head, the only PR a later pass proves on.
+                    row.pop("worktree", None)
+                    return persist("PROOF_PENDING", proof_state=PR_TO_OPEN,
+                                   pr_to_open=pr_to_open(spec.repo, branch, exc.base or default_branch(clone), exc,
+                                                         draft_at=head))
+
+                try:
+                    pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
+                except runner.PrRefused as exc:
+                    return waiting(exc)
+                except Exception as exc:
+                    return reconcile("pack PR outcome unknown: " + reason(exc))
+                row.pop("worktree", None)
+                row.pop("pr_to_open", None)
+                persist("PROOF_PENDING", proof_state="active", pack_pr=pr["number"], run_url=pr["html_url"])
+                dispatch = False
             elif dispatch:
                 persist("DISPATCHING", attempt=uuid.uuid4().hex, proof_event="workflow_dispatch")
                 try:
@@ -371,9 +1274,12 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
 
             failure = ""
             try:
-                if not runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
-                                          time.monotonic() + 30, row["workflow"], run_attempt=row["run_attempt"],
-                                          event=row.get("proof_event", "workflow_dispatch")):
+                pending = (runner.pack_pr_green(spec.repo, row["pack_pr"], head, time.monotonic() + 30) if venue
+                           else runner.focus_green(spec.repo, branch, head, row["selectors"], row["run_id"],
+                                                   time.monotonic() + 30, row["workflow"],
+                                                   run_attempt=row["run_attempt"],
+                                                   event=row.get("proof_event", "workflow_dispatch")))
+                if not pending:
                     return persist("PROOF_PENDING", proof_state="active")
             except runner.ProofFailed as exc:
                 failure = reason(exc)
@@ -386,12 +1292,33 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
                 return reconcile(f"{failure} on the original tip, destination moved")
             green = True
 
-        result = runner.focus_result(spec, job.holder, branch, base, head, row["selectors"], row["run_id"], failure)
+        if result is None:
+            result = (runner.pack_pr_result(spec, job.holder, branch, base, head, row["selectors"],
+                                            row["run_url"], failure)
+                      if venue else runner.focus_result(spec, job.holder, branch, base, head, row["selectors"],
+                                                       row["run_id"], failure))
+        if defer:
+            # The holder publishes once for every repository it wrote: a green proof only waits
+            # here; a failed one is published for the card by the holder's own poll.
+            if failure:
+                row.update(reason=failure, escalate_to=spec.orchestrator,
+                           action="Inspect the failed run before retrying.")
+                return persist("BLOCKED", proof_state="failure")
+            return persist("PROOF_PENDING", proof_state="success")
+        if others and not failure and not all(o["row"].get("proof_state") == "success" for o in others):
+            # Another repository's proof is still running: nothing is published until each is green.
+            return persist("PROOF_PENDING", proof_state="success")
+        if others and not failure:
+            result = holder_result(job, row, others)
 
         def before_post(_):
-            check_deadline()
+            if not settled:  # A settled green proof (above) is not held to its deadline here either.
+                check_deadline()
             guard()
-            if destination() != base:
+            for other in others:
+                if remote_base(other["clone"], other["job"].spec, other["row"]["head_sha"]) != other["row"]["base_sha"]:
+                    raise ValueError(f"destination changed before publication: {other['job'].spec.repo}")
+            if destination() != row["base_sha"]:
                 raise ValueError("destination changed before publication")
             persist("PUBLISHING", publication=result["status"], post=result["post"],
                     proof_state="failure" if failure else "success")
@@ -410,32 +1337,98 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False):
         return reconcile(reason(exc))
 
 
+def holder_result(job, row, others):
+    """The READY-PROOF of a holder that wrote several repositories: a bullet per repository, each
+    with its exact head, selectors and run, which `task accept` reads with --also-ready-proof."""
+    lines = []
+    for subject in (row, *(other["row"] for other in others)):
+        url = f"https://github.com/{subject['repo']}/actions/runs/{subject['run_id']}" if subject.get("run_id") else None
+        lines.append(f"- {subject['repo']} {subject['branch']} {subject['head_sha']} {subject['selectors']} ({url})")
+    body = f"READY-PROOF {job.spec.card}\n" + "\n".join(lines) + f"\n\nclaims left: {job.spec.claims_left}\n"
+    return dict(status="READY-PROOF", post=runner.format_board_post(job.spec, job.holder, "READY-PROOF", body))
+
+
 def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda: None):
-    """A reservation survives a crash. Never turn a lost reply into another writer."""
+    """A reservation survives a crash. Never turn a lost reply into another writer.
+
+    A holder whose card spans several repositories (`job.also`) runs them one after another: the
+    next worker starts only while the attempt still awaits proof, and one receipt holds every
+    repository's row."""
+    result = run_child(job, state_dir, base_dir, muse_cli_login=muse_cli_login, authorize=authorize)
+    for child in job.also:
+        if result.get("status") != "PROOF_PENDING":
+            break
+        result = run_child(child, state_dir, base_dir, muse_cli_login=muse_cli_login, authorize=authorize,
+                           holder=job, prior_work=prior_work(job, child, state_dir, base_dir))
+    return result
+
+
+def prior_work(job, child, state_dir, base_dir):
+    """What the same holder already wrote of this card, for its next repository's worker."""
+    lines = []
+    for row in attempt_rows(holder_row(state_dir, job)):
+        if not row.get("head_sha") or row["repo"] == child.spec.repo:
+            continue
+        try:
+            subjects = command("git", "log", "--format=%s", f"{row['worker_base']}..{row['head_sha']}",
+                               cwd=base_dir / row["repo"].split("/")[1]).splitlines()
+        except (subprocess.SubprocessError, OSError):
+            subjects = []
+        lines.append(f"- {row['repo']} {row['branch']} at {row['head_sha']}"
+                     + (": " + "; ".join(subjects) if subjects else ""))
+    if not lines:
+        return ""
+    return (f"The same holder, {job.holder}, already wrote the other repositories of this card:\n"
+            + "\n".join(lines) + "\nKeep this repository consistent with them and change nothing there.\n")
+
+
+def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=None, prior_work=""):
+    """One worker in one repository. `holder` is the receipt's holder when `job` is one of its
+    other repositories (`Job.also`): then the holder's own start acknowledgement stands, and this
+    repository's row is kept under the receipt's `also`."""
     spec = job.spec
     clone = base_dir / spec.repo.split("/")[1]
+    holder = holder or job
+    child = None if holder is job else job
+    store = None if holder is job else child_store(state_dir, holder, spec.repo)
+
+    tip = job.retry_tip or None
 
     def start(sha):
-        if job.expected_base and (sha != job.expected_base or remote_base(clone, spec) != sha):
+        if job.expected_base and (sha != (job.retry_tip or job.expected_base)
+                                  or remote_base(clone, spec, tip) != job.expected_base):
             raise ValueError("base changed or a previous task branch exists")
         if job.provider == "muse" and job.expected_base:
-            free_window()
-        acknowledge(job, sha)
-        record(state_dir, job, "RUNNING", base_sha=sha)
+            free_window(job.timeout_seconds)
+        if holder is job:
+            acknowledge(job, sha)
+        # The spend ledger this attempt reserves: a runner that dies leaves its reservation open there.
+        ledger = {"ledger": job.modal_binding["ledger"]} if job.modal_binding else {}
+        record(state_dir, holder, "RUNNING", child=child, base_sha=sha, **ledger)
     def guard_push():
         check_holder(job)
-        if job.expected_base and remote_base(clone, spec) != job.expected_base and not job.integrate:
+        if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
 
     def handoff(base, head, selectors, worktree):
-        with (state_dir / (job.holder + ".proof.lock")).open("a") as lock:
+        # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
+        # refresh compare the destination with the point where that branch joins it.
+        retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
+        # The board holds one acknowledged base per holder: its first repository's. Every
+        # repository's proof is checked against it.
+        ack_base = base if holder is job else holder_row(state_dir, holder)["worker_base"]
+        venue = {"proof_venue": job.proof_venue} if job.proof_venue else {}
+        with (state_dir / (holder.holder + ".proof.lock")).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            row = record(state_dir, job, "RUNNING", worker_base=base, worker_sha=head, base_sha=base,
+            row = record(state_dir, holder, "RUNNING", child=child, worker_base=base, worker_sha=head,
+                         base_sha=job.fork_base or base, **retry, ack_base=ack_base,
                          head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
-                         workflow=f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}", run_attempt=1,
-                         proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
-                         authority=job.authority, worktree=str(worktree))
-            return proof_step(job, state_dir, clone, row, authorize, initial=True)
+                         workflow="" if job.proof_venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}",
+                         run_attempt=1, proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
+                         authority=job.authority, worktree=str(worktree), **venue)
+            # A holder writing several repositories publishes once, after every proof (`resume_proof`).
+            return proof_step(job, state_dir, clone, row, authorize, initial=True,
+                              defer=holder is not job or bool(job.also), store=store)
 
     def guard_post(result):
         check_holder(job)
@@ -447,9 +1440,24 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
         check_holder(job)
         options = {}
         if job.integrate:
-            options["integrate"] = lambda *a: prove_current(job, clone, *a, authorize=authorize)
+            options["integrate"] = lambda base, *a: prove_current(job, clone, job.fork_base or base, *a,
+                                                                  authorize=authorize)
         if job.native:
-            options["native_handoff"] = lambda *a: native_reply(job, state_dir, *a)
+            budget = job.timeout_seconds if job.timeout_seconds is not None else 2700
+            options["native_handoff"] = lambda *a: native_reply(
+                holder, state_dir, *a, child=child, worker_budget=budget)
+        if job.managed_profile:
+            options["managed_profile"] = job.managed_profile
+        if job.codex_config:
+            options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
+        if job.modal_binding:
+            options["modal_binding"] = dict(job.modal_binding)
+        if job.retry_tip:
+            options["task_tip"] = job.retry_tip
+        if job.timeout_seconds:
+            options["timeout_seconds"] = job.timeout_seconds
+        if prior_work:
+            options["prior_work"] = prior_work
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
             provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
@@ -457,26 +1465,36 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
             base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
         if "authority" in result:
-            return result  # The handoff already persisted this receipt under the holder lock.
+            # The handoff already persisted this receipt under the holder lock.
+            return result if holder is job else holder_row(state_dir, holder)
         status = "RECONCILE" if result.get("post_failed") else result["status"]
-        return record(state_dir, job, status, **{
-            k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree", "run_id",
-                                    "run_url", "proof_event", "records_pr", "run_ids", "post_failed", "comment")
-            if k in result})
+        fields = {k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree",
+                                         "run_id", "run_url", "proof_event", "records_pr", "run_ids",
+                                         "post_failed", "comment") if k in result}
+        if holder is job:
+            return record(state_dir, job, status, **fields)
+        # Another repository of the holder stopped before its proof: its row says why, and the
+        # receipt keeps the first repository's proof while the holder stops with it.
+        row = record(state_dir, holder, status, child=job, **fields)
+        top = holder_row(state_dir, holder)
+        top.update(status=status, reason=f"{spec.repo}: {row.get('reason', status)}", updated=row["updated"],
+                   escalate_to=row["escalate_to"], action=row["action"])
+        save(receipt_path(state_dir, holder), top)
+        return top
     except Exception as exc:
-        target = state_dir / (job.holder + ".json")
+        target = state_dir / (holder.holder + ".json")
         if target.exists() and json.loads(target.read_text()).get("status") in PROOF_STATES:
             raise
-        return record(state_dir, job, "RECONCILE", reason=reason(exc),
+        return record(state_dir, holder, "RECONCILE", child=child, reason=reason(exc),
                       action="Check the reservation, worker, retained workspace and remote head before release.")
 
 
 def scope(args):
     if args.plan is not None:
-        ctx = context(args.plan)
-        if not ctx.lane:
-            raise ValueError("this plan has no lane deployer")
-        path = ctx.lane_path
+        found = dispatch_brief(context(args.plan))
+        if not found:
+            raise ValueError("this plan has no lane dispatcher")
+        path = Path(found[0])
     else:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
             raise ValueError("expected one lane name")
@@ -489,116 +1507,211 @@ def scope(args):
     brief = lane_brief(text, path.as_posix())
     if brief["errors"]:
         raise ValueError(", ".join(brief["errors"]))
+    # The release owning this brief controls admission. A later continuing
+    # release can be paused while work in the original release continues.
+    master = path.parent.parent.with_suffix(".md")
+    header = re.split(r"^## ", (ROOT / master).read_text(encoding="utf-8"), maxsplit=1, flags=re.M)[0]
+    if re.search(r"^\*\*Paused:\*\*", header, re.M):
+        brief["release_hold"] = f"Release {master.stem} paused. Check {master} before resuming."
     return path, text, brief
 
 
-def dispatch_mode(text, deployer):
+def dispatch_mode(text, dispatcher):
     roles = section(text, "Roles", missing="none") or ""
     settings = re.findall(r"(?m)^[-*] \*\*Programmatic dispatch:\*\*[ \t]*(.*)$", roles)
-    if settings and (settings not in (["on"], ["off"]) or not deployer):
-        raise ValueError("ambiguous programmatic dispatch setting or missing named deployer")
-    if not deployer:
+    if settings and (settings not in (["on"], ["off"]) or not dispatcher):
+        raise ValueError("ambiguous programmatic dispatch setting or missing named dispatcher")
+    if not dispatcher:
         return "plan managers"
-    return "programmatic" if settings == ["on"] else "chat deployer"
+    return "programmatic" if settings == ["on"] else "chat dispatcher"
 
 
 def inspect_scope(args):
     """Local orientation only. A brief describes configuration, never a live process."""
     path, text, brief = scope(args)
-    deployer = lane_deployer(text)
-    mode = dispatch_mode(text, deployer)
-    plans = sorted(deployer["plans"]) if deployer else []
+    dispatcher = lane_dispatcher(text)
+    mode = dispatch_mode(text, dispatcher)
+    plans = sorted(dispatcher["plans"]) if dispatcher else []
     lane = brief["lane"]
     keys = {f"lane-{lane}", *(f"plan-{n}" for n in plans)}
-    passes = [p for p in receipts(args.state_dir / "passes") if p["scope"] in keys]
+    passes = [p for p in pass_records(args.state_dir / "passes") if p["scope"] in keys]
     latest = max(passes, key=lambda p: p["finished"], default={})
     held = [r["holder"] for r in receipts(args.state_dir) if r["lane"] == lane and r["status"] in ACTIVE]
-    if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+    if brief.get("release_hold"):
+        action = brief["release_hold"] + " Standby. Do not start workers or timers."
+    elif brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         action = "Standby. Do not start workers or timers."
-    elif args.plan and deployer and args.plan not in plans:
-        action = "Outside the deployer's plans. Check the plan assignment."
+    elif args.plan and dispatcher and args.plan not in plans:
+        action = "Outside the dispatcher's plans. Check the plan assignment."
     elif mode == "programmatic":
         action = "Verify activation and scheduler on the worker host. Reconcile receipts and boards before admission."
-    elif mode == "chat deployer":
+    elif mode == "chat dispatcher":
         action = "Use the chat check-in. Keep programmatic dispatch off."
     else:
         action = "Follow the manager assignments in the brief."
+    session = dispatcher["session"] if dispatcher else None
     return dict(lane=lane, mode=mode, state=brief["state"], go=brief["go"], next_action=action,
-                brief=path.as_posix(), deployer=deployer["session"] if deployer else None,
-                deployer_plans=plans, selected_plan=args.plan, state_dir=str(args.state_dir),
+                brief=path.as_posix(), dispatcher=session, dispatcher_plans=plans,
+                # Legacy keys with the same values, kept until external readers move.
+                deployer=session, deployer_plans=plans,
+                selected_plan=args.plan, state_dir=str(args.state_dir),
                 last_local_pass={k: latest[k] for k in ("scope", "finished", "exit") if k in latest} or None,
-                unresolved_local_holders=held, scheduler="not verified by local inspection")
+                unresolved_local_holders=held, scheduler="not verified by local inspection",
+                waiting_native=waiting_native([r for r in receipts(args.state_dir) if r["lane"] == lane]))
 
 
-def preview_handoffs(candidates, routes, local):
+def preview_handoffs(candidates, routes, local, *, managed=False):
     """Explain only the final shortlist. A START line alone cannot identify the route."""
     prior = {(r["plan"], r["card"]) for r in local}
     for plan, card, admission in candidates:
         route = routes[plan, card]
         if (plan, card) in prior:
-            action = "Reconcile the existing attempt with the parent using --status and the board before any retry."
+            action = ("Reconcile the existing attempt with the parent using --status and the board before any retry. "
+                      "A permitted retry names the released holder in the grant's retry_after.")
+        elif managed:
+            action = (f"Preflight modal-v1 for {modal.MANAGED_DEEPSEEK_MODEL} via Modal."
+                      if route == "N" else "Preflight modal-v1 with the supervising --native-parent pass.")
         elif route == "N" and admission == "EMBER":
-            action = "Ordinary Ember dispatcher verifies authority before --preflight PERMIT."
+            action = ("Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT. "
+                      "After the Muse free window ends, new N starts use the DeepSeek Flash route.")
         elif route in ("X", "S") and admission == "START":
-            action = ("Astra deployer verifies authority before --preflight PERMIT. "
-                      "Native Astra requires the supervising parent to include --native-astra MODEL.")
+            action = ("Astra programmatic dispatcher verifies authority before --preflight PERMIT. "
+                      "Native Astra requires the supervising parent to include --native-astra MODEL. "
+                      "A native routes binding becomes a waiting handoff in the parent's --native-parent pass.")
         else:
-            action = "Deployer must reconcile the route and provider before dispatch."
+            action = "Dispatcher must reconcile the route and provider before dispatch."
         yield dict(task=f"{plan}/{card}", route=route, next_action=action)
 
 
 def queue(args, permit=None, *, snapshot=None):
     path, text, brief = scope(args)
-    deployer = lane_deployer(text)
-    result = dict(lane=brief["lane"], mode=dispatch_mode(text, deployer), state=brief["state"], lines=[], candidates=[], holds=[],
-                  attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
+    dispatcher = lane_dispatcher(text)
+    result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[],
+                  holds=[], skipped=[], attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
     if permit is None:
         result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
+    if brief.get("release_hold"):
+        result["holds"].append(brief["release_hold"])
+        return result
     if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
         return result
-    if not deployer or (args.plan and args.plan not in deployer["plans"]):
-        raise ValueError("scope is outside the named deployer's plans")
+    if not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
+        raise ValueError("scope is outside the named dispatcher's plans")
+    roles = section(text, "Roles", missing="none") or ""
+    profiles = re.findall(r"(?m)^[-*] \*\*Managed profile:\*\*[ \t]*(.*)$", roles)
+    if profiles and profiles != [MANAGED_PROFILE]:
+        raise ValueError("unknown or duplicate managed profile in lane Roles")
+    if profiles and permit is not None and permit.get("managed_profile") != MANAGED_PROFILE:
+        raise ValueError("this lane requires a modal-v1 permit")
+    if permit is not None:
+        check_routes(permit)
+        check_grant_ready(permit)
+    managed = bool(profiles or permit and "managed_profile" in permit)
+    if managed:
+        result.update(managed_profile=MANAGED_PROFILE,
+                      review=managed_review())
+    cards = permit_cards(permit) if permit is not None else {}
     first = permit.get("first") if permit else None
-    if first is not None and (not isinstance(first, str) or first not in permit["cards"]
-            or first.partition("/")[0] not in {str(n) for n in deployer["plans"]}):
+    if first is not None and (not isinstance(first, str) or first not in cards
+            or first.partition("/")[0] not in {str(n) for n in dispatcher["plans"]}):
         raise ValueError("first must name a permitted card in this lane")
     plans, cap, per_tick, _ = dev._dev_lane_limits(text)
     ws = load_workspace(ROOT, validate_registrations=False)
     if not dev._dev_split_active_plans(ws, plans)[0]:
         result["holds"].append("no active plan in this lane")
         return result
-    routes = {}
+    routes, ready = {}, []
     # Always read the entire lane for capacity. A project filter narrows only new work.
     def eligible(number, card, route):
+        # A card whose last attempt started a worker is not new work: what it wrote, proved or failed
+        # awaits review or reconciliation, so it is neither warned of as ungranted nor granted by
+        # `grant_ready`. Only an explicit grant, a retry's, takes it.
+        key = f"{number}/{card}"
+        delivery = spent.get(key) if permit is None or key not in cards else None
+        if delivery:
+            note = (f"SPENT [{number}] {card}: spent delivery awaiting review/reconcile: not new work "
+                    f"({delivery[0]} {delivery[1]})")
+            if note not in result["attention"]:
+                result["attention"].append(note)
+        else:
+            ready.append((number, card))
         if permit is None:
             routes[str(number), card] = route
         # Otto collects each plan's review signals before allocating starts.
-        if getattr(args, "native_astra", None) and route not in ("X", "S"):
+        # Each pass takes only its own transport: ordinary passes the CLI routes,
+        # --native-astra the shared native Astra routes, --native-parent the native routes bindings.
+        native = ("parent" if getattr(args, "native_parent", False)
+                  else "astra" if getattr(args, "native_astra", None) else "cli")
+        if native != "cli" and route not in ("X", "S"):
             return False
-        if (permit and permit.get("astra_transport") == "native" and route in ("X", "S")
-                and not getattr(args, "native_astra", None)):
+        if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
+            if native == "cli":
+                want = lane_of(permit, route, args)
+                note = (f"TRANSPORT [{number}] {card}: route {route} requires --native-{want} "
+                        "pass; skipped by cli pass")
+                if note not in result["attention"]:
+                    result["attention"].append(note)
+            return False
+        if managed and dev._DEV_REVIEW.fullmatch(card):
             return False
         if any(s.startswith(f"REVIEW [{number}] ") and "verdict:" not in s for s in result["attention"]):
             return False
+        if landing_card(ws, number, card):
+            # Landings (forward-merge, landing PR, by-id comparison) stay with the orchestrator.
+            note = f"LANDING [{number}] {card} stays with the orchestrator; the dispatcher never starts a landing card"
+            if note not in result["attention"]:
+                result["attention"].append(note)
+            return False
+        # A `grant_ready` permit also takes every card the ready reader admits on the pass's plans.
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
-                and (permit is None or f"{number}/{card}" in permit["cards"]))
+                and (permit is None or f"{number}/{card}" in cards
+                     or (permit.get("grant_ready") is True and delivery is None)))
 
     local = receipts(args.state_dir) if hasattr(args, "state_dir") else []
     active = [r for r in local if r["status"] in ACTIVE]
-    lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
-        lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
-        dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
-        proof_holders={(int(r["plan"]), r["holder"]) for r in active
-                       if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
-        dispatch_snapshot=snapshot))
-    result.update(lines=lines, session=deployer["session"])
-    if result["mode"] != "programmatic":
-        result["holds"].append("existing deployer only, no programmatic dispatch authorized")
-        return result
-    limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]])
-    if snapshot is not None:
-        snapshot.limits = limits
+    spent = spent_deliveries(local)
+    for r in [r for row in local for r in attempt_rows(row)]:
+        state = runner_state(r)
+        if r["status"] != "RUNNING" or state == "alive":
+            continue
+        if state == "gone":
+            note = (f"DEAD [{r['plan']}] {r['card']}: the runner of {r['holder']} is gone; "
+                    + ("an execution pass resumes its proof" if "head_sha" in r
+                       else "the next pass records DIED and frees its paths"))
+        elif state == ORPHAN:
+            note = (f"ORPHAN [{r['plan']}] {r['card']}: the runner of {r['holder']} is gone but its worker "
+                    "still runs; its paths stay reserved and its holder does not recover: stop the worker, "
+                    "then reconcile its charge and receipt by hand")
+        else:
+            note = (f"UNVERIFIED [{r['plan']}] {r['card']}: the runner of {r['holder']} is gone and no readable "
+                    "ledger shows that its worker is gone too; its paths stay reserved until it is reconciled by hand")
+        if note not in result["attention"]:
+            result["attention"].append(note)
+    with dev._dev_reads_once():
+        lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
+            lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
+            dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
+            proof_holders={(int(r["plan"]), r["holder"]) for r in active
+                           if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
+            dispatch_snapshot=snapshot))
+        result.update(lines=lines, session=dispatcher["session"])
+        if result["mode"] != "programmatic":
+            result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
+            return result
+        if permit is not None and not cards and permit.get("grant_ready") is not True and ready:
+            # An empty permit while READY cards wait is a lane fault to fix by granting (R70), but the pass itself
+            # still succeeds and execution proceeds.
+            warning = (f"EMPTY PERMIT: {len(ready)} READY cards not granted (R70): "
+                       + ", ".join(f"{number}/{card}" for number, card in ready)
+                       + "; execute proceeds, then grant these cards (R70)")
+            result["attention"].append(warning)
+            print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
+        limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
+                  reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
+                                   result["attention"], local) if permit is not None else ())
+        if snapshot is not None:
+            snapshot.limits = limits
     result["candidates"] = admissions(lines, *limits)
     if first and not any(first == f"{p}/{c}" for p, c, _ in result["candidates"]):
         result["attention"].append(f"PRIORITY {first} not admitted, check scope, dependencies and capacity")
@@ -608,15 +1721,265 @@ def queue(args, permit=None, *, snapshot=None):
             result["candidates"] = [c for c in result["candidates"] if c[0] != match[1]]
             result["holds"].append(f"Plan {match[1]} awaits independent review")
     if permit is None:
-        result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local))
+        result["preview"]["handoffs"] = list(preview_handoffs(result["candidates"], routes, local,
+                                                              managed=managed))
+        result["preview"]["waiting_native"] = waiting_native(local)
     return result
 
 
+# A landing card's outcome starts "Land ..." or "Partially land ..." after its id
+# (LAND-1, 38-LAND, 90-LAND, LAND-09P). Fix cards named after a landing, such as
+# LAND-0 and LAND-0b ("Fix ... before LAND"), are ordinary work and stay dispatchable.
+LANDING_TITLE = re.compile(r"(?:partially\s+)?land\b", re.IGNORECASE)
+
+
+def landing_title(tasks_text, card):
+    """True when `card`'s row outcome, after its id, starts "Land" or "Partially land"."""
+    for row in dev._dev_rows(tasks_text):
+        if row.task_id == card:
+            title = row.outcome[len(card):].strip() if row.outcome.startswith(card) else row.outcome
+            return bool(LANDING_TITLE.match(title))
+    return False
+
+
+def landing_card(ws, number, card):
+    text = plan_tasks(ws, number)
+    return bool(text) and landing_title(text, card)
+
+
+def plan_tasks(ws, number):
+    """The tasks.md of plan `number` in this checkout, or None when the workspace has no such plan."""
+    try:
+        folder = dev._dev_project(ws, str(int(number)))
+    except ValueError:
+        return None
+    return (Path(ws.root) / folder / "tasks.md").read_text(encoding="utf-8")
+
+
+def card_route(ws, number, card):
+    """The card's Route cell (N, X or S) in its plan's tasks.md, as `task ready` admits it."""
+    text = plan_tasks(ws, number) or ""
+    row = next((r for r in dev._dev_rows(text) if r.task_id == card), None)
+    return row.route.strip().upper() if row else ""
+
+
+# A holder the board still holds that no start has acknowledged (`task ready --lane`, `task ready --free`).
+UNSTARTED = re.compile(r"HELD \[(\d+)\] (\S+) by (\S+) chat: none base: none state: unstarted act-on: \S+")
+# The same holder once a start acknowledged its chat and base: `active`, `stale` or `nudged`.
+STARTED = re.compile(r"HELD \[(\d+)\] (\S+) by (\S+) chat: (\S+) base: (\S+) state: (?:active|stale|nudged) act-on: \S+")
+# Board states a holder may show once its dead runner's receipt is DIED: its start was acknowledged
+# (`active`, `stale` or `nudged`), or that acknowledgement never reached the board (`unstarted`).
+STARTED_STATES = {"unstarted", "active", "stale", "nudged"}
+
+
+def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
+    """(plan, card, admission) of each holder that never started and that its card's grant names
+    (`holder`), or that a `grant_ready` permit derives: the pass then starts it under that
+    reservation. `ember` is the lane's Ember switch: the card keeps the admission its route gets as
+    a new card, and a landing card stays with the orchestrator.
+
+    A holder the board shows as started is admitted the same way once when its runner died
+    (`recover_runners` left its receipt DIED, `local`) and its grant names it: the same holder
+    recovers under its open reservation, not as a new delivery."""
+    found = []
+    for line in lines:
+        m = UNSTARTED.fullmatch(line) or STARTED.fullmatch(line)
+        if not m or (plan and int(m[1]) != plan):
+            continue
+        cards = permit_cards(permit)
+        grant = cards.get(f"{m[1]}/{m[2]}")
+        named = isinstance(grant, dict) and grant.get("holder") == m[3]
+        if len(m.groups()) == 3:
+            # An explicit grant starts the board's holder only when it names it; a derived grant takes
+            # the reservation the board holds (`ready_grant`).
+            derived = f"{m[1]}/{m[2]}" not in cards and permit.get("grant_ready") is True
+            if not derived and not named:
+                continue
+        elif "none" in m.group(4, 5) or not named or not recoverable(local, m[3]):
+            continue  # Started: only a holder whose dead runner's receipt is DIED recovers.
+        if landing_card(ws, m[1], m[2]):
+            note = f"LANDING [{m[1]}] {m[2]} stays with the orchestrator; the dispatcher never starts a landing card"
+            if note not in attention:
+                attention.append(note)
+            continue
+        route = card_route(ws, m[1], m[2])
+        if route in ("N", "X", "S"):
+            found.append((m[1], m[2], "EMBER" if ember and route == "N" else "START"))
+    return found
+
+
 ACTIVE = {"CLAIMING", "CLAIMED", "RUNNING", "RECONCILE", "INTEGRATING", "PROVING"} | PROOF_STATES
+DIED = "DIED"  # Terminal: its runner and every worker a ledger names are verified gone. Not active, so its paths and later attempts are free.
+ORPHAN = "orphan"  # The runner is gone but a worker it launched still runs: paths stay reserved, nothing is admitted.
+UNVERIFIED = "unverified"  # The runner is gone and no readable ledger verifies that its worker is too: the same, until reconciled by hand.
+NATIVE_LEDGER = "ledger.txt"  # Beside a native handoff's prompt: the ledger its GLM runner reserves in, when the taker named it.
 
 
-def admissions(lines, plan, cap, per_tick, active=()):
+def receipt_ledger(row):
+    """The spend ledger whose open attempts are a RUNNING row's workers: that of its own DeepSeek
+    reservation (`ledger`), or for a native handoff the one its GLM runner reserves in, which `relay`
+    kept beside the prompt when the taker named it. None when no ledger names them: a Muse or Codex
+    CLI worker is named nowhere."""
+    if row.get("ledger"):
+        return Path(row["ledger"])
+    kept = Path(row["prompt"]).with_name(NATIVE_LEDGER) if row.get("prompt") else None
+    try:
+        return Path(kept.read_text().strip()) or None
+    except (AttributeError, OSError):
+        return None
+
+
+def runner_state(row) -> str:
+    """`alive`, `gone`, `orphan` or `unverified` for a RUNNING receipt: whether the pass that wrote
+    it (`runner`) still runs, and whether a worker it may have left running does.
+
+    `gone` is a verified death, the only state in which a pass records DIED, frees the paths or
+    admits the holder's recovery: the runner is gone, and a readable ledger names every worker the
+    pass could have left running, each gone as well. A pass killed where it stands can leave its
+    worker running: the omp worker of its DeepSeek attempt, or the GLM runner that took its native
+    handoff and its omp worker. A worker still running makes the receipt an orphan: its paths stay
+    reserved and its holder does not recover until the worker is stopped and its charge and receipt
+    are reconciled by hand. Everything else is unverified and is left the same way: a Muse or Codex
+    CLI worker, which no ledger names; a ledger that is missing, relative or unreadable; a worker
+    not yet named in its ledger; a runner or worker on another host or one this host cannot read;
+    a taken handoff whose ledger holds no open attempt under its holder, since no record names the
+    GLM runner that took it until it reserves, and it may be about to run or between two of its runs.
+    A handoff no author took is gone too: nothing was launched under it."""
+    state = modal.liveness(row.get("runner"))
+    if state != modal.GONE:
+        return "alive" if state == modal.ALIVE else UNVERIFIED
+    if "head_sha" in row:
+        return "gone"  # The worker exited before the handoff; only the pass could still run.
+    handoff = row.get("transport") == "native" and bool(row.get("prompt"))
+    if handoff and not Path(row["prompt"]).with_name("author.txt").exists():
+        return "gone"  # No author took the handoff, so no GLM runner was launched under it.
+    ledger = receipt_ledger(row)
+    if ledger is None or not ledger.is_absolute() or not ledger.is_file():
+        return UNVERIFIED
+    try:
+        states = set(modal.open_attempts(json.loads(ledger.read_text()), ledger, row["holder"]).values())
+    except (OSError, ValueError):
+        return UNVERIFIED
+    if states & {modal.ALIVE, modal.ORPHAN}:
+        return ORPHAN
+    # With no open attempt under the holder of a taken handoff, nothing names its taker: a GLM runner
+    # no record names until it reserves may be about to run, or between two of its runs.
+    return UNVERIFIED if modal.UNKNOWN in states or (handoff and not states) else "gone"
+
+
+def dead_runner(row) -> bool:
+    """Whether a RUNNING receipt's death is verified (`runner_state` is `gone`): only then may a
+    pass record DIED, free its paths or admit its holder's recovery."""
+    return runner_state(row) == "gone"
+
+
+def stranded_runners(folder):
+    """{plan/card: state} of each RUNNING receipt not yet at its proof handoff whose pass is gone but
+    that no pass may record DIED (`runner_state`): `orphan` while a worker it left still runs,
+    `unverified` when no readable ledger shows that none does. Both keep their paths until someone
+    stops the worker and reconciles the charge and receipt by hand."""
+    return {f"{r['plan']}/{r['card']}": state
+            for row in receipts(folder) for r in attempt_rows(row)
+            if r["status"] == "RUNNING" and "head_sha" not in r
+            and (state := runner_state(r)) in (ORPHAN, UNVERIFIED)}
+
+
+def recoverable(local, holder):
+    """Whether `holder` may recover once under its open reservation: its receipt is DIED from a
+    first start, not from an earlier recovery."""
+    row = next((r for r in local if r["holder"] == holder), None)
+    return bool(row) and row["status"] == DIED and not row.get("recovery")
+
+
+def release_dead_worktree(clone, branch, base_sha):
+    """Free `branch` from the checkout of a worker whose runner is gone, so its holder or a retry can
+    create it again. A checkout the worker left exactly at its base is removed as the runner itself
+    would remove it. Any other, holding uncommitted or unpushed work, is kept where it is and only
+    detached from the branch; its path is returned for the receipt."""
+    def git(*args, cwd):
+        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=120)
+
+    listed = git("worktree", "list", "--porcelain", cwd=clone)
+    match = re.search(rf"worktree (\S+)\nHEAD (\S+)\nbranch refs/heads/{re.escape(branch)}\n", listed.stdout)
+    if not match:
+        return ""
+    path, head = match[1], match[2]
+    if head == base_sha and not git("status", "--porcelain", cwd=path).stdout.strip():
+        if not git("worktree", "remove", path, cwd=clone).returncode:
+            git("update-ref", "-d", f"refs/heads/{branch}", base_sha, cwd=clone)
+            return ""
+    git("update-ref", "--no-deref", "HEAD", head, cwd=path)
+    git("update-ref", "-d", f"refs/heads/{branch}", head, cwd=clone)
+    return path
+
+
+def recover_runners(folder, base_dir):
+    """Record DIED for every receipt whose death is verified, its runner and every worker a ledger
+    names gone, before a terminal receipt was written.
+
+    A pass that dies mid-worker leaves a RUNNING receipt, so its claimed paths stay reserved and
+    every later attempt on its holder is held; a DeepSeek or GLM attempt also leaves its ledger
+    reservation open. Run under the admission lock for each receipt whose death is verified
+    (`runner_state`): the receipt becomes terminal DIED, the holder's open ledger attempts are
+    settled at their reserve (an unknown charge is booked at the reserve, R61/R68), and its
+    checkout no longer holds the task branch. The same holder may then recover once under its open
+    reservation (`reserved_start`), or a retry may start. A receipt whose death is not verified,
+    with a worker still running or one no readable ledger names, keeps all of that
+    (`stranded_runners`). A receipt that had reached its proof handoff keeps its pushed work for
+    the pass to resume that proof (`resume_proof`), so it is left alone here. Returns the recovered
+    plan/card keys, each once."""
+    recovered = []
+    for receipt in receipts(folder):
+        dead = [r for r in attempt_rows(receipt) if r["status"] == "RUNNING" and "head_sha" not in r
+                and dead_runner(r)]
+        if not dead:
+            continue
+        for row in dead:
+            again = bool(row.get("recovery"))
+            changes = dict(status=DIED, reason=f"runner {row['runner']['pid']} is gone and left no terminal receipt",
+                           action=(f"{receipt['holder']} died again after its recovery; release it on the board "
+                                   "and grant retry_after" if again else
+                                   f"Grant holder {receipt['holder']} for one recovery under its open reservation, "
+                                   "or release it and grant retry_after."),
+                           updated=datetime.now(timezone.utc).isoformat())
+            retained = release_dead_worktree(base_dir / row["repo"].split("/")[1], f"task/{row['plan']}/{row['card']}",
+                                             row.get("base_sha", ""))
+            if retained:
+                changes.update(worktree=retained, action=changes["action"] + f" Unpushed work is kept in {retained}.")
+            if ledger := receipt_ledger(row):
+                changes["ledger_settled"] = modal.recover_dead(ledger, receipt["holder"])
+            row.update(changes)
+        save(folder / (receipt["holder"] + ".json"), receipt)
+        recovered.extend(f"{r['plan']}/{r['card']}" for r in dead)
+    return list(dict.fromkeys(recovered))
+
+
+NATIVE_WAIT_ALERT = timedelta(minutes=15)
+
+
+def waiting_native(rows):
+    """Native handoffs whose prompt no agent has taken yet, with how long each has waited. The
+    orchestrator takes each at once; `overdue` marks one left longer than NATIVE_WAIT_ALERT."""
+    now = datetime.now(timezone.utc)
+    waiting = []
+    for r in [r for row in rows for r in attempt_rows(row)]:
+        if r["status"] != "RUNNING" or r.get("transport") != "native" or not r.get("prompt") or r.get("native_agent"):
+            continue
+        entry = {k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
+        # Receipts written before `waiting_since` existed date the handoff by their last update.
+        since = r.get("waiting_since") or r.get("updated")
+        age = now - datetime.fromisoformat(since) if since else None
+        entry.update(waiting_since=since, age_minutes=None if age is None else max(0, int(age.total_seconds() // 60)),
+                     overdue=age is not None and age >= NATIVE_WAIT_ALERT)
+        waiting.append(entry)
+    return waiting
+
+
+def admissions(lines, plan, cap, per_tick, active=(), reserved=()):
     # Otto counts Ember separately. Apply a second, combined lane cap. Leave resumes to the parent.
+    # A None `cap` or `per_tick` is an uncapped lane (brief says no cap) and drops out of the minimum.
+    # `reserved` are first starts under holders the board already holds: each is counted in `busy`
+    # already, so it takes no free slot, only a per-tick start.
     holds = [line for line in lines if line.startswith("HELD ")]
     opened = [line for line in holds if any(f" state: {s} act-on:" in line for s in dev._DEV_OPEN_STATES)]
     # A missing board acknowledgement cannot manufacture an extra slot.
@@ -624,28 +1987,63 @@ def admissions(lines, plan, cap, per_tick, active=()):
     resumes = sum(line.startswith("ADMIT RESUME ") for line in lines)
     if any(line.startswith("CHECK ") and "RESERVATION" in line for line in lines):
         return []
-    free = max(0, min(cap - busy - resumes, per_tick))
+    rooms = [room for room in (None if cap is None else cap - busy - resumes, per_tick) if room is not None]
+    free = max(0, min(rooms)) if rooms else len(lines) + len(active) + 1
+    starts = per_tick if per_tick is not None else len(lines) + len(active) + 1
+    held = [c for c in reserved if not plan or int(c[0]) == plan][:starts]
     candidates = []
     for line in lines:
         m = re.fullmatch(r"ADMIT (EMBER|START) \[(\d+)\] ([A-Za-z0-9][A-Za-z0-9.-]*)", line)
         if m and (not plan or plan == int(m[2])):
             candidates.append((m[2], m[3], m[1]))
-    return candidates[:free]
+    return held + candidates[:max(0, min(free, starts - len(held)))]
 
 
-def free_window():
+FREE_WINDOW_END = datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc)
+
+
+def free_window(timeout_seconds=None):
     # Keep the entire maximum worker runtime inside the recorded Standard window.
-    if datetime.now(timezone.utc) + timedelta(minutes=45) >= datetime(2026, 12, 16, 7, 59, tzinfo=timezone.utc):
+    budget = timedelta(seconds=max(45 * 60, timeout_seconds or 0))
+    if datetime.now(timezone.utc) + budget >= FREE_WINDOW_END:
         raise ValueError("Ember free window exhausted, new owner decision required")
 
 
-def remote_base(clone, spec, pushed_head=None):
+def ember_route(timeout_seconds=None):
+    """The worker route for an Ember-class (N) card: Muse Ember while its free
+    window still fits the whole granted runtime, otherwise DeepSeek V4.1 Flash
+    on Modal (owner, 16 Dec 2026). Only called for cards whose route already
+    allows a Muse/Ember-class worker; GLM-bound and other routes never come
+    here. ``free_window`` keeps the single cutoff predicate."""
+    try:
+        free_window(timeout_seconds)
+    except ValueError:
+        return DEEPSEEK_FLASH_PROVIDER, modal.MANAGED_DEEPSEEK_MODEL, None
+    return "muse", runner.DEFAULT_MODEL, None
+
+
+def _check_base_clone(clone, spec):
     if (not clone.is_dir() or repository_identity(clone) != spec.repo
             or _origin_identity(command("git", "remote", "get-url", "--push", "--all", "origin",
                                         cwd=clone)) != spec.repo):
-        raise ValueError(f"missing or incorrect base clone for {spec.repo}")
+        raise ValueError(f"missing or incorrect base clone for {spec.repo}: {clone}; "
+                         "pass --base-dir <directory holding its clone>")
+
+
+def remote_base(clone, spec, pushed_head=None):
+    _check_base_clone(clone, spec)
     base = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
     branch = f"task/{spec.plan}/{spec.card}"
+    if re.fullmatch(r"[0-9a-f]{40}", base):
+        # A pack-PR card's base is its recorded pin, a commit rather than a branch ref:
+        # only the task branch's absence (or exact pushed head) is remotely checkable here.
+        refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone)
+        if pushed_head:
+            if refs.strip() != f"{pushed_head}\trefs/heads/{branch}":
+                raise ValueError("remote task head changed during proof")
+        elif refs.strip():
+            raise ValueError("base missing or remote task branch already exists")
+        return base
     refs = command("git", "ls-remote", "--heads", "origin", f"refs/heads/{base}",
                    f"refs/heads/{branch}", cwd=clone)
     if pushed_head:
@@ -704,35 +2102,126 @@ def check_upstream(ctx, spec, base):
 
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
+    if "managed_profile" in permit:
+        check_routes(permit)
+        if dev._DEV_REVIEW.fullmatch(card):
+            review = managed_review()
+            raise ValueError(f"independent {review['model']} {review['effort']} "
+                             "review requires a separate review grant")
     ctx = context(plan)
-    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
-        raise ValueError("different plan deployer")
-    grant = permit["cards"][key]
+    dispatcher = plan_dispatcher(ctx)
+    if not dispatcher or dispatcher["session"] != permit["session"]:
+        raise ValueError("different plan dispatcher")
+    grant = permit_cards(permit).get(key)
+    if grant is None:
+        grant = ready_grant(permit, plan, card, ctx, start=True)
     if grant.get("integration") not in (None, "clean") or "accept_sha" in grant:
         raise ValueError("use integration clean for new work, reserve accept_sha for completed proofs")
-    paths = grant["paths"]
-    if not isinstance(paths, list) or not paths or any(
-            not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
-            or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
-        raise ValueError("supply literal repository-relative file or directory paths")
-    spec = runner.load_card_spec(ROOT, plan, card, repo_override=grant["repo"])
-    claims = grant.get("claims_left")
-    if not isinstance(claims, str) or not re.fullmatch(r"[^\r\n]{1,400}", claims) or not claims.strip():
-        raise ValueError("state what the hosted tests leave unproved in claims_left")
-    spec = replace(spec, claims_left=claims)
+    paths = grant_paths(grant)
+    for part in other_repositories(grant).values():
+        grant_paths(part)
+    spec, *others = specs = card_specs(plan, card, grant, ctx)
+    # A selector under another repository's label cannot run in this one: one grant covers
+    # every repository the card's proof names.
+    ungranted = labelled_repositories(spec.proof, spec.repo) - {spec.repo} if not others else set()
+    if ungranted:
+        raise ValueError("the card's proof names " + ", ".join(sorted(ungranted))
+                         + ': grant every repository it names with "also"')
+    specs = [replace(subject, claims_left=check_claims_left(grant)) for subject in specs]
+    spec, others = specs[0], specs[1:]
     if spec.orchestrator == "all":
         raise ValueError("missing orchestrator identity")
-    if not runner.records_proof_route(spec.repo):
-        if not runner.extract_proof_selectors("", spec.proof, spec.repo):
-            raise ValueError("record focused test selectors on the card before dispatch")
-        workflow = runner.DEFAULT_PROOF_WORKFLOW
-        if runner.proof_workflow_path(spec.repo, workflow) != f".github/workflows/{workflow}":
-            raise ValueError("missing focused proof workflow or repository access")
-    if spec.route == "N" and admission == "EMBER":
-        free_window()
-        provider, model, effort = "muse", runner.DEFAULT_MODEL, None
-        if not args.muse_cli_login and not os.getenv("META_API_KEY"):
-            raise ValueError("Muse environment missing, verify approved login first")
+    # A repository without focused-proof.yml proves on its pack PR's own checks only when recorded.
+    venue = pack_pr_venue(ctx, grant, spec)
+    for subject in specs:
+        if not runner.records_proof_route(subject.repo):
+            if not runner.extract_proof_selectors("", subject.proof, subject.repo):
+                if subject.repo == "banodoco/astrid-app":
+                    node_tests = runner._APP_NODE_TEST_RE.findall(subject.proof)
+                    if node_tests:
+                        raise ValueError(
+                            "record focused test selectors on the card before dispatch "
+                            "(banodoco/astrid-app/.github/focused-proof.py runs only Vitest selectors "
+                            "under src/, config/vite/, or supabase/functions/; found non-Vitest "
+                            f"node --test selector(s): {', '.join(dict.fromkeys(node_tests))})"
+                        )
+                raise ValueError("record focused test selectors on the card before dispatch")
+            if venue:
+                continue
+            workflow = runner.DEFAULT_PROOF_WORKFLOW
+            try:
+                absent = runner.proof_workflow_path(subject.repo, workflow) != f".github/workflows/{workflow}"
+                why = "missing focused proof workflow or repository access"
+            except runner.ProofError as exc:
+                # The lookup itself failed. Its reason names the gh call and its stderr.
+                absent, why = True, str(exc)
+            if absent:
+                if pack_pr(subject):
+                    raise Refused(why, venue_fix(ctx, subject.repo))
+                raise ValueError(why)
+    binding = route_binding(permit, spec.route)
+    parent = bool(getattr(args, "native_parent", False))
+    config = key_env = ""
+    modal_binding = None
+    if parent and (binding is None or binding["transport"] != "native"):
+        raise ValueError("the --native-parent pass takes only native routes bindings")
+    if binding is not None and spec.route in ("X", "S"):
+        if admission != "START":
+            raise ValueError("unsupported route or provider mismatch")
+        model, effort = binding["model"], binding["effort"]
+        if binding["transport"] == "native":
+            if not parent or getattr(args, "native_astra", None):
+                raise ValueError("a native routes binding needs the parent's --native-parent pass")
+            if "managed_profile" in permit and spec.route == "X":
+                if not runner.parent_binding_ok(model, effort):
+                    raise ValueError("invalid managed X binding")
+                if not shutil.which("omp"):
+                    raise ValueError("managed X requires omp on the supervising host")
+            provider = PARENT
+        else:
+            if getattr(args, "native_astra", None):
+                raise ValueError("a cli routes binding runs in ordinary passes")
+            provider, config, key_env = "codex", binding["codex_config"], binding.get("key_env", "")
+            runner.check_codex_config(config, key_env)
+    elif spec.route == "N" and (admission == "EMBER" or "managed_profile" in permit and admission == "START"):
+        # Managed N never falls back to Ember. Preserve Otto's admission and
+        # every existing ledger guard, including the uncertain-charge hold.
+        if "managed_profile" in permit:
+            provider, model, effort = DEEPSEEK_FLASH_PROVIDER, binding["model"], None
+        else:
+            provider, model, effort = ember_route(card_timeout(grant))
+        if provider == "muse":
+            if not args.muse_cli_login and not os.getenv("META_API_KEY"):
+                raise ValueError("Muse environment missing, verify approved login first")
+        else:
+            if not os.environ.get(modal.KEY_ENV):
+                raise ValueError(f"{modal.KEY_ENV} must be set for the DeepSeek Flash route")
+            if not modal.default_base_url(DEEPSEEK_FLASH_PROVIDER):
+                raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
+            ceiling = permit.get("deepseek_ceiling", getattr(args, "deepseek_ceiling", None))
+            reserve = permit.get("deepseek_reserve", modal.DEFAULT_RESERVE)
+            if ceiling is None or isinstance(ceiling, bool) or isinstance(reserve, bool):
+                raise ValueError("the DeepSeek Flash route needs a spend ceiling: set "
+                                 "deepseek_ceiling (USD) in the permit before preflight")
+            try:
+                ceiling, reserve = float(ceiling), float(reserve)
+            except (TypeError, ValueError):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be USD amounts") from None
+            if not math.isfinite(ceiling) or not math.isfinite(reserve):
+                raise ValueError("deepseek_ceiling and deepseek_reserve must be finite USD amounts")
+            if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
+                raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
+            ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / DEEPSEEK_LEDGER
+            modal_binding = {"ledger": str(Path(ledger).resolve()), "ceiling": ceiling, "reserve": reserve}
+            override = grant.get("uncertain_override")
+            if override is not None:
+                if (not isinstance(override, dict) or set(override) != {"attempts", "authority"}
+                        or not isinstance(override["attempts"], list) or not override["attempts"]
+                        or any(not isinstance(x, str) or not x.strip() for x in override["attempts"])
+                        or len(set(override["attempts"])) != len(override["attempts"])
+                        or not isinstance(override["authority"], str) or not override["authority"].strip()):
+                    raise ValueError("uncertain_override requires named attempts and owner authority")
+                modal_binding["uncertain_override"] = override
     elif spec.route in ("X", "S") and admission == "START":
         provider, model = "codex", permit["astra"]
         effort = "high" if spec.route == "X" else "xhigh"
@@ -740,34 +2229,219 @@ def prepare(key, admission, permit, args):
             raise ValueError("expected an explicit Astra model ID")
     else:
         raise ValueError("unsupported route or provider mismatch")
-    native = bool(getattr(args, "native_astra", None))
-    if native and (provider != "codex" or permit.get("astra_transport") != "native"
-                   or args.native_astra != model):
+    native = bool(getattr(args, "native_astra", None)) or provider == PARENT
+    if provider != PARENT and native and (provider != "codex" or transport(permit, spec.route) != "native"
+                                          or binding is not None or args.native_astra != model):
         raise ValueError("native handoff requires an approved matching Astra model and transport")
-    if provider == "codex" and not native and permit.get("astra_transport", "cli") != "cli":
+    if provider == "codex" and not native and transport(permit, spec.route) != "cli":
         raise ValueError("this permit does not allow the Codex CLI")
-    if not native and not shutil.which(provider):
+    binary = "omp" if provider == DEEPSEEK_FLASH_PROVIDER else provider
+    if not native and not shutil.which(binary):
+        if provider == DEEPSEEK_FLASH_PROVIDER:
+            raise ValueError("omp is unavailable (required for the DeepSeek Flash route)")
         raise ValueError(f"{provider} is unavailable")
-    if provider == "codex" and not native:
+    if provider == "codex" and not native and binding is None:
         models = json.loads(command("codex", "debug", "models"))["models"]
         if not any(m["slug"] == model and any(level["effort"] == effort for level in
                                              m["supported_reasoning_levels"]) for m in models):
             raise ValueError(f"local Codex does not advertise {model} at {effort}")
-    base = remote_base(args.base_dir / spec.repo.split("/")[1], spec)
-    if grant.get("base_sha", base) != base:
+    clone = args.base_dir / spec.repo.split("/")[1]
+    integrate = grant.get("integration") == "clean" and "base_sha" not in grant
+    retry, reserved = grant.get("retry_after"), grant.get("holder")
+    if retry is not None and reserved is not None:
+        raise ValueError("a grant names either retry_after (a released holder) or holder (a first start "
+                         "under an open reservation), not both")
+    recovering = reserved is not None and recoverable(receipts(args.state_dir), reserved)
+    continuing = retry if retry is not None else (reserved if recovering else None)
+    tip, base = start_point(grant, clone, spec, ctx, continuing)
+    board = dev._dev_board(ctx)
+    chain = dev._dev_holder_chain(ctx, board, card)
+    number, recovery = 1, 0
+    if retry is not None:
+        number = retry_number(ctx, board, key, chain, retry, args.state_dir)
+        if retained(clone, plan, card):
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+    elif reserved is not None:
+        recovery = reserved_start(ctx, board, key, chain, reserved, args.state_dir)
+        if recovery and retained(clone, plan, card):
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+    elif chain:
+        raise ValueError("previous attempt exists, parent must reconcile retry")
+    fork = fork_point(grant, clone, spec, tip, base, continuing, integrate) if tip else ""
+    ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
+    holder = reserved or f"{spec.lane}-{plan}-{card}-{'e' if ember_slot else ''}{number}"
+    children = []
+    for subject, (repo, part) in zip(others, other_repositories(grant).items()):
+        # Each other repository starts its own worker on its own task branch, under the same
+        # retry or start tip rules; its clone must not retain a local task branch either.
+        child_clone = args.base_dir / subject.repo.split("/")[1]
+        child_tip, child_base = start_point(part, child_clone, subject, ctx, continuing)
+        if continuing is not None and retained(child_clone, plan, card):
+            raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
+        child_fork = (fork_point(part, child_clone, subject, child_tip, child_base, continuing,
+                                 grant.get("integration") == "clean" and "base_sha" not in part)
+                       if child_tip else "")
+        children.append(Job(subject, holder, provider, model, effort, grant_paths(part), child_base, native,
+                            grant.get("integration") == "clean" and "base_sha" not in part,
+                            proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
+                            child_fork, card_timeout(grant), permit.get("managed_profile", "")))
+    return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
+               proof_authority(permit, spec, grant), config, key_env, modal_binding, tip, fork,
+               card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue,
+               recovery)
+
+
+def start_point(part, clone, spec, ctx, retry):
+    """(preserved task tip, destination) where a worker starts in one repository. A `start_tip`
+    continues a task branch the Lead or orchestrator pushed: alone, as the first holder, it must be
+    that branch's head; beside the card's released holder (`retry`) it may be an ancestor of the
+    head, so a retry continues the verified branch however far it has moved on. Without either the
+    destination itself is the start."""
+    start = part.get("start_tip")
+    if start is not None and (not isinstance(start, str) or not re.fullmatch(r"[0-9a-f]{40}", start)):
+        raise ValueError("start_tip must be the full sha of the pushed task branch head")
+    if start is None and retry is None:
+        tip, base = "", remote_base(clone, spec)
+    else:
+        # A preserved task branch is the retry's starting point. Without one it starts fresh.
+        tip = remote_task_tip(clone, spec)
+        if start is not None and tip != start and (retry is None or not tip):
+            raise ValueError("start_tip must equal the pushed task branch head" if retry is None else
+                             "start_tip must be the pushed task branch head or an ancestor of it")
+        base = remote_base(clone, spec, tip or None)
+    if part.get("base_sha", base) != base:
         raise ValueError("approved base_sha is stale, verify the new tip before updating the permit")
     check_upstream(ctx, spec, base)
-    chain = dev._dev_holder_chain(ctx, dev._dev_board(ctx), card)
-    if chain:
-        raise ValueError("previous attempt exists, parent must reconcile retry")
-    holder = f"{spec.lane}-{plan}-{card}-{'e' if provider == 'muse' else ''}1"
-    return Job(spec, holder, provider, model, effort, tuple(paths), base, native,
-               grant.get("integration") == "clean" and "base_sha" not in grant, proof_authority(permit, spec))
+    return tip, base
+
+
+def retained(clone, plan, card):
+    """Whether the base clone still has a local task branch, whose worktree must be recovered first."""
+    return subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/task/{plan}/{card}"],
+                          cwd=clone, capture_output=True, timeout=120).returncode == 0
+
+
+def reaches(clone, older, newer):
+    """Whether `older` is `newer` or one of its ancestors, in the clone's fetched history."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=clone,
+                          capture_output=True, timeout=120).returncode == 0
+
+
+def fork_point(part, clone, spec, tip, base, retry, integrate):
+    """Where the preserved task branch joins the destination. The fetched branch must still hold
+    the granted `start_tip` and must not predate the destination unless the grant allows a clean
+    integration."""
+    fork = retry_fork(clone, spec, tip, base)
+    start = part.get("start_tip")
+    if start is not None and tip != start and not reaches(clone, start, tip):
+        raise ValueError("start_tip must be the pushed task branch head or an ancestor of it")
+    if fork != base and not integrate:
+        raise ValueError("preserved task branch predates the destination, grant integration clean or "
+                         "integrate it before the retry" if retry is not None else
+                         "start_tip predates the destination, grant integration clean or merge the "
+                         "destination into it first")
+    return fork
+
+
+def remote_task_tip(clone, spec):
+    """The task branch a previous attempt pushed, or "" when it has none."""
+    _check_base_clone(clone, spec)
+    branch = f"refs/heads/task/{spec.plan}/{spec.card}"
+    refs = command("git", "ls-remote", "--heads", "origin", branch, cwd=clone)
+    if not refs:
+        return ""
+    match = re.fullmatch(r"([0-9a-f]{40})\s+" + re.escape(branch), refs)
+    if not match:
+        raise ValueError("ambiguous remote task branch")
+    return match[1]
+
+
+def retry_number(ctx, board, key, chain, prior, state_dir):
+    """One supervised attempt after `prior`, a holder the card's board has released: its last holder, or an
+    earlier one the board has since moved past.
+
+    A permit written before a released holder's successor ran still names its predecessor (R18 steerable-motion
+    141/EX-3: the grant named `-6` while the board had already released `-7`). Naming any holder of the card
+    that nobody holds now admits the same one attempt under the next holder number, so a permitted retry heals
+    instead of stalling the card until someone edits the permit. A name the board never recorded, a card
+    someone still holds, and an active receipt refuse exactly as before."""
+    plan, card = key.split("/")
+    if not isinstance(prior, str) or prior not in [holder for holder, _ in chain]:
+        raise ValueError("retry_after must name a holder of the card on the board")
+    held = dev._dev_open_reservation(ctx, board, card)
+    if held is not None:
+        raise ValueError(f"release {held} on the board before a retry")
+    for row in receipts(state_dir):
+        if (row["plan"], row["card"]) == (plan, card) and row["status"] in ACTIVE:
+            raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a retry")
+    numbers = [int(m[1]) for holder, _ in chain if (m := re.search(r"-e?(\d+)$", holder))]
+    return max(numbers + [len(chain)]) + 1
+
+
+def reserved_start(ctx, board, key, chain, holder, state_dir):
+    """A first start under `holder`'s own reservation (the grant's `holder`): the card's last and
+    still-open holder on the board, one no worker of this state directory ever started, and no
+    earlier holder of the card still active. Everything else refuses as a retry would.
+
+    The one recovery of a holder whose runner died is the same start: its receipt is DIED
+    (`recover_runners`) and its reservation is still open. The board may then show the holder as
+    started, since that earlier start was acknowledged. Returns the number of same-holder
+    recoveries before this start."""
+    plan, card = key.split("/")
+    if not isinstance(holder, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", holder):
+        raise ValueError("holder must name the reserved holder, e.g. timeline-fit-136-SWN-5b-e1")
+    if not chain or chain[-1][0] != holder:
+        raise ValueError("holder must name the card's last holder on the board")
+    if dev._dev_open_reservation(ctx, board, card) != holder:
+        raise ValueError(f"the board no longer holds {card} for {holder}; claim it again before a first start")
+    target = state_dir / (holder + ".json")
+    died = json.loads(target.read_text()) if target.exists() else {}
+    if died.get("status") == DIED and died.get("recovery"):
+        raise ValueError(f"{holder} died again after its recovery; release it on the board and grant retry_after")
+    states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
+                                    board_orchestrators(ctx), None)
+    expected = STARTED_STATES if died.get("status") == DIED else {"unstarted"}
+    if not any(s["card"] == card and s["holder"] == holder and s["state"] in expected for s in states):
+        raise ValueError(f"{holder} already started on the board; reconcile that attempt before any retry")
+    for row in receipts(state_dir):
+        if ((row["plan"], row["card"]) != (plan, card) or row["status"] not in ACTIVE
+                or row["holder"] == holder and never_started(row)):
+            continue
+        raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a first start")
+    return int(died.get("status") == DIED)
+
+
+def retry_fork(clone, spec, tip, base):
+    """Where the preserved task branch joins the current destination."""
+    branch = f"task/{spec.plan}/{spec.card}"
+    target = runner.records_start_ref(spec.repo, spec.plan_branch).removeprefix("origin/")
+    is_pin = bool(re.fullmatch(r"[0-9a-f]{40}", target))
+    refspecs = [f"+refs/heads/{branch}:refs/remotes/origin/{branch}"]
+    if not is_pin:
+        refspecs.append(f"+refs/heads/{target}:refs/remotes/origin/{target}")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", *refspecs, cwd=clone)
+    if is_pin and subprocess.run(["git", "cat-file", "-e", f"{target}^{{commit}}"], cwd=clone,
+                                 capture_output=True, timeout=120).returncode:
+        command("git", "fetch", "--quiet", "--no-tags", "origin", cwd=clone)
+    if command("git", "rev-parse", f"refs/remotes/origin/{branch}", cwd=clone) != tip:
+        raise ValueError("preserved task branch moved, verify it before a retry")
+    return command("git", "merge-base", tip, base, cwd=clone)
 
 
 def command(*argv, cwd=None):
     return subprocess.run(argv, cwd=cwd or ROOT, check=True, capture_output=True, text=True,
                           timeout=120).stdout.strip()
+
+
+def rest(*argv, cwd=None):
+    """One plain REST `gh api` call with its JSON body decoded here: no `--jq` or `--paginate`, which
+    a restricted `gh` shim may refuse where it serves `gh api <endpoint>`. A body that is not JSON
+    fails, naming the call."""
+    body = command("gh", "api", *argv, cwd=cwd)
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise ValueError(f"gh api {shlex.join(argv)} returned a body that is not JSON") from None
 
 
 def current():
@@ -778,69 +2452,407 @@ def current():
         raise ValueError("run in a clean astrid-dev checkout at the current main SHA")
 
 
-def claim(jobs, session, state_dir):
-    """One progress branch per pass. The board remains authoritative while the PR is open."""
-    def reserve(ws, branch):
-        for job in jobs:
-            s = job.spec
-            record(state_dir, job, "CLAIMING", progress=branch)
-            receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
-            if not receipt.ok:
-                raise ValueError(f"claim refused for {s.plan}/{s.card}: {receipt.render()[-240:]}")
-            check_holder(job)
-    return progress_pr(jobs, "reservations", reserve)
+REFRESH_ENV = "ASTRID_DISPATCH_REFRESHES"
+REFRESH_PERMIT_ENV = "ASTRID_DISPATCH_PERMIT_SHA256"
+REFRESH_LIMIT = 3
 
 
-def progress_pr(jobs, change, transition):
-    branch = f"progress/{jobs[0].spec.lane}-{uuid.uuid4().hex[:12]}"
-    repo = runner.RECORDS_PROOF_REPO
+class RefreshDeferred(Exception):
+    """Main kept moving through every refresh of one command. Nothing was claimed, posted or
+    launched, so the pass is not a failure: the next pass retries on a controller its scheduler
+    has pulled."""
+
+
+def refresh_count(warn=True):
+    """How many times this command has fast-forwarded its own checkout. Only the rerun sets
+    ASTRID_DISPATCH_REFRESHES. A value that is not a number, or is below 0, counts as none, with a
+    warning: the scheduler's environment never fails a pass that has already run. A pass reads its
+    count first, in `main`, and warns there; the read before a fast-forward is quiet, so one pass
+    warns once."""
+    done = os.environ.get(REFRESH_ENV, "0")
+    try:
+        count = int(done)
+    except ValueError:
+        count = -1
+    if count >= 0:
+        return count
+    if warn:
+        print(f"{REFRESH_ENV}={done!r} is not a number of refreshes, counting 0", file=sys.stderr, flush=True)
+    return 0
+
+
+def refreshed(done):
+    """What a pass reports when the dispatcher itself fast-forwarded its checkout onto new code:
+    the HEAD it then ran on, and how many of its own fast-forwards it took. A scheduler that
+    compares the checkout's HEAD before and after a pass takes `head` as its next snapshot. That
+    change is the pass's own, made to origin main before anything was claimed: never a mismatch."""
+    return {"controller": dict(head=command("git", "rev-parse", "HEAD"), refreshed=done)} if done else {}
+
+
+def current_or_refresh(permit_bytes):
+    """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
+    origin/main is fast-forwarded and the same command runs again on the new code. Every other
+    state still refuses. The rerun carries the permit's digest: a permit changed in between
+    refuses, and the new code checks the brief hash again."""
+    digest = hashlib.sha256(permit_bytes).hexdigest()
+    if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
+        raise ValueError("permission changed or expired")
+    try:
+        current()
+    except ValueError:
+        fast_forward(digest)  # Replaces this process when it can refresh.
+        raise
+
+
+def fast_forward(permit_digest):
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
+
+    # The same refusals as `current`: an operator's directory, another repository or a dirty tree.
+    if (os.getenv(REPOSITORY_ENV) is not None or repository_identity(ROOT) != runner.RECORDS_PROOF_REPO
+            or command("git", "status", "--porcelain")
+            or git("symbolic-ref", "--quiet", "HEAD").stdout.strip() != "refs/heads/main"):
+        return
+    head = command("git", "rev-parse", "HEAD")
+    tip = dev._dev_remote_tip(runner.RECORDS_PROOF_REPO, "main")
+    if not tip or tip == head:
+        return
+    done = refresh_count(warn=False)  # A pass already warned: it reads its count first.
+    if done >= REFRESH_LIMIT:
+        raise RefreshDeferred(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
+    command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    target = command("git", "rev-parse", "refs/remotes/origin/main")
+    # Strictly behind: the checkout and the main tip just read are both in the fetched main.
+    if (target == head or git("merge-base", "--is-ancestor", head, target).returncode
+            or git("merge-base", "--is-ancestor", tip, target).returncode):
+        return
+    command("git", "merge", "--ff-only", "--quiet", target)
+    if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
+        raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
+    print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
+          f"({done + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
+    sys.stdout.flush()
+    # The same interpreter options, script and arguments. Only the refresh count changes.
+    original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
+    os.execve(sys.executable, [sys.executable, *original[1:]],
+              dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_PERMIT_ENV: permit_digest}))
+
+
+@contextlib.contextmanager
+def records_checkout():
+    """A throwaway local clone of ROOT to run one transition in, named by its path. Whatever the
+    transition writes stays in the temporary directory: nothing here is committed, pushed or opened."""
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
         command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        # `--local` points the clone's origin at ROOT's filesystem path, which
+        # workspace.repository_identity() refuses, so a transition that reads the workspace identity
+        # (`task-claim` does) failed on every programmatic claim. Carry ROOT's own origin URL across
+        # verbatim — a ROOT without one is left exactly as it is.
+        try:
+            origin = command("git", "config", "--get", "remote.origin.url")
+        except subprocess.CalledProcessError:
+            origin = ""
+        if origin:
+            command("git", "remote", "set-url", "origin", origin, cwd=path)
+        yield path
+
+
+def _claim_refusal_summary(receipt):
+    """Lead with the refusal cause rather than trailing governing-rule URLs."""
+    items = list(getattr(receipt, "missing", ()) or ()) + list(getattr(receipt, "errors", ()) or ())
+    if items:
+        cleaned = [re.sub(r"\s*—\s*governing rule:.*$", "", str(item)).strip() for item in items]
+        text = "; ".join(part for part in cleaned if part)
+        if text:
+            return text[:240]
+    return receipt.render()[:240]
+
+
+def claim(jobs, session, state_dir, *, outcome=None):
+    """Claim each fresh holder on its own plan board, and publish nothing else: the RESERVATION post
+    is the claim, and `_dev_open_reservation`, `_dev_admission_row` and `task ready --held` already
+    read it. A claim opened a `Record <lane> reservations` PR per lane per pass — its whole content
+    the transitory `holder:` cells — so a claim now opens no PR at all, and `progress_pr` stays for
+    the deliveries that must land a record on `main`: an acceptance and its closure.
+
+    A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass only
+    verifies the reservation the board already holds, and writes nothing anywhere."""
+    if outcome is not None:
+        outcome["tracked"] = True
+    reservations = []
+
+    def reserve(ws):
+        for job in jobs:
+            s = job.spec
+            target = receipt_path(state_dir, job)
+            existed = target.exists()
+            record(state_dir, job, "CLAIMING")
+            if outcome is not None:
+                outcome["touched"].append(job)
+            if not job.reserved:
+                receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
+                if not receipt.ok:
+                    if not getattr(receipt, "posted", None) and not existed:
+                        target.unlink(missing_ok=True)
+                        if outcome is not None and job in outcome["touched"]:
+                            outcome["touched"].remove(job)
+                    raise ValueError(f"claim refused for {s.plan}/{s.card}: {_claim_refusal_summary(receipt)}")
+                reservations.extend(receipt.posted)
+            check_holder(job)
+
+    if all(job.reserved for job in jobs):
+        reserve(None)
+        return None
+    with records_checkout() as path:
+        reserve(load_workspace(path, validate_registrations=False))
+    # The claim's own board post, for the pass report and each card's receipt: the claim's record.
+    return reservations[0] if reservations else None
+
+
+def open_progress_pr(repo, lane):
+    """The lane's open progress PR — number, head ref and URL — or None.
+
+    Progress PRs are named `progress/<lane>-<hex>`, so the head branch itself names the lane and an
+    older pass's PR is never mistaken for another lane's. Each pass clones local main and branches
+    fresh, so once main advances an older progress PR is dirty and can never auto-merge; reusing the
+    lane's one open PR (rather than opening another) is what stops them piling up.
+
+    Plain REST pages, decoded here: a restricted `gh` shim may refuse the `--paginate` and `--jq`
+    forms where it serves `gh api <endpoint>`. Oldest first, so a PR opened while the pages are read
+    lands on a later page instead of shifting the ones still to be read. A hundred full pages are not
+    read as a lane without a PR of its own."""
+    prefix = f"progress/{lane}-"
+    rows = []
+    for page in range(1, 101):
+        pulls = rest(f"repos/{repo}/pulls?state=open&base=main&per_page=100&page={page}"
+                     "&sort=created&direction=asc")
+        rows += [pull for pull in pulls if str(pull["number"]).isdigit() and pull["head"]["ref"].startswith(prefix)]
+        if len(pulls) < 100:
+            break
+    else:
+        raise ValueError("open pull requests to main fill 100 pages of 100: the lane's progress PR cannot be "
+                         "found among them")
+    if not rows:
+        return None
+    pr = max(rows, key=lambda pull: int(pull["number"]))
+    return {"number": int(pr["number"]), "ref": pr["head"]["ref"], "url": pr["html_url"]}
+
+
+def pr_to_open(repo, head, base, exc=None, *, draft_at=None):
+    """The record of a pull request a pass could not open — `PR to open: <repo> <head> -> <base>`, then
+    why `gh` was refused. The branch is pushed; the Lead opens the PR from this line. A pack PR is
+    found again only as a draft at the exact pushed head, so its line says so (`draft_at`)."""
+    return (f"PR to open: {repo} {head} -> {base}" + (f" (draft at {draft_at})" if draft_at else "")
+            + (f" ({reason(exc)})" if exc else ""))
+
+
+def patch_ids(clone, *argv):
+    """The stable patch IDs (`git patch-id --stable`) of the patch `git argv` prints: one per commit
+    for a log, one for a diff, none for no change."""
+    patch = command("git", *argv, cwd=clone)
+    done = subprocess.run(["git", "patch-id", "--stable"], cwd=clone, input=patch, check=True, capture_output=True,
+                          text=True, timeout=120)
+    return {line.split()[0] for line in done.stdout.splitlines()}
+
+
+def landed(clone, branch):
+    """Whether the records of the branch are already on main, read without ancestry: this repository
+    lands pull requests by squash commit, which leaves their branches on origin outside main's history.
+    A commit on origin's main since the merge-base with the same stable patch ID as the branch's whole
+    diff is that squash commit. So is a closed pull request GitHub lists for that head, merged or not,
+    which also covers a landing whose context lines main had changed first. A listing the host refuses
+    leaves the patch IDs as all this pass can read."""
+    # FETCH_HEAD stays the branch's tip: the pass switches to it once the branch is found reusable.
+    command("git", "fetch", "--quiet", "--no-write-fetch-head", "origin", "+refs/heads/main:refs/remotes/origin/main",
+            cwd=clone)
+    base = command("git", "merge-base", "origin/main", "FETCH_HEAD", cwd=clone)
+    files = [line for line in command("git", "diff", "--name-only", base, "FETCH_HEAD", cwd=clone).splitlines()
+             if line]
+    if files and patch_ids(clone, "diff", base, "FETCH_HEAD") & patch_ids(
+            clone, "log", "--no-merges", "--patch", f"{base}..origin/main", "--", *files):
+        return True
+    repo = runner.RECORDS_PROOF_REPO
+    try:
+        closed = rest(f"repos/{repo}/pulls?state=closed&head={repo.partition('/')[0]}:{branch}&per_page=100",
+                       cwd=clone)
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        return False
+    return any(pull["head"]["ref"] == branch for pull in closed)
+
+
+def unopened_branch(clone, remembered, lane):
+    """The branch a pass pushed when GitHub refused the progress PR (`remembered`, kept in the lane's
+    state directory), when a pass that again cannot open one should record on it, so the Lead keeps one
+    PR to open: it is a progress branch of this lane, is still on origin, has not landed, still merges
+    cleanly into main and still holds records of its own. None otherwise. A record that names any other
+    branch, or one whose records have landed, is dropped and the pass cuts a fresh branch from main:
+    a release that restores a landed branch's row on main would otherwise have the trial merge read
+    its old claim as records still to land, and record a holder main has released again."""
+    try:
+        branch = json.loads(remembered.read_text())["branch"]
+    except FileNotFoundError:
+        return None
+    if not branch.startswith(f"progress/{lane}-"):
+        remembered.unlink(missing_ok=True)  # Another lane's, a task's or main's: never recorded on.
+        return None
+    if not command("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}", cwd=clone):
+        return None  # Gone: deleted once its PR merged.
+    command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=clone)
+    try:
+        tree = command("git", "merge-tree", "--write-tree", "HEAD", "FETCH_HEAD", cwd=clone).split()[0]
+    except subprocess.CalledProcessError:
+        return None  # It no longer merges cleanly into main.
+    if tree == command("git", "rev-parse", "HEAD^{tree}", cwd=clone) or landed(clone, branch):
+        remembered.unlink(missing_ok=True)  # Its records are on main already.
+        return None
+    return branch
+
+
+def progress_pr(jobs, change, transition, state_dir):
+    """One open progress PR per lane. When the lane already has one, its branch is reused — the new
+    pass is based on that PR's own head and pushes onto it, so its records accumulate on one branch
+    and the PR updates in place instead of a fresh conflicting draft opening every pass. The board
+    stays authoritative; the PR is only a durable record.
+
+    So no pass depends on it. When the host's `gh` refuses outright to list the lane's PRs, or to
+    create one by its REST call and by `gh pr create` both — a call the shim does not serve (exit 4),
+    an App without pull-request write (HTTP 403) — the branch is still pushed and the pass returns
+    `pr_to_open` in place of the URL: the workers start, and the Lead opens the PR. A refused listing
+    ends the same way without creating anything, since a PR may already be open. The branch such a
+    pass pushed is remembered in the state directory and reused while it still has records to land,
+    so repeated refusals leave one branch and one PR to open. Every other failure — a 5xx answer or
+    a timeout, which may have created a PR, a refused claim or a failed push — still stops the pass."""
+    lane = jobs[0].spec.lane
+    repo = runner.RECORDS_PROOF_REPO
+    remembered = state_dir / f"progress-{lane}.json"
+    existing = lookup = None  # The lane's open PR; the listing GitHub refused.
+    try:
+        existing = open_progress_pr(repo, lane)
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        lookup = exc
+    with records_checkout() as path:
         command("git", "remote", "set-url", "origin", f"https://github.com/{repo}.git", cwd=path)
-        command("git", "switch", "-c", branch, cwd=path)
-        ws = load_workspace(path, validate_registrations=False)
-        transition(ws, branch)
+        if existing:
+            branch = existing["ref"]
+            command("git", "fetch", "--quiet", "origin", f"refs/heads/{branch}", cwd=path)
+        else:
+            branch = unopened_branch(path, remembered, lane)
+        if branch:
+            # Base on the branch's own head, not local main: its rows are kept and the push is a
+            # fast-forward, so the lane's one PR just advances.
+            command("git", "switch", "--quiet", "-c", branch, "FETCH_HEAD", cwd=path)
+        else:
+            branch = f"progress/{lane}-{uuid.uuid4().hex[:12]}"
+            command("git", "switch", "-c", branch, cwd=path)
+        transition(load_workspace(path, validate_registrations=False), branch)
         files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
         command("git", "add", "--", *sorted(files), cwd=path)
-        command("git", "commit", "-m", f"Record {jobs[0].spec.lane} task {change}", cwd=path)
+        command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
-        # REST, not `gh pr create`: GraphQL is unavailable from Claude Code cloud sessions.
-        return command("gh", "api", f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main",
-                       "-f", f"head={branch}", "-f", f"title=Record {jobs[0].spec.lane} {change}", "-f",
-                       "body=- [x] **Fix, docs or other** — task progress only.\n\n"
-                       "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs),
-                       "--jq", ".html_url", cwd=path)
+        if existing:
+            remembered.unlink(missing_ok=True)
+            return existing["url"]
+        title = f"Record {lane} {change}"
+        body = ("- [x] **Fix, docs or other** — task progress only.\n\n"
+                "Related plans and holders\n\n" + "\n".join(f"- {j.spec.plan} {j.holder}" for j in jobs))
+        refused = pr_to_open(repo, branch, "main", lookup)
+        if lookup is None:
+            try:
+                created = create_progress_pr(repo, branch, title, body, path)
+            except runner.ProofRefused as exc:
+                refused = pr_to_open(repo, branch, "main", exc)
+            else:
+                remembered.unlink(missing_ok=True)
+                return created
+        # No listing or answer says a PR exists for this branch: remember it for the next refused pass.
+        save(remembered, dict(lane=lane, branch=branch))
+        print(f"progress PR refused: {refused}", file=sys.stderr, flush=True)
+        return refused
 
 
-def accept_product(args, permit, row, grant, persist):
-    """One bounded step. No waiting on a workflow while holding admission."""
+def default_branch(clone):
+    """A repository's default branch, read from its clone's remote HEAD: where a PR the Lead opens
+    goes, when GitHub refused to say."""
+    refs = command("git", "ls-remote", "--symref", "origin", "HEAD", cwd=clone)
+    match = re.search(r"^ref: refs/heads/(\S+)\s+HEAD$", refs, re.M)
+    if not match:
+        raise ValueError("the repository's default branch is unknown: its remote HEAD names no branch")
+    return match[1]
+
+
+def create_progress_pr(repo, branch, title, body, path):
+    """The URL of the progress PR opened from a pushed branch. The REST call goes first (GraphQL is
+    unavailable from Claude Code cloud sessions); when the host's `gh` declined it outright (exit 4,
+    or an HTTP 4xx such as an App token without pull-request write), so nothing was created, `gh pr
+    create` follows, which a broker-auth host serves where it declines write `gh api`. Refused there
+    too, it raises `ProofRefused`, naming both calls. Any other outcome at either step — a 5xx answer,
+    a timeout or an answer that is no PR URL — may have opened a PR: it raises as it is, and no second
+    creation follows it."""
+    try:
+        return rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main", "-f", f"head={branch}",
+                    "-f", f"title={title}", "-f", f"body={body}", cwd=path)["html_url"]
+    except subprocess.CalledProcessError as exc:
+        if not runner.refused(exc):
+            raise
+        first = exc
+    try:
+        url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
+                      "--title", title, "--body", body, cwd=path).strip()
+    except subprocess.CalledProcessError as fallback:
+        if not runner.refused(fallback):
+            raise
+        raise runner.ProofRefused(f"{reason(fallback)} (after {reason(first)})") from fallback
+    if not re.fullmatch(rf"https://github\.com/{re.escape(repo)}/pull/\d+", url, re.I):
+        raise ValueError(f"unexpected gh pr create output for {repo}: {url[:120]!r}") from first
+    return url
+
+
+def accept_product(args, permit, row, grant, persist, *, reviewed=False):
+    """One bounded step. No waiting on a workflow while holding admission. A reviewed delivery
+    (`reviewed`) is accepted on its reviewed head as it is: never through a forward merge and new CI."""
+    if "also" in grant or row.get("also"):
+        # A holder that wrote several repositories proves them together; the orchestrator accepts
+        # that one proof for every repository (`task accept --also-ready-proof`).
+        raise ValueError("a card spanning several repositories is accepted by the orchestrator with "
+                         "--also-ready-proof, never with accept_sha")
     plan, card, head = row["plan"], row["card"], row["head_sha"]
-    spec = runner.load_card_spec(ROOT, plan, card, repo_override=grant["repo"])
+    spec = card_spec(plan, card, grant["repo"])
+    check_managed_receipt(permit, spec, row)
+    if direct_main(spec):
+        raise ValueError(f"lands directly on {spec.plan_branch}: the orchestrator opens its PR into "
+                         "that branch and closes it with task close --pr, never task accept")
+    if pack_pr(spec):
+        raise ValueError(f"lands by pack PR from pinned {spec.pinned_sha}: draft PR only, "
+                         "never task accept, merge or push the default branch")
     branch = f"task/{plan}/{card}"
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]
             or spec.plan_branch != row.get("plan_branch") or spec.board_url != row["board"]
             or grant["paths"] != row["paths"] or grant.get("integration") != "clean"
             or grant["accept_sha"] != head or not re.fullmatch("[0-9a-f]{40}", head)
-            or not selectors or selectors.split() != row["selectors"].split()
+            or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope)
             or grant["claims_left"] != row["claims_left"] or row["claims_left"].casefold() != "none"):
         raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
     job = SimpleNamespace(spec=spec, holder=row["holder"])
     ctx, board = reservation(job)
-    if not dev._dev_deployer_plan(ctx) or dev._dev_deployer(ctx)["session"] != permit["session"]:
-        raise ValueError("wrong deployer for task acceptance")
+    dispatcher = plan_dispatcher(ctx)
+    if not dispatcher or dispatcher["session"] != permit["session"]:
+        raise ValueError("wrong dispatcher for task acceptance")
     states = dev._dev_holder_states(dev._dev_board_posts(dev._dev_comments(ctx, board)), ctx.number,
-                                    dev._dev_role_ids(ctx.workspace, ctx, "orchestrator"), None)
+                                    board_orchestrators(ctx), None)
     if not any(s["card"] == card and s["holder"] == job.holder and s["state"] == "proof"
                and row["comment"] == f"{spec.board_url}#issuecomment-{s['ref']}" for s in states):
         raise ValueError("the board no longer awaits this exact proof")
     task = dev._dev_task_row(ctx, card)
-    holder = dev._DEV_HOLDER.search(task.progress)
-    if not holder:
-        return "waiting for reservation progress on main"
-    if holder[1] != job.holder:
-        raise ValueError("progress and board holders disagree")
+    # The card's holder is the board's open RESERVATION, which `reservation` above and `check_holder`
+    # in the guard read: a claim publishes no records PR, so `main`'s Progress cell need name no
+    # holder, and a cell naming one the board has since released or re-pointed waits for nothing here.
+    # `task accept` itself refuses two holders that disagree.
     dev._dev_check_dependencies(ctx, task)
     _, message, proof = dev._dev_worker_ready(ctx.workspace, ctx, board, task, row["comment"])
     if (dev._dev_author(message) != job.holder or (proof[1], proof[2], proof[3]) != (spec.repo, branch, head)
@@ -853,6 +2865,8 @@ def accept_product(args, permit, row, grant, persist):
     base = remote_base(clone, spec, tip)
     if grant.get("base_sha", base) != base or row.get("forward_base", base) != base:
         raise ValueError("pinned base or pending integration moved")
+    if reviewed and base != row["base_sha"]:
+        raise ValueError("destination moved: join and prove first")
     check_upstream(ctx, spec, base)
     path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
     deadline = time.monotonic() + 60
@@ -908,22 +2922,77 @@ def accept_product(args, permit, row, grant, persist):
         outcome = invoke(ws, "task-accept", argv)
         if not outcome.ok:
             raise ValueError("task accept refused: " + outcome.render()[-240:])
-    pr = progress_pr([job], "acceptance", accept)
+    pr = progress_pr([job], "acceptance", accept, args.state_dir)
     persist(status="ACCEPTED", landing=tip, closure_pr=pr)
     return "accepted, confirm closure PR lands"
 
 
+def unacted(row, binding, grant):
+    """Why an explicit acceptance grant cannot act on a row of this status: the one unmet condition,
+    or None when the row is a proof acceptance takes as it is, a RECONCILE delivery the grant's
+    `proof_run` and `review` bind, or an acceptance already recorded."""
+    status, reviewed = row["status"], bool(binding) and binding.get("kind") == REVIEWED_DELIVERY
+    if reviewed and (differs := ", ".join(
+            f"{name} {grant.get(name)!r} (binding: {binding[field]})" for name, field in (
+                ("accept_sha", "head_sha"), ("proof_run", "run_id"), ("review", "review"))
+            if grant.get(name) != binding[field])):
+        return f"grant {differs} differs from the published binding"
+    if status in {"READY-PROOF", "PROVING"}:
+        if any(name in grant for name in REVIEWED_GRANT[1:]) and not reviewed:
+            return (f"proof_run and review bind a RECONCILE delivery, but this receipt is {status}: "
+                    "accept its own proof with accept_sha alone")
+        return None
+    if status != "RECONCILE":
+        return (f"receipt is {status}: accept_sha accepts a READY-PROOF or PROVING receipt, or a RECONCILE "
+                "receipt with proof_run and review")
+    if binding is None:
+        missing = [name for name in REVIEWED_GRANT if name not in grant]
+        return (f"RECONCILE receipt has no published proof: grant {' and '.join(missing)} beside accept_sha "
+                "to accept its reviewed joined head, or bind a dispatched proof with --bind-proof"
+                if missing else None)
+    if not reviewed:
+        return (f"its bound proof is {binding['status']}, not published: rerun --bind-proof to publish it"
+                if binding["status"] in {"BOUND", "PUBLISHING"} else
+                f"acceptance of its bound proof already refused: {binding.get('reason', '')}")
+    return None
+
+
 def integrate_ready(args, permit, report):
-    """One card per plan at a time. Persist intent before non-repeatable writes."""
+    """One card per plan at a time. Persist intent before non-repeatable writes. An explicit
+    acceptance grant never skips a row of this pass silently: one it cannot act on is refused
+    by the one unmet condition."""
     entries = []
     rows = receipts(args.state_dir)
-    busy = {r["plan"] for r in rows if r["status"] == "INTEGRATING"}
-    for row in sorted(rows, key=lambda r: r["status"] != "PROVING"):
+    bindings = {r["holder"]: read_binding(args.state_dir, r) for r in rows}
+    busy = {r["plan"] for r in rows if r["status"] == "INTEGRATING"
+            or bindings[r["holder"]] and bindings[r["holder"]].get("status") == "INTEGRATING"}
+    for receipt in sorted(rows, key=lambda r: r["status"] != "PROVING"):
+        row, binding = bound_row(args.state_dir, receipt)
         key = f"{row['plan']}/{row['card']}"
-        grant = permit["cards"].get(key, {})
+        grant = permit_cards(permit).get(key, {})
         if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
-                or "accept_sha" not in grant or row["status"] not in {"READY-PROOF", "PROVING"}
-                or row["plan"] in busy):
+                or "accept_sha" not in grant or row["plan"] in busy):
+            continue
+        bound = bindings[receipt["holder"]]
+        if row["status"] == "ACCEPTED" or bound is not None and bound["status"] == "ACCEPTED":
+            continue  # This grant already accepted the card.
+        try:
+            unmet = unacted(row, bound, grant)
+            if unmet:
+                raise ValueError(unmet)
+            if row["status"] not in {"READY-PROOF", "PROVING"}:
+                # A RECONCILE delivery binds to its reviewed joined head here.
+                bound = bind_reviewed(args, permit, row, grant)
+                row, binding = bound_row(args.state_dir, receipt)
+                if not args.execute:
+                    entries.append(f"{key}: {bound}")
+                    continue
+                if row["status"] != "READY-PROOF":
+                    entries.append(f"{key}: orchestrator: READY-PROOF post not confirmed, inspect the "
+                                   "board before the next pass")
+                    continue
+        except (ValueError, runner.ProofError) as exc:
+            report.setdefault("skipped", []).append(refusal(key, exc))
             continue
         busy.add(row["plan"])
         if any(s.startswith(f"REVIEW [{row['plan']}] ") for s in report["attention"]):
@@ -932,10 +3001,15 @@ def integrate_ready(args, permit, report):
 
         def persist(**changes):
             row.update(changes, updated=datetime.now(timezone.utc).isoformat())
-            save(args.state_dir / (row["holder"] + ".json"), row)
+            if binding is None:
+                save(args.state_dir / (row["holder"] + ".json"), row)
+            else:
+                binding.update(changes, status=row["status"], updated=row["updated"])
+                save(binding_path(args.state_dir, row["holder"]), binding)
 
         try:
-            action = accept_product(args, permit, row, grant, persist)
+            action = accept_product(args, permit, row, grant, persist,
+                                    reviewed=binding is not None and binding.get("kind") == REVIEWED_DELIVERY)
         except Exception as exc:
             action = "orchestrator: reconcile holder, remote heads, proof and progress before retry"
             if args.execute:
@@ -950,8 +3024,136 @@ def overlaps(a, b):
                for x in a for y in b)
 
 
+def state_json(folder):
+    """Each `*.json` object saved directly in `folder`, in name order, except `<holder>.binding.json`
+    sidecars, which read_binding reads on their own. Whatever is not JSON raises: a receipt is never
+    dropped for being unreadable."""
+    for path in sorted(folder.glob("*.json")):
+        if not path.name.endswith(".binding.json"):
+            yield json.loads(path.read_text())
+
+
 def receipts(folder):
-    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
+    """Attempt receipts only: JSON objects naming a holder and its status. A spend ledger kept beside
+    them (the DeepSeek default or a lane's GLM ledger, whatever its file name) and any other JSON in
+    the state root is not an attempt."""
+    return [row for row in state_json(folder)
+            if isinstance(row, dict) and isinstance(row.get("holder"), str) and isinstance(row.get("status"), str)]
+
+
+def pass_record(args):
+    """The pass record of this pass's scope under the state directory: `lane-<lane>` or `plan-<plan>`."""
+    name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
+    return args.state_dir / "passes" / (name + ".json")
+
+
+def pass_records(folder):
+    """Completed passes: `scope` names `lane-<lane>` or `plan-<plan>`, `finished` its end."""
+    return [row for row in state_json(folder)
+            if isinstance(row, dict) and isinstance(row.get("scope"), str) and isinstance(row.get("finished"), str)]
+
+
+def detached_passes(folder):
+    """Each detached pass the pass records still name, with its `scope` and its `state` (`alive`, `gone` or
+    `unknown`). A detached pass adds itself to its record's `detached` when it is admitted and takes its own
+    entry out when it ends or defers. A pass that writes a result drops every entry that reads `gone`. One
+    listed here still runs, cannot be judged from this host, or died without writing a result: the next pass
+    on its scope reconciles its receipts, and that pass's result drops it."""
+    return [dict(entry, scope=row["scope"], state=modal.liveness(entry))
+            for row in state_json(folder)
+            if isinstance(row, dict) and isinstance(row.get("scope"), str)
+            for entry in row.get("detached") or [] if isinstance(entry, dict)]
+
+
+@contextlib.contextmanager
+def record_lock(target):
+    """Held around each reading and rewriting of a pass record. Passes on one scope rewrite it from within the
+    admission lock and, once that is released, from outside it, and each keeps the detached passes the others
+    named."""
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with target.with_name(target.stem + ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def naming(record, entries):
+    """`record` naming the detached passes `entries`. A record naming none has no `detached` key."""
+    return dict(record, detached=entries) if entries else {k: v for k, v in record.items() if k != "detached"}
+
+
+def kept(entries, own=None, final=False):
+    """The detached passes a pass rewriting its record keeps naming: every one but its own (`own`) and, when
+    it writes a result (`final`), every one that does not read `gone`. That pass was admitted after a gone one
+    died, so it has reconciled that pass's receipts. One still running, or not to be judged from this host,
+    keeps its name for the next reader."""
+    return [entry for entry in entries
+            if entry != own and not (final and modal.liveness(entry) == modal.GONE)]
+
+
+def binding_path(folder, holder):
+    return folder / (holder + ".binding.json")
+
+
+def read_binding(folder, row):
+    """The binding sidecar of one RECONCILE receipt, when it still describes exactly that receipt.
+    An external proof's binding names the receipt's own head and base. A reviewed delivery's names
+    the joined head and its base, which the receipt never recorded, so the receipt's bytes tie it."""
+    target = binding_path(folder, row["holder"])
+    if row["status"] != "RECONCILE" or not target.exists():
+        return None
+    try:
+        binding = json.loads(target.read_text())
+        digest = hashlib.sha256((folder / (row["holder"] + ".json")).read_bytes()).hexdigest()
+        reviewed = binding.get("kind") == REVIEWED_DELIVERY
+        same = ("plan", "card", "repo") if reviewed else ("plan", "card", "repo", "head_sha", "base_sha")
+        needed = ("status", "run_id", "run_url", "proof_event", "selectors") + (("head_sha", "base_sha", "review")
+                                                                               if reviewed else ())
+        valid = (binding.get("receipt_sha256") == digest and binding.get("holder") == row["holder"]
+                 and all(binding.get(k) == row.get(k) for k in same) and all(binding.get(k) for k in needed))
+    except (OSError, ValueError, AttributeError):
+        return None
+    return binding if valid else None
+
+
+def written_binding(target):
+    """The binding sidecar exactly as written, or None when none exists. One that is not a JSON
+    object naming its `status` and `base_sha`, or that is PUBLISHING without the `post` and
+    `publication` it may have delivered, is malformed: refused by name, never raised on or overwritten."""
+    if not target.exists():
+        return None
+    try:
+        binding = json.loads(target.read_text())
+    except ValueError:
+        binding = None
+    if (not isinstance(binding, dict) or not isinstance(binding.get("status"), str) or "base_sha" not in binding
+            or (binding["status"] == "PUBLISHING" and not {"post", "publication"} <= binding.keys())):
+        raise ValueError(f"binding {target.name} is malformed: not a JSON object naming its status and base, "
+                         "and the post it may have delivered while PUBLISHING; inspect it, it is never overwritten")
+    return binding
+
+
+BINDING_STATES = {"READY-PROOF", "INTEGRATING", "PROVING"}
+REVIEWED_DELIVERY = "reviewed-delivery"  # The `kind` of the binding a grant's `proof_run` and `review` write.
+REVIEWED_GRANT = ("accept_sha", "proof_run", "review")  # What accepts a RECONCILE receipt's joined head.
+# An explicit `Verdict: ACCEPT` line: at line start, bold or not, and followed by nothing but punctuation,
+# so a condition ("Verdict: ACCEPT once ...") is no verdict.
+VERDICT_LINE = re.compile(r"(?im)^(?:\*\*)?verdict:[ \t]*accept[^\w\s]*[ \t\r]*$")
+LEAD_BOARD = 4341  # The Lead's board on the records repository: where a review may stand besides the card's own.
+# What acceptance persists into the binding, read back as the row's own later fields.
+BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
+                  "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing")
+REVIEWED_FIELDS = ("head_sha", "base_sha")  # A reviewed delivery's head and base, which the receipt lacks.
+
+
+def bound_row(folder, row):
+    """A RECONCILE receipt whose binding has published reads as that proof, run and comment included,
+    at the status and with the integration progress the binding last persisted. The receipt's own
+    bytes are never rewritten; later acceptance persists into the binding."""
+    binding = read_binding(folder, row)
+    if not binding or binding.get("status") not in BINDING_STATES or not binding.get("comment"):
+        return row, None
+    fields = BINDING_FIELDS + (REVIEWED_FIELDS if binding.get("kind") == REVIEWED_DELIVERY else ())
+    return dict(row, **{k: binding[k] for k in fields if k in binding}), binding
 
 
 def resume_proof(args, permit, holder):
@@ -963,37 +3165,452 @@ def resume_proof(args, permit, holder):
         except BlockingIOError:
             return  # The worker is still persisting its initial poll.
         row = json.loads((folder / (holder + ".json")).read_text())
-        if row["status"] not in PROOF_STATES:
+        # A runner that died right after its proof handoff dispatched nothing yet: the next pass
+        # polls that proof from the start instead of sending another author.
+        resumed = row["status"] == "RUNNING" and "head_sha" in row and dead_runner(row)
+        if row["status"] not in PROOF_STATES and not resumed:
             return
         key = f"{row['plan']}/{row['card']}"
-        grant = permit["cards"].get(key)
+        grant = permit_cards(permit).get(key)
+        ctx = context(row["plan"])
+        if grant is None and permit.get("grant_ready") is True:
+            grant = ready_grant(permit, row["plan"], row["card"], ctx)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
-        spec = runner.load_card_spec(ROOT, row["plan"], row["card"], repo_override=grant["repo"])
-        spec = replace(spec, claims_left=grant["claims_left"])
-        selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-        if (row["authority"] != proof_authority(permit, spec) or holder != row["holder"]
-                or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
-                or spec.plan_branch != row["plan_branch"] or grant["paths"] != row["paths"]
-                or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{key}"
-                or row["workflow"] != f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
-                or not selectors or row["selectors"].split() != selectors.split() or row["run_attempt"] != 1
-                or grant.get("base_sha", row["worker_base"]) != row["worker_base"]):
-            raise ValueError("original authority, card or proof scope changed")
-        if row.get("proof_state") == "listing":
-            if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
-                    or not runner.automatic_focus(spec.repo, row["branch"])
-                    or row["run_id"] is not None or row["run_url"] is not None):
-                raise ValueError("inconsistent automatic proof lookup")
-        elif row["status"] != "DISPATCHING" and (
-                type(row["run_id"]) is not int or row["run_id"] <= 0
-                or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
-            raise ValueError("missing or inconsistent dispatch receipt")
-        job = Job(spec, holder, "muse" if spec.route == "N" else "codex", row["model"], row["effort"],
-                  tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
-                  grant.get("integration") == "clean" and "base_sha" not in grant, row["authority"])
-        return proof_step(job, folder, args.base_dir / spec.repo.split("/")[1], row,
-                          lambda: authorize_refresh(args, permit, spec))
+        specs = [replace(spec, claims_left=grant["claims_left"])
+                 for spec in card_specs(row["plan"], row["card"], grant, ctx)]
+        job = proof_job(permit, holder, row, grant, specs[0])
+        others = []
+        # A holder that wrote several repositories publishes once: each other repository's proof
+        # is polled beside the first one's.
+        for spec, (repo, part) in zip(specs[1:], other_repositories(grant).items()):
+            # `integration` is the card's; every other field of an `also` entry is that repository's.
+            part = dict(part, integration=grant.get("integration"))
+            state = (row.get("also") or {}).get(spec.repo, {})
+            if "proof_deadline" not in state:
+                raise ValueError(f"{spec.repo}: this repository was not written; "
+                                 "reconcile the holder before a retry")
+            others.append(dict(job=proof_job(permit, holder, state, part, spec, grant),
+                               clone=args.base_dir / spec.repo.split("/")[1], row=state,
+                               store=child_store(folder, job, repo)))
+        return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
+                          lambda: authorize_refresh(args, permit, job.spec), others=others, initial=resumed)
+
+
+def proof_job(permit, holder, row, part, spec, grant=None):
+    """The job that polls a receipt row's proof again. It refuses when the row's original authority,
+    card or proof scope no longer matches the permit (`part` is the grant, or the `also` entry
+    of the repository that wrote it; `grant` is the card's own grant, which its authority binds)."""
+    check_managed_receipt(permit, spec, row)
+    venue = row.get("proof_venue") == PACK_PR_VENUE
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (row["authority"] != proof_authority(permit, spec, grant if grant is not None else part)
+            or holder != row["holder"]
+            or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
+            or spec.plan_branch != row["plan_branch"] or part["paths"] != row["paths"]
+            or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{spec.plan}/{spec.card}"
+            or row["workflow"] != ("" if venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}")
+            or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope) or row["run_attempt"] != 1
+            or part.get("base_sha", row.get("fork_base", row["worker_base"]))
+            != row.get("fork_base", row["worker_base"])):
+        raise ValueError("original authority, card or proof scope changed")
+    if venue and row.get("proof_state") == PR_TO_OPEN and "pack_pr" not in row:
+        # Its draft was refused: the receipt waits, proof pending, for the PR the Lead opens.
+        if row["status"] != "PROOF_PENDING" or row.get("run_url") is not None or not row.get("pr_to_open"):
+            raise ValueError("inconsistent pack PR to open receipt")
+    elif venue:
+        # A pack-PR venue dispatches no workflow: its receipt names the draft PR it proves on.
+        # GitHub spells the repository as its name is cased (`Steerable-Motion`); a spec casefolds it.
+        if (type(row.get("pack_pr")) is not int or row["pack_pr"] <= 0
+                or row["run_url"].casefold() != f"https://github.com/{spec.repo}/pull/{row['pack_pr']}"):
+            raise ValueError("missing or inconsistent pack PR receipt")
+    elif row.get("proof_state") == "listing":
+        if (row["status"] != "PROOF_PENDING" or row.get("proof_event") != "push"
+                or not runner.automatic_focus(spec.repo, row["branch"])
+                or row["run_id"] is not None or row["run_url"] is not None):
+            raise ValueError("inconsistent automatic proof lookup")
+    # A RUNNING receipt is one whose runner died between its proof handoff and the first poll.
+    elif row["status"] not in ("DISPATCHING", "RUNNING") and (
+            type(row["run_id"]) is not int or row["run_id"] <= 0
+            or row["run_url"] != f"https://github.com/{spec.repo}/actions/runs/{row['run_id']}"):
+        raise ValueError("missing or inconsistent dispatch receipt")
+    return Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"),
+               row["model"], row["effort"],
+               tuple(row["paths"]), row["worker_base"], row["transport"] == "native",
+               part.get("integration") == "clean" and "base_sha" not in part, row["authority"])
+
+
+def trailer_node_ids(trailer):
+    """Test node ids on a pushed `Proof:` trailer: one per line, or several simple ones
+    space-separated (`focused-proof.py`'s rule). Whole-file selectors are left out."""
+    ids = []
+    for line in trailer.splitlines():
+        words = line.split()
+        if not words:
+            continue
+        if all("::" in w for w in words):
+            ids.extend(words)
+        elif "::" in words[0]:
+            ids.append(line.strip())  # One node id whose parameters hold spaces.
+        else:
+            ids.extend(w for w in words if "::" in w)
+    return ids
+
+
+def junit_node_ids(cases, selectors):
+    """The pytest node id of each JUnit testcase. pytest's xunit `classname` is the dotted module
+    path followed by its classes; the module is whichever selector file it names."""
+    files = {s.split("::")[0] for s in selectors.split()}
+    ids = []
+    for classname, name in cases:
+        parts = (classname or "").split(".") + [name or ""]
+        ids.append(next((file + "::" + "::".join(parts[i:]) for i in range(1, len(parts))
+                         if (file := "/".join(parts[:i]) + ".py") in files), None))
+    return ids
+
+
+def check_proof_results(results, selectors, expected, detail):
+    """The hosted proof ran exactly the card's pytest selectors: every expected test id is on a
+    PASSED line and in the JUnit report, each JUnit case passed, and each selector's pytest summary
+    counts passes only (warnings aside), so nothing was skipped, deselected or xfailed."""
+    passed = results["passed"]
+    counts = [re.fullmatch(r"(\d+) passed(?:, (\d+) warnings?)?", s) for s in results["summaries"]]
+    if results["unpassed"] or results["cases"] != len(passed):
+        raise ValueError(f"proof job has skipped, failed or unreported tests ({results['cases']} cases)")
+    if len(counts) != len(selectors.split()) or not all(counts) or sum(int(m[1]) for m in counts) != len(passed):
+        raise ValueError(f"proof job summaries are not passes only: {results['summaries']}")
+    for selector in selectors.split():
+        if "::" in selector:
+            if selector not in passed:
+                raise ValueError(f"proof job did not pass {selector}")
+        elif not passed or any(not node.startswith(selector + "::") for node in passed):
+            raise ValueError(f"proof job ran tests outside the whole-file selector {selector}")
+    missing = [node for node in expected if node not in passed]
+    if missing:
+        raise ValueError("proof job did not pass the pushed trailer's " + ", ".join(missing))
+    # Captured output printed under `-rA` can forge a PASSED line; the JUnit report cannot.
+    junit = junit_node_ids(detail["cases"], selectors)
+    missing = [node for node in expected if node not in junit]
+    if missing:
+        raise ValueError("proof report lacks the pushed trailer's " + ", ".join(missing))
+    unlogged = sorted(n for n in set(junit) if n is None or n not in passed)
+    if unlogged:
+        raise ValueError("proof report has cases outside the selectors or the log's PASSED lines: "
+                         + ", ".join(map(str, unlogged)))
+
+
+def check_proven_selectors(detail, head, selectors):
+    """Refuse unless the proof's own record proves it ran exactly the card's selectors for `head`.
+    The run object normally omits `inputs`: the artifact's `source-binding.json`, the job log's proven
+    `focused-proof.py` step and its pytest commands must record them, and nothing else."""
+    recorded = runner.proven_selectors(detail, head)
+    if not recorded or recorded.split() != selectors.split():
+        raise ValueError(f"proof selector is not proven as {selectors!r}: its source-binding, focused-proof "
+                         f"step and pytest commands record {recorded!r}")
+
+
+def bind_proof(args):
+    """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
+    publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
+    folder = args.state_dir
+    key = args.bind_proof
+    plan, _, card = key.partition("/")
+    if not plan.isdigit() or not card or "/" in card:
+        raise ValueError("expected --bind-proof <plan>/<card>")
+    folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with (folder / "admission.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        permit = json.loads(args.permit.read_text())
+        if (not permit.get("activation") or not permit.get("session")
+                or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
+            raise ValueError("need the original dispatcher session, activation reference and unexpired permission")
+        rows = [r for r in receipts(folder) if f"{r['plan']}/{r['card']}" == f"{plan}/{card}"]
+        if len(rows) != 1 or not args.holder or rows[0]["holder"] != args.holder:
+            raise ValueError(f"need the single receipt for {plan}/{card} and its own --holder")
+        row, = rows
+        with (folder / (args.holder + ".proof.lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            check_permit(args, permit)
+            return bind_step(args, permit, row)
+
+
+def bind_step(args, permit, row):
+    """Eligibility is all reads. Only a proof that passes every check writes, and only the sidecar."""
+    folder = args.state_dir
+    plan, card, holder = row["plan"], row["card"], row["holder"]
+    key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
+    if row["status"] != "RECONCILE":
+        raise ValueError(f"receipt is {row['status']}, only RECONCILE binds an external proof")
+    if row.get("also"):
+        raise ValueError("a holder that wrote several repositories proves each on its own task branch; "
+                         "bind no separate proof for one of them")
+    run_id, head, base = args.run_id, row.get("head_sha"), row.get("base_sha")
+    grant = permit_cards(permit).get(key)
+    if not grant or "accept_sha" in grant:
+        raise ValueError("need the original proof grant")
+    spec = replace(card_spec(plan, card, grant["repo"]), claims_left=grant["claims_left"])
+    check_managed_receipt(permit, spec, row)
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (type(run_id) is not int or run_id <= 0):
+        raise ValueError("need the hosted run id")
+    if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row["plan_branch"]
+            or spec.board_url != row["board"] or grant["paths"] != row["paths"]
+            or row["claims_left"] != spec.claims_left or not selectors
+            or not re.fullmatch("[0-9a-f]{40}", head or "") or not re.fullmatch("[0-9a-f]{40}", base or "")
+            or grant.get("base_sha", base) != base):
+        raise ValueError("receipt and card disagree on repository, scope, pinned base or selectors")
+    target = binding_path(folder, holder)
+    digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
+    binding = written_binding(target)
+    if binding is not None and (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id):
+        raise ValueError("a binding for another run or receipt state already exists for this attempt")
+    if binding is not None and binding["status"] not in {"BOUND", "PUBLISHING", "READY-PROOF"}:
+        raise ValueError(f"binding already {binding['status']}: {binding.get('comment') or binding.get('reason', '')}")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    job = Job(spec, holder, row.get("provider") or ("muse" if spec.route == "N" else "codex"), row["model"],
+              row["effort"], tuple(row["paths"]), base, row["transport"] == "native", False, row.get("authority", ""))
+    proof = dict(row, worker_base=base, worker_sha=row.get("worker_sha", head))
+
+    def guard(published=None):
+        dispatcher = plan_dispatcher(reservation(job)[0])
+        if not dispatcher or dispatcher["session"] != permit["session"]:
+            raise ValueError("wrong dispatcher for binding an external proof")
+        authorize_refresh(args, permit, spec)
+        if published is not None:
+            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
+                                                publication=published["publication"]))
+        return check_holder(job, proof=proof)
+
+    def save_binding(status, **changes):
+        binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, binding)
+        return {k: binding[k] for k in ("holder", "status", "run_id", "run_url", "comment") if k in binding}
+
+    if binding is not None and binding["status"] in {"PUBLISHING", "READY-PROOF"}:
+        # Read back the exact message. Never replay a possibly delivered post.
+        comment = guard(binding)
+        if remote_base(clone, spec, head) != base:
+            raise ValueError("publication or destination changed, inspect the board")
+        if binding["status"] == "READY-PROOF":
+            raise ValueError(f"already bound and published: {comment}")
+        return save_binding("READY-PROOF", comment=comment)  # Interrupted after the post landed.
+
+    if remote_base(clone, spec, head) != base:
+        raise ValueError("destination moved since the attempt; only an exact-head proof binds")
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path,
+                              run_attempt=1, event="workflow_dispatch"):
+        raise ValueError(f"hosted proof {run_id} has not completed")
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    message = command("git", "show", "-s", "--format=%B", head, cwd=clone)
+    detail = {}
+    results = runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)),
+                        detail)
+    check_proven_selectors(detail, head, selectors)
+    guard()
+    if binding is None:
+        binding = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=plan,
+                       card=card, lane=spec.lane, holder=holder, repo=spec.repo, branch=branch,
+                       base_sha=base, head_sha=head, selectors=selectors, workflow=path,
+                       proof_event="workflow_dispatch", run_id=run_id, run_attempt=1,
+                       run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}",
+                       tests=len(results["passed"]), bound_at=datetime.now(timezone.utc).isoformat())
+        save_binding("BOUND")
+    report = {k: binding[k] for k in ("holder", "status", "run_id", "run_url") if k in binding}
+    result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+
+    def before_post(_):
+        guard()
+        if remote_base(clone, spec, head) != base:
+            raise ValueError("destination changed before publication")
+        save_binding("PUBLISHING", publication=result["status"], post=result["post"])
+
+    sent = runner.publish_result(spec, result, False, before_post)
+    if sent["status"] == "RECONCILE":
+        raise ValueError("proof not published: " + sent["reason"])
+    if not sent.get("comment"):
+        return dict(report, status="PUBLISHING")  # A timeout or missing URL is not permission to resend.
+    return save_binding("READY-PROOF", comment=sent["comment"])
+
+
+def bind_reviewed(args, permit, row, grant):
+    """Bind one RECONCILE receipt that recorded no proof of its own to the joined head its task
+    branch holds. The grant names that head (`accept_sha`), a successful hosted proof of exactly it
+    (`proof_run`: a workflow dispatch, or a push that ran the card's proof workflow; either way its
+    own record must prove the card's selectors and it must have passed exactly them, as for
+    --bind-proof) and the independent review accepting it (`review`: a REVIEW on the card's board or
+    the Lead board whose verdict is ACCEPT on its body's first non-empty line, or on an explicit
+    `Verdict: ACCEPT` line that states the verdict alone). Everything is read before anything is
+    written, and only the binding sidecar and one READY-PROOF post are written: never the receipt, a
+    worker or a workflow run. A sidecar that does not describe this run, review and receipt, or that
+    is malformed, is refused, never overwritten. The pass then accepts the bound proof as any other,
+    on that head as it is: a destination that moved since the join is refused, never forward-merged.
+    A preflight only reads. Returns the binding, published or awaiting its post's confirmation."""
+    folder = args.state_dir
+    plan, card, holder = row["plan"], row["card"], row["holder"]
+    key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
+    head, run_id, review = (grant.get(name) for name in REVIEWED_GRANT)
+    link = re.fullmatch(rf"(https://github\.com/{re.escape(runner.RECORDS_PROOF_REPO)}/issues/[1-9]\d*)"
+                        r"#issuecomment-([1-9]\d*)", review if isinstance(review, str) else "")
+    if not isinstance(head, str) or not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("accept_sha must be the full 40-character SHA of the card's joined head")
+    if type(run_id) is not int or run_id <= 0:
+        raise ValueError("proof_run must be the id of the hosted run that proved accept_sha")
+    if not link:
+        raise ValueError("review must be the URL of the review comment: "
+                         f"https://github.com/{runner.RECORDS_PROOF_REPO}/issues/<n>#issuecomment-<id>")
+    if row.get("also") or "also" in grant:
+        raise ValueError("a card spanning several repositories is accepted by the orchestrator with "
+                         "--also-ready-proof, never with accept_sha")
+    spec = replace(card_spec(plan, card, grant.get("repo")), claims_left=grant.get("claims_left"))
+    selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
+    if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row.get("plan_branch")
+            or spec.board_url != row["board"] or grant.get("paths") != row["paths"] or not selectors
+            or direct_main(spec) or pack_pr(spec) or runner.records_proof_route(spec.repo)):
+        raise ValueError("grant and receipt disagree on repository, landing route, lane, board or scope, "
+                         "or the card names no focused proof")
+    if grant.get("claims_left") != row["claims_left"]:
+        raise ValueError(f"grant claims_left {grant.get('claims_left')!r} differs from the receipt's "
+                         f"{row['claims_left']!r}")
+    if row["claims_left"].casefold() != "none":
+        raise ValueError(f"the receipt leaves claims unproved ({row['claims_left']}): acceptance needs "
+                         "claims_left none")
+    if grant.get("integration") != "clean":
+        raise ValueError('the grant needs "integration": "clean" for acceptance')
+    boards = (spec.board_url, f"https://github.com/{runner.RECORDS_PROOF_REPO}/issues/{LEAD_BOARD}")
+    clone = args.base_dir / spec.repo.split("/")[1]
+    job = SimpleNamespace(spec=spec, holder=holder)
+    try:
+        tip = remote_base(clone, spec, head)  # The task branch itself must hold accept_sha.
+    except ValueError as exc:
+        if str(exc).startswith("remote task head"):
+            raise ValueError(f"accept_sha {head} is not the head of {branch}: the branch moved") from None
+        raise
+    runner._fetch_origin(["git", "-C", str(clone)], time.monotonic() + 120)
+    try:
+        base = command("git", "merge-base", tip, head, cwd=clone).strip()
+    except subprocess.CalledProcessError:
+        base = ""
+    if not re.fullmatch("[0-9a-f]{40}", base):
+        raise ValueError(f"{head} does not join {spec.plan_branch} at {tip}")
+    if base == head:
+        raise ValueError(f"{head} is already on {spec.plan_branch}: nothing is left to accept")
+    if base != tip:
+        # Acceptance takes this head as it is: a forward merge onto a newer destination would run new CI.
+        raise ValueError("destination moved: join and prove first")
+    path = f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}"
+    deadline = time.monotonic() + 60
+    info = runner._proof_api(spec.repo, f"actions/runs/{run_id}", deadline)
+    event = info.get("event")
+    if event == "push":
+        if not runner.automatic_focus(spec.repo, branch) or info.get("path") != path:
+            raise ValueError(f"proof run {run_id} is a push of {info.get('path')}, not the card's "
+                             f"proof workflow {path}")
+    elif event != "workflow_dispatch":
+        raise ValueError(f"proof run {run_id} was triggered by {event}, not a push or a workflow dispatch")
+    if not runner.focus_green(spec.repo, branch, head, selectors, run_id, deadline, path, run_attempt=1,
+                              event=event):
+        raise ValueError(f"proof run {run_id} has not completed")
+    # As --bind-proof: the proof must have passed exactly the card's selectors and the head's `Proof:`
+    # trailer, nothing skipped, deselected or unreported. The run object omits `inputs`, so only the
+    # proof's own artifact and log prove what it ran.
+    detail = {}
+    results = runner.proof_results(spec.repo, run_id, 1, deadline, detail=detail)
+    message = command("git", "show", "-s", "--format=%B", head, cwd=clone)
+    check_proof_results(results, selectors, trailer_node_ids(runner.extract_proof_selectors(message, "", spec.repo)),
+                        detail)
+    check_proven_selectors(detail, head, selectors)
+    comment = runner._proof_api(runner.RECORDS_PROOF_REPO, f"issues/comments/{link[2]}", deadline)
+    # The comment is read by id alone: its own URL must be the granted one, on the card's board or the Lead's.
+    if comment.get("html_url") != review or link[1] not in boards:
+        raise ValueError(f"review comment {link[2]} is at {comment.get('html_url')}, not at {review} on the "
+                         f"card's board {boards[0]} or the Lead board {boards[1]}")
+    try:
+        message = dev._dev_parse_message(load_workspace(ROOT, validate_registrations=False),
+                                         comment.get("body") or "")
+    except ValueError:
+        message = None
+    named = (rf"(?<![\w./-])(?:{re.escape(plan)}/{re.escape(card)}|task/{plan}/{re.escape(card)})(?![\w-])")
+    if message is None:
+        raise ValueError(f"review comment {link[2]} is not a board message")
+    if message.message_type != "REVIEW":
+        raise ValueError(f"review comment {link[2]} is a {message.message_type}, not a REVIEW")
+    if {message.from_session, dev._dev_author(message)} & {holder}:
+        raise ValueError(f"review comment {link[2]} is the holder's own, not an independent review")
+    # As every verdict document opens: ACCEPT on the body's first non-empty line. Or an explicit
+    # `Verdict: ACCEPT` line standing anywhere, bold or not and followed by nothing but punctuation:
+    # never a condition, and never a later line that merely opens with ACCEPT.
+    if not (re.match(r"\s*ACCEPT\b", message.body) or VERDICT_LINE.search(message.body)):
+        raise ValueError(f"review comment {link[2]} does not open with ACCEPT or state Verdict: ACCEPT")
+    if head not in message.body:
+        raise ValueError(f"review comment {link[2]} does not name head {head}")
+    if not re.search(named, message.body):
+        raise ValueError(f"review comment {link[2]} does not name card {key}")
+    proof = dict(row, worker_base=row.get("base_sha"), worker_sha=head)
+    target = binding_path(folder, holder)
+
+    def guard(published=None):
+        dispatcher = plan_dispatcher(reservation(job)[0])
+        if not dispatcher or dispatcher["session"] != permit["session"]:
+            raise ValueError("wrong dispatcher for binding a reviewed delivery")
+        authorize_refresh(args, permit, spec)
+        if published is not None:
+            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
+                                                publication=published["publication"]))
+        return check_holder(job, proof=proof)
+
+    def save_binding(status, **changes):
+        binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
+        save(target, binding)
+        return binding
+
+    digest = hashlib.sha256((folder / (holder + ".json")).read_bytes()).hexdigest()
+    # The sidecar as written, not only as read_binding accepts it: one that no longer describes this
+    # run, review and receipt, or that is malformed, is refused, never overwritten, and no second
+    # READY-PROOF is ever posted.
+    binding = written_binding(target)
+    if binding is not None:
+        if (binding.get("receipt_sha256") != digest or binding.get("run_id") != run_id
+                or binding.get("head_sha") != head or binding.get("review") != review):
+            raise ValueError("a binding for another run, review or receipt state already exists for this attempt")
+        if binding["status"] == "PUBLISHING":
+            # The post may have landed. Read back the exact message; never resend it.
+            comment = guard(binding)
+            if not args.execute:
+                return (f"proposed confirmation of the READY-PROOF posted for reviewed head {head}, "
+                        "revalidate at execution")
+            return save_binding("READY-PROOF", comment=comment)
+        if binding["status"] != "BOUND":
+            raise ValueError(f"binding already {binding['status']}: "
+                             f"{binding.get('reason') or binding.get('comment', '')}")
+        if binding["base_sha"] != base:
+            raise ValueError("the joined head's base changed, inspect the board")
+    guard()
+    if not args.execute:
+        return f"proposed acceptance of reviewed head {head}, revalidate at execution"
+    if binding is None:
+        binding = dict(kind=REVIEWED_DELIVERY, receipt=holder + ".json", receipt_sha256=digest, plan=plan,
+                       card=card, lane=spec.lane, holder=holder, repo=spec.repo, branch=branch, base_sha=base,
+                       head_sha=head, selectors=selectors, workflow=path, proof_event=event, run_id=run_id,
+                       run_attempt=1, run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}",
+                       review=review, bound_at=datetime.now(timezone.utc).isoformat())
+        save_binding("BOUND")
+    result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+
+    def before_post(_):
+        guard()
+        if remote_base(clone, spec, head) != tip:
+            raise ValueError("destination changed before publication")
+        save_binding("PUBLISHING", publication=result["status"], post=result["post"])
+
+    sent = runner.publish_result(spec, result, False, before_post)
+    if sent["status"] == "RECONCILE":
+        raise ValueError("proof not published: " + sent["reason"])
+    if not sent.get("comment"):
+        return binding  # A timeout or missing URL is not permission to resend.
+    return save_binding("READY-PROOF", comment=sent["comment"])
 
 
 def tick(args):
@@ -1003,20 +3620,53 @@ def tick(args):
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        current()
-        permit = json.loads((args.execute or args.preflight).read_text())
+        if getattr(args, "detached", False):
+            # A detached pass adds itself to the ones its record names as soon as it is admitted. The last
+            # complete result and the passes still running stay there until a pass writes another result,
+            # which drops every entry that reads gone.
+            target = pass_record(args)
+            with record_lock(target):
+                previous = json.loads(target.read_text()) if target.exists() else {}
+                save(target, naming(dict(previous, scope=target.stem),
+                                   [*(previous.get("detached") or []), modal.runner_identity()]))
+        raw = (args.execute or args.preflight).read_bytes()
+        current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
+        # A worker's pass that died leaves no terminal receipt of its own: record it before this
+        # pass reads any holder, so its paths are free and its holder may recover.
+        recovered = recover_runners(folder, args.base_dir)
+        for key in recovered:
+            print(f"RECOVERED {key}", file=sys.stderr, flush=True)
+        for key, state in sorted(stranded_runners(folder).items()):
+            print(f"{state.upper()} {key}: its paths stay reserved; "
+                  + ("stop the worker and reconcile it by hand" if state == ORPHAN
+                     else "check that nothing of it runs, then reconcile it by hand"), file=sys.stderr, flush=True)
+        permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
-        accepting = any("accept_sha" in g for g in permit["cards"].values())
+        report["recovered"] = recovered
+        cards = permit_cards(permit)
+        accepting = any("accept_sha" in g for g in cards.values())
         pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
-                   and r["status"] in PROOF_STATES and f"{r['plan']}/{r['card']}" in permit["cards"]
+                   and (r["status"] in PROOF_STATES
+                        # Its runner died between the proof handoff and the first poll.
+                        or r["status"] == "RUNNING" and "head_sha" in r and dead_runner(r))
+                   and (f"{r['plan']}/{r['card']}" in cards or permit.get("grant_ready") is True)
                    and r["lane"] == report["lane"] and (not args.plan or str(args.plan) == r["plan"])]
         if not report["candidates"] and not ((accepting or pending) and report.get("mode") == "programmatic"
                                              and report.get("session")):
+            if report.get("mode") == "programmatic" and report.get("session"):
+                # An empty queue is still an admitted pass: check the permit before
+                # reporting that nothing started. Holds returned before a session
+                # exists (paused, no go, no active plan) keep their hold untouched.
+                validate_permit(permit, report)
+                check_routes(permit)
+                check_grant_ready(permit)
+                check_permit(args, permit)
+                report["permit"] = "checked"
+                report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
             return report
-        if (permit["session"] != report["session"] or permit.get("brief_sha256") != report["brief_sha256"]
-                or not permit.get("activation") or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
-            raise ValueError("need current deployer, brief, activation reference and unexpired permission")
+        validate_permit(permit, report)
+        report["permit"] = "checked"
         proofs, holds = [], []
         for row in pending:
             key = f"{row['plan']}/{row['card']}"
@@ -1026,15 +3676,20 @@ def tick(args):
                     raise ValueError("independent review due")
                 result = resume_proof(args, permit, row["holder"])
                 if result:
-                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment")
+                    proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment",
+                                                          "pr_to_open")
                                    if k in result})
-                    if result["status"] not in {"PROOF_PENDING", "READY-PROOF"}:
+                    if result["status"] not in NORMAL_DELIVERY_STATUSES:
                         holds.append(f"{key}: {result.get('reason', result['status'])}")
             except Exception as exc:
                 holds.append(f"{key}: {reason(exc)}")
         integrations = integrate_ready(args, permit, report) if accepting else []
         if args.execute and (integrations or any(p["status"] != "PROOF_PENDING" for p in proofs)):
+            refused = report.get("skipped")  # What acceptance refused above outlives the fresh queue.
             report = queue(args, permit, snapshot=snapshot)
+            report["recovered"] = recovered
+            if refused and (fresh := report.setdefault("skipped", [])) is not refused:
+                fresh[:0] = refused
         if proofs:
             report["proofs"] = proofs
         if integrations:
@@ -1043,43 +3698,83 @@ def tick(args):
         report["holds"].extend(holds)
         if not report["candidates"]:
             return report
-        active = [r for r in receipts(folder) if r["status"] in ACTIVE]
+        # Every repository an active receipt wrote is reserved against later writers: a holder's
+        # other repositories (`also`) as much as the first.
+        active = [dict(repo=r["repo"], paths=r["paths"], holder=receipt["holder"])
+                  for receipt in receipts(folder) if receipt["status"] in ACTIVE for r in attempt_rows(receipt)]
         jobs = []
         excluded = set()
-        while len(jobs) < min(args.limit, len(report["candidates"])):
-            plan, card, target = report["candidates"][len(jobs)]
-            key = plan + "/" + card
-            try:
-                job = prepare(key, target, permit, args)
-                if (folder / (job.holder + ".json")).exists():
-                    raise ValueError("prior receipt exists, reconcile before retry")
-                if job.spec.lane != report["lane"]:
-                    raise ValueError("plan points to a different lane")
-                if any(r["repo"] == job.spec.repo and overlaps(r["paths"], job.paths) for r in active):
-                    raise ValueError("reserved path overlap")
-                jobs.append(job)
-                active.append(dict(repo=job.spec.repo, paths=job.paths))
-            except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
-                report["holds"].append(f"{key}: {reason(exc)}")
-                if not hasattr(snapshot, "select"):
-                    break
-                # Only the failed card and later slots can change. Keep the prepared prefix.
-                excluded.add(key)
-                report["lines"] = snapshot.select(excluded)
-                report["candidates"] = admissions(report["lines"], *snapshot.limits)
+        # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
+        # --limit 1 is the supervised first pass. The provider rate limit still applies upstream.
+        limit = getattr(args, "limit", None)
+        # Every candidate preparation is read-only; share one GitHub GET cache across the loop so
+        # a lane with many READY cards reads each plan board once instead of once per card.
+        with dev._dev_reads_once():
+            while len(jobs) < min(len(report["candidates"]) if limit is None else limit,
+                                  len(report["candidates"])):
+                plan, card, target = report["candidates"][len(jobs)]
+                key = plan + "/" + card
+                try:
+                    job = prepare(key, target, permit, args)
+                    if not job.reserved and (folder / (job.holder + ".json")).exists():
+                        raise ValueError("prior receipt exists, reconcile before retry")
+                    if job.reserved:
+                        # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
+                        # The repositories of a job prepared earlier in this pass have no holder of their own.
+                        active = [r for r in active if r.get("holder") != job.holder]
+                    if job.spec.lane != report["lane"]:
+                        raise ValueError("plan points to a different lane")
+                    if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
+                           for c in job.repositories for r in active):
+                        raise ValueError("reserved path overlap")
+                    jobs.append(job)
+                    active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
+                except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
+                    # One card's refusal is not a failed pass: the other cards still start, and the
+                    # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
+                    report["skipped"].append(refusal(key, exc))
+                    if not hasattr(snapshot, "select"):
+                        break
+                    # Only the failed card and later slots can change. Keep the prepared prefix. The
+                    # reader re-selects its own admissions only: a reserved start refused here stays out.
+                    excluded.add(key)
+                    report["lines"] = snapshot.select(excluded)
+                    plan_limit, cap, per_tick, lane_active, reserved = snapshot.limits
+                    report["candidates"] = admissions(report["lines"], plan_limit, cap, per_tick, lane_active,
+                                                      [c for c in reserved if f"{c[0]}/{c[1]}" not in excluded])
+        if permit.get("grant_ready") is True:
+            # Which cards this pass granted from the permit's defaults rather than its own `cards`.
+            report["auto_granted"] = {f"{j.spec.plan}/{j.spec.card}": dict(
+                repo=j.spec.repo, paths=list(j.paths), claims_left=j.spec.claims_left,
+                **({"also": {c.spec.repo.rsplit("/", 1)[-1]: dict(paths=list(c.paths)) for c in j.also}}
+                   if j.also else {}))
+                for j in jobs if f"{j.spec.plan}/{j.spec.card}" not in cards}
         if not args.execute or not jobs:
-            report["prepared"] = [dict(plan=j.spec.plan, card=j.spec.card, model=j.model, effort=j.effort,
-                                       transport="native" if j.native else "cli",
-                                       repo=j.spec.repo, base=j.expected_base, clean_refresh=j.integrate) for j in jobs]
+            report["prepared"] = [prepared(j) for j in jobs]
             return report
-        current()
+        if pending or integrations:
+            # A resumed proof or acceptance may already have posted or pushed. Never rerun those
+            # steps: a moved main defers new admissions to the next pass.
+            try:
+                current()
+            except ValueError as exc:
+                report["holds"].append(f"new admissions wait for the next pass: {reason(exc)}")
+                return report
+        else:
+            current_or_refresh(raw)
         check_permit(args, permit)
+        outcome = {"tracked": False, "touched": []}
         try:
-            report["progress"] = claim(jobs, report["session"], folder)
+            if "outcome" in inspect.signature(claim).parameters:
+                published = claim(jobs, report["session"], folder, outcome=outcome)
+            else:
+                published = claim(jobs, report["session"], folder)
+            if published:
+                report["progress"] = published
             for job in jobs:
-                record(folder, job, "CLAIMED", progress=report["progress"])
+                record(folder, job, "CLAIMED", **({"progress": published} if published else {}))
         except Exception as exc:
-            for job in jobs:
+            for job in (outcome["touched"] if outcome["tracked"] else jobs):
                 record(folder, job, "RECONCILE", reason=reason(exc))
             raise
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
@@ -1089,63 +3784,205 @@ def tick(args):
     return report
 
 
+def prepared(job):
+    """What preflight reports of a prepared job: each repository it writes, its destination and base."""
+    entry = dict(plan=job.spec.plan, card=job.spec.card, model=job.model, effort=job.effort,
+                 transport="native" if job.native else "cli",
+                 repo=job.spec.repo, destination=job.spec.plan_branch, base=job.expected_base,
+                 clean_refresh=job.integrate)
+    if job.also:
+        entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
+                              paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
+    if job.proof_venue:
+        entry["proof_venue"] = job.proof_venue
+    return entry
+
+
+def _positive_int(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("--limit takes a positive whole number")
+    return value
+
+
+def detach(args):
+    """`--detach`: this command again with `--detached`, in a session of its own, started from ROOT with its
+    output in a log under the state directory. Returns at once with one JSON line naming the pass's PID and
+    its log. The pass then runs as one started in the foreground does (admission lock, claims, receipts and
+    workers) and outlives the turn whose tool call started it: a harness that ends that call kills its
+    process tree, not a session of its own."""
+    passes = args.state_dir / "passes"
+    passes.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log = passes / f"{pass_record(args).stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.log"
+    # The same interpreter options and arguments, with the script by absolute path. Each path argument that is
+    # relative is given again as an absolute one, since the pass runs from ROOT: argparse keeps an option's
+    # last value.
+    command = list(sys.argv[1:])
+    for option, value in (("--execute", args.execute), ("--state-dir", args.state_dir), ("--base-dir", args.base_dir)):
+        if not value.is_absolute():
+            command += [option, str(Path.cwd() / value)]
+    with open(log, "a", encoding="utf-8") as output:
+        child = subprocess.Popen(modal.child_command(__file__, [*command, "--detached"]), cwd=ROOT,
+                                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+    print(json.dumps(dict(detached=True, pid=child.pid, log=str(log.resolve()))))
+    return 0
+
+
+# Routine per-plan/per-card waits for an independent review pause only that plan; they are
+# reported in `holds` for the orchestrator, never pass/host failures (TOOL-FAULT #7924358970).
+REVIEW_HOLD = re.compile(
+    r"^(?:Plan \d+ awaits independent review|\d+/\S+: (?:orchestrator: )?independent review due)$")
+
+
+def pass_failure_holds(holds):
+    """Holds that represent a pass-level stop or failure, excluding routine due-review waits."""
+    return [hold for hold in (holds or ()) if not REVIEW_HOLD.fullmatch(hold)]
+
+
+# Routine delivery statuses where the dispatcher worked cleanly: a worker's published BLOCKED
+# report (or a cleanly published failed hosted proof) is a normal card outcome, never a
+# pass/host failure (TOOL-FAULT #7927658010). Unposted failures become RECONCILE/PUBLISHING.
+NORMAL_DELIVERY_STATUSES = frozenset({"READY-PROOF", "PROOF_PENDING", "BLOCKED"})
+
+
+def pass_failure_results(results):
+    """Worker results that represent a delivery or host failure (e.g. RECONCILE, DIED)."""
+    return [row for row in (results or ()) if row.get("status") not in NORMAL_DELIVERY_STATUSES]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope_args = parser.add_mutually_exclusive_group(required=True)
     scope_args.add_argument("--lane")
     scope_args.add_argument("--plan", type=int)
     scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
+    scope_args.add_argument("--bind-proof", metavar="PLAN/CARD",
+                            help="bind one RECONCILE receipt to an exact-head hosted proof run and publish it once")
     scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
     scope_args.add_argument("--reply-native", metavar="HOLDER", help="relay --agent final answer from stdin")
     parser.add_argument("--agent", help="fresh native subagent name for take/reply")
+    parser.add_argument("--native-ledger", type=Path, metavar="LEDGER",
+                        help="with --take-native: the spend ledger the handoff's GLM runner reserves in, "
+                             "so a later pass can tell that runner from a dead one")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
-    parser.add_argument("--limit", type=int, default=1, choices=range(1, 5))
+    parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
+                        help="new starts this pass; omitted dispatches every eligible card "
+                             "(timer pass), use --limit 1 for a supervised first pass")
     parser.add_argument("--base-dir", type=Path, default=runner.DEFAULT_BASE_DIR)
     parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
     parser.add_argument("--muse-cli-login", action="store_true")
     parser.add_argument("--native-astra", metavar="MODEL",
                         help="live Codex parent available for X/S subagents on this host")
+    parser.add_argument("--native-parent", action="store_true",
+                        help="live supervising parent on this host for the permit's native routes bindings")
+    parser.add_argument("--run-id", type=int, metavar="ID", help="hosted focused-proof run for --bind-proof")
+    parser.add_argument("--holder", metavar="HOLDER", help="the receipt's holder for --bind-proof")
+    parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
+                        help="the card's original proof grant, for --bind-proof")
+    parser.add_argument("--detach", action="store_true",
+                        help="with --execute: start the pass in a session of its own and return at once with one JSON "
+                             "line naming its PID and log, so its workers outlive the turn that ran this command")
+    parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
+    if args.bind_proof:
+        if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
+            parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
+        if args.execute or args.preflight:
+            parser.error("--bind-proof is its own command, never combined with --execute or --preflight")
+    elif args.run_id is not None or args.holder is not None or args.permit is not None:
+        parser.error("--run-id, --holder and --permit belong to --bind-proof")
     relaying = args.take_native is not None or args.reply_native is not None
-    if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None):
+    if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
+                     or args.native_parent):
         parser.error("take/reply cannot launch a pass")
     if relaying != bool(args.agent):
         parser.error("use --agent with --take-native or --reply-native")
-    if args.native_astra is not None and (not args.native_astra or args.status or args.inspect):
+    if args.native_ledger is not None and args.take_native is None:
+        parser.error("--native-ledger belongs to --take-native")
+    if args.native_astra is not None and (not args.native_astra or args.status or args.inspect or args.bind_proof):
         parser.error("--native-astra requires a model and a lane or plan pass")
     if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
+    if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
+        parser.error("--native-parent requires a lane or plan pass without --native-astra")
+    if args.detach and not args.execute:
+        parser.error("--detach belongs to an execute pass")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
+    done = 0  # A pass reads its own refresh count first; one that fails below still reports it.
+    own = modal.runner_identity() if args.detached else None  # What a detached pass named at its admission.
     try:
         if relaying:
             report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
-                           None if args.take_native else sys.stdin.read(8193))
+                           None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger)
         elif args.status:
-            report = {"passes": receipts(passes), "receipts": receipts(args.state_dir)}
+            rows = receipts(args.state_dir)
+            for row in rows:
+                binding = read_binding(args.state_dir, row)
+                if binding:
+                    row["binding"] = {k: binding.get(k) for k in ("status", "run_id", "run_url", "comment",
+                                                                  "bound_at", "head_sha", "review")}
+                if row["status"] == "RUNNING" and (state := runner_state(row)) != "alive":
+                    row["runner"] = state
+            report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows),
+                      "detached": detached_passes(passes)}
         elif args.inspect:
             report = inspect_scope(args)
+        elif args.bind_proof:
+            report = bind_proof(args)
         else:
+            # A pass started with --detached keeps --detach on its command line and is itself the detached
+            # pass: it never starts another.
+            if args.detach and not args.detached:
+                return detach(args)
+            # Read before the pass runs: a malformed value must not fail a pass that has already
+            # run, and a pass warns about it once, here.
+            done = refresh_count()
             report = tick(args)
-        code = int(bool((args.execute or args.preflight) and report.get("holds"))
-                   or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
+            report.update(refreshed(done))
+        code = int(bool((args.execute or args.preflight) and pass_failure_holds(report.get("holds")))
+                   or (args.bind_proof and report.get("status") != "READY-PROOF")
+                   or bool(pass_failure_results(report.get("results"))))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
-        print(json.dumps({"deferred": "admission busy, retry next pass"}))
+        print(json.dumps({"deferred": "admission busy, retry next pass", **refreshed(done)}))
+        # A bind is one explicit command: its caller must learn that it did not run.
+        return 2 if args.bind_proof else 0
+    except RefreshDeferred as exc:
+        # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
+        # pass: the next one retries, and the last complete pass record stays.
+        print(json.dumps({"deferred": str(exc), **refreshed(done)}))
+        if own:
+            # A detached pass that wrote no result takes its own name out again and leaves the others.
+            target = pass_record(args)
+            with record_lock(target):
+                previous = json.loads(target.read_text())
+                save(target, naming(previous, kept(previous.get("detached") or [], own)))
         return 0
     except Exception as exc:
-        report = {"error": reason(exc), "action": "reconcile before retry"}
+        # A failed pass names the checkout it ran on too, so a scheduler re-snapshots it as well.
+        report = {"error": reason(exc), "action": "reconcile before retry", **refreshed(done)}
         code = 2
+    for line in refusal_lines(report.get("skipped", ())):
+        print(line, file=sys.stderr, flush=True)
     if args.execute:
-        name = f"lane-{args.lane}" if args.lane else f"plan-{args.plan}"
-        save(passes / (name + ".json"),
-             dict(scope=name, finished=datetime.now(timezone.utc).isoformat(), exit=code,
-                  **{k: report[k] for k in ("error", "holds", "attention", "progress", "proofs", "integrations") if k in report}))
+        # The pass wrote a result. The detached passes that still run, or cannot be judged from here, keep
+        # their names in the record; this pass's own and the ones that read gone go with it.
+        target = pass_record(args)
+        with record_lock(target):
+            previous = json.loads(target.read_text()) if target.exists() else {}
+            save(target, naming(
+                dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
+                     **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
+                                               "integrations", "auto_granted", "recovered", "controller")
+                        if k in report}),
+                kept(previous.get("detached") or [], own, final=True)))
     print(json.dumps(report, indent=2))
     return code
 

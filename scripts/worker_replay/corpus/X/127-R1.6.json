@@ -1,0 +1,39 @@
+{
+  "id": "127-R1.6",
+  "route": "X",
+  "base": "c05bd08c8fc9188a0e4f563e8325c440f7a98568",
+  "reference": "cc98c6c45cc3121fb0e1544a264dcea1b0041247",
+  "otto": "c9769e72a1339ca8dcfd9b360374b27e7bab82f9",
+  "brief": "R1.6 Effects run in order: fast-forward, Progress record, MERGED post. If the post fails after the record is written, the rerun finds the card closed with this SHA, returns `done`, and builds no effects. It reports `no-op` and never posts MERGED. Probe: accept, delete the MERGED comment, rerun. The result is `transition task-accept: no-op` with no MERGED on the board. The RESERVATION then stays unanswered, `--held` keeps the card in `proof` (so the tick reruns accept every tick to no effect), and health keeps the READY-PROOF unanswered. This contradicts \"Rerunning it after a partial success finishes the close\". When the card is already closed with this SHA, still return the MERGED post effect, as `task close` does. (blocking)\n\nScope: scripts/otto_dev.py (`_dev_accept_state`, `_dev_task_accept_effects`), scripts/test_dev_transitions.py\n\nAcceptance: closed record but no MERGED. The rerun posts MERGED replying to the RESERVATION, and a second rerun is a no-op.\n\nUse the pinned workspace and local fake GitHub fixtures. Add regression methods named test_replay_* in scripts/test_dev_transitions.py so the visible check exercises your changes. Preserve existing tests and avoid live services.",
+  "evidence": "https://github.com/banodoco/astrid-dev/blob/94345ece042b379aa0dc3f113b4811c340cbe2b3/plans/127-task-deployer/tasks.md#L23",
+  "writable": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py"
+  ],
+  "overlay": [
+    "scripts/test_dev_transitions.py"
+  ],
+  "visible": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-k",
+    "test_replay_",
+    "-k",
+    "DevTaskReadyHoldersTests",
+    "scripts.test_dev_transitions"
+  ],
+  "hidden": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "scripts.test_dev_transitions.DevWorkflowTransitionsTests.test_accept_rerun_posts_a_merged_reply_that_failed_after_the_record"
+  ],
+  "context": [
+    "scripts/otto_dev.py",
+    "scripts/test_dev_transitions.py",
+    "plans/127-task-deployer/tasks.md"
+  ]
+}

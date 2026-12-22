@@ -98,6 +98,36 @@ class ReleaseBranchesTests(unittest.TestCase):
         report = self.verify(refs=refs)
         self.assertEqual(report.flagged, ["astrid-agent release/14/forgotten: exists on GitHub but is not in the Branches table"])
 
+    def test_unlisted_plan_branch_carried_out_of_the_release_is_reported_not_flagged(self):
+        # `plan move` removes the source plan's rows; its old plan branch stays on GitHub.
+        refs = healthy_refs()
+        refs["astrid-agent"]["refs/heads/release/14/plan-107"] = "6" * 40
+        refs["astrid-agent"]["refs/heads/release/14/plan-108"] = "7" * 40
+        refs["astrid-agent"]["refs/heads/release/14/plan-107-int"] = "8" * 40
+        report = rb.verify(page(), 14, remote=fake_remote(refs), check=known_ancestors(*GOOD_ANCESTORS),
+                           issue_exists=lambda n: True, carried={107: 15})
+        self.assertEqual(report.carried, ["astrid-agent release/14/plan-107: carried (to release 15)"])
+        self.assertEqual(report.flagged, [
+            "astrid-agent release/14/plan-108: exists on GitHub but is not in the Branches table",
+            "astrid-agent release/14/plan-107-int: exists on GitHub but is not in the Branches table"])
+
+    def test_carried_plans_reads_whole_plan_moves_out_of_the_release(self):
+        import release_carry
+        entries = [
+            {"plan": "107-h3-passes", "rows": None, "to": 15, "from": [14], "whole": True},
+            {"plan": "09-other", "rows": None, "to": 15, "from": [14], "whole": True},
+            {"plan": "110-into-14", "rows": None, "to": 14, "from": [13], "whole": True},
+            {"plan": "125-rows-only", "rows": ["EA-2f"], "to": 15, "from": [14]},
+        ]
+        with patch.object(release_carry, "moves", return_value=(entries, [])):
+            self.assertEqual(rb.carried_plans(Path("/repo"), 14), {107: 15, 9: 15})
+        refs = healthy_refs()
+        refs["astrid-agent"]["refs/heads/release/14/plan-09"] = "6" * 40
+        report = rb.verify(page(), 14, remote=fake_remote(refs), check=known_ancestors(*GOOD_ANCESTORS),
+                           issue_exists=lambda n: True, carried={9: 15})
+        self.assertEqual((report.flagged, report.carried),
+                         ([], ["astrid-agent release/14/plan-09: carried (to release 15)"]))
+
     def test_merged_but_not_ancestor_is_flagged(self):
         report = self.verify(ancestors=known_ancestors((CUT, MAIN), (CUT, PLAN), (CUT, FIX), (CUT, RUNTIME)))
         self.assertEqual(len(report.flagged), 1)

@@ -174,7 +174,7 @@ class SignalTest(unittest.TestCase):
             return c(id, minutes_ago, mailbox("dd-deployer-manager", "dd-orchestrator", "BLOCKED", f"ask {id}", f"m-{id}", reply_to))
         asks = [blocked(10, 200), blocked(11, 150, "m-10"), blocked(12, 90, "m-11")]
         self.assertEqual([f.refs for f in bh.unanswered(ctx(asks))], [["12"]])
-        # A deployer posts a STATUS every tick: it never supersedes a live ask.
+        # A dispatcher posts a STATUS every tick: it never supersedes a live ask.
         status = c(15, 30, mailbox("dd-deployer-manager", "dd-orchestrator", "STATUS", "next tick", "m-15"))
         self.assertEqual([f.refs for f in bh.unanswered(ctx([blocked(10, 200), status]))], [["10"]])
         self.assertEqual([f.refs for f in bh.unanswered(ctx(asks + [status]))], [["12"]])
@@ -530,9 +530,9 @@ class AnswerSignalTest(unittest.TestCase):
         brief = self.root / "releases" / "16" / "briefs"
         brief.mkdir(parents=True)
         (brief / "h3.md").write_text(
-            "**Lane:** h3\n\n- **Deployer:** `h3-deployer-manager` (pilot)\n"
+            "**Lane:** h3\n\n- **Dispatcher:** `h3-deployer-manager` (pilot)\n"
             "- **Stopped plan managers:** h3-p66-chat-manager, h3-p67-manager and h3-p116-manager hand over by "
-            "[switch a lane](../../../agent/shared/workstreams/switch-to-deployer.md) and stop on 6 Dec 2026.\n", encoding="utf-8")
+            "[switch a lane](../../../agent/shared/workstreams/switch-to-dispatcher.md) and stop on 6 Dec 2026.\n", encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -561,7 +561,7 @@ class AnswerSignalTest(unittest.TestCase):
         self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), from_qualifier]))], [["10"]])
         self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), from_lead])), [])
 
-    def test_deployer_answers_a_ready_proof_only_with_merged(self):
+    def test_dispatcher_answers_a_ready_proof_only_with_merged(self):
         resume = c(21, 30, mailbox("h3-deployer-manager", "h3-p70-manager", "RESUME", "ok", "m-21", reply_to="m-10"))
         merged = c(22, 30, mailbox("h3-deployer-manager", "all", "MERGED", "accepted", "m-22", reply_to="m-10"))
         self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), resume]))], [["10"]])
@@ -637,11 +637,11 @@ class AnswerSignalTest(unittest.TestCase):
         running = self.ctx([c(2, 180, "STATUS h3-p68-manager to: h3-orchestrator")])
         self.assertEqual([f.subject for f in bh.quiet(running)], ["h3-p68-manager"])
 
-    def test_standby_deployer_with_its_hourly_heartbeat_is_not_quiet(self):
-        """Health reads the lane's deployer board, where a standby deployer posts its hourly `standby` STATUS."""
+    def test_standby_dispatcher_with_its_hourly_heartbeat_is_not_quiet(self):
+        """Health reads the lane's dispatcher board, where a standby dispatcher posts its hourly `standby` STATUS."""
         ack = c(1, 180, mailbox("h3-deployer-manager", "h3-orchestrator", "ACK", "chat: https://chatgpt.com/c/x", "m-1"))
         heartbeat = c(2, 50, mailbox("h3-deployer-manager", "h3-orchestrator", "STATUS", "standby\nquiet: 4", "m-2"))
-        boards = {2821: ("board: lane h3 plan 66", [ack]), 3149: ("board: lane h3 deployer", [heartbeat]),
+        boards = {2821: ("board: lane h3 plan 66", [ack]), 3149: ("board: lane h3 dispatcher", [heartbeat]),
                   3150: ("board: lane h3 deployers", [])}
 
         def search(title, pattern, *, root=None):
@@ -662,20 +662,134 @@ class AnswerSignalTest(unittest.TestCase):
         self.assertEqual([f.subject for f in bh.quiet(bh.Context("16", NOW, plan_boards_only, self.root))],
                          ["h3-deployer-manager"])
 
-    def test_brief_lines_name_stopped_managers_and_the_deployer(self):
+    def test_brief_lines_name_stopped_managers_and_the_dispatcher(self):
         self.assertEqual(bh.stopped_managers(self.root, "16"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})
-        self.assertEqual(bh.deployers(self.root, "16"), {"h3-deployer-manager"})
+        self.assertEqual(bh.dispatchers(self.root, "16"), {"h3-deployer-manager"})
         self.assertEqual(bh.stopped_managers(self.root, "17"), set())
 
-    def test_stopped_and_deployer_lines_come_from_briefs_the_release_links(self):
+    def test_stopped_and_dispatcher_lines_come_from_briefs_the_release_links(self):
         (self.root / "releases" / "17.md").write_text(
             "| H3 | 66 | [Release 16 H3 brief](16/briefs/h3.md) |\n", encoding="utf-8")
         self.assertEqual(bh.stopped_managers(self.root, "17"), {"h3-p66-chat-manager", "h3-p67-manager", "h3-p116-manager"})
-        self.assertEqual(bh.deployers(self.root, "17"), {"h3-deployer-manager"})
+        self.assertEqual(bh.dispatchers(self.root, "17"), {"h3-deployer-manager"})
         posts = [bh.parse(c(1, 180, "STATUS h3-p67-manager to: h3-orchestrator"), 1)]
         self.assertEqual(bh.quiet(bh.Context("17", NOW, posts, self.root)), [])
         self.assertEqual(bh.stopped_managers(self.root, "18"), set())
 
+    def test_old_deployer_brief_line_still_names_the_dispatcher(self):
+        # Briefs written before the rename keep the Deployer label; readers accept both.
+        brief = self.root / "releases" / "16" / "briefs" / "h3.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            "- **Dispatcher:**", "- **Deployer:**", 1), encoding="utf-8")
+        self.assertEqual(bh.dispatchers(self.root, "16"), {"h3-deployer-manager"})
+        self.assertEqual(bh.deployers(self.root, "16"), {"h3-deployer-manager"})
+
+    def test_old_deployer_board_title_still_found(self):
+        boards = {3149: "board: lane h3 deployer", 3150: "board: lane h3 deployers"}
+
+        def search(title, pattern, *, root=None):
+            return [{"number": n, "title": name} for n, name in boards.items() if pattern.match(name)]
+
+        with patch("boards.find_boards", return_value=[]), \
+                patch("boards.lane_names", return_value=["h3"]), patch("boards.search_boards", side_effect=search):
+            self.assertEqual([b["number"] for b in bh.health_boards("16", self.root)], [3149])
+
+    def test_post_from_deployer_role_still_answers_only_with_merged(self):
+        # A pre-rename post carries `from: deployer` with its session in from_session.
+        def posted(kind, message_id):
+            return c(21 if kind == "RESUME" else 22, 30, mailbox(
+                "deployer", "all", kind, "accepted", message_id, reply_to="m-10").replace(
+                "\nto:", "\nfrom_session: h3-deployer-manager\nto:", 1).replace(
+                "\ntype:", "\nto_session: all\ntype:", 1))
+
+        self.assertEqual([f.refs for f in bh.unanswered(self.ctx([self.proof(10, 90), posted("RESUME", "m-21")]))], [["10"]])
+        self.assertEqual(bh.unanswered(self.ctx([self.proof(10, 90), posted("MERGED", "m-22")])), [])
+
+
+
+class UntriagedTest(unittest.TestCase):
+    def _issue(self, number, hours_ago, labels=(), title="bug: sample", **extra):
+        created = (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        item = {"number": number, "title": title, "created_at": created,
+                "labels": [{"name": name} for name in labels]}
+        item.update(extra)
+        return item
+
+    def test_separates_untriaged_issues_and_pending_ideas_over_24h(self):
+        issues = [
+            self._issue(101, 48, ["bug"]),
+            self._issue(102, 25, ["observation"]),
+            self._issue(103, 24, ["bug"]),  # boundary: not >24h
+            self._issue(104, 12, ["bug"]),  # fresh: <24h
+            self._issue(105, 72, ["bug", "backlog"]),
+            self._issue(106, 72, ["bug", "planned"]),
+            self._issue(107, 72, ["bug", "claimed"]),
+            self._issue(108, 72, ["idea"]),
+            self._issue(109, 30, ["idea", "observation"]),
+            self._issue(110, 72, ["idea", "backlog"]),
+            self._issue(111, 72, [], title="board: initiative lead — Astrid Programme & Cross-Release Intake"),
+            self._issue(112, 72, ["bug"], pull_request={"url": "https://example/pr/112"}),
+        ]
+        found = bh.untriaged(ctx([], issues=issues))
+        self.assertEqual([(f.signal, f.subject, f.refs) for f in found], [
+            ("untriaged", "issues", ["#102", "#101"]),
+            ("untriaged", "pending-ideas", ["#109", "#108"]),
+        ])
+        self.assertIn("2 open issue(s) >24 h", found[0].detail)
+        self.assertIn("2 open idea(s) >24 h", found[1].detail)
+
+    def test_clean_when_every_old_issue_is_triaged(self):
+        issues = [
+            self._issue(201, 48, ["bug", "planned"]),
+            self._issue(202, 48, ["idea", "backlog"]),
+            self._issue(203, 5, ["bug"]),
+        ]
+        self.assertEqual(bh.untriaged(ctx([], issues=issues)), [])
+
+    def test_failed_read_reports_unknown_and_main_exits_nonzero(self):
+        import io
+        from contextlib import redirect_stdout
+        from types import SimpleNamespace
+        with patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=OSError("broker 502")):
+            found = bh.untriaged(ctx([]))
+        self.assertEqual([(f.signal, f.subject) for f in found], [("untriaged", "unknown")])
+        self.assertIn("broker 502", found[0].detail)
+
+        args = SimpleNamespace(release="initiative", only="untriaged", flags_since=None, closed_since=None,
+                               hours=2.0, json=False)
+        out = io.StringIO()
+        with patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=ValueError("rate limited")), \
+                redirect_stdout(out):
+            self.assertEqual(bh.main(args), 1)
+        self.assertIn("unknown: failed to read open issues: rate limited", out.getvalue())
+
+    def test_open_issues_paginates_and_filters_prs_and_boards(self):
+        page1 = [self._issue(i, 48, ["bug"]) for i in range(1, 99)] + [
+            self._issue(99, 48, [], title="board: release 18 lead"),
+            self._issue(100, 48, ["bug"], pull_request={"url": "x"}),
+        ]
+        page2 = [self._issue(101, 48, ["idea"])]
+        with patch("boards.planning_repository", return_value="example/repo"), \
+                patch("boards.api", side_effect=[page1, page2]) as api:
+            got = bh.open_issues(Path("."))
+        self.assertEqual(len(got), 99)
+        self.assertEqual(got[-1]["number"], 101)
+        self.assertIn("page=2", api.call_args_list[1].args[0])
+
+    def test_initiative_health_boards_and_lead_names(self):
+        init_board = {"number": 5476, "title": "board: initiative lead — Astrid Programme & Cross-Release Intake"}
+        r18_board = {"number": 4341, "title": "board: release 18 lead"}
+        with patch("boards.find_boards", return_value=[r18_board, init_board]), \
+                patch("boards.lane_names", return_value=[]):
+            self.assertEqual([b["number"] for b in bh.health_boards("18")], [4341])
+        with patch("boards.find_boards", return_value=[init_board]), \
+                patch("boards.lane_names", return_value=[]):
+            self.assertEqual([b["number"] for b in bh.health_boards("initiative")], [5476])
+        self.assertEqual(bh.lead_names("initiative"), ("astrid-initiative-lead",))
+        self.assertIn("untriaged", bh.SIGNALS)
+        self.assertNotIn("untriaged", bh.BOARD_SIGNALS)
 
 if __name__ == "__main__":
     unittest.main()

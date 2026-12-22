@@ -66,7 +66,7 @@ def _payload(brief):
 def final_version(body: str):
     """Return a Final record's semver, if any; legacy non-semver records are skipped."""
     brief = release_brief(body, strict=False)
-    if brief["state"] != "Final":
+    if brief["state"] not in ("Final", "Released"):
         return None
     try:
         value = _payload(brief).get("version")
@@ -80,12 +80,12 @@ def final_errors(number: int, body: str, previous_version: str | None = None) ->
     if number < FIRST_RELEASE:
         return []
     brief = release_brief(body, strict=False)
-    if brief["state"] != "Final":
+    if brief["state"] not in ("Final", "Released"):
         return []
     errors = []
     header = re.split(r"^## ", body, maxsplit=1, flags=re.M)[0]
     fields = [(key, value) for key, sep, value in key_value_lines(header, style="bold") if sep]
-    if [value for key, value in fields if key == "State"] != ["Final"]:
+    if [value for key, value in fields if key == "State"] not in (["Final"], ["Released"]):
         errors.append("Final record must have exactly one Final State")
     if [value for key, value in fields if key == "Release"] != [str(number)] or brief["title_number"] != str(number):
         errors.append("Final record number must match its release")
@@ -154,7 +154,14 @@ def change_errors(number: int, before: str | bytes | None,
     if number < FIRST_RELEASE or before is None:
         return []
     body = before.decode("utf-8") if isinstance(before, bytes) else before
-    if release_brief(body, strict=False)["state"] == "Final" and before != after:
+    if release_brief(body, strict=False)["state"] in ("Final", "Released") and before != after:
+        # The v0.5.0 canonical vocabulary migration (DT-7) may change only
+        # the State value Final -> Released; every other byte stays frozen.
+        after_text = after.decode("utf-8") if isinstance(after, bytes) else after
+        if isinstance(after_text, str) and release_brief(after_text, strict=False)["state"] == "Released":
+            migrated = after_text.replace("**State:** Released", "**State:** Final", 1)
+            if migrated == body:
+                return []
         return ["Final release record cannot be changed or deleted"]
     return []
 
@@ -162,7 +169,7 @@ def change_errors(number: int, before: str | bytes | None,
 def render(number: int, body: str, source: str, previous_version: str | None = None) -> str:
     """Render a validated Final record with explicit immutable source identity."""
     brief = release_brief(body, strict=False)
-    if number < FIRST_RELEASE or brief["state"] != "Final":
+    if number < FIRST_RELEASE or brief["state"] not in ("Final", "Released"):
         raise ValueError("render requires a Release 16+ Final record")
     if not _matches(SHA, source):
         raise ValueError("source must be a 40-character lowercase hex SHA")
@@ -303,7 +310,7 @@ def finalized_number_errors(records: dict[int, str]) -> list[str]:
     explicitly disposed historical Release 15. It remains Draft for all other checks.
     """
     finalized = sorted(n for n, body in records.items()
-                       if release_brief(body, strict=False)["state"] == "Final")
+                       if release_brief(body, strict=False)["state"] in ("Final", "Released"))
     covered = finalized
     if (15 in records and finalized and finalized[0] < 15 < finalized[-1]
             and 15 not in finalized):

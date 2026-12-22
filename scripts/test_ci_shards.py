@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 
 import ci_shards
 
@@ -22,7 +23,7 @@ class ShardAssignmentTests(unittest.TestCase):
     def test_every_id_runs_exactly_once_in_discovery_order(self):
         ids = [f"m.C{n % 9}.test_{n:03}" for n in range(60)]
         parts = ci_shards.assign(ids, model({f"m.C{k}": float(k) for k in range(9)}))
-        self.assertEqual(sorted(parts), [str(s) for s in range(6)])
+        self.assertEqual(sorted(parts, key=int), [str(s) for s in range(ci_shards.SHARDS)])
         self.assertEqual(sorted(flat(parts)), sorted(ids))
         self.assertEqual(len(flat(parts)), len(set(flat(parts))))
         for part in parts.values():
@@ -35,10 +36,11 @@ class ShardAssignmentTests(unittest.TestCase):
         self.assertEqual(len(holders), 1)
 
     def test_a_split_class_is_spread_test_by_test(self):
-        ids = [f"m.Heavy.test_{n}" for n in range(12)]
+        ids = [f"m.Heavy.test_{n}" for n in range(2 * ci_shards.SHARDS)]
         weights = {i: 100.0 for i in ids}
         parts = ci_shards.assign(ids, model(tests=weights, split={"m.Heavy"}))
-        self.assertEqual([len(part) for part in parts.values()], [2] * 6)
+        self.assertEqual([len(part) for part in parts.values()],
+                         [2] * ci_shards.SHARDS)
 
     def test_assignment_is_deterministic(self):
         ids = [f"m.C{n % 7}.test_{n}" for n in range(40)]
@@ -53,7 +55,7 @@ class ShardAssignmentTests(unittest.TestCase):
         self.assertEqual(sorted(flat(parts)), sorted(ids))
 
     def test_empty_and_degenerate_inventories(self):
-        self.assertEqual(ci_shards.assign([], model()), {str(s): [] for s in range(6)})
+        self.assertEqual(ci_shards.assign([], model()), {str(s): [] for s in range(ci_shards.SHARDS)})
         self.assertEqual(ci_shards.assign(["m.C.test_only"], model(default_class=0.0))["0"], ["m.C.test_only"])
         self.assertEqual(ci_shards.assign(["m.A.test_a", "m.B.test_b"], model(), shards=1),
                          {"0": ["m.A.test_a", "m.B.test_b"]})
@@ -61,6 +63,13 @@ class ShardAssignmentTests(unittest.TestCase):
             ci_shards.assign(["m.C.test_a", "m.C.test_a"], model())
         with self.assertRaises(ValueError):
             ci_shards.assign(["m.C.test_a"], model(), shards=0)
+
+    def test_workflow_matrix_enumerates_exactly_the_declared_shards(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/docs.yml").read_text(encoding="utf-8")
+        shards = [str(s) for s in range(ci_shards.SHARDS)]
+        self.assertIn(json.dumps(shards, separators=(",", ":")), workflow)
+        self.assertIn(json.dumps([*shards, "serial"], separators=(",", ":")), workflow)
 
     def test_recorded_weight_file_is_valid_and_sourced(self):
         loaded = ci_shards.load_model()

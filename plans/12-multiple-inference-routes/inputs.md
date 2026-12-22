@@ -16,7 +16,7 @@
 
 **Review rounds:** Owner approved R (at most 1 round) on 12 December 2026. One independent review after W4 covers the integrated engine boundary, resource custody and native lifecycle. No rounds used.
 
-**Run start:** Lane [portable-generation](../../releases/18/briefs/portable-generation.md): the brief records the owner's go, authority and limits.
+**Run start:** Lane [timeline-format](../../releases/18/briefs/timeline-format.md): the brief records the owner's go, authority and limits.
 
 **Readiness:** 2026-12-12 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:b118acec5cc9072fc851e881bc8d8262ff2fffd4230636eab09ee906a0a92a94
 ## Owner decisions

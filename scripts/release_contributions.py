@@ -7,7 +7,15 @@ and who owes it. Nothing is typed in: the REQUEST, the Lead's replies and the PR
 `release contribution-request <N>` posts a REQUEST with the fixed `contribution:` block that this reads.
 
 A contribution leaks when nobody owns its next step; each state names an owner, and `task pulse`
-raises `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` for the Lead.
+raises `CONTRIBUTION UNPLACED` and `CONTRIBUTION READY` for the Lead. Custody transfers to the Lead
+(and the release's `fixes` / `contributions` lane) as soon as a request is placed or its branches are
+pushed, so no state from `placed` onward names the contributor as owner; a moved `release/<N>/main` or
+red CI is run down by the Lead, never handed back ([release-contribution.md]).
+A contribution naming a repository outside `REPOSITORIES` is reported (`UNKNOWN REPOSITORY`), never
+silently dropped: its branches are listed with no PR looked for, `task pulse` raises it for the Lead,
+and it stays unresolved, so it blocks publication.
+`unresolved(<N>)` returns every request the release still owes a step (not landed, carried, declined
+or handed to a plan); the publish gate (`release_gate.py`) refuses while any remains.
 """
 from __future__ import annotations
 
@@ -21,18 +29,24 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 OWNER = "banodoco"
-REPOSITORIES = ("astrid-agent", "astrid-runtime", "astrid-app")
-# Short names used in prose requests ("App `release/17/shots-panel`").
-_SHORT = {"agent": "astrid-agent", "runtime": "astrid-runtime", "app": "astrid-app"}
+REPOSITORIES = ("astrid-agent", "astrid-runtime", "astrid-app", "VibeComfy")
+# Short names a prose request may use ("App `release/17/shots-panel`"), and the repository each names.
+_SHORT = {"agent": "astrid-agent", "runtime": "astrid-runtime", "app": "astrid-app", "vibecomfy": "VibeComfy"}
+# Every name a post may use, casefolded, -> the repository `REPOSITORIES` spells it as. Built from the
+# two tables above, so a name added to `REPOSITORIES` is recognised everywhere the module reads text.
+_NAMES = {name.casefold(): name for name in REPOSITORIES}
+_NAMES.update(_SHORT)
+# One alternation over every name, longest first so `astrid-agent` is read before its `agent` short name.
+_ALTERNATION = "|".join(sorted(_NAMES, key=len, reverse=True))
 
 # The fixed block, one line per branch: `contribution: <repo> <branch> <sha> issues: #a #b`
 # (`bring-in:` in requests posted before the rename).
 BLOCK = re.compile(r"(?m)^(?:contribution|bring-in):[ \t]+(\S+)[ \t]+(\S+)[ \t]+([0-9a-fA-F]{7,40})(?:[ \t]+issues:[ \t]*(.*))?$")
 _BRANCH = r"((?:release/\d+|claude|fix|feat|docs)/[A-Za-z0-9._/-]+)"
 # Prose: a repository name, optionally "and <other>", then a backticked branch.
-_PROSE_BRANCH = re.compile(r"(?i)\b(astrid-agent|astrid-runtime|astrid-app|agent|runtime|app)"
-                           r"(?:\s+and\s+(astrid-agent|astrid-runtime|astrid-app|agent|runtime|app))?\s+`" + _BRANCH + "`")
-_PR_LINK = re.compile(r"(?:https://github\.com/)?banodoco/(astrid-agent|astrid-runtime|astrid-app)(?:#|/pull/)(\d+)")
+_PROSE_BRANCH = re.compile(r"(?i)\b(" + _ALTERNATION + r")"
+                           r"(?:\s+and\s+(" + _ALTERNATION + r"))?\s+`" + _BRANCH + "`")
+_PR_LINK = re.compile(r"(?i)(?:https://github\.com/)?banodoco/(" + _ALTERNATION + r")(?:#|/pull/)(\d+)")
 _ISSUE = re.compile(r"(?:banodoco/astrid-dev)?#(\d{3,5})\b")
 _HANDED = re.compile(r"(?i)(?:hand(?:ed)?\s+(?:them|it|these|this)?\s*to|belongs?\s+to|become[s]?\s+an?)\s+[^.\n]*?Plan\s+(\d+)")
 _DECLINED = re.compile(r"(?m)^\s*(?:\*\*)?DECLINED\b")
@@ -44,7 +58,7 @@ _TOPIC_ONLY = re.compile(r"(?is)\bno\s+PR\b.{0,200}?\btopic\s+branch\s+only\b")
 # Any Lead reply to the REQUEST rules on it (a RULING, ANSWER, DECISION, or a STATUS or FINDING
 # that replies to it); an ACK only says it was read.
 NOT_A_RULING = ("ACK",)
-_LANE_ROLE = re.compile(r"(?:manager|orchestrator|deployer)(?:-\d+)?$")
+_LANE_ROLE = re.compile(r"(?:manager|orchestrator|dispatcher|deployer)(?:-\d+)?$")
 
 
 @dataclass
@@ -74,6 +88,7 @@ class Request:
     ready: list = field(default_factory=list)      # (repo, number): CI finished, waiting on the Lead's gate
     pushed: dict = field(default_factory=dict)     # (repo, branch) -> bool
     contained: set = field(default_factory=set)    # (repo, branch) whose head is already in release/<N>/main
+    unknown: set = field(default_factory=set)     # repositories named outside `REPOSITORIES`
 
 
 def parse_post(comment: dict) -> Post:
@@ -101,8 +116,9 @@ def is_contribution(post: Post) -> bool:
 
 
 def _repo(name: str) -> str:
-    name = name.casefold()
-    return _SHORT.get(name, name)
+    """The repository `REPOSITORIES` names for `name` (`App` -> `astrid-app`, `VibeComfy` -> `VibeComfy`).
+    An unconfigured name keeps the post's own spelling, so `render` can report it rather than drop it."""
+    return _NAMES.get(name.casefold(), name)
 
 
 def read_request(post: Post, release: int) -> Request:
@@ -114,7 +130,10 @@ def read_request(post: Post, release: int) -> Request:
 def add_text(request: Request, text: str, release: int) -> None:
     """Branches, PRs and issues a post names."""
     for repo, branch, sha, issues in BLOCK.findall(text):
-        request.branches[(_repo(repo.split("/")[-1]), branch)] = sha
+        name = _repo(repo.split("/")[-1])
+        request.branches[(name, branch)] = sha
+        if name not in REPOSITORIES:
+            request.unknown.add(name)
         for issue in _ISSUE.findall(issues or ""):
             if issue not in request.issues:
                 request.issues.append(issue)
@@ -124,7 +143,7 @@ def add_text(request: Request, text: str, release: int) -> None:
         for name in filter(None, (first, second)):
             request.branches.setdefault((_repo(name), branch), None)
     for repo, number in _PR_LINK.findall(text):
-        request.prs.setdefault((repo, int(number)), None)
+        request.prs.setdefault((_repo(repo), int(number)), None)
     if not BLOCK.search(text):
         for issue in _ISSUE.findall(text):
             if issue not in request.issues and len(request.issues) < 30:
@@ -196,6 +215,18 @@ def _pull_names_branch(pull: dict, repo: str, key: tuple[str, str]) -> bool:
     return key[0] == repo and f"`{key[1]}`" in (pull.get("body") or "")
 
 
+def _pull_carries_branch(pull: dict, key: tuple[str, str]) -> bool:
+    """The pull request's own `contribution:` block names this requested repository and branch.
+
+    A contributor may open the landing pull request directly, from a branch that is not one of the
+    recorded ones; the fixed block in its body is then the only link back to the REQUEST.
+    """
+    for repo, branch, _sha, _issues in BLOCK.findall(pull.get("body") or ""):
+        if (_repo(repo.split("/")[-1]), branch) == key:
+            return True
+    return False
+
+
 def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -> list[Request]:
     """Every contribution REQUEST in `posts` (oldest first) with its state, next action and owner."""
     requests = [read_request(post, release) for post in posts if is_contribution(post)]
@@ -225,7 +256,8 @@ def derive(posts: list[Post], release: int, lead_names, github, now: datetime) -
                 head = (pull.get("head") or {}).get("ref")
                 body = pull.get("body") or ""
                 if ((repo, head) in request.branches or any(key in body for key in keys if len(key) > 6)
-                        or any(_pull_names_branch(pull, repo, key) for key in request.branches)):
+                        or any(_pull_names_branch(pull, repo, key) for key in request.branches)
+                        or any(_pull_carries_branch(pull, key) for key in request.branches)):
                     request.prs[(repo, pull["number"])] = pull
                     if head:
                         request.branches.setdefault((repo, head), None)
@@ -277,7 +309,7 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
             ready = ", ".join(f"{repo}#{number}" for repo, number in request.ready)
             request.next_action, request.owner = f"by-id gate and merge ({ready}: CI finished)", "Lead"
         else:
-            request.next_action, request.owner = "wait for full CI, then the Lead's by-id gate", "contributor"
+            request.next_action, request.owner = "wait for full CI, then the Lead's by-id gate", CUSTODY
     elif merged and not pushed_unlanded:
         request.state, request.next_action, request.owner = "landed", "none", "-"
     elif merged and pushed_unlanded and any(_TOPIC_ONLY.search(post.body) for post in lead):
@@ -286,18 +318,46 @@ def _state(request: Request, release: int, github, now: datetime) -> None:
         request.state, request.next_action, request.owner = "landed (remainder declined)", "none", "-"
     elif any(request.pushed.values()):
         request.state = "pushed"
-        request.next_action = ("open one PR per repository into release/%d/main, led by the base comparison" % release)
+        request.next_action = ("land one PR per repository into release/%d/main, led by the base comparison" % release)
         if merged:
             request.next_action += " (not yet landed: " + ", ".join(f"{repo} {branch}" for repo, branch in pushed_unlanded) + ")"
-        request.owner = "contributor"
+        request.owner = CUSTODY
     elif request.handed and not request.branches:
         plans = ", ".join(f"Plan {plan}" for plan in request.handed)
         request.state, request.next_action, request.owner = f"handed to {plans}", "the plan's rows", "orchestrator"
     else:
         request.state = "placed"
-        request.next_action, request.owner = "push the branches and add the Branches rows", "contributor"
+        request.next_action = ("land one PR per repository into release/%d/main, led by the base comparison" % release)
+        request.owner = CUSTODY
     if request.handed and not request.state.startswith("handed"):
         request.state += " (part handed to " + ", ".join(f"Plan {plan}" for plan in request.handed) + ")"
+
+
+# Custody transfers to the Lead (and the release's `fixes` / `contributions` lane) as soon as the
+# contributor posts the REQUEST or pushes the branches; from `placed` on, no state names the contributor.
+CUSTODY = "lead (fixes lane)"
+# A request the release owes no further step: it landed (wholly, or with its remainder declined as a
+# topic branch), was carried to another release, was declined with a reason, or was handed to a plan,
+# which then owns it exclusively (the plan's rows are the record from there; no double-counting).
+RESOLVED_PREFIXES = ("landed", "carried to Release ", "declined", "handed to ")
+
+
+def resolved(request: Request) -> bool:
+    """True when the release owes this request no further step."""
+    return request.state.startswith(RESOLVED_PREFIXES)
+
+
+def unresolved(release: int, *, root: Path | None = None, now: datetime | None = None,
+               days: float = 21) -> list[Request]:
+    """Every contribution the release still owes a step, read from the release's Lead board.
+
+    Refuse publication while any remains: every contribution must be landed, carried or declined
+    before the owner's go. A request naming a repository outside `REPOSITORIES` is never resolved,
+    because its pull requests were never looked for; add the repository, or fix the block.
+    """
+    requests = collect(release, Path(root) if root is not None else Path.cwd(),
+                       now if now is not None else datetime.now(timezone.utc), days)
+    return [request for request in requests if request.unknown or not resolved(request)]
 
 
 def flags(requests: list[Request], now: datetime) -> list[str]:
@@ -310,6 +370,9 @@ def flags(requests: list[Request], now: datetime) -> list[str]:
             out.append(f"CONTRIBUTION UNPLACED: {post.sender} REQUEST {post.id}, {age:.1f} h with no Lead ruling")
         for repo, number in request.ready:
             out.append(f"CONTRIBUTION READY: {repo}#{number} (REQUEST {post.id}) CI finished; run the by-id gate")
+        for name in sorted(request.unknown):
+            out.append(f"CONTRIBUTION UNKNOWN REPOSITORY: {name} (REQUEST {post.id}) is not one of "
+                       f"{', '.join(REPOSITORIES)}; its PRs are not looked for")
     return out
 
 
@@ -328,6 +391,9 @@ def render(requests: list[Request], now: datetime, rows: str = "") -> list[str]:
         if request.issues:
             lines.append(f"  issues: {' '.join('#' + issue for issue in request.issues[:15])}"
                          + (" …" if len(request.issues) > 15 else ""))
+        for name in sorted(request.unknown):
+            lines.append(f"  UNKNOWN REPOSITORY {name}: not one of {', '.join(REPOSITORIES)}; its PRs "
+                         "are not looked for (add it to release_contributions.py)")
         for (repo, branch), sha in sorted(request.branches.items()):
             there = ("in the release main branch" if (repo, branch) in request.contained
                      else "pushed" if request.pushed.get((repo, branch)) else "not on GitHub")
@@ -341,7 +407,9 @@ def render(requests: list[Request], now: datetime, rows: str = "") -> list[str]:
             ready = ", CI finished" if (repo, number) in request.ready else ""
             lines.append(f"  {repo}#{number} -> {(pull.get('base') or {}).get('ref')}: {state}{ready}")
     open_ones = [r for r in requests if r.owner not in ("-",)]
-    lines.append(f"{len(requests)} contribution request(s); {len(open_ones)} with a next step")
+    unresolved_ones = [r for r in requests if r.unknown or not resolved(r)]
+    lines.append(f"{len(requests)} contribution request(s); {len(open_ones)} with a next step; "
+                 f"{len(unresolved_ones)} unresolved")
     return lines
 
 

@@ -1,0 +1,500 @@
+{
+  "trial": "PK-7 independent author",
+  "workspace": "<workspace>",
+  "product": "<product>",
+  "steps": [
+    {
+      "step": "setup",
+      "title": "Empty workspace, two hosts with a palette point each",
+      "workspace": "<workspace>",
+      "hosts": [
+        "caption_tool",
+        "chart_tool"
+      ],
+      "points": [
+        "caption_tool.palette",
+        "chart_tool.palette"
+      ]
+    },
+    {
+      "step": "discover",
+      "title": "Discover the caption host's palette point",
+      "cli": {
+        "command": "python3 -m astrid.core.pack.cli inspect caption_tool --point caption_tool.palette --pack-root <workspace>/packs",
+        "cwd": "<workspace>/packs",
+        "exit": 0,
+        "output": "caption_tool.palette \u2014 A named palette a caption host renders beside its own output.\n  owner: caption_tool   side: client   cardinality: many\n  api: 1..2   effects: none, read\n  protocol: data\n\nRead the author guide before you contribute:\n  docs/packs/workflow-authoring.md#start-here\nThen scaffold, inspect and validate:\n  python3 -m astrid.core.pack.cli new <pack_id> --point caption_tool.palette\n  python3 -m astrid.core.pack.cli inspect caption_tool --point caption_tool.palette\n  python3 -m astrid.core.pack.cli validate . --point caption_tool.palette"
+      }
+    },
+    {
+      "step": "scaffold",
+      "title": "Scaffold a novel contribution with the CLI",
+      "cli": {
+        "command": "python3 -m astrid.core.pack.cli new chroma_caption --point caption_tool.palette --key caption_palette --destination <workspace>/packs/chroma_caption",
+        "cwd": "<workspace>/packs",
+        "exit": 0,
+        "output": "created chroma_caption/pack.yaml\ncreated chroma_caption/README.md\ncreated chroma_caption/actions/echo.py\ncreated chroma_caption/docs/SKILL.md\ncreated chroma_caption/docs/references/guide.md\ncreated chroma_caption/docs/templates/input.json\ncreated chroma_caption/extensions/caption_tool.palette/README.md\ncreated chroma_caption/extensions/caption_tool.palette/caption_palette.yaml\npack 'chroma_caption' created and validated: <workspace>/packs/chroma_caption (starter=standalone, roles=action)"
+      },
+      "contribution": "packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml",
+      "contribution_text": "api: 2\nsummary: chroma_caption.caption_palette contributes to caption_tool.palette\nexample: caption_tool.palette caption_palette\neffects: none\ncolors:\n- example\n",
+      "manifest_text": "schema_version: 3\nid: chroma_caption\nname: Chroma Caption\nversion: 0.1.0\npack_api: '2.3'\ndescription: Starter pack for Chroma Caption demonstrating action declarations; replace\n  this with a summary of the pack's actual contribution.\ndomain: general\nstability: experimental\nsupport: project\ndocumentation:\n  kind: skill\n  path: docs/SKILL.md\nagent:\n  purpose: This starter demonstrates action contributions. Replace this with when\n    the completed pack is useful.\n  normal_entrypoints:\n  - chroma_caption.echo\nactions:\n  echo:\n    description: Return the supplied value.\n    invocation:\n      kind: python\n      path: actions/echo.py\n      function: run\n    inputs:\n    - name: value\n      type: string\n      required: true\n      description: Value returned unchanged by this starter action.\n    outputs:\n      type: string\nresources:\n- kind: reference\n  path: docs/references/guide.md\n- kind: template\n  path: docs/templates/input.json\ndependencies:\n  packs:\n  - caption_tool\n"
+    },
+    {
+      "step": "author",
+      "title": "Author the novel contribution, the toolkit and the chart adapter",
+      "contribution": "api: 2\nsummary: A harbour palette that keeps captions legible over sea fog.\nexample: caption_tool.palette caption_palette\neffects: none\ncolors: [\"#0b3d91\", \"#f2c14e\", \"#e8e8e8\"]\nlabel: harbour\n",
+      "toolkit": [
+        "chroma/pack.yaml",
+        "chroma/actions/swatch.py",
+        "chroma/docs/SKILL.md"
+      ],
+      "adapter": "chroma_chart/extensions/chart_tool.palette/chart_palette.yaml"
+    },
+    {
+      "step": "bad-api",
+      "title": "Deliberate bad API version, then recovery",
+      "refused": {
+        "command": "python3 -m astrid.core.pack.cli validate ./chroma_caption --point caption_tool.palette",
+        "cwd": "<workspace>/packs",
+        "exit": 2,
+        "output": "[extension] chroma_caption.caption_palette: <workspace>/packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml: api: targets caption_tool.palette api 7; this Astrid supports 1..2; fix: set api to a supported version (1..2)\nfix: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\nrecovery: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\n  roots: 1 (active=1, valid=1, invalid=0)\n  support: project=1\n  documentation: skill=1, agents=0, none=0, undocumented=0\n  pack chroma_caption: status=active visibility=visible support=project documentation=skill:docs/SKILL.md skill='chroma_caption' description='Contributes the harbour palette to the caption host.'\n  runtime mounts: none\n  excluded: none"
+      },
+      "recovered": {
+        "command": "python3 -m astrid.core.pack.cli validate ./chroma_caption --point caption_tool.palette",
+        "cwd": "<workspace>/packs",
+        "exit": 0,
+        "output": "valid: <workspace>/packs/chroma_caption (context=standalone)"
+      }
+    },
+    {
+      "step": "caller",
+      "title": "Author a public caller and an optional colour service",
+      "caller": "caption_call/pack.yaml",
+      "service": "colorsvc/pack.yaml"
+    },
+    {
+      "step": "relationships",
+      "title": "Follow the relationships in both directions",
+      "version": 1,
+      "caption_tool_extended_by": [
+        {
+          "pack_id": "caption_call",
+          "point": "caption_tool.palette",
+          "owner": "caption_tool",
+          "contribution": "caption_call.caller_palette",
+          "key": "caller_palette",
+          "state": "active"
+        },
+        {
+          "pack_id": "chroma_caption",
+          "point": "caption_tool.palette",
+          "owner": "caption_tool",
+          "contribution": "chroma_caption.caption_palette",
+          "key": "caption_palette",
+          "state": "active"
+        }
+      ],
+      "chart_tool_extended_by": [
+        {
+          "pack_id": "chroma_chart",
+          "point": "chart_tool.palette",
+          "owner": "chart_tool",
+          "contribution": "chroma_chart.chart_palette",
+          "key": "chart_palette",
+          "state": "active"
+        }
+      ],
+      "chroma_caption_extends": [
+        {
+          "pack_id": "chroma_caption",
+          "point": "caption_tool.palette",
+          "owner": "caption_tool",
+          "contribution": "chroma_caption.caption_palette",
+          "key": "caption_palette",
+          "state": "active"
+        }
+      ],
+      "caption_call_requires": [
+        "caption_tool",
+        "chroma"
+      ],
+      "caption_call_calls": [
+        {
+          "host": "chroma",
+          "entry": "swatch",
+          "operation": "palette.render",
+          "version": 1,
+          "summary": "Render the caption palette as a swatch image."
+        },
+        {
+          "host": "colorsvc",
+          "entry": "lookup",
+          "operation": "palette.lookup",
+          "version": 1,
+          "summary": "Look up an optional colour service palette."
+        }
+      ],
+      "problems": []
+    },
+    {
+      "step": "identical-keys",
+      "title": "Diagnose one contribution key declared for two points",
+      "problems": [
+        {
+          "kind": "repeated_key",
+          "id": "chroma_caption.caption_palette",
+          "point": "chart_tool.palette",
+          "path": "<workspace>/packs/chroma_caption/extensions/chart_tool.palette/caption_palette.yaml",
+          "error": "chroma_caption.caption_palette is declared for two points: caption_tool.palette (<workspace>/packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml) and chart_tool.palette (<workspace>/packs/chroma_caption/extensions/chart_tool.palette/caption_palette.yaml)",
+          "fix": "rename one contribution file; for example caption_tool_caption_palette"
+        },
+        {
+          "kind": "shadowed",
+          "id": "chroma_caption.caption_palette",
+          "point": "chart_tool.palette",
+          "path": "<workspace>/packs/chroma_caption/extensions/chart_tool.palette/caption_palette.yaml",
+          "error": "chroma_caption.caption_palette is shadowed by chroma_caption.caption_palette",
+          "fix": "remove the shadowed declaration or give it a distinct id",
+          "winner": "chroma_caption.caption_palette",
+          "scope": "installed"
+        }
+      ],
+      "caption_tool_extended_by": [
+        {
+          "pack_id": "caption_call",
+          "point": "caption_tool.palette",
+          "owner": "caption_tool",
+          "contribution": "caption_call.caller_palette",
+          "key": "caller_palette",
+          "state": "active"
+        },
+        {
+          "pack_id": "chroma_caption",
+          "point": "caption_tool.palette",
+          "owner": "caption_tool",
+          "contribution": "chroma_caption.caption_palette",
+          "key": "caption_palette",
+          "state": "active"
+        }
+      ],
+      "chart_tool_extended_by": [
+        {
+          "pack_id": "chroma_chart",
+          "point": "chart_tool.palette",
+          "owner": "chart_tool",
+          "contribution": "chroma_chart.chart_palette",
+          "key": "chart_palette",
+          "state": "active"
+        }
+      ]
+    },
+    {
+      "step": "swatch",
+      "title": "Run the swatch command for both hosts",
+      "outputs": {
+        "caption": {
+          "result": "namespace(ok=True, returncode=0, outputs=[{'bytes': 160, 'content_hash': 'sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29', 'is_primary': True, 'media_type': 'image/png', 'name': 'image', 'ordinal': 0, 'ordinal_explicit': False, 'path': '<workspace>/attempts/caption/outputs/swatch.png', 'role': 'result'}], payload={'action_result': {'colors': ['#0b3d91', '#f2c14e', '",
+          "bytes": 160,
+          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+          "receipt": {
+            "created": "2026-12-17T00:00:00Z",
+            "inputs": {
+              "palette": "caption"
+            },
+            "kind": "chroma_swatch",
+            "outputs": [
+              {
+                "bytes": 160,
+                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+                "is_primary": true,
+                "media_type": "image/png",
+                "name": "image",
+                "path": "swatch.png",
+                "type": "file"
+              }
+            ],
+            "schema_version": 1,
+            "warnings": []
+          }
+        },
+        "chart": {
+          "result": "namespace(ok=True, returncode=0, outputs=[{'bytes': 184, 'content_hash': 'sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee', 'is_primary': True, 'media_type': 'image/png', 'name': 'image', 'ordinal': 0, 'ordinal_explicit': False, 'path': '<workspace>/attempts/chart/outputs/swatch.png', 'role': 'result'}], payload={'action_result': {'colors': ['#1f77b4', '#ff7f0e', '#2",
+          "bytes": 184,
+          "digest": "sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee",
+          "receipt": {
+            "created": "2026-12-17T00:00:00Z",
+            "inputs": {
+              "palette": "chart"
+            },
+            "kind": "chroma_swatch",
+            "outputs": [
+              {
+                "bytes": 184,
+                "content_hash": "sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee",
+                "is_primary": true,
+                "media_type": "image/png",
+                "name": "image",
+                "path": "swatch.png",
+                "type": "file"
+              }
+            ],
+            "schema_version": 1,
+            "warnings": []
+          }
+        }
+      }
+    },
+    {
+      "step": "absent-service",
+      "title": "Ask for the optional colour service with it withheld",
+      "query": {
+        "host": "colorsvc",
+        "entry": "lookup",
+        "operation": "palette.lookup",
+        "version": 1
+      },
+      "answer": {
+        "contract_version": 1,
+        "status": "unavailable",
+        "host": "colorsvc",
+        "entry": "lookup",
+        "operation": "palette.lookup",
+        "version": 1,
+        "installed": false,
+        "applicability": {
+          "applicable": false,
+          "source": "none",
+          "components": [],
+          "limits": []
+        },
+        "choices": [],
+        "limitations": [],
+        "remedies": [
+          {
+            "reason": "no admitted pack 'colorsvc'",
+            "fix": "ask for one of: caption_call, caption_tool, chart_tool, chroma_caption, chroma_chart, developer, generation, h3_av, hivemind, local, rendering, runpod, setup, timeline, training, vibecomfy, wan2gp"
+          }
+        ],
+        "schema": null,
+        "selection_revision": "",
+        "shot": null
+      },
+      "contributions_still_usable": {
+        "caption": [
+          "caption_call.caller_palette",
+          "chroma_caption.caption_palette"
+        ],
+        "chart": [
+          "chroma_chart.chart_palette"
+        ]
+      }
+    },
+    {
+      "step": "disable",
+      "title": "Disable the optional chart adapter in the project config",
+      "config": "project/.astrid/config.toml",
+      "disabled": [
+        {
+          "kind": "disabled",
+          "id": "chroma_chart.chart_palette",
+          "point": "chart_tool.palette",
+          "path": "<workspace>/packs/chroma_chart/extensions/chart_tool.palette/chart_palette.yaml",
+          "error": "chroma_chart.chart_palette is disabled",
+          "fix": "remove 'chroma_chart.chart_palette' from [extensions] disable in .astrid/config.toml"
+        }
+      ],
+      "caption_tool_extended_by": [
+        {
+          "pack_id": "chroma_caption",
+          "point": "caption_tool.palette",
+          "owner": "caption_tool",
+          "contribution": "chroma_caption.caption_palette",
+          "key": "caption_palette",
+          "state": "active"
+        }
+      ],
+      "chart_tool_extended_by": [
+        {
+          "pack_id": "chroma_chart",
+          "point": "chart_tool.palette",
+          "owner": "chart_tool",
+          "contribution": "chroma_chart.chart_palette",
+          "key": "chart_palette",
+          "state": "disabled"
+        }
+      ],
+      "problems": [
+        {
+          "kind": "disabled",
+          "id": "chroma_chart.chart_palette",
+          "point": "chart_tool.palette",
+          "path": "<workspace>/packs/chroma_chart/extensions/chart_tool.palette/chart_palette.yaml",
+          "error": "chroma_chart.chart_palette is disabled",
+          "fix": "remove 'chroma_chart.chart_palette' from [extensions] disable in .astrid/config.toml"
+        }
+      ]
+    },
+    {
+      "step": "lifecycle",
+      "title": "Install, update, rollback and removal through the real transaction",
+      "installed": [
+        "caption_tool",
+        "chart_tool",
+        "chroma",
+        "chroma_caption",
+        "chroma_chart"
+      ],
+      "revision": 1,
+      "before": {
+        "chroma_caption.caption_palette": {
+          "pack": "chroma_caption",
+          "point": "caption_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A harbour palette that keeps captions legible over sea fog.",
+            "example": "caption_tool.palette caption_palette",
+            "effects": "none",
+            "colors": [
+              "#0b3d91",
+              "#f2c14e",
+              "#e8e8e8"
+            ],
+            "label": "harbour"
+          }
+        },
+        "chroma_chart.chart_palette": {
+          "pack": "chroma_chart",
+          "point": "chart_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A categorical palette for chart series.",
+            "example": "chart_tool.palette chart_palette",
+            "effects": "none",
+            "colors": [
+              "#1f77b4",
+              "#ff7f0e",
+              "#2ca02c",
+              "#d62728"
+            ],
+            "label": "series"
+          }
+        }
+      },
+      "after_update": {
+        "chroma_caption.caption_palette": {
+          "pack": "chroma_caption",
+          "point": "caption_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A harbour palette, second revision.",
+            "example": "caption_tool.palette caption_palette",
+            "effects": "none",
+            "colors": [
+              "#123456",
+              "#abcdef"
+            ],
+            "label": "harbour-2"
+          }
+        },
+        "chroma_chart.chart_palette": {
+          "pack": "chroma_chart",
+          "point": "chart_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A categorical palette for chart series.",
+            "example": "chart_tool.palette chart_palette",
+            "effects": "none",
+            "colors": [
+              "#1f77b4",
+              "#ff7f0e",
+              "#2ca02c",
+              "#d62728"
+            ],
+            "label": "series"
+          }
+        }
+      },
+      "after_rollback": {
+        "chroma_caption.caption_palette": {
+          "pack": "chroma_caption",
+          "point": "caption_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A harbour palette that keeps captions legible over sea fog.",
+            "example": "caption_tool.palette caption_palette",
+            "effects": "none",
+            "colors": [
+              "#0b3d91",
+              "#f2c14e",
+              "#e8e8e8"
+            ],
+            "label": "harbour"
+          }
+        },
+        "chroma_chart.chart_palette": {
+          "pack": "chroma_chart",
+          "point": "chart_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A categorical palette for chart series.",
+            "example": "chart_tool.palette chart_palette",
+            "effects": "none",
+            "colors": [
+              "#1f77b4",
+              "#ff7f0e",
+              "#2ca02c",
+              "#d62728"
+            ],
+            "label": "series"
+          }
+        }
+      },
+      "after_removal": {
+        "chroma_caption.caption_palette": {
+          "pack": "chroma_caption",
+          "point": "caption_tool.palette",
+          "declared": {
+            "api": 2,
+            "summary": "A harbour palette that keeps captions legible over sea fog.",
+            "example": "caption_tool.palette caption_palette",
+            "effects": "none",
+            "colors": [
+              "#0b3d91",
+              "#f2c14e",
+              "#e8e8e8"
+            ],
+            "label": "harbour"
+          }
+        }
+      },
+      "rolled": [
+        "caption_tool",
+        "chart_tool",
+        "chroma",
+        "chroma_caption",
+        "chroma_chart"
+      ],
+      "removed": [
+        "caption_tool",
+        "chroma",
+        "chroma_caption"
+      ],
+      "swatch_after_removal": {
+        "ok": true,
+        "bytes": 160,
+        "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29"
+      },
+      "host_digest": {
+        "before": {
+          "caption_tool": "a29633fa56844c35eb631b79063b2d94a4991a1f1f021c591faea5323d2eb3bd",
+          "chart_tool": "b3cf6cd9458a607c685e2a1c55fc28d904124398607e1c0acd84f68745903ffc"
+        },
+        "after_removal": {
+          "caption_tool": "a29633fa56844c35eb631b79063b2d94a4991a1f1f021c591faea5323d2eb3bd",
+          "chart_tool": "b3cf6cd9458a607c685e2a1c55fc28d904124398607e1c0acd84f68745903ffc"
+        }
+      }
+    }
+  ],
+  "failures": []
+}

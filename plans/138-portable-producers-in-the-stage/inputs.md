@@ -30,3 +30,7 @@ Investigation samples on `release/18/main` were Agent `f7efe996fec5c32a7d6be3f73
 ## References
 
 [Render request admission on a Plan 125 candidate](https://github.com/banodoco/astrid-runtime/blob/120dcb5ac02261162d355e049ec6818ce33a0815/runtime_protocol/store.py#L2362-L2387) · [Independent format](../129-open-creative-documents/plan.md)
+
+## Installed environment for PG-1 (Lead DECISION, 13 Dec 2026)
+
+PG-1 runs on a source-built install, not the Release 18 candidate (none exists until the freeze): Agent, App and Runtime from `release/18/main` plus the current `release/18/plan-137` and `release/18/plan-138` heads, by the documented run-from-source or installer route, in a clean sandbox with no Astrid credentials. Exact shas go in `evidence/capabilities.md`. Every installed path, version and resource baseline is recorded as a claim left, "source-built install, re-read on the Release 18 candidate in TF-3"; the installed replay in qualification remains the proof of record. D1 limits are unchanged. Source: [Lead DECISION](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7671483192).

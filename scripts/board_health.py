@@ -25,7 +25,7 @@ from workspace import ROOT, get_workspace
 ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
 PROOF_ANSWERS = {"RESUME", "MERGED", "RULING"}  # what answers a READY-PROOF: never a FLAG or STATUS
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
-HOURLY = re.compile(r"(lead|orchestrator|manager|deployer|qualifier)$")
+HOURLY = re.compile(r"(lead|orchestrator|manager|dispatcher|deployer|qualifier)$")
 RESERVATION_RECEIPT = re.compile(
     r"RESERVATION (\S+) holder: (\S+)\r?\n\r?\n"
     r"<!-- otto:plan:\d+:task:\1:holder:\2 -->\s*"
@@ -68,6 +68,7 @@ class Context:
     flags_since: datetime | None = None
     closed_since: datetime | None = None
     lead_names: tuple[str, ...] = ()
+    issues: list[dict] | None = None
 
 
 def parse(comment: dict, board: int) -> Post:
@@ -135,11 +136,13 @@ def _release_briefs(root: Path, release: str) -> list[Path]:
 
 
 def _brief_lines(root: Path, release: str, label: str) -> list[str]:
-    """The text after `- **<label>:**` on each lane brief line of a release's briefs."""
-    prefix = f"- **{label}:**"
+    """The text after `- **<label>:**` on each lane brief line of a release's briefs. The Dispatcher
+    label also matches the pre-rename Deployer label, so older briefs still read."""
+    prefixes = (f"- **{label}:**", "- **Deployer:**") if label == "Dispatcher" else (f"- **{label}:**",)
     out = []
     for path in _release_briefs(root, release):
-        out += [line[len(prefix):] for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+        for line in path.read_text(encoding="utf-8").splitlines():
+            out += [line[len(prefix):] for prefix in prefixes if line.startswith(prefix)]
     return out
 
 
@@ -151,14 +154,18 @@ def stopped_managers(root: Path, release: str) -> set[str]:
     return names
 
 
-def deployers(root: Path, release: str) -> set[str]:
-    """Each lane brief's `**Deployer:**` session, the first backticked name on its line."""
+def dispatchers(root: Path, release: str) -> set[str]:
+    """Each lane brief's `**Dispatcher:**` session (older briefs: `**Deployer:**`, still read),
+    the first backticked name on its line."""
     out = set()
-    for text in _brief_lines(root, release, "Deployer"):
+    for text in _brief_lines(root, release, "Dispatcher"):
         hit = re.search(r"`(" + NAME + r")`", text)
         if hit:
             out.add(hit[1])
     return out
+
+
+deployers = dispatchers
 
 
 def duty_sessions(root: Path, release: str) -> dict[str, str]:
@@ -173,13 +180,13 @@ def duty_sessions(root: Path, release: str) -> dict[str, str]:
     return out
 
 
-def _proof_answer(post: Post, deployer_names: set[str]) -> bool:
+def _proof_answer(post: Post, dispatcher_names: set[str]) -> bool:
     """Whether a post answers a READY-PROOF: a RESUME, MERGED or RULING from the orchestrator, a manager or the
-    Lead; a brief's deployer counts for MERGED only."""
+    Lead; a brief's dispatcher counts for MERGED only."""
     if post.type not in PROOF_ANSWERS:
         return False
     name = _duty_name(post)
-    if name in deployer_names:
+    if name in dispatcher_names:
         return post.type == "MERGED"
     return bool(re.search(r"(?:^|-)(?:lead|orchestrator|manager)$", name))
 
@@ -190,7 +197,7 @@ def _proof_card_marker(ask: Post) -> str | None:
     return f"<!-- otto:plan:{named[1]}:task:{named[2]}:merge:" if named else None
 
 
-def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset()) -> Post | None:
+def _answered(ask: Post, later: list[Post], dispatcher_names: set[str] = frozenset()) -> Post | None:
     keys = {str(ask.id)} | ({ask.message_id} if ask.message_id else set())
     merged = _proof_card_marker(ask) if ask.type == "READY-PROOF" else None
     for post in later:
@@ -198,10 +205,10 @@ def _answered(ask: Post, later: list[Post], deployer_names: set[str] = frozenset
         # READY-PROOF exceptions, both a disposition rather than an addendum: the close of a card the
         # orchestrator held itself (#3455), its own MERGED (H3 CS-J, #2822 7502304471); and the Lead's
         # own RULING on its own proof (#3176). A self STATUS, FLAG or RESUME still answers nothing;
-        # `_proof_answer` keeps the sender and deployer restrictions.
+        # `_proof_answer` keeps the sender and dispatcher restrictions.
         if post.sender == ask.sender and not (ask.type == "READY-PROOF" and post.type in {"MERGED", "RULING"}):
             continue
-        if ask.type == "READY-PROOF" and not _proof_answer(post, deployer_names):
+        if ask.type == "READY-PROOF" and not _proof_answer(post, dispatcher_names):
             continue
         if post.reply_to in keys or any(k in post.body for k in keys if k):
             return post
@@ -221,7 +228,7 @@ CARD_END_LINE = re.compile(r"(?m)^(?:MERGED|RELEASE) (\S+)")
 def _superseded(ask: Post, later: list[Post]) -> Post | None:
     """The same sender's later BLOCKED or REQUEST to the same recipient on the same board: the newest ask is
     the live one (Lead, 8 Dec 2026; five dependable-deployer BLOCKEDs on #3192 stayed listed after newer ones).
-    A STATUS never supersedes: a deployer posts one every tick, which would drop a live ask before it is listed."""
+    A STATUS never supersedes: a dispatcher posts one every tick, which would drop a live ask before it is listed."""
     for post in later:
         if (post.board == ask.board and post.type in SUPERSEDERS and post.to == ask.to
                 and _duty_name(post) == _duty_name(ask)):
@@ -332,7 +339,7 @@ def slot_roles(root: Path, release: str) -> set[str]:
 def quiet(ctx: Context) -> list[Finding]:
     """A session with an hourly duty that has not posted for more than two hours, or, for a role in
     the Lane slots table, for two of its 30-minute slots (owner, 8 Dec 2026: the core and dependable
-    deployers sat silent for three hours before this fired). One silent for over 12 hours is taken as
+    dispatchers sat silent for three hours before this fired). One silent for over 12 hours is taken as
     stood down; `boards.py roster` shows it."""
     slotted = slot_roles(ctx.root, ctx.release)
     session_names = duty_sessions(ctx.root, ctx.release)
@@ -365,11 +372,11 @@ def unanswered(ctx: Context) -> list[Finding]:
     later posts the same recipient on the same board another BLOCKED or REQUEST (only the newest stays listed; a
     STATUS does not supersede); or every card it names has since been closed, merged, released or natively accepted
     in its task record. A READY-PROOF needs a RESUME, MERGED or RULING from the orchestrator, a manager or the Lead
-    (a brief's deployer, MERGED only), unless that native acceptance already closed the named card. An ask addressed to the Lead is answered only by the
+    (a brief's dispatcher, MERGED only), unless that native acceptance already closed the named card. An ask addressed to the Lead is answered only by the
     Lead, and stays listed for 72 hours: another session's reply (Plan 122's manager on the 2084 bring-in, #2696
     7484286673) does not place it. A lane may answer in its mailbox: check there before chasing."""
     out = []
-    deployer_names = deployers(ctx.root, ctx.release)
+    dispatcher_names = dispatchers(ctx.root, ctx.release)
     known = accepted = None
     for i, ask in enumerate(ctx.posts):
         if ask.type not in ASKS:
@@ -390,7 +397,7 @@ def unanswered(ctx: Context) -> list[Finding]:
             continue
         if to_lead:
             later = [post for post in later if post.sender in ctx.lead_names or _duty_name(post) in ctx.lead_names]
-        if not _answered(ask, later, deployer_names):
+        if not _answered(ask, later, dispatcher_names):
             to = ask.to or "?"
             lead = " (the Lead)" if to_lead else ""
             out.append(Finding("unanswered", f"{ask.sender} -> {to}{lead}", f"{ask.type} open {age:.0f} min on #{ask.board}",
@@ -703,6 +710,104 @@ def no_output(ctx: Context) -> list[Finding]:
             for name, rel, ticked, open_rows in _ticked(ctx, OUTPUT_HOURS) or [] if open_rows and not ticked]
 
 
+UNTRIAGED_HOURS = 24.0
+TRIAGED_LABELS = frozenset({"backlog", "planned", "claimed"})
+UNTRIAGED_REF_LIMIT = 10
+
+
+def open_issues(root: Path = ROOT) -> list[dict]:
+    """All open non-PR, non-board issues in the planning repository."""
+    from boards import api, planning_repository
+    repository = planning_repository(root)
+    issues: list[dict] = []
+    page = 1
+    while True:
+        chunk = api(f"/repos/{repository}/issues?state=open&per_page=100&page={page}")
+        if not isinstance(chunk, list):
+            raise ValueError(f"expected issue list on page {page}, got {type(chunk).__name__}")
+        for item in chunk:
+            if not isinstance(item, dict):
+                raise ValueError(f"expected issue object on page {page}, got {type(item).__name__}")
+            if "pull_request" in item:
+                continue
+            if str(item.get("title") or "").lower().startswith("board:"):
+                continue
+            issues.append(item)
+        if len(chunk) < 100:
+            return issues
+        page += 1
+
+
+def _issue_labels(issue: dict) -> set[str]:
+    labels = issue.get("labels") or []
+    out: set[str] = set()
+    for label in labels:
+        name = label.get("name") if isinstance(label, dict) else str(label)
+        if name:
+            out.add(str(name).strip().lower())
+    return out
+
+
+def _age_label(hours: float) -> str:
+    return f"{hours:.0f} h" if hours < 48 else f"{hours / 24:.0f} d"
+
+
+def _issue_refs(items: list[tuple[datetime, int]]) -> list[str]:
+    ordered = sorted(items, key=lambda pair: (pair[0], pair[1]), reverse=True)
+    refs = [f"#{number}" for _, number in ordered[:UNTRIAGED_REF_LIMIT]]
+    if len(ordered) > UNTRIAGED_REF_LIMIT:
+        refs.append(f"+{len(ordered) - UNTRIAGED_REF_LIMIT} more")
+    return refs
+
+
+def untriaged(ctx: Context) -> list[Finding]:
+    """Open issues older than 24 h without backlog, planned or claimed (pending ideas counted separately; read errors report unknown)."""
+    try:
+        raw = ctx.issues if ctx.issues is not None else open_issues(ctx.root)
+        cutoff = timedelta(hours=UNTRIAGED_HOURS)
+        regular: list[tuple[datetime, int]] = []
+        ideas: list[tuple[datetime, int]] = []
+        for item in raw:
+            if not isinstance(item, dict):
+                raise ValueError(f"expected issue object, got {type(item).__name__}")
+            if "pull_request" in item:
+                continue
+            if str(item.get("title") or "").lower().startswith("board:"):
+                continue
+            created_raw = item.get("created_at")
+            if not isinstance(created_raw, str) or not created_raw:
+                raise ValueError(f"issue #{item.get('number', '?')} missing created_at")
+            created_at = datetime.fromisoformat(created_raw.replace("Z", "+00:00"))
+            if (ctx.now - created_at) <= cutoff:
+                continue
+            labels = _issue_labels(item)
+            if labels & TRIAGED_LABELS:
+                continue
+            number = int(item["number"])
+            if "idea" in labels:
+                ideas.append((created_at, number))
+            else:
+                regular.append((created_at, number))
+    except Exception as exc:
+        return [Finding("untriaged", "unknown", f"failed to read open issues: {exc}")]
+    out: list[Finding] = []
+    if regular:
+        oldest_h = max((ctx.now - dt).total_seconds() / 3600 for dt, _ in regular)
+        out.append(Finding(
+            "untriaged", "issues",
+            f"{len(regular)} open issue(s) >24 h without backlog/planned/claimed (oldest {_age_label(oldest_h)})",
+            _issue_refs(regular),
+        ))
+    if ideas:
+        oldest_h = max((ctx.now - dt).total_seconds() / 3600 for dt, _ in ideas)
+        out.append(Finding(
+            "untriaged", "pending-ideas",
+            f"{len(ideas)} open idea(s) >24 h without backlog/planned/claimed (oldest {_age_label(oldest_h)})",
+            _issue_refs(ideas),
+        ))
+    return out
+
+
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "quiet": quiet,
     "unanswered": unanswered,
@@ -715,6 +820,7 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "silence": silence,
     "output": output,
     "no-output": no_output,
+    "untriaged": untriaged,
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
                  "silence"}
@@ -729,18 +835,22 @@ def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
 
 
 def health_boards(release: str, root: Path = ROOT) -> list[dict]:
-    """The release's open boards and each lane's deployer board (`board: lane <lane> deployer`), where a
-    deployer posts its tick STATUS and, on standby, its hourly `standby` STATUS."""
-    from boards import find_boards, lane_names, search_boards
+    """The release's open boards and each lane's dispatcher board (`board: lane <lane> dispatcher`;
+    boards titled before the rename, `... deployer`, still found), where a dispatcher posts its tick
+    STATUS and, on standby, its hourly `standby` STATUS."""
+    from boards import INITIATIVE_BOARD_PATTERN, find_boards, lane_names, search_boards
     found = find_boards(release, root)
+    if str(release).strip().lower() != "initiative":
+        found = [board for board in found if not INITIATIVE_BOARD_PATTERN.match(board.get("title") or "")]
     for lane in lane_names(release, root):
-        found += search_boards(f"board: lane {lane} deployer", re.compile(rf"^board: lane {re.escape(lane)} deployer$"),
-                               root=root)
+        for suffix in ("dispatcher", "deployer"):
+            found += search_boards(f"board: lane {lane} {suffix}",
+                                   re.compile(rf"^board: lane {re.escape(lane)} {suffix}$"), root=root)
     return sorted({board["number"]: board for board in found}.values(), key=lambda board: board["number"])
 
 
 def collect(release: str, root: Path = ROOT, days: float = 1.0, *, boards: list[dict] | None = None) -> list[Post]:
-    """Every post on the release's open boards and its lanes' deployer boards in the last `days`, oldest first."""
+    """Every post on the release's open boards and its lanes' dispatcher boards in the last `days`, oldest first."""
     from boards import api, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
@@ -764,9 +874,12 @@ def release_number(release: str) -> str:
 
 
 def lead_names(release: str) -> tuple[str, ...]:
-    """The Lead's names for `16`, `release-16` or `r16`: `release-<N>-lead`, as it signs, plus `h3-lead`."""
-    return (f"release-{release_number(release)}-lead", "h3-lead")
-
+    """The Lead's names for `16`, `release-16` or `r16`: `release-<N>-lead`, as it signs, plus `h3-lead`;
+    for `initiative`: `astrid-initiative-lead`."""
+    num = release_number(release)
+    if num.lower() == "initiative":
+        return ("astrid-initiative-lead",)
+    return (f"release-{num}-lead", "h3-lead")
 
 def render(findings: list[Finding]) -> str:
     if not findings:
@@ -802,4 +915,6 @@ def main(args) -> int:
                   lead_names(args.release))
     found = run(ctx, only)
     print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
+    if any(f.signal == "untriaged" and f.subject == "unknown" for f in found):
+        return 1
     return 0

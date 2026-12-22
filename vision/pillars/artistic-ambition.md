@@ -1,4 +1,4 @@
-# Pillar 1 — A Tool for Artistic Ambition
+# Pillar 1 — Artistic Ambition
 
 ## Statement
 

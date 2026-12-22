@@ -2,9 +2,11 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+**Run start:** Lane [generation-speed](../../releases/19/briefs/generation-speed.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); the optional `destination` block on the generate request, with `placement.py` ownership coordinated with Plan 146. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
+
 ## Planning evidence
 
-**Scope decision:** Pending — The owner (Hannah) gave the direction on 9 Nov 2026, paraphrased from speech by the coordinator: reduce creative friction. The caller must be able to say, in the generate request itself, that the result is a variant of an existing generation, that it is promoted to main, and that it goes on the timeline at time T on track X, so no follow-up calls are needed. Proof is CPU tests only, with no GPU or RunPod run. There is no traceable record of that direction yet, and the design choices D1–D9 below are not yet agreed. Next: the owner confirms the end state and D1–D9 in this scope PR, and the PR records that decision with its link.
+**Scope decision:** Accepted — owner, 21 Dec 2026, [#5140 comment 7912712676](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7912712676): the owner unpaused this plan and authorized `$0` CPU-only product writes in `release/19/plan-37` alongside Plans 54 and 55, keeping Plans 54/55 priority on shared writers and zero paid GPU/external spend, and directed that if the plan is not ready at the Release 19 freeze it moves cleanly to the next release without pausing execution. The original 9 Nov 2026 direction: the owner (Hannah) gave the direction, paraphrased from speech by the coordinator: reduce creative friction. The caller must be able to say, in the generate request itself, that the result is a variant of an existing generation, that it is promoted to main, and that it goes on the timeline at time T on track X, so no follow-up calls are needed. Proof is CPU tests only, with no GPU or RunPod run. There is no traceable record of that direction yet, and the design choices D1–D9 below are not yet agreed. Next: the owner confirms the end state and D1–D9 in this scope PR, and the PR records that decision with its link.
 
 **Prior art:** Read at Agent `origin/cand/29-r12` = `ff40f2c684fc7ce22e42a5cacda5c63a0c8800a9`, Runtime `744cf24874ea851f95949a706725aba19d18222f` and App `cand/29-r12` = `3274a9c0756f2950929d7881795c3c7e97e74aa2`. Findings are in [Prior art in detail](#prior-art-in-detail). In short:
 - lineage and promotion exist on the catalog generation route and settle atomically in the Runtime;
@@ -25,12 +27,7 @@ It replaces the top-level `variant_of`/`primary` controls in the same change. Th
 - **(c) Durable Runtime post-settlement placement** through the existing producer guard: deferred, as owner decision D2.
 - **(d) Reuse `auto_place_completion`:** rejected as the main path. It places by anchor and fallback for shot occurrences, while the owner asked for an explicit time and track. Its 5-second image hold is reused as the default length.
 
-**Challenge:** Pending — The plan changes a user-visible flow (generate to gallery to timeline) and is estimated at about 5–6 days, so the planning skill asks for an advisor critique. It has not happened yet. Next: brief the advisor (Orchestrate, advise path) to build as little as possible and to verify in code:
-- that the Agent-side timeline step is right (D2);
-- the refusal set and the time range (D3, D4);
-- the stale-version risk (D7);
-- the dependency on Plan 32 T6.
-Record its findings here, with what was accepted or rejected.
+**Challenge:** Reviewed — the plan's scope and dependency were re-derived from R19 reality in the [R19 source reconciliation note](../../plans/37-generate-time-destination/evidence/2026-12-20-r19-source-reconciliation/README.md) and ranked in the [R19 three-lane sense check](../../releases/19/evidence/r19-three-lane-sense-check.md) (20–21 Dec 2026). Both replace the stale 9 Nov `cand/29-r12` draft and the removed `Plan 32 T6` dependency (now `Plan 32 R18-2`), and confirm the accepted scope is Agent-only CPU work with no Runtime or App change.
 
 **Proof and limits:** CPU only, with the Agent's in-process Runtime fixture (`media_realm` in `tests/editing_conformance/test_commit_runtime_parent_media.py`) and a fake executor. The observable results:
 - one SDK call and one CLI command produce a variant with `source_variant_id`, make it primary, and place one clip at T on X, read back from the Runtime;
@@ -112,7 +109,8 @@ Not proven:
 | [24](../24-liquid-workspace/plan.md) | Place, attach and bind UI components | Different subject (layout, not media); nothing shared |
 | [35](../35-one-home-for-user-state/plan.md) | Saved preferences | No saved default destination here. A later one is a Runtime user or project document under Plan 35 |
 
-## Owner decisions needed
+**Readiness:** 2026-12-21 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:37c0ec41f1101d950e9ed4743ac5407d62c18377beb7d1d1909fb1728694eaa0
+## Owner decisions
 
 | # | Decision | Recommendation |
 |---|---|---|
@@ -126,7 +124,7 @@ Not proven:
 | D8 | Place in [strategy.md](../../strategy.md) | F-003 is under "Not now". Recommend a `Next` row on F-003 after Plan 32 T6. This PR does not change strategy.md until the owner decides |
 | D9 | `variant_of` given as a bare generation id | Accept it: it means that generation's primary variant. The `{generation_id, variant_id}` form stays |
 
-Agreed review rounds: pending. The recommendation is **2** (an ordinary Agent-only project with a user-visible flow); **3** if D7 adds the Runtime task.
+**Review rounds:** R at most 2 rounds on the integrated result (3 if D7 adds a Runtime task; delegated under the R19 review cap, 20 Dec 2026). Rounds run by a fresh independent reviewer; findings become rows `R<round>.<n>`. Planning sense checks are separate.
 
 ## Source identities
 
@@ -134,10 +132,11 @@ Agreed review rounds: pending. The recommendation is **2** (an ordinary Agent-on
 |---|---|---|---|
 | astrid-agent | `origin/cand/29-r12` | `ff40f2c684fc7ce22e42a5cacda5c63a0c8800a9` | Read for this plan; not the build base |
 | astrid-agent | `origin/main` | `a105de3a4852cb61b9647dfe2c920118bd29f272` | Same `variant_of` code (`sdk/invocation.py:2453`) |
+| astrid-agent | `release/19/main` | `895d76957cac23c8628673cfc33094444d6bb571` | **R19 base.** Reconciliation only (20 Dec 2026); the `cand/29-r12` reads above are the stale 9 Nov draft — see the [R19 source reconciliation note](evidence/2026-12-20-r19-source-reconciliation/README.md) |
 | astrid-runtime | — | `744cf24874ea851f95949a706725aba19d18222f` | Read only; unchanged by the recommended scope |
 | astrid-app | `cand/29-r12` | `3274a9c0756f2950929d7881795c3c7e97e74aa2` | Read only; unchanged |
 
-Before G1: record the Agent base. That is Plan 32's integration head for G1–G3, and the head with Plan 32 T6 landed for G4 onwards.
+Before G1: record the Agent base. That is Plan 32's integration head for G1–G3, and the head with Plan 32's R19 SDK `generate` boundary (`R18-2`) landed for G4 onwards. For Release 19 the agent base is `release/19/main = 895d7695…`; the line numbers above and the `Plan 32 T6` id are stale — see the [R19 source reconciliation note](evidence/2026-12-20-r19-source-reconciliation/README.md).
 
 ## References
 

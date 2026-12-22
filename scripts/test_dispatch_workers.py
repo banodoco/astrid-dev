@@ -1,6 +1,7 @@
 """Offline checks for dispatch workers, using local Git and stubbed CLIs."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -74,6 +75,84 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertFalse(self.trees.exists())
 
+    def test_deepseek_flash_requires_n_card_preset_model_and_ledger(self):
+        binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
+        for route, kwargs in (
+                ("X", dict(provider="deepseek-flash", model=runner.modal.MANAGED_DEEPSEEK_MODEL,
+                           modal_binding=binding)),
+                ("N", dict(provider="deepseek-flash", model="other-model", modal_binding=binding)),
+                ("N", dict(provider="deepseek-flash", model=runner.modal.MANAGED_DEEPSEEK_MODEL))):
+            with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
+        self.worker.assert_not_called()
+        self.assertFalse(self.trees.exists())
+
+    def test_deepseek_flash_missing_token_or_endpoint_fails_before_checkout(self):
+        binding = {"ledger": str(self.trees.parent / "ledger.json"), "ceiling": 50}
+        options = dict(self.options, spec=self.spec, provider="deepseek-flash",
+                       model=runner.modal.MANAGED_DEEPSEEK_MODEL, modal_binding=binding)
+        with mock.patch.dict(os.environ):
+            os.environ.pop("MODAL_PROXY_TOKEN", None)
+            with self.assertRaisesRegex(ValueError, "MODAL_PROXY_TOKEN must be set"):
+                runner.run_card(**options)
+        with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            with mock.patch.object(runner.modal, "default_base_url", return_value=None), self.assertRaisesRegex(
+                    ValueError, "missing catalog endpoint"):
+                runner.run_card(**options)
+        self.worker.assert_not_called()
+        self.assertFalse(self.trees.exists())
+        self.assertFalse(Path(binding["ledger"]).exists())
+
+    def test_deepseek_flash_reserves_the_ledger_before_the_start_acknowledgement(self):
+        """A refused reserve acknowledges and posts nothing, so the holder stays unstarted; an
+        admitted one is reserved before the acknowledgement and released if that fails."""
+        ledger = self.trees.parent / "ledger.json"
+        binding = dict(ledger=str(ledger), ceiling=25)
+        options = dict(self.options, spec=self.spec, no_post=False, provider="deepseek-flash",
+                       model=runner.modal.MANAGED_DEEPSEEK_MODEL, modal_binding=binding)
+        commands = []
+
+        def run(cmd, **kwargs):
+            commands.append(cmd[0])
+            return self.invoke(cmd, **kwargs)
+
+        def totals():
+            return runner.modal.ledger_totals(json.loads(ledger.read_text()))
+
+        # An unreconciled charge refuses the reserve: no acknowledgement, no worker, no post.
+        uncertain = runner.modal.reserve(ledger, 25.0, 10.0, "earlier")
+        runner.modal.settle(ledger, uncertain, None, None, note="timeout")
+        starts = []
+        with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}), \
+                mock.patch.object(subprocess, "run", side_effect=run):
+            result = runner.run_card(**options, on_start=starts.append)
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("ledger refused: uncertain charge", result["reason"])
+            self.assertNotIn("post", result)
+            self.assertEqual(totals(), dict(settled=0.0, reserved=10.0, uncertain=[uncertain]))
+            # A reconciled ledger admits the reservation first. The acknowledgement finds it
+            # reserved, and an acknowledgement that fails releases it: nothing was launched.
+            runner.modal.reconcile(ledger, uncertain, 0.5, "billed")
+            seen = []
+
+            def start(sha):
+                seen.append(totals()["reserved"])
+                raise RuntimeError("acknowledgement failed")
+
+            with self.assertRaisesRegex(RuntimeError, "acknowledgement failed"):
+                runner.run_card(**options, on_start=start)
+            self.assertEqual(seen, [10.0])
+            self.assertEqual(totals(), dict(settled=0.5, reserved=0.0, uncertain=[]))
+            # An acknowledged start then launches under that reservation.
+            with mock.patch.object(runner.modal, "run_attempt", side_effect=RuntimeError("launch")) as launch:
+                with self.assertRaisesRegex(RuntimeError, "launch"):
+                    runner.run_card(**options, on_start=starts.append)
+        self.assertEqual(len(starts), 1)
+        reserved = [k for k, r in json.loads(ledger.read_text())["attempts"].items() if r["state"] == "reserved"]
+        self.assertEqual(reserved, [launch.call_args.args[6]])
+        self.assertEqual([c for c in commands if c != "git"], [])
+        self.assertEqual(list(self.trees.iterdir()), [])
+
     def test_worker_keeps_host_network_configuration(self):
         with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://example.invalid", "no_proxy": "localhost"}):
             for provider in ("codex", "muse"):
@@ -82,6 +161,40 @@ class WorkerTests(unittest.TestCase):
                 self.assertEqual(env["no_proxy"], "localhost")
                 self.assertNotIn("GH_TOKEN", env)
                 self.assertNotIn("META_API_KEY", env)
+
+    def test_managed_n_uses_ledger_and_rejects_an_unverified_model(self):
+        expected = runner.modal.MANAGED_DEEPSEEK_MODEL
+        result = runner.modal.RunResult(0, "OK", {}, 0.01, [expected], False)
+        binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
+        def attempt():
+            return runner._run_deepseek_flash(self.trees, "prompt", binding, 90, Path("events"),
+                                              model=expected, attempt="receipt")
+        with mock.patch.object(runner.modal, "run_attempt", return_value=result) as run:
+            self.assertEqual(attempt(), (0, "OK"))
+            self.assertEqual(run.call_args.args[3], expected)
+            self.assertEqual((run.call_args.args[5], run.call_args.args[6]), (Path("ledger"), "receipt"))
+            self.assertEqual(run.call_args.kwargs["route"], "deepseek-flash")
+            for observed in ([], ["unversioned"], [expected, "fallback"]):
+                run.return_value = replace(result, models=observed)
+                with self.assertRaisesRegex(runner._WorkerBlocked, "mismatched"):
+                    attempt()
+
+    def test_managed_parent_brief_delegates_bounded_work_and_keeps_controller_commit(self):
+        def author(prompt, worktree, deadline):
+            text = prompt.read_text()
+            self.assertIn(f"Delegate most separable work to {runner.modal.MANAGED_DEEPSEEK_MODEL}", text)
+            self.assertIn("approved helper capacity and ledger reservations", text)
+            self.assertIn("Leave edits uncommitted", text)
+            self.assertIn("Writable paths only: inputs.md", text)
+            (worktree / "inputs.md").write_text("Supervised change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        result = runner.run_card(**self.options, spec=replace(self.spec, route="S"),
+                                 provider=runner.PARENT_PROVIDER, model="gcp/google/gemini-4-neon", effort="high",
+                                 managed_profile="modal-v1", native_handoff=author)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Supervised change")
 
     def test_worker_home_is_fresh_and_empty_unless_cli_login(self):
         host = self.trees.parent / "host-home"
@@ -117,6 +230,73 @@ class WorkerTests(unittest.TestCase):
         self.assertTrue(Path(result["worktree"]).is_dir())
         self.worker.assert_not_called()
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
+
+    def test_parent_route_relays_its_bound_author_and_fails_closed(self):
+        parent = dict(provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="max")
+        for route, kwargs in (("N", dict(parent, native_handoff=mock.Mock())),
+                              ("S", dict(parent)),
+                              ("X", dict(parent, model="two words", native_handoff=mock.Mock())),
+                              ("X", dict(parent, effort="", native_handoff=mock.Mock()))):
+            with self.subTest(route=route, kwargs=kwargs), self.assertRaises(ValueError):
+                runner.run_card(**self.options, spec=replace(self.spec, route=route), **kwargs)
+        self.assertFalse(self.trees.exists())
+        starts = []
+
+        def author(prompt, worktree, deadline):
+            text = prompt.read_text()
+            self.assertIn("supervised native author", text)
+            self.assertIn("Leave edits uncommitted", text)
+            self.assertIn("COMMIT <repo-relative file>", text)
+            (worktree / "inputs.md").write_text("Parent change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        result = runner.run_card(**self.options, spec=replace(self.spec, route="S"), **parent,
+                                 native_handoff=author, on_start=starts.append)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.worker.assert_not_called()
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Parent change")
+        self.assertEqual(starts, [self.git(self.remote, "rev-parse", self.branch + "~1")])
+
+    def test_bound_codex_route_keeps_its_key_out_of_argv_and_commands(self):
+        config = self.trees.parent / "codex-x.toml"
+        config.write_text('model_provider = "example"\n[model_providers.example]\n'
+                          'base_url = "http://127.0.0.1:9/v1"\nenv_key = "EXAMPLE_PROVIDER_KEY"\n')
+        config.chmod(0o600)
+        binding = dict(config=str(config), key_env="EXAMPLE_PROVIDER_KEY")
+        options = dict(self.options, spec=replace(self.spec, route="X"), provider="codex",
+                       model="example-x-model", effort="high", codex_binding=binding)
+        homes = []
+
+        def edit(cmd, cwd, env, input, **kwargs):
+            self.assertEqual(env["EXAMPLE_PROVIDER_KEY"], "sentinel-value")
+            self.assertNotIn("sentinel-value", " ".join(cmd))
+            self.assertEqual(cmd[cmd.index("--model") + 1], "example-x-model")
+            policy = next(c for c in cmd if c.startswith("shell_environment_policy.include_only="))
+            self.assertNotIn("EXAMPLE_PROVIDER_KEY", policy)
+            self.assertIn("shell_environment_policy.ignore_default_excludes=true", cmd)
+            home = Path(env["CODEX_HOME"])
+            homes.append(home)
+            self.assertTrue(home.is_relative_to(env["HOME"]))
+            self.assertEqual((home / "config.toml").read_text(), config.read_text())
+            self.assertIn("the Codex author", input)
+            self.assertNotIn("Codex Astra", input)
+            (Path(cwd) / "inputs.md").write_text("Bound change")
+            Path(cmd[cmd.index("--output-last-message") + 1]).write_text("COMMIT inputs.md\nProof: test_check_docs.py\n")
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"type":"turn.completed"}')
+
+        self.worker.side_effect = edit
+        with mock.patch.dict(os.environ, {"EXAMPLE_PROVIDER_KEY": ""}), self.assertRaises(ValueError):
+            runner.run_card(**options)
+        with mock.patch.dict(os.environ, {"EXAMPLE_PROVIDER_KEY": "sentinel-value"}):
+            for bad in (dict(options, model="gpt-6-sol two"), dict(options, native_handoff=mock.Mock()),
+                        dict(options, spec=replace(self.spec, route="N"))):
+                with self.assertRaises(ValueError):
+                    runner.run_card(**bad)
+            result = runner.run_card(**options)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertNotIn("sentinel-value", str(result))
+        self.assertFalse(homes[0].exists())
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Bound change")
 
     def test_codex_sandbox_request_ack_push_and_resume(self):
         starts = []
@@ -257,7 +437,9 @@ class WorkerTests(unittest.TestCase):
         self.worker.side_effect = commit
         self.fail_push = True
         result = self.codex()
-        self.assertEqual(result["reason"], "push failed")
+        # The refused push is named after its stage: the git call and its stderr, nothing of the worker's.
+        self.assertRegex(result["reason"], r"^push failed \(git exited 1: git -C \S+ push origin [0-9a-f]{40}"
+                         r":refs/heads/task/125/RS1\.18 \| stderr: private\)$")
         self.assertNotEqual(result["base_sha"], result["head_sha"])
         self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
 
@@ -275,6 +457,84 @@ class WorkerTests(unittest.TestCase):
         self.assertIn("outside", result["reason"])
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
         self.assertTrue((Path(result["worktree"]) / "inputs.md").exists())
+
+    def test_managed_profile_accepts_model_routing_override_and_rejects_mismatch(self):
+        routing = self.trees.parent / "model-routing.yaml"
+        routing.write_text(
+            "default_route: X\n"
+            "defaults_by_role:\n  worker: X\n"
+            "routes:\n"
+            "  X:\n    model: modal/zai-org/GLM-5.4\n    effort: default\n    transport: native\n",
+            encoding="utf-8",
+        )
+
+        def author(prompt, worktree, deadline):
+            (worktree / "inputs.md").write_text("Overridden X change")
+            return "COMMIT inputs.md\nProof: test_check_docs.py\n"
+
+        with mock.patch.dict(os.environ, {"OTTO_MODEL_ROUTING": str(routing)}):
+            with self.assertRaisesRegex(ValueError, "worker disagrees with managed profile"):
+                runner.run_card(**self.options, spec=replace(self.spec, route="X"),
+                                provider=runner.PARENT_PROVIDER,
+                                model="aws/us.anthropic.claude-sonnet-5-5", effort="default",
+                                managed_profile="modal-v1", native_handoff=author)
+            result = runner.run_card(**self.options, spec=replace(self.spec, route="X"),
+                                     provider=runner.PARENT_PROVIDER,
+                                     model="modal/zai-org/GLM-5.4", effort="default",
+                                     managed_profile="modal-v1", native_handoff=author)
+        self.assertEqual(result["status"], "READY-PROOF")
+        self.assertEqual(self.git(self.remote, "show", self.branch + ":inputs.md"), "Overridden X change")
+
+    def test_task_tip_retry_accepts_trailer_only_fast_forward_commit(self):
+        # Seed a preserved remote task branch whose tree is already right, with a narrowed Proof trailer.
+        seed = self.trees.parent / "seed-retry"
+        self.real(["git", "clone", "-q", str(self.remote), str(seed)], check=True)
+        self.git(seed, "config", "user.name", "Author")
+        self.git(seed, "checkout", "-q", "-b", self.branch, "origin/main")
+        (seed / "inputs.md").write_text("Already verified tree")
+        self.git(seed, "add", "inputs.md")
+        self.git(seed, "commit", "-q", "-m", "RS1.18 (125)", "-m", "Proof: test_check_docs.py::only_one")
+        preserved_tip = self.git(seed, "rev-parse", "HEAD")
+        preserved_tree = self.git(seed, "rev-parse", "HEAD^{tree}")
+        self.git(seed, "push", "-q", "origin", f"HEAD:refs/heads/{self.branch}")
+
+        # A fresh non-retry run still blocks when the worker makes no file changes.
+        bad = runner.run_card(
+            **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
+            provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
+            native_handoff=lambda p, w, d: "Proof: test_check_docs.py\n",
+        )
+        self.assertEqual(bad["status"], "BLOCKED")
+        self.assertIn("no new commit", bad["reason"])
+
+        # A task_tip retry with a wrong Proof trailer still blocks.
+        wrong = runner.run_card(
+            **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
+            provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
+            task_tip=preserved_tip,
+            native_handoff=lambda p, w, d: "COMMIT inputs.md\nProof: test_check_docs.py::only_one\n",
+        )
+        self.assertEqual(wrong["status"], "BLOCKED")
+
+        # A task_tip retry with a card-matching Proof trailer creates a fast-forward empty commit.
+        ok = runner.run_card(
+            **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
+            provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
+            task_tip=preserved_tip, before_push=lambda: None,
+            native_handoff=lambda p, w, d: "COMMIT inputs.md\nProof: test_check_docs.py\n",
+        )
+        self.assertEqual(ok["status"], "READY-PROOF")
+        new_tip = self.git(self.remote, "rev-parse", f"refs/heads/{self.branch}")
+        self.assertNotEqual(new_tip, preserved_tip)
+        self.assertEqual(self.git(self.remote, "rev-parse", f"{new_tip}~1"), preserved_tip)
+        self.assertEqual(self.git(self.remote, "rev-parse", f"{new_tip}^{{tree}}"), preserved_tree)
+        self.assertIn("Proof: test_check_docs.py", self.git(self.remote, "log", "-1", "--format=%B", new_tip))
+
+    def test_native_handoff_value_error_reason_is_preserved(self):
+        result = self.codex(native_handoff=mock.Mock(
+            side_effect=ValueError("native handoff expired, check the parent and worker before recovery")))
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("native handoff expired", result["reason"])
 
 
 if __name__ == "__main__":

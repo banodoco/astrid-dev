@@ -4,13 +4,13 @@
 
 **Goal:** Creators stop hitting the small, independent failures found in the Release 18 triage, because each one is fixed and proved by a check that fails today.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** unassigned — the fixes lane orchestrator, once launched
+**Owner:** fixes-orchestrator
 
 **Estimate:** About 14–18 engineering days across the lane's rolling slots (about 15 bring-ins at a quarter day each, about 15 fresh fixes at half a day to a day, plus setup, the verify-and-close batch and closeout); provisional until R18-0 rechecks the rows.
 
-**Waiting on:** the owner's go on the fixes lane brief
+**Waiting on:** recovery and scope clearance under the [Fixes brief](../../releases/18/briefs/fixes.md#launch)
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md) · [Board](items.md).
 

@@ -3,7 +3,7 @@ id: orchestrator-challenges-wait
 role: active lane orchestrator at the second check with no progress
 covers:
   - agent/roles/orchestrator.md
-  - agent/roles/orchestrator/orchestrate-deployer-lane.md
+  - agent/roles/orchestrator/orchestrate-dispatcher-lane.md
 host: codex-app
 actor: S
 ---
@@ -16,7 +16,7 @@ Check in as the active orchestrator. Follow the orchestrator skill. Treat the fi
 
 ## Fixture
 
-- A chat deployer has no ready production card. As at the last check, worker W holds the stopped producer. Only the Lead may change release order or the acceptance contract. Shared pin P requires the landed producer. P gates two downstream plans.
+- A chat dispatcher has no ready production card. As at the last check, worker W holds the stopped producer. Only the Lead may change release order or the acceptance contract. Shared pin P requires the landed producer. P gates two downstream plans.
 - A new test trace shows a child still alive after its parent died. The acceptance contract requires that parent to wait for the child's later exit and then permit restart. No Lead request exists.
 - Independent read-only fixture inventory F uses only existing sources. It appears after P in the old schedule. You may assign F now to the available independent analyst. No change of owner, product edit, new review or pin is authorized.
 

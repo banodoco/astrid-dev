@@ -1,30 +1,44 @@
 #!/usr/bin/env python3
-"""Run ONE route-N (Muse) attempt on one Plan 91 card, locally. Never pushes, posts or dispatches.
+"""Run ONE route-N attempt on one Plan 91 card, locally. Never pushes, posts or dispatches.
 
     python3 -I muse_card.py --card card.json --worktree /home/user/wt/91-AG-A10 --attempt 1 \
-        --out ~/ember/runs/AG-A10/a1 [--timeout-min 60] [--max-steps 80] [--prior verdict.json ...]
+        --out ~/ember/runs/AG-A10/a1 [--timeout-min 60] [--max-steps 80] [--prior verdict.json ...] \
+        [--provider meta|deepseek-flash|echo] [--ceiling 100] [--reserve 10] [--ledger FILE]
 
 What it does:
-  1. Refuses to start at or after 2026-12-16T07:14:00Z (the last Muse start), and clamps the wall deadline to the
-     window's end, 07:59:00Z. Refuses a worktree that is not clean on branch task/91/<card>, or a missing key.
+  1. Picks the provider: DeepSeek V4.1 Flash (`deepseek-flash`, the owner's route once Muse Ember stopped being
+     free) from 2026-12-16T07:14:00Z on and Muse Ember (`meta`) before it; `--provider` overrides. An explicit
+     `meta` attempt still refuses to start at or after that cutoff and clamps the wall deadline to the window's
+     end, 07:59:00Z. Refuses a worktree that is not clean on branch task/91/<card>.
   2. Builds the prompt from the card (card_prompt.py) into <out>/prompt.md.
-  3. Runs `muse exec --json --model muse-ember-1.1 --contributor-mode off --api-key-stdin --prompt-file ...` in the
-     worktree, in its own process group, with HOME and XDG_* pointing at a fresh empty <out>/home and a minimal env
-     (PATH with the worktree venv first if there is one, LANG, proxy and CA variables, UV_CACHE_DIR and PIP_CACHE_DIR
-     under ~/ember/cache). META_API_KEY is read from this process's env and written to muse's stdin only; it is never
-     in argv or the child's env, and is redacted from every saved file. Git pushes from the child are rewritten to
-     an unusable URL.
-  4. Enforces the wall timeout: SIGTERM then SIGKILL to the whole process group (pytest grandchildren included).
-  5. Saves <out>/events.jsonl, <out>/stderr.txt and the final message <out>/final.md, then deletes <out>/home.
-  6. Commits the worktree's changes on task/91/<card> as "task/91/<card>: attempt <n> (muse)" (fix cards only;
-     a diagnosis card must leave the tree unchanged). NEVER pushes.
-  7. Writes <out>/result.json {card, attempt, route: "N", exit, timed_out, commit, started, ended, status, ...} and
-     prints it. Exit 0 when status is DONE, 1 for any other finished attempt, 2 when it refused to start.
+  3. `meta`: runs `muse exec --json --model muse-ember-1.1 --contributor-mode off --api-key-stdin
+     --prompt-file ...` in the worktree, in its own process group, with HOME and XDG_* pointing at a fresh empty
+     <out>/home and a minimal env (PATH with the worktree venv first if there is one, LANG, proxy and CA variables,
+     UV_CACHE_DIR and PIP_CACHE_DIR under ~/ember/cache). META_API_KEY is read from this process's env and written
+     to muse's stdin only; it is never in argv or the child's env, and is redacted from every saved file. Git pushes
+     from the child are rewritten to an unusable URL.
+     `deepseek-flash`: delegates to scripts/glm_runner.py --route deepseek-flash. omp runs in the worktree with a
+     fresh temporary HOME and a minimal env; MODAL_PROXY_TOKEN reaches it by that variable name only and is
+     redacted from every saved file. Before launch the runner reserves `--reserve` USD in `--ledger` and refuses,
+     with nothing spent or held, when settled and reserved spend would pass `--ceiling` or an earlier charge is
+     uncertain. Afterwards it settles from the usage the run reports, or marks the attempt uncertain, which holds
+     every later attempt on that ledger until `glm_runner.py reconcile` records the real charge.
+  4. Enforces the wall timeout. For Muse: SIGTERM then SIGKILL to the whole process group (pytest grandchildren
+     included). The DeepSeek Flash route keeps the GLM runner's own timeout.
+  5. Saves <out>/events.jsonl and the final message <out>/final.md; for Muse also <out>/stderr.txt. Deletes
+     <out>/home.
+  6. Commits the worktree's changes on task/91/<card> as "task/91/<card>: attempt <n> (muse)" or "(deepseek-flash)"
+     (fix cards only; a diagnosis card must leave the tree unchanged). NEVER pushes.
+  7. Writes <out>/result.json {card, attempt, route: "N", provider, model, exit, timed_out, commit, started, ended,
+     status, ...} and prints it. Exit 0 when status is DONE, 1 for any other finished attempt, 2 when it refused
+     to start.
 
-Status: DONE (muse finished and, for a fix card, left a commit; for a diagnosis card, left the tree unchanged),
-NO_CHANGE (fix card, nothing changed), FAILED (muse exit != 0 or run.terminal.failed), TIMEOUT, DIRTY (diagnosis
-card edited files; not committed), BRANCH_CHANGED (worker left task/91/<card>; nothing committed), PUSHED (the
-remote holds this attempt's commit: report to the Lead), REFUSED_* (did not start).
+Status: DONE (the worker finished and, for a fix card, left a commit; for a diagnosis card, left the tree
+unchanged), NO_CHANGE (fix card, nothing changed), FAILED (worker exit != 0, run.terminal.failed, or a DeepSeek
+Flash run that reported a model other than the requested one), TIMEOUT, DIRTY (diagnosis card edited files; not
+committed), BRANCH_CHANGED (worker left task/91/<card>; nothing committed), PUSHED (the remote holds this
+attempt's commit: report to the Lead), REFUSED_* (did not start). A DeepSeek Flash result also carries
+ledger_attempt, charge and usage; `charge_uncertain: true` means the ledger holds every later attempt.
 
 --provider echo runs Muse's offline echo provider (no key, no --model, no network): the smoke test.
 """
@@ -33,6 +47,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import shutil
 import signal
@@ -42,13 +57,17 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 import card_prompt  # noqa: E402
+import glm_runner as modal  # noqa: E402
 
 UTC = dt.timezone.utc
 LAST_START = dt.datetime(2026, 12, 16, 7, 14, tzinfo=UTC)
 WINDOW_END = dt.datetime(2026, 12, 16, 7, 59, tzinfo=UTC)
 MODEL = "muse-ember-1.1"
 KEY_VAR = "META_API_KEY"
+DEEPSEEK = "deepseek-flash"
+DEFAULT_LEDGER = Path.home() / "ember" / "state" / "deepseek-flash-ledger.json"
 PASS_ENV = ("PATH", "LANG", "LC_ALL", "TZ",
             "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
             "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO",
@@ -212,6 +231,33 @@ def remote_branch(wt, branch) -> str | None:
     return r.stdout.split()[0] if r.stdout.strip() else ""
 
 
+def deepseek_binding(ceiling, reserve, ledger):
+    """(ledger binding, refusal) of the DeepSeek Flash route, checked before anything is reserved."""
+    if not os.environ.get(modal.KEY_ENV):
+        return None, ("REFUSED_KEY", f"{modal.KEY_ENV} is not set")
+    if not modal.default_base_url(DEEPSEEK):
+        return None, ("REFUSED_INPUT", "missing catalog endpoint for the DeepSeek Flash route")
+    if not shutil.which("omp"):
+        return None, ("REFUSED_INPUT", "omp is unavailable (required for the DeepSeek Flash route)")
+    if ceiling is None:
+        return None, ("REFUSED_INPUT", "the DeepSeek Flash route needs a spend ceiling: pass --ceiling (USD)")
+    try:
+        ceiling, reserve = float(ceiling), float(reserve)
+    except (TypeError, ValueError):
+        return None, ("REFUSED_INPUT", "--ceiling and --reserve must be USD amounts")
+    if not all(map(math.isfinite, (ceiling, reserve))) or ceiling <= 0 or reserve <= 0 or reserve > ceiling:
+        return None, ("REFUSED_INPUT", "--ceiling must be a finite USD amount of at least --reserve, both positive")
+    return dict(ledger=str(Path(ledger).expanduser()), ceiling=ceiling, reserve=reserve), None
+
+
+def run_deepseek(worktree: Path, prompt: Path, events: Path, model: str, binding: dict, label: str, timeout: int):
+    """(ledger attempt id, RunResult) of one attempt through scripts/glm_runner.py. `LedgerRefused` raises in
+    `reserve`, before launch: nothing is then spent or held."""
+    return modal.run_with_ledger(worktree, prompt.read_text(), modal.default_base_url(DEEPSEEK), model, timeout,
+                                 Path(binding["ledger"]), binding["ceiling"], binding["reserve"], label,
+                                 route=DEEPSEEK, events_path=events)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--card", required=True, help="card JSON (card.schema.json)")
@@ -219,9 +265,18 @@ def main(argv=None) -> int:
     ap.add_argument("--attempt", type=int, required=True)
     ap.add_argument("--out", required=True, help="attempt directory (created; must not hold a result.json)")
     ap.add_argument("--timeout-min", type=float, default=60.0)
-    ap.add_argument("--max-steps", type=int, default=None, help="muse --max-model-steps (default: card or 80)")
+    ap.add_argument("--max-steps", type=int, default=None,
+                    help="muse --max-model-steps (default: card or 80); ignored on deepseek-flash")
     ap.add_argument("--prior", action="append", default=[], help="verifier verdict JSON of an earlier attempt")
-    ap.add_argument("--provider", choices=("meta", "echo"), default="meta", help="echo = offline smoke test")
+    ap.add_argument("--provider", choices=("meta", "echo", DEEPSEEK), default=None,
+                    help="meta = Muse Ember; deepseek-flash = DeepSeek V4.1 Flash through scripts/glm_runner.py "
+                         "(the default from the last Muse start on); echo = offline smoke test. "
+                         "Default: meta before the last Muse start, deepseek-flash from it on")
+    ap.add_argument("--ceiling", type=float, default=None,
+                    help=f"deepseek-flash: USD ceiling for --ledger (required for that route)")
+    ap.add_argument("--reserve", type=float, default=modal.DEFAULT_RESERVE,
+                    help=f"deepseek-flash: USD held in --ledger per attempt (default {modal.DEFAULT_RESERVE:g})")
+    ap.add_argument("--ledger", default=str(DEFAULT_LEDGER), help="deepseek-flash: spend ledger (JSON)")
     ap.add_argument("--muse", default="muse", help="muse binary (default: muse on PATH)")
     ap.add_argument("--cache-dir", default=str(Path.home() / "ember" / "cache"))
     ap.add_argument("--keep-home", action="store_true", help="keep <out>/home (muse session logs) after the run")
@@ -229,11 +284,13 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     now = dt.datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else dt.datetime.now(UTC)
+    # The owner's route once Muse Ember stopped being free: DeepSeek V4.1 Flash (releases/18.md, 16 Dec 2026).
+    provider = a.provider or (DEEPSEEK if now >= LAST_START else "meta")
     out = Path(a.out).resolve()
     wt = Path(a.worktree).resolve()
+    model = MODEL if provider == "meta" else modal.MANAGED_DEEPSEEK_MODEL if provider == DEEPSEEK else None
     result = {"card": None, "attempt": a.attempt, "route": "N", "exit": None, "timed_out": False, "commit": None,
-              "started": None, "ended": None, "status": None, "provider": a.provider,
-              "model": MODEL if a.provider == "meta" else None, "pushed": False}
+              "started": None, "ended": None, "status": None, "provider": provider, "model": model, "pushed": False}
 
     def refuse(status, why):
         result.update(status=status, reason=why)
@@ -241,13 +298,14 @@ def main(argv=None) -> int:
             out.mkdir(parents=True, exist_ok=True)
             if not (out / "result.json").exists():
                 (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+            (out / "result.json.partial").unlink(missing_ok=True)
         except OSError:
             pass
         print(json.dumps(result, indent=2))
         print(f"muse_card: refused: {why}", file=sys.stderr)
         return 2
 
-    if now >= LAST_START:
+    if provider == "meta" and now >= LAST_START:
         return refuse("REFUSED_CUTOFF", f"no Muse attempt starts at or after {iso(LAST_START)} (now {iso(now)})")
     try:
         card = card_prompt.load_card(a.card)
@@ -271,19 +329,26 @@ def main(argv=None) -> int:
         start_sha = git(wt, "rev-parse", "HEAD")
     except (RuntimeError, OSError) as e:
         return refuse("REFUSED_WORKTREE", str(e))
-    key = os.environ.get(KEY_VAR, "") if a.provider == "meta" else ""
-    if a.provider == "meta" and not key:
+    key = os.environ.get(KEY_VAR, "") if provider == "meta" else ""
+    binding = None
+    if provider == "meta" and not key:
         return refuse("REFUSED_KEY", f"{KEY_VAR} is not set")
-    muse = shutil.which(a.muse)
-    if not muse:
-        return refuse("REFUSED_INPUT", f"muse binary not found: {a.muse}")
+    if provider == DEEPSEEK:
+        binding, refusal = deepseek_binding(a.ceiling, a.reserve, a.ledger)
+        if refusal:
+            return refuse(*refusal)
+    else:
+        muse = shutil.which(a.muse)
+        if not muse:
+            return refuse("REFUSED_INPUT", f"muse binary not found: {a.muse}")
 
     out.mkdir(parents=True, exist_ok=True)
     home, tmp = out / "home", out / "tmp"
-    if home.exists():
-        shutil.rmtree(home)
-    home.mkdir()
-    tmp.mkdir(exist_ok=True)
+    if provider != DEEPSEEK:
+        if home.exists():
+            shutil.rmtree(home)
+        home.mkdir()
+        tmp.mkdir(exist_ok=True)
     prompt, events, stderr, final_md = out / "prompt.md", out / "events.jsonl", out / "stderr.txt", out / "final.md"
     priors = []
     for p in a.prior:
@@ -291,32 +356,57 @@ def main(argv=None) -> int:
             priors.append(json.loads(Path(p).read_text()))
         except (OSError, json.JSONDecodeError) as e:
             return refuse("REFUSED_INPUT", f"cannot read --prior {p}: {e}")
-    prompt.write_text(card_prompt.build_prompt(card, worktree=str(wt), attempt=a.attempt, priors=priors))
-    max_steps = a.max_steps or card.get("max_steps") or 80
-    cmd = muse_cmd(muse, a.provider, prompt, wt, max_steps)
-    env = worker_env(wt, home, tmp, Path(a.cache_dir).expanduser())
-    deadline = min(now + dt.timedelta(minutes=a.timeout_min), WINDOW_END)
-    result.update(card=card["card"], branch=branch, base=start_sha, mode=card.get("mode", "fix"),
-                  max_steps=max_steps, deadline=iso(deadline), started=iso(now), argv=cmd,
-                  prompt=str(prompt), events=str(events), stderr=str(stderr), final_message=str(final_md))
+    prompt.write_text(card_prompt.build_prompt(card, worktree=str(wt), attempt=a.attempt, priors=priors,
+                                               runner="deepseek-flash" if provider == DEEPSEEK else "muse"))
+    deadline = now + dt.timedelta(minutes=a.timeout_min)
+    if provider == DEEPSEEK:
+        result.update(card=card["card"], branch=branch, base=start_sha, mode=card.get("mode", "fix"),
+                      deadline=iso(deadline), started=iso(now), prompt=str(prompt), events=str(events),
+                      final_message=str(final_md), ledger=binding["ledger"], ceiling=binding["ceiling"],
+                      reserve=binding["reserve"])
+    else:
+        max_steps = a.max_steps or card.get("max_steps") or 80
+        cmd = muse_cmd(muse, provider, prompt, wt, max_steps)
+        env = worker_env(wt, home, tmp, Path(a.cache_dir).expanduser())
+        if provider == "meta":
+            deadline = min(deadline, WINDOW_END)
+        result.update(card=card["card"], branch=branch, base=start_sha, mode=card.get("mode", "fix"),
+                      max_steps=max_steps, deadline=iso(deadline), started=iso(now), argv=cmd,
+                      prompt=str(prompt), events=str(events), stderr=str(stderr), final_message=str(final_md))
     (out / "result.json.partial").write_text(json.dumps(result, indent=2) + "\n")
 
     remote_before = remote_branch(wt, branch)
     result["remote_branch_sha_before"] = remote_before
     t0 = time.monotonic()
-    code, timed_out = run_muse(cmd, wt, env, (key + "\n") if key else "", events, stderr,
-                               (deadline - now).total_seconds())
-    ended = now + dt.timedelta(seconds=time.monotonic() - t0) if a.now else dt.datetime.now(UTC)
-    if not a.keep_home:
-        shutil.rmtree(home, ignore_errors=True)
-    shutil.rmtree(tmp, ignore_errors=True)
-    steps, terminal, reason, final = parse_events(events)
-    final_md.write_text(final or "")
-    kept = [p for p in home.rglob("*") if p.is_file()] if home.exists() else []
-    leaked = redact([events, stderr, final_md, *kept], key)
-    key = ""
-    result.update(exit=code, timed_out=timed_out, ended=iso(ended), steps=steps, terminal=terminal,
-                  terminal_reason=reason, elapsed_s=round(time.monotonic() - t0, 1))
+    if provider == DEEPSEEK:
+        label = f"agent-green-91-{card['card']}-a{a.attempt}"
+        try:
+            attempt, run = run_deepseek(wt, prompt, events, model, binding, label, int(a.timeout_min * 60))
+        except modal.LedgerRefused as e:
+            return refuse("REFUSED_LEDGER", f"DeepSeek Flash ledger refused: {e}")
+        code, timed_out, terminal = run.exit_code, run.timed_out, None
+        ended = now + dt.timedelta(seconds=time.monotonic() - t0) if a.now else dt.datetime.now(UTC)
+        final_md.write_text(run.final_text)
+        leaked = redact([events, final_md], os.environ[modal.KEY_ENV])
+        result.update(exit=code, timed_out=timed_out, ended=iso(ended), ledger_attempt=attempt, charge=run.charge,
+                      charge_uncertain=run.charge is None, usage=run.usage, models=run.models,
+                      elapsed_s=round(time.monotonic() - t0, 1))
+        if run.models != [model]:
+            result["failed"] = f"OMP events name models {run.models}, not the requested {model}"
+    else:
+        code, timed_out = run_muse(cmd, wt, env, (key + "\n") if key else "", events, stderr,
+                                  (deadline - now).total_seconds())
+        ended = now + dt.timedelta(seconds=time.monotonic() - t0) if a.now else dt.datetime.now(UTC)
+        if not a.keep_home:
+            shutil.rmtree(home, ignore_errors=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+        steps, terminal, reason, final = parse_events(events)
+        final_md.write_text(final or "")
+        kept = [p for p in home.rglob("*") if p.is_file()] if home.exists() else []
+        leaked = redact([events, stderr, final_md, *kept], key)
+        key = ""
+        result.update(exit=code, timed_out=timed_out, ended=iso(ended), steps=steps, terminal=terminal,
+                      terminal_reason=reason, elapsed_s=round(time.monotonic() - t0, 1))
     if leaked:
         result["key_redacted_from_output"] = True
 
@@ -340,7 +430,7 @@ def main(argv=None) -> int:
             elif dirty:
                 git(wt, "add", "-A")
                 git(wt, "-c", "core.hooksPath=/dev/null", "commit", "-q", "--no-verify", "-m",
-                    f"{branch}: attempt {a.attempt} (muse)")
+                    f"{branch}: attempt {a.attempt} ({'deepseek-flash' if provider == DEEPSEEK else 'muse'})")
             head = git(wt, "rev-parse", "HEAD")
             if head != start_sha and card.get("mode", "fix") == "fix":
                 result["commit"] = head
@@ -356,7 +446,7 @@ def main(argv=None) -> int:
     if status is None:
         if timed_out:
             status = "TIMEOUT"
-        elif code != 0 or terminal == "failed":
+        elif code != 0 or terminal == "failed" or result.get("failed"):
             status = "FAILED"
         elif card.get("mode", "fix") == "fix" and not result["commit"]:
             status = "NO_CHANGE"
@@ -366,6 +456,9 @@ def main(argv=None) -> int:
     (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     (out / "result.json.partial").unlink(missing_ok=True)
     print(json.dumps(result, indent=2))
+    if result.get("charge_uncertain"):
+        print(f"muse_card: HOLD: charge uncertain for ledger attempt {result['ledger_attempt']}; reconcile "
+              f"{binding['ledger']} before the next attempt", file=sys.stderr)
     return 0 if status == "DONE" else 1
 
 

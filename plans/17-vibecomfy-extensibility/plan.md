@@ -6,7 +6,7 @@
 
 **Status:** active
 
-**Owner:** portable-generation-orchestrator
+**Owner:** timeline-format-orchestrator
 
 **Target milestone:** 0.3
 

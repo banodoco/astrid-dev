@@ -1,5 +1,7 @@
 # 125 — Element runtime adapters
 
+> **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-125 c5e44db0d988ef6a23fc4da320c45c30742ccc05. Element adapters stage 1 shipped in Release 17 at d4904ca609d2b57e4457b172f65a74ea771d478b. Pick up shared work from Release 18 main after 128.
+
 **Project:** Element runtime adapters
 
 **Goal:** Elements can be drawn by renderers that do not run in the browser (Python first, then Blender and others contributed by packs), each through the FFmpeg path's cached element windows with transparency, and the editor previews them with automatically rendered proxies.

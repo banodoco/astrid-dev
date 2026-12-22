@@ -62,30 +62,193 @@ _TRANSITION_COMMANDS = {
     "review": {action: f"review-{action}" for action in ("start", "verdict")},
     "manager": {"launch": "plan-claim"},
 }
+_STAGE_ON_CLEAN_MAIN = frozenset({"task-accept", "task-close", "task-claim", "task-release"})
+
+
+def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=check)
+
+
+def _is_clean_main_checkout(root: Path) -> bool:
+    """True when `root` is a clean Git checkout on `refs/heads/main` with a committed HEAD.
+
+    Controller checkouts stay clean on `main` for `scripts/task_dispatch.py:current()`.
+    Staging task-transition record edits onto a local records branch via a temporary
+    worktree keeps `main` clean without blocking concurrent dispatcher passes.
+    """
+    if not root.is_dir():
+        return False
+    resolved = root.resolve()
+    try:
+        top = _git(resolved, "rev-parse", "--show-toplevel", check=False)
+    except FileNotFoundError:
+        return False
+    if top.returncode or Path(top.stdout.strip()).resolve() != resolved:
+        return False
+    head_ref = _git(resolved, "symbolic-ref", "--quiet", "HEAD", check=False)
+    if head_ref.returncode or head_ref.stdout.strip() != "refs/heads/main":
+        return False
+    if _git(resolved, "rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode:
+        return False
+    status = _git(resolved, "status", "--porcelain", check=False)
+    return status.returncode == 0 and not status.stdout.strip()
+
+
+def _staged_change_paths(worktree: Path) -> list[str]:
+    """Paths modified or created inside `worktree`."""
+    raw = _git(worktree, "status", "--porcelain", "-z").stdout
+    paths: list[str] = []
+    entries = raw.split("\0")
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if not entry:
+            continue
+        code = entry[:2]
+        path = entry[3:]
+        if "R" in code or "C" in code:
+            index += 1
+        if path:
+            paths.append(path)
+    return paths
+
+
+def _projects_prefix(worktree: Path) -> str:
+    from workspace import get_workspace
+
+    settings = get_workspace(worktree) if (worktree / "otto.toml").is_file() else get_workspace()
+    return settings.relative_path("projects").as_posix().rstrip("/")
+
+
+def _extract_staged_plan_card(worktree: Path, paths: list[str]) -> tuple[str | None, str | None]:
+    plan = None
+    card = None
+    prefix = re.escape(_projects_prefix(worktree))
+    tasks_pattern = re.compile(rf"^{prefix}/(\d+)-[^/]+/tasks\.md$")
+    tasks_path = None
+    for path in paths:
+        match = tasks_pattern.fullmatch(path)
+        if match:
+            tasks_path = path
+            plan = match.group(1)
+            break
+    if tasks_path:
+        diff = _git(worktree, "diff", "--unified=0", "--", tasks_path, check=False).stdout
+        for line in diff.splitlines():
+            if line.startswith("+") and not line.startswith("+++") and line[1:].lstrip().startswith("|"):
+                cell = re.match(r"^\+\s*\|\s*(?:\*\*|`)?([^|\s*`]+)", line)
+                if cell:
+                    card = cell.group(1)
+                    break
+    return plan, card
+
+
+def _sanitize_ref_token(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", value)
+    cleaned = re.sub(r"\.{2,}", ".", cleaned).strip("-.")
+    if cleaned.endswith(".lock"):
+        cleaned = cleaned[:-5].strip("-.")
+    return cleaned or "record"
+
+
+def _commit_staged_transition(root: Path, worktree: Path, name: str) -> tuple[str, str] | None:
+    """Commit worktree record edits onto a new local `records/...` branch; None if nothing changed."""
+    import uuid
+
+    paths = _staged_change_paths(worktree)
+    if not paths:
+        return None
+    action = name.removeprefix("task-")
+    plan, card = _extract_staged_plan_card(worktree, paths)
+    parts = [part for part in (plan, card, action) if part]
+    slug = "-".join(_sanitize_ref_token(part) for part in parts) or action
+    branch = f"records/{slug}"
+    while _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False).returncode == 0:
+        branch = f"records/{slug}-{uuid.uuid4().hex[:6]}"
+    _git(worktree, "switch", "--quiet", "-c", branch)
+    _git(worktree, "add", "--", *paths)
+    verb = {
+        "task-accept": "tick {card} [x] (task accept)",
+        "task-close": "tick {card} [x] (task close)",
+        "task-claim": "record {card} claim",
+        "task-release": "record {card} release",
+    }.get(name, f"record {name}")
+    if plan and card:
+        message = f"records({plan}): {verb.format(card=card)}"
+    elif plan:
+        message = f"records({plan}): record {name}"
+    else:
+        message = f"records: {name}"
+    commit_args = ["-c", "commit.gpgsign=false"]
+    if not _git(worktree, "config", "--get", "user.name", check=False).stdout.strip():
+        commit_args.extend(["-c", "user.name=astrid-dev"])
+    if not _git(worktree, "config", "--get", "user.email", check=False).stdout.strip():
+        commit_args.extend(["-c", "user.email=astrid-dev@banodoco.ai"])
+    _git(worktree, *commit_args, "commit", "--quiet", "-m", message)
+    commit_sha = _git(worktree, "rev-parse", "HEAD").stdout.strip()
+    return branch, commit_sha
 
 
 def _run_workflow_transition(root, name, arguments):
+    import tempfile
     from otto.config import load_workspace
     from otto.transitions import invoke
 
+    target = Path(root)
+    stage_on_branch = (
+        name in _STAGE_ON_CLEAN_MAIN
+        and not any(arg in {"--dry-run", "-h", "--help"} for arg in arguments)
+        and _is_clean_main_checkout(target)
+    )
+    staged = None
     try:
-        workspace = load_workspace(Path(root), validate_registrations=False)
-        receipt = invoke(workspace, name, arguments)
+        if stage_on_branch:
+            resolved = target.resolve()
+            with tempfile.TemporaryDirectory(prefix="astrid-transition-") as tmp:
+                worktree = Path(tmp) / "worktree"
+                _git(resolved, "worktree", "add", "--quiet", "--detach", str(worktree), "HEAD")
+                try:
+                    workspace = load_workspace(worktree, validate_registrations=False)
+                    receipt = invoke(workspace, name, arguments)
+                    if receipt.ok:
+                        staged = _commit_staged_transition(resolved, worktree, name)
+                finally:
+                    _git(resolved, "worktree", "remove", "--force", str(worktree), check=False)
+        else:
+            workspace = load_workspace(target, validate_registrations=False)
+            receipt = invoke(workspace, name, arguments)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    print(receipt.render(), end="")
+    rendered = receipt.render()
+    print(rendered, end="")
+    if staged is not None:
+        branch, commit_sha = staged
+        if rendered and not rendered.endswith("\n"):
+            print()
+        print(f"records branch: {branch} ({commit_sha[:12]}; main checkout left clean)")
+        print(f"next: git push origin {branch} && gh pr create --base main --head {branch} --fill")
     return int(not receipt.ok)
+
+def _run_landing_scope(root, arguments):
+    from landing_scope import main as landing_scope
+    return landing_scope(root, arguments)
 
 
 def _run_task_ready(root, arguments):
     """Read-only: list a plan's ready, held, waiting and to-check task cards, or its holders."""
     from types import SimpleNamespace
+    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
+             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
+    if arguments in (["-h"], ["--help"]):
+        print(usage)
+        print("Read the queue. --held lists holders and replies. --free previews chat admissions.")
+        return 0
+
     from otto.config import load_workspace
     from otto_dev import _dev_task_ready_lines
 
-    usage = ("usage: astrid_dev.py task ready <plan> [--held] [--free <n>]\n"
-             "       astrid_dev.py task ready [<plan>] --lane <brief> [--held] [--free <n>]")
     options = SimpleNamespace(plan=None, held=False, lane=None, free=None)
     rest = list(arguments)
     try:
@@ -116,20 +279,33 @@ def _run_task_ready(root, arguments):
 
 
 def _run_task_flow(root, arguments, pulse=False):
-    """Read-only: throughput per deployer lane (writers working, queue depth, starts, accepts), or
+    """Read-only: throughput per dispatcher lane (writers working, queue depth, starts, accepts), or
     with `pulse`, what happened in the window at release, lane and plan level, with red flags."""
     from types import SimpleNamespace
+    usage = (f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--release N] "
+             "[--hours N]")
+    if arguments in (["-h"], ["--help"]):
+        print(usage)
+        print("Dispatcher lanes only. Specify --release N for the correct release and capacity.")
+        print("Events, distinct cards and flags (default 3h). Use --hours 1 for STATUS." if pulse else
+              "Current holders, capacity, queue depth and timings (default 24h).")
+        return 0
+
     from otto.config import load_workspace
     from task_flow import task_flow_lines, task_pulse_lines
 
-    usage = f"usage: astrid_dev.py task {'pulse' if pulse else 'flow'} [--lane <brief>] [--hours N]"
-    options = SimpleNamespace(lane=None, hours=3 if pulse else 24)
+    # --release reads that release's lane briefs and account cap; without it, the lowest Draft release.
+    options = SimpleNamespace(lane=None, release=None, hours=3 if pulse else 24)
     rest = list(arguments)
     try:
         while rest:
             word = rest.pop(0)
             if word == "--lane" and rest and options.lane is None:
                 options.lane = rest.pop(0)
+            elif word == "--release" and rest and options.release is None:
+                options.release = int(rest.pop(0))
+                if options.release < 1:
+                    raise ValueError(usage)
             elif word == "--hours" and rest:
                 options.hours = int(rest.pop(0))
                 if options.hours < 1:
@@ -149,12 +325,26 @@ def _run_task_flow(root, arguments, pulse=False):
     return 0
 
 
+_TASK_REPORTS = {
+    "pulse": ("Starts, acceptances and flags in a time window", lambda root, args: _run_task_flow(root, args, pulse=True)),
+    "flow": ("Current throughput, writers and spare capacity", _run_task_flow),
+    "ready": ("Ready cards, holds and admission preview", _run_task_ready),
+    "landing-scope": ("Compare a PR with one card's allowed paths", _run_landing_scope),
+}
+
+
 def main(argv=None, *, root=ROOT, registry=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for group, actions in _TRANSITION_COMMANDS.items():
-        workflow = commands.add_parser(group, help=f"Run a {group} workflow transition")
-        workflow.add_argument("action", choices=tuple(actions), help="Transition to run")
+        reports = _TASK_REPORTS if group == "task" else {}
+        description = f"Run a {group} workflow transition"
+        if reports:
+            description += " or read a task report"
+        notes = "\n".join(f"  {name:<15} {detail}" for name, (detail, _) in reports.items())
+        workflow = commands.add_parser(group, help=description, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                       epilog=f"Read-only reports:\n{notes}" if notes else None)
+        workflow.add_argument("action", choices=(*actions, *reports), help="Action to run")
     commands.add_parser("submit", help="Submit a workflow document through Otto")
     commands.add_parser("list", help="List each check's id, trigger and description")
     from project_query import add_arguments as add_project_arguments
@@ -184,11 +374,16 @@ def main(argv=None, *, root=ROOT, registry=None):
     start_check.add_argument("number", type=int)
     release_command = commands.add_parser("release", help="Release coordination tools")
     release_subcommands = release_command.add_subparsers(dest="release_action", required=True)
+    release_subcommands.add_parser("contributions", help="Read outside requests, owners and next actions")
+    release_subcommands.add_parser("contribution-request", help="Post a contribution request or preview with --dry-run")
     status = release_subcommands.add_parser("status", help="Reconcile included plan records")
     status.add_argument("number", type=int)
     mode = status.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Refresh the draft release's recorded plan status")
     mode.add_argument("--check", action="store_true", help="Check the draft snapshot is current")
+    mode.add_argument("--cards", action="store_true",
+                      help="List each lane's cards with Otto's verdict, blockers and chokepoints (live GitHub reads)")
+    mode.add_argument("--json", action="store_true", help="Print the --cards data as JSON")
     impact = commands.add_parser("impact", help="Describe affected proof in shadow mode (never skip checks)")
     impact.add_argument("--base")
     impact.add_argument("--candidate")
@@ -206,15 +401,6 @@ def main(argv=None, *, root=ROOT, registry=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     # Parse only the Dev command prefix, leaving the complete argument tail
     # (including flags before positionals and --help) to Otto's parser.
-    if argv[:2] == ["task", "ready"]:
-        return _run_task_ready(root, argv[2:])
-    if argv[:2] == ["task", "flow"]:
-        return _run_task_flow(root, argv[2:])
-    if argv[:2] == ["task", "pulse"]:
-        return _run_task_flow(root, argv[2:], pulse=True)
-    if argv[:2] == ["task", "landing-scope"]:
-        from landing_scope import main as landing_scope
-        return landing_scope(root, argv[2:])
     if argv[:2] == ["release", "contributions"]:
         from release_contributions import main_list
         return main_list(root, argv[2:])
@@ -223,6 +409,9 @@ def main(argv=None, *, root=ROOT, registry=None):
         return main_request(root, argv[2:])
     if argv and argv[0] in _TRANSITION_COMMANDS:
         args = parser.parse_args(argv[:2])
+        if args.command == "task" and args.action in _TASK_REPORTS:
+            _, report = _TASK_REPORTS[args.action]
+            return report(root, argv[2:])
         return _run_workflow_transition(root, _TRANSITION_COMMANDS[args.command][args.action], argv[2:])
     if argv and argv[0] == "submit":
         return _run_workflow_transition(root, "submit", argv[1:])
@@ -362,7 +551,8 @@ def main(argv=None, *, root=ROOT, registry=None):
     if args.command == "release":
         from release_status import run
         try:
-            return run(Path(root), args.number, refresh=args.refresh, check=args.check)
+            return run(Path(root), args.number, refresh=args.refresh, check=args.check,
+                       cards=args.cards, as_json=args.json)
         except (ValueError, OSError) as exc:
             print(f"ERROR release status: {exc}")
             return 1
