@@ -1230,6 +1230,14 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
                           "command run just `--collect-only -q` on its files. Hosted proof runs the full "
                           "integration suites on your pushed commit. Commit before you finish. ")
 
+# A native author judges instead of typing: its routine work goes to scripts/unit_helper.py
+# (owner, 14 Dec 2026: Opus provides judgment and Muse or GLM do the work).
+FARM_OUT_NOTE = (
+    "You are the judge, not the typist: send implementation, search, test runs and mechanical edits to "
+    "`scripts/unit_helper.py` (route N for routine work, route X for hard work), which runs one bounded "
+    "sub-task in a scratch worktree and returns its diff. Review each returned diff, apply what is right, "
+    "write yourself only what needs your judgment, and name each helper call in your reply.\n")
+
 
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
@@ -1267,6 +1275,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         )
         + f"Decide yourself anything inside May touch that keeps every existing assertion. "
         f"Then stop. Do not merge, tick tasks.md or start another task.\n"
+        + (FARM_OUT_NOTE if native else "")
     )
 
 
@@ -1631,6 +1640,65 @@ def _worker_env(provider: str, cache_dir: Path, *, keep_host_home: bool = False)
     return env
 
 
+def worker_command(provider: str, model: str, prompt_file: Path, response: Path, worktree_path: Path, *,
+                    max_steps: int = DEFAULT_MAX_STEPS, effort: str | None = None,
+                    muse_cli_login: bool = False, codex_binding: dict | None = None) -> tuple[list[str], str]:
+    """One CLI worker's argv and its stdin: `muse exec` for Muse, `codex exec` for Codex.
+
+    Muse Standard reads `META_API_KEY` from stdin only (`--api-key-stdin`), never from argv. A bound
+    Codex route confines its shell commands to `CODEX_COMMAND_ENV`; the key itself is passed by
+    `run_worker`, by environment name only.
+    """
+    if provider == "muse":
+        cmd = ["muse", "exec", "--provider", "meta", "--model", model,
+               "--contributor-mode", "off", "--prompt-file", str(prompt_file),
+               "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
+               "--json", "--yolo"]
+        stdin = ""
+        if not muse_cli_login:
+            if not os.environ.get("META_API_KEY"):
+                raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
+            cmd.append("--api-key-stdin")
+            stdin = os.environ["META_API_KEY"] + "\n"
+    else:
+        cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
+               "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
+        if codex_binding:
+            names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
+            cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
+                          "-c", "shell_environment_policy.ignore_default_excludes=true"]
+        stdin = prompt_file.read_text(encoding="utf-8")
+    return cmd, stdin
+
+
+def run_worker(cmd: list[str], stdin: str, worktree_path: Path, *, provider: str, cache_dir: Path,
+               timeout_seconds: float, muse_cli_login: bool = False,
+               codex_binding: dict | None = None) -> subprocess.CompletedProcess[str]:
+    """Run one CLI worker (`worker_command`) in `worktree_path` under a fresh HOME (`_worker_env`).
+
+    A bound Codex route gets a private CODEX_HOME inside that HOME, removed with it. The key goes by
+    environment only, by name from the binding, never in argv, files or logs.
+    """
+    worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
+    try:
+        if codex_binding:
+            home = Path(worker_env["HOME"]) / ".codex"
+            home.mkdir(mode=0o700)
+            shutil.copyfile(codex_binding["config"], home / "config.toml")
+            (home / "config.toml").chmod(0o600)
+            worker_env["CODEX_HOME"] = str(home)
+            key_env = codex_binding.get("key_env")
+            if key_env:
+                if not os.environ.get(key_env):
+                    raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
+                worker_env[key_env] = os.environ[key_env]
+        return subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
+                               input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
+    finally:
+        if worker_env.get("HOME") != os.environ.get("HOME"):
+            shutil.rmtree(worker_env["HOME"], ignore_errors=True)
+
+
 def run_ember_card(**kwargs) -> dict:
     """Compatibility entry point for the existing Ember CLI and callers."""
     if not kwargs.get("muse_cli_login") and not os.environ.get("META_API_KEY"):
@@ -1870,27 +1938,12 @@ def run_card(
                        "Proof: <selectors> line, and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
         stage = f"{provider} exec"
-        if provider == "muse":
-            cmd = ["muse", "exec", "--provider", "meta", "--model", model,
-                   "--contributor-mode", "off", "--prompt-file", str(prompt_file),
-                   "--max-model-steps", str(max_steps), "--workspace", str(worktree_path),
-                   "--json", "--yolo"]
-            stdin = ""
-            if not muse_cli_login:
-                if not os.environ.get("META_API_KEY"):
-                    raise _WorkerBlocked("Muse Standard requires META_API_KEY or explicit CLI login")
-                cmd.append("--api-key-stdin")
-                stdin = os.environ["META_API_KEY"] + "\n"
-        elif provider == "deepseek-flash":
+        if provider == "deepseek-flash":
             pass  # Runs through the Modal OMP harness below, not a local CLI.
         elif not native_handoff:
-            cmd = ["codex", "exec", "--json", "--model", model, "--sandbox", "workspace-write",
-                   "-c", f'model_reasoning_effort="{effort}"', "--output-last-message", str(response), "-"]
-            if codex_binding:
-                names = ",".join(f'"{n}"' for n in CODEX_COMMAND_ENV)
-                cmd[-1:-1] = ["-c", f"shell_environment_policy.include_only=[{names}]",
-                              "-c", "shell_environment_policy.ignore_default_excludes=true"]
-            stdin = prompt_file.read_text(encoding="utf-8")
+            cmd, stdin = worker_command(provider, model, prompt_file, response, worktree_path,
+                                        max_steps=max_steps, effort=effort, muse_cli_login=muse_cli_login,
+                                        codex_binding=codex_binding)
         attempt = None
         if provider == "deepseek-flash":
             # The ledger reserves before the start acknowledgement: a refused reserve starts no
@@ -1928,26 +1981,9 @@ def run_card(
                 raise _WorkerBlocked(f"{stage} failed (exit {exit_code}, steps={steps})")
         else:
             # An explicit Muse CLI login lives in the host HOME; every other run gets a clean one.
-            worker_env = _worker_env(provider, cache_dir, keep_host_home=provider == "muse" and muse_cli_login)
-            try:
-                if codex_binding:
-                    # A private CODEX_HOME inside the fresh HOME, removed with it. The key goes by
-                    # environment only, by name from the permit, never in argv, files or logs.
-                    home = Path(worker_env["HOME"]) / ".codex"
-                    home.mkdir(mode=0o700)
-                    shutil.copyfile(codex_binding["config"], home / "config.toml")
-                    (home / "config.toml").chmod(0o600)
-                    worker_env["CODEX_HOME"] = str(home)
-                    key_env = codex_binding.get("key_env")
-                    if key_env:
-                        if not os.environ.get(key_env):
-                            raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
-                        worker_env[key_env] = os.environ[key_env]
-                proc = subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
-                                      input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
-            finally:
-                if worker_env.get("HOME") != os.environ.get("HOME"):
-                    shutil.rmtree(worker_env["HOME"], ignore_errors=True)
+            proc = run_worker(cmd, stdin, worktree_path, provider=provider, cache_dir=cache_dir,
+                              timeout_seconds=timeout_seconds, muse_cli_login=muse_cli_login,
+                              codex_binding=codex_binding)
             if provider == "muse":
                 steps = parse_muse_json_steps(proc.stdout)
             else:
