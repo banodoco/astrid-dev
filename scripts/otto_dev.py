@@ -4981,6 +4981,11 @@ def _dev_direct_main_run(ctx, repository, pull, merge, reference, warnings):
                              "post a receipt that names the full merge SHA and pass its URL")
         return link
     if not actions:
+        if repository in _dev_pack_pr_repositories(ctx):
+            raise ValueError(
+                f"--run for a direct release-main landing in pack-PR repository {repository} must be "
+                f"https://github.com/{repository}/actions/runs/<id> on the PR head or the merge, or "
+                f"an issue comment URL on {ctx.repository} that contains the full merge SHA {merge}")
         raise ValueError(f"--run for a direct release-main landing must be "
                          f"https://github.com/{repository}/actions/runs/<id> on the PR head or the merge")
     if actions[1].casefold() != repository:
