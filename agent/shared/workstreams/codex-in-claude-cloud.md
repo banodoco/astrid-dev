@@ -108,13 +108,19 @@ CODEX_BOARD=banodoco/astrid-dev#<board issue> CODEX_ME=<manager id> CODEX_HOST=<
 - **Resumes:** `6` is the maximum number of times it resumes a Codex session that stopped before finishing.
 - **Finish line:** the prompt must tell Codex to end with `RUN-STATUS: DONE`, `RUN-STATUS: BLOCKED: <reason>`, or `RUN-STATUS: WAITING` (see [The run board](#the-run-board)).
 
-Then arm the keep-alive with the Bash tool's `run_in_background` (timeout 7200000). Re-arm it at every check-in, with all live runs:
+### Arm the keep-alive as a tracked background task
+
+A Claude Cloud session with no harness-tracked background task counts as idle, and its VM can be paused and restored, which ends every process in it: the runner, Codex and the keep-alive. A process started with `setsid`, `nohup` or `&` does not count as activity. That is what happened on 14 Dec 2026: the dependable lane started `codex-hold.sh` with `setsid nohup ... &`, the session counted as idle, its VM was paused and restored, and Plan 90's LAND-FX-1 lost about 2 hours.
+
+So `codex-hold.sh` and every unit launch go through the Bash tool's `run_in_background`, never `&`, `nohup` or `setsid`. Arm the keep-alive with it (timeout 7200000), and re-arm it at every check-in, with all live runs:
 
 ```bash
 agent/shared/workstreams/codex-in-claude-cloud/codex-hold.sh <run-dir> [<run-dir> ...]
 ```
 
-It keeps the session busy for about 55 minutes, then exits so the next check-in re-arms it. Every 30 seconds it checks each run:
+Only the runner and the daemon are started detached, because each has to keep running after the command that started it ends: the launch line returns at once, the hold exits to wake you, and the SessionStart hook is stopped after 10 seconds. Neither of them keeps the session awake; that is the hold's job.
+
+It keeps the session busy for about 70 minutes, then exits so the next check-in re-arms it. Seventy minutes is longer than the hour between check-ins, so an armed hold outlasts the next wake whenever in the hour it was armed, and the session does not count as idle while it waits. Every 30 seconds it checks each run:
 - **Runner gone:** if the runner process has disappeared while the run is unfinished, it restarts it. The runner saved its arguments in `runner.args` and `runner.env`, and resumes the same Codex session. After three failed restarts, it exits with `RESTART FAILED`.
 - **Wake the host:** it exits when the run board has a new post addressed to you that needs action (any type but STATUS and ACK), printing every new post, or when a run reaches `done`, `blocked`, `gave-up` or `waiting`. `host.cursor` in the run folder records the last post it printed.
 
@@ -122,10 +128,11 @@ It keeps the session busy for about 55 minutes, then exits so the next check-in 
 
 ### Restarts kill everything
 
-A restart of the Claude session's worker kills every process in the container: the runner, Codex and the keep-alive. Restarting is safe: Codex rebuilds its state from the run board, `run.yaml`, `tasks.md`, and its branches and worktrees, and resumes from `codex.log` without losing work. Three layers bring a run back, from fastest to most durable:
+A restart of the Claude session's worker kills every process in the container: the runner, Codex and the keep-alive. Restarting is safe: Codex rebuilds its state from the run board, `run.yaml`, `tasks.md`, and its branches and worktrees, and resumes from `codex.log` without losing work. The first layer keeps a restart from happening; the other three bring a run back, from fastest to most durable:
 
 | Layer | Survives a restart | What it does |
 | --- | --- | --- |
+| Staying busy (a tracked `codex-hold.sh`) | Prevents it | A session with a harness-tracked background task does not count as idle, so its VM is not paused and restored. Keep the hold armed through `run_in_background` at every wake, and never start it or a unit with `&`, `nohup` or `setsid` ([why](#arm-the-keep-alive-as-a-tracked-background-task)). |
 | `codex-hold.sh` (background task) | No | Restarts a dead runner and wakes you on a board post to you or a finished run. Re-arm it at every check-in. |
 | `codex-hold-daemon.sh` (SessionStart hook) | Yes, when the session resumes | Restarts a dead runner within 30 seconds of the session starting again, without waiting for you. Wakes nobody. |
 | Hourly check-in (a scheduled task) | Yes, server-side | The only thing that wakes you after a restart, and your hosting check-in. A restart can therefore leave a run idle for up to an hour; a brief that can't accept that names a shorter hosting cadence. |
@@ -188,7 +195,7 @@ A Release 17 X unit started as `x-unit.sh <workdir> <prompt> <outdir> workspace-
 
    Start it once by hand with the same command. If an older daemon is running, stop it first (`kill "$(cat /tmp/codex-hold-daemon.lock.pid)"`) so the new copy takes the lock. Units list themselves in `~/codex/runs.txt`. The daemon inherits the session's environment, which is where `MODAL_PROXY_TOKEN` comes from; the runner checks that the name is set before it calls Codex, and never writes the value.
 
-**Launch each X unit** in place of the `x-unit.sh` line, with the Bash tool's `run_in_background` (timeout 7200000) as before, and a fresh `<outdir>` per unit:
+**Launch each X unit** in place of the `x-unit.sh` line, with the Bash tool's `run_in_background` (timeout 7200000) as before, never `&`, `nohup` or `setsid` ([why](#arm-the-keep-alive-as-a-tracked-background-task)), and a fresh `<outdir>` per unit:
 
 ```bash
 CODEX_UNIT=<unit id> CODEX_SANDBOX=workspace-write CODEX_UNIT_CONFIG=~/r17w/codex-glm.toml CODEX_KEY_ENV=MODAL_PROXY_TOKEN \

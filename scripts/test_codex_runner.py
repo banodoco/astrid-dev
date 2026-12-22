@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "agent" / "shared" / "workstreams" / "codex-in-claude-cloud"
 RUNNER = TOOLS / "codex-runner.sh"
 DAEMON = TOOLS / "codex-hold-daemon.sh"
+HOLD = TOOLS / "codex-hold.sh"
 WATCH = TOOLS / "unit-watch.sh"
 SID = "11111111-2222-3333-4444-555555555555"
 
@@ -206,6 +207,42 @@ class CodexRunnerTests(RunnerCase):
             daemon.wait()
         self.assertIn("UNCERTAIN unit ts19-n7", (self.home / "codex" / "alerts.log").read_text())
         self.assertEqual(self.read("status"), "done")  # the finished unit is left alone
+
+    def test_hold_with_no_hold_seconds_keeps_the_session_busy_for_70_minutes(self):
+        # A stub clock: `date +%s` reads a file the test moves, and counts its reads.
+        clock = self.fake / "clock"
+        clock.write_text("1700000000\n")
+        date = self.fake / "bin" / "date"
+        date.write_text('#!/usr/bin/env bash\necho x >> "$FAKE_DIR/clock-reads"\n'
+                        '[ "$1" = +%s ] && cat "$FAKE_DIR/clock" || echo 1970-01-01T00:00:00Z\n')
+        date.chmod(0o755)
+
+        def reads():
+            path = self.fake / "clock-reads"
+            return len(path.read_text().splitlines()) if path.exists() else 0
+
+        run = self.tmp / "hold-run"
+        run.mkdir()
+        (run / "status").write_text("running\n")
+        env = dict(self.env, HOLD_TICK="1")
+        env.pop("HOLD_SECONDS", None)
+        out = self.tmp / "hold.out"
+        with out.open("w") as sink:
+            hold = subprocess.Popen(["bash", str(HOLD), str(run)], env=env, start_new_session=True,
+                                   stdout=sink, stderr=subprocess.DEVNULL)
+        def stop():
+            if hold.poll() is None:
+                os.killpg(hold.pid, signal.SIGKILL)
+            hold.wait()
+        self.addCleanup(stop)
+        self.assertTrue(self.wait_for(lambda: reads() >= 2))  # the deadline is set, and the first check ran
+        clock.write_text(f"{1700000000 + 4199}\n")  # one second short of 70 minutes
+        seen = reads()
+        self.wait_for(lambda: hold.poll() is not None or reads() >= seen + 2)
+        self.assertIsNone(hold.poll())  # it kept holding through the next tick
+        clock.write_text(f"{1700000000 + 4200}\n")  # the default deadline
+        self.assertTrue(self.wait_for(lambda: hold.poll() is not None))
+        self.assertEqual((hold.returncode, out.read_text().strip()), (0, "STILL RUNNING (re-arm codex-hold.sh)"))
 
 
 def git(cwd, *args):
