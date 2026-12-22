@@ -772,6 +772,10 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
             # A non-pack repository still requires an Actions run URL for --pr.
             with self.assertRaisesRegex(ValueError, "--run for a direct release-main landing must be"):
                 dev._dev_direct_main_run(ctx, "banodoco/astrid-agent", pull, self.MERGE, receipt, [])
+            # Passing a PR URL instead of a receipt comment URL on a pack-PR repo explains the receipt option.
+            with self.assertRaisesRegex(ValueError, "an issue comment URL on banodoco/astrid-dev that contains the full merge SHA"):
+                dev._dev_direct_main_run(ctx, repo, pull, self.MERGE,
+                                         f"https://github.com/{self.PACK_REPO}/pull/102", [])
 
 
 class DevPackVenuePairsTests(unittest.TestCase):
