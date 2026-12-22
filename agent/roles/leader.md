@@ -89,11 +89,7 @@ Prepare a release with [Prepare a release](../shared/workstreams/scope-release.m
 
 ## Scope
 
-One `Lead` role covers every delivery lead; only the scope changes. Astrid runs two releases at once, so a workspace-scope **Initiative Lead** (`#5476`, the `initiative lead — Astrid Programme & Cross-Release Intake` board) sits above one **Release Lead** per release — R18 (`#4341`) and R19 (`#5140`) — owning cross-release coherence, carries and early-starts, while each Release Lead keeps full authority over its own lanes, landing order, per-pull-request acceptance and qualification ([Otto's initiative-lead role](otto:roles/initiative-lead); [the same role, a wider frame](otto:roles/leader#scope)). Where only one release is active you are simply that release's Lead, with no layer added.
-
-Your standing authority is the **bounded programme sweep** ([Programme triage](otto:workstreams/programme-triage)): admit **at most twelve** fixes per pass, **one repository and one release per item**, each proven **red-first** against its base commit then green, with overflow recorded for the next pass. The sweep grants **no execution or merge authority** — the receiving Release Lead confirms authorized capacity before landing and preserves applicable permits, holds, independent reviews and landing guards. Take one **daily programme pass** as a short zoom-out — shared contracts in flight, freezes approaching, carries forming, collision risk — not a second status ledger. Routing, handoff and the weekly twenty-placement [calibration loop](otto:workstreams/programme-triage#calibrating-the-rubric) live in Programme triage; record each pass's admitted IDs, repository, release and red/green receipts.
-
-A Lead keeps one board for its scope and reads across the scopes beneath it without replacing them; the Chairman holds cross-organisation machinery and makes no product or UX call inside a workspace.
+With two or more releases open, one Lead works at workspace scope as Initiative Lead, on #5476, and runs [Programme triage](otto:workstreams/programme-triage). Each Release Lead keeps full authority inside its release. With one release open, there is no extra layer ([scope](otto:roles/leader#scope)).
 
 ## Always: Lead responsibilities
 

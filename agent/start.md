@@ -36,8 +36,7 @@ skill: true
 | --- | --- |
 | Bug, small fix, docs or maintenance | [Issue](../docs/contribution-workflow.md#issues) and focused PR. [Bug fixing](shared/workstreams/bugfix.md) handles incidents; [Iterate](shared/workstreams/iterate.md) handles scoped repairs |
 | Many open bugs or frictions to work through, such as a release's issue list | [Triage](shared/workstreams/triage.md) sorts them into a [sweep plan](shared/glossary.md) and cause notes |
-| Cross-release intake: items arriving faster than the releases that own them | [Programme triage](otto:workstreams/programme-triage): one terminal home per item by a first-match rubric, then recalibrate against the placements it actually made |
-| Moving Otto's roles and workstreams into this workspace at a pin bump | [Sync guidance](otto:workstreams/sync-guidance): pin bump, direct port and a gated overlay pilot, each green before the next |
+| Cross-release intake: items arriving faster than the releases that own them | [Programme triage](shared/workstreams/triage.md#cross-release-front-door-5476): the `#5476` front door — one terminal home per item by Otto's first-match rubric |
 | A slow action needs repeated measurement and discovery | A [speed plan](shared/glossary.md): name the action, its fixture and a budget, then [Plan](shared/workstreams/plan.md) it with the speed template |
 | A finding a running plan should not fix itself | [Follow-up](shared/workstreams/follow-up.md): an existing project, an issue, a new project, or now with the owner |
 | Work you already did outside a release, to ship in one | [Contribute it to a release](shared/workstreams/release-contribution.md) (miscellaneous release contribution): an issue, a `release/<NN>/<topic>` branch, a request on the Lead's board, then the normal landing |

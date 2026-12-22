@@ -30,28 +30,26 @@ Enter through [astrid-dev](../../start.md) and its [domain map](../domains.md). 
 
 ## Cross-release front door (`#5476`)
 
-Every incoming cross-release item — Friction Scout finding, cross-release contributor PR/issue, bug report or vision-gap intake — lands on the Initiative Lead board **`#5476`** (`board: initiative lead — Astrid Programme & Cross-Release Intake`) first and resolves to **exactly one** terminal home. Route each item by [Otto's programme-triage first-match rubric](otto:workstreams/programme-triage#the-first-match-rubric) — read down its seven steps and take the **first that matches**, because the order runs cheapest and most reversible first and only its last owner step asks the owner. Dev names only the terminal home each matched outcome lands in; it adds **no second rubric**:
+Every incoming cross-release item — Friction Scout finding, cross-release contributor PR/issue, bug report or vision-gap intake — lands on the Initiative Lead board **`#5476`** (`board: initiative lead — Astrid Programme & Cross-Release Intake`) first and resolves to **exactly one** terminal home. Route each item by [Otto's programme-triage first-match rubric](otto:workstreams/programme-triage#the-first-match-rubric) — read down its seven steps and take the **first that matches**, because the order runs cheapest and most reversible first and only its last owner step asks the owner. Dev adds **no second rubric**: this table is the rubric's Dev rendering, one row per Otto step, and names only the terminal home each step lands in.
 
-| # | Outcome | Terminal home |
+| Otto step | Outcome | Terminal home |
 | --- | --- | --- |
-| 1 | **Fix now** — bounded, verifiable, this session/next green | PR merged to the owning repo `main` (shared `astrid-dev` plumbing/records PRs here; product fixes route via Outcome 2 or 3), issue closed with merge SHA |
-| 2 | **Assign to R18** — belongs to the running release | Standing intake row on `#4341` (`release:18`) |
-| 3 | **Assign to R19** — belongs to the next release | Standing intake row on `#5140` (`release:19`) |
-| 4 | **Defer** — real but not now | R20/backlog (`backlog` label), read at triage |
-| 5 | **Decline** — not real / out of scope | Closed with an explicit reason |
-| 6 | **Escalate to Peter** — scope, spend, machine, publication, or a scope decision | Single consolidated recommendation to `@peteromallet`, flagged separately |
+| 1 | **Already owned** — an open issue, plan or pull request already covers the symptom | Alias pointing at the canonical item; file nothing new |
+| 2 | **A deliberate boundary** — it reproduces, but the boundary is intended | Closed with the accepted design evidence |
+| 3 | **Release-local immediate harm** — active damage inside one release now | An urgent `REQUEST` on that release's Lead board |
+| 4 | **One release, mergeable** — a defect inside one open release's repository, one owner's scope, provable by a focused test | A standing intake row on that release's Lead board |
+| 5 | **Cross-release coherence** — a shared contract, schema, module boundary or pipeline | Stays on `#5476` as a coherence item, or a dated carry naming the release that revisits it |
+| 6 | **An unowned structural invariant that needs the owner now** | One proposal to `@peteromallet`, flagged separately |
+| 7 | **Otherwise** — real but not now | The `backlog` label, with its dated recheck and named owner |
 
 **Front-door rules:**
 - Never spray an item across lane boards and never write an item directly into `plans/*/inputs.md`.
 - An item is only routed once it carries a **row link**, **closure proof (merge SHA)**, or **dated next check** — never assert a release placement that the target Release Lead has not accepted.
 - Use `python3 scripts/boards.py` as the canonical board discovery surface (`find_boards` discovers `#5476` alongside live release and lane boards) before assigning or rerouting sweep items.
 - Run `python3 scripts/boards.py health initiative --only untriaged` on a 24 h cadence to surface open issues older than 24 h lacking `backlog`, `planned` or `claimed` (with pending `idea`s counted separately; a failed read reports `unknown` and exits non-zero rather than passing silently).
+- A bounded, verifiable fix to `astrid-dev`'s own plumbing is **not** a rubric outcome: send it straight to [Iterate](iterate.md) and keep it off `#5476`.
 
-**Calibrate the front door.** A rubric is a claim about where items belong, worth only what its placements prove. Recalibrate on [Otto's fixed loop](otto:workstreams/programme-triage#calibrating-the-rubric) rather than defending the wording:
-- Score up to **twenty new resolved placements** a week, retaining incomplete samples until twenty are scored, and reconcile each placement once.
-- Score the **misfires, not the total**: a placement that ended somewhere the matched step would not have sent it — routed to the owner when the release step would have taken it, filed on a lane that could not merge it, carried when it should have been closed.
-- **Amend at the threshold.** Two or more misfires in twenty is a rubric fault, not twenty item-specific mistakes: change the offending step in Otto's programme triage and re-run the loop on the next twenty. One misfire is noise; a repeated one is a missing rule.
-- **Record the amendment, not the argument.** The loop's product is a shorter, sharper rubric with its evidence, never a longer thread about individual items.
+**Calibrate the front door** on [Otto's fixed loop](otto:workstreams/programme-triage#calibrating-the-rubric): score the week's placements, score the misfires and amend at the threshold there, not here.
 
 ## Steps
 
