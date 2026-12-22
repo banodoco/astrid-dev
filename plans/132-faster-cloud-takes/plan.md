@@ -8,11 +8,11 @@
 
 **Status:** active
 
-**Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
+**Owner:** `generation-speed-orchestrator` (Release 19 generation-speed lane; owner-appointed 20 Dec 2026; Lead replacement ruling, 22 Dec 2026)
 
 **Estimate:** About 3–4 engineering days.
 
-**Waiting on:** The dependable deployer's eligible cards; CT-1 and CT-9 are N (Ember), and M additionally waits for the owner's go on spend.
+**Waiting on:** The generation-speed deployer's eligible cards; CT-1 and CT-9 are N (Ember), and M additionally waits for the owner's go on spend.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it.
 
