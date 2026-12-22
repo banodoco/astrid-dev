@@ -1052,23 +1052,33 @@ def exists_at(repo, sha, nid):
 # ---- temp dirs
 
 def rmtree_hard(p):
-    """rm -rf that also clears read-only dirs (some installs leave 0555 trees that shutil.rmtree cannot empty)."""
+    """rm -rf that also clears read-only dirs (some installs leave 0555 or 0000 trees shutil.rmtree cannot empty)."""
     p = Path(p)
 
     def onexc(func, path, exc):
-        try:
-            os.chmod(os.path.dirname(path), 0o700)
-            if os.path.isdir(path) and not os.path.islink(path):
-                os.chmod(path, 0o700)
-            func(path)
-        except OSError:
-            pass
+        # rmtree hands us the callable that failed: os.unlink/os.rmdir/os.remove take one path, but a directory
+        # rmtree cannot open is reported with os.open, which needs a flags argument. Retrying it as func(path)
+        # raised TypeError and aborted the whole cleanup (losing the verdict), so chmod the tree open first and
+        # retry only the one-path removers; whatever is left is swept by the chmod -R + rm -rf fallback below.
+        for d in (os.path.dirname(path), path):
+            try:
+                if os.path.isdir(d) and not os.path.islink(d):
+                    os.chmod(d, 0o700)
+            except OSError:
+                pass
+        if func in (os.unlink, os.rmdir, os.remove):
+            try:
+                func(path)
+            except OSError:
+                pass
     if sys.version_info >= (3, 12):
         shutil.rmtree(p, onexc=onexc)
     else:  # pragma: no cover
         shutil.rmtree(p, onerror=onexc)
     if p.exists() or p.is_symlink():
-        subprocess.run(["chmod", "-R", "u+rwX", str(p)], capture_output=True)
+        # Two passes: the first chmod makes a 0000 directory traversable, the second reaches its children.
+        for _ in range(2):
+            subprocess.run(["chmod", "-R", "u+rwX", str(p)], capture_output=True)
         subprocess.run(["rm", "-rf", str(p)], capture_output=True)
 
 
