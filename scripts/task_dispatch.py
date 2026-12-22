@@ -3649,7 +3649,7 @@ def tick(args):
                     proofs.append({k: result[k] for k in ("holder", "status", "proof_state", "run_url", "comment",
                                                           "pr_to_open")
                                    if k in result})
-                    if result["status"] not in {"PROOF_PENDING", "READY-PROOF"}:
+                    if result["status"] not in NORMAL_DELIVERY_STATUSES:
                         holds.append(f"{key}: {result.get('reason', result['status'])}")
             except Exception as exc:
                 holds.append(f"{key}: {reason(exc)}")
@@ -3810,6 +3810,17 @@ def pass_failure_holds(holds):
     return [hold for hold in (holds or ()) if not REVIEW_HOLD.fullmatch(hold)]
 
 
+# Routine delivery statuses where the dispatcher worked cleanly: a worker's published BLOCKED
+# report (or a cleanly published failed hosted proof) is a normal card outcome, never a
+# pass/host failure (TOOL-FAULT #7927658010). Unposted failures become RECONCILE/PUBLISHING.
+NORMAL_DELIVERY_STATUSES = frozenset({"READY-PROOF", "PROOF_PENDING", "BLOCKED"})
+
+
+def pass_failure_results(results):
+    """Worker results that represent a delivery or host failure (e.g. RECONCILE, DIED)."""
+    return [row for row in (results or ()) if row.get("status") not in NORMAL_DELIVERY_STATUSES]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope_args = parser.add_mutually_exclusive_group(required=True)
@@ -3906,7 +3917,7 @@ def main():
             report.update(refreshed(done))
         code = int(bool((args.execute or args.preflight) and pass_failure_holds(report.get("holds")))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
-                   or any(r["status"] not in {"READY-PROOF", "PROOF_PENDING"} for r in report.get("results", [])))
+                   or bool(pass_failure_results(report.get("results"))))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.

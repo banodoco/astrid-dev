@@ -588,6 +588,97 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(json.loads(receipt.read_text())["exit"], 1)
 
+    def test_cli_exits_zero_for_routine_blocked_deliveries(self):
+        """A cleanly delivered BLOCKED result or proof is a normal card stop, not a host/pass failure (#7927658010)."""
+        self.stub(d, "current")
+        self.stub(d, "check_permit")
+        receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
+
+        def run_cli(holds=(), results=(), proofs=()):
+            report = self.empty_report(holds=list(holds), results=list(results))
+            if proofs:
+                report["proofs"] = list(proofs)
+            self.stub(d, "tick", side_effect=lambda *a, **k: dict(report))
+            argv = ["task_dispatch.py", "--lane", self.spec.lane, "--execute", str(self.args.execute),
+                    "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        blocked = {
+            "holder": "steerable-motion-141-EX-5-1",
+            "card": "EX-5",
+            "status": "BLOCKED",
+            "reason": "worker left no new commit or has uncommitted changes",
+        }
+        # Exact #7927658010 trigger: routine review hold + delivered BLOCKED result.
+        code, out, saved = run_cli(holds=["Plan 140 awaits independent review"], results=[blocked])
+        self.assertEqual((code, saved["exit"]), (0, 0))
+        self.assertEqual(out["holds"], ["Plan 140 awaits independent review"])
+        self.assertEqual(out["results"], [blocked])
+
+        # Standalone BLOCKED and mixed normal delivery statuses exit 0.
+        code, out, saved = run_cli(results=[
+            blocked,
+            {"card": "EX-6", "status": "READY-PROOF"},
+            {"card": "EX-7", "status": "PROOF_PENDING"},
+        ])
+        self.assertEqual((code, saved["exit"]), (0, 0))
+
+        # Combining BLOCKED with genuinely bad deliveries or a pass-level hold still exits 1.
+        for bad_status in ("RECONCILE", "DIED", "PUBLISHING"):
+            code, _, saved = run_cli(results=[blocked, {"card": "EX-8", "status": bad_status}])
+            self.assertEqual((code, saved["exit"]), (1, 1), bad_status)
+        code, _, saved = run_cli(
+            holds=["Release 18 paused. Check releases/18.md before resuming."],
+            results=[blocked],
+        )
+        self.assertEqual((code, saved["exit"]), (1, 1))
+
+    def test_cli_exits_zero_for_resumed_blocked_proof(self):
+        """A resumed hosted proof that cleanly publishes BLOCKED records in proofs and exits 0 (#7927658010)."""
+        self.stub(d, "current")
+        self.stub(d, "check_permit")
+        pending = replace(self.job, holder="dependable-125-RS1.18-e0")
+        d.record(self.args.state_dir, pending, "PROOF_PENDING")
+        self.args.execute.write_text(json.dumps(self.permit))
+        base_report = dict(lane=self.spec.lane, mode="programmatic", session="deploy",
+                           brief_sha256=self.permit["brief_sha256"], attention=[], holds=[], candidates=[])
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(base_report, holds=[], candidates=[]))
+        argv = ["task_dispatch.py", "--lane", self.spec.lane, "--execute", str(self.args.execute),
+                "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
+
+        def run_cli():
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+                code = d.main()
+            return code, json.loads(out.getvalue()), json.loads(receipt.read_text())
+
+        self.stub(d, "resume_proof", {
+            "holder": pending.holder,
+            "status": "BLOCKED",
+            "proof_state": "failure",
+            "reason": "focused proof run 123 failed",
+            "comment": "https://github.com/banodoco/astrid-dev/issues/1#issuecomment-2",
+        })
+        code, out, saved = run_cli()
+        self.assertEqual((code, saved["exit"]), (0, 0))
+        self.assertEqual(out["holds"], [])
+        self.assertEqual(out["proofs"][0]["status"], "BLOCKED")
+        self.assertEqual(saved["proofs"][0]["status"], "BLOCKED")
+
+        # A resumed proof that fails delivery (RECONCILE) still raises a pass-failure hold and exits 1.
+        self.stub(d, "resume_proof", {
+            "holder": pending.holder,
+            "status": "RECONCILE",
+            "reason": "publication failed",
+        })
+        code, out, saved = run_cli()
+        self.assertEqual((code, saved["exit"]), (1, 1))
+        self.assertEqual(out["holds"], ["125/RS1.18: publication failed"])
+
     def test_detach_starts_the_same_command_again_in_a_session_of_its_own(self):
         """`--detach` only launches: the same command again with `--detached`, run from ROOT in a new session
         with its output in a log under the state directory. It returns before any pass runs, and a relative
