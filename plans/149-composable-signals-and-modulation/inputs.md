@@ -124,7 +124,7 @@ These are reproducible test inputs from the planning investigation. Re-run them 
 
 ### Pre-RS1 resource contract probes
 
-Four cheap CPU contract probes carry the host-neutral resource contract (frozen form, never H3's own list) into `149-RS1` before the wire freeze. Each runs on a private harness with no live rendering, no GPU and **zero core wire-format edits**; the fourth proves composition and conflict refusal rather than schema round-tripping alone. The `T31–T34` cases in [tasks.md](tasks.md#149-rs1-evidence-bar-t01t34) are their evidence bar.
+Four cheap CPU contract probes carry the host-neutral resource contract (frozen form, never H3's own list) into `149-RS1` before the wire freeze. Each runs on a private harness with no live rendering, no GPU and **zero core wire-format edits**; the fourth proves composition and conflict refusal rather than schema round-tripping alone. The `T31–T34` cases in [tasks.md](tasks.md#149-rs1-evidence-bar-t01t34) are their evidence bar. These disposable adapter fixtures are exactly what `149-RS1` freezes the **generic expression** against, so the review is **never gated by Plan 151's `151-RS1`**; Plan 151's `151-RS1` consumes this frozen revision and freezes H3 semantics only.
 
 | Probe | Proves | Refusal under test |
 | --- | --- | --- |
