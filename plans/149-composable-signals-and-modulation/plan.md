@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** Scope and release placement after review of the proposed contract. Live proof also needs compatible worker and model pins and an approved budget.
+**Waiting on:** The owner's 22 December 2026 rulings D1–D3 are recorded in [the evidence](inputs.md#owner-decisions) and five Wave 1 investigation lanes are authorized. Implementation still waits on the 149-RS1 review budget, a real Dial loader with an approved asset, and a separate GPU budget.
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Evidence and decisions](inputs.md) · [Tasks](tasks.md)
 
@@ -22,34 +22,55 @@ A creator selects the second occurrence of a chorus. Each kick changes a title c
 
 An agent can discover the same targets, explain which cues will merge, edit one connection by stable ID and estimate the extra work before submitting. A third party can publish a producer or consumer against the documented contract without editing the host or learning the other pack’s implementation.
 
+**Decided scope (D1, 22 December 2026).** The reusable single-pass contract: a producer authors a **Signal** (what changes, and when), a pack declares a **Target** (what can be controlled) and the creator writes a **Binding** (how one drives the other). A fourth concept, the **resolved execution plan**, is derived by [Plan 66’s compiler](../66-h3-composable-core/plan.md) and is never authored. Creators see three concepts; the execution plan appears only as its consequences, such as “3 cues, 2 motion steps”, an extra cost or a refusal. Space, block depth and generated-time reference transitions stay explicit future capabilities.
+
 **Proposed first release.** Support time-stamped events and scalar curves, one ordinary H3 pass, an optional dynamic LoRA, one timed Dial and the existing colour effect. Use audio analysis, drawn keys and a small independent motion analyser to prove interchangeability. Keep constant requests unchanged. Treat a missing live consumer as a named gap in completion. A CPU fixture lets the other work proceed.
 
-**Later extensions.** Qualify Audio-CFG separately because it can change audio latents and multiply work. Reuse the contract for camera controls, region masks, block schedules, overlapping windows and finishing only where a real consumer can explain and demonstrate the mapping. A parameter being numeric alone gives it no new capabilities.
+**Later extensions.** Qualify Audio-CFG separately because it can change audio latents and multiply work; until then it appears only as a bounded cost count in MOD-9. Optical flow, MIDI and live OSC are not covered by v1 exact sync and need their own time authority. Reuse the contract for camera controls, region masks, block schedules, overlapping windows and finishing only where a real consumer can explain and demonstrate the mapping. A parameter being numeric alone gives it no new capabilities.
 
 ## Existing work and decision
 
 Build on [the single H3 compiler](../66-h3-composable-core/plan.md), [pack discovery](../142-pack-relationships/plan.md), [reference controls](../140-h3-reference-controls/plan.md) and [timeline evaluation](../129-open-creative-documents/plan.md). The [technical findings](inputs.md#planning-evidence) support adding one missing connection between an ordinary action result and a typed target. Keep the existing provider sockets, managed media, approved model inventory and one generation request.
 
-| Responsibility | Proposed contract |
-| --- | --- |
-| Produce | A pack action publishes a versioned list of events or a scalar curve defined by samples or keys. Include exact timebase, origin, interval, units, interpolation, outside-range behaviour and provenance. Cache analysis by source bytes, range, implementation and settings. |
-| Shape | Convert events to envelopes explicitly. Start with range, threshold, smoothing, delay and gain. Specify normalization over the selected range or whole song. Keep edits separate from the original observations. |
-| Address | Identify shot, control instance and parameter. Add placement, component, branch and pass where applicable. A provider ID identifies an implementation. Two uses of that implementation need two independent addresses. |
-| Bind | Preflight the operation, compatible sources, revisions and authorized implementation. Store the chosen connection. Reject cycles, mismatched units and ambiguous writers. Require an explicit mixer for multiple writers. |
-| Project | The host supplies the time maps. Each target declares supported axes and how it samples them. Preserve clip time, reference time and sampling progress separately. Show the effective spans and values alongside authored cues. |
-| Execute and reopen | Compile projected inputs through the existing sockets. Freeze the signal, projection and selected revisions for the take. Record observed calls and applied values separately from the preview. Editing a gain reuses the analysis. Replacing a source invalidates dependent results. |
+Two independent reviews on 22 December 2026 shaped this revision: an adversarial architecture review with 23 numbered findings, 14 of them blocking, all adopted, and a developer-extensibility review that holds the authoring surface until two wire-format changes land. The [evidence](inputs.md#planning-evidence) records both, the corrections they forced and the counterexamples that carry them.
+
+| Primitive | Authored? | Says |
+| --- | --- | --- |
+| Signal | Measured or drawn | What changes, and when |
+| Target | Declared by a pack | What can be controlled |
+| Binding | Yes | How one drives the other |
+| Resolved execution plan | No, derived by the compiler | What runs, on which clock, in what order, at what cost |
+
+**One pipeline, three stages.** `Shape` turns events or samples into a defined signal. `Project` turns the signal, the exact time map and the consumer’s sampling spec into coefficients that retain event IDs. `Lower` turns those coefficients into the consumer’s real representation. The sampling spec names the axis, origin, cells, reduction, interpolation, precision, and the held, kept, padded and outside behaviour. A held frame may repeat a value but must never refire its event. Rational ticks do not repair timestamps already rounded to milliseconds, so the time authority of each source is named rather than assumed. Resolution, timing uncertainty, quantity and normalization stay distinct facts, and scalar operations stay frozen: `reference.strength@1` still means a number from 0 to 1, and temporal support is negotiated explicitly instead of widening `value` in place.
+**One dynamic axis per binding in v1**, with one source and no mixers; creative mixing belongs upstream in operators.
+
+**Five identities, kept apart.** The analysis key (source, stream, range, decode policy, implementation and settings) decides cache reuse. The observation digest, the projection key (including any pack operator implementation digest), the execution identity (including resolved seeds) and the attempt identity stay separate, because one projection digest is both too broad and too narrow. Retry uses the frozen resolution; regenerate resolves the current project and needs fresh approval. Bindings follow the song by default and pinning is explicit; sliding, trimming or gaining inside the analyzed coverage only reprojects. Each editable leaf has its own address, so Context Smashing’s two mixes stay separate fields that resolve to one reducer, and two uses of one provider stay two occurrences.
+
+**Developer extension surface.** The kernel stays strict and the host carries the paperwork.
+
+| Add | Supply | No changes to |
+| --- | --- | --- |
+| Signal extractor | A pack action that publishes a Signal | Consumers |
+| Modulation operator | A pure action that takes Signals and emits a derived Signal | The core `shape` list |
+| Pack target | Descriptor, sampling spec, lowering preset and observed-application report | Producers |
+
+An authoring SDK at `astrid/sdk/signals.py` carries the envelope: `@signal(kind=..., quantity=...)`, with the host filling in digests, rational timebase, provenance, settings and UI parameter controls, and uncertainty defaulting to `unknown`. Inside `shape`, the core list stays closed but accepts pack-owned pure operators as `{use: mypack.op@1, with: {...}, inputs: {...}}` with named multiple inputs for sidechains and beat grids, no I/O and no undeclared randomness; the implementation digest enters the projection key, the operator recomputes under `follow`, and the evaluated output is frozen with each take so removing the pack never breaks a retry. Packs own namespaced targets such as `camrig.orbit@1` with a lowering preset (`scalar_per_frame`, `scalar_per_h3_group`, `constant_only`) and a custom-lowering escape hatch, which replaces the host-owned operation table the current reference-shaped seam depends on. Only a genuinely new socket, clock or write surface needs core review. A local `draft` tier runs immediately with an “application unobserved” warning while timing, conflict, permission and spend checks still apply; drafts cannot be published or support sync claims, and `pack check` prints exactly what promotion needs.
+
+**Boundaries this revision fixes.** Detection belongs to an optional `rhythm` pack: the `understanding` pack is left untouched and a kick list is never reported as a beat grid. Colour collisions advance state for every event and emit the final colour for that frame, with a separate integrated-composition proof. Retake ([Plan 143](../143-retake-workflow/plan.md)) needs resolved-request identity only and no signal knowledge. RAMP and Context Smashing keep their honest refusals for generated-time beat bindings, and each experiment records its own bases rather than one shared pair of pins.
 
 ## Sequence and readiness
 
-1. Reconcile the live upstream revisions and run the [counterexamples](inputs.md#counterexamples-to-keep) before adopting a public format. Decide which missing pieces belong in a current writer's contract and which belong here.
-2. Prove an authored curve and detected beats against a deterministic renderer and two independent CPU consumers. Use this to decide whether existing managed data handles suffice. Keep the experiment isolated from the release default.
-3. Exercise the installed LoRA and Dials paths separately, then together. Join UI and agent editing through the same operation. Compare observed work, timing and perceived motion on one approved worker.
+1. **Wave 1 (authorized 22 December 2026).** Five CPU investigation lanes run in parallel, one EC2 host and one `proto/149/<lane>` branch each, `--workspace home`, new files only, `--tools on`, and no pull requests into `release/18/*` or `task/140/*`. P1 names each exact and lossy timing boundary, P2 records real consumer sampling and call counts, P3 locates each identity collapse or refusal, P4 tests synthetic measurement, cache reuse and both storage options, and V1 carries one private fixture through every consumer below. Reconcile the live upstream revisions and run the [counterexamples](inputs.md#counterexamples-to-keep) before adopting a public format.
+2. **Wave 2.** One `astra` contract owner publishes a candidate revision; the rhythm producer, the colour consumer, Dial and LoRA lowering, and an independent author then build against that revision in parallel. A change to the candidate updates its version and replays the consumers deliberately.
+3. **RS1.** No persisted format before the review pass in [tasks.md](tasks.md) accepts it. Its evidence bar is T01–T26.
+4. **Integration.** Starts when the SM-5, SM-7a, SM-8, SM-16 and SM-17 evidence has landed or been accepted as a base, not when the calendar says so.
+5. **GPU.** Needs a real loader, an approved asset and a separate budget. If aligned and half-beat-shifted cues look the same, drop the music-driven motion claim.
 
-[The task outline](tasks.md) allows the producer and timing work to proceed while worker delivery is unresolved. The project is queued for design review. No existing release, priority, implementation assignment or spend changes here.
+[The task outline](tasks.md) allows the producer and timing work to proceed while worker delivery is unresolved. The project stays queued for design review outside Release 18 (D2): no release, priority, implementation assignment or spend changes here beyond the authorized investigation lanes.
 
 ## Interfaces and handoff
 
-Before taking a dependency, record the exact upstream revision, its test or receipt and any missing behaviour. Where a contract is still being written, give its owner the smallest failing case. If the owner accepts a change, consume the resulting revision and remove the duplicate task here. If the contract has landed, favour a compatible extension. If neither works, retain the refusal and identify the first blocked consumer.
+Before taking a dependency, record the exact upstream revision, its test or receipt and any missing behaviour. Where a contract is still being written, give its owner the smallest failing case. If the owner accepts a change, consume the resulting revision and remove the duplicate task here. If the contract has landed, favour a compatible extension. If neither works, retain the refusal and identify the first blocked consumer. [MOD-1](tasks.md) keeps the one dependency ledger, including a recheck of the disputed Release 19 and 20 links.
 
 | Workstream | Consume and return |
 | --- | --- |
@@ -58,8 +79,10 @@ Before taking a dependency, record the exact upstream revision, its test or rece
 | [Release 19](../../releases/19.md) | Use [130](../130-adopt-open-timeline-format/plan.md) for inspection and [102](../102-one-timeline-engine/plan.md) for edit semantics. Give [24](../24-liquid-workspace/plan.md) and [41](../41-agent-managed-tools/plan.md) the same source and target description for UI and agent tools. Use [146](../146-deployment-pin-registry-and-dogfood-gate/plan.md) for approved deployment identities where applicable and [132](../132-faster-cloud-takes/plan.md) for a warm-take comparison. |
 | [Release 20](../../releases/20.md) and other packs | Give the native timeline work a portable round-trip fixture with held keys, a shifted placement and a pinned prior take. Reuse [128](../128-pack-renderers-assembled/plan.md) for exact colour events. Offer camera and retry cases to [145](../145-threejs-worlds-pack/plan.md) and [144](../144-composable-processing/plan.md) without making them prerequisites. |
 
+Plan 149 adds no Release 18 card, field, gate or review round. Six cases were dispatched to the Plan 140 owner as current scope on the [steerable-motion lane board #4869](https://github.com/banodoco/astrid-dev/issues/4869); [tasks.md](tasks.md) lists them and the surfaces they leave untouched, including `provider.schema.json`, the timeline schemas, track kinds, `rack.yaml`, RAMP anchors, curve arguments, the default bundle and SM-11’s GPU scope.
+
 ## Completion
 
-A fresh author adds a source and another adds a consumer from published documentation alone. The same saved shot drives both motion methods and exact colour changes. The UI and agent agree after reorder, save, reopen, undo and a source swap. Removing a pack preserves prior takes and unrelated generation. An affected edit names the missing implementation and remedy.
+A fresh author adds a source and another adds a consumer from published documentation alone, with zero core edits: about ten lines of authoring code for the source, a multi-input operator that survives a song swap, and a pack-namespaced target that appears in both the UI and agent discovery. The same saved shot drives both motion methods and exact colour changes. The UI and agent agree after reorder, save, reopen, undo and a source swap. Removing a pack preserves prior takes and unrelated generation. An affected edit names the missing implementation and remedy.
 
-Deliver the versioned examples, negative tests, installed revisions and an observed comparison of stock, constant, beat-driven and time-shifted renders. Report onset alignment, visual side effects, audio preservation and actual evaluation counts. Show the limits of each claim. An emitted graph alone proves neither live influence nor synchronisation.
+Deliver the versioned examples, negative tests, installed revisions and an observed comparison of stock, constant, beat-driven and time-shifted renders. Report onset alignment, visual side effects, audio preservation and actual evaluation counts. Show the limits of each claim. An emitted graph alone proves neither live influence nor synchronisation, and a feasibility demonstration is not completion: the claim needs a real Dial, a compatible motion LoRA, exact colour, bounded stacking and live qualification.
