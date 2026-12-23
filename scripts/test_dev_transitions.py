@@ -2032,8 +2032,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         The committed page may already be published (`Released`), which release_carry treats as
         closed; without an open page the synthetic plan resolves no release placement. Restore the
-        Draft state (including the unpinned publication) and refresh the derived Moved-in-and-out
-        views the published page carried, exactly as `astrid_dev.py sync` would."""
+        Draft state (including the unpinned publication), isolate the page from the live later
+        releases, and refresh the derived Moved-in-and-out views the published page carried, exactly
+        as `astrid_dev.py sync` would."""
         from otto import views as otto_views
         import views
 
@@ -2045,7 +2046,47 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         release.write_text(
             body[:heading.start()] + "## Publication\n\nNot pinned. A Draft is a strategy "
             "document, never an instruction to publish.\n", encoding="utf-8")
+        self._drop_taken_plans(17)
         otto_views.sync(self.root, views.release_carry_views(self.root))
+
+    def _drop_taken_plans(self, number):
+        """Drop from the opened scratch release the plans a live later release has taken over.
+
+        The live later releases stay open beside this one and keep the carry record for every plan
+        they have taken, so a plan both pages claim would have two open homes and release-carry
+        refuses it. A later page that picks the plan up as `(rows from Release <this page>: ...)`
+        still names this page as the home, so those lines keep the plan here; every other claim
+        removes it from this page (with its Branches rows, which must name an Included plan)."""
+        import release_carry
+        from otto.markdown import split_table_row
+
+        pages = release_carry.open_pages(self.root)
+        mine = set(release_carry.plan_folders(pages[number]))
+        taken = set()
+        for other, text in pages.items():
+            if other == number:
+                continue
+            for _plan, folder, summary in release_carry.plan_lines(text):
+                picked_up = release_carry.ROWS_LINE.match(summary)
+                if folder in mine and not (picked_up and int(picked_up.group(1)) == number):
+                    taken.add(folder)
+        page = self.root / "releases" / f"{number}.md"
+        kept, section, dropped = [], None, set()
+        for line in page.read_text(encoding="utf-8").splitlines(keepends=True):
+            heading = re.match(r"## (.*?)\s*$", line)
+            if heading:
+                section = heading.group(1)
+            plan_line = release_carry.PLAN_LINE.match(line.rstrip("\r\n"))
+            if section == "Included plans" and plan_line and plan_line.group(2) in taken:
+                dropped.add(plan_line.group(1))
+                continue
+            if section == "Branches" and line.startswith("|"):
+                cells = split_table_row(line.rstrip("\r\n"))
+                if (len(cells) == 5 and cells[2].startswith("plan ")
+                        and cells[2].split()[1] in dropped):
+                    continue
+            kept.append(line)
+        page.write_text("".join(kept), encoding="utf-8")
 
     def git(self, *args):
         import subprocess
