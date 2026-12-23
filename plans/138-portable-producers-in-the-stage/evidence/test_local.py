@@ -887,9 +887,17 @@ class WriterZipTest(unittest.TestCase):
         self.assertEqual(cl.entry_digest("manifest.json"), None)
         self.assertEqual(cl.entry_digest("timeline.json"), None)
         self.assertEqual(cl.entry_digest(names[2]), digests[names[2]])
-        self.assertEqual(cl.entry_digest(names[3]), digests[names[3]])
         self.assertTrue(names[2].startswith("media/"), names[2])
         self.assertTrue(names[3].endswith(".pg5-transcript-main.json"), names[3])
+        # A transcript entry is named after the media it transcribes, not its
+        # own bytes (`timeline_export.py:353-359`), so its name carries the
+        # plate's digest and its body declares that `media_id`.
+        self.assertEqual(cl.entry_digest(names[3]), digests[names[2]])
+        self.assertNotEqual(cl.entry_digest(names[3]), digests[names[3]])
+        self.assertEqual(
+            json.loads(cl.ZIP_ENTRY_PAYLOADS[names[3]])["media_id"],
+            "sha256:" + digests[names[2]],
+        )
 
     def test_a_real_writer_zip_passes_and_its_digests_verify(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -904,10 +912,24 @@ class WriterZipTest(unittest.TestCase):
                     if declared is None:
                         self.assertIn(name, ("manifest.json", "timeline.json"))
                         continue
-                    self.assertEqual(
-                        declared, hashlib.sha256(archive.read(name)).hexdigest(), name
-                    )
                     self.assertIn(declared, name)
+                    if name.startswith("media/"):
+                        self.assertEqual(
+                            declared, hashlib.sha256(archive.read(name)).hexdigest(), name
+                        )
+                    else:
+                        # A transcript name carries its media's digest, not its
+                        # own bytes, and that media entry must hold bytes
+                        # hashing to it.
+                        self.assertEqual(
+                            json.loads(archive.read(name))["media_id"],
+                            "sha256:" + declared,
+                            name,
+                        )
+                        self.assertEqual(
+                            declared,
+                            hashlib.sha256(archive.read(f"media/{declared}")).hexdigest(),
+                        )
             receipt = copy.deepcopy(JOIN["receipt"])
             receipt["portability"]["zip"] = str(path)
             result = cl.compare_join(receipt, JOIN["manifest"])
@@ -930,11 +952,29 @@ class WriterZipTest(unittest.TestCase):
     def test_a_mutated_entry_is_rejected_on_its_own_code(self) -> None:
         pinned_transcript = cl.ZIP_ENTRY_NAMES[3]
         payloads = dict(cl.ZIP_ENTRY_PAYLOADS)
-        payloads[pinned_transcript] += b" "
+        payloads[pinned_transcript] = json.dumps(
+            {"media_id": "sha256:" + "0" * 64, "source_id": "pg5-transcript-main"}
+        ).encode("utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
         self.assertIn(f"zip_entry_digest_mismatch:{pinned_transcript}", problems)
         self.assertNotIn(f"zip_entry_missing:{pinned_transcript}", problems)
+
+    def test_a_transcript_named_by_its_own_bytes_is_rejected(self) -> None:
+        # The reader this card replaced accepted a transcript named after its
+        # own bytes, so it passed a name the real `export_timeline` never
+        # writes and would have rejected the archive it does write.
+        pinned_transcript = cl.ZIP_ENTRY_NAMES[3]
+        own_digest = hashlib.sha256(cl.ZIP_TRANSCRIPT_BYTES).hexdigest()
+        wrong = f"transcripts/{own_digest}.pg5-transcript-main.json"
+        payloads = {
+            (wrong if name == pinned_transcript else name): data
+            for name, data in cl.ZIP_ENTRY_PAYLOADS.items()
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
+        self.assertIn(f"zip_entry_digest_mismatch:{wrong}", problems)
+        self.assertIn(f"zip_entry_missing:{pinned_transcript}", problems)
 
     def test_a_missing_manifest_is_rejected_on_its_own_code(self) -> None:
         payloads = {
@@ -1030,9 +1070,19 @@ class CliTest(unittest.TestCase):
             receipt_path = Path(tmp) / "receipt.json"
             receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
 
-            result = self._run(
-                "--frozen-manifest", str(manifest_path), "--receipt", str(receipt_path)
-            )
+            archive_path = Path(tmp) / "writer.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                for name, data in cl.ZIP_ENTRY_PAYLOADS.items():
+                    archive.writestr(name, data)
+
+            def run() -> subprocess.CompletedProcess:
+                return self._run(
+                    "--frozen-manifest", str(manifest_path),
+                    "--receipt", str(receipt_path),
+                    "--zip", str(archive_path),
+                )
+
+            result = run()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("OK joined-replay against", result.stdout)
             # The manifest is read, never rebuilt: the file is unchanged and a
@@ -1042,9 +1092,7 @@ class CliTest(unittest.TestCase):
             tampered = copy.deepcopy(JOIN["receipt"])
             tampered["build"]["app"] = "0" * 40
             receipt_path.write_text(json.dumps(tampered), encoding="utf-8")
-            result = self._run(
-                "--frozen-manifest", str(manifest_path), "--receipt", str(receipt_path)
-            )
+            result = run()
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL build_mismatch:app", result.stdout)
 
@@ -1052,17 +1100,24 @@ class CliTest(unittest.TestCase):
             drifted["build"]["rendering_pack"] = "0.9.0"
             manifest_path.write_text(json.dumps(drifted), encoding="utf-8")
             receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
-            result = self._run(
-                "--frozen-manifest", str(manifest_path), "--receipt", str(receipt_path)
-            )
+            result = run()
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL build_mismatch:rendering_pack", result.stdout)
 
-            # No --receipt falls back to the built receipt, which satisfies the
-            # committed manifest the file was written from.
+            # --receipt and --zip are both mandatory: without the caller's own
+            # receipt or archive the mode would grade this script's built pins
+            # or skip the entries the archive actually holds.
             manifest_path.write_text(frozen, encoding="utf-8")
             result = self._run("--frozen-manifest", str(manifest_path))
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            result = self._run(
+                "--frozen-manifest", str(manifest_path), "--receipt", str(receipt_path)
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            result = self._run(
+                "--frozen-manifest", str(manifest_path), "--zip", str(archive_path)
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
 
             result = self._run("--frozen-manifest")
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)

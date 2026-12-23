@@ -168,26 +168,32 @@ ran on open reports `execution_on_open:<n>`; both are pinned at zero.
 real writer's (`export_timeline`), not the `astrid.timeline/` prefixed
 names an earlier reading of ARC-6 assumed (`fields.md:230`): the bare
 `manifest.json`, `timeline.json`, `media/<sha256>` and
-`transcripts/<sha256>.<source_id>.json`. The two digest families declare
-the SHA-256 of the bytes their entry holds, so the pin is the archive:
+`transcripts/<sha256>.<source_id>.json`. A `media/<hex>` entry declares the
+SHA-256 of the bytes it holds; a `transcripts/<hex>.<source_id>.json` entry
+declares the SHA-256 of the media object it transcribes
+(`timeline_export.py:353-359`), which is the `media/<hex>` entry in the same
+archive and never the transcript's own bytes. So the pin is the archive:
 
 | Pinned entry | Declares |
 | --- | --- |
 | `manifest.json` | the archive manifest |
 | `timeline.json` | the timeline document |
 | `media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22` | SHA-256 of the `pg5-plate` media bytes |
-| `transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json` | SHA-256 of the declared transcript |
+| `transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json` | the `pg5-plate` media the transcript transcribes |
 
 `check_zip_entries` opens a **real** archive with stdlib `zipfile`: the
 entry set must match the pin exactly — a pinned entry the archive lacks is
 `zip_entry_missing:<name>` and an archive entry the pin does not name is
 `zip_entry_extra:<name>` — and every entry whose name embeds a digest
-(pinned or not) must hash to it, else `zip_entry_digest_mismatch:<name>`.
-An archive that cannot be opened or read reports `zip_unreadable:<path>`,
-and a manifest that pins no entries reports `missing_pinned_zip_entries`.
-A receipt that names the archive it was read from
-(`portability.zip`) is checked against that archive, so a receipt cannot
-pass by listing entries the archive does not hold.
+(pinned or not) is checked against the digest its name declares, else
+`zip_entry_digest_mismatch:<name>`: a `media/<hex>` entry against the bytes
+it holds, a transcript entry against the `content.media_id` it carries and
+the `media/<hex>` entry it names (`zip_entry_missing:media/<hex>` when that
+entry is absent). An archive that cannot be opened or read reports
+`zip_unreadable:<path>`, and a manifest that pins no entries reports
+`missing_pinned_zip_entries`. A receipt that names the archive it was read
+from (`portability.zip`) is checked against that archive, so a receipt
+cannot pass by listing entries the archive does not hold.
 
 ## Negative controls
 

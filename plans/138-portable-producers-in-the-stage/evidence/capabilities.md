@@ -325,7 +325,9 @@ object metadata (verified flag, id, digest, size) before it enters
 `{packId, kind, id, revision, pinned}` and refuses conflicting pinned
 revisions and malformed `elementRef` values by name. `export_timeline`
 writes stored ZIP entries `manifest.json`, `timeline.json`,
-`transcripts/<hex>.<source_id>.json` and `media/<hex>`, verifying each media
+`transcripts/<hex>.<source_id>.json` — named after the media object the
+transcript transcribes (`content.media_id`), not the transcript's own bytes —
+and `media/<hex>`, named after the bytes it holds, verifying each media
 stream's size and digest while writing and replacing the destination
 atomically. On import, `check_import_manifest` refuses missing pinned
 descriptors and revision mismatches before any candidate is built,

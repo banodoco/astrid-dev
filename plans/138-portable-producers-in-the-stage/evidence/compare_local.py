@@ -28,7 +28,7 @@ Usage (from the Dev root):
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py SAMPLE.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
-    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json [--receipt RECEIPT.json] [--zip ARCHIVE.zip]
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip
 
 Exit status is 0 only when every compared sample passes, 1 with one
 ``FAIL <problem>`` line per problem, and 2 on bad usage.
@@ -51,8 +51,12 @@ R324.1 pins the writer's bare entry names (`manifest.json`,
 `timeline.json`, `media/<sha256>`, `transcripts/<sha256>.<source_id>.json`,
 fields.md:230) instead of the `astrid.timeline/` prefixed names, verifies
 a real archive's embedded digests against them, and adds
---frozen-manifest, which judges a receipt by a manifest read from disk
-rather than by this script's own pins.
+--frozen-manifest, which judges a receipt and its archive by a manifest
+read from disk rather than by this script's own pins. A `media/<hex>` entry
+is named after its own bytes; a `transcripts/<hex>.<source_id>.json` entry
+is named after the media object it transcribes (`content.media_id`,
+`timeline_export.py:353-359`), so its name must carry that digest, not its
+own.
 """
 
 import hashlib
@@ -681,15 +685,39 @@ def _remap_problems(seen, pinned) -> list[str]:
     return problems
 
 
-# `media/<hex>` and `transcripts/<hex>.<source_id>.json`: the entry name
-# declares the SHA-256 its bytes must hash to.
-ZIP_DIGEST_ENTRY_RE = re.compile(r"^(?:media|transcripts)/([0-9a-f]{64})(?:\.[^/]+)?$")
+# The two digest-embedded writer entry families (`timeline_export.py:353-425`):
+# a `media/<hex>` entry is named after the SHA-256 of its own bytes, and a
+# `transcripts/<hex>.<source_id>.json` entry after the SHA-256 of the media
+# object it transcribes — the `media/<hex>` entry in the same archive.
+ZIP_MEDIA_ENTRY_RE = re.compile(r"^media/([0-9a-f]{64})$")
+ZIP_TRANSCRIPT_ENTRY_RE = re.compile(r"^transcripts/([0-9a-f]{64})\.[^/]+\.json$")
+
+
+def media_entry_digest(name):
+    """The SHA-256 a ``media/<hex>`` entry name declares, else ``None``."""
+    match = ZIP_MEDIA_ENTRY_RE.match(name) if isinstance(name, str) else None
+    return match.group(1) if match else None
+
+
+def transcript_media_digest(name):
+    """The media SHA-256 a ``transcripts/<hex>.<source_id>.json`` name declares."""
+    match = ZIP_TRANSCRIPT_ENTRY_RE.match(name) if isinstance(name, str) else None
+    return match.group(1) if match else None
 
 
 def entry_digest(name):
     """The SHA-256 a digest-embedded writer entry name declares, else ``None``."""
-    match = ZIP_DIGEST_ENTRY_RE.match(name) if isinstance(name, str) else None
-    return match.group(1) if match else None
+    return media_entry_digest(name) or transcript_media_digest(name)
+
+
+def _declared_media_id(payload):
+    """The ``sha256:<hex>`` a transcript entry body declares, else ``None``."""
+    try:
+        content = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+    media_id = content.get("media_id") if isinstance(content, dict) else None
+    return media_id if isinstance(media_id, str) and media_id else None
 
 
 def check_zip_entries(zip_path, pinned_entries) -> list[str]:
@@ -698,10 +726,13 @@ def check_zip_entries(zip_path, pinned_entries) -> list[str]:
     Opens ``zip_path`` with stdlib ``zipfile`` and reports
     ``zip_entry_missing:<name>`` for a pinned entry the archive lacks,
     ``zip_entry_extra:<name>`` for an archive entry the pin does not name,
-    ``zip_entry_digest_mismatch:<name>`` when any ``media/<hex>`` or
-    ``transcripts/<hex>.<source_id>.json`` entry's bytes do not hash to the
-    digest its own name declares, and ``zip_unreadable:<path>`` when the
-    archive cannot be opened or read.
+    ``zip_entry_digest_mismatch:<name>`` when a ``media/<hex>`` entry's bytes
+    do not hash to the digest its own name declares, or a
+    ``transcripts/<hex>.<source_id>.json`` entry does not carry the media it
+    transcribes (its ``content.media_id`` disagrees with its name),
+    ``zip_entry_missing:media/<hex>`` when a transcript's declared media has
+    no entry in the archive, and ``zip_unreadable:<path>`` when the archive
+    cannot be opened or read.
     """
     if not isinstance(pinned_entries, list) or not pinned_entries:
         return ["missing_pinned_zip_entries"]
@@ -716,13 +747,21 @@ def check_zip_entries(zip_path, pinned_entries) -> list[str]:
         return [f"zip_unreadable:{zip_path}"]
     problems = [f"zip_entry_missing:{name}" for name in pinned_entries if name not in payloads]
     problems += [f"zip_entry_extra:{name}" for name in payloads if name not in pinned_entries]
-    # Every entry whose name declares a digest is hashed, pinned or not: an
-    # undeclared entry cannot smuggle bytes its name disowns.
+    # Every entry whose name declares a digest is checked, pinned or not: an
+    # undeclared entry cannot smuggle bytes or a target its name disowns.
     for name in sorted(payloads):
-        declared = entry_digest(name)
+        declared = media_entry_digest(name)
         if declared is not None and hashlib.sha256(payloads[name]).hexdigest() != declared:
             problems.append(f"zip_entry_digest_mismatch:{name}")
-    return problems
+        declared = transcript_media_digest(name)
+        if declared is None:
+            continue
+        media_id = _declared_media_id(payloads[name])
+        if media_id is None or media_id.removeprefix("sha256:") != declared:
+            problems.append(f"zip_entry_digest_mismatch:{name}")
+        elif f"media/{declared}" not in payloads:
+            problems.append(f"zip_entry_missing:media/{declared}")
+    return list(dict.fromkeys(problems))
 
 
 def declared_zip_path(receipt):
@@ -1018,14 +1057,19 @@ JOIN_FRAMES = {
 # The ARC-6 timeline archive the product writer emits. fields.md:230 names
 # `export_timeline`'s real entries: bare `manifest.json`, `timeline.json`,
 # `media/<sha256>` and `transcripts/<sha256>.<source_id>.json`, with no
-# `astrid.timeline/` prefix. The two digest-embedded families declare the
-# SHA-256 of the bytes they hold, so the pinned entry names are the digests
-# of the payloads below and the pin is the archive, not a filename
-# convention (R324.1).
+# `astrid.timeline/` prefix. A `media/<hex>` entry holds the bytes its name
+# declares; a `transcripts/<hex>.<source_id>.json` entry is named after the
+# media it transcribes (`timeline_export.py:353-359`), so its name is the
+# plate's digest and its body declares that `media_id` — never its own
+# bytes' digest. The pin is the archive, not a filename convention (R324.1).
 ZIP_MANIFEST_BYTES = b'{"format": "astrid.timeline/1", "timeline": "pg5-joined-timeline"}\n'
 ZIP_TIMELINE_BYTES = b'{"timeline": "pg5-joined-timeline", "fps": 24}\n'
 ZIP_PLATE_BYTES = b"pg5-plate media bytes\n"
-ZIP_TRANSCRIPT_BYTES = b'{"source_id": "pg5-transcript-main", "media": "pg5-plate"}\n'
+ZIP_TRANSCRIPT_BYTES = (
+    b'{"media_id": "sha256:'
+    + hashlib.sha256(ZIP_PLATE_BYTES).hexdigest().encode("utf-8")
+    + b'", "source_id": "pg5-transcript-main"}\n'
+)
 
 
 def zip_sha256(data: bytes) -> str:
@@ -1038,7 +1082,7 @@ ZIP_ENTRY_PAYLOADS = {
     "manifest.json": ZIP_MANIFEST_BYTES,
     "timeline.json": ZIP_TIMELINE_BYTES,
     f"media/{zip_sha256(ZIP_PLATE_BYTES)}": ZIP_PLATE_BYTES,
-    f"transcripts/{zip_sha256(ZIP_TRANSCRIPT_BYTES)}.pg5-transcript-main.json": ZIP_TRANSCRIPT_BYTES,
+    f"transcripts/{zip_sha256(ZIP_PLATE_BYTES)}.pg5-transcript-main.json": ZIP_TRANSCRIPT_BYTES,
 }
 ZIP_ENTRY_NAMES = list(ZIP_ENTRY_PAYLOADS)
 
@@ -1500,20 +1544,19 @@ def main(argv=None) -> int:
             else:
                 manifest_path = None
                 break
-        if manifest_path is None:
+        if manifest_path is None or receipt_path is None or zip_path is None:
             print(
                 "usage: compare_local.py --frozen-manifest MANIFEST.json "
-                "[--receipt RECEIPT.json] [--zip ARCHIVE.zip]",
+                "--receipt RECEIPT.json --zip ARCHIVE.zip",
                 file=sys.stderr,
             )
             return 2
-        # The frozen manifest is read and never rebuilt or rewritten: the
-        # receipt is judged by the file on disk, not by this script's pins.
+        # The frozen manifest is read and never rebuilt or rewritten, and the
+        # caller's receipt and archive are the evidence: falling back to this
+        # script's own built receipt (or skipping the archive) would grade pins
+        # the caller never produced.
         manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
-        if receipt_path is None:
-            receipt = _join_receipt()
-        else:
-            receipt = json.loads(Path(receipt_path).read_text(encoding="utf-8"))
+        receipt = json.loads(Path(receipt_path).read_text(encoding="utf-8"))
         problems = check_join_provenance(manifest) + compare_join(
             receipt, manifest, zip_path
         )["problems"]
@@ -1565,8 +1608,8 @@ def main(argv=None) -> int:
     print(
         "usage: compare_local.py SAMPLE.json | --fixture FIXTURE.json | "
         "--emit-fixture PATH | --join JOIN.json | --emit-join PATH | "
-        "--frozen-manifest MANIFEST.json [--receipt RECEIPT.json] "
-        "[--zip ARCHIVE.zip] | --verify-join-provenance --repo-dir DIR",
+        "--frozen-manifest MANIFEST.json --receipt RECEIPT.json "
+        "--zip ARCHIVE.zip | --verify-join-provenance --repo-dir DIR",
     )
     return 2
 
