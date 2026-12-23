@@ -28,6 +28,8 @@ Usage (from the Dev root):
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py SAMPLE.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-receipt RECEIPT.json --zip ARCHIVE.zip --render RENDER.json --import IMPORT.json
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-pinned-manifest MANIFEST.json --frozen FROZEN.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip
 
 Exit status is 0 only when every compared sample passes, 1 with one
@@ -46,6 +48,13 @@ and the PG-4 case matrix. A swapped target, a stale copy, an extra
 transcript, an excluded draft, an opaque lookalike and a mismatched
 build each report their own problem code. join.json pins the manifest,
 the good receipt and every negative control.
+
+R1.22 adds the two producers TF-4 needs, so `--frozen-manifest` has real
+evidence to grade: `build_pinned_manifest(frozen)` turns the Lead's frozen SHA
+tuple into a `pg5.pinned-manifest/v1`, and `build_joined_receipt(export_zip,
+render_outputs, import_outputs)` reads a real export ZIP and the render and
+import artifacts into a `pg5.joined-receipt/v1`, exposed as
+`--emit-pinned-manifest` and `--emit-receipt`.
 
 R324.1 pins the writer's bare entry names (`manifest.json`,
 `timeline.json`, `media/<sha256>`, `transcripts/<sha256>.<source_id>.json`,
@@ -1661,6 +1670,102 @@ def join_fixture_problems(fixture: dict) -> list[str]:
 
 
 
+# R1.22: the two producers TF-4 needs. `build_pinned_manifest` turns the Lead's
+# frozen SHA tuple into a `pg5.pinned-manifest/v1`; `build_joined_receipt` turns
+# a real export ZIP plus the render and import artifacts into a
+# `pg5.joined-receipt/v1` that `compare_join` accepts against it. Both are
+# reachable through the CLI (`--emit-pinned-manifest`, `--emit-receipt`), so the
+# frozen comparator has a real receipt and manifest to grade.
+JOIN_MANIFEST_SECTIONS = ("target", "comparisons", "transcripts", "portability", "copy")
+
+
+def build_pinned_manifest(frozen) -> dict:
+    """Build `pg5.pinned-manifest/v1` from the Lead's frozen SHA tuple.
+
+    ``frozen`` carries the Lead's frozen pins: the four build commits
+    (``dev``, ``agent``, ``app``, ``runtime``), either at the top level or
+    under a ``build`` mapping, plus any frozen ``target``, ``comparisons``,
+    ``transcripts``, ``portability`` or ``copy`` values. A pin the tuple does
+    not name keeps the landed plan-tip value, so a manifest built from the bare
+    four-commit tuple is still whole and gradeable and its joined-receipt and
+    provenance records are the ones the records landed.
+    """
+    manifest = build_join_manifest()
+    frozen = frozen if isinstance(frozen, dict) else {}
+    pins = frozen.get("build")
+    if not isinstance(pins, dict):
+        pins = {
+            field: frozen[field]
+            for field in JOIN_COMMIT_BUILD_FIELDS
+            if field in frozen
+        }
+    build = dict(manifest["build"])
+    build.update(pins)
+    manifest["build"] = build
+    for section in JOIN_MANIFEST_SECTIONS:
+        override = frozen.get(section)
+        if isinstance(override, dict):
+            merged = dict(manifest[section])
+            merged.update(override)
+            manifest[section] = merged
+    return manifest
+
+
+def _zip_entry_names(zip_path) -> list[str]:
+    """The file entry names a real archive holds, in its own order."""
+    with zipfile.ZipFile(zip_path) as archive:
+        return [info.filename for info in archive.infolist() if not info.is_dir()]
+
+
+def _zip_document(zip_path, name):
+    """The parsed writer document ``name`` inside a real archive, else None."""
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            payload = archive.read(name)
+    except (KeyError, OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile):
+        return None
+    try:
+        return json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+def build_joined_receipt(export_zip, render_outputs, import_outputs) -> dict:
+    """Build `pg5.joined-receipt/v1` from a real export ZIP and the artifacts.
+
+    The archive is read, not trusted: its file entries become the receipt's
+    ``portability.zip_entries`` and its name is recorded as ``portability.zip``,
+    so ``compare_join`` checks the receipt against the bytes the writer
+    produced rather than a list the receipt asserts. ``render_outputs`` carries
+    the render-side sections (``build``, ``target``, ``comparisons``,
+    ``saved_identity``, ``copy``), ``import_outputs`` the import-side ones
+    (``transcripts`` and the portability observations apart from the archive
+    itself), and the archive's own ``manifest.json`` supplies the
+    ``archive_format`` build pin when it declares one.
+    """
+    path = Path(export_zip)
+    render = render_outputs if isinstance(render_outputs, dict) else {}
+    imports = import_outputs if isinstance(import_outputs, dict) else {}
+    build = dict(render.get("build") or {})
+    document = _zip_document(path, "manifest.json")
+    if isinstance(document, dict) and isinstance(document.get("format"), str):
+        build["archive_format"] = document["format"]
+    portability = dict(imports.get("portability") or {})
+    portability["zip_entries"] = _zip_entry_names(path)
+    portability["zip"] = str(path)
+    return {
+        "id": "joined-replay",
+        "schema": JOIN_RECEIPT_SCHEMA,
+        "build": build,
+        "target": dict(render.get("target") or {}),
+        "transcripts": dict(imports.get("transcripts") or {}),
+        "comparisons": dict(render.get("comparisons") or {}),
+        "portability": portability,
+        "saved_identity": dict(render.get("saved_identity") or {}),
+        "copy": dict(render.get("copy") or {}),
+    }
+
+
 def _dump(data) -> str:
     return json.dumps(data, indent=2, sort_keys=True) + "\n"
 
@@ -1674,6 +1779,63 @@ def main(argv=None) -> int:
     if len(args) == 2 and args[0] == "--emit-join":
         Path(args[1]).write_text(_dump(build_join_fixture()), encoding="utf-8")
         print(f"Wrote {args[1]}")
+        return 0
+    if args[:1] == ["--emit-pinned-manifest"]:
+        rest = list(args[1:])
+        out_path = None
+        frozen_path = None
+        while rest:
+            item = rest.pop(0)
+            if item == "--frozen" and rest:
+                frozen_path = rest.pop(0)
+            elif out_path is None and not item.startswith("-"):
+                out_path = item
+            else:
+                out_path = None
+                break
+        if out_path is None or frozen_path is None:
+            print(
+                "usage: compare_local.py --emit-pinned-manifest OUT.json --frozen FROZEN.json",
+                file=sys.stderr,
+            )
+            return 2
+        frozen = json.loads(Path(frozen_path).read_text(encoding="utf-8"))
+        Path(out_path).write_text(_dump(build_pinned_manifest(frozen)), encoding="utf-8")
+        print(f"Wrote {out_path}")
+        return 0
+    if args[:1] == ["--emit-receipt"]:
+        rest = list(args[1:])
+        out_path = None
+        zip_path = render_path = import_path = None
+        while rest:
+            item = rest.pop(0)
+            if item == "--zip" and rest:
+                zip_path = rest.pop(0)
+            elif item == "--render" and rest:
+                render_path = rest.pop(0)
+            elif item == "--import" and rest:
+                import_path = rest.pop(0)
+            elif out_path is None and not item.startswith("-"):
+                out_path = item
+            else:
+                out_path = None
+                break
+        if None in (out_path, zip_path, render_path, import_path):
+            print(
+                "usage: compare_local.py --emit-receipt OUT.json --zip ARCHIVE.zip "
+                "--render RENDER.json --import IMPORT.json",
+                file=sys.stderr,
+            )
+            return 2
+        render = json.loads(Path(render_path).read_text(encoding="utf-8"))
+        imports = json.loads(Path(import_path).read_text(encoding="utf-8"))
+        try:
+            receipt = build_joined_receipt(zip_path, render, imports)
+        except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile) as exc:
+            print(f"ERROR --emit-receipt: {exc}", file=sys.stderr)
+            return 2
+        Path(out_path).write_text(_dump(receipt), encoding="utf-8")
+        print(f"Wrote {out_path}")
         return 0
     if len(args) == 2 and args[0] == "--fixture":
         fixture = json.loads(Path(args[1]).read_text(encoding="utf-8"))
@@ -1773,6 +1935,8 @@ def main(argv=None) -> int:
     print(
         "usage: compare_local.py SAMPLE.json | --fixture FIXTURE.json | "
         "--emit-fixture PATH | --join JOIN.json | --emit-join PATH | "
+        "--emit-receipt OUT.json --zip ARCHIVE.zip --render RENDER.json "
+        "--import IMPORT.json | --emit-pinned-manifest OUT.json --frozen FROZEN.json | "
         "--frozen-manifest MANIFEST.json --receipt RECEIPT.json "
         "--zip ARCHIVE.zip [--repo-dir DIR] | "
         "--verify-join-provenance --repo-dir DIR",
