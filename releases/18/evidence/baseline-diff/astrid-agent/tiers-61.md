@@ -1,22 +1,22 @@
-# R18 (`astrid-agent`) True Regressions — 61 IDs split into Tier-A (28) and Tier-B (33)
+# R18 (`astrid-agent`) True Regressions — 61 IDs split into Tier-A (27) and Tier-B (34)
 
 Source: `banodoco/astrid-agent` R18 vs R17 (`env/baseline-diff.py`), as recorded in
-`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`) and **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`).
+`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`), **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`), and **`R322.1`** (`banodoco/astrid-dev#5722#issuecomment-7984661423` ≙ `#4341#issuecomment-7984659435`, Tier-A 28→27 / Tier-B 33→34 reclassification of `test_ambiguous_output_producer_fails_closed` — `vibecomfy/runtime/session.py:914-984` verified node-id-primary attribution with fail-closed fallback intact under locked `VibeComfy@d9cdf4dd`; plus `STALE BASE` note on `test_render_export_task_adapter.py` ×2).
 
 | | Count |
 | --- | ---: |
 | Total true R18 regressions | **61** |
 | `regression` bucket | 55 |
 | `no-baseline` bucket | 6 |
-| **Tier-A (HARM / MUST-FIX)** | **28** |
-| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **33** |
+| **Tier-A (HARM / MUST-FIX)** | **27** |
+| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **34** |
 
 Families: `linux_unit` (39 reg + 2 nb), `darwin` (1 reg), `lanes_int` (15 reg + 4 nb). No ID string repeats across families (61 unique IDs).
 
 The `~32–36` ambiguity and the `test_renderer_parity.py` double-mention are resolved:
 `test_renderer_parity.py::test_element_only_ffmpeg_remotion_parity` is listed inside Cluster 3a's
 *narrative* in `checks.md` §2.1, but `R315.1` places it in **Tier-B only** ("3b remaining + `test_renderer_parity.py`").
-Tier-B is exactly **33** — the **32** locked by `R315.1` plus **1** reclassified from Tier-A by `R321.1` (`test_multiple_outputs_…` non-harm pin drift) — not 32–36.
+Tier-B is exactly **34** — the **32** locked by `R315.1` plus **2** reclassified from Tier-A (`test_multiple_outputs_…` by `R321.1` and `test_ambiguous_output_producer_fails_closed` by `R322.1`) — not 32–36.
 
 ---
 
@@ -94,8 +94,8 @@ Tier-B is exactly **33** — the **32** locked by `R315.1` plus **1** reclassifi
 | 4 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_worker_validation_reports_changed_pack_root_without_other_values` |
 | 5 | lanes_int | regression | **A** | `tests/integrations/test_native_selected_render_validation.py::test_selected_native_action_consumes_real_launch_validation` |
 | 6 | lanes_int | regression | **A** | `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` |
-| 7 | linux_unit | regression | **A** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[new_manifest]` |
-| 8 | linux_unit | regression | **A** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` |
+| 7 | linux_unit | regression | **A** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[new_manifest]` — **`R322.1` `STALE BASE` note:** `fixes` proved green on base `507f4b21` & head `974bbec835` (`3 passed in 2.66s`, file `146 passed`; `linux-unit/regression.txt` came from a `STALE BASE` `815185992` run); on complete `507f4b21` CI `51239782555`, `[new_manifest]` still failed `unit_6` via `remotion_runtime.py:805` coarse-timestamp `>` race (`#4341/7984607929`); Step B on `r18-proof-1..4` verifies on a matching base |
+| 8 | linux_unit | regression | **A** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` — **`R322.1` `STALE BASE` note:** `fixes` proved green on base `507f4b21` & head `974bbec835` (`3 passed in 2.66s`, file `146 passed`; `linux-unit/regression.txt` came from a `STALE BASE` `815185992` run); cleared on complete `507f4b21` CI `51239782555` (`unit_8`); Step B on `r18-proof-1..4` verifies on a matching base |
 
 ## Cluster 3b — pack-discovery corpus (`os.walk` on `installed/astrid/packs`, `root_state_checks=2`) + `test_renderer_parity.py`
 
@@ -126,13 +126,13 @@ Tier-B is exactly **33** — the **32** locked by `R315.1` plus **1** reclassifi
 
 ## Cluster 4b — VibeComfy output-producer attribution / pinned-callable `IndexError`
 
-**IDs: 3 — Tier A (2) + Tier B (1)**
+**IDs: 3 — Tier A (1) + Tier B (2)**
 
 | # | Family | Bucket | Tier | Test ID |
 | ---: | --- | --- | --- | --- |
-| 1 | lanes_int | regression | **A** | `tests/packs/vibecomfy/test_local_server_run.py::test_ambiguous_output_producer_fails_closed` — harm check pending: `fixes` 3-line verdict due by `08:30Z` per `R321.1`; Lead moves it to Tier-B on `#979` merge if ambiguity is structurally impossible under node-id-keyed `/history` |
+| 1 | lanes_int | regression | **B** | `tests/packs/vibecomfy/test_local_server_run.py::test_ambiguous_output_producer_fails_closed` — **RECLASSIFIED Tier-B by `R322.1`** (waived for R18 Freeze, do not edit test; `vibecomfy/runtime/session.py:914-984` verified node-id-primary attribution with fail-closed fallback `:967-984` intact under locked `VibeComfy@d9cdf4dd`; carried to R19 Plan 91) |
 | 2 | lanes_int | regression | **B** | `tests/packs/vibecomfy/test_local_server_run.py::test_multiple_outputs_without_filename_prefix_attribute_each_node` — **RECLASSIFIED Tier-B by `R321.1`** (pure non-harm naming drift from locked `VibeComfy@d9cdf4dd`: `rules_registry.py:42` / `graph.py:384` `class_type.lower()` → `saveimage_2` vs `SaveImage`; each node still attributed distinctly; carried to R19 Plan 91) |
-| 3 | linux_unit | regression | **A** | `tests/packs/test_vibecomfy_ir_bridge.py::test_t9_actual_executor_child_loads_pinned_callable_and_settles_output` — `IndexError` @ `:1320`; fixed on `#979@974bbec83` (`astrid/packs/vibecomfy/actions/run/run.py`, `+8/−3`) → local RED→GREEN (`1 fixed / 0 reg`, `5.32s`) |
+| 3 | linux_unit | regression | **A** | `tests/packs/test_vibecomfy_ir_bridge.py::test_t9_actual_executor_child_loads_pinned_callable_and_settles_output` — `IndexError` @ `:1320`; fixed on `#979@974bbec83` (`astrid/packs/vibecomfy/actions/run/run.py`, `+8/−3`) → local RED→GREEN (`1 fixed / 0 reg`, `5.32s`), **ACCEPTED by `R322.1`** |
 
 ## Cluster 5 — pack-neutrality / import-boundary violations
 
@@ -174,13 +174,13 @@ Tier-B is exactly **33** — the **32** locked by `R315.1` plus **1** reclassifi
 
 ---
 
-**Tier totals:** Tier-A = 28, Tier-B = 33, sum = 61 (`R321.1` reclassified one ID from Tier-A to Tier-B).
+**Tier totals:** Tier-A = 27, Tier-B = 34, sum = 61 (`R321.1` and `R322.1` each reclassified one Cluster 4b ID from Tier-A to Tier-B).
 
 ## Python verification (exact)
 
 ```python
-assert len(tier_a) == 28
-assert len(tier_b) == 33
+assert len(tier_a) == 27
+assert len(tier_b) == 34
 assert set(tier_a).isdisjoint(set(tier_b))
 assert len(tier_a) + len(tier_b) == 61
 assert set(tier_a) | set(tier_b) == set(all_61_ids)
@@ -191,7 +191,7 @@ assert set(tier_a) | set(tier_b) == set(all_61_ids)
 
 ## Addendum — complete `507f4b21` (`#970`) 8/8 `linux-unit` measurement vs pre-`#970` `815185992`
 
-The 61-ID table above is the `R315.1`/`R321.1` Tier split, derived from the `815185992` `linux-unit` +
+The 61-ID table above is the `R315.1`/`R321.1`/`R322.1` Tier split, derived from the `815185992` `linux-unit` +
 `lanes-integration` runs plus the `507f4b21` `darwin`/`windows`/`lanes-optin` jobs. The **complete
 `507f4b21` push runs finished at `07:36Z–07:43Z`** (`CI 51239782555` 8/8 unit shards,
 `Lanes 51239782702` 4/4 integration shards), and are bucketed in:
@@ -204,7 +204,7 @@ The 61-ID table above is the `R315.1`/`R321.1` Tier split, derived from the `815
 
 `linux-unit/` and `lanes-integration/` remain the `R315.1` reference baseline (`815185992`) and are
 untouched. `#970` is a 5-file lock/metadata-only commit, so the head measurement reproduces the same
-headline counts and the same **61** true regressions (`28 A + 33 B`); the head-vs-parent `linux-unit`
+headline counts and the same **61** true regressions (`27 A + 34 B`); the head-vs-parent `linux-unit`
 delta is a clean **`+2 / −2` swap**:
 
 | Direction | Test ID | Why |
