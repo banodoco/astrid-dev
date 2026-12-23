@@ -12,10 +12,10 @@
         }
       ],
       "zip_entries": [
-        "astrid.timeline/manifest.json",
-        "astrid.timeline/timeline.json",
-        "astrid.timeline/media/pg5-plate.bin",
-        "astrid.timeline/transcripts/pg5-transcript-main.json"
+        "manifest.json",
+        "timeline.json",
+        "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+        "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
       ]
     },
     "binding": "astrid.clip-copy.v1",
@@ -273,10 +273,10 @@
         }
       ],
       "zip_entries": [
-        "astrid.timeline/manifest.json",
-        "astrid.timeline/timeline.json",
-        "astrid.timeline/media/pg5-plate.bin",
-        "astrid.timeline/transcripts/pg5-transcript-main.json"
+        "manifest.json",
+        "timeline.json",
+        "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+        "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
       ]
     },
     "provenance": [
@@ -482,10 +482,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -668,10 +668,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -854,10 +854,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1041,10 +1041,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1228,10 +1228,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1416,10 +1416,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1599,10 +1599,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1782,10 +1782,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1968,10 +1968,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2154,10 +2154,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2340,10 +2340,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2526,10 +2526,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2712,10 +2712,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2898,10 +2898,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -3084,10 +3084,10 @@
         }
       ],
       "zip_entries": [
-        "astrid.timeline/manifest.json",
-        "astrid.timeline/timeline.json",
-        "astrid.timeline/media/pg5-plate.bin",
-        "astrid.timeline/transcripts/pg5-transcript-main.json"
+        "manifest.json",
+        "timeline.json",
+        "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+        "transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json"
       ]
     },
     "saved_identity": {

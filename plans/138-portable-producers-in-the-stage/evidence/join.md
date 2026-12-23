@@ -106,7 +106,7 @@ so a failure names its cause.
 | transcripts | `extra_transcript:<id>`, `excluded_transcript_present:<id>`, `opaque_lookalike_counted:<id>`, `missing_transcript:<id>` |
 | comparisons | `missing_comparison:<key>`, `comparison_mismatch:<key>` |
 | copy | `identity_mismatch:revision`, `identity_mismatch:snapshot`, `stale_presented_as_current`, `copy_stale`, `copy_reopened`, `copy_unavailable`, `unknown_status` |
-| portability | `publication_media_missing:<id>`, `publication_media_extra:<id>`, `zip_entry_missing:<name>`, `zip_entry_extra:<name>`, `remap_missing:<id>`, `remap_undeclared:<id>`, `project_pack_export_not_refused:<element>`, `project_pack_export_wrong_element:<element>`, `descriptor_accepted_without_match:<state>`, `descriptor_matched_not_imported`, `copy_without_declared_binding`, `admission_on_open:<n>`, `execution_on_open:<n>` |
+| portability | `publication_media_missing:<id>`, `publication_media_extra:<id>`, `zip_entry_missing:<name>`, `zip_entry_extra:<name>`, `zip_entry_digest_mismatch:<name>`, `zip_unreadable:<path>`, `missing_pinned_zip_entries`, `remap_missing:<id>`, `remap_undeclared:<id>`, `project_pack_export_not_refused:<element>`, `project_pack_export_wrong_element:<element>`, `descriptor_accepted_without_match:<state>`, `descriptor_matched_not_imported`, `copy_without_declared_binding`, `admission_on_open:<n>`, `execution_on_open:<n>` |
 
 | Join | Codes |
 | --- | --- |
@@ -164,6 +164,31 @@ binding is an explicit rejection case, never a silent pass. A nonzero
 automatic task on open reports `admission_on_open:<n>` and a producer that
 ran on open reports `execution_on_open:<n>`; both are pinned at zero.
 
+**ZIP entry names and their digests (R324.1).** The pinned names are the
+real writer's (`export_timeline`), not the `astrid.timeline/` prefixed
+names an earlier reading of ARC-6 assumed (`fields.md:230`): the bare
+`manifest.json`, `timeline.json`, `media/<sha256>` and
+`transcripts/<sha256>.<source_id>.json`. The two digest families declare
+the SHA-256 of the bytes their entry holds, so the pin is the archive:
+
+| Pinned entry | Declares |
+| --- | --- |
+| `manifest.json` | the archive manifest |
+| `timeline.json` | the timeline document |
+| `media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22` | SHA-256 of the `pg5-plate` media bytes |
+| `transcripts/096ecc821f8445464e2aa7159f5b2c38f1cd4412cd9e3ddf79d28169ec7522f9.pg5-transcript-main.json` | SHA-256 of the declared transcript |
+
+`check_zip_entries` opens a **real** archive with stdlib `zipfile`: the
+entry set must match the pin exactly — a pinned entry the archive lacks is
+`zip_entry_missing:<name>` and an archive entry the pin does not name is
+`zip_entry_extra:<name>` — and every entry whose name embeds a digest
+(pinned or not) must hash to it, else `zip_entry_digest_mismatch:<name>`.
+An archive that cannot be opened or read reports `zip_unreadable:<path>`,
+and a manifest that pins no entries reports `missing_pinned_zip_entries`.
+A receipt that names the archive it was read from
+(`portability.zip`) is checked against that archive, so a receipt cannot
+pass by listing entries the archive does not hold.
+
 ## Negative controls
 
 Each control is the good receipt with exactly one deliberate change, and
@@ -185,6 +210,16 @@ is *not* detected, so the fixture cannot quietly lose a control.
 | `project-pack-export-not-refused` | the `project_*` export not refused | `project_pack_export_not_refused:project_stage` |
 | `copy-without-declared-binding` | the carried copy declares no binding | `copy_without_declared_binding` |
 
+The archive controls are `WriterZipTest` in
+[test_local.py](test_local.py), because a real export is built into a
+temporary directory rather than committed: a good writer archive written
+with stdlib `zipfile` passes and every embedded digest re-verifies, and
+four tampered archives each fail on their own code — a `media/` name
+carrying a wrong digest (`zip_entry_digest_mismatch:`), an entry whose
+bytes no longer hash to its name (`zip_entry_digest_mismatch:`), a missing
+`manifest.json` (`zip_entry_missing:`) and an undeclared extra entry
+(`zip_entry_extra:`).
+
 ## Replay instructions
 
 The full sequence is [journey.md, Joined replay](../journey.md#joined-replay),
@@ -201,6 +236,7 @@ From the Dev root:
 python3 -m unittest discover -s plans/138-portable-producers-in-the-stage/evidence -p test_local.py
 python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --join plans/138-portable-producers-in-the-stage/evidence/join.json
 python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-join plans/138-portable-producers-in-the-stage/evidence/join.json
+python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip
 ```
 
 `--join` prints `OK joined-replay` and one `OK rejected <control> (<rule>)`
@@ -208,6 +244,14 @@ line per control, and exits 0 only when the good receipt passes and every
 control is detected. `--emit-join` regenerates the committed
 [join.json](join.json) exactly, so the fixture cannot drift from its
 generator; the tests assert the round trip.
+
+`--frozen-manifest` judges a receipt by a manifest **read from disk**: the
+mode never rebuilds or rewrites it, so a frozen Release 18 manifest
+decides the verdict with no pin of this script's involved. It exits 0 when
+the receipt satisfies the manifest, 1 with one `FAIL <problem>` line per
+problem, and 2 on bad usage. `--receipt` is optional (the built receipt is
+used when it is omitted) and `--zip` names a real archive whose entries
+and digests are then verified against the manifest's pin.
 
 ## Claims left
 
@@ -222,6 +266,13 @@ generator; the tests assert the round trip.
   descriptor refusal, binding and admission/execution counts are read from
   the pinned records, not measured on the frozen candidate. TF-4 re-reads
   every one of them in the product.
+- The pinned ZIP entry names follow the writer's bare naming
+  (`fields.md:230`), and the payloads the two digest families hash are this
+  record's synthetic archive contents, not bytes an `export_timeline` run
+  produced: their digests are real SHA-256 values of those payloads, and
+  `WriterZipTest` re-derives them from a real archive built with stdlib
+  `zipfile`. The archived bytes a product export writes on the frozen
+  candidate are TF-4's reading.
 - The manifest is a plan-tip manifest. Until Plan 136 lands on
   `release/18/main` and its Dev records reach `main`, the Agent and App
   `plan-136` heads are not ancestors of their `release/18/main` heads.
