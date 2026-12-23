@@ -39,6 +39,7 @@ REQUIRED_TOKENS = [
     "stale_presented_as_current",
     "copy_stale",
     "copy_unavailable",
+    "copy_reopened",
     "identity_mismatch:revision",
     "identity_mismatch:snapshot",
     "missing_timing:",
@@ -91,6 +92,7 @@ JOIN_REQUIRED_TOKENS = [
     "unjoined_receipt:",
     "stale_presented_as_current",
     "copy_stale",
+    "copy_reopened",
     "cafe-twice",
     "288000",
     JOIN["manifest"]["build"]["dev"],
@@ -381,6 +383,15 @@ class StatusTest(unittest.TestCase):
         sample = _case("py-fixture-rgba")
         sample["copy"]["status"] = "rendering"
         self.assertIn("unknown_status", _problems(sample))
+
+    def test_a_reopened_copy_denies_final_with_its_own_code(self) -> None:
+        # R319.2: the App's copy vocabulary is current/stale/reopened
+        # (`clipCopyClient.ts` CLIP_COPY_STATUSES), and a reopened copy is the
+        # last approved copy denied at reopen — visible, but never final-ready.
+        sample = _case("py-fixture-rgba")
+        sample["copy"]["status"] = "reopened"
+        self.assertEqual(_problems(sample), ["copy_reopened"])
+        self.assertNotIn("unknown_status", _problems(sample))
 
     def test_snapshot_catches_parameter_change_at_same_revision(self) -> None:
         sample = _case("py-fixture-rgba")
@@ -740,6 +751,24 @@ class PortabilityTest(unittest.TestCase):
         problems = cl.compare_join(
             _control("copy-without-declared-binding"), JOIN["manifest"]
         )["problems"]
+        self.assertIn("copy_without_declared_binding", problems)
+
+    def test_the_declared_binding_is_the_product_copy_contract(self) -> None:
+        # R319.2: the product declares `astrid.clip-copy.v1` — Agent
+        # `task_adapter.CLIP_COPY_CONTRACT` and App `clipCopyClient.CLIP_COPY_CONTRACT`
+        # — so the oracle must pin that contract, never one no component emits.
+        self.assertEqual(
+            JOIN["manifest"]["portability"]["declared_binding"], "astrid.clip-copy.v1"
+        )
+        self.assertNotIn(
+            "copy_without_declared_binding",
+            cl.compare_join(JOIN["receipt"], JOIN["manifest"])["problems"],
+        )
+        # A manifest pinned to the old, unemitted binding rejects the product's
+        # own receipt, so the pin and not the checker decides the verdict.
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["portability"]["declared_binding"] = "astrid.managed-copy-binding.v1"
+        problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
         self.assertIn("copy_without_declared_binding", problems)
 
     def test_an_undeclared_publication_media_id_is_rejected(self) -> None:

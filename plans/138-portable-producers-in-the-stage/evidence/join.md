@@ -87,9 +87,11 @@ import, the declared managed-copy binding, and the admission and execution
 counts on open — and the joined receipt must reproduce them. The pins and the
 receipt's observations are both read from the landed receipts
 ([join.json](join.json) `landed`): SWN-7 fixed the request samples, ARC-6 the
-ZIP entry names and declared remaps, PG-4 the case matrix, and the binding is
-the PG-3 held binding. No value is a literal in the checker, and a control
-that changes the receipt changes the verdict.
+ZIP entry names and declared remaps, PG-4 the case matrix, and the binding
+pins the product's copy contract `astrid.clip-copy.v1` — the value the Agent
+`CLIP_COPY_CONTRACT` and App `CLIP_COPY_CONTRACT` emit (R319.2). No value is a
+literal in the checker, and a control that changes the receipt changes the
+verdict.
 
 ## Comparison rules
 
@@ -103,7 +105,7 @@ so a failure names its cause.
 | target | `missing_target:<field>`, `target_swapped:<field>` (project, timeline, or an extra `target_swapped:graphic:<id>`) |
 | transcripts | `extra_transcript:<id>`, `excluded_transcript_present:<id>`, `opaque_lookalike_counted:<id>`, `missing_transcript:<id>` |
 | comparisons | `missing_comparison:<key>`, `comparison_mismatch:<key>` |
-| copy | `identity_mismatch:revision`, `identity_mismatch:snapshot`, `stale_presented_as_current`, `copy_stale`, `copy_unavailable`, `unknown_status` |
+| copy | `identity_mismatch:revision`, `identity_mismatch:snapshot`, `stale_presented_as_current`, `copy_stale`, `copy_reopened`, `copy_unavailable`, `unknown_status` |
 | portability | `publication_media_missing:<id>`, `publication_media_extra:<id>`, `zip_entry_missing:<name>`, `zip_entry_extra:<name>`, `remap_missing:<id>`, `remap_undeclared:<id>`, `project_pack_export_not_refused:<element>`, `project_pack_export_wrong_element:<element>`, `descriptor_accepted_without_match:<state>`, `descriptor_matched_not_imported`, `copy_without_declared_binding`, `admission_on_open:<n>`, `execution_on_open:<n>` |
 
 | Join | Codes |
@@ -127,8 +129,10 @@ reader who counted the opaque payload is named as the cause.
 **Copy.** The PG-4 status rules are reused unchanged. A copy is final-ready
 only when its status is `current` *and* every `astrid.clip-copy.v1` identity
 field equals the saved revision; an older copy labelled `current` reports
-`stale_presented_as_current`, and one correctly labelled `stale` reports
-`copy_stale` and keeps final output denied.
+`stale_presented_as_current`, one correctly labelled `stale` reports
+`copy_stale`, and one the product labels `reopened` — the App's
+`CLIP_COPY_STATUSES` value for the last approved copy denied at reopen —
+reports `copy_reopened`; each keeps final output denied.
 
 **Comparisons.** The joined receipt must carry the SWN-7 frame samples —
 frames 71, 72 and 131 at `95`, `24` and `83`, and frames 132–143 black past
