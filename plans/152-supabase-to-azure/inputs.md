@@ -4,13 +4,13 @@
 
 ## Planning evidence
 
-**Scope decision:** On 23 December 2026 the owner specified “All our Supabase projects” and requested that the migration be added to astrid-dev. This authorizes a queued project record only. Keep the owner's assessment, project roster, invoices, configuration and operational evidence private.
+**Scope decision:** Pending — On 23 December 2026 the owner specified “All our Supabase projects” and requested that the migration be added to astrid-dev. This authorizes a queued project record only. Keep the owner's assessment, project roster, invoices, configuration and operational evidence private. Next: confirm the pilot scope before any execution.
 
 **Prior art:** [Plan 22](../22-hivemind-protocol/plan.md) addresses interoperability, [Plan 23](../23-agent-learning-integration/plan.md) covers learning and contributions, and [Plan 26](../26-fully-hosted-v2/plan.md) addresses hosting creative workspaces. None owns the existing service migration. The [Astrid executor](https://github.com/banodoco/astrid-agent/blob/4b85af52990e4655ff3bbabf8df1b1ce4559f289/astrid/core/hivemind/executors/_common.py#L39-L43) and [VibeComfy client](https://github.com/banodoco/VibeComfy/blob/8251cd13aaf166b87e9e3ab0c4916f360960a9b1/vibecomfy/executor/hivemind_clients.py#L34) carry endpoint defaults. A server switch alone cannot update installed versions. Trace search, authentication and contributions end to end on supported builds.
 
 **Approach:** Reuse the [upstream distribution](https://github.com/supabase/supabase/blob/07a78f441afb0143be3be1a6e1976f3484bb083e/docker/docker-compose.yml) and [restore procedure](https://supabase.com/docs/guides/self-hosting/restore-from-platform) in isolation first. Verify database versions and service migrations separately. A database export omits media bytes and cannot reproduce external registrations. [Self-hosting](https://supabase.com/docs/guides/self-hosting) transfers upgrades, backups and recovery to the operator. [Azure's extension list](https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-versions) and role constraints require a separate compatibility decision for managed PostgreSQL. Staying hosted avoids that work. An Azure-native replacement adds identity, authorization, file delivery, worker and API changes.
 
-**Challenge:** [Independent review](evidence/sense-check.md) accepted queueing. Incorporated all three suggestions on expired links, recovery after lost acknowledgement and separate retirement.
+**Challenge:** Reviewed — [Independent review](evidence/sense-check.md) accepted queueing. Incorporated all three suggestions on expired links, recovery after lost acknowledgement and separate retirement.
 
 **Proof and limits:** Use synthetic accounts, scoped search, denied private access, changed objects and a fake provider that accepts an action just before worker failure. Source inspection cannot show current traffic, production recovery time or effective access. Reconcile those privately before any cutover.
 
