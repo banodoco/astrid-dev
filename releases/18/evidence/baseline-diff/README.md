@@ -5,7 +5,7 @@ candidate against the **R17 served cut**. Every `regression.txt` / `no-baseline.
 `fixed.txt` / `missing.txt` / `summary.md` set below was written **directly by the tool** (exit 0 or 1; never
 exit 2). One id per line; empty buckets are still written as 0-byte files (the tool always emits all five).
 
-- **Measurement (UTC):** `2026-12-23T06:06Z`
+- **Measurement (UTC):** `2026-12-23T06:06Z` (first pass) → **`2026-12-23T07:43Z`** (complete `507f4b21` push runs; see the `*-507f4b21*` dirs below)
 - **Tool:** `/home/ec2-user/astrid/astrid-dev/env/baseline-diff.py` (branch `qual/r18-checks`, PR `#5728`)
 - **Recipe:** `python3 env/baseline-diff.py --allow-base-mismatch --baseline r17=<R17 logs> --candidate <R18 logs> --out <family>`
 - Mode: `--allow-base-mismatch` (R17 and R18 sit on different bases by construction); each `summary.md` keeps its `STALE BASE:` note.
@@ -22,7 +22,7 @@ exit 2). One id per line; empty buckets are still written as 0-byte files (the t
 | missing | **21** |
 
 Totals = `linux-unit` + `darwin-native` + `windows-native` + `lanes-integration` + `lanes-optin`.
-**`lanes-integration-507f4b21-partial` is a supplementary 507f4b21 view and is NOT counted here.**
+The `*-507f4b21*` directories below are supplementary **complete `507f4b21` head** views and are NOT counted here.
 
 ## Family index
 
@@ -38,33 +38,27 @@ R17 baseline: `banodoco/astrid-agent` @ `4bb39aa88ff51e25ed661cd4f963d134e6874b7
 | `astrid-agent/windows-native` | `507f4b21…` ² | CI `51239782555` (job `158273138249`) | CI `49877312845` (job `153703267778`) | 0 | 0 | 0 | 1 | 0 |
 | `astrid-agent/lanes-integration` | `815185992a88…` ¹ | Lanes `51103156980` (shards 1–4: `157803477140`,`157803476676`,`157803477490`,`157803476574`) | Lanes `49877312888` (shards 1–4: `153703268221`,`153703268450`,`153703267851`,`153703268032`) | 15 | 4 | 825 | 6 | 1 |
 | `astrid-agent/lanes-optin` | `507f4b21…` ² | Lanes `51239782702` (job `158273138255`) | Lanes `49877312888` (job `153703267781`) | 0 | 0 | 12 | 0 | 0 |
-| `astrid-agent/lanes-integration-507f4b21-partial` ³ | `507f4b210e6b…` ² | Lanes `51239782702` (shards 1–2: `158273139094`,`158273139041`) | Lanes `49877312888` (shards 1–4) | 0 | 0 | 466 | 5 | 743 |
+| `astrid-agent/linux-unit-507f4b21` ³ | `507f4b210e6b…` ² | CI `51239782555` (shards 1–8: `158273138442`,`158273138523`,`158273138370`,`158273138522`,`158273138616`,`158273138411`,`158273138510`,`158273138472`) | CI `49877312845` (shards 1–8) | 39 | 2 | 947 | 18 | 20 |
+| `astrid-agent/linux-unit-507f4b21-vs-815185992` ³ | `507f4b210e6b…` ² vs `815185992a88…` ¹ | CI `51239782555` vs pre-#970 CI `51103156591` | — (head-vs-parent delta) | 2 | 0 | 986 | 2 | 0 |
+| `astrid-agent/lanes-integration-507f4b21` ³ | `507f4b210e6b…` ² | Lanes `51239782702` (shards 1–4: `158273139094`,`158273139041`,`158273139034`,`158273139035`) | Lanes `49877312888` (shards 1–4) | 15 | 4 | 825 | 6 | 1 |
 | `astrid-agent/pr979-cluster1-8e582d66` ⁴ | `8e582d66d4…` (PR `#979`) | Local `pytest -rA` (exact 11 Cluster 1 IDs) | Base `507f4b210e6b` local `pytest -rA` (11 IDs) | 0 | 0 | 0 | 11 | 0 |
+| `astrid-agent/pr979-cluster4b-t9-974bbec83` ⁵ | `974bbec835…` (PR `#979`) | Local `pytest -rA` (exact Cluster 4b `t9` ID) | Base `507f4b210e6b` local `pytest -rA` (same ID) | 0 | 0 | 0 | 1 | 0 |
 
-¹ **pre-#970 parent** `815185992a889d7c63c351c024252041454dae82` — used because the eight `507f4b21` unit
-shards (`158273138442`,`158273138523`,`158273138370`,`158273138522`,`158273138616`,`158273138411`,`158273138510`,`158273138472`)
-and integration shards 3–4 (`158273139034`,`158273139035`) were **still `in_progress`/`queued` at
-`2026-12-23T06:06Z`**. (The complete pre-#970 runs are `51103156591` CI / `51103156980` Lanes.)
-
+¹ **`R315.1` reference baseline** `815185992a889d7c63c351c024252041454dae82` — the pre-#970 parent, complete (CI `51103156591` 8/8 shards, Lanes `51103156980` 4/4 shards). It is the `linux-unit` / `lanes-integration` basis of the **61-ID Tier split** and is deliberately left in place; the complete `507f4b21` head views (all 8 unit + 4 integration shards finished `07:36Z–07:43Z`) live in the `*-507f4b21*` dirs ³.
 ² **`507f4b21` head** `507f4b210e6b1c3053e0cedb5db49109ceebf310` — push CI `51239782555` / Lanes `51239782702`.
-
-³ **Supplementary**: only the two `507f4b21` integration shards that had completed (`158273139094` shard 1,
-`158273139041` shard 2, both `failure`) vs all four R17 shards. `missing=743` = shards 3–4 of `507f4b21`
-never ran. **Not** part of the headline 61/1,798/26/21.
+³ **Supplementary complete `507f4b21` views** (no shard is partial any more): `linux-unit-507f4b21` = `507f4b21` vs R17 (`39 / 2 / 947 / 18 / 20`); `lanes-integration-507f4b21` = `507f4b21` vs R17 (`15 / 4 / 825 / 6 / 1`); `linux-unit-507f4b21-vs-815185992` = `507f4b21` vs pre-#970 `815185992` (`2 / 0 / 986 / 2 / 0`, a clean **`+2 / −2`** swap: new deterministic `#970` pin-witness red `tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` + suspected single-shard flake `tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]`, clearing `test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` and `test_provider_gate_review.py::test_started_create_late_result_retains_exact_custody[timeout]`). **Not** part of the headline 61/1,798/26/21.
+The former `lanes-integration-507f4b21-partial` view (shards 1–2 only, `missing=743`) is superseded by `lanes-integration-507f4b21` and has been removed.
 
 ⁴ **PR `astrid-agent#979` Cluster 1 exact-ID verification (`2026-12-23T06:14Z`):** base `507f4b210e6b` failed 11/11 (`KeyError: 'dry_run'` at `astrid/sdk/generation.py:2091`, `30.35s`); candidate `8e582d66d4` passed 11/11 (`359.44s`, 0 failures, 0 new regressions).
-
-**SHARD PROVENANCE (815185992 vs 507f4b21):** `linux-unit` and `lanes-integration` are the **complete
-`815185992` runs**. `darwin-native`, `windows-native` and `lanes-optin` are the **`507f4b21` jobs** (all
-completed). The only `507f4b21` shard-level data lives in `lanes-integration-507f4b21-partial` (shards 1–2).
-**No `linux-unit-507f4b21-partial` directory exists** — zero of the eight `507f4b21` unit shards had completed.
+⁵ **PR `astrid-agent#979` Cluster 4b `t9` exact-ID verification (`2026-12-23T07:39Z`, head `974bbec8350392af54123a9ce0e5964c21d2c253`):** base `507f4b210e6b` RED→RED (`IndexError: list index out of range` at `tests/packs/test_vibecomfy_ir_bridge.py:1320`); candidate `974bbec83` GREEN (`1 passed in 5.32s`) = `1 fixed / 0 reg / 0 no-base / 0 missing` (fix: `astrid/packs/vibecomfy/actions/run/run.py`, `+8/−3`).
+**SHARD PROVENANCE (815185992 vs 507f4b21):** the `R315.1` reference baseline is the **complete `815185992` run** (`linux-unit` 8/8 + `lanes-integration` 4/4), and the **complete `507f4b21` run** is now available for `linux-unit` (8/8 shards), `lanes-integration` (4/4 shards), `darwin-native`, `windows-native` and `lanes-optin`. The `507f4b21` unit and integration head views are committed as `linux-unit-507f4b21`, `lanes-integration-507f4b21` and `linux-unit-507f4b21-vs-815185992` ³; the superseded `lanes-integration-507f4b21-partial` directory has been deleted.
 
 ### Exact ID lists & `missing` root-cause inventory (`astrid-agent`)
 
 - [`astrid-agent/missing-21.md`](astrid-agent/missing-21.md) — all 21 `missing` Agent test IDs (20 `linux-unit`, 1 `lanes-integration`) with exact git commit and cause per ID (12 renamed, 7 parametrize ID/shape changed, 1 became parametrized, 1 gained `@pytest.mark.remotion` and moved out of `linux-unit`; **0 silently deleted**).
 - [`astrid-agent/tiers-61.md`](astrid-agent/tiers-61.md) — complete cluster & tier breakdown of all **61** true R18 Agent regressions (`55 regression + 6 no-baseline`), backed by disjoint plain-text ID lists:
-  - [`astrid-agent/tier-a-ids.txt`](astrid-agent/tier-a-ids.txt) — **29 exact IDs** (Tier-A HARM / MUST-FIX, `R315.1`: Cluster 1 = 11, Cluster 2b+2c = 6, Cluster 3a = 8 [6 Lanes int + 2 Linux unit `RemotionValidationError`], Cluster 4b + Cluster 8 `source-overrun` = 4).
-  - [`astrid-agent/tier-b-ids.txt`](astrid-agent/tier-b-ids.txt) — **32 exact IDs** (Tier-B NON-HARM / WAIVED FOR R18 FREEZE, `R315.1`: includes `tests/packs/test_renderer_parity.py::test_element_only_ffmpeg_remotion_parity` solely in Tier-B). **29 + 32 = 61 exact disjoint IDs.**
+  - [`astrid-agent/tier-a-ids.txt`](astrid-agent/tier-a-ids.txt) — **28 exact IDs** (Tier-A HARM / MUST-FIX per `R315.1` + `R321.1`: Cluster 1 = 11, Cluster 2b+2c = 6, Cluster 3a = 8 [6 Lanes int + 2 Linux unit `RemotionValidationError`], Cluster 4b = 2 [incl. `test_ambiguous_output_producer_fails_closed`, pending the `fixes` harm check], Cluster 8 `source-overrun` = 1).
+  - [`astrid-agent/tier-b-ids.txt`](astrid-agent/tier-b-ids.txt) — **33 exact IDs** (Tier-B NON-HARM / WAIVED FOR R18 FREEZE per `R315.1` + `R321.1`: includes `tests/packs/test_renderer_parity.py::test_element_only_ffmpeg_remotion_parity` solely in Tier-B, plus `tests/packs/vibecomfy/test_local_server_run.py::test_multiple_outputs_without_filename_prefix_attribute_each_node` **reclassified A→B by `R321.1`**). **28 + 33 = 61 exact disjoint IDs.**
 
 ### astrid-runtime — `banodoco/astrid-runtime` @ `ee56b544d1cee829fd08758c72971372826c29fa`
 

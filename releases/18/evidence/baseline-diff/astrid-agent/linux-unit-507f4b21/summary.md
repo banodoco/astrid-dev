@@ -2,13 +2,13 @@ STALE BASE: candidate ran on 507f4b210e6b, baseline ran on 4bb39aa88ff5; results
 
 | Side | Tests run |
 |---|---|
-| r17 | 2249 |
-| candidate | 1146 |
+| r17 | 37182 |
+| candidate | 38944 |
 
 | Bucket | Count |
 |---|---|
-| regression | 0 |
-| no-baseline | 0 |
-| preexisting | 466 |
-| fixed | 5 |
-| missing | 743 |
+| regression | 39 |
+| no-baseline | 2 |
+| preexisting | 947 |
+| fixed | 18 |
+| missing | 20 |

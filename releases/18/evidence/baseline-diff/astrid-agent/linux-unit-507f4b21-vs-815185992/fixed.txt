@@ -1,0 +1,2 @@
+tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]
+tests/packs/runpod/test_provider_gate_review.py::test_started_create_late_result_retains_exact_custody[timeout]

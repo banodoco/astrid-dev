@@ -1,0 +1,2 @@
+tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]
+tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging

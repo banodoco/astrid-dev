@@ -1,22 +1,22 @@
-# R18 (`astrid-agent`) True Regressions — 61 IDs split into Tier-A (29) and Tier-B (32)
+# R18 (`astrid-agent`) True Regressions — 61 IDs split into Tier-A (28) and Tier-B (33)
 
 Source: `banodoco/astrid-agent` R18 vs R17 (`env/baseline-diff.py`), as recorded in
-`releases/18/checks.md` §2.1/§2.3 and Lead ruling **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`).
+`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`) and **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`).
 
 | | Count |
 | --- | ---: |
 | Total true R18 regressions | **61** |
 | `regression` bucket | 55 |
 | `no-baseline` bucket | 6 |
-| **Tier-A (HARM / MUST-FIX)** | **29** |
-| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **32** |
+| **Tier-A (HARM / MUST-FIX)** | **28** |
+| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **33** |
 
 Families: `linux_unit` (39 reg + 2 nb), `darwin` (1 reg), `lanes_int` (15 reg + 4 nb). No ID string repeats across families (61 unique IDs).
 
 The `~32–36` ambiguity and the `test_renderer_parity.py` double-mention are resolved:
 `test_renderer_parity.py::test_element_only_ffmpeg_remotion_parity` is listed inside Cluster 3a's
 *narrative* in `checks.md` §2.1, but `R315.1` places it in **Tier-B only** ("3b remaining + `test_renderer_parity.py`").
-Tier-B is exactly **32**, not 32–36.
+Tier-B is exactly **33** — the **32** locked by `R315.1` plus **1** reclassified from Tier-A by `R321.1` (`test_multiple_outputs_…` non-harm pin drift) — not 32–36.
 
 ---
 
@@ -126,13 +126,13 @@ Tier-B is exactly **32**, not 32–36.
 
 ## Cluster 4b — VibeComfy output-producer attribution / pinned-callable `IndexError`
 
-**IDs: 3 — Tier A**
+**IDs: 3 — Tier A (2) + Tier B (1)**
 
 | # | Family | Bucket | Tier | Test ID |
 | ---: | --- | --- | --- | --- |
-| 1 | lanes_int | regression | **A** | `tests/packs/vibecomfy/test_local_server_run.py::test_ambiguous_output_producer_fails_closed` |
-| 2 | lanes_int | regression | **A** | `tests/packs/vibecomfy/test_local_server_run.py::test_multiple_outputs_without_filename_prefix_attribute_each_node` |
-| 3 | linux_unit | regression | **A** | `tests/packs/test_vibecomfy_ir_bridge.py::test_t9_actual_executor_child_loads_pinned_callable_and_settles_output` |
+| 1 | lanes_int | regression | **A** | `tests/packs/vibecomfy/test_local_server_run.py::test_ambiguous_output_producer_fails_closed` — harm check pending: `fixes` 3-line verdict due by `08:30Z` per `R321.1`; Lead moves it to Tier-B on `#979` merge if ambiguity is structurally impossible under node-id-keyed `/history` |
+| 2 | lanes_int | regression | **B** | `tests/packs/vibecomfy/test_local_server_run.py::test_multiple_outputs_without_filename_prefix_attribute_each_node` — **RECLASSIFIED Tier-B by `R321.1`** (pure non-harm naming drift from locked `VibeComfy@d9cdf4dd`: `rules_registry.py:42` / `graph.py:384` `class_type.lower()` → `saveimage_2` vs `SaveImage`; each node still attributed distinctly; carried to R19 Plan 91) |
+| 3 | linux_unit | regression | **A** | `tests/packs/test_vibecomfy_ir_bridge.py::test_t9_actual_executor_child_loads_pinned_callable_and_settles_output` — `IndexError` @ `:1320`; fixed on `#979@974bbec83` (`astrid/packs/vibecomfy/actions/run/run.py`, `+8/−3`) → local RED→GREEN (`1 fixed / 0 reg`, `5.32s`) |
 
 ## Cluster 5 — pack-neutrality / import-boundary violations
 
@@ -174,15 +174,45 @@ Tier-B is exactly **32**, not 32–36.
 
 ---
 
-**Tier totals:** Tier-A = 29, Tier-B = 32, sum = 61.
+**Tier totals:** Tier-A = 28, Tier-B = 33, sum = 61 (`R321.1` reclassified one ID from Tier-A to Tier-B).
 
 ## Python verification (exact)
 
 ```python
-assert len(tier_a) == 29
-assert len(tier_b) == 32
+assert len(tier_a) == 28
+assert len(tier_b) == 33
 assert set(tier_a).isdisjoint(set(tier_b))
 assert len(tier_a) + len(tier_b) == 61
 assert set(tier_a) | set(tier_b) == set(all_61_ids)
 # -> all passed; 61 unique IDs, no ID appears in more than one family
 ```
+
+---
+
+## Addendum — complete `507f4b21` (`#970`) 8/8 `linux-unit` measurement vs pre-`#970` `815185992`
+
+The 61-ID table above is the `R315.1`/`R321.1` Tier split, derived from the `815185992` `linux-unit` +
+`lanes-integration` runs plus the `507f4b21` `darwin`/`windows`/`lanes-optin` jobs. The **complete
+`507f4b21` push runs finished at `07:36Z–07:43Z`** (`CI 51239782555` 8/8 unit shards,
+`Lanes 51239782702` 4/4 integration shards), and are bucketed in:
+
+| Dir | Candidate vs baseline | reg | no-base | pre | fixed | missing |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [`linux-unit-507f4b21/`](linux-unit-507f4b21/summary.md) | `507f4b21` vs R17 `4bb39aa8` | 39 | 2 | 947 | 18 | 20 |
+| [`lanes-integration-507f4b21/`](lanes-integration-507f4b21/summary.md) | `507f4b21` vs R17 `4bb39aa8` | 15 | 4 | 825 | 6 | 1 |
+| [`linux-unit-507f4b21-vs-815185992/`](linux-unit-507f4b21-vs-815185992/summary.md) | `507f4b21` vs pre-`#970` `815185992` | 2 | 0 | 986 | 2 | 0 |
+
+`linux-unit/` and `lanes-integration/` remain the `R315.1` reference baseline (`815185992`) and are
+untouched. `#970` is a 5-file lock/metadata-only commit, so the head measurement reproduces the same
+headline counts and the same **61** true regressions (`28 A + 33 B`); the head-vs-parent `linux-unit`
+delta is a clean **`+2 / −2` swap**:
+
+| Direction | Test ID | Why |
+| --- | --- | --- |
+| **+ new regression** | `tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` | Deterministic: `FAILED … AssertionError: refresh the pinned Runtime path witnesses` (test line 125) on `507f4b21` unit shard 8 (`158273138472`, `07:11Z`); `PASSED` on R17 `4bb39aa8` and pre-`#970` `815185992`. `#970`'s `runtime.lock.json` pin delta invalidates the pinned Runtime path witness. Escalated to `#4341`. |
+| **+ new regression (suspected flake)** | `tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]` | Single occurrence (`507f4b21` unit shard 7, `06:01Z`): `AssertionError: assert False` (`…/install/started` missing). `PASSED` on R17, pre-`#970` `815185992`, and all five sibling params (`slow`, `oversize`, `missing`, `redirect`, `nan`) — timing/os-sensitive; re-check on the frozen tuple. |
+| **− cleared** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` | Green on `507f4b21`; the `815185992` red does not reproduce on the pinned tuple (`3 passed` incl. `[new_manifest]`+`[component_changed]` locally at base `507f4b21` and head `974bbec83`). |
+| **− cleared** | `tests/packs/runpod/test_provider_gate_review.py::test_started_create_late_result_retains_exact_custody[timeout]` | Green on `507f4b21`; the `815185992` red does not reproduce on the pinned tuple. |
+
+Family reconciliation at the complete `507f4b21` head: `linux-unit` **41** (39 reg + 2 no-base) +
+`darwin-native` **1** + `lanes-integration` **19** (15 reg + 4 no-base) = **61**.
