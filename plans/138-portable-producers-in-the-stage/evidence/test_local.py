@@ -5,12 +5,14 @@ Stdlib only: no product code runs. Run from the Dev root with
 """
 
 import copy
+import hashlib
 import importlib.util
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +41,7 @@ REQUIRED_TOKENS = [
     "stale_presented_as_current",
     "copy_stale",
     "copy_unavailable",
+    "copy_reopened",
     "identity_mismatch:revision",
     "identity_mismatch:snapshot",
     "missing_timing:",
@@ -91,6 +94,7 @@ JOIN_REQUIRED_TOKENS = [
     "unjoined_receipt:",
     "stale_presented_as_current",
     "copy_stale",
+    "copy_reopened",
     "cafe-twice",
     "288000",
     JOIN["manifest"]["build"]["dev"],
@@ -103,6 +107,10 @@ JOIN_REQUIRED_TOKENS = [
     "publication_media_extra:",
     "zip_entry_missing:",
     "zip_entry_extra:",
+    "zip_entry_digest_mismatch:",
+    "zip_unreadable:",
+    "--frozen-manifest",
+    *cl.ZIP_ENTRY_NAMES,
     "remap_missing:",
     "remap_undeclared:",
     "project_pack_export_not_refused:",
@@ -381,6 +389,15 @@ class StatusTest(unittest.TestCase):
         sample = _case("py-fixture-rgba")
         sample["copy"]["status"] = "rendering"
         self.assertIn("unknown_status", _problems(sample))
+
+    def test_a_reopened_copy_denies_final_with_its_own_code(self) -> None:
+        # R319.2: the App's copy vocabulary is current/stale/reopened
+        # (`clipCopyClient.ts` CLIP_COPY_STATUSES), and a reopened copy is the
+        # last approved copy denied at reopen — visible, but never final-ready.
+        sample = _case("py-fixture-rgba")
+        sample["copy"]["status"] = "reopened"
+        self.assertEqual(_problems(sample), ["copy_reopened"])
+        self.assertNotIn("unknown_status", _problems(sample))
 
     def test_snapshot_catches_parameter_change_at_same_revision(self) -> None:
         sample = _case("py-fixture-rgba")
@@ -742,6 +759,24 @@ class PortabilityTest(unittest.TestCase):
         )["problems"]
         self.assertIn("copy_without_declared_binding", problems)
 
+    def test_the_declared_binding_is_the_product_copy_contract(self) -> None:
+        # R319.2: the product declares `astrid.clip-copy.v1` — Agent
+        # `task_adapter.CLIP_COPY_CONTRACT` and App `clipCopyClient.CLIP_COPY_CONTRACT`
+        # — so the oracle must pin that contract, never one no component emits.
+        self.assertEqual(
+            JOIN["manifest"]["portability"]["declared_binding"], "astrid.clip-copy.v1"
+        )
+        self.assertNotIn(
+            "copy_without_declared_binding",
+            cl.compare_join(JOIN["receipt"], JOIN["manifest"])["problems"],
+        )
+        # A manifest pinned to the old, unemitted binding rejects the product's
+        # own receipt, so the pin and not the checker decides the verdict.
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["portability"]["declared_binding"] = "astrid.managed-copy-binding.v1"
+        problems = cl.compare_join(JOIN["receipt"], manifest)["problems"]
+        self.assertIn("copy_without_declared_binding", problems)
+
     def test_an_undeclared_publication_media_id_is_rejected(self) -> None:
         receipt = copy.deepcopy(JOIN["receipt"])
         receipt["portability"]["publication_media"].append("pg5-private-draft")
@@ -756,7 +791,8 @@ class PortabilityTest(unittest.TestCase):
 
     def test_a_missing_zip_entry_is_rejected(self) -> None:
         receipt = copy.deepcopy(JOIN["receipt"])
-        entry = "astrid.timeline/transcripts/pg5-transcript-main.json"
+        entry = cl.ZIP_ENTRY_NAMES[3]
+        self.assertTrue(entry.startswith("transcripts/"), entry)
         receipt["portability"]["zip_entries"] = [
             name for name in receipt["portability"]["zip_entries"] if name != entry
         ]
@@ -765,9 +801,10 @@ class PortabilityTest(unittest.TestCase):
 
     def test_an_undeclared_zip_entry_is_rejected(self) -> None:
         receipt = copy.deepcopy(JOIN["receipt"])
-        receipt["portability"]["zip_entries"].append("astrid.timeline/scratch.tmp")
+        receipt["portability"]["zip_entries"].append("scratch.tmp")
         problems = cl.compare_join(receipt, JOIN["manifest"])["problems"]
-        self.assertIn("zip_entry_extra:astrid.timeline/scratch.tmp", problems)
+        self.assertIn("zip_entry_extra:scratch.tmp", problems)
+        self.assertNotIn("zip_entry_digest_mismatch:scratch.tmp", problems)
 
     def test_an_undeclared_remap_is_rejected(self) -> None:
         receipt = copy.deepcopy(JOIN["receipt"])
@@ -815,6 +852,156 @@ class PortabilityTest(unittest.TestCase):
             "copy_without_declared_binding",
         ):
             self.assertIn(code, result.stdout, code)
+
+
+class WriterZipTest(unittest.TestCase):
+    """R324.1: a real `export_timeline` archive, built with stdlib `zipfile`.
+
+    `fields.md:230` names the writer's entries — bare `manifest.json`,
+    `timeline.json`, `media/<sha256>` and
+    `transcripts/<sha256>.<source_id>.json` — so the pin is those bare
+    names, the two digest families carry the real SHA-256 of their own
+    bytes, and a good archive passes while each tampered archive fails on
+    its own code. No product code runs; the archive is built here.
+    """
+
+    def _write(self, tmp: str, payloads: dict) -> Path:
+        path = Path(tmp) / "pg5-timeline.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, data in payloads.items():
+                archive.writestr(name, data)
+        return path
+
+    def test_the_pinned_names_are_the_writers_bare_digest_names(self) -> None:
+        names = cl.ZIP_ENTRY_NAMES
+        self.assertEqual(names, JOIN["landed"]["arc6"]["zip_entries"])
+        self.assertEqual(names, JOIN["manifest"]["portability"]["zip_entries"])
+        self.assertEqual(names, JOIN["receipt"]["portability"]["zip_entries"])
+        self.assertEqual(names[:2], ["manifest.json", "timeline.json"])
+        for name in names:
+            self.assertNotIn("astrid.timeline/", name)
+        digests = {
+            name: hashlib.sha256(data).hexdigest()
+            for name, data in cl.ZIP_ENTRY_PAYLOADS.items()
+        }
+        self.assertEqual(cl.entry_digest("manifest.json"), None)
+        self.assertEqual(cl.entry_digest("timeline.json"), None)
+        self.assertEqual(cl.entry_digest(names[2]), digests[names[2]])
+        self.assertTrue(names[2].startswith("media/"), names[2])
+        self.assertTrue(names[3].endswith(".pg5-transcript-main.json"), names[3])
+        # A transcript entry is named after the media it transcribes, not its
+        # own bytes (`timeline_export.py:353-359`), so its name carries the
+        # plate's digest and its body declares that `media_id`.
+        self.assertEqual(cl.entry_digest(names[3]), digests[names[2]])
+        self.assertNotEqual(cl.entry_digest(names[3]), digests[names[3]])
+        self.assertEqual(
+            json.loads(cl.ZIP_ENTRY_PAYLOADS[names[3]])["media_id"],
+            "sha256:" + digests[names[2]],
+        )
+
+    def test_a_real_writer_zip_passes_and_its_digests_verify(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, cl.ZIP_ENTRY_PAYLOADS)
+            self.assertEqual(cl.check_zip_entries(path, cl.ZIP_ENTRY_NAMES), [])
+            # The digests are re-derived here from the archive itself, so the
+            # pin and the checker cannot agree on a name nothing hashed.
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(set(archive.namelist()), set(cl.ZIP_ENTRY_NAMES))
+                for name in cl.ZIP_ENTRY_NAMES:
+                    declared = cl.entry_digest(name)
+                    if declared is None:
+                        self.assertIn(name, ("manifest.json", "timeline.json"))
+                        continue
+                    self.assertIn(declared, name)
+                    if name.startswith("media/"):
+                        self.assertEqual(
+                            declared, hashlib.sha256(archive.read(name)).hexdigest(), name
+                        )
+                    else:
+                        # A transcript name carries its media's digest, not its
+                        # own bytes, and that media entry must hold bytes
+                        # hashing to it.
+                        self.assertEqual(
+                            json.loads(archive.read(name))["media_id"],
+                            "sha256:" + declared,
+                            name,
+                        )
+                        self.assertEqual(
+                            declared,
+                            hashlib.sha256(archive.read(f"media/{declared}")).hexdigest(),
+                        )
+            receipt = copy.deepcopy(JOIN["receipt"])
+            receipt["portability"]["zip"] = str(path)
+            result = cl.compare_join(receipt, JOIN["manifest"])
+            self.assertEqual(result["problems"], [])
+            self.assertTrue(result["ok"])
+
+    def test_a_wrong_digest_in_a_media_name_is_rejected_on_its_own_code(self) -> None:
+        pinned_media = cl.ZIP_ENTRY_NAMES[2]
+        wrong = "media/" + "0" * 64
+        payloads = {
+            (wrong if name == pinned_media else name): data
+            for name, data in cl.ZIP_ENTRY_PAYLOADS.items()
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
+        self.assertIn(f"zip_entry_digest_mismatch:{wrong}", problems)
+        self.assertIn(f"zip_entry_missing:{pinned_media}", problems)
+        self.assertNotIn(f"zip_entry_digest_mismatch:{pinned_media}", problems)
+
+    def test_a_mutated_entry_is_rejected_on_its_own_code(self) -> None:
+        pinned_transcript = cl.ZIP_ENTRY_NAMES[3]
+        payloads = dict(cl.ZIP_ENTRY_PAYLOADS)
+        payloads[pinned_transcript] = json.dumps(
+            {"media_id": "sha256:" + "0" * 64, "source_id": "pg5-transcript-main"}
+        ).encode("utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
+        self.assertIn(f"zip_entry_digest_mismatch:{pinned_transcript}", problems)
+        self.assertNotIn(f"zip_entry_missing:{pinned_transcript}", problems)
+
+    def test_a_transcript_named_by_its_own_bytes_is_rejected(self) -> None:
+        # The reader this card replaced accepted a transcript named after its
+        # own bytes, so it passed a name the real `export_timeline` never
+        # writes and would have rejected the archive it does write.
+        pinned_transcript = cl.ZIP_ENTRY_NAMES[3]
+        own_digest = hashlib.sha256(cl.ZIP_TRANSCRIPT_BYTES).hexdigest()
+        wrong = f"transcripts/{own_digest}.pg5-transcript-main.json"
+        payloads = {
+            (wrong if name == pinned_transcript else name): data
+            for name, data in cl.ZIP_ENTRY_PAYLOADS.items()
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
+        self.assertIn(f"zip_entry_digest_mismatch:{wrong}", problems)
+        self.assertIn(f"zip_entry_missing:{pinned_transcript}", problems)
+
+    def test_a_missing_manifest_is_rejected_on_its_own_code(self) -> None:
+        payloads = {
+            name: data
+            for name, data in cl.ZIP_ENTRY_PAYLOADS.items()
+            if name != "manifest.json"
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
+        self.assertIn("zip_entry_missing:manifest.json", problems)
+        self.assertEqual([code for code in problems if "digest" in code], [])
+
+    def test_an_undeclared_extra_entry_is_rejected_on_its_own_code(self) -> None:
+        payloads = dict(cl.ZIP_ENTRY_PAYLOADS)
+        payloads["scratch.tmp"] = b"undeclared\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            problems = cl.check_zip_entries(self._write(tmp, payloads), cl.ZIP_ENTRY_NAMES)
+        self.assertIn("zip_entry_extra:scratch.tmp", problems)
+        self.assertNotIn("zip_entry_digest_mismatch:scratch.tmp", problems)
+
+    def test_an_unreadable_archive_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "not-a-zip.zip"
+            path.write_bytes(b"not a zip at all\n")
+            self.assertEqual(
+                cl.check_zip_entries(path, cl.ZIP_ENTRY_NAMES), [f"zip_unreadable:{path}"]
+            )
 
 
 class CliTest(unittest.TestCase):
@@ -874,6 +1061,100 @@ class CliTest(unittest.TestCase):
             result = self._run("--join", str(path))
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL join_receipt_not_good:build_mismatch:app", result.stdout)
+
+    def test_cli_frozen_manifest_judges_a_receipt_and_leaves_the_file_alone(self) -> None:
+        frozen = json.dumps(JOIN["manifest"], indent=2, sort_keys=True) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "manifest.json"
+            manifest_path.write_text(frozen, encoding="utf-8")
+            receipt_path = Path(tmp) / "receipt.json"
+            receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
+
+            archive_path = Path(tmp) / "writer.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                for name, data in cl.ZIP_ENTRY_PAYLOADS.items():
+                    archive.writestr(name, data)
+
+            def run() -> subprocess.CompletedProcess:
+                return self._run(
+                    "--frozen-manifest", str(manifest_path),
+                    "--receipt", str(receipt_path),
+                    "--zip", str(archive_path),
+                )
+
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("OK joined-replay against", result.stdout)
+            # The manifest is read, never rebuilt: the file is unchanged and a
+            # manifest the checker would never write still decides the verdict.
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), frozen)
+
+            tampered = copy.deepcopy(JOIN["receipt"])
+            tampered["build"]["app"] = "0" * 40
+            receipt_path.write_text(json.dumps(tampered), encoding="utf-8")
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL build_mismatch:app", result.stdout)
+
+            drifted = copy.deepcopy(JOIN["manifest"])
+            drifted["build"]["rendering_pack"] = "0.9.0"
+            manifest_path.write_text(json.dumps(drifted), encoding="utf-8")
+            receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL build_mismatch:rendering_pack", result.stdout)
+
+            # --receipt and --zip are both mandatory: without the caller's own
+            # receipt or archive the mode would grade this script's built pins
+            # or skip the entries the archive actually holds.
+            manifest_path.write_text(frozen, encoding="utf-8")
+            result = self._run("--frozen-manifest", str(manifest_path))
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            result = self._run(
+                "--frozen-manifest", str(manifest_path), "--receipt", str(receipt_path)
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            result = self._run(
+                "--frozen-manifest", str(manifest_path), "--zip", str(archive_path)
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+
+            result = self._run("--frozen-manifest")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            result = self._run("--frozen-manifest", str(manifest_path), "--receipt")
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+
+    def test_cli_frozen_manifest_verifies_a_real_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "manifest.json"
+            manifest_path.write_text(json.dumps(JOIN["manifest"]), encoding="utf-8")
+            receipt_path = Path(tmp) / "receipt.json"
+            receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
+            good = Path(tmp) / "good.zip"
+            with zipfile.ZipFile(good, "w") as archive:
+                for name, data in cl.ZIP_ENTRY_PAYLOADS.items():
+                    archive.writestr(name, data)
+
+            result = self._run(
+                "--frozen-manifest", str(manifest_path),
+                "--receipt", str(receipt_path),
+                "--zip", str(good),
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            bad = Path(tmp) / "bad.zip"
+            media = cl.ZIP_ENTRY_NAMES[2]
+            with zipfile.ZipFile(bad, "w") as archive:
+                for name, data in cl.ZIP_ENTRY_PAYLOADS.items():
+                    archive.writestr(name, b"mutated\n" if name == media else data)
+
+            result = self._run(
+                "--frozen-manifest", str(manifest_path),
+                "--receipt", str(receipt_path),
+                "--zip", str(bad),
+            )
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(f"FAIL zip_entry_digest_mismatch:{media}", result.stdout)
 
 
 if __name__ == "__main__":
