@@ -1921,6 +1921,13 @@ def _dev_legacy_38_01(ctx, row, board, run):
 _DEV_REVIEW_LEGACY = re.compile(
     r"\[x\] rounds used: \d+ of \d+, over limit, closed before the 1 Dec 2026 rule; "
     r"closed on rows (RS\d+[a-z]?|R)\.(\d+)[–-](?:(RS\d+[a-z]?|R)\.)?(\d+)\b")
+# A review closed at its round limit on its own finding rows (review, step 6):
+#   [x] rounds used: 1 of 1 — closed per … §6 … all 7 blocking findings of
+#   HOLD [#4873/7925190084](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-7925190084) …
+# Its round never ran through `review start`, so no transition record exists to replay; the close
+# is admitted on the facts the cell names — a reached limit, the HOLD post it closes on, and its
+# finding rows, all closed or declined.
+_DEV_REVIEW_CLOSED_ON_ROWS = re.compile(r"\bHOLD\b[^|\n]*?(" + _DEV_COMMENT_LINK.pattern + r")")
 # A blocking finding whose correction only changes this plan's canonical records has no product
 # merge or proof-only receipt. Its hand-written close names the record PR; the helper below verifies
 # that PR, its exact record-only file set and its landing instead of treating the prose as evidence.
@@ -2011,6 +2018,22 @@ def _dev_dependency_review(ctx, row, board, run):
             raise ValueError("a review round recorded by hand closes through review verdict")
         return
     _, used, maximum = _dev_review_row(ctx, row.task_id)
+    # At the limit a review closes on its rows, not on a further ACCEPT (review, step 6). Where
+    # `review start` never ran the manual close is admitted on what its cell names: the limit is
+    # reached, it links the HOLD post it closes on, and every finding row it added is closed or
+    # explicitly declined. Any other shape keeps the refusal below.
+    closed_on_rows = (_DEV_REVIEW_CLOSED_ON_ROWS.search(row.progress)
+                      if row.progress.startswith("[x]") else None)
+    if closed_on_rows:
+        pattern = re.escape(row.task_id) + r"\.\d+(?:-[A-Za-z0-9]+)?"
+        findings = [other for other in ctx.rows if re.fullmatch(pattern, other.task_id)]
+        if used == maximum and findings and all(_dev_closed(found, ctx) for found in findings):
+            # The post is a hand-written verdict document, so its HOLD line stands on its own
+            # (the header block precedes it); the link must still resolve on the plan's board.
+            item, _ = _dev_verdict_post(ctx, board, closed_on_rows[1])
+            if not re.search(r"(?m)^HOLD\b", item.get("body") or ""):
+                raise ValueError("review dependency HOLD post does not record a HOLD verdict")
+            return
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
     started = _DEV_REVIEW_STARTED.search(row.progress)
     if not verdict or not started or used < 1:

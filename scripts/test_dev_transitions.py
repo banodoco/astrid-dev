@@ -7936,6 +7936,59 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.rs1_dependency_by_hand(maximum=2, recorded="1/2", used="2 of 2")
         self.refused("review dependency needs a recorded round and verdict", *claim)
 
+    def review_closed_on_rows(self, *, hold_link=True, used="1 of 1", findings=True,
+                              open_finding=None):
+        """Plan 140's RS1 shape: a review closed at its round limit on its own finding rows, with
+        no review-start record (review, step 6; HOLD #4873 7925190084). Returns the claim args."""
+        self.define()
+        self.claim()
+        hold = self.append_receipt(self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            "HOLD\n\nPlan 140 RS1, round 1 of 1. Do not freeze this contract.",
+            "review-closed-on-rows"))
+        number = hold.rsplit("-", 1)[1]
+        linked = f"HOLD [#{number}]({hold})" if hold_link else "a HOLD nobody recorded"
+        progress = (f"[x] rounds used: {used} — closed per review.md §6: all blocking findings of "
+                    f"{linked} individually closed; no extra round")
+        text = self.tasks.read_text(encoding="utf-8")
+        closed = re.sub(r"(?m)^\| R (.+)\| rounds used: 0 of 1 \|$",
+                        lambda hit: f"| RS1 {hit[1]}| {progress} |", text)
+        self.assertNotEqual(closed, text)
+        rows = ""
+        if findings:
+            for identity, cell in (("RS1.1-pack", "[x] merged 6448b39b8424"),
+                                   ("RS1.1-agent", "[x] merged 4a9c4802f976"),
+                                   ("RS1.2", "[ ] blocking" if open_finding == "RS1.2"
+                                    else "[x] merged banodoco/Steerable-Motion#113")):
+                rows += (f"| {identity} Finding | X | RS1 | demo.py | "
+                         f"python3 -m unittest test_demo | {cell} |\n")
+        self.tasks.write_text(closed + rows + "| D-2 After review | N | RS1 | demo.py | "
+                              "python3 -m unittest test_demo | [ ] |\n", encoding="utf-8")
+        return ("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
+    def test_review_dependency_admits_a_review_closed_on_its_rows_at_the_limit(self):
+        # #4873 7925190084: RS1 reached its one round and returned HOLD; review start and review
+        # verdict both refuse, so the row closes on its kept finding rows (review, step 6),
+        # including split ids such as RS1.1-pack.
+        claim = self.review_closed_on_rows()
+        self.accepted(*claim)
+
+    def test_review_dependency_refuses_a_review_closed_with_an_open_finding_row(self):
+        claim = self.review_closed_on_rows(open_finding="RS1.2")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def test_review_dependency_refuses_a_review_closed_with_no_finding_rows(self):
+        claim = self.review_closed_on_rows(findings=False)
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def test_review_dependency_refuses_a_review_closed_with_a_round_left(self):
+        claim = self.review_closed_on_rows(used="0 of 1")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def test_review_dependency_refuses_a_review_closed_without_its_hold_link(self):
+        claim = self.review_closed_on_rows(hold_link=False)
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
     def test_review_verdict_refuses_a_round_recorded_by_hand_without_an_accept_link(self):
         self.review_by_hand("R16-1-R", accept_link=False)
         self.refused("R16-1-R: invalid rounds used counter", "review-verdict", self.plan, "R16-1-R",
