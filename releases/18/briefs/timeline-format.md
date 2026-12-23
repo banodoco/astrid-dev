@@ -69,7 +69,7 @@ Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../..
 
 ## Roles
 
-- **Orchestrator:** accountable for 129, 12 and 17. Follow [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) for Teimlein only. Preserve the Lead's Agent merge authority.
+- **Orchestrator:** accountable for 129, 12 and 17. Follow [upstream governance](https://github.com/banodoco/teimlein/blob/faace5a479586a94d2af2184a4432f8df1b77c16/GOVERNANCE.md) for Teimlein only. Preserve the Lead's Agent merge authority. May merge the task branches into the plan branch (`release/18/plan-17`) on a green merged-tree focused proof and record closes with `--as orchestrator`; the Release Lead still handles plan landings into `release/18/main` (Lead R319.3, 23 Dec 2026).
 - **Dispatcher:** `timeline-format-deployer-manager`. Plans: 129, 12, 17. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026). Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use [dispatcher #4075](https://github.com/banodoco/astrid-dev/issues/4075). No plan managers.
 - **Programmatic dispatch:** on
 - **Ember:** on. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
