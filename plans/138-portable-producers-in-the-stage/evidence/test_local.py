@@ -183,6 +183,49 @@ def _problems(sample: dict) -> list[str]:
     return cl.compare_sample(sample)["problems"]
 
 
+def _run_cli(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(HERE / "compare_local.py"), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _git(repo: Path, *args: str) -> str:
+    result = subprocess.run(
+        [
+            "git", "-C", str(repo),
+            "-c", "user.name=pg5.r121",
+            "-c", "user.email=pg5.r121@astrid.local",
+            "-c", "commit.gpgsign=false",
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip()
+
+
+def _commit(repo: Path, message: str) -> str:
+    _git(repo, "commit", "--quiet", "--allow-empty", "-m", message)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _git_checkout(repo: Path, *messages: str) -> list[str]:
+    """A throwaway checkout holding one empty commit per message (R1.21)."""
+    repo.mkdir(parents=True, exist_ok=True)
+    _git(repo, "init", "--quiet")
+    return [_commit(repo, message) for message in messages]
+
+
+def _orphan_commit(repo: Path, message: str) -> str:
+    """An empty commit sharing no history with the checkout's other commits."""
+    _git(repo, "checkout", "--quiet", "--orphan", "r121-side")
+    return _commit(repo, message)
+
+
 class FixturePinTest(unittest.TestCase):
     def test_fixture_matches_record_and_recipe(self) -> None:
         self.assertEqual(cl.fixture_problems(FIXTURE), [])
@@ -1004,14 +1047,124 @@ class WriterZipTest(unittest.TestCase):
             )
 
 
+class FrozenManifestHoleTest(unittest.TestCase):
+    """R1.21: the frozen-manifest comparator needs the product run to matter.
+
+    Each control is the committed plan-tip manifest with one deliberate change,
+    run through `--frozen-manifest`, and must fail on its own code: a
+    placeholder build pin set on both sides (`ffff…`), a provenance record whose
+    `build` does not reach the manifest's own `build[repo]` pin, an archive
+    whose writer documents are garbage, and an archive whose element descriptor
+    is not the pinned one. None of the four is caught by the R1.7/R324.1 codes,
+    so each names the hole it closes rather than a neighbour's.
+    """
+
+    def _write(self, path: Path, payloads: dict) -> Path:
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, data in payloads.items():
+                archive.writestr(name, data)
+        return path
+
+    def _frozen(self, tmp: str, manifest: dict, receipt: dict, archive: Path, *extra: str):
+        manifest_path = Path(tmp) / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        receipt_path = Path(tmp) / "receipt.json"
+        receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+        return _run_cli(
+            "--frozen-manifest", str(manifest_path),
+            "--receipt", str(receipt_path),
+            "--zip", str(archive), *extra,
+        )
+
+    def _repinned(self, first: str, joined: str, pin: str) -> tuple[dict, dict]:
+        """The committed manifest and receipt, re-pinned onto a throwaway repo."""
+        manifest = copy.deepcopy(JOIN["manifest"])
+        manifest["receipts"] = {"r": first}
+        manifest["provenance"] = [
+            {"receipt": "r", "repo": "dev", "build": joined, "source": "throwaway", "ancestor": True}
+        ]
+        manifest["build"]["dev"] = pin
+        receipt = copy.deepcopy(JOIN["receipt"])
+        receipt["build"]["dev"] = pin
+        return manifest, receipt
+
+    def test_a_placeholder_build_pin_is_rejected_on_its_own_code(self) -> None:
+        placeholder = "f" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
+            manifest = copy.deepcopy(JOIN["manifest"])
+            receipt = copy.deepcopy(JOIN["receipt"])
+            # The placeholder is set on both sides, so the receipt and the
+            # manifest still agree: only the pin itself can be wrong.
+            manifest["build"]["agent"] = placeholder
+            receipt["build"]["agent"] = placeholder
+            result = self._frozen(tmp, manifest, receipt, archive)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL placeholder_build_pin:agent", result.stdout)
+            self.assertNotIn("build_mismatch:agent", result.stdout)
+
+    def test_a_record_whose_build_does_not_reach_the_pin_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout = Path(tmp) / "astrid-dev"
+            first, joined = _git_checkout(checkout, "receipt", "joined")
+            elsewhere = _orphan_commit(checkout, "a build the record's own does not reach")
+            archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
+            manifest, receipt = self._repinned(first, joined, elsewhere)
+            # The record's build is reached from the receipt pin, but the
+            # manifest pins a build its own record never joined.
+            result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL provenance_build_mismatch:dev:r", result.stdout)
+            self.assertNotIn("FAIL unjoined_build", result.stdout)
+            # With the pin the record does reach, the same run passes.
+            manifest, receipt = self._repinned(first, joined, first)
+            result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_zip_with_garbage_documents_is_rejected_on_its_own_code(self) -> None:
+        payloads = dict(cl.ZIP_ENTRY_PAYLOADS)
+        payloads["manifest.json"] = b"not json at all\n"
+        payloads["timeline.json"] = b"{ truncated"
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self._write(Path(tmp) / "writer.zip", payloads)
+            result = self._frozen(
+                tmp, JOIN["manifest"], JOIN["receipt"], archive
+            )
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL zip_entry_invalid_json:manifest.json", result.stdout)
+            self.assertIn("FAIL zip_entry_invalid_json:timeline.json", result.stdout)
+            self.assertNotIn("zip_entry_missing:", result.stdout)
+            self.assertNotIn("zip_entry_extra:", result.stdout)
+
+    def test_a_zip_whose_descriptor_is_not_the_pin_is_rejected_on_its_own_code(self) -> None:
+        other = "pg5-element-descriptor/v2"
+        payloads = dict(cl.ZIP_ENTRY_PAYLOADS)
+        payloads["manifest.json"] = json.dumps(
+            {
+                "format": "astrid.timeline/1",
+                "timeline": "pg5-joined-timeline",
+                "elements": [{"id": "pg5-graphic-a", "descriptor": other}],
+            }
+        ).encode("utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self._write(Path(tmp) / "writer.zip", payloads)
+            result = self._frozen(tmp, JOIN["manifest"], JOIN["receipt"], archive)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(f"FAIL zip_descriptor_not_pinned:{other}", result.stdout)
+            self.assertNotIn("zip_entry_content_mismatch:", result.stdout)
+            self.assertNotIn("zip_entry_invalid_json:", result.stdout)
+
+    def test_a_good_frozen_run_still_passes_every_hole(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
+            result = self._frozen(tmp, JOIN["manifest"], JOIN["receipt"], archive)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("OK joined-replay against", result.stdout)
+
+
 class CliTest(unittest.TestCase):
     def _run(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            [sys.executable, str(HERE / "compare_local.py"), *args],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        return _run_cli(*args)
 
     def test_cli_good_and_bad_sample(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
