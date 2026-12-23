@@ -1,7 +1,7 @@
 # Lane brief — Portable generation
 
 **Lane:** portable-generation
-**Releases:** 18
+**Releases:** 18, continuing in 19
 **State:** running — [scoped RESUME](../../18.md#rulings). Active supervision and single-controller setup. Initial offline scope below.
 **Go:** [Owner direction, 12 Dec 2026](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805) covered offline engineering, starting with 34/R18-0 after [dispatcher approval](https://github.com/banodoco/astrid-dev/pull/4065). That first pass is complete. [Owner launch and lane go](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7724674864), 15 Dec 2026, “you should be launching dispatcher, making sure that it’s moving” under the [scoped decision](#recovery). No GPU, live upload, deployment or publication outside separate explicit authority; paid DeepSeek Flash and GLM use is approved for all lanes ([releases/18.md](../../18.md#rulings), "Paid use approved for all lanes").
 **Orchestrator:** EC2 host `i-0eb425a4bb5107795`, signing `portable-generation-orchestrator` (supervising from this host since 20 Dec 2026; retired former GPT-6.1 [Terra on Codex Cloud](codex://threads/6b20cc3c-cf68-83eb-9443-ed7b057c5063) thread `6b20cc3c-cf68-83eb-9443-ed7b057c5063`, assigned 15 Dec 2026). The owner confirmed the previous supervisor fell off. The new appointment supersedes its supervisory authority. [Handover and limits](../evidence/portable-custody.md). The new holder supervises the single replacement dispatcher. Preserve the old controller and ledger without reactivation. Review, recovery and rollback duties stay with their existing owners under Roles.
@@ -26,10 +26,10 @@ A creator can also keep an edit local, generate locally and rent a machine to re
 | --- | --- | --- | --- |
 | [32 · Machine contract](../../../plans/32-generation-placement-targets/plan.md) | 18 | Reconcile T8 and 132 at R18-0. Check CT-6 before changing the host. F3 supplies the reviewed, landed SDK and host contract | astrid-agent: `release/18/plan-32`; astrid-dev: `release/18/plan-32` |
 | [133 · Modal](../../../plans/133-modal-execution/plan.md) | 18 | Use a pinned operator deployment and one job at a time in offline tests. M1 and M2 are isolated. M3 needs landed F3. M5 proves H3 offline | astrid-agent: `release/18/plan-133`; astrid-dev: `release/18/plan-133` |
-| [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 18 | Audit early. Verify the approved install route before IP1. IP2 waits for landed F3 and W4. IP4 also needs landed M5 and PG17-4 | astrid-agent: `release/18/plan-47`; astrid-dev: `release/18/plan-47` |
-| [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 18 | Audit early. C25-03 after F3. Render staging after the 128 check, host integration after E1 lands with W4. Managed selection after PG17-4. MIX proves both directions | astrid-agent: `release/18/plan-25`; astrid-dev: `release/18/plan-25` |
+| [47 · Installed packs](../../../plans/47-pack-stress-tests/plan.md) | 19 | Carried to Release 19 (`R313.2` / Option A + B2, owner, 23 Dec 2026; cut 23 Dec 2026 from `release/18/plan-47` at `7fc50b7e78`); no Stage-2 PR against `release/18/main`. | astrid-agent: `release/19/plan-47` |
+| [25 · Local and cloud steps](../../../plans/25-cloud-assist-v1/plan.md) | 19 | Carried to Release 19 (`R313.2` / Option A + B2, owner, 23 Dec 2026; cut 23 Dec 2026 from `release/18/plan-25` at `b4bffd25b6`); no Stage-2 PR against `release/18/main`. | astrid-agent: `release/19/plan-25` |
 | [34 · Evidence](../../../plans/34-real-gpu-proof/plan.md) | 18 | First supervised R18-0, then offline Q1 and Q2. Q3 waits for separately authorized installed receipts after IP4 and MIX | astrid-dev: `release/18/plan-34` |
-| [145 · Three.js Worlds as a removable pack](../../../plans/145-threejs-worlds-pack/plan.md) | 18 | Placed by the Lead on 16 Dec 2026 on the owner's request ([#4915](https://github.com/banodoco/astrid-dev/pull/4915)). Intake first: the orchestrator names the holder and pins landed revisions; preparation reuses 47 IP1 and IP3A with shared changes reserved before implementation | astrid-agent: `release/18/plan-145`, cut from `release/18/main` at intake; astrid-app: `release/18/plan-145`, cut from `release/18/main` at intake |
+| [145 · Three.js Worlds as a removable pack](../../../plans/145-threejs-worlds-pack/plan.md) | 19 | Carried to Release 19 (`R313.2` / Option A + B2, owner, 23 Dec 2026; cut 23 Dec 2026 from `release/18/plan-145` at astrid-agent `8f52097c07`, astrid-app `857acedc05`); no Stage-2 PR against `release/18/main`. | astrid-agent: `release/19/plan-145`; astrid-app: `release/19/plan-145` |
 | [124 Release 17 qualification](../../../plans/124-release-17-qualification/plan.md) | 18 | Carried from Release 17 (Lead, 15 Dec 2026). Only QG-8 moves; local evidence needs hosted proof and review and qualification stays in Release 17. | astrid-dev: `release/18/plan-124` (not yet cut) |
 
 Use astrid-dev main for records through PRs. Do not base a worker on the old Dev release ref. Agent `release/18/main` and all six Agent plan branches were cut from `release/17/main` at [fc7f5221](https://github.com/banodoco/astrid-agent/commit/fc7f52217183ef595262af63df6bab43e8863234) on 12 December. Verify actual tips and replay prerequisites before product work. Do not advance Runtime or change the shared release pins from this lane.
@@ -100,6 +100,8 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 - **Plan board, Plan 145:** https://github.com/banodoco/astrid-dev/issues/5118
 
 ## Standing rulings
+
+- **Option A + B2 carry to Release 19 (`R313.2`, folding closed `#5724`, owner, 23 Dec 2026, [#4341/7978572360](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7978572360), [#4341/7996024035](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7996024035)):** Plans 25, 47 and 145 carry to Release 19 on `release/19/plan-{25,47,145}` under `release-19-lead` (`#5140`); Release 18 keeps Plans 32, 133, 34 and 124 only, and no Stage-2 PR from carried plans targets `release/18/main`.
 
 The original seven-plan scope below predates the [lane move and pause](../../18.md#rulings). The original transfer checklist is historical. Keep 12 and 17 out of this lane’s permits.
 
