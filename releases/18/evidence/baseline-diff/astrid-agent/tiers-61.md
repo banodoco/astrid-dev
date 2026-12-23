@@ -1,23 +1,22 @@
-# R18 (`astrid-agent`) True Regressions — 61 IDs split into Tier-A (27) and Tier-B (34)
+# R18 (`astrid-agent`) True Regressions — 62 Classified IDs (`R322.2`): Tier-A (26 + `F-B`) and Tier-B (36)
 
 Source: `banodoco/astrid-agent` R18 vs R17 (`env/baseline-diff.py`), as recorded in
-`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`), **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`), and **`R322.1`** (`banodoco/astrid-dev#5722#issuecomment-7984661423` ≙ `#4341#issuecomment-7984659435`, Tier-A 28→27 / Tier-B 33→34 reclassification of `test_ambiguous_output_producer_fails_closed` — `vibecomfy/runtime/session.py:914-984` verified node-id-primary attribution with fail-closed fallback intact under locked `VibeComfy@d9cdf4dd`; plus `STALE BASE` note on `test_render_export_task_adapter.py` ×2).
+`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`), **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`), **`R322.1`** (`banodoco/astrid-dev#5722#issuecomment-7984661423` ≙ `#4341#issuecomment-7984659435`, Tier-A 28→27 / Tier-B 33→34 reclassification of `test_ambiguous_output_producer_fails_closed` — `vibecomfy/runtime/session.py:914-984` verified node-id-primary attribution with fail-closed fallback intact under locked `VibeComfy@d9cdf4dd`), and **`R322.2`** (`banodoco/astrid-dev#5722#issuecomment-7984892362` ≙ `#4341#issuecomment-7984892246`, adding `#970` `test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` to Tier-A, retracting `R322.1`'s `STALE BASE` label and reclassifying `test_render_export_task_adapter.py` ×2 to Tier-B, and confirming `test_engine_custody.py::...[exit]` as a non-gating timing flake).
 
 | | Count |
 | --- | ---: |
-| Total true R18 regressions | **61** |
-| `regression` bucket | 55 |
-| `no-baseline` bucket | 6 |
-| **Tier-A (HARM / MUST-FIX)** | **27** |
-| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **34** |
+| `R315.1` baseline union (`815185992` + `507f4b21` non-unit) | **61** (`55 reg + 6 no-base`) |
+| Deterministic `#970` (`507f4b21`) addition (`R322.2`, Cluster 9) | **+1** (`test_windows_path_budget.py`) |
+| **Total classified IDs (`tier-a-ids.txt` ∪ `tier-b-ids.txt`)** | **62** |
+| **Tier-A (HARM / MUST-FIX)** | **26** (+ `F-B`) |
+| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **36** (+1 non-gating timing flake `test_engine_custody.py::...[exit]`) |
 
-Families: `linux_unit` (39 reg + 2 nb), `darwin` (1 reg), `lanes_int` (15 reg + 4 nb). No ID string repeats across families (61 unique IDs).
+Families: `R315.1` `815185992` union = `linux_unit` (39 reg + 2 nb), `darwin` (1 reg), `lanes_int` (15 reg + 4 nb) = 61 unique IDs; `+1` deterministic `#970` (`507f4b21` `linux_unit` shard 8) `test_windows_path_budget.py` = **62** unique classified IDs (no ID repeats across families or tiers; `A ∩ B = ∅`).
 
 The `~32–36` ambiguity and the `test_renderer_parity.py` double-mention are resolved:
 `test_renderer_parity.py::test_element_only_ffmpeg_remotion_parity` is listed inside Cluster 3a's
 *narrative* in `checks.md` §2.1, but `R315.1` places it in **Tier-B only** ("3b remaining + `test_renderer_parity.py`").
-Tier-B is exactly **34** — the **32** locked by `R315.1` plus **2** reclassified from Tier-A (`test_multiple_outputs_…` by `R321.1` and `test_ambiguous_output_producer_fails_closed` by `R322.1`) — not 32–36.
-
+Tier-B is exactly **36** — the **32** locked by `R315.1` plus **4** reclassified from Tier-A (`test_multiple_outputs_…` by `R321.1`, `test_ambiguous_output_producer_fails_closed` by `R322.1`, and `test_render_export_task_adapter.py` ×2 by `R322.2`), plus **1** non-gating timing flake (`tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]`, shard 7, confirmed not Tier-A by `R322.2`; 37 if logged in Tier-B).
 ---
 
 ## Cluster 1 — `h3_av` `KeyError: 'dry_run'` in `GenerationFacade._generate_on_target`
@@ -82,21 +81,20 @@ Tier-B is exactly **34** — the **32** locked by `R315.1` plus **2** reclassifi
 | 5 | linux_unit | regression | **B** | `tests/test_mcp_generation_parity.py::test_generate_schema_and_argv_for_all_leaves` |
 | 6 | linux_unit | regression | **B** | `tests/test_mcp_generation_parity.py::test_phase_one_tools_list_and_parser_registration` |
 
-## Cluster 3a — `_prepare_render_validation` returns `None` (launch `failed` 0 ms) + `RemotionValidationError` not raised
+## Cluster 3a — `_prepare_render_validation` returns `None` (launch `failed` 0 ms) + `test_render_export_task_adapter.py` coarse-jiffy race
 
-**IDs: 8 — Tier A**
+**IDs: 8 — Tier A (6) + Tier B (2)**
 
 | # | Family | Bucket | Tier | Test ID |
 | ---: | --- | --- | --- | --- |
-| 1 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_generic_host_remotion_register_claim_execute_settle_and_cas` |
-| 2 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_short_managed_contract_builtin_and_fade_through_command_worker` |
-| 3 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_short_managed_contract_project_and_collection_elements_through_command_worker` |
-| 4 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_worker_validation_reports_changed_pack_root_without_other_values` |
-| 5 | lanes_int | regression | **A** | `tests/integrations/test_native_selected_render_validation.py::test_selected_native_action_consumes_real_launch_validation` |
-| 6 | lanes_int | regression | **A** | `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` |
-| 7 | linux_unit | regression | **A** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[new_manifest]` — **`R322.1` `STALE BASE` note:** `fixes` proved green on base `507f4b21` & head `974bbec835` (`3 passed in 2.66s`, file `146 passed`; `linux-unit/regression.txt` came from a `STALE BASE` `815185992` run); on complete `507f4b21` CI `51239782555`, `[new_manifest]` still failed `unit_6` via `remotion_runtime.py:805` coarse-timestamp `>` race (`#4341/7984607929`); Step B on `r18-proof-1..4` verifies on a matching base |
-| 8 | linux_unit | regression | **A** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` — **`R322.1` `STALE BASE` note:** `fixes` proved green on base `507f4b21` & head `974bbec835` (`3 passed in 2.66s`, file `146 passed`; `linux-unit/regression.txt` came from a `STALE BASE` `815185992` run); cleared on complete `507f4b21` CI `51239782555` (`unit_8`); Step B on `r18-proof-1..4` verifies on a matching base |
-
+| 1 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_generic_host_remotion_register_claim_execute_settle_and_cas` — `#979@3321614a8`: `launch_transaction` completed; EC2 host Node `v22.24.0 != v20.19.4` pin (needs Node `v20.19.4` on Step B) |
+| 2 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_short_managed_contract_builtin_and_fade_through_command_worker` — `#979@3321614a8`: `launch_transaction` completed; Remotion preflight false on EC2 Node `v22.24.0 != v20.19.4` pin |
+| 3 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_short_managed_contract_project_and_collection_elements_through_command_worker` — `#979@3321614a8`: `launch_transaction` completed; `ValueError` EC2 Node `v22.24.0 != v20.19.4` pin |
+| 4 | lanes_int | regression | **A** | `tests/integrations/test_generic_host_remotion_render.py::test_worker_validation_reports_changed_pack_root_without_other_values` — **VERIFIED RED→GREEN on `#979@3321614a8`** (`PASSED`) |
+| 5 | lanes_int | regression | **A** | `tests/integrations/test_native_selected_render_validation.py::test_selected_native_action_consumes_real_launch_validation` — **VERIFIED RED→GREEN on `#979@3321614a8`** (`PASSED`) |
+| 6 | lanes_int | regression | **A** | `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` — **VERIFIED RED→GREEN on `#979@e67950c82`** |
+| 7 | linux_unit | regression | **B** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[new_manifest]` — **`R322.1` `STALE BASE` NOTE RETRACTED; RECLASSIFIED Tier-B by `R322.2`** (verified non-harm `ubuntu-latest` ~4 ms coarse-jiffy vs `time.time_ns()` stub-probe race at `remotion_runtime.py:804,:998`, `test_render_export_task_adapter.py:1230,:1345-1367`, pre-existing `7bdc43772` 13 Dec; still failed `507f4b21` `unit_6`; no code/test edit for R18 Freeze) |
+| 8 | linux_unit | regression | **B** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` — **`R322.1` `STALE BASE` NOTE RETRACTED; RECLASSIFIED Tier-B by `R322.2`** (same verified non-harm coarse-jiffy stub-probe race; cleared on `507f4b21` `unit_8`; no code/test edit for R18 Freeze) |
 ## Cluster 3b — pack-discovery corpus (`os.walk` on `installed/astrid/packs`, `root_state_checks=2`) + `test_renderer_parity.py`
 
 **IDs: 6 — Tier B**
@@ -172,27 +170,35 @@ Tier-B is exactly **34** — the **32** locked by `R315.1` plus **2** reclassifi
 | 2 | darwin | regression | **B** | `tests/test_generic_host.py::test_native_persistent_capture_failure_contains_known_root_and_scrubs_fake_auth` |
 | 3 | linux_unit | regression | **B** | `tests/core/generation/test_requirements_preview.py::test_actual_sam_p56_initial_stale_and_matching_retry` |
 
+## Cluster 9 — `#970` (`507f4b21`) `runtime.lock.json` pin witness (`R322.2`)
+
+**IDs: 1 — Tier A**
+
+| # | Family | Bucket | Tier | Test ID |
+| ---: | --- | --- | --- | --- |
+| 1 | linux_unit (`507f4b21`) | regression | **A** | `tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` — **ADDED TO TIER-A & FOLDED INTO `#979` by `R322.2` (NOT WAIVED)**; **VERIFIED RED→GREEN on `#979@3321614a8`** (`5 passed` vs base `1 failed, 4 passed`, `1 fixed / 0 reg`, [`pr979-windows-path-budget-3321614a8/`](pr979-windows-path-budget-3321614a8/summary.md)) |
+
 ---
 
-**Tier totals:** Tier-A = 27, Tier-B = 34, sum = 61 (`R321.1` and `R322.1` each reclassified one Cluster 4b ID from Tier-A to Tier-B).
+**Tier totals (`R322.2`):** Tier-A = **26** (+ `F-B`), Tier-B = **36** (+1 non-gating timing flake `test_engine_custody.py::...[exit]`), sum = **62** (`R321.1` moved 1 ID A→B, `R322.1` moved 1 ID A→B, `R322.2` moved 2 IDs A→B and added 1 deterministic `#970` regression to Tier-A).
 
 ## Python verification (exact)
 
 ```python
-assert len(tier_a) == 27
-assert len(tier_b) == 34
+assert len(tier_a) == 26
+assert len(tier_b) == 36
 assert set(tier_a).isdisjoint(set(tier_b))
-assert len(tier_a) + len(tier_b) == 61
-assert set(tier_a) | set(tier_b) == set(all_61_ids)
-# -> all passed; 61 unique IDs, no ID appears in more than one family
+assert len(tier_a) + len(tier_b) == 62
+assert set(tier_a) | set(tier_b) == set(all_61_ids) | {"tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging"}
+# -> all passed; 62 unique classified IDs, A ∩ B = ∅
 ```
-
 ---
 
 ## Addendum — complete `507f4b21` (`#970`) 8/8 `linux-unit` measurement vs pre-`#970` `815185992`
 
-The 61-ID table above is the `R315.1`/`R321.1`/`R322.1` Tier split, derived from the `815185992` `linux-unit` +
-`lanes-integration` runs plus the `507f4b21` `darwin`/`windows`/`lanes-optin` jobs. The **complete
+The 62-ID table above is the `R315.1`/`R321.1`/`R322.1`/`R322.2` Tier split: the 61 `R315.1` IDs derived
+from the `815185992` `linux-unit` + `lanes-integration` runs plus the `507f4b21` `darwin`/`windows`/`lanes-optin`
+jobs, **plus** the 1 deterministic `#970` regression added to Tier-A by `R322.2`. The **complete
 `507f4b21` push runs finished at `07:36Z–07:43Z`** (`CI 51239782555` 8/8 unit shards,
 `Lanes 51239782702` 4/4 integration shards), and are bucketed in:
 
@@ -203,16 +209,16 @@ The 61-ID table above is the `R315.1`/`R321.1`/`R322.1` Tier split, derived from
 | [`linux-unit-507f4b21-vs-815185992/`](linux-unit-507f4b21-vs-815185992/summary.md) | `507f4b21` vs pre-`#970` `815185992` | 2 | 0 | 986 | 2 | 0 |
 
 `linux-unit/` and `lanes-integration/` remain the `R315.1` reference baseline (`815185992`) and are
-untouched. `#970` is a 5-file lock/metadata-only commit, so the head measurement reproduces the same
-headline counts and the same **61** true regressions (`27 A + 34 B`); the head-vs-parent `linux-unit`
-delta is a clean **`+2 / −2` swap**:
+untouched. `#970` is a 5-file lock/metadata-only commit; the head-vs-parent `linux-unit` delta is a clean
+**`+2 / −2` swap**, now fully ruled by **`R322.2`**:
 
-| Direction | Test ID | Why |
+| Direction | Test ID | `R322.2` Ruling & Root Cause |
 | --- | --- | --- |
-| **+ new regression** | `tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` | Deterministic: `FAILED … AssertionError: refresh the pinned Runtime path witnesses` (test line 125) on `507f4b21` unit shard 8 (`158273138472`, `07:11Z`); `PASSED` on R17 `4bb39aa8` and pre-`#970` `815185992`. `#970`'s `runtime.lock.json` pin delta invalidates the pinned Runtime path witness. Escalated to `#4341`. |
-| **+ new regression (suspected flake)** | `tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]` | Single occurrence (`507f4b21` unit shard 7, `06:01Z`): `AssertionError: assert False` (`…/install/started` missing). `PASSED` on R17, pre-`#970` `815185992`, and all five sibling params (`slow`, `oversize`, `missing`, `redirect`, `nan`) — timing/os-sensitive; re-check on the frozen tuple. |
-| **− cleared** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` | Green on `507f4b21`; the `815185992` red does not reproduce on the pinned tuple (`3 passed` incl. `[new_manifest]`+`[component_changed]` locally at base `507f4b21` and head `974bbec83`). |
-| **− cleared** | `tests/packs/runpod/test_provider_gate_review.py::test_started_create_late_result_retains_exact_custody[timeout]` | Green on `507f4b21`; the `815185992` red does not reproduce on the pinned tuple. |
+| **+ new regression → Tier-A** | `tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` | Deterministic: `FAILED … AssertionError: refresh the pinned Runtime path witnesses` (`:125`) on `507f4b21` `unit_8` (`158273138472`); `PASSED` on R17 `4bb39aa8` and `815185992`. **Added to Tier-A & folded into `#979`** (`RUNTIME_PIN` at `:23` → `ee56b544d1cee829fd08758c72971372826c29fa`; longest file 79 chars / dir 54 chars unchanged). |
+| **+ new regression → non-gating flake** | `tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]` | Single occurrence (`507f4b21` `unit_7`, `06:01Z`): `AssertionError: assert False` (`…/install/started` missing); code/tests byte-identical vs `815185992`, 5/6 siblings green. **Confirmed non-gating timing flake by `R322.2` (not Tier-A; `+1` alongside the 36 Tier-B IDs).** |
+| **− cleared on `507f4b21` → Tier-B** | `tests/packs/rendering/test_render_export_task_adapter.py::test_registry_qualifying_discovery_refuses_corpus_change[state_appears]` | Cleared on `507f4b21` `unit_8` while sibling `[new_manifest]` failed `unit_6`; **reclassified Tier-B by `R322.2`** (`R322.1` `STALE BASE` note retracted; pre-existing `7bdc43772` ~4 ms coarse-jiffy vs `time.time_ns()` stub-probe race). |
+| **− cleared on `507f4b21` → Tier-B** | `tests/packs/runpod/test_provider_gate_review.py::test_started_create_late_result_retains_exact_custody[timeout]` | Already Tier-B (Cluster 6); cleared on `507f4b21`. |
 
 Family reconciliation at the complete `507f4b21` head: `linux-unit` **41** (39 reg + 2 no-base) +
-`darwin-native` **1** + `lanes-integration` **19** (15 reg + 4 no-base) = **61**.
+`darwin-native` **1** + `lanes-integration` **19** (15 reg + 4 no-base) = **61** live reds (`62` classified
+IDs minus the 2 Tier-B IDs that cleared on `507f4b21` plus the `+1` non-gating `test_engine_custody.py::...[exit]` flake).
