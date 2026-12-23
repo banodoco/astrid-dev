@@ -62,7 +62,7 @@ Two plans already cover part of timeline speed. [Plan 77](../77-saving-holds-on-
 
 1. **TF-0,** what exists made usable: the editor benchmark's counting fault fixed, and one scenario runnable alone on a restored project and the compiled editor, taking Plan 77's work for the latter.
 2. **TF-1,** moving the playhead: time to the right frame, first and repeated, on the heavy project.
-3. **TF-2,** the other scenarios, each as a real measure or a named stand-in.
+3. **TF-2,** the other scenarios, each as a real measure or a named stand-in, with the keyboard-seek, preview-click and edit-contention cases as rows `TF-2.1` to `TF-2.4`.
 4. **TF-3,** the first measurement of all of them.
 5. **TF-4,** the evidence put to the owner, her times, and the fixing tasks written and estimated.
 6. **The fixes,** as TF-4 writes them.

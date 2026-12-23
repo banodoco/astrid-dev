@@ -44,7 +44,7 @@ The [Plan 77 manager's account](evidence/what-the-harness-needs.md) of what the 
 **Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:dfc1f6df39e3e3431f3d1a31dce704ac68b09622633317538409418c7cbdb514
 ## Owner decisions
 
-- **D1 — the time each scenario must meet.** Set at TF-3 from real numbers, not now. As a starting point for her to change: usable within 3 s of opening; the right frame within 0.3 s of moving the playhead to a point already seen and 1 s to one not yet loaded; playback starting within 0.3 s and dropping no more than one frame in a hundred; a drag that keeps up with the pointer; Saved within 2 s. **Open (owner).**
+- **D1 — the time each scenario must meet.** Set at TF-4 from TF-3's real numbers, not now: TF-4 depends on TF-3, never on D1; the `TF-4.<n>` fixing rows depend on TF-4 and D1. As a starting point for her to change: usable within 3 s of opening; the right frame within 0.3 s of moving the playhead to a point already seen and 1 s to one not yet loaded; playback starting within 0.3 s and dropping no more than one frame in a hundred; a drag that keeps up with the pointer; Saved within 2 s. **Open (owner).**
 
 ## Source identities
 

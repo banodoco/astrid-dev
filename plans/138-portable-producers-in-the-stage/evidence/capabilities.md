@@ -325,7 +325,9 @@ object metadata (verified flag, id, digest, size) before it enters
 `{packId, kind, id, revision, pinned}` and refuses conflicting pinned
 revisions and malformed `elementRef` values by name. `export_timeline`
 writes stored ZIP entries `manifest.json`, `timeline.json`,
-`transcripts/<hex>.<source_id>.json` and `media/<hex>`, verifying each media
+`transcripts/<hex>.<source_id>.json` — named after the media object the
+transcript transcribes (`content.media_id`), not the transcript's own bytes —
+and `media/<hex>`, named after the bytes it holds, verifying each media
 stream's size and digest while writing and replacing the destination
 atomically. On import, `check_import_manifest` refuses missing pinned
 descriptors and revision mismatches before any candidate is built,
@@ -437,7 +439,7 @@ claim is held.
 | PG-2a | `AstridElementParams` / `resolveAstridElementParamDescriptor` commit seam and its stale-identity refusal. |
 | PG-3 | Provider-pin functions (`lookup_clip_copy`, `_clip_identity`, `execute_clip_task`, `freeze_clip_render_request`) and the held binding; fixtures at the pin until the join lands. |
 | PG-4 | Baseline receipts, canvas and frame math, timeout and cache counters; host cost method from the journey. |
-| PG-5 | Publication-media membership rule (plus shot text-binding media), the `project_*` pack export refusal, ZIP entry names and App plan-137 writer behaviour, import refusal and remap rules; the held binding as an explicit rejection case. |
+| PG-5 | Publication-media membership rule (plus shot text-binding media), the `project_*` pack export refusal, ZIP entry names and App plan-137 writer behaviour, import refusal and remap rules; the held binding as an explicit rejection case. R324.1 pins the writer's bare entry names — `manifest.json`, `timeline.json`, `media/<sha256>`, `transcripts/<sha256>.<source_id>.json` (`plans/137-predictable-timeline-archives/evidence/fields.md:230`), not the `astrid.timeline/` prefixed names — and verifies a real archive's embedded digests against them, so a receipt cannot pass by listing entries the archive does not hold. |
 
 Claims left: building the sandbox source-built install (not performed in
 this card) and replaying these readings on it; re-read on the Release 18

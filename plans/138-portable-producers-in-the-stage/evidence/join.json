@@ -12,13 +12,13 @@
         }
       ],
       "zip_entries": [
-        "astrid.timeline/manifest.json",
-        "astrid.timeline/timeline.json",
-        "astrid.timeline/media/pg5-plate.bin",
-        "astrid.timeline/transcripts/pg5-transcript-main.json"
+        "manifest.json",
+        "timeline.json",
+        "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+        "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
       ]
     },
-    "binding": "astrid.managed-copy-binding.v1",
+    "binding": "astrid.clip-copy.v1",
     "build": {
       "agent": "e8b95bf337bc881d81394a96f32500a30a5999af",
       "app": "8847fa8acb1d92bcc893fbc35f2dcc37e6a31cec",
@@ -254,7 +254,7 @@
     "note": "Plan-tip pins, not the frozen Release 18 candidate: agent/app pins are release/18/plan-138, runtime is release/18/main (no Runtime plan-138 branch exists), dev is this plan branch's PG-4 tip.",
     "portability": {
       "admissions_on_open": 0,
-      "declared_binding": "astrid.managed-copy-binding.v1",
+      "declared_binding": "astrid.clip-copy.v1",
       "descriptor": "pg5-element-descriptor/v1",
       "executions_on_open": 0,
       "project_pack_element": "project_stage",
@@ -273,10 +273,10 @@
         }
       ],
       "zip_entries": [
-        "astrid.timeline/manifest.json",
-        "astrid.timeline/timeline.json",
-        "astrid.timeline/media/pg5-plate.bin",
-        "astrid.timeline/transcripts/pg5-transcript-main.json"
+        "manifest.json",
+        "timeline.json",
+        "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+        "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
       ]
     },
     "provenance": [
@@ -454,7 +454,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -482,10 +482,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -640,7 +640,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -668,10 +668,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -826,7 +826,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -854,10 +854,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1013,7 +1013,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -1041,10 +1041,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1200,7 +1200,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -1228,10 +1228,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1388,7 +1388,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -1416,10 +1416,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1571,7 +1571,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -1599,10 +1599,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1754,7 +1754,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -1782,10 +1782,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -1940,7 +1940,7 @@
           "admissions_on_open": 1,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -1968,10 +1968,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2126,7 +2126,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -2154,10 +2154,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2312,7 +2312,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -2340,10 +2340,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2498,7 +2498,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -2526,10 +2526,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2684,7 +2684,7 @@
           "admissions_on_open": 0,
           "binding": {
             "copy": "pg5-graphic-b",
-            "declared": "astrid.managed-copy-binding.v1"
+            "declared": "astrid.clip-copy.v1"
           },
           "descriptor": {
             "id": "pg5-element-descriptor/v1",
@@ -2712,10 +2712,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -2898,10 +2898,10 @@
             }
           ],
           "zip_entries": [
-            "astrid.timeline/manifest.json",
-            "astrid.timeline/timeline.json",
-            "astrid.timeline/media/pg5-plate.bin",
-            "astrid.timeline/transcripts/pg5-transcript-main.json"
+            "manifest.json",
+            "timeline.json",
+            "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+            "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
           ]
         },
         "saved_identity": {
@@ -3056,7 +3056,7 @@
       "admissions_on_open": 0,
       "binding": {
         "copy": "pg5-graphic-b",
-        "declared": "astrid.managed-copy-binding.v1"
+        "declared": "astrid.clip-copy.v1"
       },
       "descriptor": {
         "id": "pg5-element-descriptor/v1",
@@ -3084,10 +3084,10 @@
         }
       ],
       "zip_entries": [
-        "astrid.timeline/manifest.json",
-        "astrid.timeline/timeline.json",
-        "astrid.timeline/media/pg5-plate.bin",
-        "astrid.timeline/transcripts/pg5-transcript-main.json"
+        "manifest.json",
+        "timeline.json",
+        "media/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22",
+        "transcripts/aba8ce0f43ba4e1bb7541c2f15130f7158a4828951806b156f6063b9cc276f22.pg5-transcript-main.json"
       ]
     },
     "saved_identity": {
