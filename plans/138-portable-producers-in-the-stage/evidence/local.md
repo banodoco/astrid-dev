@@ -126,7 +126,7 @@ code and no `frame_count_mismatch`; a spatial shift is never reported as
 offset of two or more frames is still caught, but only as
 `pixel_mismatch@<index>`.
 
-## Status rules (current, stale, unavailable)
+## Status rules (current, stale, reopened, unavailable)
 
 A copy record is `{status, identity}`. The identity fields are the
 `astrid.clip-copy.v1` fields pinned for PG-3 in `capabilities.md`
@@ -145,8 +145,9 @@ field equals the saved revision identity. Otherwise:
 | `identity_mismatch:snapshot` | Snapshot digest differs: parameters, inputs or profile changed. |
 | `stale_presented_as_current` | Identity mismatch labelled `current`: a late-finishing older copy must not stand in for the current revision. |
 | `copy_stale` | Identity mismatch correctly labelled `stale`: visible, but final output stays denied until a current copy exists. |
+| `copy_reopened` | The product labels the copy `reopened` (the App's `CLIP_COPY_STATUSES` value for the last approved copy denied at reopen): visible, but final output stays denied. |
 | `copy_unavailable` | No usable copy: inspection may continue, final output is denied. |
-| `unknown_status` | Status outside `current`, `stale`, `unavailable`. |
+| `unknown_status` | Status outside `current`, `stale`, `reopened`, `unavailable`. |
 
 Pinned scenario: saved revision B (`py-fixture-rgba-B`) with the revision A
 copy finishing late and labelled `current` reports

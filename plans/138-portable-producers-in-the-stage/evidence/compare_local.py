@@ -68,7 +68,7 @@ IDENTITY_FIELDS = [
     "snapshot",
     "checked_sources",
 ]
-STATUSES = {"current", "stale", "unavailable"}
+STATUSES = {"current", "stale", "reopened", "unavailable"}
 
 TIMING_FIELDS = [
     "elapsed_s",
@@ -366,8 +366,10 @@ def check_status(saved_identity, copy_record):
     the documented copy contract, and every identity field is present, non-null
     and equal to the saved revision. A late-finishing older revision therefore
     reports stale_presented_as_current when it is labelled current, and
-    copy_stale when it is labelled stale. A null or absent identity is never
-    current, so a receipt cannot report ready on (None == None).
+    copy_stale when it is labelled stale. A copy the product labels reopened
+    (the last approved copy denied at reopen) reports copy_reopened and keeps
+    final output denied. A null or absent identity is never current, so a
+    receipt cannot report ready on (None == None).
     """
     problems: list[str] = []
     if not isinstance(copy_record, dict):
@@ -399,6 +401,8 @@ def check_status(saved_identity, copy_record):
         problems.append("stale_presented_as_current")
     elif status == "stale":
         problems.append("copy_stale")
+    elif status == "reopened":
+        problems.append("copy_reopened")
     elif status == "unavailable":
         problems.append("copy_unavailable")
     return problems
@@ -981,7 +985,7 @@ def _landed_receipts() -> dict:
             ],
         },
         "pg4": {"cases": list(JOIN_PG4_CASES)},
-        "binding": "astrid.managed-copy-binding.v1",
+        "binding": COPY_CONTRACT,
         "descriptor": "pg5-element-descriptor/v1",
         "project_pack": "project_stage",
         "publication_media": ["pg5-plate", "pg5-shot-text-binding"],
