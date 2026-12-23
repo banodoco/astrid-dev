@@ -10,7 +10,7 @@
 
 **Approach:** Reuse the [upstream distribution](https://github.com/supabase/supabase/blob/07a78f441afb0143be3be1a6e1976f3484bb083e/docker/docker-compose.yml) and [restore procedure](https://supabase.com/docs/guides/self-hosting/restore-from-platform) in isolation first. Verify database versions and service migrations separately. A database export omits media bytes and cannot reproduce external registrations. [Self-hosting](https://supabase.com/docs/guides/self-hosting) transfers upgrades, backups and recovery to the operator. [Azure's extension list](https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-versions) and role constraints require a separate compatibility decision for managed PostgreSQL. Staying hosted avoids that work. An Azure-native replacement adds identity, authorization, file delivery, worker and API changes.
 
-**Challenge:** Pending independent review of the proposed boundaries, reuse and recovery guarantees before implementation.
+**Challenge:** [Independent review](evidence/sense-check.md) accepted queueing. Incorporated all three suggestions on expired links, recovery after lost acknowledgement and separate retirement.
 
 **Proof and limits:** Use synthetic accounts, scoped search, denied private access, changed objects and a fake provider that accepts an action just before worker failure. Source inspection cannot show current traffic, production recovery time or effective access. Reconcile those privately before any cutover.
 
