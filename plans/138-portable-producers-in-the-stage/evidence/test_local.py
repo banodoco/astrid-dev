@@ -226,6 +226,34 @@ def _orphan_commit(repo: Path, message: str) -> str:
     return _commit(repo, message)
 
 
+def _repinned(first: str, joined: str, pin: str) -> tuple[dict, dict]:
+    """The committed manifest and receipt, re-pinned onto a throwaway repo (R1.22).
+
+    R1.22 makes `--repo-dir` mandatory, and the landed plan-tip dev records name
+    commits no frozen `main` pin contains, so a frozen test re-pins the dev
+    receipt, record and pin onto commits it creates itself rather than trusting
+    the plan-tip pins.
+    """
+    manifest = copy.deepcopy(JOIN["manifest"])
+    manifest["receipts"] = {"r": first}
+    manifest["provenance"] = [
+        {"receipt": "r", "repo": "dev", "build": joined, "source": "throwaway", "ancestor": True}
+    ]
+    manifest["build"]["dev"] = pin
+    receipt = copy.deepcopy(JOIN["receipt"])
+    receipt["build"]["dev"] = pin
+    return manifest, receipt
+
+
+def _repinned_repo(tmp: str, name: str = "astrid-dev") -> tuple[str, str, str]:
+    """A throwaway checkout where ``first ⊂ joined ⊂ pin``, as three full shas.
+
+    The honest chain `receipt ⊂ joining commit ⊂ frozen build` holds for these
+    commits, so a frozen run against this checkout resolves.
+    """
+    return tuple(_git_checkout(Path(tmp) / name, "receipt", "joined", "frozen build"))
+
+
 class FixturePinTest(unittest.TestCase):
     def test_fixture_matches_record_and_recipe(self) -> None:
         self.assertEqual(cl.fixture_problems(FIXTURE), [])
@@ -1048,15 +1076,18 @@ class WriterZipTest(unittest.TestCase):
 
 
 class FrozenManifestHoleTest(unittest.TestCase):
-    """R1.21: the frozen-manifest comparator needs the product run to matter.
+    """R1.21/R1.22: the frozen-manifest comparator needs the product run to matter.
 
     Each control is the committed plan-tip manifest with one deliberate change,
     run through `--frozen-manifest`, and must fail on its own code: a
     placeholder build pin set on both sides (`ffff…`), a provenance record whose
-    `build` does not reach the manifest's own `build[repo]` pin, an archive
+    `build` the manifest's own `build[repo]` pin does not contain, an archive
     whose writer documents are garbage, and an archive whose element descriptor
     is not the pinned one. None of the four is caught by the R1.7/R324.1 codes,
-    so each names the hole it closes rather than a neighbour's.
+    so each names the hole it closes rather than a neighbour's. R1.22 makes
+    `--repo-dir` mandatory, so every run here supplies a throwaway `astrid-dev`
+    checkout re-pinned under the honest chain `receipt ⊂ joining commit ⊂
+    frozen build`.
     """
 
     def _write(self, path: Path, payloads: dict) -> Path:
@@ -1076,48 +1107,41 @@ class FrozenManifestHoleTest(unittest.TestCase):
             "--zip", str(archive), *extra,
         )
 
-    def _repinned(self, first: str, joined: str, pin: str) -> tuple[dict, dict]:
+    def _repinned(self, tmp: str, name: str = "astrid-dev") -> tuple[dict, dict]:
         """The committed manifest and receipt, re-pinned onto a throwaway repo."""
-        manifest = copy.deepcopy(JOIN["manifest"])
-        manifest["receipts"] = {"r": first}
-        manifest["provenance"] = [
-            {"receipt": "r", "repo": "dev", "build": joined, "source": "throwaway", "ancestor": True}
-        ]
-        manifest["build"]["dev"] = pin
-        receipt = copy.deepcopy(JOIN["receipt"])
-        receipt["build"]["dev"] = pin
-        return manifest, receipt
+        first, joined, pin = _repinned_repo(tmp, name)
+        return _repinned(first, joined, pin)
 
     def test_a_placeholder_build_pin_is_rejected_on_its_own_code(self) -> None:
         placeholder = "f" * 40
         with tempfile.TemporaryDirectory() as tmp:
             archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
-            manifest = copy.deepcopy(JOIN["manifest"])
-            receipt = copy.deepcopy(JOIN["receipt"])
+            manifest, receipt = self._repinned(tmp)
             # The placeholder is set on both sides, so the receipt and the
             # manifest still agree: only the pin itself can be wrong.
             manifest["build"]["agent"] = placeholder
             receipt["build"]["agent"] = placeholder
-            result = self._frozen(tmp, manifest, receipt, archive)
+            result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL placeholder_build_pin:agent", result.stdout)
             self.assertNotIn("build_mismatch:agent", result.stdout)
+            self.assertNotIn("provenance_build_mismatch", result.stdout)
 
     def test_a_record_whose_build_does_not_reach_the_pin_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             checkout = Path(tmp) / "astrid-dev"
-            first, joined = _git_checkout(checkout, "receipt", "joined")
+            first, joined, pin = _repinned_repo(tmp)
             elsewhere = _orphan_commit(checkout, "a build the record's own does not reach")
             archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
-            manifest, receipt = self._repinned(first, joined, elsewhere)
-            # The record's build is reached from the receipt pin, but the
-            # manifest pins a build its own record never joined.
+            manifest, receipt = _repinned(first, joined, elsewhere)
+            # The record's build is reached from the receipt pin, but the pin
+            # does not contain the build the record joined.
             result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL provenance_build_mismatch:dev:r", result.stdout)
             self.assertNotIn("FAIL unjoined_build", result.stdout)
-            # With the pin the record does reach, the same run passes.
-            manifest, receipt = self._repinned(first, joined, first)
+            # With a pin that contains the record's build, the same run passes.
+            manifest, receipt = _repinned(first, joined, pin)
             result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -1127,9 +1151,8 @@ class FrozenManifestHoleTest(unittest.TestCase):
         payloads["timeline.json"] = b"{ truncated"
         with tempfile.TemporaryDirectory() as tmp:
             archive = self._write(Path(tmp) / "writer.zip", payloads)
-            result = self._frozen(
-                tmp, JOIN["manifest"], JOIN["receipt"], archive
-            )
+            manifest, receipt = self._repinned(tmp)
+            result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL zip_entry_invalid_json:manifest.json", result.stdout)
             self.assertIn("FAIL zip_entry_invalid_json:timeline.json", result.stdout)
@@ -1148,7 +1171,8 @@ class FrozenManifestHoleTest(unittest.TestCase):
         ).encode("utf-8")
         with tempfile.TemporaryDirectory() as tmp:
             archive = self._write(Path(tmp) / "writer.zip", payloads)
-            result = self._frozen(tmp, JOIN["manifest"], JOIN["receipt"], archive)
+            manifest, receipt = self._repinned(tmp)
+            result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn(f"FAIL zip_descriptor_not_pinned:{other}", result.stdout)
             self.assertNotIn("zip_entry_content_mismatch:", result.stdout)
@@ -1157,9 +1181,118 @@ class FrozenManifestHoleTest(unittest.TestCase):
     def test_a_good_frozen_run_still_passes_every_hole(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
-            result = self._frozen(tmp, JOIN["manifest"], JOIN["receipt"], archive)
+            manifest, receipt = self._repinned(tmp)
+            result = self._frozen(tmp, manifest, receipt, archive, "--repo-dir", tmp)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("OK joined-replay against", result.stdout)
+
+    def test_a_frozen_run_without_a_repo_dir_is_bad_usage(self) -> None:
+        # R1.22: without the repositories the mode could print OK on a manifest
+        # no build ever ran, so --repo-dir is mandatory, not optional.
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self._write(Path(tmp) / "writer.zip", cl.ZIP_ENTRY_PAYLOADS)
+            manifest, receipt = self._repinned(tmp)
+            result = self._frozen(tmp, manifest, receipt, archive)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+
+
+# R1.22: the Lead's frozen Release 18 SHA tuple — `agent`, `app` and `runtime`
+# resolved from the read-only local checkouts, `dev` from astrid-dev
+# `origin/main`. A frozen manifest pins exactly these.
+R18_TUPLE = {
+    "agent": "db6f9b3532d120a35468609df3f115cf074de4bb",
+    "app": "c319703525bb47373c358bc7a9cc2cf9e80bd677",
+    "runtime": "ee56b544d1cee829fd08758c72971372826c29fa",
+    "dev": "fdb2802ef75f5afe1ac6ebf76fa80a0b777ee4fd",
+}
+
+
+def _with_r18(manifest: dict, receipt: dict) -> tuple[dict, dict]:
+    """Pin the real frozen Release 18 agent/app/runtime builds on both sides."""
+    for field in ("agent", "app", "runtime"):
+        manifest["build"][field] = R18_TUPLE[field]
+        receipt["build"][field] = R18_TUPLE[field]
+    return manifest, receipt
+
+
+class FrozenR18TupleTest(unittest.TestCase):
+    """R1.22: the frozen Release 18 tuple, and the honest ancestry direction.
+
+    `verify_join_provenance` must ask whether the manifest's own `build[repo]`
+    pin *contains* the record's build (`receipt ⊂ joining commit ⊂ frozen
+    build`). R1.21 asked the reverse — whether the pin sat inside the joining
+    commit — which fails every honest frozen run and accepts one whose pin is an
+    ancestor of the join. The dev ancestry is exercised on throwaway
+    repositories because `origin/main` cannot be materialised in a tmp dir, so
+    the real dev pin is asserted as data and the chain is re-pinned onto commits
+    this test creates itself.
+    """
+
+    def test_the_frozen_tuple_is_a_full_hex_pin_set(self) -> None:
+        manifest = cl.build_pinned_manifest(dict(R18_TUPLE))
+        for field, commit in R18_TUPLE.items():
+            self.assertRegex(commit, r"^[0-9a-f]{40}$")
+            self.assertEqual(manifest["build"][field], commit)
+        # The manifest is whole: the landed receipts and provenance records are
+        # carried, so the R1.7 checks have something to run against.
+        self.assertEqual(cl.check_join_provenance(manifest), [])
+
+    def test_frozen_json_may_supply_the_receipts_and_provenance(self) -> None:
+        # Defect 3a: the operator names the real main-reachable receipts and
+        # provenance, so a frozen manifest can be honest about them.
+        repo_of = {"swn7": "agent", "arc6": "agent", "pg4": "dev", "swn10a": "dev"}
+        frozen = dict(R18_TUPLE)
+        frozen["receipts"] = {name: R18_TUPLE[repo] for name, repo in repo_of.items()}
+        frozen["provenance"] = [
+            {"receipt": name, "repo": repo, "build": R18_TUPLE[repo], "source": "main", "ancestor": True}
+            for name, repo in sorted(repo_of.items())
+        ]
+        manifest = cl.build_pinned_manifest(frozen)
+        self.assertEqual(manifest["receipts"]["pg4"], R18_TUPLE["dev"])
+        self.assertEqual(manifest["receipts"]["swn7"], R18_TUPLE["agent"])
+        self.assertEqual(manifest["provenance"], frozen["provenance"])
+        self.assertEqual(cl.check_join_provenance(manifest), [])
+
+    def test_the_record_build_must_be_contained_in_the_frozen_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            first, joined, pin = _repinned_repo(tmp)
+            honest, _ = _repinned(first, joined, pin)
+            self.assertEqual(cl.verify_join_provenance(tmp, honest), [])
+            # A pin the record's build does not reach is a mismatch; R1.21's
+            # reversed guard accepted this exact run.
+            reversed_pin, _ = _repinned(first, joined, first)
+            self.assertEqual(
+                cl.verify_join_provenance(tmp, reversed_pin),
+                ["provenance_build_mismatch:dev:r"],
+            )
+
+    def test_a_frozen_run_grades_the_r18_pins_on_a_throwaway_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            first, joined, pin = _repinned_repo(tmp)
+            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
+            manifest_path = Path(tmp) / "manifest.json"
+            receipt_path = Path(tmp) / "receipt.json"
+
+            def run(frozen_manifest: dict, frozen_receipt: dict) -> subprocess.CompletedProcess:
+                manifest_path.write_text(json.dumps(frozen_manifest), encoding="utf-8")
+                receipt_path.write_text(json.dumps(frozen_receipt), encoding="utf-8")
+                return _run_cli(
+                    "--frozen-manifest", str(manifest_path),
+                    "--receipt", str(receipt_path), "--zip", str(archive),
+                    "--repo-dir", tmp,
+                )
+
+            manifest, receipt = _with_r18(*_repinned(first, joined, pin))
+            result = run(manifest, receipt)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("OK joined-replay against", result.stdout)
+            # A pin that is an ancestor of the record's build is rejected on its
+            # own code; R1.21's reversed guard would have accepted this run.
+            manifest, receipt = _with_r18(*_repinned(first, joined, first))
+            result = run(manifest, receipt)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL provenance_build_mismatch:dev:r", result.stdout)
+            self.assertNotIn("FAIL unjoined_build", result.stdout)
 
 
 def _writer_zip(tmp: str, payloads: dict, name: str = "pg5-timeline.zip") -> Path:
@@ -1370,12 +1503,13 @@ class CliTest(unittest.TestCase):
             self.assertIn("FAIL join_receipt_not_good:build_mismatch:app", result.stdout)
 
     def test_cli_frozen_manifest_judges_a_receipt_and_leaves_the_file_alone(self) -> None:
-        frozen = json.dumps(JOIN["manifest"], indent=2, sort_keys=True) + "\n"
         with tempfile.TemporaryDirectory() as tmp:
+            manifest, receipt = _repinned(*_repinned_repo(tmp))
+            frozen = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
             manifest_path = Path(tmp) / "manifest.json"
             manifest_path.write_text(frozen, encoding="utf-8")
             receipt_path = Path(tmp) / "receipt.json"
-            receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
+            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
 
             archive_path = Path(tmp) / "writer.zip"
             with zipfile.ZipFile(archive_path, "w") as archive:
@@ -1387,6 +1521,7 @@ class CliTest(unittest.TestCase):
                     "--frozen-manifest", str(manifest_path),
                     "--receipt", str(receipt_path),
                     "--zip", str(archive_path),
+                    "--repo-dir", tmp,
                 )
 
             result = run()
@@ -1396,24 +1531,25 @@ class CliTest(unittest.TestCase):
             # manifest the checker would never write still decides the verdict.
             self.assertEqual(manifest_path.read_text(encoding="utf-8"), frozen)
 
-            tampered = copy.deepcopy(JOIN["receipt"])
+            tampered = copy.deepcopy(receipt)
             tampered["build"]["app"] = "0" * 40
             receipt_path.write_text(json.dumps(tampered), encoding="utf-8")
             result = run()
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL build_mismatch:app", result.stdout)
 
-            drifted = copy.deepcopy(JOIN["manifest"])
+            drifted = copy.deepcopy(manifest)
             drifted["build"]["rendering_pack"] = "0.9.0"
             manifest_path.write_text(json.dumps(drifted), encoding="utf-8")
-            receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
+            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
             result = run()
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn("FAIL build_mismatch:rendering_pack", result.stdout)
 
-            # --receipt and --zip are both mandatory: without the caller's own
-            # receipt or archive the mode would grade this script's built pins
-            # or skip the entries the archive actually holds.
+            # --receipt, --zip and --repo-dir are all mandatory: without the
+            # caller's own receipt or archive the mode would grade this script's
+            # built pins or skip the entries the archive actually holds, and
+            # without the repositories it could accept a manifest no build ran.
             manifest_path.write_text(frozen, encoding="utf-8")
             result = self._run("--frozen-manifest", str(manifest_path))
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
@@ -1425,6 +1561,11 @@ class CliTest(unittest.TestCase):
                 "--frozen-manifest", str(manifest_path), "--zip", str(archive_path)
             )
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            result = self._run(
+                "--frozen-manifest", str(manifest_path),
+                "--receipt", str(receipt_path), "--zip", str(archive_path),
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
 
             result = self._run("--frozen-manifest")
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
@@ -1433,10 +1574,11 @@ class CliTest(unittest.TestCase):
 
     def test_cli_frozen_manifest_verifies_a_real_archive(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
+            manifest, receipt = _repinned(*_repinned_repo(tmp))
             manifest_path = Path(tmp) / "manifest.json"
-            manifest_path.write_text(json.dumps(JOIN["manifest"]), encoding="utf-8")
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             receipt_path = Path(tmp) / "receipt.json"
-            receipt_path.write_text(json.dumps(JOIN["receipt"]), encoding="utf-8")
+            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
             good = Path(tmp) / "good.zip"
             with zipfile.ZipFile(good, "w") as archive:
                 for name, data in cl.ZIP_ENTRY_PAYLOADS.items():
@@ -1446,6 +1588,7 @@ class CliTest(unittest.TestCase):
                 "--frozen-manifest", str(manifest_path),
                 "--receipt", str(receipt_path),
                 "--zip", str(good),
+                "--repo-dir", tmp,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -1459,19 +1602,40 @@ class CliTest(unittest.TestCase):
                 "--frozen-manifest", str(manifest_path),
                 "--receipt", str(receipt_path),
                 "--zip", str(bad),
+                "--repo-dir", tmp,
             )
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertIn(f"FAIL zip_entry_digest_mismatch:{media}", result.stdout)
 
     def test_cli_emits_the_receipt_and_manifest_then_the_frozen_comparator_accepts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
+            dev_first, dev_joined, dev_pin = _repinned_repo(tmp)
+            agent_first, agent_joined, agent_pin = _repinned_repo(tmp, "astrid-agent")
             archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
+            render = _render_inputs()
+            render["build"]["dev"] = dev_pin
+            render["build"]["agent"] = agent_pin
             render_path = Path(tmp) / "render.json"
-            render_path.write_text(json.dumps(_render_inputs()), encoding="utf-8")
+            render_path.write_text(json.dumps(render), encoding="utf-8")
             import_path = Path(tmp) / "import.json"
             import_path.write_text(json.dumps(_import_inputs()), encoding="utf-8")
+            # FROZEN.json names the real main-reachable receipts and provenance
+            # (R1.22), so the emitted manifest is gradeable on the frozen build
+            # rather than carrying this script's plan-tip dev records.
+            frozen = _frozen_tuple()
+            frozen["dev"] = dev_pin
+            frozen["agent"] = agent_pin
+            frozen["receipts"] = {
+                "pg4": dev_first, "swn10a": dev_first, "swn7": agent_first, "arc6": agent_first,
+            }
+            frozen["provenance"] = [
+                {"receipt": "pg4", "repo": "dev", "build": dev_joined, "source": "throwaway", "ancestor": True},
+                {"receipt": "swn10a", "repo": "dev", "build": dev_joined, "source": "throwaway", "ancestor": True},
+                {"receipt": "swn7", "repo": "agent", "build": agent_joined, "source": "throwaway", "ancestor": True},
+                {"receipt": "arc6", "repo": "agent", "build": agent_joined, "source": "throwaway", "ancestor": True},
+            ]
             frozen_path = Path(tmp) / "frozen.json"
-            frozen_path.write_text(json.dumps(_frozen_tuple()), encoding="utf-8")
+            frozen_path.write_text(json.dumps(frozen), encoding="utf-8")
             manifest_path = Path(tmp) / "manifest.json"
             receipt_path = Path(tmp) / "receipt.json"
 
@@ -1494,6 +1658,7 @@ class CliTest(unittest.TestCase):
             result = self._run(
                 "--frozen-manifest", str(manifest_path),
                 "--receipt", str(receipt_path), "--zip", str(archive),
+                "--repo-dir", tmp,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("OK joined-replay against", result.stdout)

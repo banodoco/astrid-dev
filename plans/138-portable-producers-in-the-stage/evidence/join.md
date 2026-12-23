@@ -59,7 +59,7 @@ receipts name a 40-hex commit for each of the four joined records
 reports `invalid_pinned_receipt:<name>`, and a build pin that is not a
 full lowercase commit sha reports `invalid_build_pin:<repo>`.
 
-**Join provenance (R1.7).** A receipt pinned only by its own length
+**Join provenance (R1.7/R1.22).** A receipt pinned only by its own length
 proves nothing about the build that ran it, so the manifest also carries
 one `provenance` record per joined receipt, naming the repository commit
 that contains it. A receipt the record's build does not contain reports
@@ -73,12 +73,38 @@ python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py \
   --verify-join-provenance --repo-dir ..
 ```
 
+A frozen manifest is re-derived the same way, along the honest chain
+**`receipt ⊂ joining commit ⊂ frozen build`**: the manifest's own
+`build[repo]` pin must be a commit the checkout holds
+(`unresolved_build_pin:<repo>`) and one that *contains* the record's `build`
+(`provenance_build_mismatch:<repo>:<name>`). R1.21 asked this the other way
+round — whether the pin sat inside the joining commit — which fails every
+honest frozen run and accepts one whose pin is an ancestor of the join;
+R1.22 reverses it and makes `--repo-dir` mandatory, so a run without the
+repositories is bad usage (exit 2) rather than a silent `OK`.
+
+A frozen manifest may widen the built-in pins from a `receipts` mapping and
+a `provenance` list carried in `FROZEN.json` (`--frozen`), so the operator
+supplies the real main-reachable receipts and provenance instead of this
+script's plan-tip ones.
+
 | Receipt | Joined by | Commit |
 | --- | --- | --- |
 | `pg4` | `astrid-dev` `release/18/plan-138` | `d7b60c7bf436c5971ed5413f6cb58f05fc8b026a` |
 | `swn10a` | `astrid-dev` `release/18/plan-136` | `c2a7e7ed314aee719c3dafb733f6b00813ba09e8` |
 | `swn7` | `astrid-agent` `release/18/main` | `378fc0ab18924c56b561e2c407cfcb63c457b9df` |
 | `arc6` | `astrid-agent` `release/18/main` | `378fc0ab18924c56b561e2c407cfcb63c457b9df` |
+
+The two `astrid-dev` records name plan-branch commits, and they are honest
+for the plan-tip manifest this file pins — but they are **not** reachable from
+`astrid-dev` `main`: `git merge-base --is-ancestor` exits 1 for both against
+`origin/main` (`fdb2802ef75f5afe1ac6ebf76fa80a0b777ee4fd`), and the `pg4`
+and `swn10a` receipt pins they carry
+(`3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3`,
+`3ae9ba471ce87e7a7782beffb805a838a78c809e`) are off `main` too. So **no
+`main` commit can honestly carry them**: a frozen `dev = main` run fails
+closed (`unjoined_build:dev:pg4`) until `FROZEN.json` supplies its own
+`receipts` and `provenance`. The comparator never fakes that ancestry.
 
 The manifest pins the portability rules [capabilities.md:440](capabilities.md)
 routes here — publication-media membership, the `project_*` pack export
@@ -242,7 +268,9 @@ From the Dev root:
 python3 -m unittest discover -s plans/138-portable-producers-in-the-stage/evidence -p test_local.py
 python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --join plans/138-portable-producers-in-the-stage/evidence/join.json
 python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-join plans/138-portable-producers-in-the-stage/evidence/join.json
-python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip
+python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-pinned-manifest MANIFEST.json --frozen FROZEN.json
+python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-receipt RECEIPT.json --zip ARCHIVE.zip --render RENDER.json --import IMPORT.json
+python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip --repo-dir DIR
 ```
 
 `--join` prints `OK joined-replay` and one `OK rejected <control> (<rule>)`
@@ -253,11 +281,38 @@ generator; the tests assert the round trip.
 
 `--frozen-manifest` judges a receipt by a manifest **read from disk**: the
 mode never rebuilds or rewrites it, so a frozen Release 18 manifest
-decides the verdict with no pin of this script's involved. It exits 0 when
-the receipt satisfies the manifest, 1 with one `FAIL <problem>` line per
-problem, and 2 on bad usage. `--receipt` is optional (the built receipt is
-used when it is omitted) and `--zip` names a real archive whose entries
-and digests are then verified against the manifest's pin.
+decides the verdict with no pin of this script's involved. `--receipt`,
+`--zip` and `--repo-dir` are all mandatory: without the caller's own receipt
+or archive the mode would grade this script's built pins or skip the entries
+the archive holds, and without the repositories it could accept a manifest no
+build ever ran. `--zip` names a real archive whose entries and digests are
+then verified against the manifest's pin. It exits 0 when the receipt
+satisfies the manifest, 1 with one `FAIL <problem>` line per problem, and 2
+on bad usage.
+
+## Producing RENDER.json, IMPORT.json and the export ZIP
+
+`--emit-receipt` reads three artifacts from an installed run — the export
+`ARCHIVE.zip`, `RENDER.json` and `IMPORT.json` — and no landed command writes
+the two JSON files yet:
+
+- **The step that produces them** is the installed joined replay on the frozen
+  candidate, [journey.md, Joined replay](../journey.md#joined-replay) steps
+  1-5: rebuild Café twice from SWN-7 with a graphic above each use, trim B by
+  twelve frames and change B's tint on the editable examples (steps 1-2),
+  export this revision through both ARC-6 writers (step 3), and reopen the
+  approved archive offline with the matching descriptor installed and
+  execution unavailable (step 4). The render side of that run is what writes
+  `RENDER.json` — the `build`, `target`, `comparisons`, `saved_identity` and
+  `copy` sections — and the import side writes `IMPORT.json` — `transcripts`
+  plus the portability observations apart from the archive itself (`zip` and
+  `zip_entries` are read from the ZIP). The ZIP is the ARC-6
+  `export_timeline` archive whose bare entry names are pinned above.
+- **The command that emits those two files is not landed yet.** On the frozen
+  build the operator runs the installed replay by hand and captures the two
+  section sets; `--emit-receipt` then turns `ARCHIVE.zip`, `RENDER.json` and
+  `IMPORT.json` into the `pg5.joined-receipt/v1` the comparator grades. The
+  missing emitter stays a claim below rather than an invented command.
 
 ## Claims left
 
@@ -282,5 +337,21 @@ and digests are then verified against the manifest's pin.
 - The manifest is a plan-tip manifest. Until Plan 136 lands on
   `release/18/main` and its Dev records reach `main`, the Agent and App
   `plan-136` heads are not ancestors of their `release/18/main` heads.
+- **The dev provenance records are plan-tip, not `main`-reachable.** `pg4`
+  names `d7b60c7bf436c5971ed5413f6cb58f05fc8b026a` and `swn10a`
+  `c2a7e7ed314aee719c3dafb733f6b00813ba09e8`; `git merge-base --is-ancestor`
+  exits 1 for both against astrid-dev `origin/main`
+  (`fdb2802ef75f5afe1ac6ebf76fa80a0b777ee4fd`), and the `pg4`/`swn10a` receipt
+  pins they carry (`3503c16af0bbdfe029a8b8d5fe0c3494a6f47fc3`,
+  `3ae9ba471ce87e7a7782beffb805a838a78c809e`) are off `main` too, so **no
+  `main` commit can honestly carry them**. A frozen `dev = main` run therefore
+  fails closed (`unjoined_build:dev:pg4`) until `FROZEN.json` supplies its own
+  `receipts` and `provenance`; nothing here fakes that ancestry. TF-4 supplies
+  the real `main`-reachable pins when it runs the frozen candidate.
+- **No landed command writes `RENDER.json` or `IMPORT.json`.** The step that
+  produces them is the installed joined replay
+  ([journey.md#joined-replay](../journey.md#joined-replay) steps 1-5); the
+  emitter itself is TF-4 work. `--emit-receipt` consumes the two files once
+  that run has written them.
 
 No installed claim is made by this file.
