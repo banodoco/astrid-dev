@@ -30,7 +30,7 @@ Usage (from the Dev root):
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-receipt RECEIPT.json --zip ARCHIVE.zip --render RENDER.json --import IMPORT.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-pinned-manifest MANIFEST.json --frozen FROZEN.json
-    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip --repo-dir DIR
 
 Exit status is 0 only when every compared sample passes, 1 with one
 ``FAIL <problem>`` line per problem, and 2 on bad usage.
@@ -54,7 +54,21 @@ evidence to grade: `build_pinned_manifest(frozen)` turns the Lead's frozen SHA
 tuple into a `pg5.pinned-manifest/v1`, and `build_joined_receipt(export_zip,
 render_outputs, import_outputs)` reads a real export ZIP and the render and
 import artifacts into a `pg5.joined-receipt/v1`, exposed as
-`--emit-pinned-manifest` and `--emit-receipt`.
+`--emit-pinned-manifest` and `--emit-receipt`. The Lead's frozen tuple also
+fixes the ancestry chain `receipt ⊂ joining commit ⊂ frozen build`; the
+manifest it builds may widen the built-in receipts and provenance from a
+`receipts` mapping and a `provenance` list carried in FROZEN.json, so the
+operator supplies the real main-reachable pins rather than this script's
+plan-tip ones.
+
+The two artifacts `--emit-receipt` reads (`--render RENDER.json` and
+`--import IMPORT.json`) are produced by the installed joined replay on the
+frozen build, not by any landed command: journey.md#joined-replay steps 1-5
+run the edited film on a second clean installation, and the render-side
+sections (`build`, `target`, `comparisons`, `saved_identity`, `copy`) and the
+import-side ones (`transcripts` plus the portability observations) are what
+that run wrote. join.md names the producing step and records the missing
+emitter as a claim; nothing here invents one.
 
 R324.1 pins the writer's bare entry names (`manifest.json`,
 `timeline.json`, `media/<sha256>`, `transcripts/<sha256>.<source_id>.json`,
@@ -1599,13 +1613,17 @@ def verify_join_provenance(repo_dir, manifest=None) -> list[str]:
     recorded commit does not contain reports ``unjoined_build:<repo>:<name>``
     and a missing checkout reports ``missing_repository:<repo>``.
 
-    R1.21: the frozen manifest is re-derived here too, and a caller-supplied
-    one is additionally tied to its own pins — the build the manifest pins for
-    a record's repository must be a commit the checkout holds
+    R1.21/R1.22: the frozen manifest is re-derived here too, and a
+    caller-supplied one is additionally tied to its own pins along the honest
+    chain ``receipt ⊂ joining commit ⊂ frozen build`` — the build the manifest
+    pins for a record's repository must be a commit the checkout holds
     (``unresolved_build_pin:<repo>``, which is what a ``ffff…`` placeholder
-    reports) and one the record's ``build`` contains
-    (``provenance_build_mismatch:<repo>:<name>``). The built-in plan-tip
-    manifest is this record's own evidence and keeps the R1.7 checks alone.
+    reports) and one that contains the record's ``build``
+    (``provenance_build_mismatch:<repo>:<name>``). R1.21 asked this the other
+    way round — whether the pin sat inside the joining commit — which fails
+    every honest frozen run and passes one whose pin is an ancestor of the
+    join. The built-in plan-tip manifest is this record's own evidence and
+    keeps the R1.7 checks alone.
     """
     frozen = manifest is not None
     manifest = build_join_manifest() if manifest is None else manifest
@@ -1624,7 +1642,7 @@ def verify_join_provenance(repo_dir, manifest=None) -> list[str]:
             problems.append(f"unjoined_build:{repo}:{name}")
         elif frozen and not _resolves(checkout, pinned):
             problems.append(f"unresolved_build_pin:{repo}")
-        elif frozen and not _contains(checkout, pinned, joined):
+        elif frozen and not _contains(checkout, joined, pinned):
             problems.append(f"provenance_build_mismatch:{repo}:{name}")
         elif record.get("ancestor") is not True:
             problems.append(f"stale_ancestry_record:{name}")
@@ -1689,6 +1707,13 @@ def build_pinned_manifest(frozen) -> dict:
     not name keeps the landed plan-tip value, so a manifest built from the bare
     four-commit tuple is still whole and gradeable and its joined-receipt and
     provenance records are the ones the records landed.
+
+    ``frozen["receipts"]`` (a mapping merged over the landed receipt pins) and
+    ``frozen["provenance"]`` (a list that replaces the built-in records) let the
+    operator name the real main-reachable pins a frozen run needs: the built-in
+    dev records name plan-branch commits the frozen ``main`` pin does not
+    contain, so a frozen manifest supplies its own or the ancestry check fails
+    closed rather than passing without one.
     """
     manifest = build_join_manifest()
     frozen = frozen if isinstance(frozen, dict) else {}
@@ -1708,6 +1733,14 @@ def build_pinned_manifest(frozen) -> dict:
             merged = dict(manifest[section])
             merged.update(override)
             manifest[section] = merged
+    receipts = frozen.get("receipts")
+    if isinstance(receipts, dict):
+        merged_receipts = dict(manifest["receipts"])
+        merged_receipts.update(receipts)
+        manifest["receipts"] = merged_receipts
+    provenance = frozen.get("provenance")
+    if isinstance(provenance, list):
+        manifest["provenance"] = [dict(record) for record in provenance]
     return manifest
 
 
@@ -1866,10 +1899,15 @@ def main(argv=None) -> int:
             else:
                 manifest_path = None
                 break
-        if manifest_path is None or receipt_path is None or zip_path is None:
+        if (
+            manifest_path is None
+            or receipt_path is None
+            or zip_path is None
+            or repo_dir is None
+        ):
             print(
                 "usage: compare_local.py --frozen-manifest MANIFEST.json "
-                "--receipt RECEIPT.json --zip ARCHIVE.zip",
+                "--receipt RECEIPT.json --zip ARCHIVE.zip --repo-dir DIR",
                 file=sys.stderr,
             )
             return 2
@@ -1882,11 +1920,13 @@ def main(argv=None) -> int:
         problems = check_join_provenance(manifest) + compare_join(
             receipt, manifest, zip_path
         )["problems"]
-        # R1.21: given the repositories, the frozen manifest's own ancestry is
-        # re-derived rather than trusted from its `ancestor: true` records, and
-        # each record's build is tied to the manifest's `build[repo]` pin.
-        if repo_dir is not None:
-            problems += verify_join_provenance(repo_dir, manifest)
+        # R1.21/R1.22: the frozen manifest's own ancestry is re-derived from
+        # the repositories rather than trusted from its `ancestor: true`
+        # records, and each record's build is tied to the manifest's
+        # `build[repo]` pin along the chain `receipt ⊂ joining commit ⊂ frozen
+        # build`. R1.22 makes `--repo-dir` mandatory: without the repositories
+        # the frozen mode could print `OK` on a manifest no build ever ran.
+        problems += verify_join_provenance(repo_dir, manifest)
         if problems:
             for problem in problems:
                 print(f"FAIL {problem}")
@@ -1938,7 +1978,7 @@ def main(argv=None) -> int:
         "--emit-receipt OUT.json --zip ARCHIVE.zip --render RENDER.json "
         "--import IMPORT.json | --emit-pinned-manifest OUT.json --frozen FROZEN.json | "
         "--frozen-manifest MANIFEST.json --receipt RECEIPT.json "
-        "--zip ARCHIVE.zip [--repo-dir DIR] | "
+        "--zip ARCHIVE.zip --repo-dir DIR | "
         "--verify-join-provenance --repo-dir DIR",
     )
     return 2
