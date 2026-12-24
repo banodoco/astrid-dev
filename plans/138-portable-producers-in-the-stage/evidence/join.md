@@ -290,29 +290,87 @@ then verified against the manifest's pin. It exits 0 when the receipt
 satisfies the manifest, 1 with one `FAIL <problem>` line per problem, and 2
 on bad usage.
 
+## The TF-4 film recipe and the frozen manifest
+
+The frozen path grades a real film, not this record's synthetic one (R1.24).
+`build_pinned_manifest` no longer merges FROZEN.json over the plan-tip
+manifest: `target`, `copy`, `transcripts` and `portability` come from the
+frozen tuple or from [`tf4_recipe.json`](tf4_recipe.json), and a value neither
+names fails closed. `--emit-pinned-manifest OUT --frozen FROZEN.json
+[--recipe tf4_recipe.json]` prints one `FAIL` line per problem, writes nothing
+and exits 1 on:
+
+- `frozen_pin_missing:<section>.<field>` for any value of `target`
+  (`project`, `timeline`, `graphic_ids`), `copy` (every identity field),
+  `transcripts` (`declared`, `excluded`), `portability` (every pin) or the four
+  `build` commits that neither FROZEN.json nor the recipe supplies;
+- `frozen_pin_synthetic:<section>.<field>` for a value still equal to the
+  synthetic film's — the `pg5-*` ids, the `py-fixture-rgba` renderer, the
+  `rev-A`/`rev-B` revisions, the snapshot built from them, or a ZIP entry
+  named after `ZIP_PLATE_BYTES`. Only the values the contracts fix are exempt:
+  `copy.contract`, `portability.project_pack_element`, `declared_binding`, the
+  zero open-time admission and execution counts, and the writer's own
+  `manifest.json` and `timeline.json` entry names;
+- `frozen_pin_contradicts_recipe:<section>.<field>` for a FROZEN.json value
+  that differs from the one the recipe derives.
+
+The recipe seeds project `tf4-cafe-twice`, timeline `tf4-cafe-twice-timeline`,
+graphics `tf4-graphic-a` and `tf4-graphic-b`, the Remotion graphic
+(renderer `remotion-js`, composition `tf4-tint-square`, its props and the
+`tf4-remotion-descriptor/v1` descriptor), the transcripts
+`tf4-transcript-main` (declared) and `tf4-draft-transcript` (excluded), and a
+real playable plate: `--emit-plate PLATE.avi` writes a 144-frame, 24 fps AVI of
+uncompressed 16x12 frames where frame N is gray level N (so source frames 95,
+24 and 83 read 95, 24 and 83), with 288,000 samples of 48 kHz PCM. The recipe
+pins the plate's SHA-256 and `derive_film` refuses a plate that no longer
+matches it. Before the run the recipe fixes the archive entries
+(`manifest.json`, `timeline.json`, `media/<plate sha256>` and
+`transcripts/<plate sha256>.tf4-transcript-main.json`), the remaps, the copy
+identity's `contract`, `timeline`, `clip`, `renderer`, `snapshot` and
+`checked_sources`, and the SWN-7 frame samples.
+
+Values the run generates are checked, not derived:
+
+- **revision** is written by the product when step 1 saves the exact current
+  copy. It is supplied as FROZEN.json `copy.revision` after that step; the
+  emitter refuses it when absent (`frozen_pin_missing:copy.revision`) or
+  synthetic. The receipt must then carry it in `saved_identity.revision` and
+  `copy.identity.revision` (`identity_mismatch:revision`,
+  `stale_presented_as_current`) and match the pin
+  (`identity_not_pinned:revision`), so an older or later render cannot stand in.
+- **snapshot** is derived before the run as `snapshot_digest(remotion props,
+  {"plate": "tf4-plate"}, lossless-rgba-v1)`; the receipt's copy identity must
+  equal it (`identity_not_pinned:snapshot`). A product snapshot that differs is
+  a finding, not a value to repin.
+- **copy digest** is the plate digest above: the real ZIP must hold the
+  `media/<digest>` and `transcripts/<digest>.<id>.json` entries whose bytes and
+  declared `media_id` hash to it (`zip_entry_digest_mismatch`,
+  `zip_entry_missing`), read from the archive rather than from the receipt.
+
 ## Producing RENDER.json, IMPORT.json and the export ZIP
 
 `--emit-receipt` reads three artifacts from an installed run — the export
 `ARCHIVE.zip`, `RENDER.json` and `IMPORT.json` — and no landed command writes
-the two JSON files yet:
+the two JSON files yet. The writer is named here rather than invented:
 
-- **The step that produces them** is the installed joined replay on the frozen
-  candidate, [journey.md, Joined replay](../journey.md#joined-replay) steps
-  1-5: rebuild Café twice from SWN-7 with a graphic above each use, trim B by
-  twelve frames and change B's tint on the editable examples (steps 1-2),
-  export this revision through both ARC-6 writers (step 3), and reopen the
-  approved archive offline with the matching descriptor installed and
-  execution unavailable (step 4). The render side of that run is what writes
-  `RENDER.json` — the `build`, `target`, `comparisons`, `saved_identity` and
-  `copy` sections — and the import side writes `IMPORT.json` — `transcripts`
-  plus the portability observations apart from the archive itself (`zip` and
-  `zip_entries` are read from the ZIP). The ZIP is the ARC-6
-  `export_timeline` archive whose bare entry names are pinned above.
-- **The command that emits those two files is not landed yet.** On the frozen
-  build the operator runs the installed replay by hand and captures the two
-  section sets; `--emit-receipt` then turns `ARCHIVE.zip`, `RENDER.json` and
-  `IMPORT.json` into the `pg5.joined-receipt/v1` the comparator grades. The
-  missing emitter stays a claim below rather than an invented command.
+- **The step that writes `RENDER.json`** is the render side of the installed
+  joined replay on the frozen candidate, [journey.md, Joined replay](../journey.md#joined-replay)
+  steps 1-2: rebuild Café twice from SWN-7 with a graphic above each use, trim
+  B by twelve frames and change B's tint on the editable examples, render
+  explicitly and save the exact current copy (step 1), then check the sampled
+  frames and the score (step 2). It writes the `build`, `target`, `comparisons`,
+  `saved_identity` and `copy` sections.
+- **The step that writes `IMPORT.json`** is the import side, steps 3-4: export
+  this revision through both ARC-6 writers (step 3), then reopen the approved
+  archive offline on the second installation with the matching descriptor
+  installed and execution unavailable (step 4). It writes `transcripts` plus the
+  portability observations apart from the archive itself (`zip` and
+  `zip_entries` are read from the ZIP). The ZIP is the ARC-6 `export_timeline`
+  archive whose bare entry names are pinned above.
+- **The command that emits those two files is not landed.** On the frozen
+  build the operator runs those steps by hand and captures the two section
+  sets; `--emit-receipt` then turns `ARCHIVE.zip`, `RENDER.json` and
+  `IMPORT.json` into the `pg5.joined-receipt/v1` the comparator grades.
 
 ## Claims left
 
@@ -348,10 +406,15 @@ the two JSON files yet:
   fails closed (`unjoined_build:dev:pg4`) until `FROZEN.json` supplies its own
   `receipts` and `provenance`; nothing here fakes that ancestry. TF-4 supplies
   the real `main`-reachable pins when it runs the frozen candidate.
-- **No landed command writes `RENDER.json` or `IMPORT.json`.** The step that
-  produces them is the installed joined replay
-  ([journey.md#joined-replay](../journey.md#joined-replay) steps 1-5); the
-  emitter itself is TF-4 work. `--emit-receipt` consumes the two files once
-  that run has written them.
+- **No landed command writes `RENDER.json` or `IMPORT.json`.** The writers are
+  the render side (steps 1-2) and the import side (steps 3-4) of the installed
+  joined replay ([journey.md#joined-replay](../journey.md#joined-replay)),
+  named above; the emitter itself is TF-4 work. `--emit-receipt` consumes the
+  two files once that run has written them.
+- The TF-4 recipe's product-side names (the `tf4-tint-square` composition, the
+  `tf4-remotion-descriptor/v1` descriptor) and the product's own snapshot
+  algorithm are this record's expectations, not yet read from an installed
+  build: a product that names them differently fails the frozen comparison and
+  is reported, not repinned.
 
 No installed claim is made by this file.
