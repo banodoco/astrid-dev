@@ -49,7 +49,6 @@ The `astrid-dev` rows are provisional records destinations only. Planning PRs ta
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Fast Pulse | `board_wake` + 60 min fallback cron | Silent on no-change pulses; delta-only STATUS (`<=10` lines) | Lane closes or pauses |
-| Deep Dive | every 3 h | Fresh top-level route-`T` (`Claude Opus 5.6`, fallback `5.5`) session driving its own DeepSeek `N` scouts; `<=10`-line `FINDING` (`DEEP`) record; no catch-up on adoption | Lane closes or pauses |
 
 ## Roles
 
