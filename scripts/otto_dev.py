@@ -2484,8 +2484,40 @@ def _dev_same_post(posted, expected):
     return posted == expected or _DEV_POST_FOOTER.sub("", posted) == expected
 
 
+# The `run` header field of a formatted Dev board message (`_dev_message`, `format_message`).
+_DEV_DOCUMENT_RUN = re.compile(r"^run: (.+)$", re.MULTILINE)
+
+
+def _dev_document_run(document):
+    """The `run` a formatted Dev board message was built with, or None."""
+    match = _DEV_DOCUMENT_RUN.search(document or "")
+    return match.group(1).strip() if match else None
+
+
+def _dev_managed_board(ctx, board):
+    """True when this repository#board is an enrolled managed board segment.
+
+    A managed board (a `board_routing` `segment` row bound to this
+    repo#number) refuses a raw native new write: Otto's `comment_issue`
+    guard raises "managed board segment: use logical board post for a new
+    write". Such a board takes Otto's logical writer instead.
+    """
+    try:
+        from otto.effects import (_BoardRoutingStore, _board_binding, _repository_name,
+                                  _segment_key)
+    except ImportError:  # an Otto without the board-routing store has no managed boards
+        return False
+    try:
+        path, _poster = _board_binding()
+        repo = _repository_name(ctx.repository).lower()
+        store = _BoardRoutingStore(path)
+        return store.metadata("segment", _segment_key(repo, board["number"])) is not None
+    except Exception:  # an unreadable binding or store is not an enrolled board
+        return False
+
+
 def _dev_comment(ctx, board, document, marker, replace=None):
-    from otto.effects import comment_issue
+    from otto.effects import comment_issue, logical_board_comment
 
     # The Otto marker is an idempotency key, not evidence that an arbitrary
     # differently worded comment is ours. Refuse collisions before any edit,
@@ -2507,7 +2539,14 @@ def _dev_comment(ctx, board, document, marker, replace=None):
 
         return Effect(f"comment on {ctx.repository}#{board['number']}: {marker}",
                       "post", lambda: False, lambda: None)
-    inner = comment_issue(ctx.repository, board["number"], document, marker)
+    run = _dev_document_run(document)
+    if run and _dev_managed_board(ctx, board):
+        # An enrolled board refuses the raw native write above; route the new
+        # post through Otto's logical writer, as `otto.boards.post_message` does
+        # for a board message that carries its run (`banodoco/otto#929`).
+        inner = logical_board_comment(ctx.repository, board["number"], document, marker, run=run)
+    else:
+        inner = comment_issue(ctx.repository, board["number"], document, marker)
     if not matches:
         # Recovery path: a rerun after the record applied but the post did
         # not reach the board finds no marker above, while Otto's custody

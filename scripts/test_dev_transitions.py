@@ -1586,6 +1586,79 @@ class DevBoardReferenceTests(unittest.TestCase):
                 self.reference(run_start)
 
 
+class DevManagedBoardWriterTests(unittest.TestCase):
+    """An enrolled managed board takes Otto's logical writer for a new post
+    (#5476/8029661266); every other board keeps the native writer."""
+
+    DOCUMENT = ("run: plan-run\n"
+                "message_id: msg-1\n"
+                "from: orchestrator\n"
+                "from_session: o-1\n"
+                "to: lead\n"
+                "to_session: lead-1\n"
+                "type: STATUS\n\n"
+                "STATUS: the tick\n\n"
+                "<!-- otto:message:msg-1 -->")
+
+    def setUp(self):
+        import otto_dev
+
+        self.dev = otto_dev
+        self.ctx = SimpleNamespace(repository="banodoco/astrid-dev")
+        self.board = {"number": 4092}
+        self.marker = "<!-- otto:message:msg-1 -->"
+
+    def test_document_run_is_read_from_the_message_header(self):
+        self.assertEqual(self.dev._dev_document_run(self.DOCUMENT), "plan-run")
+        self.assertIsNone(self.dev._dev_document_run("no header here"))
+
+    def test_managed_board_routes_a_new_post_through_the_logical_writer(self):
+        from unittest import mock
+
+        effect = SimpleNamespace(name="post", needed=lambda: False, apply=lambda: None)
+        with mock.patch.object(self.dev, "_dev_comments", return_value=[]), \
+             mock.patch.object(self.dev, "_dev_managed_board", return_value=True), \
+             mock.patch("otto.effects.logical_board_comment", return_value=effect) as logical, \
+             mock.patch("otto.effects.comment_issue", return_value=effect) as native:
+            self.dev._dev_comment(self.ctx, self.board, self.DOCUMENT, self.marker)
+        logical.assert_called_once_with("banodoco/astrid-dev", 4092, self.DOCUMENT,
+                                        self.marker, run="plan-run")
+        native.assert_not_called()
+
+    def test_plain_board_still_takes_the_native_writer(self):
+        from unittest import mock
+
+        effect = SimpleNamespace(name="post", needed=lambda: False, apply=lambda: None)
+        with mock.patch.object(self.dev, "_dev_comments", return_value=[]), \
+             mock.patch.object(self.dev, "_dev_managed_board", return_value=False), \
+             mock.patch("otto.effects.logical_board_comment", return_value=effect) as logical, \
+             mock.patch("otto.effects.comment_issue", return_value=effect) as native:
+            self.dev._dev_comment(self.ctx, self.board, self.DOCUMENT, self.marker)
+        native.assert_called_once_with("banodoco/astrid-dev", 4092, self.DOCUMENT, self.marker)
+        logical.assert_not_called()
+
+    def test_enrollment_is_read_from_the_shared_routing_store(self):
+        import os
+        import sqlite3
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "send.db"
+            with sqlite3.connect(path) as db:
+                db.execute("CREATE TABLE board_routing (kind TEXT NOT NULL, key TEXT NOT NULL, "
+                           "value TEXT NOT NULL, PRIMARY KEY(kind,key))")
+                db.execute("INSERT INTO board_routing VALUES (?,?,?)",
+                           ("segment", "banodoco/astrid-dev#4092", '{"floor": 65}'))
+            with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": str(path),
+                                              "OTTO_BOARD_POSTER": "otto-dev"}):
+                self.assertTrue(self.dev._dev_managed_board(self.ctx, self.board))
+                self.assertFalse(self.dev._dev_managed_board(self.ctx, {"number": 5476}))
+            # No store configured: never a managed board, so never a routing fault.
+            with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": "",
+                                              "OTTO_BOARD_POSTER": "otto-dev"}):
+                self.assertFalse(self.dev._dev_managed_board(self.ctx, self.board))
+
+
 class DevLabelledBoardTests(unittest.TestCase):
     """A plan outside a lane whose inputs.md labels its board link may use another board of its
     release (Plan 124 on #2757 `board: release 17 qualifier`, Lead, 13 Dec 2026)."""
