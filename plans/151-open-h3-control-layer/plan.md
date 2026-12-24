@@ -4,9 +4,9 @@
 
 **Goal:** A community author can add or combine an H3 control mechanism in about fifteen lines of declarative YAML, with zero core edits and no knowledge of our internals, and every combination either composes predictably with Steerable Motion's own packs or refuses with a reason the author can act on.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** open-h3-orchestrator
 
 **Estimate:** TBD
 

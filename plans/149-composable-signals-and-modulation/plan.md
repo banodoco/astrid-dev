@@ -4,9 +4,9 @@
 
 **Goal:** A creator or agent can use the same beat, drawn curve or measured movement to drive independently authored controls, inspect what each will do and reopen the shot to change one connection.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** open-h3-orchestrator
 
 **Estimate:** TBD
 
