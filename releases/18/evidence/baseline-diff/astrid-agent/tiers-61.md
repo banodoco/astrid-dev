@@ -1,23 +1,24 @@
-# R18 (`astrid-agent`) True Regressions — 63 Classified IDs (`R330.1`): Tier-A (26 + `F-B`) and Tier-B (37)
+# R18 (`astrid-agent`) True Regressions — 64 Classified IDs (`R330.1` + `R340.1`): Tier-A (26 + `F-B`) and Tier-B (38)
 
 Source: `banodoco/astrid-agent` R18 vs R17 (`env/baseline-diff.py`), as recorded in
-`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`), **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`), **`R322.1`** (`banodoco/astrid-dev#5722#issuecomment-7984661423` ≙ `#4341#issuecomment-7984659435`, Tier-A 28→27 / Tier-B 33→34 reclassification of `test_ambiguous_output_producer_fails_closed` — `vibecomfy/runtime/session.py:914-984` verified node-id-primary attribution with fail-closed fallback intact under locked `VibeComfy@d9cdf4dd`), **`R322.2`** (`banodoco/astrid-dev#5722#issuecomment-7984892362` ≙ `#4341#issuecomment-7984892246`, adding `#970` `test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` to Tier-A, retracting `R322.1`'s `STALE BASE` label and reclassifying `test_render_export_task_adapter.py` ×2 to Tier-B, and confirming `test_engine_custody.py::...[exit]` as a non-gating timing flake), and **`R330.1`** (`banodoco/astrid-dev#5722#issuecomment-7994864459` ≙ `#4341#issuecomment-7994864653`, granting Tier-B non-harm waiver `+1` → 37 Tier-B for `tests/core/generation/test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` on `db6f9b3532`, tracked in **`banodoco/astrid-dev#5752`**).
+`releases/18/checks.md` §2.1/§2.3 and Lead rulings **`R315.1`** (`banodoco/astrid-dev#5722#issuecomment-7979818709` ≙ `#4341#issuecomment-7979817889`), **`R321.1`** (`banodoco/astrid-dev#5722#issuecomment-7983911800` ≙ `#4341#issuecomment-7983909542`, Tier-A 29→28 / Tier-B 32→33 reclassification of `test_multiple_outputs_without_filename_prefix_attribute_each_node` — proven non-harm pin drift from locked `VibeComfy@d9cdf4dd`), **`R322.1`** (`banodoco/astrid-dev#5722#issuecomment-7984661423` ≙ `#4341#issuecomment-7984659435`, Tier-A 28→27 / Tier-B 33→34 reclassification of `test_ambiguous_output_producer_fails_closed` — `vibecomfy/runtime/session.py:914-984` verified node-id-primary attribution with fail-closed fallback intact under locked `VibeComfy@d9cdf4dd`), **`R322.2`** (`banodoco/astrid-dev#5722#issuecomment-7984892362` ≙ `#4341#issuecomment-7984892246`, adding `#970` `test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` to Tier-A, retracting `R322.1`'s `STALE BASE` label and reclassifying `test_render_export_task_adapter.py` ×2 to Tier-B, and confirming `test_engine_custody.py::...[exit]` as a non-gating timing flake), **`R330.1`** (`banodoco/astrid-dev#5722#issuecomment-7994864459` ≙ `#4341#issuecomment-7994864653`, granting Tier-B non-harm waiver `+1` → 37 Tier-B for `tests/core/generation/test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` on `db6f9b3532`, tracked in **`banodoco/astrid-dev#5752`**), and **`R340.1`** (`banodoco/astrid-dev#5722#issuecomment-8014696254` ≙ `#4341#issuecomment-8014693834`, `2026-12-24T00:34Z`, granting Tier-B non-harm waiver `+1` → 38 Tier-B for `tests/test_vibecomfy_production_engine.py::test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result` — non-harm test-harness dynamic-extension class-identity shard-order artifact; Lead independently verified 0 commits in `507f4b21..db6f9b3532` touched `comfyui_engine.py`, `entries.py`, `_engine_for`, or `test_vibecomfy_production_engine.py`; backlog **`banodoco/astrid-dev#5834`**).
 
 | | Count |
 | --- | ---: |
 | `R315.1` baseline union (`815185992` + `507f4b21` non-unit) | **61** (`55 reg + 6 no-base`) |
 | Deterministic `#970` (`507f4b21`) addition (`R322.2`, Cluster 9) | **+1** (`test_windows_path_budget.py`) |
 | `#979` prose-comment grep-guard addition (`R330.1`, Cluster 10, `banodoco/astrid-dev#5752`) | **+1** (`test_one_engine.py`) |
-| **Total classified IDs (`tier-a-ids.txt` ∪ `tier-b-ids.txt`)** | **63** |
+| `#340` dynamic-extension test-isolation waiver (`R340.1`, Cluster 11, `banodoco/astrid-dev#5834`) | **+1** (`test_vibecomfy_production_engine.py`) |
+| **Total classified IDs (`tier-a-ids.txt` ∪ `tier-b-ids.txt`)** | **64** |
 | **Tier-A (HARM / MUST-FIX)** | **26** (+ `F-B`) |
-| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **37** (+1 non-gating timing flake `test_engine_custody.py::...[exit]`) |
+| **Tier-B (NON-HARM / WAIVED FOR R18 FREEZE)** | **38** (+1 non-gating timing flake `test_engine_custody.py::...[exit]`) |
 
-Families: `R315.1` `815185992` union = `linux_unit` (39 reg + 2 nb), `darwin` (1 reg), `lanes_int` (15 reg + 4 nb) = 61 unique IDs; `+1` deterministic `#970` (`507f4b21` `linux_unit` shard 8) `test_windows_path_budget.py` (`R322.2`); `+1` `#979` (`4e871001f7` / `db6f9b3532` `linux_unit` shard 5) `test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` (`R330.1`, `banodoco/astrid-dev#5752`) = **63** unique classified IDs (no ID repeats across families or tiers; `A ∩ B = ∅`).
+Families: `R315.1` `815185992` union = `linux_unit` (39 reg + 2 nb), `darwin` (1 reg), `lanes_int` (15 reg + 4 nb) = 61 unique IDs; `+1` deterministic `#970` (`507f4b21` `linux_unit` shard 8) `test_windows_path_budget.py` (`R322.2`); `+1` `#979` (`4e871001f7` / `db6f9b3532` `linux_unit` shard 5) `test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` (`R330.1`, `banodoco/astrid-dev#5752`); `+1` `#340` (`db6f9b3532` `linux_unit` `unit 1`) `test_vibecomfy_production_engine.py::test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result` (`R340.1`, `banodoco/astrid-dev#5834`) = **64** unique classified IDs (no ID repeats across families or tiers; `A ∩ B = ∅`).
 
 The `~32–36` ambiguity and the `test_renderer_parity.py` double-mention are resolved:
 `test_renderer_parity.py::test_element_only_ffmpeg_remotion_parity` is listed inside Cluster 3a's
 *narrative* in `checks.md` §2.1, but `R315.1` places it in **Tier-B only** ("3b remaining + `test_renderer_parity.py`").
-Tier-B is exactly **37** — the **32** locked by `R315.1`, plus **4** reclassified from Tier-A (`test_multiple_outputs_…` by `R321.1`, `test_ambiguous_output_producer_fails_closed` by `R322.1`, and `test_render_export_task_adapter.py` ×2 by `R322.2`), plus **1** prose-comment grep-guard waiver (`tests/core/generation/test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` by `R330.1`, tracked in `banodoco/astrid-dev#5752`), plus **1** non-gating timing flake (`tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]`, shard 7, confirmed not Tier-A by `R322.2`; 38 if logged in Tier-B).
+Tier-B is exactly **38** — the **32** locked by `R315.1`, plus **4** reclassified from Tier-A (`test_multiple_outputs_…` by `R321.1`, `test_ambiguous_output_producer_fails_closed` by `R322.1`, and `test_render_export_task_adapter.py` ×2 by `R322.2`), plus **1** prose-comment grep-guard waiver (`tests/core/generation/test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` by `R330.1`, tracked in `banodoco/astrid-dev#5752`), plus **1** dynamic-extension test-isolation waiver (`tests/test_vibecomfy_production_engine.py::test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result` by `R340.1`, tracked in `banodoco/astrid-dev#5834`), plus **1** non-gating timing flake (`tests/core/generation/test_engine_custody.py::test_failed_launch_is_drained_and_same_supervisor_can_rerun[exit]`, shard 7, confirmed not Tier-A by `R322.2`; 39 if logged in Tier-B).
 ---
 
 ## Cluster 1 — `h3_av` `KeyError: 'dry_run'` in `GenerationFacade._generate_on_target`
@@ -187,22 +188,31 @@ Tier-B is exactly **37** — the **32** locked by `R315.1`, plus **4** reclassif
 | ---: | --- | --- | --- | --- |
 | 1 | linux_unit (`4e871001f7` / `db6f9b3532` `unit 5`) | regression | **B** | `tests/core/generation/test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests` — **WAIVED TIER-B NON-HARM BY `R330.1`** (`#5722/7994864459` ≙ `#4341/7994864653`); Lead source-verified `tests/stage1/test_capability_parity_gate_luna.py:158-161` is a pure 4-line Python comment mentioning `comfy_wrap` in prose (zero product impact / zero harm; other 3 tests in `test_one_engine.py` PASS); follow-up filed in **`banodoco/astrid-dev#5752`** (`backlog`, R19 rewording). |
 
+## Cluster 11 — `#340` dynamic-extension test-isolation waiver (`R340.1`, `banodoco/astrid-dev#5834`)
+
+**IDs: 1 — Tier B**
+
+| # | Family | Bucket | Tier | Test ID |
+| ---: | --- | --- | --- | --- |
+| 1 | linux_unit (`db6f9b3532` `unit 1`) | regression | **B** | `tests/test_vibecomfy_production_engine.py::test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result` — **WAIVED TIER-B NON-HARM BY `R340.1`** (`banodoco/astrid-dev#5722#issuecomment-8014696254` ≙ `#4341#issuecomment-8014693834`, `2026-12-24T00:34Z`); non-harm **test-harness dynamic-extension class-identity shard-order artifact** (`CI 51439994240` `unit shard 1/8` job `158954553458`, log `L6817` FAILED / traceback `L17269`–`L17555`; `r17 unit_7` PASS → `507f4b21 unit_8` PASS → `db6f9b3532 unit_1` FAIL after `+6` tests in `#979`/`#987`); Lead independently verified **0 commits in `507f4b21..db6f9b3532` touched `comfyui_engine.py`, `entries.py`, `_engine_for`, or `test_vibecomfy_production_engine.py`**; follow-up filed in **`banodoco/astrid-dev#5834`** (`backlog`, R19 Plan 91). `PASSIVE-FLAG: R340.1 waives test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result as Tier-B #38 | undo=revoke R340.1 waiver and route a 1-line monkeypatch fix onto release/18/main`. |
+
 ---
 
-**Tier totals (`R330.1`):** Tier-A = **26** (+ `F-B`), Tier-B = **37** (+1 non-gating timing flake `test_engine_custody.py::...[exit]`), sum = **63** (`R321.1` moved 1 ID A→B, `R322.1` moved 1 ID A→B, `R322.2` moved 2 IDs A→B and added 1 deterministic `#970` regression to Tier-A, `R330.1` added 1 prose-comment grep-guard waiver to Tier-B tracked in `banodoco/astrid-dev#5752`).
+**Tier totals (`R330.1` + `R340.1`):** Tier-A = **26** (+ `F-B`), Tier-B = **38** (+1 non-gating timing flake `test_engine_custody.py::...[exit]`), sum = **64** (`R321.1` moved 1 ID A→B, `R322.1` moved 1 ID A→B, `R322.2` moved 2 IDs A→B and added 1 deterministic `#970` regression to Tier-A, `R330.1` added 1 prose-comment grep-guard waiver to Tier-B tracked in `banodoco/astrid-dev#5752`, `R340.1` added 1 dynamic-extension test-isolation waiver to Tier-B tracked in `banodoco/astrid-dev#5834`).
 
 ## Python verification (exact)
 
 ```python
 assert len(tier_a) == 26
-assert len(tier_b) == 37
+assert len(tier_b) == 38
 assert set(tier_a).isdisjoint(set(tier_b))
-assert len(tier_a) + len(tier_b) == 63
+assert len(tier_a) + len(tier_b) == 64
 assert set(tier_a) | set(tier_b) == set(all_61_ids) | {
     "tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging",
     "tests/core/generation/test_one_engine.py::test_no_removed_name_survives_in_astrid_or_tests",
+    "tests/test_vibecomfy_production_engine.py::test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result",
 }
-# -> all passed; 63 unique classified IDs, A ∩ B = ∅
+# -> all passed; 64 unique classified IDs, A ∩ B = ∅
 ```
 ---
 
