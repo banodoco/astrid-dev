@@ -1,0 +1,44 @@
+From 4b8a4700b69a314c9876f8d7e9fc5e8881544e11 Mon Sep 17 00:00:00 2001
+From: astrid-worker <worker@astrid.dev>
+Date: Thu, 24 Dec 2026 01:40:22 +0000
+Subject: [PATCH] 75: install the Remotion composition in the Direct Journey
+ three-products job
+
+The job's M1 case runs `astrid timelines visualize`, whose composed-frame capture admits a saved revision only when the built Composition package resolves at astrid-agent/remotion/node_modules/@banodoco/timeline-composition. The job never installed it, so M1 failed with "installed Remotion package is missing", and the file's serial retry then surfaced LM-4's "Playwright detected inconsistent test.use() options" (a retry job mixes the file's fixture pools; reproduced locally).
+
+Mirror lanes.yml, which runs the same render green: setup-node 20.19.4 (the pin remotion/package.json declares and remotion/.npmrc enforces with engine-strict), and `npm ci --prefix remotion` + `(cd remotion && npx remotion browser ensure)` in the astrid-agent venv step.
+---
+ .github/workflows/direct-journey.yml | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/.github/workflows/direct-journey.yml b/.github/workflows/direct-journey.yml
+index 05b528a38..8e7253ddf 100644
+--- a/.github/workflows/direct-journey.yml
++++ b/.github/workflows/direct-journey.yml
+@@ -253,9 +253,11 @@ jobs:
+         with:
+           path: "${{ runner.os == 'Windows' && '~/AppData/Local/npm-cache' || '~/.npm' }}"
+           key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('astrid-app/package-lock.json') }}
++      # The renderer's Node is pinned by astrid-agent/remotion (=20.19.4, engine-strict in remotion/.npmrc); the journey
++      # refuses any other, and the install below runs under this Node.
+       - uses: actions/setup-node@v4
+         with:
+-          node-version: "20.19.0"
++          node-version: "20.19.4"
+       - uses: actions/setup-python@v5
+         with:
+           python-version: "3.11"
+@@ -276,6 +278,10 @@ jobs:
+           # (astrid/installer/backend.py, scripts/ci_install_runtime.py). Here the Runtime under test is the sibling checkout.
+           .venv/bin/python -m pip install --no-deps -e ../astrid-runtime
+           .venv/bin/python -m astrid.core.dev.cross_client --help > /dev/null
++          # The composed-frame render (the render case and the M1/LM-4 timed revisualisations) resolves the built
++          # Composition package from astrid-agent/remotion/node_modules; install it here as lanes.yml does.
++          npm ci --prefix remotion
++          (cd remotion && npx remotion browser ensure)
+ 
+       # Chrome, not Chromium: the render case plays an H.264 film (the bundled Chromium cannot decode it) and a missing Chrome
+       # fails at browser launch. ffmpeg makes the case's real VP8 and Opus media, and the host's ffmpeg renderer makes the render.
+-- 
+2.43.0
+
