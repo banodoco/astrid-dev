@@ -2,6 +2,14 @@
 
 Release 19 qualification is owned by `release-19-lead` ([#5140](https://github.com/banodoco/astrid-dev/issues/5140)). Its release-specific claims and cut line live in [releases/19.md#qualification](../19.md#qualification).
 
+## Release 18 lessons carried into R19 (Chairman, [#5476#issuecomment-8010932427](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8010932427))
+
+Three R18 lessons bind the R19 qualifier; the rule lives at its home and is linked, not restated:
+
+1. **Send independent checks in one batch per wake.** The qualifier runs its independent checks as one parallel batch per wake, not serialised one-at-a-time ([qualification session brief](https://github.com/banodoco/otto/blob/d98fca0d3113cf438ed1b309d3ed11894989f385/guidance/workstreams/release-lane-delivery.md#qualification-session-brief), `banodoco/otto#855`).
+2. **Compare every CI job when it finishes.** Each finished run is compared against its base with `scripts/ci_compare.py`, naming every job; a partial base is never compared silently ([Get to green](../../agent/shared/workstreams/green.md)).
+3. **Prove the first scheduled wake by job id before calling the role running.** The role is `running` only once its durable start receipt has been read back within 10 minutes ([Detached proof jobs](https://github.com/banodoco/otto/blob/d98fca0d3113cf438ed1b309d3ed11894989f385/guidance/workstreams/release-lane-delivery.md#detached-proof-jobs-running-means-observed), `banodoco/otto#872`).
+
 ## Governing briefs (linked, not restated)
 
 - **Workspace qualification bar, coverage map, phases and install/update harness:** [Release qualification](../../agent/shared/workstreams/release-qualification.md).
