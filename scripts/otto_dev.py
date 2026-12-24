@@ -1921,10 +1921,29 @@ def _dev_legacy_38_01(ctx, row, board, run):
 _DEV_REVIEW_LEGACY = re.compile(
     r"\[x\] rounds used: \d+ of \d+, over limit, closed before the 1 Dec 2026 rule; "
     r"closed on rows (RS\d+[a-z]?|R)\.(\d+)[–-](?:(RS\d+[a-z]?|R)\.)?(\d+)\b")
+# A review closed at its round limit on its own finding rows (review, step 6):
+#   [x] rounds used: 1 of 1 — closed per … §6 … all 7 blocking findings of
+#   HOLD [#4873/7925190084](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-7925190084) …
+# Its round never ran through `review start`, so no transition record exists to replay; the close
+# is admitted on the facts the cell names — a reached limit, the HOLD post it closes on, and its
+# finding rows, all closed or declined.
+_DEV_REVIEW_CLOSED_ON_ROWS = re.compile(r"\bHOLD\b[^|\n]*?(" + _DEV_COMMENT_LINK.pattern + r")")
 # A blocking finding whose correction only changes this plan's canonical records has no product
 # merge or proof-only receipt. Its hand-written close names the record PR; the helper below verifies
 # that PR, its exact record-only file set and its landing instead of treating the prose as evidence.
 _DEV_RECORD_CORRECTION = re.compile(r"\[x\] record correction landed in astrid-dev#(\d+): .+")
+
+
+def _dev_record_correction_merge(ctx, row):
+    """The verified merge commit of a record-correction finding's PR.
+
+    `_dev_dependency_record_correction` has already verified the PR is merged into the canonical
+    branch, so this only re-reads the same merge. Used to record the finding's landing on the
+    records repository so a multi-repository plan's completion evidence names it.
+    """
+    found = _DEV_RECORD_CORRECTION.fullmatch(row.progress)
+    pull = _dev_api("GET", f"/repos/{ctx.repository}/pulls/{found[1]}")
+    return pull["merge_commit_sha"]
 
 
 def _dev_dependency_record_correction(ctx, row):
@@ -1970,8 +1989,12 @@ def _dev_dependency_record_correction(ctx, row):
     tasks = (ctx.path / "tasks.md").as_posix()
     if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):
         raise ValueError(f"record correction PR #{number} has an invalid file list")
+    # The finding's own scoped records are the upper bound, not an exact set: a multi-repository
+    # plan may tick `tasks.md` in a separate progress PR (#4117), so the record-only PR may land
+    # any non-empty subset of the finding's plan records inside the plan directory. Nothing
+    # outside the finding's scoped records is ever accepted.
     expected = {path for path in allowed - {tasks} if path in row.scope} | {tasks}
-    if changed != expected:
+    if not changed or not changed <= expected:
         raise ValueError(
             f"record correction PR #{number} files do not exactly match the finding's plan records")
     return True
@@ -2011,6 +2034,22 @@ def _dev_dependency_review(ctx, row, board, run):
             raise ValueError("a review round recorded by hand closes through review verdict")
         return
     _, used, maximum = _dev_review_row(ctx, row.task_id)
+    # At the limit a review closes on its rows, not on a further ACCEPT (review, step 6). Where
+    # `review start` never ran the manual close is admitted on what its cell names: the limit is
+    # reached, it links the HOLD post it closes on, and every finding row it added is closed or
+    # explicitly declined. Any other shape keeps the refusal below.
+    closed_on_rows = (_DEV_REVIEW_CLOSED_ON_ROWS.search(row.progress)
+                      if row.progress.startswith("[x]") else None)
+    if closed_on_rows:
+        pattern = re.escape(row.task_id) + r"\.\d+(?:-[A-Za-z0-9]+)?"
+        findings = [other for other in ctx.rows if re.fullmatch(pattern, other.task_id)]
+        if used == maximum and findings and all(_dev_closed(found, ctx) for found in findings):
+            # The post is a hand-written verdict document, so its HOLD line stands on its own
+            # (the header block precedes it); the link must still resolve on the plan's board.
+            item, _ = _dev_verdict_post(ctx, board, closed_on_rows[1])
+            if not re.search(r"(?m)^HOLD\b", item.get("body") or ""):
+                raise ValueError("review dependency HOLD post does not record a HOLD verdict")
+            return
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
     started = _DEV_REVIEW_STARTED.search(row.progress)
     if not verdict or not started or used < 1:
@@ -7777,7 +7816,12 @@ def _dev_complete_state(workspace, args):
                 continue
             # A blocking review finding whose fix repairs only this plan's own records has no
             # product merge; `_dev_dependency_record_correction` verifies its record-only PR.
+            # In a multi-repository plan the review record may name only product repositories,
+            # so such a finding still lands on the records repository and must satisfy
+            # `require_source` there: record it, don't just skip the row.
             if _dev_dependency_record_correction(ctx, row):
+                require_source(ctx.repository, _dev_record_correction_merge(ctx, row),
+                               f"{row.task_id}: closed task merge")
                 continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
             if not merged:
@@ -7837,15 +7881,17 @@ def _dev_complete_state(workspace, args):
                 raise ValueError(diagnostic)
         links.append(link)
     missing = sorted(set(pairs) - seen)
-    # astrid-dev holds the plan records: its PR lands on `main` and is still required, unless
-    # this is a Dev-only plan (its only recorded repository is the records repository) whose
-    # recorded plan branch is a release name the release record reserves for records only
-    # (`releases/<N>.md` Branches: "Planning PRs target main"). Such a plan lands its evidence
-    # straight on `main` and records no plan PR; its recorded sources must then already be there.
+    # A missing repository whose recorded plan branch is a `release/<N>/plan-<P>` name lands its
+    # tip on a tracked branch and records no plan PR — its recorded sources are verified below on
+    # `release/<N>/main`, or, for the records repository (astrid-dev), on `main`. The records
+    # repository always lands on `main` (`releases/<N>.md`: "astrid-dev records land on `main`;
+    # the astrid-dev `release/<N>/main` entries reserve names only"), even when the plan also
+    # records a product repository and is therefore not Dev-only (Fault #7978248866: Plan 12 keeps
+    # `astrid-dev: release/18/plan-12`, a name the release record never cuts). A recorded
+    # `project/<slug>` branch is no release name and still needs its merged plan PR.
     dev_only = set(pairs) == {ctx.repository.casefold()}
     unrecorded = [repository for repository in missing
-                  if not pairs[repository].startswith("release/")
-                  or (repository == ctx.repository.casefold() and not dev_only)]
+                  if not pairs[repository].startswith("release/")]
     if unrecorded:
         raise ValueError("missing merged plan PR for " + ", ".join(unrecorded))
     # A product repository whose plan branch was merged straight into the release
@@ -7854,7 +7900,10 @@ def _dev_complete_state(workspace, args):
     for repository in missing:
         if not required[repository]:
             raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
-        branch = "main" if dev_only else f"release/{ctx.release}/main"
+        # The records repository lands its plan tip on `main`; a product repository lands it on
+        # `release/<N>/main`. Both are the branch its plan PR would otherwise have targeted.
+        branch = ("main" if dev_only or repository == ctx.repository.casefold()
+                  else f"release/{ctx.release}/main")
         tip = _dev_plan_contained_in(repository, branch, required[repository])
         links.append(f"https://github.com/{repository}/compare/"
                      f"{next(reversed(required[repository]))}...{tip}")

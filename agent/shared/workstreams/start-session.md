@@ -38,6 +38,9 @@ For a Lead or lane, [check the handoff](#check-the-handoff) first. Classify the 
 | Same holder, same duty and host, including a return during pause | No new message or appointment is needed. Never label the incumbent “proposed”. Reconcile from the existing cursor and verify the schedule state. Keep paused operations off and continue any authorized recovery. |
 | Successor or host move | [Transfer the Lead](../../roles/leader/take-over-as-lead.md) or [hand over the lane](hand-over-a-lane.md) for what moves. Identify any retained dispatcher. Withhold operational launch until verified and authorized. |
 | Vacant seat | Verify the first appointment and any planning-only limits. Withhold operational launch until verified and authorized. |
+| Live carried lane inherited from a cut or a scope move | No new appointment or launch line is needed: the lane already carries an inherited `**Go:**` and `**State:** running`. Rewrite the brief to this release, re-verify that `Go` names this release and that `State` is `running`, and hand it straight to its orchestrator. Never stall it waiting for a fresh owner go, and never re-open it as `prepared` — a running lane that is merely re-scoped stays running ([carried live lanes cannot terminate in `prepared`](../../shared/workstreams/scope-release.md#completion)). |
+
+**A receiving orchestrator must never stall on a lane that is already running.** When you set up a session for an orchestrator taking over a live carried lane, read the inherited `**Go:**` and `**State:**` first: if both are present and current, the lane is authorized to keep working, so the launch line's first action is to continue the lane, not to await a new go. Only a lane with no inherited go, or an explicit pause, waits.
 
 **Assessment or standby only.** Only for an explicit assessment, ask for a read-only reply with the exact role skill, brief, authority and next permitted action. This does not start a transfer or a shift.
 
@@ -169,7 +172,7 @@ For a continuing transfer, run `python3 scripts/transfer_message.py --check <dra
    1. The skill and entry point. Give installation instructions if the host needs them.
    2. The exact brief and board on main, or the worker’s card on its plan branch.
    3. The verified creator session and sign-off.
-   4. For a Lead or orchestrator, the authorized first action and receipt due now. Link the prepared board instead of repeating role rules. For other roles use the applicable reminder or host-specific brief below.
+   4. For a Lead or orchestrator, the authorized first action and receipt due now. Link the prepared board instead of repeating role rules. For other roles use the applicable reminder or host-specific brief below. **On a live carried lane, name the inherited `**Go:**` and `**State:** running` in the launch line and make the first action continuing that lane** — the receiving orchestrator must not read a re-scoped brief as a stop, and must not idle waiting for a go the lane already holds.
 
    ### Remember
 

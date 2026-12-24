@@ -4025,9 +4025,17 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
                          ("banodoco/steerable-motion", r18_pack_pin, r18_pack_pin, "pack-pr"))
         self.assertEqual(spec.task_branch, "task/141/EX-2")
+        brief_text = (d.ROOT / "releases/18/briefs/steerable-motion.md").read_text()
+        p141_rows = [line for line in brief_text.splitlines()
+                     if line.lstrip().startswith("|") and "plans/141-steerable-motion-extraction/plan.md" in line]
+        self.assertEqual(len(p141_rows), 1, f"steerable-motion.md must record one Plan 141 row, found {len(p141_rows)}")
+        branches_cell = [cell.strip() for cell in p141_rows[0].strip("|").split("|")][-1]
+        declared_agent_branches = re.findall(r"astrid-agent:\s*`?(release/\d+/plan-141)`?", branches_cell)
+        self.assertEqual(len(declared_agent_branches), 1,
+                         f"steerable-motion.md Plan 141 Branches must declare one astrid-agent branch, found {declared_agent_branches}")
         agent = d.card_spec("141", "EX-1", "banodoco/astrid-agent")
         self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
-                         ("banodoco/astrid-agent", "release/18/plan-141", "", ""))
+                         ("banodoco/astrid-agent", declared_agent_branches[0], "", ""))
         with self.assertRaisesRegex(ValueError, "target disagrees"):
             d.card_spec("141", "EX-2", "banodoco/astrid-app")
 

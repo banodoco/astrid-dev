@@ -16,7 +16,7 @@
 
 **Review rounds:** Pending — one contract review (`RS1`) before any format is persisted, and one integrated review (`R`) after live proof, at most 1 round each. The first protects persisted edits; the second protects compatibility and cost claims. Next: the owner confirms the review budget, separate from the sense-check by GPT-6.3 Astra.
 
-**Run start:** Pending — no plan run is authorized; this draft is being sense-checked by GPT-6.3 Astra before the plan PR is opened on `banodoco/astrid-dev`. Next: the owner records the fields above when the plan itself starts.
+**Run start:** Lane [open-h3](../../releases/19/briefs/open-h3.md): the brief records the owner's go, authority and limits. Owner go recorded 22 Dec 2026 ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)): Release 19 `open-h3` lane on `i-0f147bffe8386d24d` (`release/19/plan-151`, strictly zero PRs/merges into `release/18/*`). **Check-ins:** Fast Pulse + 3 h fresh-Opus Deep Dive. Stop on pause or closure.
 
 ### Real-code probe findings
 

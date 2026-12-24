@@ -21,7 +21,7 @@
 
 **Review rounds:** Recommended: one (R, at the end), because it changes what writers declare on every route. Pending the owner's agreement.
 
-**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); ET-0/ET-1/ET-5 wait on Plan 63's CC-16/CC-13 carry and the editor half on CC-4/CC-4b/CC-5b. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
+**Run start:** Pending — deferred to Release 20 (owner, 22 Dec 2026, [#5140#issuecomment-7949869973](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7949869973)); no new dispatch. Next: scope Release 20, record its lane and owner launch.
 
 ### Deferred
 
