@@ -4,9 +4,9 @@
 
 **Goal:** Land bounded, non-gating `$0` CPU-only friction carries routed to Release 19, each proved by a focused check that fails on the release base before the fix and passes on the candidate, stopping cleanly at Release 19's freeze.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** i-08f6c995931bfd254
 
 **Estimate:** About 2–4 engineering days for the initial R18 Minkhole audio residuals (`#5332`/`#1392`, `#5333`) plus bounded future R19 carries; stops cleanly at Release 19 freeze.
 
