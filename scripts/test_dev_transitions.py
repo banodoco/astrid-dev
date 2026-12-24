@@ -1030,7 +1030,8 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
     PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
 
     def complete(self, prs, *, dev_base="main", product_base="main", release_tip=RELEASE_TIP,
-                 contained=True, cut_contains=False, dev_main_tip=DEV_MAIN_TIP):
+                 contained=True, cut_contains=False, dev_main_tip=DEV_MAIN_TIP,
+                 rows=None, reviewed=None):
         """Run the plan-complete guard against a two-repository plan record.
 
         The review row records both repositories; only astrid-dev holds closed
@@ -1080,8 +1081,9 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
             branch_record=("banodoco/astrid-dev: release/18/plan-137 into main; "
                            "banodoco/astrid-agent: release/18/plan-137 into release/18/main"),
             plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
-            rows=[SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
-        reviewed = [(self.DEV, self.DEV_TIP), (self.AGENT, self.AGENT_TIP)]
+            rows=rows if rows is not None
+            else [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
+        reviewed = reviewed if reviewed is not None else [(self.DEV, self.DEV_TIP), (self.AGENT, self.AGENT_TIP)]
         outcome = SimpleNamespace(error=None, calls=calls)
         with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
                 mock.patch.object(otto_dev, "_dev_board",
@@ -1151,6 +1153,50 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
         self.assertEqual(
             outcome.error,
             f"{self.AGENT}: plan PR is not merged from release/18/plan-137 into release/18/main")
+
+    def test_a_landed_row_on_main_verifies_its_source_without_a_merged_marker(self):
+        # A records-only row lands on `main` and names it (`plans/32-generation-placement-targets`
+        # R18-0): it is closed, but it carries no `merged <40-hex>`.
+        sha = "a" * 40
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="B1",
+                                progress=(f"[x] landed {self.DEV}@{sha} on main; "
+                                          f"proof https://github.com/{self.DEV}/actions/runs/1; "
+                                          "accepted receipt https://github.com/x/1; "
+                                          "READY-PROOF https://github.com/x/2"), outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertIsNone(outcome.error)
+        # The landed source is verified: astrid-dev names it, and its plan PR source head is DEV_TIP.
+        self.assertIn(f"/repos/{self.DEV}/compare/{sha}...{self.DEV_TIP}?per_page=1", outcome.calls)
+
+    def test_a_proof_only_row_with_its_receipts_needs_no_product_merge(self):
+        # Plan 129 OCD-12: proof-only work pushes nothing, so it records no source. Both the
+        # board's `accepted receipt` and its `READY-PROOF` are named.
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="P1",
+                                progress=("[x] proof-only, nothing pushed; "
+                                          "accepted receipt https://github.com/x/1; "
+                                          "READY-PROOF https://github.com/x/2"), outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertIsNone(outcome.error)
+
+    def test_a_bare_proof_only_claim_still_needs_a_closed_task_merge(self):
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="P1",
+                                progress="[x] proof-only, nothing pushed; READY-PROOF https://github.com/x/2",
+                                outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertEqual(outcome.error,
+                         "P1: plan completion needs an exact closed task merge (close-task step 4)")
+
+    def test_a_records_release_name_with_no_cut_needs_no_missing_source(self):
+        # Fault #7978248866: Plan 12 keeps `astrid-dev: release/18/plan-12`, a name the release
+        # record never cuts, while every task row merged in the product repository. The records
+        # repository records no source there and needs none.
+        reviewed = [(self.AGENT, self.AGENT_TIP)]
+        outcome = self.complete([f"https://github.com/{self.AGENT}/pull/1042"],
+                                product_base="release/18/main", reviewed=reviewed)
+        self.assertIsNone(outcome.error)
 
     def test_plan_landing_names_main_for_records_and_standalone_plans(self):
         import otto_dev

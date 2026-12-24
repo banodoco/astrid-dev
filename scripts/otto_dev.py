@@ -7800,6 +7800,21 @@ def _dev_plan_contained_in(repository, branch, sources):
     return tip
 
 
+# A closed row with no product commit of its own: `proof-only` work whose receipt the board
+# accepted and whose `READY-PROOF` it recorded. Nothing lands on a branch, so it names no source.
+_DEV_PROOF_ONLY_RECEIPT = re.compile(r"\bproof-only\b")
+_DEV_ACCEPTED_RECEIPT = re.compile(r"\baccepted receipt https?://\S+")
+_DEV_READY_PROOF = re.compile(r"\bREADY-PROOF https?://\S+")
+
+
+def _dev_proof_only_row(progress):
+    """Whether a closed row is a proof-only receipt: it says `proof-only` and names both the
+    board's `accepted receipt` and its `READY-PROOF`. Such a row lands no source; a bare
+    `proof-only` claim still needs the usual closed task merge."""
+    return bool(_DEV_PROOF_ONLY_RECEIPT.search(progress)
+                and _DEV_ACCEPTED_RECEIPT.search(progress) and _DEV_READY_PROOF.search(progress))
+
+
 def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
@@ -7840,13 +7855,24 @@ def _dev_complete_state(workspace, args):
                 require_source(ctx.repository, _dev_record_correction_merge(ctx, row),
                                f"{row.task_id}: closed task merge")
                 continue
+            # A records-only row lands on `main` and names it: `landed <repo>@<40-hex> on main`
+            # (`plans/32-generation-placement-targets` R18-0). Its source is verified on `main`
+            # like any closed task merge; only the spelling differs.
+            landed = re.search(r"\blanded ([^@\s]+)@([0-9a-f]{40}) on main\b", row.progress)
+            if landed:
+                require_source(landed[1], landed[2], f"{row.task_id}: landed task merge")
+                continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
-            if not merged:
-                raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
-                                 "(close-task step 4)")
-            repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
-            require_source(repository, merged[1], f"{row.task_id}: closed task merge")
-            continue
+            if merged:
+                repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
+                require_source(repository, merged[1], f"{row.task_id}: closed task merge")
+                continue
+            # A `proof-only` row with an accepted receipt and its READY-PROOF (Plan 129 OCD-12)
+            # pushes nothing, so it records no source: accept it, but keep refusing a bare claim.
+            if _dev_proof_only_row(row.progress):
+                continue
+            raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
+                             "(close-task step 4)")
         for repository, head_sha in _dev_verified_review_record(workspace, ctx, board, row):
             require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
@@ -7916,6 +7942,12 @@ def _dev_complete_state(workspace, args):
     # release/<N>/main. A Dev-only plan's records must already be on `main`.
     for repository in missing:
         if not required[repository]:
+            # A records-repository `release/<N>/plan-<P>` name is reserved, never cut (astrid-dev
+            # records land on `main`; Fault #7978248866: Plan 12 keeps `astrid-dev: release/18/plan-12`).
+            # With no task merge recorded for it there is no source to verify, so skip it rather
+            # than failing on "no recorded task merge or reviewed head".
+            if repository == ctx.repository.casefold() and pairs[repository].startswith("release/"):
+                continue
             raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
         # The records repository lands its plan tip on `main`; a product repository lands it on
         # `release/<N>/main`. Both are the branch its plan PR would otherwise have targeted.
