@@ -105,14 +105,14 @@ RT-2 keeps Plan 126 data unchanged and exercises `--add-take` and `--approve-tak
 
 ### Plan 141 host handoff
 
-- EX-1 stages the independent pack at Steerable-Motion `task/141/EX-1` `f658c394`: root `pack.yaml` (`steerable_motion`, `pack_api` 2.x), `extensions/points/provider.schema.json` declaring `steerable_motion.provider` v1, `providers/`, `generation/`, `schemas/request.{v1,v2}.json`, and the 21 recipes moved to `docs/recipes/`. RT-3b binds the picture call to this admitted public operation.
+- EX-1 stages the independent pack at Steerable-Motion `task/141/EX-1` `f658c394`: root `pack.yaml` (`steerable_motion`, `pack_api` 2.x), `extensions/points/provider.schema.json` declaring `steerable_motion.provider` v1, `providers/`, `generation/`, `schemas/request.{v1,v2}.json`, and the 21 recipes moved to `docs/recipes/`. RT-3b2 binds the picture call to this admitted public operation.
 - EX-9 has landed (`release/18/plan-141` `87547c30`) and freezes the admitted workflow resolution shape (owner, contribution, entry, root, revision) that Plan 142 PK-1/PK-5 consume.
 - EX-5 (installed stock pin and rollback pair) waits on EX-4's atomic switch; RT-3a consumes its installed host pin. The donor still exposes `h3_av.provider` (`shared/contributions.py`); EX-1/EX-7 rename it to `steerable_motion.provider` without changing the graph.
 
 ### Plan 142 use metadata
 
-- PK-1 exposes one relationship view and freezes the shared caller fixture; PK-5 returns the public entry description, host, contract version, applicability, compatible choices and remedies, and rechecks the selected owner, contribution, entry and revision at submit. RT-3a and RT-3b consume the PK-5 preflight contract and prove the PK-1 fixture through it, including decline, an ambiguous provider and a stale selection.
-- The `use` metadata RT-3b declares is Plan 126's vocabulary (above), carried across Plan 141's external boundary: a shot input tagged `use: voice`/`mask`/`look`/`source` selects the recipe hole by tag, and a missing or ambiguous tag stops naming the shot and tag.
+- PK-1 exposes one relationship view and freezes the shared caller fixture; PK-5 returns the public entry description, host, contract version, applicability, compatible choices and remedies, and rechecks the selected owner, contribution, entry and revision at submit. RT-3a and RT-3b1 consume the PK-5 preflight contract and prove the PK-1 fixture through it, including decline, an ambiguous provider and a stale selection.
+- The `use` metadata RT-3b2 declares is Plan 126's vocabulary (above), carried across Plan 141's external boundary: a shot input tagged `use: voice`/`mask`/`look`/`source` selects the recipe hole by tag, and a missing or ambiguous tag stops naming the shot and tag.
 
 ### 67 CS-17, recast and Plan 118 against the integrated Retake donor
 
@@ -122,7 +122,7 @@ RT-2 keeps Plan 126 data unchanged and exercises `--add-take` and `--approve-tak
 | #3574 recast integration | `c2a0f365cb4a28d90e4b4436516ad7d3352c6bec` (`release/17/recast-session-fixes`) | **No.** Its phase-folder layout (`retake/{align,prepare,generate,edit,run}/`) is superseded by the donor's eight workstreams; its golden-path, stills and re-say content is absent. It also carries RunPod, Runtime and media-handle fixes outside this plan | Join only (below) |
 | Plan 118 recast checklist | `6d621e407` (`recast-scene/` at Release 16 `main`) | **Yes**, renamed to `retake/` by `11c84f2c4` and split into the eight workstreams | Retained (above) |
 
-The integrated donor's `takes/SKILL.md` distinguishes unchanged (`K`), voice-only (`V`) and generated shots and documents the take flow, but it does **not** carry CS-17's "re-say a line in a close-up" section or #3574's golden path. RT-1 carries the accepted close-up guidance into the staged pack; RT-3a and RT-3b preserve it and the Plan 118 identity. No unmerged donor is imported and no RunPod or Runtime fix is taken over.
+The integrated donor's `takes/SKILL.md` distinguishes unchanged (`K`), voice-only (`V`) and generated shots and documents the take flow, but it does **not** carry CS-17's "re-say a line in a close-up" section or #3574's golden path. RT-1 carries the accepted close-up guidance into the staged pack; RT-3a, RT-3b1 and RT-3b2 preserve it and the Plan 118 identity. No unmerged donor is imported and no RunPod or Runtime fix is taken over.
 
 ### Unavailable joins — recorded individually
 
@@ -130,11 +130,11 @@ The integrated donor's `takes/SKILL.md` distinguishes unchanged (`K`), voice-onl
 | --- | --- | --- |
 | Plan 67 CS-17 close-up guidance (absent from the donor; `9034c9de`/`875a5d877` only) | RT-1's accepted close-up guidance, RT-4's close-up case | RT-1 parent and workstream staging; RT-2 caller |
 | #3574 recast golden path and stills (absent; `c2a0f365cb4a` only) | RT-1 stills guidance, RT-2 golden-path case | RT-1 checklist and method staging; RT-3a identity migration |
-| Plan 126 landing (LAND-A/LAND-R/LAND-P open; `0c00e8ff`/`a19f08f0`/`56fd5cd0` on plan branches only) | RT-2 `--approve-take` on the 126 fixture, RT-4 output/draft, RT-3b `use`-tag migration | RT-1 poms_packs staging; RT-2 donor-shape caller |
-| Plan 141 EX-1 merged pin (draft `f658c394` only; no pack PR) | RT-3b host binding and the RT-3b pack PR | RT-1 and RT-2 donor staging |
-| Plan 141 EX-5 installed stock pin (needs EX-4) | RT-3a installed host proof | RT-3a and RT-3b fixture work |
-| Plan 142 PK-1 fixture and PK-5 preflight contract (142 R18-0 landed at `235736f2`; PK-1 stages it in draft Agent [PR #819](https://github.com/banodoco/astrid-agent/pull/819)) | RT-3b preflight proof | RT-1 and RT-2 |
-| `release/18/plan-143` in astrid-agent, and a `retake` pack in poms_packs `81dcf0b4` | RT-3a and RT-3b landing routes, RT-1 pack venue | This reconciliation and every fixture start |
+| Plan 126 landing (LAND-A/LAND-R/LAND-P open; `0c00e8ff`/`a19f08f0`/`56fd5cd0` on plan branches only) | RT-2 `--approve-take` on the 126 fixture, RT-4 output/draft, RT-3b2 `use`-tag migration | RT-1 poms_packs staging; RT-2 donor-shape caller |
+| Plan 141 EX-1 merged pin (draft `f658c394` only; no pack PR) | RT-3b2 host binding and the RT-3b1/RT-3b2 pack PRs | RT-1 and RT-2 donor staging |
+| Plan 141 EX-5 installed stock pin (needs EX-4) | RT-3a installed host proof | RT-3a and RT-3b1 fixture work |
+| Plan 142 PK-1 fixture and PK-5 preflight contract (142 R18-0 landed at `235736f2`; PK-1 stages it in draft Agent [PR #819](https://github.com/banodoco/astrid-agent/pull/819)) | RT-3b1 preflight proof | RT-1 and RT-2 |
+| `release/18/plan-143` in astrid-agent, and a `retake` pack in poms_packs `81dcf0b4` | RT-3a, RT-3b1 and RT-3b2 landing routes, RT-1 pack venue | This reconciliation and every fixture start |
 | An approved worker for a real stock job | RT-4 live receipt | RT-2 recorded-worker caller, RT-4 fixture checks |
 
 ### Fixtures each focused test pins to
@@ -145,7 +145,7 @@ The integrated donor's `takes/SKILL.md` distinguishes unchanged (`K`), voice-onl
 | RT-1 | New poms_packs `tests/test_retake_resources.py`; the 13 donor files above; `h3_nkd_steering/pack.yaml` as the pack-shape reference |
 | RT-2 | New Agent `tests/integrations/test_retake_consumer.py`; a fixture with an existing checklist, an approved take and two inputs; Plan 126 `tests/sdk/test_shot_plan.py` and `tests/sdk/test_take_coverage.py` |
 | RT-3a | Agent `tests/test_setup_skill_pack.py` (the nine `h3_av-retake*` names), `tests/test_installer_default_packs.py`, new `tests/integrations/test_retake_upgrade.py`; the approved-take-without-clip fixture in [Readiness](../../releases/18/evidence/scoping/steerable-motion-readiness.md#retake) |
-| RT-3b | poms_packs `tests/test_retake_resources.py` on the generated snapshot, compared against the reviewed Steerable-Motion tree at `1b18a647` and the RT-3a installed inventory |
+| RT-3b1 | poms_packs `tests/test_retake_resources.py` on the generated snapshot, compared against the reviewed Steerable-Motion tree at `1b18a647` and the RT-3a installed inventory |
 | RT-4 | New Agent `tests/integrations/test_retake_scene.py`, `tests/sdk/test_shot_plan.py`, `tests/sdk/test_take_coverage.py`; the Plan 126 fixture |
 | R | The RT-1 to RT-4 artifacts and the installed recovery evidence |
 
