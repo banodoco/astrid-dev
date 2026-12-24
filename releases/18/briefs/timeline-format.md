@@ -65,7 +65,6 @@ Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../..
 | --- | --- | --- | --- |
 | Parent check-in | 60 min | Reconcile E1, handoffs, waits and proofs. Apply [D15](#editing-and-otio) to Plan 129 only | Lane closes or pauses |
 | Programmatic dispatch | When authorized, every 10 min at :00 and ten-minute intervals thereafter | Recover holders first, then admit eligible work | Lane closes or pauses |
-| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4074](https://github.com/banodoco/astrid-dev/issues/4074) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | Lane closes or pauses |
 
 ## Roles
 
