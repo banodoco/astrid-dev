@@ -4,15 +4,15 @@
 
 **Goal:** Let an agent add a creative tool using established pack/extension contracts, test it on real work and maintain it through changes without overriding the creator's control.
 
-**Status:** active
+**Status:** done
 
 **Owner:** molten-workspace-orchestrator
 
 **Target milestone:** 0.3
 
-**Estimate:** TBD
+**Estimate:** None left.
 
-**Waiting on:** owner/scope agreement; source and dependency checks
+**Waiting on:** —
 
 **Start:** [Astrid development skill](../../agent/start.md) and [shared run contract](../../agent/shared/run-contract.md). [Inputs](inputs.md) · [Tasks](tasks.md). The [catalog](../index.md) owns priority, status and owner.
 
@@ -69,3 +69,5 @@ Demonstrate initial tool creation, real creative use and a clean rollback. A rea
 **Move B exit.** The unified admission and loading path is done when `DynamicComponentRegistry.ts` is deleted and **every** consumer — `DynamicEffectRegistry.ts:7`, `DynamicSequenceRegistry.ts:12`, `effects/index.tsx:102` and the DB-stored user effect/sequence source at `sequences/registry.ts:274` — runs on the one content-addressed loader over one manifest authority, with the thin HMR/disposal, subscription and Python-discovery projections described in the Owner amendments preserved.
 
 **Authorization:** Draft, unassigned, queued. Starting it is the lane's ordinary go under the [run contract](../../agent/shared/run-contract.md), not a separate owner-decision gate; the focused checks stay.
+
+**Completion evidence:** sanctioned records close under Lead DECISION `R19-MW-41-COMPLETE-RECUT-ROUTE` ([#5141/8039060359](https://github.com/banodoco/astrid-dev/issues/5141#issuecomment-8039060359)); product code landed on `release/19/main` as [banodoco/astrid-app#559](https://github.com/banodoco/astrid-app/pull/559) (`873cd0195573016df0c0d14215a02a43922a3372`) and [banodoco/astrid-agent#1041](https://github.com/banodoco/astrid-agent/pull/1041) (`de7ae908aa0a4c2d15ef8ae2eea185c374dc7007`); all `R`/`RS1` rows closed with recorded verdicts (`#5500`); the `plan complete` transition still refuses only on the `scripts/otto_dev.py:7853-7877` recut-ancestry requirement — a clean `git cherry-pick -x` recut (`#559`) cannot preserve the pre-recut `851d235bde` commit ancestry that check demands — so closure is recorded here.
