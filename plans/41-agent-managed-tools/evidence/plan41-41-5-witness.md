@@ -1,11 +1,11 @@
 # Plan 41 · card 41-5 — the agent-authored tool witness on the trusted-local Plan 78 host seam
 
-**Status:** product branch pushed and green locally; hosted focused proof in flight at the time of writing (run URL below).
+**Status:** product branch pushed; hosted focused proof **green** (10 passed), local focused run green, neighbouring suites green.
 **Product branch:** `banodoco/astrid-app` `task/41/41-5-witness`.
 **Base:** `release/19/plan-41 @ 153d426226f1694e97305cd250b95211191247d1`.
 **Head:** `a8e257e3df40baa1417e6a7b8ca0265d94a3983a`.
 **Focused proof selector:** `src/tools/video-editor/runtime/agentToolAuthoring.witness.test.tsx`.
-**Hosted run:** https://github.com/banodoco/astrid-app/actions/runs/51519396628 (`Focused proof`, push of `task/41/41-5-witness`).
+**Hosted run:** https://github.com/banodoco/astrid-app/actions/runs/51519396628 (`Focused proof`, push of `task/41/41-5-witness`) — **✓ succeeded in 2m04s; job log: `Test Files 1 passed (1)` / `Tests 10 passed (10)`**.
 
 ## What changed
 
@@ -39,6 +39,12 @@ code.
 | 10 | names one resource identity across the render host view and the agent catalog view | alternative view of the same resource |
 
 Focused run: `vitest run src/tools/video-editor/runtime/agentToolAuthoring.witness.test.tsx` → **10 passed / 0 failed**.
+
+Neighbouring suites (regression cover for the `TimelineRenderer.tsx` wiring), run locally on this branch with the pinned
+deps: `vitest run src/tools/video-editor/compositions/ src/tools/video-editor/runtime/` →
+**143 test files passed (143), 3412 tests passed (3412), 0 failed** (309 s). That set includes every `TimelineRenderer.*`
+suite, the loader/store suites (`admitted-elements.*`, `admittedElementLoader`, `admittedElement.realModule`) and
+`ContributionErrorBoundary`.
 
 ## What this proves
 
@@ -76,5 +82,5 @@ Focused run: `vitest run src/tools/video-editor/runtime/agentToolAuthoring.witne
   gate no R19 acceptance.
 - **No App bundle rebuild path was exercised end to end** beyond the loader's own module evaluation stand-in: this module
   proves zero App *restart*, it does not prove anything about Rust/native rebuild boundaries.
-- **Not run locally:** `tsc`/lint on the changed files (no dependency install in this worktree) and any installed/browser
-  environment. The broader local suite result is recorded in the task's closing report.
+- **Not run:** `tsc`/lint on the changed files, and any installed/browser environment. The vitest runs above are the
+  executable evidence; the hosted `Focused proof` workflow ran `npm ci --legacy-peer-deps` itself and its own Vitest.
