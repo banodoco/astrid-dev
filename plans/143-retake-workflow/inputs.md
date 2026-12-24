@@ -31,12 +31,12 @@ None
 
 Agent donor `cc6087efb49bfa600beeaaff7907ee87570df1bf` and Plan 126 example `0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64` are historical evidence. At R18-0 record the actual Agent release base, integrated shot and host revisions, and the Steerable-Motion source and poms_packs distribution refs. Use Agent `release/18/plan-143` into `release/18/main` and the [lane landing rules](../../releases/18/briefs/steerable-motion.md) for the two pack repositories. Preserve Plan 141's host changes and coordinate one writer for shared manifests. No branches are created by this plan.
 
-**Pack pins.** The two pack repositories this plan reaches by pack PR, each at the revision a card branches `task/143/<card>` from: Steerable Motion `main` and poms_packs `main`, the distribution refs RT-1 and RT-3 stage from. Recorded by the Lead, 16 Dec 2026, R70/R77 ([#4341/7775469780](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7775469780)):
+**Pack pins.** The two pack repositories this plan reaches by pack PR, each at the revision a card branches `task/143/<card>` from: Steerable Motion `main` and poms_packs `main`, the distribution refs RT-1 and RT-3 stage from. Recorded by the Lead, 16 Dec 2026, R70/R77 ([#4341/7775469780](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7775469780)). poms_packs re-pinned by `steerable-motion-orchestrator`, 24 Dec 2026: RT-1 landed the `retake` pack on poms_packs `main` at `b12566bdd952d5e40e775714dcce0272d22c4102` (poms_packs#8), so RT-3b1 and RT-3b2 branch from that head, not the superseded 16 Dec pin `81dcf0b4`.
 
 | Repository | Pin |
 | --- | --- |
 | Steerable-Motion | `1b18a647f70528076156d6b9867d4684bab0e148` |
-| poms_packs | `81dcf0b499217532140b3392b723b28575e6f7af` |
+| poms_packs | `b12566bdd952d5e40e775714dcce0272d22c4102` |
 
 ## R18-0 reconciliation — 16 December 2026
 
@@ -52,7 +52,7 @@ This section locks what each Plan 143 card starts from and changes no card scope
 
 **Integrated shot revision.** `astrid/sdk/shot_plan.py` is blob `2b6ef5abdc24ff005bec13cccbd389e7e80e4018` at both `6f8d0f18` and `release/18/main`: `version` 1 with the object `inputs` shape.
 
-**Host revisions.** Steerable-Motion `main` `1b18a647f70528076156d6b9867d4684bab0e148`; the EX-1 draft `task/141/EX-1` `f658c3944feb8bb94dc35371cb8b6a6900ea0d31`; poms_packs `main` `81dcf0b499217532140b3392b723b28575e6f7af`, whose tree has no `retake` pack yet (RT-1 stages it).
+**Host revisions.** Steerable-Motion `main` `1b18a647f70528076156d6b9867d4684bab0e148`; the EX-1 draft `task/141/EX-1` `f658c3944feb8bb94dc35371cb8b6a6900ea0d31`; poms_packs `main` `b12566bdd952d5e40e775714dcce0272d22c4102`, which contains RT-1's landed `retake` pack and `tests/test_retake_resources.py`.
 
 **Plan 126 shot schema.** Agent plan-126 `0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64`, `astrid/sdk/shot_plan.py` blob `6f312b87bcba9266fb66a54ef6c0b88fe879fc56`.
 
@@ -134,7 +134,7 @@ The integrated donor's `takes/SKILL.md` distinguishes unchanged (`K`), voice-onl
 | Plan 141 EX-1 merged pin (draft `f658c394` only; no pack PR) | RT-3b2 host binding and the RT-3b1/RT-3b2 pack PRs | RT-1 and RT-2 donor staging |
 | Plan 141 EX-5 installed stock pin (needs EX-4) | RT-3a installed host proof | RT-3a and RT-3b1 fixture work |
 | Plan 142 PK-1 fixture and PK-5 preflight contract (142 R18-0 landed at `235736f2`; PK-1 stages it in draft Agent [PR #819](https://github.com/banodoco/astrid-agent/pull/819)) | RT-3b1 preflight proof | RT-1 and RT-2 |
-| `release/18/plan-143` in astrid-agent, and a `retake` pack in poms_packs `81dcf0b4` | RT-3a, RT-3b1 and RT-3b2 landing routes, RT-1 pack venue | This reconciliation and every fixture start |
+| `release/18/plan-143` in astrid-agent, and the poms_packs `retake` pack landed on `main` `b12566bdd952d5e40e775714dcce0272d22c4102` | RT-3a, RT-3b1 and RT-3b2 landing routes, RT-1 pack venue | This reconciliation and every fixture start |
 | An approved worker for a real stock job | RT-4 live receipt | RT-2 recorded-worker caller, RT-4 fixture checks |
 
 ### Fixtures each focused test pins to
@@ -149,7 +149,7 @@ The integrated donor's `takes/SKILL.md` distinguishes unchanged (`K`), voice-onl
 | RT-4 | New Agent `tests/integrations/test_retake_scene.py`, `tests/sdk/test_shot_plan.py`, `tests/sdk/test_take_coverage.py`; the Plan 126 fixture |
 | R | The RT-1 to RT-4 artifacts and the installed recovery evidence |
 
-Verified at R18-0: every donor test named in [Tasks](tasks.md) exists at `6f8d0f18` and at Plan 126 `0c00e8ff`; the donor `tests/packs/h3_av/test_size_contract.py` reads `docs/retake/shots/shot-types.md` and `docs/retake/voice/SKILL.md`, so RT-1 must move those prose assertions with the files. The poms_packs `main` `81dcf0b4` tree has no `retake` pack and no `tests/test_retake_resources.py`; both are RT-1 deliverables.
+Verified at R18-0: every donor test named in [Tasks](tasks.md) exists at `6f8d0f18` and at Plan 126 `0c00e8ff`; the donor `tests/packs/h3_av/test_size_contract.py` reads `docs/retake/shots/shot-types.md` and `docs/retake/voice/SKILL.md`, so RT-1 moved those prose assertions with the files (landed poms_packs#8 `b12566bdd952d5e40e775714dcce0272d22c4102`).
 
 ## References
 
