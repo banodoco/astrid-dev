@@ -1229,7 +1229,7 @@ class FrozenR18TupleTest(unittest.TestCase):
     """
 
     def test_the_frozen_tuple_is_a_full_hex_pin_set(self) -> None:
-        manifest = cl.build_pinned_manifest(dict(R18_TUPLE))
+        manifest = _film_manifest({**R18_TUPLE, "copy": {"revision": FILM_REVISION}})
         for field, commit in R18_TUPLE.items():
             self.assertRegex(commit, r"^[0-9a-f]{40}$")
             self.assertEqual(manifest["build"][field], commit)
@@ -1241,13 +1241,13 @@ class FrozenR18TupleTest(unittest.TestCase):
         # Defect 3a: the operator names the real main-reachable receipts and
         # provenance, so a frozen manifest can be honest about them.
         repo_of = {"swn7": "agent", "arc6": "agent", "pg4": "dev", "swn10a": "dev"}
-        frozen = dict(R18_TUPLE)
+        frozen = {**R18_TUPLE, "copy": {"revision": FILM_REVISION}}
         frozen["receipts"] = {name: R18_TUPLE[repo] for name, repo in repo_of.items()}
         frozen["provenance"] = [
             {"receipt": name, "repo": repo, "build": R18_TUPLE[repo], "source": "main", "ancestor": True}
             for name, repo in sorted(repo_of.items())
         ]
-        manifest = cl.build_pinned_manifest(frozen)
+        manifest = _film_manifest(frozen)
         self.assertEqual(manifest["receipts"]["pg4"], R18_TUPLE["dev"])
         self.assertEqual(manifest["receipts"]["swn7"], R18_TUPLE["agent"])
         self.assertEqual(manifest["provenance"], frozen["provenance"])
@@ -1304,30 +1304,121 @@ def _writer_zip(tmp: str, payloads: dict, name: str = "pg5-timeline.zip") -> Pat
     return path
 
 
+FILM_REVISION = "tf4-saved-revision-0001"
+_FILM_CACHE: dict = {}
+
+
+def _film_recipe() -> dict:
+    return cl.load_recipe()
+
+
+def _film() -> dict:
+    """The recipe-derived TF-4 film: plate, expected sections and archive bytes."""
+    if not _FILM_CACHE:
+        recipe = _film_recipe()
+        derived = cl.derive_film(recipe)
+        digest = derived["plate_sha256"]
+        timeline = recipe["timeline"]
+        descriptor = derived["portability"]["descriptor"]
+        payloads = {
+            "manifest.json": json.dumps(
+                {
+                    "format": "astrid.timeline/1",
+                    "timeline": timeline,
+                    "elements": [
+                        {"id": graphic, "descriptor": descriptor}
+                        for graphic in derived["target"]["graphic_ids"]
+                    ],
+                }
+            ).encode("utf-8"),
+            "timeline.json": json.dumps({"timeline": timeline, "fps": recipe["fps"]}).encode("utf-8"),
+            f"media/{digest}": derived["plate"],
+        }
+        for source in derived["transcripts"]["declared"]:
+            payloads[f"transcripts/{digest}.{source}.json"] = json.dumps(
+                {"media_id": f"sha256:{digest}", "source_id": source}
+            ).encode("utf-8")
+        _FILM_CACHE.update(derived=derived, payloads=payloads)
+    return _FILM_CACHE
+
+
+def _film_payloads() -> dict:
+    return dict(_film()["payloads"])
+
+
+def _film_entry_names() -> list:
+    return list(_film()["derived"]["portability"]["zip_entries"])
+
+
+def _film_identity() -> dict:
+    return {**_film()["derived"]["copy"], "revision": FILM_REVISION}
+
+
 def _render_inputs() -> dict:
-    """The render-side artifacts a joined replay produces, from the landed record."""
-    receipt = cl._join_receipt()
+    """The render-side artifacts a joined replay of the TF-4 film writes."""
+    derived = _film()["derived"]
+    identity = _film_identity()
     return {
-        key: copy.deepcopy(receipt[key])
-        for key in ("build", "target", "comparisons", "saved_identity", "copy")
+        "build": dict(cl._landed_receipts()["build"]),
+        "target": copy.deepcopy(derived["target"]),
+        "comparisons": {"pg4_cases": list(cl.JOIN_PG4_CASES), **copy.deepcopy(derived["comparisons"])},
+        "saved_identity": dict(identity),
+        "copy": {"status": "current", "identity": dict(identity)},
     }
 
 
 def _import_inputs() -> dict:
-    """The import-side artifacts, read from the same landed record."""
-    receipt = cl._join_receipt()
-    portability = {
-        key: copy.deepcopy(value)
-        for key, value in receipt["portability"].items()
-        if key not in ("zip", "zip_entries")
+    """The import-side artifacts of the same film, observed on the second install."""
+    derived = _film()["derived"]
+    pins = derived["portability"]
+    return {
+        "transcripts": {
+            "present": list(derived["transcripts"]["declared"]),
+            "opaque": list(derived["transcripts"]["excluded"]),
+        },
+        "portability": {
+            "publication_media": list(pins["publication_media"]),
+            "remaps": copy.deepcopy(pins["remaps"]),
+            "project_pack_export": {
+                "element": pins["project_pack_element"],
+                "refused": True,
+                "reason": "custom effects can't travel yet",
+            },
+            "descriptor": {"id": pins["descriptor"], "state": "matched", "imported": True},
+            "binding": {"declared": cl.COPY_CONTRACT, "copy": derived["copy"]["clip"]},
+            "admissions_on_open": 0,
+            "executions_on_open": 0,
+        },
     }
-    return {"transcripts": copy.deepcopy(receipt["transcripts"]), "portability": portability}
 
 
 def _frozen_tuple() -> dict:
-    """The Lead's frozen SHA tuple: the four build commits at the top level."""
+    """The Lead's frozen SHA tuple plus the one value the run generates."""
     build = cl._landed_receipts()["build"]
-    return {field: build[field] for field in ("dev", "agent", "app", "runtime")}
+    frozen = {field: build[field] for field in ("dev", "agent", "app", "runtime")}
+    frozen["copy"] = {"revision": FILM_REVISION}
+    return frozen
+
+
+def _film_manifest(frozen: dict | None = None) -> dict:
+    return cl.build_pinned_manifest(frozen or _frozen_tuple(), _film_recipe())
+
+
+def _explicit_frozen() -> dict:
+    """FROZEN.json carrying every film value itself, with no recipe behind it."""
+    derived = _film()["derived"]
+    frozen = _frozen_tuple()
+    for section in cl.FROZEN_FILM_FIELDS:
+        frozen.setdefault(section, {}).update(copy.deepcopy(derived[section]))
+    return frozen
+
+
+def _frozen_problems(frozen, recipe=None) -> list:
+    try:
+        cl.build_pinned_manifest(frozen, recipe)
+    except cl.FrozenPinError as exc:
+        return exc.problems
+    return []
 
 
 class ReceiptProducerTest(unittest.TestCase):
@@ -1343,31 +1434,30 @@ class ReceiptProducerTest(unittest.TestCase):
 
     def test_a_frozen_tuple_yields_a_pinned_manifest(self) -> None:
         frozen = _frozen_tuple()
-        manifest = cl.build_pinned_manifest(frozen)
+        manifest = _film_manifest(frozen)
         self.assertEqual(manifest["schema"], cl.JOIN_MANIFEST_SCHEMA)
-        for field, commit in frozen.items():
-            self.assertEqual(manifest["build"][field], commit)
+        for field in ("dev", "agent", "app", "runtime"):
+            self.assertEqual(manifest["build"][field], frozen[field])
         # The manifest is whole: the landed receipts and provenance records are
         # carried, so the R1.7 provenance guard has something to check.
         self.assertEqual(cl.check_join_provenance(manifest), [])
-        # A frozen target/comparison value overrides the landed pin.
-        frozen["target"] = {"project": "frozen-film"}
-        frozen["comparisons"] = {"fps": 24}
-        frozen_manifest = cl.build_pinned_manifest(frozen)
-        self.assertEqual(frozen_manifest["target"]["project"], "frozen-film")
-        self.assertEqual(frozen_manifest["target"]["timeline"], manifest["target"]["timeline"])
-        self.assertEqual(frozen_manifest["comparisons"]["fps"], 24)
+        # The film sections are the recipe's, not the synthetic film's.
+        recipe = _film_recipe()
+        self.assertEqual(manifest["target"]["project"], recipe["project"])
+        self.assertEqual(manifest["target"]["timeline"], recipe["timeline"])
+        self.assertEqual(manifest["copy"]["revision"], FILM_REVISION)
+        self.assertEqual(manifest["copy"]["renderer"], "remotion-js")
 
     def test_a_real_export_zip_yields_a_joined_receipt(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
+            archive = _writer_zip(tmp, _film_payloads())
             imports = _import_inputs()
             # The archive is the source of the entry list: a bogus list the
             # import artifacts assert is overwritten by what the ZIP holds.
             imports["portability"]["zip_entries"] = ["bogus.json"]
             receipt = cl.build_joined_receipt(archive, _render_inputs(), imports)
             self.assertEqual(receipt["schema"], cl.JOIN_RECEIPT_SCHEMA)
-            self.assertEqual(receipt["portability"]["zip_entries"], cl.ZIP_ENTRY_NAMES)
+            self.assertEqual(receipt["portability"]["zip_entries"], _film_entry_names())
             self.assertEqual(receipt["portability"]["zip"], str(archive))
             # `archive_format` is read from the archive's own `manifest.json`,
             # not taken on trust from the render artifacts.
@@ -1375,8 +1465,8 @@ class ReceiptProducerTest(unittest.TestCase):
 
     def test_the_built_receipt_round_trips_through_compare_join(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
-            manifest = cl.build_pinned_manifest(_frozen_tuple())
+            archive = _writer_zip(tmp, _film_payloads())
+            manifest = _film_manifest()
             receipt = cl.build_joined_receipt(archive, _render_inputs(), _import_inputs())
             result = cl.compare_join(receipt, manifest, archive)
             self.assertEqual(result["problems"], [])
@@ -1389,8 +1479,8 @@ class ReceiptProducerTest(unittest.TestCase):
         # Guard: `check_build`. Only the receipt's own build field moves, so
         # this fails on `build_mismatch:app` alone; the manifest stays whole.
         with tempfile.TemporaryDirectory() as tmp:
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
-            manifest = cl.build_pinned_manifest(_frozen_tuple())
+            archive = _writer_zip(tmp, _film_payloads())
+            manifest = _film_manifest()
             receipt = cl.build_joined_receipt(archive, _render_inputs(), _import_inputs())
             self.assertEqual(cl.compare_join(receipt, manifest, archive)["problems"], [])
             tampered = copy.deepcopy(receipt)
@@ -1406,8 +1496,8 @@ class ReceiptProducerTest(unittest.TestCase):
         # Guard: `check_join_provenance`, which reads the manifest alone. The
         # receipt is untouched, and `compare_join` cannot see this fault.
         with tempfile.TemporaryDirectory() as tmp:
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
-            manifest = cl.build_pinned_manifest(_frozen_tuple())
+            archive = _writer_zip(tmp, _film_payloads())
+            manifest = _film_manifest()
             receipt = cl.build_joined_receipt(archive, _render_inputs(), _import_inputs())
             self.assertEqual(cl.check_join_provenance(manifest), [])
             tampered = copy.deepcopy(manifest)
@@ -1421,8 +1511,8 @@ class ReceiptProducerTest(unittest.TestCase):
         # Guard: `check_build`, seen from the manifest side: the manifest pins a
         # different pack, so the good receipt no longer matches it.
         with tempfile.TemporaryDirectory() as tmp:
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
-            manifest = cl.build_pinned_manifest(_frozen_tuple())
+            archive = _writer_zip(tmp, _film_payloads())
+            manifest = _film_manifest()
             receipt = cl.build_joined_receipt(archive, _render_inputs(), _import_inputs())
             tampered = copy.deepcopy(manifest)
             tampered["build"]["rendering_pack"] = "0.9.0"
@@ -1437,16 +1527,233 @@ class ReceiptProducerTest(unittest.TestCase):
         # Guard: `check_zip_entries`. A receipt whose entries came from the real
         # archive is rejected when the bytes no longer hash to their names.
         with tempfile.TemporaryDirectory() as tmp:
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
-            manifest = cl.build_pinned_manifest(_frozen_tuple())
+            archive = _writer_zip(tmp, _film_payloads())
+            manifest = _film_manifest()
             receipt = cl.build_joined_receipt(archive, _render_inputs(), _import_inputs())
-            media = cl.ZIP_ENTRY_NAMES[2]
-            payloads = dict(cl.ZIP_ENTRY_PAYLOADS)
+            media = _film_entry_names()[2]
+            payloads = _film_payloads()
             payloads[media] = b"mutated\n"
             tampered = _writer_zip(tmp, payloads, "tampered.zip")
             problems = cl.compare_join(receipt, manifest, tampered)["problems"]
             self.assertIn(f"zip_entry_digest_mismatch:{media}", problems)
             self.assertEqual(cl.compare_join(receipt, manifest, archive)["problems"], [])
+
+
+def _avi_walk(data: bytes) -> dict:
+    """Read a RIFF AVI back with stdlib `struct`: streams, frame count and chunks."""
+    import struct
+
+    assert data[:4] == b"RIFF" and data[8:12] == b"AVI "
+    assert struct.unpack("<I", data[4:8])[0] == len(data) - 8
+    found = {"video": [], "audio": 0, "index": 0, "main": None, "strh": []}
+
+    def walk(start: int, end: int) -> None:
+        pos = start
+        while pos < end:
+            tag = data[pos:pos + 4]
+            size = struct.unpack("<I", data[pos + 4:pos + 8])[0]
+            body = data[pos + 8:pos + 8 + size]
+            if tag == b"LIST":
+                walk(pos + 12, pos + 8 + size)
+            elif tag == b"avih":
+                found["main"] = struct.unpack("<14I", body)
+            elif tag == b"strh":
+                found["strh"].append(body[:4])
+            elif tag == b"00db":
+                found["video"].append(body)
+            elif tag == b"01wb":
+                found["audio"] += len(body) // 2
+            elif tag == b"idx1":
+                found["index"] = size // 16
+            pos += 8 + size + (size & 1)
+
+    walk(12, len(data))
+    return found
+
+
+class RealFilmRecipeTest(unittest.TestCase):
+    """R1.24: the committed TF-4 recipe fixes the expected film before the run."""
+
+    def test_the_plate_is_a_real_numbered_avi_with_a_pinned_digest(self) -> None:
+        recipe = _film_recipe()
+        plate = cl.build_plate_avi(recipe)
+        self.assertEqual(plate, cl.build_plate_avi(recipe))
+        self.assertEqual(hashlib.sha256(plate).hexdigest(), recipe["plate"]["sha256"])
+        walked = _avi_walk(plate)
+        self.assertEqual(walked["strh"], [b"vids", b"auds"])
+        self.assertEqual(walked["main"][4], 144)
+        self.assertEqual(len(walked["video"]), 144)
+        self.assertEqual(walked["audio"], 288000)
+        self.assertEqual(walked["index"], 288)
+        # Frame N is gray level N: the SWN-7 source frames read their own number.
+        for frame in (24, 83, 95):
+            self.assertEqual(set(walked["video"][frame]), {frame})
+
+    def test_a_changed_plate_spec_no_longer_matches_the_pinned_digest(self) -> None:
+        recipe = copy.deepcopy(_film_recipe())
+        recipe["plate"]["width"] = 20
+        with self.assertRaises(cl.FrozenPinError) as caught:
+            cl.derive_film(recipe)
+        self.assertTrue(caught.exception.problems[0].startswith("recipe_plate_digest_mismatch:"))
+
+    def test_the_expected_film_is_derived_from_the_recipe_alone(self) -> None:
+        recipe = _film_recipe()
+        derived = _film()["derived"]
+        digest = derived["plate_sha256"]
+        self.assertEqual(derived["target"]["graphic_ids"], ["tf4-graphic-a", "tf4-graphic-b"])
+        self.assertEqual(
+            derived["portability"]["zip_entries"],
+            [
+                "manifest.json",
+                "timeline.json",
+                f"media/{digest}",
+                f"transcripts/{digest}.tf4-transcript-main.json",
+            ],
+        )
+        self.assertEqual(
+            derived["copy"]["snapshot"],
+            cl.snapshot_digest(
+                recipe["remotion"]["props"], {"plate": "tf4-plate"}, cl.PROFILE_NAME
+            ),
+        )
+        self.assertEqual(derived["comparisons"]["frames"]["71"], [95, 95, 95])
+        self.assertEqual(derived["comparisons"]["frames"]["143"], [0, 0, 0])
+        self.assertEqual(derived["comparisons"]["score_samples_per_channel"], 288000)
+        # Nothing the film pins is the synthetic film's.
+        synthetic = cl.build_join_manifest()
+        self.assertNotEqual(derived["copy"]["snapshot"], synthetic["copy"]["snapshot"])
+        self.assertNotEqual(derived["copy"]["renderer"], synthetic["copy"]["renderer"])
+        self.assertTrue(set(derived["portability"]["zip_entries"][2:]).isdisjoint(cl.ZIP_ENTRY_NAMES))
+
+    def test_the_synthetic_film_cannot_stand_in_for_the_real_one(self) -> None:
+        # The real film's manifest rejects the plan-tip archive and receipt.
+        manifest = _film_manifest()
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
+            result = cl.compare_join(cl._join_receipt(), manifest, archive)
+        self.assertFalse(result["ok"])
+        self.assertIn("target_swapped:timeline", result["problems"])
+        self.assertIn("identity_not_pinned:renderer", result["problems"])
+
+    def test_a_receipt_off_the_saved_revision_fails_on_the_pinned_revision(self) -> None:
+        # The run-generated revision is pinned from the saved copy: a later or
+        # older render cannot be graded against it.
+        manifest = _film_manifest()
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = _writer_zip(tmp, _film_payloads())
+            receipt = cl.build_joined_receipt(archive, _render_inputs(), _import_inputs())
+            self.assertEqual(cl.compare_join(receipt, manifest, archive)["problems"], [])
+            receipt["copy"]["identity"]["revision"] = "tf4-older-revision"
+            problems = cl.compare_join(receipt, manifest, archive)["problems"]
+        self.assertIn("identity_not_pinned:revision", problems)
+        self.assertIn("stale_presented_as_current", problems)
+
+
+class FrozenFilmFailClosedTest(unittest.TestCase):
+    """R1.24: `build_pinned_manifest` never grades the synthetic film.
+
+    Each case changes one thing in an otherwise whole FROZEN.json and must
+    raise exactly its own code, so removing one guard fails one test.
+    """
+
+    def test_a_bare_commit_tuple_names_every_missing_film_value(self) -> None:
+        build = cl._landed_receipts()["build"]
+        bare = {field: build[field] for field in ("dev", "agent", "app", "runtime")}
+        expected = [
+            f"frozen_pin_missing:{section}.{field}"
+            for section, fields in cl.FROZEN_FILM_FIELDS.items()
+            for field in fields
+        ]
+        self.assertEqual(_frozen_problems(bare), expected)
+        # With the recipe only the run-generated revision is left to supply.
+        self.assertEqual(_frozen_problems(bare, _film_recipe()), ["frozen_pin_missing:copy.revision"])
+
+    def test_the_cli_refuses_a_bare_tuple_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            frozen_path = Path(tmp) / "frozen.json"
+            bare = _frozen_tuple()
+            del bare["copy"]
+            frozen_path.write_text(json.dumps(bare), encoding="utf-8")
+            out = Path(tmp) / "manifest.json"
+            result = _run_cli("--emit-pinned-manifest", str(out), "--frozen", str(frozen_path))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("FAIL frozen_pin_missing:target.project", result.stdout)
+            self.assertFalse(out.exists())
+
+    def test_an_explicit_frozen_film_builds_without_a_recipe(self) -> None:
+        self.assertEqual(_frozen_problems(_explicit_frozen()), [])
+        manifest = cl.build_pinned_manifest(_explicit_frozen())
+        self.assertEqual(manifest["target"]["project"], _film_recipe()["project"])
+        self.assertNotIn("pg5-graphic-a", json.dumps(manifest["target"]))
+
+    def test_each_synthetic_value_is_refused_on_its_own_code(self) -> None:
+        synthetic = cl.build_join_manifest()
+        cases = {
+            "target.project": ("target", "project", synthetic["target"]["project"]),
+            "target.timeline": ("target", "timeline", synthetic["target"]["timeline"]),
+            "target.graphic_ids": ("target", "graphic_ids", ["tf4-graphic-a", "pg5-graphic-b"]),
+            "copy.revision": ("copy", "revision", "rev-B"),
+            "copy.renderer": ("copy", "renderer", "py-fixture-rgba"),
+            "copy.snapshot": ("copy", "snapshot", synthetic["copy"]["snapshot"]),
+            "copy.checked_sources": ("copy", "checked_sources", ["tf4-plate", "pg5-transcript-main"]),
+            "transcripts.declared": ("transcripts", "declared", ["pg5-transcript-main"]),
+            "transcripts.excluded": ("transcripts", "excluded", ["pg5-draft-transcript"]),
+            "portability.zip_entries": (
+                "portability", "zip_entries", [*_film_entry_names()[:3], cl.ZIP_ENTRY_NAMES[3]],
+            ),
+            "portability.publication_media": (
+                "portability", "publication_media", ["pg5-plate"],
+            ),
+            "portability.descriptor": ("portability", "descriptor", "pg5-element-descriptor/v1"),
+        }
+        for label, (section, field, value) in cases.items():
+            with self.subTest(label):
+                for recipe in (None, _film_recipe()):
+                    frozen = _explicit_frozen()
+                    frozen[section][field] = value
+                    got = _frozen_problems(frozen, recipe)
+                    if recipe is None or (section, field) == ("copy", "revision"):
+                        self.assertEqual(got, [f"frozen_pin_synthetic:{label}"])
+                    else:
+                        # The recipe derives this value, so a frozen one that
+                        # differs is refused as contradicting it.
+                        self.assertEqual(got, [f"frozen_pin_contradicts_recipe:{label}"])
+
+    def test_the_synthetic_plate_digest_is_refused(self) -> None:
+        frozen = _explicit_frozen()
+        digest = cl.zip_sha256(cl.ZIP_PLATE_BYTES)
+        frozen["portability"]["zip_entries"] = ["manifest.json", "timeline.json", f"media/{digest}"]
+        self.assertEqual(_frozen_problems(frozen), ["frozen_pin_synthetic:portability.zip_entries"])
+
+    def test_each_omitted_value_is_refused_on_its_own_code(self) -> None:
+        for section, fields in cl.FROZEN_FILM_FIELDS.items():
+            for field in fields:
+                with self.subTest(f"{section}.{field}"):
+                    frozen = _explicit_frozen()
+                    del frozen[section][field]
+                    self.assertEqual(
+                        _frozen_problems(frozen), [f"frozen_pin_missing:{section}.{field}"]
+                    )
+        frozen = _explicit_frozen()
+        frozen["copy"]["checked_sources"] = []
+        self.assertEqual(_frozen_problems(frozen), ["frozen_pin_missing:copy.checked_sources"])
+        frozen = _explicit_frozen()
+        del frozen["target"]
+        self.assertEqual(
+            _frozen_problems(frozen),
+            [f"frozen_pin_missing:target.{field}" for field in cl.FROZEN_FILM_FIELDS["target"]],
+        )
+
+    def test_a_build_commit_may_not_fall_back_to_the_plan_tip(self) -> None:
+        frozen = _explicit_frozen()
+        del frozen["agent"]
+        self.assertEqual(_frozen_problems(frozen), ["frozen_pin_missing:build.agent"])
+
+    def test_the_contract_fixed_values_are_not_synthetic(self) -> None:
+        manifest = cl.build_pinned_manifest(_explicit_frozen())
+        self.assertEqual(manifest["copy"]["contract"], cl.COPY_CONTRACT)
+        self.assertEqual(manifest["portability"]["admissions_on_open"], 0)
+        self.assertEqual(manifest["portability"]["project_pack_element"], "project_stage")
 
 
 class CliTest(unittest.TestCase):
@@ -1611,7 +1918,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             dev_first, dev_joined, dev_pin = _repinned_repo(tmp)
             agent_first, agent_joined, agent_pin = _repinned_repo(tmp, "astrid-agent")
-            archive = _writer_zip(tmp, cl.ZIP_ENTRY_PAYLOADS)
+            archive = _writer_zip(tmp, _film_payloads())
             render = _render_inputs()
             render["build"]["dev"] = dev_pin
             render["build"]["agent"] = agent_pin
@@ -1640,7 +1947,8 @@ class CliTest(unittest.TestCase):
             receipt_path = Path(tmp) / "receipt.json"
 
             result = self._run(
-                "--emit-pinned-manifest", str(manifest_path), "--frozen", str(frozen_path)
+                "--emit-pinned-manifest", str(manifest_path), "--frozen", str(frozen_path),
+                "--recipe", str(HERE / "tf4_recipe.json"),
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn(f"Wrote {manifest_path}", result.stdout)
