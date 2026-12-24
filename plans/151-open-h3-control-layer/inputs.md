@@ -119,6 +119,21 @@ contributes:
 
 The host runs **collect → encode → pack once → freeze**: it resolves the spans *after* references are packed, sums the `pull` terms alongside RAMP's, applies at most one `share` per row, combines `mask_claim` holds by elementwise **`min`**, applies the backend choice, preserves any existing mask and cleans up after exceptions. The author never touches `optimized_attention_override`. A combination the host has not proven shows as `untested`; a genuine conflict refuses with a plain-language reason and a next step.
 
+**`RS1.6` read the candidate as an outside author would (`E27`, 24 Dec 2026).** The vocabulary above is surface syntax and nothing more: it desugars onto the admitted footprint with **the contract's own verbs and no second dialect**, and the desugaring is the whole translation —
+
+| Author writes | Admitted footprint | Translation |
+| --- | --- | --- |
+| `attention_term.op: logit_bias` | `footprint.writes[].mode: pull` | the contract's verb; pulls stack |
+| `attention_term.op: gain` | `footprint.writes[].mode: share` | the contract's verb; at most one per row |
+| `select.blocks: [12, 40]` | `patch_replace:dit/double_block/12`, `…/40` | the row-set surface the grammar already parses |
+| `select:` naming no block | `optimized_attention_override` | every row, declared honestly |
+| `mask_claim: {domain, hold}` | `mask_claims: [{stream, during, strength: 0}]` | a hold is a hard restriction; **`OH3-2` owns how holds combine** |
+| `reference_entry: {asset, occurrence, …}` | an occurrence identity | **`OH3-2` owns the projections** |
+| `signal_target: {id, parameter, axis}` | a Plan 149 binding target | unchanged field for field |
+| `amount: $pull` | an inferred `parameters_schema` property | the host infers the type; an author never declares one |
+
+**One screen is enforced, not described.** The fixture writes the pack above verbatim at eleven lines and the other three primitives at seven, four, five and five — zero Python — and the names `E27` bans are **rejected by name**, each with one remedy: `softmax`, the internal spelling of a mask (`attn_mask`, `noise_mask`, `mask_fn`, `mask_tensor`, `masked_fill`), a normalization domain, a backend matrix and a kernel. The four declared primitive names are author vocabulary, so the ban is on host internals: an author declares a **`hold`**, never a mask. The admitted rows go through the one admission module **unchanged** — no product edit was needed — and the four sentences hold on them: pulls add across two packs, one share composes with them on the same rows, a second share on intersecting rows refuses in **either declaration order** naming both controls and one remedy, and renaming or reordering a pack cannot move the compiled result. Proved by `astrid-agent` `tests/core/pack/test_tier1_one_screen_schema.py` (PR [banodoco/astrid-agent#1042](https://github.com/banodoco/astrid-agent/pull/1042)).
+
 ### Coverage of the cited sources
 
 | Source | Where it is consumed | Limit recorded |

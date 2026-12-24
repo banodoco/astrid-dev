@@ -4,13 +4,13 @@
 
 **Goal:** A creator, agent or independent developer can author, inspect, validate, edit, exchange and render supported timelines without Astrid, using an open composition language and a shared semantic toolkit that hosts can adopt instead of reimplementing timeline rules.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-format-orchestrator
 
-**Estimate:** 52–75 human engineering days, central estimate 62, including the independent reference implementation and conformance. OCD-6 retained this estimate. Reassess it after the demo.
+**Estimate:** None left.
 
-**Waiting on:** Verify the text, inspection and rendering results. The bounded edit and render join at the Café demo, where the orchestrator records the OTIO decision before expanding the profile.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
@@ -61,3 +61,5 @@ Consume exact TimelineConfig/Runtime/Agent/App revisions, Plan 106 findings when
 - A standalone implementation renders a declared core subset; extension witnesses cover a timed script without custom controls, optional named controls/defaults and typed multiple media inputs, local path and managed ID resolution with the same semantics, a trajectory/cue-driven character, a world adapter with camera and time bindings, and an independent extension, including transparent/opaque and synchronized audio output and a sequence-only producer. Demonstrate generic inspection/editing and safe, explicit missing/unsupported capability behavior. See [the executable-element brief](standard-and-tooling.md#executable-elements-progressive-capability-not-a-mandatory-framework).
 - An independent consumer, with no Astrid installed or imported, opens, edits, validates and renders a supported complex timeline using public contracts. Prepare the exact standalone artifacts, conformance results and compatibility documentation for handoff. Publication requires a separate owner decision. Astrid-specific migration and parity are not completion gates.
 - All claims specify capability profile, source versions, actual test evidence and limits. Design completion alone does not establish these implementation outcomes or close LS-007.
+
+**Completion evidence:** RULING `R346.1` — https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-8033038787; `scripts/otto_dev.py` `_dev_complete_state` fix request — https://github.com/banodoco/astrid-dev/issues/5476; banodoco/teimlein@dadde2024d3c8cc424b31628f237456895d75a9c; banodoco/astrid-dev@48fb9bbd69e8fc6339f2850f0a2466ae1070e603; `R` 2/2 ACCEPT — https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7666896401; OCD-12 receipt — https://github.com/banodoco/astrid-dev/issues/4084#issuecomment-7667473469
