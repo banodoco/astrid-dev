@@ -63,7 +63,6 @@ These are the lane's phases; R18-0 maps the plan's tasks onto them.
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Hourly | 60 min | ceiling count and ids cleared; batch run in flight; Release 17 freeze and any queued Release 17 landing or qualification run; held-file list changes; product-bug issues filed | lane done |
-| Deep Dive | every 3h | One ≤10-line `DEEP_RECORD_BEGIN..END` on [#4418](https://github.com/banodoco/astrid-dev/issues/4418) (`window` / `pattern` / `evidence` / `change made` / `escalation`) from a fresh top-level route-`T` Opus session (`--max-time 600`); no catch-up; never displacing delivery ([owner, 22 Dec 2026](../../18.md#rulings)) | lane done |
 
 Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
