@@ -4,13 +4,13 @@
 
 **Goal:** A creator can choose a compatible machine for the same approved generation request and get a verified result or a specific refusal without losing control of cost, cancellation or retries.
 
-**Status:** active
+**Status:** done
 
 **Owner:** portable-generation-orchestrator
 
-**Estimate:** 7–11 engineering days for this slice, provisional until CT-6 reconciliation. Excludes the original T8 remainder.
+**Estimate:** None left.
 
-**Waiting on:** Supervised acceptance and cleanup of Plan 34 R18-0 before the Dev records check. The first Agent card also requires [Plan 132 CT-6](inputs.md#source-identities) landing or Lead-approved reconciliation and proof on the joined base. [D1 and D2](inputs.md#owner-decisions) allow offline engineering before full T8.
+**Waiting on:** —
 
 **Start:** [Astrid agent start](../../agent/start.md) and [domain map](../../agent/shared/domains.md).
 
@@ -45,3 +45,5 @@ Hand the **reviewed and landed** F3 Agent SHA, dependency pins, versioned protoc
 The same ordinary request reaches the selected fake provider and returns a verified output through the real host. A retained provider and a per-call provider work consecutively on the same host, with distinct identities and correct cleanup. Invalid choices fail before submission. The reviewed merged revision preserves local, attached and RunPod regressions and carries explicit remaining claims to qualification.
 
 Record the exact plan PR, landing SHA, checks and review disposition before handing off. Only the Lead's reconciliation of all earlier obligations and the completion PR can close Plan 32. The slice alone cannot close F-008 or qualify any live provider.
+
+**Completion evidence:** closed by the sanctioned R18 planning close `RULING R346.2` (https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8033039910); all 38 execution rows landed; product integration `banodoco/astrid-agent#956` merged into `release/18/main` at 2026-12-22T12:59:28Z (merge commit f0e3fa1d3bb0f3903e8a6bcd0e316646f12f795a); frozen `R343.1` CUT `release/18/main@db6f9b3532d120a35468609df3f115cf074de4bb`; the `plan complete` tooling defect that blocked this record was re-routed to `astrid-initiative-lead` on https://github.com/banodoco/astrid-dev/issues/5476 (`scripts/otto_dev.py`).
