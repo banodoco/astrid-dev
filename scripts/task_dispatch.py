@@ -3652,6 +3652,10 @@ def bind_reviewed(args, permit, row, grant):
 
 def tick(args):
     if not args.execute and not getattr(args, "preflight", None):
+        # A preview/admit pass reads plan records from this checkout, so a stale or diverted tree
+        # emits false ADMIT lines for rows that already landed (TOOL-FAULT #5476/8019093819).
+        # Require the same clean checkout at the current main the execute path already requires.
+        current()
         return queue(args)
     folder = args.state_dir
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)

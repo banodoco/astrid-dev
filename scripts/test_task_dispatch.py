@@ -61,6 +61,7 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_preview_prepared_is_read_only(self):
         self.args.execute = None
+        self.stub(d, "current")
         self.stub(d, "scope", (None, "", {"state": "prepared", "lane": "test", "go": "Pending"}))
         claim = self.stub(d, "claim")
         self.assertIn("lane has no current go", d.tick(self.args)["holds"])
@@ -466,10 +467,26 @@ class TaskDispatchTests(unittest.TestCase):
     def test_preview_stays_unchecked(self):
         self.args.execute = None
         self.args.preflight = None
+        self.stub(d, "current")
         self.stub(d, "scope", (None, "", dict(state="prepared", lane="test", go="Pending")))
         report = d.tick(self.args)
         self.assertEqual(report["preview"]["permit"], "not checked")
         self.assertEqual(report["preview"]["workers_started"], 0)
+
+    def test_preview_refuses_a_checkout_that_is_not_current_main(self):
+        """TOOL-FAULT #5476/8019093819: a `--lane` preview read plan records from a diverted
+        checkout and admitted rows that had already landed, so it must refuse a tree that is not
+        current main instead of reporting a successful-looking pass."""
+        self.stub(d, "current", side_effect=ValueError(
+            "run in a clean astrid-dev checkout at the current main SHA"))
+        queue = self.stub(d, "queue", self.report)
+        argv = ["task_dispatch.py", "--lane", "sm", "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual(code, 2)
+        self.assertIn("run in a clean astrid-dev checkout at the current main SHA", out.getvalue())
+        queue.assert_not_called()
 
     def test_active_shared_lock_prevents_second_pass(self):
         self.args.state_dir.mkdir()
