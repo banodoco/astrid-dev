@@ -424,6 +424,12 @@ _DEV_PENDING = re.compile(
 _DEV_REVIEW = re.compile(r"(?:R\d+-\d+-)?(?:RS\d+[a-z]?|R)")
 _DEV_MAXIMUM = re.compile(r"\bat most (\d+|one|two|three|four|five)\b", re.I)
 _DEV_USED = re.compile(r"\brounds used:\s*(\d+)\s*of\s*(\d+)\b", re.I)
+# A Lead or Owner may close a review row with no round started: the Progress is ticked, states the
+# round was `waived`, and cites the RULING or DECISION it rests on. Completion accepts exactly that
+# citation and still refuses a bare `rounds used: 0 of N` cell, so a missing round is never silently
+# allowed through (release-18-lead, 24 Dec 2026; Plan 135 R row, RULING R345.1).
+_DEV_REVIEW_WAIVER = re.compile(
+    r"\bwaived\b(?=[^|]*(?:\bRULING\b|\bDECISION\b|#\d+/\d+))", re.I)
 
 
 def _dev_read(workspace, path):
@@ -6673,6 +6679,13 @@ def _dev_task_close_args(parser):
         parser.add_argument(flag, action="store_true", help="accepted; not checked")
 
 
+def _dev_review_waived(row):
+    """Whether a Lead or Owner closed this review row without starting a round: the ticked Progress
+    states `waived` and cites the RULING or DECISION it rests on. A bare `0 of N` cell is not a
+    waiver and is still refused."""
+    return bool(row.progress.startswith("[x]") and _DEV_REVIEW_WAIVER.search(row.progress))
+
+
 def _dev_review_row(ctx, card):
     row = _dev_task_row(ctx, card)
     if not _DEV_REVIEW.fullmatch(row.task_id):
@@ -7609,6 +7622,10 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     """Reconcile the closed round with its linked verdict, not just its tick."""
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     if used < 1:
+        # A waived round has no reviewer record and no reviewed head to reconcile; the citation on
+        # the row is the whole evidence. Everything below needs a started round.
+        if _dev_review_waived(row):
+            return []
         raise ValueError(f"{row.task_id}: review has no started round")
     record = _DEV_REVIEW_RECORD.fullmatch(row.progress)
     if not record:

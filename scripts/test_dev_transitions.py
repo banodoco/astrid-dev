@@ -9337,6 +9337,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             _dev_verified_review_record(
                 self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
 
+    def test_completion_accepts_a_lead_waived_review_row(self):
+        # A Lead or Owner may close a review row with no round started: the ticked Progress states
+        # `waived` and cites the ruling it rests on (Plan 135 R row, RULING R345.1). A bare
+        # `rounds used: 0 of 1` cell is not a waiver and is still refused.
+        self.define()
+        self.claim()
+        from otto_dev import (_dev_board, _dev_context, _dev_task_row,
+                              _dev_verified_review_record)
+
+        def verified():
+            ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+            return _dev_verified_review_record(
+                self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
+
+        with self.assertRaisesRegex(ValueError, "R: review has no started round"):
+            verified()
+        text = self.tasks.read_text(encoding="utf-8")
+        waived = text.replace(
+            "| rounds used: 0 of 1 |",
+            "| [x] rounds used: 0 of 1 — waived/subsumed post-freeze "
+            "(RULING R345.1, 24 Dec 2026); plan is non-gating |")
+        self.assertNotEqual(waived, text)
+        self.tasks.write_text(waived, encoding="utf-8")
+        self.assertEqual(verified(), [])
+        bare = waived.replace(
+            "[x] rounds used: 0 of 1 — waived/subsumed post-freeze "
+            "(RULING R345.1, 24 Dec 2026); plan is non-gating",
+            "[x] rounds used: 0 of 1 — closed early")
+        self.tasks.write_text(bare, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "R: review has no started round"):
+            verified()
+        self.check()
+
     def test_completion_reconciles_started_accept_round(self):
         self.define()
         self.claim()
