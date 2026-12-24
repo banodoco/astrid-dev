@@ -100,6 +100,8 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 
 ## Standing rulings
 
+- **Bounded direct-execution workaround for `47/IP4` and `25/API1` (`R19-PG-DIRECT-EXEC-WORKAROUND`):** Until `astrid-dev#5917` (managed-board logical writer) and `RM#1/8032130554` (`133/M5` reader split) land on `main`, `portable-generation-orchestrator` on EC2 host `i-0eb425a4bb5107795` is authorized to execute proven-ready `$0` CPU cards `47/IP4` (first, off `release/19/plan-47@8245c79484`) and `25/API1` (second, off `release/19/plan-25@63594a4f12`) via supervised single-writer direct execution on each card's approved route `N`, bypassing only the refused `task_dispatch.py` claim/preflight calls while preserving the ledger, never racing cron, never editing `133/M5`, posting canonical receipts via brokered `gh issue comment` on `#4091`/`#4092`, and reverting to ordinary `task_dispatch.py` cron automatically once both fixes merge (release-19-lead, 24 Dec 2026, [#4080/8042261939](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8042261939)).
+
 - **Option A + B2 carry to Release 19 (`R313.2`, folding closed `#5724`, owner, 23 Dec 2026, [#4341/7978572360](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7978572360), [#4341/7996024035](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7996024035)):** Plans 25, 47 and 145 carry to Release 19 on `release/19/plan-{25,47,145}` under `release-19-lead` (`#5140`); Release 18 keeps Plans 32, 133, 34 and 124 only, and no Stage-2 PR from carried plans targets `release/18/main`.
 
 The original seven-plan scope below predates the [lane move and pause](../../18.md#rulings). The original transfer checklist is historical. Keep 12 and 17 out of this lane’s permits.
