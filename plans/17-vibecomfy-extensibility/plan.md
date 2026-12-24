@@ -4,7 +4,7 @@
 
 **Goal:** A pack author can offer one short-video tool with explicit ComfyUI and Wan2GP implementations, and a creator can see which one will run and why before spending anything.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-format-orchestrator
 
@@ -43,3 +43,5 @@ Consume the landed Agent revisions for job submission, model and engine lookup, 
 ## Completion
 
 On the integrated Agent tree a fresh external directory supplies both implementations through documented files alone. Listing, describing, pinning, dry-running and a CPU run with fake compute agree on identity and preserve the selected inputs through managed output registration. Removing a dependency, conflicting with a pin or requesting an unsupported pair fails before spend with no silent fallback. Existing H3 entries and defaults still resolve. Record proof on the exact tested commits and link the Agent PR here when available. This completes only the Release 18 slice. Installed operation, GPU behavior and the remaining November work stay open until separately evidenced.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/1021; https://github.com/banodoco/astrid-dev/compare/6ba97ef57833410d5b2a1934ae1a198996465b8f...a7073dbedbc69ec2ffa63e34fab0617be2854755
