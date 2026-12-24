@@ -10,7 +10,7 @@
 
 **Estimate:** About 2–4 engineering days for the initial R18 Minkhole audio residuals (`#5332`/`#1392`, `#5333`) plus bounded future R19 carries; stops cleanly at Release 19 freeze.
 
-**Waiting on:** `release/18/main -> release/19/main` forward-merge (`banodoco/astrid-agent#866` landing `astrid-agent#873` @ `37b36680`) and lane placement before dispatch.
+**Waiting on:** `fixes-orchestrator` `plan claim 147` (`banodoco/astrid-agent#866` merged `f0e3fa1d`; placed in `fixes` under `R19-FIXES-PLAN-147-PLACEMENT`, `release/19/plan-147` cut at `61b4071438`).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md) · [Board](items.md).
 
