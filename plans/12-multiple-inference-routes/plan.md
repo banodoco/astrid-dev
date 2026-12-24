@@ -4,7 +4,7 @@
 
 **Goal:** Let creators explicitly choose Wan2GP for a supported video job on the same local or rented machine path as ComfyUI, with H3 still the video default.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-format-orchestrator
 
@@ -43,3 +43,5 @@ Consume the exact integrated F3 Agent SHA and its admitted job, placement, trust
 The engineering handoff requires a second stub and the actual Wan2GP pack through identical public, host and worker boundaries on CPU doubles. Show the selected engine alone executes, a warm repeat reuses the same verified environment, changes invalidate reuse, cancellation and contention preserve custody, and corrupt resources or unsupported choices fail closed. Preserve H3 results, external process ownership and unrelated models. No engine-specific provider changes.
 
 Real local, RunPod and Modal successes, cold installation versus warm reuse, live cancellation, cleanup, costs and output evidence remain Plan 34 claims on the joined candidate. A missing row stays visible. Plan 47 owns the independent installation proof. Neither CPU results nor W4 alone close portable generation. See [retained commitments](inputs.md#owner-decisions) for project settings, external Wan2GP and installation policy.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/901; https://github.com/banodoco/astrid-dev/compare/bb646d21b68b3d6cea64190712cfdda783b4ba26...207fe7c21fae59d59fe3ed58400eff7b9bcedb29
