@@ -473,6 +473,62 @@ class CheckoutTests(unittest.TestCase):
     def app_verify_args(self, app, source, ref="HEAD"):
         return ["verify", "16", "--source", source, "--app", str(app), "--ref", ref]
 
+    def app_ancestry_fixture(self):
+        temp = tempfile.TemporaryDirectory(prefix="release-ancestry-")
+        self.addCleanup(temp.cleanup)
+        app = Path(temp.name)
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=app, text=True).strip()
+
+        git("init", "-q")
+        git("config", "user.name", "Fixture")
+        git("config", "user.email", "fixture@example.invalid")
+        (app / "product.txt").write_text("base\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", "base")
+        base = git("rev-parse", "HEAD")
+        (app / "product.txt").write_text("qualified\n", encoding="utf-8")
+        git("commit", "-qam", "qualified App")
+        pinned = git("rev-parse", "HEAD")
+        (app / "product.txt").write_text("released\n", encoding="utf-8")
+        git("commit", "-qam", "released App")
+        return app, git, base, pinned
+
+    def test_app_ancestry_returns_resolved_head(self):
+        app, git, _, pinned = self.app_ancestry_fixture()
+        head = git("rev-parse", "HEAD")
+        self.assertNotEqual(head, pinned)
+        for ref in ("HEAD", head):
+            with self.subTest(ref=ref):
+                self.assertEqual(rr.app_ancestry(app, ref, pinned), head)
+
+    def test_app_ancestry_rejects_divergent_pin(self):
+        app, git, base, pinned = self.app_ancestry_fixture()
+        git("checkout", "-q", "--detach", base)
+        (app / "product.txt").write_text("divergent\n", encoding="utf-8")
+        git("commit", "-qam", "divergent App")
+        with self.assertRaises(ValueError) as raised:
+            rr.app_ancestry(app, git("rev-parse", "HEAD"), pinned)
+        self.assertEqual(str(raised.exception),
+                         "record's app is not an ancestor of App ref (or ancestry unavailable)")
+
+    def test_app_ancestry_rejects_unresolvable_ref(self):
+        app, git, _, pinned = self.app_ancestry_fixture()
+        for ref in ("missing-ref", "0" * 40, git("rev-parse", "HEAD^{tree}")):
+            with self.subTest(ref=ref):
+                with self.assertRaises(ValueError) as raised:
+                    rr.app_ancestry(app, ref, pinned)
+                self.assertEqual(str(raised.exception), "App ref must identify a commit")
+
+    def test_app_ancestry_rejects_non_commit_pin(self):
+        app, git, _, _ = self.app_ancestry_fixture()
+        for pinned in ("0" * 40, git("rev-parse", "HEAD^{tree}")):
+            with self.subTest(pinned=pinned):
+                with self.assertRaises(ValueError) as raised:
+                    rr.app_ancestry(app, "HEAD", pinned)
+                self.assertEqual(str(raised.exception), "record's app must identify an App commit")
+
     def test_verify_matching_app_copy_and_served_json(self):
         app, git, manifest, _, source, rendered = self.app_fixture()
         # Equivalent JSON, deliberately not byte-for-byte identical to render.

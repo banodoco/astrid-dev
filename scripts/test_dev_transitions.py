@@ -1026,10 +1026,11 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
     RELEASE_TIP = "3" * 40
     DEV_MERGE = "4" * 40
     AGENT_MERGE = "5" * 40
+    DEV_MAIN_TIP = "6" * 40
     PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
 
     def complete(self, prs, *, dev_base="main", product_base="main", release_tip=RELEASE_TIP,
-                 contained=True, cut_contains=False):
+                 contained=True, cut_contains=False, dev_main_tip=DEV_MAIN_TIP):
         """Run the plan-complete guard against a two-repository plan record.
 
         The review row records both repositories; only astrid-dev holds closed
@@ -1060,6 +1061,11 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
                     raise ValueError("branch is gone")
                 return {"ref": "refs/heads/release/18/main",
                         "object": {"type": "commit", "sha": release_tip}}
+            if path == f"/repos/{self.DEV}/git/ref/heads/main":
+                if dev_main_tip is None:
+                    raise ValueError("branch is gone")
+                return {"ref": "refs/heads/main",
+                        "object": {"type": "commit", "sha": dev_main_tip}}
             comparison = re.fullmatch(
                 r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
             if comparison:
@@ -1120,10 +1126,22 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
         self.assertEqual(outcome.error,
                          f"{self.AGENT}: no release/18/main holds the plan's work")
 
-    def test_the_records_repository_still_needs_its_merged_plan_pr(self):
+    def test_the_records_repository_sources_are_verified_on_main_without_a_plan_pr(self):
+        # The records repository (astrid-dev) lands its plan records on `main`, so it records no
+        # plan PR even in a two-repository plan: its recorded sources must already be on `main`.
         outcome = self.complete([f"https://github.com/{self.AGENT}/pull/1042"],
                                 product_base="release/18/main")
-        self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/git/ref/heads/main", outcome.calls)
+        self.assertIn(f"https://github.com/{self.DEV}/compare/{self.DEV_TIP}...{self.DEV_MAIN_TIP}",
+                      outcome.evidence)
+
+    def test_a_records_repository_source_off_main_is_refused(self):
+        outcome = self.complete([f"https://github.com/{self.AGENT}/pull/1042"],
+                                product_base="release/18/main", contained=False)
+        self.assertEqual(
+            outcome.error,
+            f"{self.DEV}: R: reviewed head {self.DEV_TIP} is not on main")
 
     def test_a_product_plan_pr_still_lands_on_the_release_branch(self):
         prs = [f"https://github.com/{self.DEV}/pull/4651",
@@ -1243,13 +1261,15 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
         outcome = self.complete(branch_record="banodoco/astrid-dev: project/106-demo into main")
         self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
 
-    def test_a_product_repository_is_never_relaxed_by_the_dev_only_path(self):
-        # The records repository is excused only when it is the plan's only repository; here a
-        # product repository still needs its own merged plan PR or its tip on release/19/main.
+    def test_a_product_repository_is_never_relaxed_by_the_records_rule(self):
+        # The records repository lands on `main` and needs no plan PR, but a product repository
+        # still needs its own merged plan PR or its recorded tip on release/19/main.
         records = ("banodoco/astrid-dev: release/19/plan-106 into main; "
                    "banodoco/astrid-agent: release/19/plan-106 into release/19/main")
         outcome = self.complete(branch_record=records, reviewed=[(self.DEV, self.DEV_TIP)])
-        self.assertEqual(outcome.error, f"missing merged plan PR for {self.DEV}")
+        self.assertEqual(
+            outcome.error,
+            f"{self.AGENT}: no recorded task merge or reviewed head for plan completion")
 
     def test_a_dev_only_record_correction_finding_row_completes(self):
         # Fault #7907953943 (1): a Dev-only review-finding row closed by a record-only PR has no
@@ -1264,6 +1284,132 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
         outcome = self.complete(rows=rows)
         self.assertIsNone(outcome.error)
         self.assertIn(f"/repos/{self.DEV}/pulls/5401/files?per_page=100", outcome.calls)
+
+
+class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
+    """Plan 12: a multi-repository plan whose records repository records a `release/<N>/plan-<P>`
+    branch the release record never cuts.
+
+    `releases/18.md` states "astrid-dev records land on `main`; the astrid-dev `release/18/main`
+    entries reserve names only". The brief still records `astrid-dev: release/18/plan-12`, so the
+    plan is not Dev-only, and its records repository lands its records on `main` — never on a
+    synthetic `release/18/plan-12`. Its last closed row is a review finding repaired only by a
+    record-only PR (`astrid-dev#4117`) that touched `inputs.md` alone, ticking `tasks.md` in a
+    separate progress PR. Fault #7978248866.
+    """
+
+    DEV = "banodoco/astrid-dev"
+    AGENT = "banodoco/astrid-agent"
+    DEV_TIP = "1" * 40          # R18-0's reviewed head on the records repository
+    AGENT_TIP = "2" * 40        # the product repository's reviewed head
+    DEV_MERGE = "4" * 40        # the record correction's merged commit on astrid-dev main
+    AGENT_MERGE = "5" * 40      # the product plan PR's merge commit
+    MAIN_TIP = "6" * 40         # astrid-dev main after the record correction landed
+    RELEASE_TIP = "7" * 40      # astrid-agent release/18/main after the plan PR
+    PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
+
+    def complete(self, *, prs, record_correction_files):
+        """Run the plan-complete guard against Plan 12's recorded two-repository shape."""
+        import otto_dev
+        from unittest import mock
+
+        calls = []
+
+        def api(method, path):
+            calls.append(path)
+            pull = re.fullmatch(r"/repos/([^/]+/[^/]+)/pulls/(\d+)", path)
+            if pull:
+                repository = pull[1]
+                product = repository == self.AGENT
+                if not product and pull[2] == "4117":
+                    # The record-only PR: merged into astrid-dev main, head a records branch.
+                    return {"merged": True, "merge_commit_sha": self.DEV_MERGE,
+                            "head": {"ref": "record/12/r18-0", "sha": self.DEV_TIP,
+                                     "repo": {"full_name": repository}},
+                            "base": {"ref": "main", "repo": {"full_name": repository}}}
+                return {"merged": True,
+                        "merge_commit_sha": self.AGENT_MERGE if product else self.DEV_MERGE,
+                        "head": {"ref": "release/18/plan-12",
+                                 "sha": self.AGENT_TIP if product else self.DEV_TIP,
+                                 "repo": {"full_name": repository}},
+                        "base": {"ref": "release/18/main" if product else "main",
+                                 "repo": {"full_name": repository}}}
+            if re.fullmatch(r"/repos/[^/]+/[^/]+/pulls/\d+/files\?per_page=100", path):
+                return [{"filename": name} for name in record_correction_files]
+            if path == f"/repos/{self.DEV}/git/ref/heads/main":
+                return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.MAIN_TIP}}
+            if path == f"/repos/{self.AGENT}/git/ref/heads/release/18/main":
+                return {"ref": "refs/heads/release/18/main",
+                        "object": {"type": "commit", "sha": self.RELEASE_TIP}}
+            comparison = re.fullmatch(
+                r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
+            if comparison:
+                return {"status": "ahead", "base_commit": {"sha": comparison[1]},
+                        "merge_base_commit": {"sha": comparison[1]}}
+            raise AssertionError(f"unexpected API read {method} {path}")
+
+        ctx = SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")), path=Path("plans/12-multiple-inference-routes"),
+            number=12, release=18, repository=self.DEV,
+            branch_record=("banodoco/astrid-dev: release/18/plan-12 into main; "
+                           "banodoco/astrid-agent: release/18/plan-12 into release/18/main"),
+            plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
+            rows=[
+                SimpleNamespace(task_id="R18-0",
+                                progress="[x] record correction landed in astrid-dev#4117: "
+                                         "inputs corrected; tasks ticked in a progress PR",
+                                outcome="", scope="plans/12-multiple-inference-routes/inputs.md"),
+                SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="",
+                                scope=""),
+            ])
+        outcome = SimpleNamespace(error=None, calls=calls)
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+                mock.patch.object(otto_dev, "_dev_board",
+                                  return_value={"number": 4088, "state": "open"}), \
+                mock.patch.object(otto_dev, "_dev_verified_review_record",
+                                  return_value=[(self.AGENT, self.AGENT_TIP)]), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            try:
+                _, _, plan, evidence = otto_dev._dev_complete_state(
+                    SimpleNamespace(root=Path(".")), SimpleNamespace(pr=list(prs)))
+            except ValueError as exc:
+                outcome.error = str(exc)
+            else:
+                outcome.plan, outcome.evidence = plan, evidence
+        return outcome
+
+    def test_a_multi_repo_plan_whose_records_repo_lands_on_main_completes(self):
+        # The recorded astrid-dev plan branch is a release name the release record reserves for
+        # records only, so the records repository lands on main; its closed record-correction row
+        # must be proven as an astrid-dev merge, not left unrecorded.
+        outcome = self.complete(
+            prs=[f"https://github.com/{self.AGENT}/pull/901"],
+            record_correction_files=["plans/12-multiple-inference-routes/inputs.md"])
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/pulls/4117/files?per_page=100", outcome.calls)
+        self.assertIn(f"/repos/{self.DEV}/git/ref/heads/main", outcome.calls)
+        # The records repository lands on main without a plan PR: its evidence is the
+        # record-correction merge on main, and the product PR is named directly.
+        self.assertIn(f"https://github.com/{self.DEV}/compare/{self.DEV_MERGE}...{self.MAIN_TIP}",
+                      outcome.evidence)
+        self.assertIn(f"https://github.com/{self.AGENT}/pull/901", outcome.evidence)
+        self.assertIn("**Status:** done", outcome.plan)
+
+    def test_a_record_correction_touching_only_inputs_is_accepted(self):
+        # Fault #7978248866 (3): astrid-dev#4117 changed only inputs.md, ticking tasks.md in a
+        # separate progress PR; `changed` is a subset of the finding's scoped records, not equal.
+        outcome = self.complete(
+            prs=[f"https://github.com/{self.AGENT}/pull/901"],
+            record_correction_files=["plans/12-multiple-inference-routes/inputs.md"])
+        self.assertIsNone(outcome.error)
+
+    def test_a_record_correction_touching_a_foreign_file_is_still_refused(self):
+        # The upper bound is the finding's own scoped plan records; anything else is never accepted.
+        outcome = self.complete(
+            prs=[f"https://github.com/{self.AGENT}/pull/901"],
+            record_correction_files=["plans/12-multiple-inference-routes/inputs.md",
+                                     "scripts/otto_dev.py"])
+        self.assertIn("files do not exactly match", outcome.error)
 
 
 class DevRetainedScratchTests(unittest.TestCase):
@@ -2032,8 +2178,9 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         The committed page may already be published (`Released`), which release_carry treats as
         closed; without an open page the synthetic plan resolves no release placement. Restore the
-        Draft state (including the unpinned publication) and refresh the derived Moved-in-and-out
-        views the published page carried, exactly as `astrid_dev.py sync` would."""
+        Draft state (including the unpinned publication), isolate the page from the live later
+        releases, and refresh the derived Moved-in-and-out views the published page carried, exactly
+        as `astrid_dev.py sync` would."""
         from otto import views as otto_views
         import views
 
@@ -2045,7 +2192,47 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         release.write_text(
             body[:heading.start()] + "## Publication\n\nNot pinned. A Draft is a strategy "
             "document, never an instruction to publish.\n", encoding="utf-8")
+        self._drop_taken_plans(17)
         otto_views.sync(self.root, views.release_carry_views(self.root))
+
+    def _drop_taken_plans(self, number):
+        """Drop from the opened scratch release the plans a live later release has taken over.
+
+        The live later releases stay open beside this one and keep the carry record for every plan
+        they have taken, so a plan both pages claim would have two open homes and release-carry
+        refuses it. A later page that picks the plan up as `(rows from Release <this page>: ...)`
+        still names this page as the home, so those lines keep the plan here; every other claim
+        removes it from this page (with its Branches rows, which must name an Included plan)."""
+        import release_carry
+        from otto.markdown import split_table_row
+
+        pages = release_carry.open_pages(self.root)
+        mine = set(release_carry.plan_folders(pages[number]))
+        taken = set()
+        for other, text in pages.items():
+            if other == number:
+                continue
+            for _plan, folder, summary in release_carry.plan_lines(text):
+                picked_up = release_carry.ROWS_LINE.match(summary)
+                if folder in mine and not (picked_up and int(picked_up.group(1)) == number):
+                    taken.add(folder)
+        page = self.root / "releases" / f"{number}.md"
+        kept, section, dropped = [], None, set()
+        for line in page.read_text(encoding="utf-8").splitlines(keepends=True):
+            heading = re.match(r"## (.*?)\s*$", line)
+            if heading:
+                section = heading.group(1)
+            plan_line = release_carry.PLAN_LINE.match(line.rstrip("\r\n"))
+            if section == "Included plans" and plan_line and plan_line.group(2) in taken:
+                dropped.add(plan_line.group(1))
+                continue
+            if section == "Branches" and line.startswith("|"):
+                cells = split_table_row(line.rstrip("\r\n"))
+                if (len(cells) == 5 and cells[2].startswith("plan ")
+                        and cells[2].split()[1] in dropped):
+                    continue
+            kept.append(line)
+        page.write_text("".join(kept), encoding="utf-8")
 
     def git(self, *args):
         import subprocess
@@ -7934,6 +8121,59 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
     def test_review_dependency_refuses_a_carried_rs1_round_with_mismatched_counter(self):
         # The counter's maximum agrees, but its used round differs from Round 1/2.
         claim = self.rs1_dependency_by_hand(maximum=2, recorded="1/2", used="2 of 2")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def review_closed_on_rows(self, *, hold_link=True, used="1 of 1", findings=True,
+                              open_finding=None):
+        """Plan 140's RS1 shape: a review closed at its round limit on its own finding rows, with
+        no review-start record (review, step 6; HOLD #4873 7925190084). Returns the claim args."""
+        self.define()
+        self.claim()
+        hold = self.append_receipt(self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            "HOLD\n\nPlan 140 RS1, round 1 of 1. Do not freeze this contract.",
+            "review-closed-on-rows"))
+        number = hold.rsplit("-", 1)[1]
+        linked = f"HOLD [#{number}]({hold})" if hold_link else "a HOLD nobody recorded"
+        progress = (f"[x] rounds used: {used} — closed per review.md §6: all blocking findings of "
+                    f"{linked} individually closed; no extra round")
+        text = self.tasks.read_text(encoding="utf-8")
+        closed = re.sub(r"(?m)^\| R (.+)\| rounds used: 0 of 1 \|$",
+                        lambda hit: f"| RS1 {hit[1]}| {progress} |", text)
+        self.assertNotEqual(closed, text)
+        rows = ""
+        if findings:
+            for identity, cell in (("RS1.1-pack", "[x] merged 6448b39b8424"),
+                                   ("RS1.1-agent", "[x] merged 4a9c4802f976"),
+                                   ("RS1.2", "[ ] blocking" if open_finding == "RS1.2"
+                                    else "[x] merged banodoco/Steerable-Motion#113")):
+                rows += (f"| {identity} Finding | X | RS1 | demo.py | "
+                         f"python3 -m unittest test_demo | {cell} |\n")
+        self.tasks.write_text(closed + rows + "| D-2 After review | N | RS1 | demo.py | "
+                              "python3 -m unittest test_demo | [ ] |\n", encoding="utf-8")
+        return ("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
+    def test_review_dependency_admits_a_review_closed_on_its_rows_at_the_limit(self):
+        # #4873 7925190084: RS1 reached its one round and returned HOLD; review start and review
+        # verdict both refuse, so the row closes on its kept finding rows (review, step 6),
+        # including split ids such as RS1.1-pack.
+        claim = self.review_closed_on_rows()
+        self.accepted(*claim)
+
+    def test_review_dependency_refuses_a_review_closed_with_an_open_finding_row(self):
+        claim = self.review_closed_on_rows(open_finding="RS1.2")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def test_review_dependency_refuses_a_review_closed_with_no_finding_rows(self):
+        claim = self.review_closed_on_rows(findings=False)
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def test_review_dependency_refuses_a_review_closed_with_a_round_left(self):
+        claim = self.review_closed_on_rows(used="0 of 1")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
+    def test_review_dependency_refuses_a_review_closed_without_its_hold_link(self):
+        claim = self.review_closed_on_rows(hold_link=False)
         self.refused("review dependency needs a recorded round and verdict", *claim)
 
     def test_review_verdict_refuses_a_round_recorded_by_hand_without_an_accept_link(self):

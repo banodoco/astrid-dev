@@ -237,6 +237,22 @@ def _require_manifest(raw, expected, label):
         raise ValueError(f"{label} manifest differs from render")
 
 
+def app_ancestry(app: Path, ref: str, pinned: str) -> str:
+    """Resolve `ref` in the App checkout `app` and require `pinned` is an ancestor."""
+    # Resolve once so a moving ref cannot mix different commits across checks.
+    resolved = git_result(app, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+    head = resolved.stdout.strip()
+    if resolved.returncode or not _matches(SHA, head):
+        raise ValueError("App ref must identify a commit")
+    identity = git_result(app, "cat-file", "-t", pinned)
+    if identity.returncode or identity.stdout.strip() != "commit":
+        raise ValueError("record's app must identify an App commit")
+    ancestor = git_result(app, "merge-base", "--is-ancestor", pinned, head)
+    if ancestor.returncode:
+        raise ValueError("record's app is not an ancestor of App ref (or ancestry unavailable)")
+    return head
+
+
 def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
            served_url: str | None = None):
     """Read back the generated copy and/or served manifest without changing either."""
@@ -246,18 +262,8 @@ def verify(rendered: str, *, app: Path | None = None, ref: str | None = None,
         raise ValueError("verify requires --app with --ref and/or --served-url")
     expected = _manifest_json(rendered)
     if app is not None:
-        # Resolve once so a moving ref cannot mix different commits across checks.
-        resolved = git_result(app, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
-        head = resolved.stdout.strip()
-        if resolved.returncode or not _matches(SHA, head):
-            raise ValueError("App ref must identify a commit")
         pinned = expected["app"]["sha"]
-        identity = git_result(app, "cat-file", "-t", pinned)
-        if identity.returncode or identity.stdout.strip() != "commit":
-            raise ValueError("record's app must identify an App commit")
-        ancestor = git_result(app, "merge-base", "--is-ancestor", pinned, head)
-        if ancestor.returncode:
-            raise ValueError("record's app is not an ancestor of App ref (or ancestry unavailable)")
+        head = app_ancestry(app, ref, pinned)
         changed = git_result(app, "diff", "--no-renames", "--name-only", "-z", pinned, head, "--")
         if changed.returncode or changed.stdout.split("\0") != [MANIFEST_PATH, ""]:
             raise ValueError("App diff must change only " + MANIFEST_PATH)

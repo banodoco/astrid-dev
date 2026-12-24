@@ -28,8 +28,12 @@ Usage (from the Dev root):
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py SAMPLE.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
     python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-fixture plans/138-portable-producers-in-the-stage/evidence/samples.json
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-receipt RECEIPT.json --zip ARCHIVE.zip --render RENDER.json --import IMPORT.json
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --emit-pinned-manifest MANIFEST.json --frozen FROZEN.json
+    python3 plans/138-portable-producers-in-the-stage/evidence/compare_local.py --frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip --repo-dir DIR
 
-Exit status is 0 only when every compared sample passes.
+Exit status is 0 only when every compared sample passes, 1 with one
+``FAIL <problem>`` line per problem, and 2 on bad usage.
 
 The Python RGBA variant (case ids py-fixture-rgba, py-fixture-rgba-B) is
 the py_fixture adapter test fixture (Agent
@@ -44,6 +48,38 @@ and the PG-4 case matrix. A swapped target, a stale copy, an extra
 transcript, an excluded draft, an opaque lookalike and a mismatched
 build each report their own problem code. join.json pins the manifest,
 the good receipt and every negative control.
+
+R1.22 adds the two producers TF-4 needs, so `--frozen-manifest` has real
+evidence to grade: `build_pinned_manifest(frozen)` turns the Lead's frozen SHA
+tuple into a `pg5.pinned-manifest/v1`, and `build_joined_receipt(export_zip,
+render_outputs, import_outputs)` reads a real export ZIP and the render and
+import artifacts into a `pg5.joined-receipt/v1`, exposed as
+`--emit-pinned-manifest` and `--emit-receipt`. The Lead's frozen tuple also
+fixes the ancestry chain `receipt ⊂ joining commit ⊂ frozen build`; the
+manifest it builds may widen the built-in receipts and provenance from a
+`receipts` mapping and a `provenance` list carried in FROZEN.json, so the
+operator supplies the real main-reachable pins rather than this script's
+plan-tip ones.
+
+The two artifacts `--emit-receipt` reads (`--render RENDER.json` and
+`--import IMPORT.json`) are produced by the installed joined replay on the
+frozen build, not by any landed command: journey.md#joined-replay steps 1-5
+run the edited film on a second clean installation, and the render-side
+sections (`build`, `target`, `comparisons`, `saved_identity`, `copy`) and the
+import-side ones (`transcripts` plus the portability observations) are what
+that run wrote. join.md names the producing step and records the missing
+emitter as a claim; nothing here invents one.
+
+R324.1 pins the writer's bare entry names (`manifest.json`,
+`timeline.json`, `media/<sha256>`, `transcripts/<sha256>.<source_id>.json`,
+fields.md:230) instead of the `astrid.timeline/` prefixed names, verifies
+a real archive's embedded digests against them, and adds
+--frozen-manifest, which judges a receipt and its archive by a manifest
+read from disk rather than by this script's own pins. A `media/<hex>` entry
+is named after its own bytes; a `transcripts/<hex>.<source_id>.json` entry
+is named after the media object it transcribes (`content.media_id`,
+`timeline_export.py:353-359`), so its name must carry that digest, not its
+own.
 """
 
 import hashlib
@@ -51,6 +87,7 @@ import json
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 SAMPLE_SCHEMA = "pg4.local-sample/v1"
@@ -68,7 +105,7 @@ IDENTITY_FIELDS = [
     "snapshot",
     "checked_sources",
 ]
-STATUSES = {"current", "stale", "unavailable"}
+STATUSES = {"current", "stale", "reopened", "unavailable"}
 
 TIMING_FIELDS = [
     "elapsed_s",
@@ -366,8 +403,10 @@ def check_status(saved_identity, copy_record):
     the documented copy contract, and every identity field is present, non-null
     and equal to the saved revision. A late-finishing older revision therefore
     reports stale_presented_as_current when it is labelled current, and
-    copy_stale when it is labelled stale. A null or absent identity is never
-    current, so a receipt cannot report ready on (None == None).
+    copy_stale when it is labelled stale. A copy the product labels reopened
+    (the last approved copy denied at reopen) reports copy_reopened and keeps
+    final output denied. A null or absent identity is never current, so a
+    receipt cannot report ready on (None == None).
     """
     problems: list[str] = []
     if not isinstance(copy_record, dict):
@@ -399,6 +438,8 @@ def check_status(saved_identity, copy_record):
         problems.append("stale_presented_as_current")
     elif status == "stale":
         problems.append("copy_stale")
+    elif status == "reopened":
+        problems.append("copy_reopened")
     elif status == "unavailable":
         problems.append("copy_unavailable")
     return problems
@@ -667,6 +708,189 @@ def _remap_problems(seen, pinned) -> list[str]:
     return problems
 
 
+# The two digest-embedded writer entry families (`timeline_export.py:353-425`):
+# a `media/<hex>` entry is named after the SHA-256 of its own bytes, and a
+# `transcripts/<hex>.<source_id>.json` entry after the SHA-256 of the media
+# object it transcribes — the `media/<hex>` entry in the same archive.
+ZIP_MEDIA_ENTRY_RE = re.compile(r"^media/([0-9a-f]{64})$")
+ZIP_TRANSCRIPT_ENTRY_RE = re.compile(r"^transcripts/([0-9a-f]{64})\.[^/]+\.json$")
+
+
+def media_entry_digest(name):
+    """The SHA-256 a ``media/<hex>`` entry name declares, else ``None``."""
+    match = ZIP_MEDIA_ENTRY_RE.match(name) if isinstance(name, str) else None
+    return match.group(1) if match else None
+
+
+def transcript_media_digest(name):
+    """The media SHA-256 a ``transcripts/<hex>.<source_id>.json`` name declares."""
+    match = ZIP_TRANSCRIPT_ENTRY_RE.match(name) if isinstance(name, str) else None
+    return match.group(1) if match else None
+
+
+def entry_digest(name):
+    """The SHA-256 a digest-embedded writer entry name declares, else ``None``."""
+    return media_entry_digest(name) or transcript_media_digest(name)
+
+
+def _declared_media_id(payload):
+    """The ``sha256:<hex>`` a transcript entry body declares, else ``None``."""
+    try:
+        content = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+    media_id = content.get("media_id") if isinstance(content, dict) else None
+    return media_id if isinstance(media_id, str) and media_id else None
+
+
+def check_zip_entries(zip_path, pinned_entries) -> list[str]:
+    """Verify a REAL writer archive against the pinned entry names (R324.1).
+
+    Opens ``zip_path`` with stdlib ``zipfile`` and reports
+    ``zip_entry_missing:<name>`` for a pinned entry the archive lacks,
+    ``zip_entry_extra:<name>`` for an archive entry the pin does not name,
+    ``zip_entry_digest_mismatch:<name>`` when a ``media/<hex>`` entry's bytes
+    do not hash to the digest its own name declares, or a
+    ``transcripts/<hex>.<source_id>.json`` entry does not carry the media it
+    transcribes (its ``content.media_id`` disagrees with its name),
+    ``zip_entry_missing:media/<hex>`` when a transcript's declared media has
+    no entry in the archive, and ``zip_unreadable:<path>`` when the archive
+    cannot be opened or read.
+    """
+    if not isinstance(pinned_entries, list) or not pinned_entries:
+        return ["missing_pinned_zip_entries"]
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            payloads = {
+                info.filename: archive.read(info)
+                for info in archive.infolist()
+                if not info.is_dir()
+            }
+    except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile):
+        return [f"zip_unreadable:{zip_path}"]
+    problems = [f"zip_entry_missing:{name}" for name in pinned_entries if name not in payloads]
+    problems += [f"zip_entry_extra:{name}" for name in payloads if name not in pinned_entries]
+    # Every entry whose name declares a digest is checked, pinned or not: an
+    # undeclared entry cannot smuggle bytes or a target its name disowns.
+    for name in sorted(payloads):
+        declared = media_entry_digest(name)
+        if declared is not None and hashlib.sha256(payloads[name]).hexdigest() != declared:
+            problems.append(f"zip_entry_digest_mismatch:{name}")
+        declared = transcript_media_digest(name)
+        if declared is None:
+            continue
+        media_id = _declared_media_id(payloads[name])
+        if media_id is None or media_id.removeprefix("sha256:") != declared:
+            problems.append(f"zip_entry_digest_mismatch:{name}")
+        elif f"media/{declared}" not in payloads:
+            problems.append(f"zip_entry_missing:media/{declared}")
+    return list(dict.fromkeys(problems))
+
+
+# The two writer documents an archive carries besides its media and transcripts
+# (`timeline_export.py:495-520`). Their entry names embed no digest, so
+# `check_zip_entries` cannot tell a real document from garbage: the bodies are
+# checked here against the manifest's own pins (R1.21).
+ZIP_DOCUMENT_ENTRIES = ("manifest.json", "timeline.json")
+
+
+def _document_descriptors(document):
+    """Every element descriptor id a writer document declares, in order."""
+    if not isinstance(document, dict):
+        return []
+    ids = []
+    declared = document.get("descriptor")
+    if not isinstance(declared, str) or not declared:
+        declared = document.get("descriptor_id")
+    if isinstance(declared, str) and declared:
+        ids.append(declared)
+    elements = document.get("elements")
+    for element in elements if isinstance(elements, list) else []:
+        if not isinstance(element, dict):
+            continue
+        for key in ("descriptor", "descriptor_id"):
+            value = element.get(key)
+            if isinstance(value, str) and value:
+                ids.append(value)
+    return ids
+
+
+def check_zip_documents(zip_path, manifest) -> list[str]:
+    """Verify the archive's own writer documents against the pins (R1.21).
+
+    ``check_zip_entries`` reads entry NAMES and media digests, so an archive a
+    hand-made writer produced — garbage ``manifest.json``/``timeline.json``, or
+    an element descriptor that is not the pinned one — passes it unchanged. Each
+    document must parse (``zip_entry_invalid_json:<name>``); the archive format,
+    timeline and frame rate it declares must be the manifest's pins
+    (``zip_entry_content_mismatch:<name>``); and every element descriptor id it
+    carries must be the pinned descriptor
+    (``zip_descriptor_not_pinned:<id>``). An archive that cannot be read is left
+    to ``check_zip_entries`` (``zip_unreadable:<path>``), and a document the
+    archive does not hold is left to its ``zip_entry_missing:<name>``.
+    """
+    manifest = manifest if isinstance(manifest, dict) else {}
+    pins = manifest.get("portability") if isinstance(manifest.get("portability"), dict) else {}
+    build_pins = manifest.get("build") if isinstance(manifest.get("build"), dict) else {}
+    target = manifest.get("target") if isinstance(manifest.get("target"), dict) else {}
+    comparisons = (
+        manifest.get("comparisons") if isinstance(manifest.get("comparisons"), dict) else {}
+    )
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            payloads = {
+                info.filename: archive.read(info)
+                for info in archive.infolist()
+                if not info.is_dir()
+            }
+    except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile):
+        return []
+    documents = {}
+    problems = []
+    for name in ZIP_DOCUMENT_ENTRIES:
+        if name not in payloads:
+            continue
+        try:
+            documents[name] = json.loads(payloads[name].decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            problems.append(f"zip_entry_invalid_json:{name}")
+    # Only a field the document actually declares can contradict a pin, so an
+    # unknown writer shape is never failed for a field it never carried.
+    declared = {
+        "manifest.json": (
+            ("format", build_pins.get("archive_format")),
+            ("timeline", target.get("timeline")),
+        ),
+        "timeline.json": (
+            ("timeline", target.get("timeline")),
+            ("fps", comparisons.get("fps")),
+        ),
+    }
+    pinned_descriptor = pins.get("descriptor")
+    for name in ZIP_DOCUMENT_ENTRIES:
+        document = documents.get(name)
+        if document is None:
+            continue
+        if not isinstance(document, dict):
+            problems.append(f"zip_entry_content_mismatch:{name}")
+            continue
+        for field, pin in declared[name]:
+            seen = document.get(field)
+            if seen is not None and pin is not None and seen != pin:
+                problems.append(f"zip_entry_content_mismatch:{name}")
+        for descriptor in _document_descriptors(document):
+            if pinned_descriptor is not None and descriptor != pinned_descriptor:
+                problems.append(f"zip_descriptor_not_pinned:{descriptor}")
+    return list(dict.fromkeys(problems))
+
+
+def declared_zip_path(receipt):
+    """The archive a receipt says it read, or ``None`` (R324.1)."""
+    portability = receipt.get("portability") if isinstance(receipt, dict) else None
+    declared = portability.get("zip") if isinstance(portability, dict) else None
+    return declared if isinstance(declared, str) and declared else None
+
+
 def _export_problems(recorded, element) -> list[str]:
     """A project_* pack export must be refused (capabilities.md:440)."""
     if not isinstance(recorded, dict):
@@ -701,7 +925,7 @@ def _binding_problems(recorded, declared) -> list[str]:
     return []
 
 
-def check_portability(recorded, pinned) -> list[str]:
+def check_portability(recorded, pinned, zip_path=None) -> list[str]:
     """The portability rules capabilities.md:440 routes to PG-5 (R1.8).
 
     Publication-media membership, the project_* pack export refusal, ZIP
@@ -710,6 +934,9 @@ def check_portability(recorded, pinned) -> list[str]:
     execution counts on open. Every expected value is read from the pinned
     manifest and every observed value from the joined receipt, so a control
     that changes the receipt changes the verdict and no value is a literal.
+    When ``zip_path`` names a real archive, the pinned entry names are
+    checked against that archive and its embedded digests (R324.1), so a
+    receipt cannot pass by listing entries the archive does not hold.
     """
     if not isinstance(pinned, dict):
         return ["missing_pinned_portability"]
@@ -722,13 +949,16 @@ def check_portability(recorded, pinned) -> list[str]:
         "publication_media_missing",
         "publication_media_extra",
     )
-    problems += _membership_problems(
+    zip_problems = _membership_problems(
         recorded.get("zip_entries"),
         pinned.get("zip_entries"),
         "zip_entries",
         "zip_entry_missing",
         "zip_entry_extra",
     )
+    if zip_path:
+        zip_problems += check_zip_entries(zip_path, pinned.get("zip_entries"))
+    problems += list(dict.fromkeys(zip_problems))
     problems += _remap_problems(recorded.get("remaps"), pinned.get("remaps"))
     problems += _export_problems(
         recorded.get("project_pack_export"), pinned.get("project_pack_element")
@@ -745,8 +975,14 @@ def check_portability(recorded, pinned) -> list[str]:
     return problems
 
 
-def compare_join(receipt, manifest) -> dict:
-    """Compare one joined receipt against the pinned manifest."""
+def compare_join(receipt, manifest, zip_path=None) -> dict:
+    """Compare one joined receipt against the pinned manifest.
+
+    ``zip_path`` names the real archive the receipt was read from; when it
+    is omitted, a receipt that declares one (``portability.zip``) supplies
+    its own, and the pinned entry names are then verified against the
+    archive rather than trusted from the receipt's list.
+    """
     report = {
         "build": [],
         "target": [],
@@ -768,9 +1004,12 @@ def compare_join(receipt, manifest) -> dict:
     report["target"] = check_target(receipt.get("target"), manifest.get("target"))
     report["transcripts"] = check_transcripts(receipt, manifest)
     report["comparisons"] = check_comparisons(receipt, manifest)
+    archive = zip_path if zip_path is not None else declared_zip_path(receipt)
     report["portability"] = check_portability(
-        receipt.get("portability"), manifest.get("portability")
+        receipt.get("portability"), manifest.get("portability"), archive
     )
+    if archive:
+        report["portability"] += check_zip_documents(archive, manifest)
     report["copy"] = check_status(receipt.get("saved_identity"), receipt.get("copy"))
     report["pinned"] = check_pinned_identity(receipt, manifest)
     sections = ("build", "target", "transcripts", "comparisons", "portability", "copy", "pinned")
@@ -936,6 +1175,44 @@ JOIN_FRAMES = {
 }
 
 
+# The ARC-6 timeline archive the product writer emits. fields.md:230 names
+# `export_timeline`'s real entries: bare `manifest.json`, `timeline.json`,
+# `media/<sha256>` and `transcripts/<sha256>.<source_id>.json`, with no
+# `astrid.timeline/` prefix. A `media/<hex>` entry holds the bytes its name
+# declares; a `transcripts/<hex>.<source_id>.json` entry is named after the
+# media it transcribes (`timeline_export.py:353-359`), so its name is the
+# plate's digest and its body declares that `media_id` — never its own
+# bytes' digest. The pin is the archive, not a filename convention (R324.1).
+ZIP_MANIFEST_BYTES = (
+    b'{"format": "astrid.timeline/1", "timeline": "pg5-joined-timeline", '
+    b'"elements": ['
+    b'{"id": "pg5-graphic-a", "descriptor": "pg5-element-descriptor/v1"}, '
+    b'{"id": "pg5-graphic-b", "descriptor": "pg5-element-descriptor/v1"}]}\n'
+)
+ZIP_TIMELINE_BYTES = b'{"timeline": "pg5-joined-timeline", "fps": 24}\n'
+ZIP_PLATE_BYTES = b"pg5-plate media bytes\n"
+ZIP_TRANSCRIPT_BYTES = (
+    b'{"media_id": "sha256:'
+    + hashlib.sha256(ZIP_PLATE_BYTES).hexdigest().encode("utf-8")
+    + b'", "source_id": "pg5-transcript-main"}\n'
+)
+
+
+def zip_sha256(data: bytes) -> str:
+    """The digest a writer entry name embeds for ``data``."""
+    return hashlib.sha256(data).hexdigest()
+
+
+# Entry name -> the bytes that entry holds, in the writer's order.
+ZIP_ENTRY_PAYLOADS = {
+    "manifest.json": ZIP_MANIFEST_BYTES,
+    "timeline.json": ZIP_TIMELINE_BYTES,
+    f"media/{zip_sha256(ZIP_PLATE_BYTES)}": ZIP_PLATE_BYTES,
+    f"transcripts/{zip_sha256(ZIP_PLATE_BYTES)}.pg5-transcript-main.json": ZIP_TRANSCRIPT_BYTES,
+}
+ZIP_ENTRY_NAMES = list(ZIP_ENTRY_PAYLOADS)
+
+
 # The landed receipts the manifest pins, read from their records rather than
 # invented here: SWN-7 (1f30c185) fixed the request samples, ARC-6 (7ae3c7fd)
 # the ZIP entry names and declared remaps, PG-4 (3503c16a) the case matrix,
@@ -969,19 +1246,14 @@ def _landed_receipts() -> dict:
             "fps": 24,
         },
         "arc6": {
-            "zip_entries": [
-                "astrid.timeline/manifest.json",
-                "astrid.timeline/timeline.json",
-                "astrid.timeline/media/pg5-plate.bin",
-                "astrid.timeline/transcripts/pg5-transcript-main.json",
-            ],
+            "zip_entries": list(ZIP_ENTRY_NAMES),
             "remaps": [
                 {"from": "pg5-graphic-a", "to": "pg5-graphic-a"},
                 {"from": "pg5-graphic-b", "to": "pg5-graphic-b"},
             ],
         },
         "pg4": {"cases": list(JOIN_PG4_CASES)},
-        "binding": "astrid.managed-copy-binding.v1",
+        "binding": COPY_CONTRACT,
         "descriptor": "pg5-element-descriptor/v1",
         "project_pack": "project_stage",
         "publication_media": ["pg5-plate", "pg5-shot-text-binding"],
@@ -1236,6 +1508,17 @@ def build_join_fixture() -> dict:
     }
 
 
+def is_placeholder_pin(pin) -> bool:
+    """Whether a 40-hex pin is a placeholder rather than a commit (R1.21).
+
+    ``PIN_RE`` accepts ``ffff…`` and ``0000…`` as pins, but no run derives
+    them: they are what a manifest still carries where a joined build has not
+    been filled in, so a checker that treats them as pins grades a build that
+    never existed.
+    """
+    return isinstance(pin, str) and bool(PIN_RE.fullmatch(pin)) and len(set(pin)) == 1
+
+
 def check_join_provenance(manifest) -> list[str]:
     """R1.7: every pinned receipt must name the commit that joined it.
 
@@ -1247,6 +1530,14 @@ def check_join_provenance(manifest) -> list[str]:
     ``invalid_pinned_receipt:<name>`` (``invalid_build_pin:<repo>`` for a
     build pin), and a receipt whose pinned build lacks it reports
     ``unjoined_build:<repo>:<name>``.
+
+    R1.21: a 40-hex placeholder is not a pin either, so a manifest carrying
+    one reports ``placeholder_build_pin:<repo>`` for a build pin,
+    ``placeholder_receipt_pin:<name>`` for a receipt pin and
+    ``placeholder_provenance_build:<name>`` for a record's build. Nothing
+    here ties a record's ``build`` to the manifest's ``build[repo]`` pin:
+    that pin names a commit in a real repository, so it is re-derived by
+    ``verify_join_provenance`` and never trusted from the file alone.
     """
     problems: list[str] = []
     receipts = manifest.get("receipts")
@@ -1258,10 +1549,14 @@ def check_join_provenance(manifest) -> list[str]:
     for name, commit in sorted(receipts.items()):
         if not isinstance(commit, str) or not PIN_RE.fullmatch(commit):
             problems.append(f"invalid_pinned_receipt:{name}")
+        elif is_placeholder_pin(commit):
+            problems.append(f"placeholder_receipt_pin:{name}")
     for field in JOIN_COMMIT_BUILD_FIELDS:
         commit = build.get(field)
         if not isinstance(commit, str) or not PIN_RE.fullmatch(commit):
             problems.append(f"invalid_build_pin:{field}")
+        elif is_placeholder_pin(commit):
+            problems.append(f"placeholder_build_pin:{field}")
     records = manifest.get("provenance")
     if not isinstance(records, list) or not records:
         return problems + ["missing_join_provenance"]
@@ -1280,12 +1575,34 @@ def check_join_provenance(manifest) -> list[str]:
             problems.append(f"unknown_build_repo:{repo}")
         if not isinstance(joined, str) or not PIN_RE.fullmatch(joined):
             problems.append(f"invalid_build_pin:{repo}")
+        elif is_placeholder_pin(joined):
+            problems.append(f"placeholder_provenance_build:{name}")
         if record.get("ancestor") is not True:
             problems.append(f"unjoined_build:{repo}:{name}")
     for name in sorted(receipts):
         if name not in covered:
             problems.append(f"unjoined_receipt:{name}")
     return problems
+
+
+def _git(checkout, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", "-C", str(checkout), *args], capture_output=True, text=True
+    )
+
+
+def _resolves(checkout, commit) -> bool:
+    """Whether ``commit`` names a commit the checkout actually holds."""
+    if not isinstance(commit, str) or not commit:
+        return False
+    return _git(checkout, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}").returncode == 0
+
+
+def _contains(checkout, commit, joined) -> bool:
+    """Whether ``joined`` contains ``commit`` (``commit`` an ancestor-or-equal)."""
+    if not isinstance(commit, str) or not commit or not isinstance(joined, str) or not joined:
+        return False
+    return _git(checkout, "merge-base", "--is-ancestor", commit, joined).returncode == 0
 
 
 def verify_join_provenance(repo_dir, manifest=None) -> list[str]:
@@ -1295,7 +1612,20 @@ def verify_join_provenance(repo_dir, manifest=None) -> list[str]:
     ``astrid-agent``, ``astrid-app``, ``astrid-runtime``). A receipt that its
     recorded commit does not contain reports ``unjoined_build:<repo>:<name>``
     and a missing checkout reports ``missing_repository:<repo>``.
+
+    R1.21/R1.22: the frozen manifest is re-derived here too, and a
+    caller-supplied one is additionally tied to its own pins along the honest
+    chain ``receipt ⊂ joining commit ⊂ frozen build`` — the build the manifest
+    pins for a record's repository must be a commit the checkout holds
+    (``unresolved_build_pin:<repo>``, which is what a ``ffff…`` placeholder
+    reports) and one that contains the record's ``build``
+    (``provenance_build_mismatch:<repo>:<name>``). R1.21 asked this the other
+    way round — whether the pin sat inside the joining commit — which fails
+    every honest frozen run and passes one whose pin is an ancestor of the
+    join. The built-in plan-tip manifest is this record's own evidence and
+    keeps the R1.7 checks alone.
     """
+    frozen = manifest is not None
     manifest = build_join_manifest() if manifest is None else manifest
     problems: list[str] = []
     for record in manifest.get("provenance", []):
@@ -1303,17 +1633,17 @@ def verify_join_provenance(repo_dir, manifest=None) -> list[str]:
         repo = record.get("repo")
         joined = record.get("build")
         commit = manifest.get("receipts", {}).get(name, "")
+        pinned = manifest.get("build", {}).get(repo)
         checkout = Path(repo_dir) / f"astrid-{repo}"
         if not checkout.exists():
             problems.append(f"missing_repository:{repo}")
             continue
-        contained = subprocess.run(
-            ["git", "-C", str(checkout), "merge-base", "--is-ancestor", commit, joined],
-            capture_output=True,
-            text=True,
-        )
-        if contained.returncode != 0:
+        if not _contains(checkout, commit, joined):
             problems.append(f"unjoined_build:{repo}:{name}")
+        elif frozen and not _resolves(checkout, pinned):
+            problems.append(f"unresolved_build_pin:{repo}")
+        elif frozen and not _contains(checkout, joined, pinned):
+            problems.append(f"provenance_build_mismatch:{repo}:{name}")
         elif record.get("ancestor") is not True:
             problems.append(f"stale_ancestry_record:{name}")
     return problems
@@ -1337,7 +1667,11 @@ def join_fixture_problems(fixture: dict) -> list[str]:
     if not isinstance(receipt, dict):
         return problems + ["missing_receipt"]
     problems.extend(check_join_provenance(manifest))
-    for problem in compare_join(receipt, manifest)["problems"]:
+    zip_path = fixture.get("zip")
+    if zip_path is not None and not isinstance(zip_path, str):
+        problems.append("malformed_fixture_zip")
+        zip_path = None
+    for problem in compare_join(receipt, manifest, zip_path)["problems"]:
         problems.append(f"join_receipt_not_good:{problem}")
     controls = fixture.get("negative_controls")
     if not isinstance(controls, list) or not controls:
@@ -1347,11 +1681,122 @@ def join_fixture_problems(fixture: dict) -> list[str]:
         if not isinstance(control, dict):
             problems.append(f"negative_control_malformed:{case_id}")
             continue
-        got = compare_join(control.get("receipt"), manifest)["problems"]
+        got = compare_join(control.get("receipt"), manifest, zip_path)["problems"]
         if control.get("rule") not in got:
             problems.append(f"negative_control_not_detected:{case_id}:{control.get('rule')}")
     return problems
 
+
+
+# R1.22: the two producers TF-4 needs. `build_pinned_manifest` turns the Lead's
+# frozen SHA tuple into a `pg5.pinned-manifest/v1`; `build_joined_receipt` turns
+# a real export ZIP plus the render and import artifacts into a
+# `pg5.joined-receipt/v1` that `compare_join` accepts against it. Both are
+# reachable through the CLI (`--emit-pinned-manifest`, `--emit-receipt`), so the
+# frozen comparator has a real receipt and manifest to grade.
+JOIN_MANIFEST_SECTIONS = ("target", "comparisons", "transcripts", "portability", "copy")
+
+
+def build_pinned_manifest(frozen) -> dict:
+    """Build `pg5.pinned-manifest/v1` from the Lead's frozen SHA tuple.
+
+    ``frozen`` carries the Lead's frozen pins: the four build commits
+    (``dev``, ``agent``, ``app``, ``runtime``), either at the top level or
+    under a ``build`` mapping, plus any frozen ``target``, ``comparisons``,
+    ``transcripts``, ``portability`` or ``copy`` values. A pin the tuple does
+    not name keeps the landed plan-tip value, so a manifest built from the bare
+    four-commit tuple is still whole and gradeable and its joined-receipt and
+    provenance records are the ones the records landed.
+
+    ``frozen["receipts"]`` (a mapping merged over the landed receipt pins) and
+    ``frozen["provenance"]`` (a list that replaces the built-in records) let the
+    operator name the real main-reachable pins a frozen run needs: the built-in
+    dev records name plan-branch commits the frozen ``main`` pin does not
+    contain, so a frozen manifest supplies its own or the ancestry check fails
+    closed rather than passing without one.
+    """
+    manifest = build_join_manifest()
+    frozen = frozen if isinstance(frozen, dict) else {}
+    pins = frozen.get("build")
+    if not isinstance(pins, dict):
+        pins = {
+            field: frozen[field]
+            for field in JOIN_COMMIT_BUILD_FIELDS
+            if field in frozen
+        }
+    build = dict(manifest["build"])
+    build.update(pins)
+    manifest["build"] = build
+    for section in JOIN_MANIFEST_SECTIONS:
+        override = frozen.get(section)
+        if isinstance(override, dict):
+            merged = dict(manifest[section])
+            merged.update(override)
+            manifest[section] = merged
+    receipts = frozen.get("receipts")
+    if isinstance(receipts, dict):
+        merged_receipts = dict(manifest["receipts"])
+        merged_receipts.update(receipts)
+        manifest["receipts"] = merged_receipts
+    provenance = frozen.get("provenance")
+    if isinstance(provenance, list):
+        manifest["provenance"] = [dict(record) for record in provenance]
+    return manifest
+
+
+def _zip_entry_names(zip_path) -> list[str]:
+    """The file entry names a real archive holds, in its own order."""
+    with zipfile.ZipFile(zip_path) as archive:
+        return [info.filename for info in archive.infolist() if not info.is_dir()]
+
+
+def _zip_document(zip_path, name):
+    """The parsed writer document ``name`` inside a real archive, else None."""
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            payload = archive.read(name)
+    except (KeyError, OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile):
+        return None
+    try:
+        return json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+def build_joined_receipt(export_zip, render_outputs, import_outputs) -> dict:
+    """Build `pg5.joined-receipt/v1` from a real export ZIP and the artifacts.
+
+    The archive is read, not trusted: its file entries become the receipt's
+    ``portability.zip_entries`` and its name is recorded as ``portability.zip``,
+    so ``compare_join`` checks the receipt against the bytes the writer
+    produced rather than a list the receipt asserts. ``render_outputs`` carries
+    the render-side sections (``build``, ``target``, ``comparisons``,
+    ``saved_identity``, ``copy``), ``import_outputs`` the import-side ones
+    (``transcripts`` and the portability observations apart from the archive
+    itself), and the archive's own ``manifest.json`` supplies the
+    ``archive_format`` build pin when it declares one.
+    """
+    path = Path(export_zip)
+    render = render_outputs if isinstance(render_outputs, dict) else {}
+    imports = import_outputs if isinstance(import_outputs, dict) else {}
+    build = dict(render.get("build") or {})
+    document = _zip_document(path, "manifest.json")
+    if isinstance(document, dict) and isinstance(document.get("format"), str):
+        build["archive_format"] = document["format"]
+    portability = dict(imports.get("portability") or {})
+    portability["zip_entries"] = _zip_entry_names(path)
+    portability["zip"] = str(path)
+    return {
+        "id": "joined-replay",
+        "schema": JOIN_RECEIPT_SCHEMA,
+        "build": build,
+        "target": dict(render.get("target") or {}),
+        "transcripts": dict(imports.get("transcripts") or {}),
+        "comparisons": dict(render.get("comparisons") or {}),
+        "portability": portability,
+        "saved_identity": dict(render.get("saved_identity") or {}),
+        "copy": dict(render.get("copy") or {}),
+    }
 
 
 def _dump(data) -> str:
@@ -1368,6 +1813,63 @@ def main(argv=None) -> int:
         Path(args[1]).write_text(_dump(build_join_fixture()), encoding="utf-8")
         print(f"Wrote {args[1]}")
         return 0
+    if args[:1] == ["--emit-pinned-manifest"]:
+        rest = list(args[1:])
+        out_path = None
+        frozen_path = None
+        while rest:
+            item = rest.pop(0)
+            if item == "--frozen" and rest:
+                frozen_path = rest.pop(0)
+            elif out_path is None and not item.startswith("-"):
+                out_path = item
+            else:
+                out_path = None
+                break
+        if out_path is None or frozen_path is None:
+            print(
+                "usage: compare_local.py --emit-pinned-manifest OUT.json --frozen FROZEN.json",
+                file=sys.stderr,
+            )
+            return 2
+        frozen = json.loads(Path(frozen_path).read_text(encoding="utf-8"))
+        Path(out_path).write_text(_dump(build_pinned_manifest(frozen)), encoding="utf-8")
+        print(f"Wrote {out_path}")
+        return 0
+    if args[:1] == ["--emit-receipt"]:
+        rest = list(args[1:])
+        out_path = None
+        zip_path = render_path = import_path = None
+        while rest:
+            item = rest.pop(0)
+            if item == "--zip" and rest:
+                zip_path = rest.pop(0)
+            elif item == "--render" and rest:
+                render_path = rest.pop(0)
+            elif item == "--import" and rest:
+                import_path = rest.pop(0)
+            elif out_path is None and not item.startswith("-"):
+                out_path = item
+            else:
+                out_path = None
+                break
+        if None in (out_path, zip_path, render_path, import_path):
+            print(
+                "usage: compare_local.py --emit-receipt OUT.json --zip ARCHIVE.zip "
+                "--render RENDER.json --import IMPORT.json",
+                file=sys.stderr,
+            )
+            return 2
+        render = json.loads(Path(render_path).read_text(encoding="utf-8"))
+        imports = json.loads(Path(import_path).read_text(encoding="utf-8"))
+        try:
+            receipt = build_joined_receipt(zip_path, render, imports)
+        except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile) as exc:
+            print(f"ERROR --emit-receipt: {exc}", file=sys.stderr)
+            return 2
+        Path(out_path).write_text(_dump(receipt), encoding="utf-8")
+        print(f"Wrote {out_path}")
+        return 0
     if len(args) == 2 and args[0] == "--fixture":
         fixture = json.loads(Path(args[1]).read_text(encoding="utf-8"))
         problems = fixture_problems(fixture)
@@ -1377,6 +1879,59 @@ def main(argv=None) -> int:
             return 1
         for case in fixture["cases"]:
             print(f"OK {case['id']}")
+        return 0
+    if args[:1] == ["--frozen-manifest"]:
+        manifest_path = None
+        receipt_path = None
+        zip_path = None
+        repo_dir = None
+        rest = list(args[1:])
+        while rest:
+            item = rest.pop(0)
+            if item == "--receipt" and rest:
+                receipt_path = rest.pop(0)
+            elif item == "--zip" and rest:
+                zip_path = rest.pop(0)
+            elif item == "--repo-dir" and rest:
+                repo_dir = rest.pop(0)
+            elif manifest_path is None and not item.startswith("-"):
+                manifest_path = item
+            else:
+                manifest_path = None
+                break
+        if (
+            manifest_path is None
+            or receipt_path is None
+            or zip_path is None
+            or repo_dir is None
+        ):
+            print(
+                "usage: compare_local.py --frozen-manifest MANIFEST.json "
+                "--receipt RECEIPT.json --zip ARCHIVE.zip --repo-dir DIR",
+                file=sys.stderr,
+            )
+            return 2
+        # The frozen manifest is read and never rebuilt or rewritten, and the
+        # caller's receipt and archive are the evidence: falling back to this
+        # script's own built receipt (or skipping the archive) would grade pins
+        # the caller never produced.
+        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        receipt = json.loads(Path(receipt_path).read_text(encoding="utf-8"))
+        problems = check_join_provenance(manifest) + compare_join(
+            receipt, manifest, zip_path
+        )["problems"]
+        # R1.21/R1.22: the frozen manifest's own ancestry is re-derived from
+        # the repositories rather than trusted from its `ancestor: true`
+        # records, and each record's build is tied to the manifest's
+        # `build[repo]` pin along the chain `receipt ⊂ joining commit ⊂ frozen
+        # build`. R1.22 makes `--repo-dir` mandatory: without the repositories
+        # the frozen mode could print `OK` on a manifest no build ever ran.
+        problems += verify_join_provenance(repo_dir, manifest)
+        if problems:
+            for problem in problems:
+                print(f"FAIL {problem}")
+            return 1
+        print(f"OK {receipt.get('id', manifest_path)} against {manifest_path}")
         return 0
     if len(args) == 2 and args[0] == "--join":
         fixture = json.loads(Path(args[1]).read_text(encoding="utf-8"))
@@ -1420,6 +1975,10 @@ def main(argv=None) -> int:
     print(
         "usage: compare_local.py SAMPLE.json | --fixture FIXTURE.json | "
         "--emit-fixture PATH | --join JOIN.json | --emit-join PATH | "
+        "--emit-receipt OUT.json --zip ARCHIVE.zip --render RENDER.json "
+        "--import IMPORT.json | --emit-pinned-manifest OUT.json --frozen FROZEN.json | "
+        "--frozen-manifest MANIFEST.json --receipt RECEIPT.json "
+        "--zip ARCHIVE.zip --repo-dir DIR | "
         "--verify-join-provenance --repo-dir DIR",
     )
     return 2
