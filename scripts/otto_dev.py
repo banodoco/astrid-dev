@@ -3365,9 +3365,14 @@ def _dev_board_closures(posts, plan):
 
 def _dev_plan_posts(ctx):
     """`_dev_board_posts` of the plan's own board; none when the board cannot be read, so the
-    board then closes and holds nothing, as before the board was consulted."""
+    board then closes and holds nothing, as before the board was consulted.
+
+    A closed board is still read: a plan board is closed at plan completion, but its MERGED
+    markers and RELEASE posts remain the evidence a dependency check needs, so a landed
+    dependency does not read as unclosed once its own plan's board closes (Plan 17's board
+    closing left `47/IP4` blocked on a landed dependency)."""
     try:
-        return _dev_board_posts(_dev_comments(ctx, _dev_board(ctx)))
+        return _dev_board_posts(_dev_comments(ctx, _dev_board(ctx, allow_closed=True)))
     except (ValueError, OSError, RuntimeError):
         return []
 
