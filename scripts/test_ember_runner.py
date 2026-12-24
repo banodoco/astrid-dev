@@ -1197,14 +1197,31 @@ class EmberRunnerTests(unittest.TestCase):
         def check(name, status="completed", conclusion="success"):
             return dict(name=name, status=status, conclusion=conclusion)
 
+        def api(runs, workflows):
+            def call(_repo, endpoint, _deadline, *, payload=None):
+                if endpoint.startswith("commits/"):
+                    return {"total_count": len(runs), "check_runs": runs}
+                if endpoint.startswith("actions/workflows"):
+                    return {"total_count": workflows}
+                raise AssertionError(endpoint)
+
+            return call
+
         repo, head = "banodoco/steerable-motion", "c" * 40
         for runs, expected in (([check("lint"), check("tests", "in_progress", None)], False),
                               ([check("lint"), check("tests", "queued", None)], False), ([], False),
                               ([check("lint")], True), ([check("lint"), check("docs", conclusion="skipped"),
                                                         check("info", conclusion="neutral")], True)):
             with self.subTest(runs=runs), mock.patch.object(
-                    ember_runner, "_proof_api", return_value={"total_count": len(runs), "check_runs": runs}):
+                    ember_runner, "_proof_api", side_effect=api(runs, workflows=3)):
                 self.assertEqual(ember_runner.pack_pr_green(repo, 98, head, 100), expected)
+        # An empty check list is pending while the repository declares a workflow, and final (green)
+        # once it declares none: a workflow-less pack repository (Steerable-Motion, poms_packs) proves
+        # on its isolated focus and the PR itself, never on checks that can never appear.
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=api([], workflows=1)):
+            self.assertFalse(ember_runner.pack_pr_green(repo, 98, head, 100))
+        with mock.patch.object(ember_runner, "_proof_api", side_effect=api([], workflows=0)):
+            self.assertTrue(ember_runner.pack_pr_green(repo, 98, head, 100))
         for failed in (check("lint", conclusion="failure"), check("build", conclusion="cancelled"),
                        check("e2e", conclusion="timed_out"), check("deploy", conclusion="action_required")):
             with self.subTest(failed=failed), mock.patch.object(
