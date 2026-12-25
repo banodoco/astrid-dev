@@ -2297,10 +2297,21 @@ def _dev_api_send(method, endpoint, payload=None):
     from otto.effects import _api
     import gh_cache
 
-    if (method == "GET" and payload is None and gh_cache.enabled()
+    read = method == "GET" and payload is None
+    if (read and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
         return gh_cache.get(endpoint)
-    return _api(method, endpoint, payload, credentials=_dev_api_credentials(endpoint))
+    try:
+        credentials = _dev_api_credentials(endpoint)
+    except ValueError:
+        if not read:
+            raise
+        # A read never needs a token. With the ETag cache off, resolving
+        # credentials above is the only thing standing between a GET and the
+        # brokered `gh api` reader, which answers an unauthenticated read (or
+        # reports GitHub's own refusal) instead of failing for want of a login.
+        return gh_cache.get(endpoint)
+    return _api(method, endpoint, payload, credentials=credentials)
 
 
 # Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,

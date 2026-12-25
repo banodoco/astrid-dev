@@ -10854,6 +10854,40 @@ class DevCarriedRecordsCloseTests(unittest.TestCase):
         self.assertIn("on release/17/main", progress)
         self.assertIn("prior landing release/17/main", closed)
 
+class DevApiCredentialFallbackTests(unittest.TestCase):
+    """A Dev REST read never fails for want of a token; a write still does (#5476 item 4)."""
+
+    def test_a_read_without_credentials_uses_the_brokered_reader(self):
+        import os
+        from unittest import mock
+
+        import gh_cache
+        import otto_dev
+
+        seen = []
+        sentinel = object()
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")), \
+                mock.patch.object(gh_cache, "get",
+                                  side_effect=lambda endpoint: seen.append(endpoint) or sentinel):
+            self.assertIs(otto_dev._dev_api_send("GET", "/repos/o/r"), sentinel)
+        self.assertEqual(seen, ["/repos/o/r"])
+
+    def test_a_write_without_credentials_still_raises(self):
+        import os
+        from unittest import mock
+
+        import otto_dev
+
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")):
+            with self.assertRaises(ValueError):
+                otto_dev._dev_api_send(
+                    "POST", "/repos/o/r/issues/1/comments", {"body": "x"})
+
+
 class AstridDevCleanMainStagingTests(unittest.TestCase):
     """Running `astrid_dev.py task accept|close|claim|release` on a clean `main` checkout
     stages the `tasks.md` edit onto a local `records/...` branch via a temporary worktree
