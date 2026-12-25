@@ -52,7 +52,7 @@ The `astrid-dev` rows are provisional records destinations only. Planning PRs ta
 
 ## Roles
 
-- **Orchestrator:** accountable for Plans 149 and 151; signs as `open-h3-orchestrator` on `astrid-r19-open-h3` (`i-0f147bffe8386d24d`). Owns decisions, independent reviews, task merges into `release/19/plan-149` and `release/19/plan-151`, and final evidence packages.
+- **Orchestrator:** accountable for Plans 149 and 151; signs as `open-h3-orchestrator` on `astrid-r19-open-h3` (`i-0f147bffe8386d24d`). Owns decisions, independent reviews, and final evidence packages; may merge tasks into each plan branch (`release/19/plan-149` and `release/19/plan-151`).
 - **Deployer:** `open-h3-deployer-manager`. Plans: 149 and 151. At most 3 open writers and 3 new starts per tick. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and GPU budget gates to the orchestrator. No plan managers.
 - **Pack-PR proof venue:** `Steerable-Motion`, proving on its own PR checks targeting `release/19/plan-149` and `release/19/plan-151` (strictly zero PRs into `release/18/*`). `Steerable-Motion` has no `focused-proof.yml` workflow; run focused tests in the isolated checkout on the exact head and record the proof receipt.
 - **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md).

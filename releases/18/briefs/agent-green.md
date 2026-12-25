@@ -68,7 +68,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 ## Roles
 
-- **Orchestrator:** accountable for Plan 91 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may: cut and merge forward the plan branch; dispatch hosted runs within the pause rule; ratchet the ceiling down; split or re-route a card; move a card between Phases 1 and 2 as the held-file list changes; and edit Plan 91's records.
+- **Orchestrator:** accountable for Plan 91 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may: cut and merge forward the plan branch; merge cards into the plan branch; dispatch hosted runs within the pause rule; ratchet the ceiling down; split or re-route a card; move a card between Phases 1 and 2 as the held-file list changes; and edit Plan 91's records.
 - **Execution mode:** direct — the orchestrator holds the manager duties for Plan 91 itself; there is no separate manager.
 - **Plan board, Plan 91:** https://github.com/banodoco/astrid-dev/issues/4932
 - **Plan boards:** Plan 91's task claims, reservations, receipts and MERGED markers go on its plan board above; lane status stays on #4418. Mailbox #1826 takes no new work.
