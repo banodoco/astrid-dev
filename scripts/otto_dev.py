@@ -7804,7 +7804,10 @@ def _dev_plan_contained_in(repository, branch, sources):
 # accepted and whose `READY-PROOF` it recorded. Nothing lands on a branch, so it names no source.
 _DEV_PROOF_ONLY_RECEIPT = re.compile(r"\bproof-only\b")
 _DEV_ACCEPTED_RECEIPT = re.compile(r"\baccepted receipt https?://\S+")
-_DEV_READY_PROOF = re.compile(r"\bREADY-PROOF https?://\S+")
+# A row's own `READY-PROOF` link, distinct from the full multi-line proof parse
+# (`_DEV_READY_PROOF` above): this only needs to see that the receipt is named, so it never
+# rebinds that symbol.
+_DEV_PROOF_ONLY_READY_PROOF = re.compile(r"\bREADY-PROOF https?://\S+")
 
 
 def _dev_proof_only_row(progress):
@@ -7812,7 +7815,8 @@ def _dev_proof_only_row(progress):
     board's `accepted receipt` and its `READY-PROOF`. Such a row lands no source; a bare
     `proof-only` claim still needs the usual closed task merge."""
     return bool(_DEV_PROOF_ONLY_RECEIPT.search(progress)
-                and _DEV_ACCEPTED_RECEIPT.search(progress) and _DEV_READY_PROOF.search(progress))
+                and _DEV_ACCEPTED_RECEIPT.search(progress)
+                and _DEV_PROOF_ONLY_READY_PROOF.search(progress))
 
 
 def _dev_complete_state(workspace, args):
