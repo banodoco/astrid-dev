@@ -4,15 +4,15 @@
 
 **Goal:** Keep the project database and files local while approved cloud agents, generation APIs and a remote video renderer perform work, returning editable results with consent, cost controls and recovery.
 
-**Status:** active
+**Status:** done
 
 **Owner:** portable-generation-orchestrator
 
 **Target milestone:** 0.4
 
-**Estimate:** 9–15 engineering days for the Release 18 Agent slice, provisional until the worker and current Runtime contract are checked. Live trials and any Runtime migration are separate.
+**Estimate:** None left.
 
-**Waiting on:** Supervised 34/R18-0 acceptance and lane admission for the Dev main audit. Agent tasks require verified Release 18 refs. Custody waits on F3 and compatible Runtime authority. Managed selection and rented render have separate handoffs.
+**Waiting on:** —
 
 **Start here:** read [Astrid development skill](../../agent/start.md), follow the [shared run contract](../../agent/shared/run-contract.md), and review [tasks](tasks.md) and [inputs](inputs.md). Priority, owner, estimate and status live **only** in [plans/index.md](../index.md).
 
@@ -48,3 +48,5 @@ Plan 25 owns public preview, adapters, approved transport and the hybrid transcr
 ## Completion
 
 Offline acceptance requires both mixed directions on one ordinary editable timeline, an unchanged local control and two distinct managed service fixtures with no implicit fallback. Separately, the Qualifier replays the [installed evidence rows](../34-real-gpu-proof/evidence/qualification.md) under approved bounds. The user can reopen verified results in the same project after restart. An interrupted or uncertain charge never becomes an automatic retry. A missing live case blocks its claim. The wider V1 goal remains open.
+
+**Completion evidence:** sanctioned records close under the Release 19 Lead's landing instruction ([#4080/8061698812](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8061698812)); the `plan complete` transition still refuses on the `scripts/otto_dev.py` defect re-routed to `astrid-initiative-lead` ([#5476](https://github.com/banodoco/astrid-dev/issues/5476)), matching the Plan 32 closeout shape under `RULING R346.2` ([#4080/8033039910](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8033039910)); the Release 19 slice landed as [banodoco/astrid-agent#1065](https://github.com/banodoco/astrid-agent/pull/1065) merged `--no-ff` into `release/19/main` at `6fc4b509cec184b2b1ed3ab6ccba88d78280aac4`.
