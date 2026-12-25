@@ -336,6 +336,7 @@ class RunResult:
     charge: float | None
     models: list[str]
     timed_out: bool
+    error: dict | None = None
 
 
 def parse_events(lines: list[str]) -> tuple[str, dict | None, list[str]]:
@@ -366,6 +367,30 @@ def parse_events(lines: list[str]) -> tuple[str, dict | None, list[str]]:
         if texts:
             final_text = "\n".join(texts)
     return final_text, (usage if seen_usage else None), models
+
+
+def error_stop(lines: list[str]) -> dict | None:
+    """The first turn omp reported as ended in an error, or ``None`` when every turn ended normally.
+
+    A turn can fail inside the provider (for example a Modal-proxy 400) while omp still exits 0, so
+    exit 0 alone is not success. The reason sits on the terminal event (``turn_end``/``agent_end``
+    with ``stopReason: error``) or on the assistant message that event carries, depending on the
+    event type; both shapes are read."""
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        message = event.get("message")
+        containers = [event]
+        if isinstance(message, dict) and message.get("role") in (None, "assistant"):
+            containers.append(message)
+        for container in containers:
+            status = container.get("stopReason")
+            if isinstance(status, str) and status.lower() == "error":
+                return {"event": event.get("type"), "stopReason": status,
+                        "errorStatus": container.get("errorStatus", event.get("errorStatus"))}
+    return None
 
 
 def charge_for(usage: dict, route: str = "glm") -> float:
@@ -486,11 +511,17 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
                 exit_code = None if timed_out else proc.returncode
             events.seek(0)
             stdout = events.read()
-        final_text, usage, models = parse_events(stdout.splitlines())
+        lines = stdout.splitlines()
+        final_text, usage, models = parse_events(lines)
+        # A turn that ended in a provider error (for example a Modal-proxy 400) is a failed attempt
+        # even when omp exits 0, so the runner must not report success on that exit alone.
+        error = error_stop(lines)
+        if error is not None and exit_code == 0:
+            exit_code = 1
         # A timeout can cut off a turn whose tokens were billed but not reported.
         mismatch = any(m not in (model, f"{spec.provider}/{model}") for m in models)
         charge = None if usage is None or timed_out or mismatch else charge_for(usage, route)
-        return RunResult(exit_code, final_text, usage, charge, models, timed_out)
+        return RunResult(exit_code, final_text, usage, charge, models, timed_out, error)
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -541,10 +572,13 @@ def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout:
                note=f"runner stopped by {stopped}" if stopped else f"runner error: {type(exc).__name__}")
         write_exit(ledger, attempt, exit=None, signal=stopped, error=type(exc).__name__, usage=usage)
         raise
-    note = "timeout" if result.timed_out else f"exit {result.exit_code}"
+    note = ("timeout" if result.timed_out
+            else f"error {result.error['errorStatus']}" if result.error
+            else f"exit {result.exit_code}")
     settle(ledger, attempt, result.charge, result.usage, note=note)
     write_exit(ledger, attempt, exit=result.exit_code, timed_out=result.timed_out,
-               usage=result.usage, charge=result.charge, models=result.models)
+               usage=result.usage, charge=result.charge, models=result.models,
+               **(dict(error=result.error) if result.error else {}))
     return result
 
 
@@ -732,6 +766,7 @@ def main(argv: list[str] | None = None) -> int:
     args.output.write_text(result.final_text)
     print(json.dumps({"attempt": attempt, "exit": result.exit_code, "timed_out": result.timed_out,
                       "models": result.models, "usage": result.usage, "charge": result.charge,
+                      "error": result.error,
                       "exit_record": str(exit_record(args.ledger, attempt))}))
     if result.charge is None:
         print(f"HOLD: charge uncertain; reconcile before the next {route_spec(args.route).short} attempt",

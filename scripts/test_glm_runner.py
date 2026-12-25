@@ -45,6 +45,8 @@ def end(text, usage):
 print(json.dumps({"type": "session", "id": "s"}))
 end("working", usage if mode != "nousage" else None)
 end("COMMIT a.txt\\nProof: tests/x.py", usage if mode != "nousage" else None)
+if mode == "proto_error":
+    print(json.dumps({"type": "turn_end", "stopReason": "error", "errorStatus": 400}), flush=True)
 sys.exit(2 if mode == "fail" else 0)
 """
 
@@ -303,6 +305,28 @@ class GlmRunnerTests(unittest.TestCase):
     def test_failed_run_still_settles_its_charge(self):
         self.assertEqual(self.run_cli(mode="fail"), 1)
         self.assertGreater(self.totals()["settled"], 0)
+
+    def test_provider_error_turn_fails_even_when_omp_exits_0(self):
+        # omp exits 0 after a turn whose provider call failed (a Modal-proxy 400); the runner must
+        # still report the attempt as failed, not as a spent author.
+        self.assertEqual(self.run_cli(mode="proto_error"), 1)
+        self.assertGreater(self.totals()["settled"], 0)
+        attempt, = json.loads(self.ledger.read_text())["attempts"]
+        record = json.loads(glm_runner.exit_record(self.ledger, attempt).read_text())
+        self.assertEqual(record["exit"], 1)
+        self.assertEqual(record["error"]["errorStatus"], 400)
+
+    def test_error_stop_reads_the_event_and_message_shapes(self):
+        line = lambda event: json.dumps(event)
+        self.assertIsNone(glm_runner.error_stop([line({"type": "message_end", "message": {"role": "assistant"}})]))
+        self.assertIsNone(glm_runner.error_stop([line({"type": "turn_end", "stopReason": "stop"})]))
+        self.assertEqual(
+            glm_runner.error_stop([line({"type": "turn_end", "stopReason": "error", "errorStatus": 400})]),
+            {"event": "turn_end", "stopReason": "error", "errorStatus": 400})
+        self.assertEqual(
+            glm_runner.error_stop([line({"type": "message_end",
+                                         "message": {"role": "assistant", "stopReason": "error"}})]),
+            {"event": "message_end", "stopReason": "error", "errorStatus": None})
 
     def test_deepseek_route_settles_at_provisional_glm_rates(self):
         self.assertEqual(self.run_cli(route="deepseek-flash"), 0)
