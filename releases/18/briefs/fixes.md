@@ -71,7 +71,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 
 ## Roles
 
-- **Orchestrator:** accountable for Plans 135, 30, 35, 09, 38, 63, 31, 127 and 87 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may verify-and-close an issue whose fixed check passes on the release branch, and split a row that spans repositories. It may route an owned or cause-class issue to its existing owner with a reason.
+- **Orchestrator:** accountable for Plans 135, 30, 35, 09, 38, 63, 31, 127 and 87 ([who answers for a run](../../../agent/shared/run-contract.md#who-answers-for-a-run)). Without asking, it may merge cards into each plan branch, verify-and-close an issue whose fixed check passes on the release branch, and split a row that spans repositories. It may route an owned or cause-class issue to its existing owner with a reason.
 - **Execution mode:** direct — the orchestrator holds the manager duties for Plans 135, 30, 35, 09, 38, 63, 31, 127 and 87 itself; there is no separate manager.
 - **Plan board, Plan 30:** https://github.com/banodoco/astrid-dev/issues/4930
 - **Plan board, Plan 135:** https://github.com/banodoco/astrid-dev/issues/4931
