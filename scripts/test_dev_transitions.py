@@ -2255,11 +2255,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import hashlib
 
         # Inspect the entire authored source tree as well as the fake board.
-        # Git objects and Python caches are not authored transition effects.
+        # Git objects, Otto's local control state (`.otto/`, which the
+        # repository keeps out of git) and Python caches are not authored
+        # transition effects.
         result = {}
         for path in self.root.rglob("*"):
             relative = path.relative_to(self.root)
-            if (".git" in relative.parts or "__pycache__" in relative.parts
+            if (".git" in relative.parts or ".otto" in relative.parts
+                    or "__pycache__" in relative.parts
                     or path.is_symlink() or not path.is_file()):
                 continue
             result[relative.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
