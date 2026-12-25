@@ -36,7 +36,7 @@ For 129 only, use the [independent delivery precedent](../../17/briefs/workspace
 
 ## Recovery
 
-Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../../agent/shared/workstreams/resume-a-release.md). Confirm the owner's scope, Lead RESUME on #4341 and #4074, verified handover and owner launch before restoring this lane. Preserve Release 17 priority, freezes and carve-outs.
+Follow the [release ruling](../../18.md#rulings) and [resume procedure](../../../agent/shared/workstreams/resume-a-release.md). Confirm the owner's scope, Lead RESUME on #6098 and #4074, verified handover and owner launch before restoring this lane. Preserve Release 17 priority, freezes and carve-outs.
 
 1. Reconcile the [pause inventory](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7678115533) with #4075, each plan board and [dispatcher state](../../../docs/task-dispatch.md#recover-a-timer-or-transfer-hosts). With the Lead and portable-generation check both hosts, schedules, holders, permits and outstanding receipts for 12 and 17. Hold both until any old writer has stopped, retained work is accounted for and only timeline-format covers them. Refresh the scoped permit against the current brief.
 2. **E1 recovery is complete — verified 24 Dec 2026; the parked `7488101504` is superseded, so do not chase it.** [Plan 32 landing](https://github.com/banodoco/astrid-agent/pull/801) is MERGED to `release/18/main` `20a90665a9`. E1 is MERGED as `b5bded76a067` (PR #843, delivery head `82d4e8a5`, proof run 49820952563 success on the exact head, independent Opus ACCEPT `#4341/7788334912`), and `release/18/main` is merged forward into the plan branch. Every [Plan 12](../../../plans/12-multiple-inference-routes/tasks.md) row is `[x]`, including `R` ACCEPT 1 of 1. Its four E1 review claims remain unowned follow-up, recorded on [#4074](https://github.com/banodoco/astrid-dev/issues/4074).
@@ -126,7 +126,7 @@ If ordinary edits require duplicate updates, a second embedded timeline or OTIO 
 
 ## Launch
 
-The owner has directed the receiving thread to run the lane. [E1 recovery](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7724894534) is complete, so run the lane's remaining work rather than the recovery. Each hour verify what advanced, resolve routine blockers and check the result. Take shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) while continuing independent work.
+The owner has directed the receiving thread to run the lane. [E1 recovery](https://github.com/banodoco/astrid-dev/issues/4074#issuecomment-7724894534) is complete, so run the lane's remaining work rather than the recovery. Each hour verify what advanced, resolve routine blockers and check the result. Take shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/6098) while continuing independent work.
 
 E1 recovery is complete — E1 is merged as `b5bded76a067` after the #801 landing, so no parked head or forward merge is outstanding. Preserve the accepted Plan 129 receipt, review limits, worker bindings and separate Release 19 watch. Confirm [controller custody](https://github.com/banodoco/astrid-dev/issues/4075#issuecomment-7723592381), one writer and exclusion of 12/17 from #4081 before admissions. The owner’s delivery covers eligible operations when the Lead verifies custody, lane go and scoped RESUME. No second dispatcher.
 

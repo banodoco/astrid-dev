@@ -75,7 +75,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Hourly | 60 min | Resolve holds on the [Lead issue](https://github.com/banodoco/astrid-dev/issues/4341) until activation, then [supervise and report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from personal launch until cancellation, handoff, a new pause or lane closure |
+| Hourly | 60 min | Resolve holds on the [Lead issue](https://github.com/banodoco/astrid-dev/issues/6098) until activation, then [supervise and report](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#supervise-the-lane) | from personal launch until cancellation, handoff, a new pause or lane closure |
 
 ## Roles
 
@@ -158,7 +158,7 @@ Give X, S and review authors fresh Ember helpers for fact finding, mechanical wo
 - **Never slips:** one admitted host, existing project recovery, consent, no silent fallback and no unapproved spend.
 - **Slips first:** defer optional refinements. If a live result cannot qualify, withhold the affected default and feature. Report the missing proof and safe independent subset to the owner before changing any release commitment.
 - **Other lanes:** Release 17 H3 retains 107 and 126 handoffs. Pin or exclude 107 changes at handoff without gating on its completion. Retarget any included HP-8 provider. Confirm donor freeze or integrated successor before replacing stock H3. Coordinate installer fixtures with portable-generation 47 and workflow routing with 17. Reserve shot edits with timeline-fit. Use one writer at a time for Agent shot data, the host manifest and default bundle. EX-3 precedes SM-7 on shot files. Record the EX-1 recipe move with 126's R18-TAGS owner. That owner rebases the carried row onto the external paths and retains the broader Minkhole proof. SM-7 replays tag fill and missing-tag refusal on its changed recipe. EX-7 owns the provider migration, EX-8 the two retained sources and EX-4 the stock manifest. Apply RT-3 and SM-10 serially and regenerate snapshots from the combined tree.
-- **CI:** coordinate with [Release Lead](https://github.com/banodoco/astrid-dev/issues/4341), prioritize current-release work, stagger full runs and reserve live hardware only with explicit approval.
+- **CI:** coordinate with [Release Lead](https://github.com/banodoco/astrid-dev/issues/6098), prioritize current-release work, stagger full runs and reserve live hardware only with explicit approval.
 
 ## Owner only
 
@@ -168,7 +168,7 @@ Release resume, go, scope changes, review and spend limits, real hardware, publi
 
 The owner personally appointed this thread for recovery and directed eligible work once custody, exclusions and scoped RESUME are verified. No repeat request for appointment. Reconcile the integrated H3 donor including Agent #797 before EX-1. Keep Release 17 H3 ownership separate. Prepare one dispatcher and open the board only at activation.
 
-Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/4341) with evidence and the next UTC check. Continue unaffected work. Retain all other worker, review and spending limits.
+Each hour verify what advanced, resolve routine blockers and check the effect. Escalate shared or authority gaps immediately to [the Lead](https://github.com/banodoco/astrid-dev/issues/6098) with evidence and the next UTC check. Continue unaffected work. Retain all other worker, review and spending limits.
 
 **First turn after launch.** Verify your check-in and post STATUS immediately. Trace 141/R18-0 through plan readiness, claim, board, recorded wait and activation dependency. Prepare the required changes. Verify the first eligible inventory after clearance. Follow [Launch the queue](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#launch-the-queue) for one supervised pass before repeats.
 
