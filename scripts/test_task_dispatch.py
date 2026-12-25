@@ -737,6 +737,7 @@ class TaskDispatchTests(unittest.TestCase):
         tick = self.stub(d, "tick")
         out = io.StringIO()
         with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, "-BW", script, *argv[1:]]), \
+                patch.object(d.modal, "seccomp_mode", return_value=0), \
                 patch("subprocess.Popen") as popen, contextlib.redirect_stdout(out):
             popen.return_value.pid = 4242
             self.assertEqual(d.main(), 0)
@@ -758,6 +759,7 @@ class TaskDispatchTests(unittest.TestCase):
             argv = ["scripts/task_dispatch.py", *flags, "--execute", str(self.args.execute), "--state-dir",
                     str(self.args.state_dir), "--detach"]
             with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, *options, *argv]), \
+                    patch.object(d.modal, "seccomp_mode", return_value=0), \
                     patch("subprocess.Popen") as popen, contextlib.redirect_stdout(io.StringIO()):
                 popen.return_value.pid = 4243
                 self.assertEqual(d.main(), 0)
@@ -772,6 +774,25 @@ class TaskDispatchTests(unittest.TestCase):
             d.main()
         self.assertIn("--detach belongs to an execute pass", err.getvalue())
         popen.assert_not_called()
+
+    def test_detach_refuses_a_process_under_a_seccomp_filter(self):
+        """`--detach` starts a session of its own, so it must not run under a seccomp filter a harness
+        tool call installed: the child inherits the filter and loses the supervisor that answers it
+        when that call exits (TOOL-FAULT RM#1/8053393916). It refuses with the operator's remedy and
+        starts nothing."""
+        script = str(Path(d.__file__).resolve())
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute),
+                "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detach"]
+        out = io.StringIO()
+        with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, "-BW", script, *argv[1:]]), \
+                patch.object(d.modal, "seccomp_mode", return_value=2), \
+                patch("subprocess.Popen") as popen, \
+                contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as refused:
+            d.main()
+        popen.assert_not_called()
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("Seccomp: 2", str(refused.exception))
+        self.assertIn("systemd-run --user --scope", str(refused.exception))
 
     def detached_config(self):
         """What a pass started with --detach under test reads from `detached_pass`: its stubbed queue, the
@@ -788,7 +809,9 @@ class TaskDispatchTests(unittest.TestCase):
         launcher = subprocess.run([sys.executable, "-W", "ignore", str(Path(__file__).resolve()), "--plan", "125",
                                    "--execute", str(self.args.execute), "--state-dir", str(self.args.state_dir),
                                    "--base-dir", str(self.args.base_dir), "--detach"],
-                                  env=dict(os.environ, **{DETACHED_PASS: str(config)}), cwd=self.args.base_dir,
+                                  env=dict(os.environ, **{DETACHED_PASS: str(config),
+                                                         d.modal.SECCOMP_OVERRIDE_ENV: "1"}),
+                                  cwd=self.args.base_dir,
                                   capture_output=True, text=True, timeout=120)
         # The command has exited. Its one line names the pass it started and the log that pass writes to.
         self.assertEqual((launcher.returncode, launcher.stderr), (0, ""))

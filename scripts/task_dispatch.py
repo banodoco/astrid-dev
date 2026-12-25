@@ -3848,6 +3848,7 @@ def detach(args):
     its log. The pass then runs as one started in the foreground does (admission lock, claims, receipts and
     workers) and outlives the turn whose tool call started it: a harness that ends that call kills its
     process tree, not a session of its own."""
+    modal.refuse_detach_under_seccomp()
     passes = args.state_dir / "passes"
     passes.mkdir(mode=0o700, parents=True, exist_ok=True)
     log = passes / f"{pass_record(args).stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.log"
