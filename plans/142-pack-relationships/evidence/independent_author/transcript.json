@@ -51,13 +51,29 @@
       "adapter": "chroma_chart/extensions/chart_tool.palette/chart_palette.yaml"
     },
     {
+      "step": "public-interfaces",
+      "title": "Scan the author's own code for private astrid.core imports",
+      "files_scanned": {
+        "packs/chroma/actions/swatch.py": [
+          "hashlib",
+          "json",
+          "os",
+          "pathlib",
+          "struct",
+          "zlib"
+        ]
+      },
+      "astrid_imports": [],
+      "violations": []
+    },
+    {
       "step": "bad-api",
       "title": "Deliberate bad API version, then recovery",
       "refused": {
         "command": "python3 -m astrid.core.pack.cli validate ./chroma_caption --point caption_tool.palette",
         "cwd": "<workspace>/packs",
         "exit": 2,
-        "output": "[extension] chroma_caption.caption_palette: <workspace>/packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml: api: targets caption_tool.palette api 7; this Astrid supports 1..2; fix: set api to a supported version (1..2)\nfix: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\nrecovery: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\n  roots: 1 (active=1, valid=1, invalid=0)\n  support: project=1\n  documentation: skill=1, agents=0, none=0, undocumented=0\n  pack chroma_caption: status=active visibility=visible support=project documentation=skill:docs/SKILL.md skill='chroma_caption' description='Contributes the harbour palette to the caption host.'\n  runtime mounts: none\n  excluded: none"
+        "output": "roots: 1 (active=1, valid=1, invalid=0)\n  support: project=1\n  documentation: skill=1, agents=0, none=0, undocumented=0\n  pack chroma_caption: status=active visibility=visible support=project documentation=skill:docs/SKILL.md skill='chroma_caption' description='Contributes the harbour palette to the caption host.'\n  runtime mounts: none\n  excluded: none\n[extension] chroma_caption.caption_palette: <workspace>/packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml: api: targets caption_tool.palette api 7; this Astrid supports 1..2; fix: set api to a supported version (1..2)\nfix: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\nrecovery: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate"
       },
       "recovered": {
         "command": "python3 -m astrid.core.pack.cli validate ./chroma_caption --point caption_tool.palette",
@@ -193,12 +209,17 @@
       "title": "Run the swatch command for both hosts",
       "outputs": {
         "caption": {
-          "result": "namespace(ok=True, returncode=0, outputs=[{'bytes': 160, 'content_hash': 'sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29', 'is_primary': True, 'media_type': 'image/png', 'name': 'image', 'ordinal': 0, 'ordinal_explicit': False, 'path': '<workspace>/attempts/caption/outputs/swatch.png', 'role': 'result'}], payload={'action_result': {'colors': ['#0b3d91', '#f2c14e', '",
+          "ok": true,
           "bytes": 160,
           "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
           "receipt": {
-            "created": "2026-12-17T00:00:00Z",
+            "created": "2026-12-25T00:00:00Z",
             "inputs": {
+              "colors": [
+                "#0b3d91",
+                "#f2c14e",
+                "#e8e8e8"
+              ],
               "palette": "caption"
             },
             "kind": "chroma_swatch",
@@ -215,15 +236,26 @@
             ],
             "schema_version": 1,
             "warnings": []
-          }
+          },
+          "colors": [
+            "#0b3d91",
+            "#f2c14e",
+            "#e8e8e8"
+          ]
         },
         "chart": {
-          "result": "namespace(ok=True, returncode=0, outputs=[{'bytes': 184, 'content_hash': 'sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee', 'is_primary': True, 'media_type': 'image/png', 'name': 'image', 'ordinal': 0, 'ordinal_explicit': False, 'path': '<workspace>/attempts/chart/outputs/swatch.png', 'role': 'result'}], payload={'action_result': {'colors': ['#1f77b4', '#ff7f0e', '#2",
+          "ok": true,
           "bytes": 184,
           "digest": "sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee",
           "receipt": {
-            "created": "2026-12-17T00:00:00Z",
+            "created": "2026-12-25T00:00:00Z",
             "inputs": {
+              "colors": [
+                "#1f77b4",
+                "#ff7f0e",
+                "#2ca02c",
+                "#d62728"
+              ],
               "palette": "chart"
             },
             "kind": "chroma_swatch",
@@ -240,7 +272,13 @@
             ],
             "schema_version": 1,
             "warnings": []
-          }
+          },
+          "colors": [
+            "#1f77b4",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728"
+          ]
         }
       }
     },
@@ -272,7 +310,7 @@
         "remedies": [
           {
             "reason": "no admitted pack 'colorsvc'",
-            "fix": "ask for one of: caption_call, caption_tool, chart_tool, chroma_caption, chroma_chart, developer, generation, h3_av, hivemind, local, rendering, runpod, setup, timeline, training, vibecomfy, wan2gp"
+            "fix": "ask for one of: caption_call, caption_tool, chart_tool, chroma_caption, chroma_chart, cloud_tools, developer, generation, h3_av, hivemind, local, rendering, runpod, setup, timeline, training, vibecomfy, wan2gp"
           }
         ],
         "schema": null,
@@ -280,11 +318,11 @@
         "shot": null
       },
       "contributions_still_usable": {
-        "caption": [
+        "caption_tool.palette": [
           "caption_call.caller_palette",
           "chroma_caption.caption_palette"
         ],
-        "chart": [
+        "chart_tool.palette": [
           "chroma_chart.chart_palette"
         ]
       }
@@ -344,7 +382,47 @@
         "chroma_caption",
         "chroma_chart"
       ],
-      "revision": 1,
+      "revision": "26e639ac7338615128b082656c69271370467eee",
+      "add": [
+        {
+          "pack": "caption_tool",
+          "exit": 0
+        },
+        {
+          "pack": "chart_tool",
+          "exit": 0
+        },
+        {
+          "pack": "chroma",
+          "exit": 0
+        },
+        {
+          "pack": "chroma_caption",
+          "exit": 0
+        },
+        {
+          "pack": "chroma_chart",
+          "exit": 0
+        }
+      ],
+      "update": {
+        "command": "python3 -m astrid.core.pack.cli update --source <workspace>/origin/source.git --revision d307d7e6bea042bbe22fb6650e89c5453fd45607 --pack chroma_caption=packs/chroma_caption --packs-root <workspace>/Astrid/packs",
+        "cwd": "<workspace>/packs",
+        "exit": 0,
+        "output": "Proposed dependency group update:\n  source: file://<workspace>/origin/source.git\n  target revision: d307d7e6bea042bbe22fb6650e89c5453fd45607\n  chroma_caption: {'commit': '26e639ac7338615128b082656c69271370467eee', 'digest': '9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1} -> {'commit': 'd307d7e6bea042bbe22fb6650e89c5453fd45607', 'digest': '5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1}\n    tree: 9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95 -> 5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486\n  preserved removals: none\nCommit this validated group update? [y/N] Updated chroma_caption in committed generation 5828df2808c2410987b530f6fe86c176."
+      },
+      "rollback": {
+        "command": "python3 -m astrid.core.pack.cli rollback --pack chroma_caption --packs-root <workspace>/Astrid/packs",
+        "cwd": "<workspace>/packs",
+        "exit": 0,
+        "output": "Proposed dependency group rollback:\n  chroma_caption: {'commit': 'd307d7e6bea042bbe22fb6650e89c5453fd45607', 'digest': '5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1} -> {'commit': '26e639ac7338615128b082656c69271370467eee', 'digest': '9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1}\n    tree: 5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486 -> 9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95\n  preserved removals: none\nCommit this rollback? [y/N] Rolled back chroma_caption in committed generation 7dd8bde223f246da81dedf4bac5f5bb5."
+      },
+      "remove": {
+        "command": "python3 -m astrid.core.pack.cli remove chroma_chart chart_tool --packs-root <workspace>/Astrid/packs --yes",
+        "cwd": "<workspace>/packs",
+        "exit": 0,
+        "output": "Remove packs through the dependency-group transaction: chroma_chart, chart_tool\nRemoved chroma_chart, chart_tool (transaction 4c7ea336cf694012ada5add90c2aa6e7).\nRefresh acknowledgment is pending; retry the committed transaction refresh."
+      },
       "before": {
         "chroma_caption.caption_palette": {
           "pack": "chroma_caption",
@@ -467,31 +545,135 @@
           }
         }
       },
-      "rolled": [
-        "caption_tool",
-        "chart_tool",
-        "chroma",
-        "chroma_caption",
-        "chroma_chart"
-      ],
-      "removed": [
-        "caption_tool",
-        "chroma",
-        "chroma_caption"
-      ],
-      "swatch_after_removal": {
-        "ok": true,
-        "bytes": 160,
-        "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29"
+      "swatch": {
+        "before": {
+          "ok": true,
+          "bytes": 160,
+          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+          "receipt": {
+            "created": "2026-12-25T00:00:00Z",
+            "inputs": {
+              "colors": [
+                "#0b3d91",
+                "#f2c14e",
+                "#e8e8e8"
+              ],
+              "palette": "caption"
+            },
+            "kind": "chroma_swatch",
+            "outputs": [
+              {
+                "bytes": 160,
+                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+                "is_primary": true,
+                "media_type": "image/png",
+                "name": "image",
+                "path": "swatch.png",
+                "type": "file"
+              }
+            ],
+            "schema_version": 1,
+            "warnings": []
+          }
+        },
+        "after_update": {
+          "ok": true,
+          "bytes": 139,
+          "digest": "sha256:406a7e8d72fdc634298e0a1dfaa1e6eb4b78cbd1f7693361fb5e41d36b32614e",
+          "receipt": {
+            "created": "2026-12-25T00:00:00Z",
+            "inputs": {
+              "colors": [
+                "#123456",
+                "#abcdef"
+              ],
+              "palette": "caption"
+            },
+            "kind": "chroma_swatch",
+            "outputs": [
+              {
+                "bytes": 139,
+                "content_hash": "sha256:406a7e8d72fdc634298e0a1dfaa1e6eb4b78cbd1f7693361fb5e41d36b32614e",
+                "is_primary": true,
+                "media_type": "image/png",
+                "name": "image",
+                "path": "swatch.png",
+                "type": "file"
+              }
+            ],
+            "schema_version": 1,
+            "warnings": []
+          }
+        },
+        "after_rollback": {
+          "ok": true,
+          "bytes": 160,
+          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+          "receipt": {
+            "created": "2026-12-25T00:00:00Z",
+            "inputs": {
+              "colors": [
+                "#0b3d91",
+                "#f2c14e",
+                "#e8e8e8"
+              ],
+              "palette": "caption"
+            },
+            "kind": "chroma_swatch",
+            "outputs": [
+              {
+                "bytes": 160,
+                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+                "is_primary": true,
+                "media_type": "image/png",
+                "name": "image",
+                "path": "swatch.png",
+                "type": "file"
+              }
+            ],
+            "schema_version": 1,
+            "warnings": []
+          }
+        },
+        "after_removal": {
+          "ok": true,
+          "bytes": 160,
+          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+          "receipt": {
+            "created": "2026-12-25T00:00:00Z",
+            "inputs": {
+              "colors": [
+                "#0b3d91",
+                "#f2c14e",
+                "#e8e8e8"
+              ],
+              "palette": "caption"
+            },
+            "kind": "chroma_swatch",
+            "outputs": [
+              {
+                "bytes": 160,
+                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
+                "is_primary": true,
+                "media_type": "image/png",
+                "name": "image",
+                "path": "swatch.png",
+                "type": "file"
+              }
+            ],
+            "schema_version": 1,
+            "warnings": []
+          }
+        }
       },
       "host_digest": {
         "before": {
-          "caption_tool": "a29633fa56844c35eb631b79063b2d94a4991a1f1f021c591faea5323d2eb3bd",
-          "chart_tool": "b3cf6cd9458a607c685e2a1c55fc28d904124398607e1c0acd84f68745903ffc"
+          "caption_tool": "46e4a93166fba04f4d8c061b2265ce16ad7cf293db0d948ffd30d2bd209c9689",
+          "chart_tool": "f1b381ec4e5ff3461fee32f2bc85770973dae50962d6546803b54993de5af27b"
         },
         "after_removal": {
-          "caption_tool": "a29633fa56844c35eb631b79063b2d94a4991a1f1f021c591faea5323d2eb3bd",
-          "chart_tool": "b3cf6cd9458a607c685e2a1c55fc28d904124398607e1c0acd84f68745903ffc"
+          "caption_tool": "46e4a93166fba04f4d8c061b2265ce16ad7cf293db0d948ffd30d2bd209c9689",
+          "chart_tool": "f1b381ec4e5ff3461fee32f2bc85770973dae50962d6546803b54993de5af27b"
         }
       }
     }
