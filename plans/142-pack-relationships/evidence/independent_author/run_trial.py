@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 import shutil
+import re
 import struct
 import subprocess
 import sys
@@ -832,7 +833,11 @@ class Trial:
         payload = {"trial": "PK-7 independent author", "workspace": str(self.workspace),
                    "product": str(self.product), "steps": self.steps, "failures": self.failures}
         self.out.parent.mkdir(parents=True, exist_ok=True)
-        self.out.write_text(json.dumps(payload, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+        text = json.dumps(payload, indent=2, sort_keys=False) + "\n"
+        # The committed transcript names the throwaway locations symbolically.
+        text = text.replace(str(self.workspace), "<workspace>")
+        text = re.sub(re.escape(str(self.product)) + r"(?![\w.-])", "<product>", text)
+        self.out.write_text(text, encoding="utf-8")
         print(f"\n{len(self.failures)} failure(s); transcript at {self.out}")
         return 1 if self.failures else 0
 
