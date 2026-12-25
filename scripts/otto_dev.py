@@ -2251,14 +2251,14 @@ def _dev_api_credentials(endpoint):
     if _DEV_API_CREDENTIALS is None:
         # Concurrent readers must not each resolve credentials again. The
         # resolution itself must not spend a provider read: Dev reads need
-        # only the token Otto's `_api` extracts, so build the scoped
+        # only the token Otto's `github_api` extracts, so build the scoped
         # credentials directly (Otto's post paths still verify via `/user`).
         with _DEV_API_CREDENTIALS_LOCK:
             if _DEV_API_CREDENTIALS is None:
                 import os
                 import subprocess
 
-                from otto.effects import Credentials, Destination, _board_binding
+                from otto.effects import Credentials, Destination, board_binding
 
                 token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
                 if not token:
@@ -2275,7 +2275,7 @@ def _dev_api_credentials(endpoint):
                         "GitHub credentials unavailable for Dev API reads; "
                         "configure GH_TOKEN/GITHUB_TOKEN or gh auth")
                 try:
-                    _path, poster = _board_binding()
+                    _path, poster = board_binding()
                 except Exception:
                     poster = os.environ.get("OTTO_BOARD_POSTER") or "otto-dev"
                 _DEV_API_CREDENTIALS = Credentials(
@@ -2288,7 +2288,7 @@ def _dev_api_send(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
     # Reads go through the conditional-request cache, where an unchanged read
     # is free; a test that replaces Otto's transport keeps its fake.
-    from otto.effects import _api
+    from otto.effects import github_api as _api
     import gh_cache
 
     if (method == "GET" and payload is None and gh_cache.enabled()

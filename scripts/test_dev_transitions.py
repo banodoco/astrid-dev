@@ -2071,7 +2071,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         executable.chmod(0o755)
         # The current Otto board interface is explicit: a configured shared
         # send store, a permitted poster login, and destination credentials
-        # verified through `_api`. The fixture supplies all three locally:
+        # verified through `github_api`. The fixture supplies all three locally:
         # a throwaway SQLite store in the temp home, a fictional poster, and
         # a fake token that the fake transport below verifies. No real
         # credential or network authority is involved.
@@ -2090,7 +2090,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        # Replace Otto's `_api` transport with the same fake REST state the
+        # Replace Otto's `github_api` transport with the same fake REST state the
         # fake `gh` executable serves, in the current credentials form. The
         # executable remains the state engine; this shim only adds the
         # `/user` identity answer and the provider identity fields (poster,
@@ -2153,7 +2153,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import otto_dev
 
         otto_dev._DEV_API_CREDENTIALS = None
-        transport = patch.object(otto.effects, "_api", fake_api)
+        transport = patch.object(otto.effects, "github_api", fake_api)
         transport.start()
         self.addCleanup(transport.stop)
         bytecode = patch.object(sys, "dont_write_bytecode", True)
@@ -4811,7 +4811,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.two_plan_lane()
         self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
-        send, lock = otto.effects._api, threading.Lock()
+        send, lock = otto.effects.github_api, threading.Lock()
 
         def run(args, scope=otto_dev._dev_reads_once):
             reads = Counter()
@@ -4821,7 +4821,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                     reads[method, endpoint] += 1
                 return send(method, endpoint, payload, credentials=credentials)
 
-            with mock.patch.object(otto.effects, "_api", api), \
+            with mock.patch.object(otto.effects, "github_api", api), \
                     mock.patch.object(otto_dev, "_dev_reads_once", scope):
                 return otto_dev._dev_task_ready_lines(self.workspace, args), reads
 
