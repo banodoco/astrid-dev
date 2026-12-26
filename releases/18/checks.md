@@ -819,7 +819,7 @@ Per [`release-qualification.md#os-coverage-of-the-tier-1-bar`](../../agent/share
 | macOS | astrid-agent | `journey.yml` `direct-macos` (r0-handoff-then-update) | `51965862001` | **FAIL** — candidate `install --update` exit 1: `Runtime native cleanup refused: native Darwin Runtime owner authority unavailable` (§A.5) |
 | macOS | astrid-agent | `row4-agent-writes-open.yml` (App **source** checkout) | `51965802368` | **PASS** (`134`) — **source checkout, not installed App** |
 
-**Consequence.** Linux is qualified at the tier-1 bar. Windows is executed on the frozen tuple for **launchers, runtime-retention, the install guard, the task-host journey and the direct fresh install** (all **PASS**), with the `astrid-app` Windows installer journey still `unrun`. **macOS is the open gap:** its two install-journey rows **executed and FAILED** (`51965851274`, `51965862001` — §A.4/A.5), which is worse than the prior "unqualified" and must be named in the release notes; the owner decides whether to ship it unqualified. Evidence: [`evidence/hosted-venue-2026-12-26-owner-runs.md`](evidence/hosted-venue-2026-12-26-owner-runs.md).
+**Consequence.** Linux is qualified at the tier-1 bar. Windows is executed on the frozen tuple for **launchers, runtime-retention, the install guard, the task-host journey and the direct fresh install** (all **PASS**), with the `astrid-app` Windows installer journey still `unrun`. **macOS install journey is an INHERITED red (verified):** its two rows **executed and FAILED** (`51965851274`, `51965862001` — §A.4/A.5), and matched **R17 control runs fail identically** (`51967469616`, `51967481168` — §C), so it is **not an R18 regression** — a pre-existing macOS install-path red to fix at its roots and name in the release notes; the owner decides whether to gate it off. Evidence: [`evidence/hosted-venue-2026-12-26-owner-runs.md`](evidence/hosted-venue-2026-12-26-owner-runs.md).
 
 ### 5.7 Release 18 Known Ledger & Unrun Limits
 
@@ -840,7 +840,7 @@ Consolidated for `@peteromallet`'s acceptance at the exact-SHA publication GO. N
 - **Q5 non-gating installed-boundary rows** — `TF-1` installed gesture, `TF-2` App leg, `TF-3` installed matrix, `TF-4` (`"expected values not pinned"`, `R340.2`); Plan 138 Remotion clip-copy unwired.
 - **Q8** Plan 135 friction sweep / Plan 85 speed baseline — not run (Tier-2, non-gating).
 - **`astrid-app` Windows installer journey** and **Plan 30 older-Linux systemd** — `unrun` (§5.6).
-- **macOS install journey (`direct-macos-fresh`, `direct-macos`)** — **executed and FAILED** on the frozen tuple (`51965851274`, `51965862001`, §A.4/A.5), attributed to darwin-only owner-authority / service-manager paths; **not** an R18 whole-run regression (no baseline). Named in the release notes; owner decides.
+- **macOS install journey (`direct-macos-fresh`, `direct-macos`)** — **executed and FAILED** on the frozen tuple (`51965851274`, `51965862001`, §A.4/A.5); matched **R17 controls fail identically** (`51967469616`, `51967481168`, §C) → **inherited red, not an R18 regression**; darwin-only owner-authority / service-manager paths. Name in the release notes and fix at its roots; owner decides whether to gate it off.
 
 ---
 
@@ -875,18 +875,18 @@ Claims left unproven by this smoke (engine/graph layer only; not the `--placemen
 
 **Candidate:** `agent@db6f9b3532` + `app@0e1c937072` + `runtime@ee56b544d1` + `VibeComfy@56b51439` + `Steerable-Motion@0a9f98e5` + `pinokio:main@1e4c1e77f0` — frozen `R343.1`, all 6 heads unchanged.
 
-**Verdict: the candidate meets the Release 18 tier-1 bar on Linux, with the macOS install journey **failing** (§5.6), one open owner gate and named unrun limits. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
+**Verdict: the candidate meets the Release 18 tier-1 bar on Linux; the macOS install journey is an inherited red (R17 controls fail identically, §C), not an R18 regression. One open owner gate and named unrun limits remain. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
 
 | Tier-1 item | State |
 | --- | --- |
 | No new failures vs R17 served, by id, whole run to whole run | **PASS** — `0` Tier-A / `38` Tier-B known (§2.3) |
-| Each promise works on a real installed build | **PARTIAL** — hosted Linux install/update/rollback on the frozen tuple **PASS** (§5.5 Q2/Q3); macOS install journey **FAILED** (§5.6) |
+| Each promise works on a real installed build | **PARTIAL** — hosted Linux install/update/rollback on the frozen tuple **PASS** (§5.5 Q2/Q3); macOS install journey **FAILED** but **inherited** (R17 controls fail identically, §C) |
 | Agent writes open in App | **`unrun / held`** — no installed-boundary venue; App E2E `0` new (§5.5 Q6) |
 | Update from the previous release + rollback | **PASS** — `update_rollback ×2` 13/13, native refusal + product rollback (§5.5 Q3) |
 | Nothing harmful | **PASS** — harm verdict = none outside the known ledger (§5.7) |
 | Owner's go on exact SHAs | **PENDING** — `@peteromallet` (§5.5 Q9) |
-| OS coverage of the tier-1 bar | **Linux PASS; Windows install journey PASS; macOS install journey FAILED** (§5.6) |
+| OS coverage of the tier-1 bar | **Linux PASS; Windows install journey PASS; macOS install journey FAILED — inherited (R17 controls fail identically, §C)** (§5.6) |
 
-**Blocking:** the owner's exact-SHA go (§5.5 Q9), and the **macOS install-journey failure** (§5.6/A.4-A.5) which the owner must accept or gate off. **Known ledger** (§5.7) is offered for acceptance at that GO. **Unrun/FAILED** rows (§5.6, §5.7) are named, not assumed. **Spend:** Phase-1 Modal L40 `$0.28631865 / $50.00` (cumulative R18 `$0.4139 / $70.00`), `0` containers; **no further GPU spend authorized** without a new owner ruling (`R354.1`).
+**Blocking:** the owner's exact-SHA go (§5.5 Q9). The **macOS install-journey failure** (§5.6/A.4-A.5) is **inherited** (R17 controls fail identically, §C) — a named limit to fix at its roots, **not** a freeze-reopening regression; the owner decides whether to gate the row off. **Known ledger** (§5.7) is offered for acceptance at that GO. **Unrun/FAILED** rows (§5.6, §5.7) are named, not assumed. **Spend:** Phase-1 Modal L40 `$0.28631865 / $50.00` (cumulative R18 `$0.4139 / $70.00`), `0` containers; **no further GPU spend authorized** without a new owner ruling (`R354.1`).
 
 Signed: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`)

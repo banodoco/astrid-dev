@@ -41,13 +41,20 @@ Artifact: `journey-receipt-direct-macos` (`17918837254`).
 | macOS | astrid-app@0e1c937072 | `test.yml` `release-tooling-macos` | `51501576693` / `159161183081` | **PASS** |
 | Windows | VibeComfy@d9cdf4dd75 & 56b514392f | `ci.yml` `workflow bundle imports (windows-latest)` | `50579471598` / `156069173366` & `50815655566` / `156824848283` | **PASS** (run-level red on unrelated Linux `test` / `browser-boot`; `workflow-loading-compatibility` is `if: pull_request` → skipped on push) |
 
-## C. Attribution and remaining gap
+## C. Attribution — R17 controls prove the macOS failures are INHERITED, not an R18 regression
 
-- **Not an R18 whole-run regression** by the bar's definition (whole run to whole run vs R17 served): R17 `journey.yml` (`49932440503`) **skipped** its direct rows, and no macOS install/update venue has ever executed on R17 or R18 (audit §3: `update_rollback` is `runs-on: ubuntu-24.04`). There is **no baseline to regress from**.
-- **But the macOS install-journey row is no longer merely "unqualified" — it executed and FAILED.** That is worse than the prior disposition and must be named in the release notes.
-- **Both failures are darwin-only code paths** (`native_owner_peer` / owner-authority under `/private/tmp`, and the launchd/service-manager readiness gate) across two independent legs, so this is not a run-to-run flake.
-- **Artifact that would clear it:** a green macOS `direct-macos-fresh` + `direct-macos` run on the frozen tuple, **or** an Owner/Lead ruling that the macOS install-journey row is off-gate with both failures named in the release notes ([`release-qualification.md#os-coverage`](../../../agent/shared/workstreams/release-qualification.md#os-coverage-of-the-tier-1-bar)). Root cause is the `astrid_runtime` darwin owner-authority `/private/tmp` path (Runtime `fixes` owner), unless proven a runner `/tmp`-env harness artifact.
-- **Owner re-dispatch (`15:21Z`) — reproduced:** the `direct-macos` r0-handoff re-run `51967481168` failed **again** with the identical error (`Candidate install --update exited 1 … native Darwin Runtime owner authority unavailable`, `15:28:55Z`) → **deterministic, not a flake**. The `direct-macos-fresh` re-run `51967469616` was still in progress at report time.
+The owner dispatched matched **Release 17 controls** on the same R18 workflow, pinned to the served R17 manifest `36c94a41850d…` (app `c53bbbb7869a`, agent `4bb39aa88ff5`, runtime `759fa41ed83e`): `direct-macos-fresh` `51967469616` and `direct-macos` (`r0-handoff-then-update`) `51967481168`. **Both controls FAILED at the same stages as the R18 candidate:**
+
+| Leg | R18 candidate | R17 control | Comparison |
+| --- | --- | --- | --- |
+| `direct-macos-fresh` | `51965851274` ❌ | `51967469616` ❌ | `install-bootstrap.log` **byte-identical except `Release 17`→`Release 18`**; `journey-result.json` `status:"fail"` + `error:"RuntimeError: install-bootstrap.log: exit 1…"` **identical**; `install.log` differs only in SHAs / temp paths / timings |
+| `direct-macos` (R9 handoff → update) | `51965862001` ❌ | `51967481168` ❌ | driver message **byte-identical**: `RuntimeError: Candidate install --update exited 1 from the handed-off Release 9 install` |
+
+- **Finding: the macOS install-journey failures are INHERITED.** The served Release 17 product fails the same two legs, at the same stages, with the same messages, on the same harness. **Not an R18 regression** — no R18 product change introduced it. It is a pre-existing red in the macOS install path (fresh bootstrap task-host startup; darwin owner-authority cleanup under `/private/tmp`).
+- **By the bar's rule** ("new failures by test id against Release 17's own runs") there is **no new failure** — R17 is itself red here. The row read `unrun` only because R17's `journey.yml` (`49932440503`) **skipped** its direct rows: the red was latent, not absent.
+- **Residual limit:** the control pins the R17 *product* (manifest) but runs the R18 *workflow*, so it excludes any R18 product change but cannot separate product from harness. Discriminating product-vs-harness needs an R17-workflow run, which never exists (R17 skipped the rows).
+- **Disposition this supports:** record the macOS install journey as an **inherited red / named limit** (fix at its roots in a green-mains plan), **not** as a freeze-reopening R18 regression. The Lead decides; the Qualifier does not accept failures.
+- **Artifact that would clear it:** a green macOS `direct-macos-fresh` + `direct-macos` on the frozen tuple.
 
 ## D. Source vs installed App (preserved)
 
