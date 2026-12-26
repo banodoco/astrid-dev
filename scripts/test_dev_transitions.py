@@ -601,6 +601,39 @@ class DevFormatSourceTests(unittest.TestCase):
                                      r"\A(?:" + field["pattern"] + r")\Z")
 
 
+class DevClosedPlanBoardTests(unittest.TestCase):
+    """A closed plan board still yields its posts: a board is closed at plan completion, but a
+    card landed there remains the evidence a dependency check needs, so it must not read as
+    unclosed once its own plan's board closes (Plan 17's board closing left `47/IP4` blocked).
+    A board that genuinely cannot be read still yields none."""
+
+    def test_closed_plan_board_still_yields_its_posts(self):
+        import otto_dev
+        from unittest import mock
+
+        board = {"number": 4090, "state": "closed"}
+        comments = [{"id": 1, "created_at": "2026-12-24T12:00:00Z",
+                     "body": "run: r\nmessage_id: m1\nfrom: manager\nfrom_session: orch\nto: manager\n"
+                             "to_session: orch\ntype: MERGED\nreply_to: none\n\nMERGED IP4 " + "a" * 40}]
+
+        def board_read(context, *, allow_closed=False, **kwargs):
+            if board["state"] != "open" and not allow_closed:
+                raise ValueError("board is not open")
+            return board
+
+        with mock.patch.object(otto_dev, "_dev_board", side_effect=board_read), \
+                mock.patch.object(otto_dev, "_dev_comments", return_value=comments):
+            posts = otto_dev._dev_plan_posts(SimpleNamespace())
+        self.assertEqual([post["kind"] for post in posts], ["MERGED"])
+
+    def test_unreadable_plan_board_still_yields_none(self):
+        import otto_dev
+        from unittest import mock
+
+        with mock.patch.object(otto_dev, "_dev_board", side_effect=ValueError("no board")):
+            self.assertEqual(otto_dev._dev_plan_posts(SimpleNamespace()), [])
+
+
 class DevCutContainsTests(unittest.TestCase):
     """A plan PR merged into main before release/<N>/main was cut has landed."""
 
