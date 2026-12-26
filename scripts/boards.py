@@ -73,10 +73,17 @@ def lane_names(release: str, root: Path = ROOT) -> list[str]:
     return sorted(set(names))
 
 
+def retired_board(issue: dict) -> bool:
+    """A cutover can leave the old issue open for historical reads."""
+    title = issue.get("title") or ""
+    return issue.get("state") == "closed" or bool(
+        re.search(r"^board: .+? \(archived\b", title, re.IGNORECASE))
+
+
 def search_boards(title: str, pattern: re.Pattern, *, root: Path = ROOT) -> list[dict]:
     q = urllib.parse.quote(f'repo:{planning_repository(root)} is:issue is:open in:title "{title}"', safe=":")
     found = api(f"/search/issues?q={q}&per_page=100")["items"]
-    return [i for i in found if pattern.match(i["title"])]
+    return [i for i in found if pattern.match(i["title"]) and not retired_board(i)]
 
 
 INITIATIVE_BOARD_TITLE = "board: initiative lead"
@@ -272,9 +279,13 @@ def compose(identity: dict, *, to: str, to_session: str, kind: str, reply_to: st
     return body
 
 
-def create_comment(board: int, body: str, root: Path = ROOT) -> int:
+def create_comment(board: int, body: str, root: Path = ROOT, *, explicit_run=False) -> int:
     """POST one issue comment through `gh issue comment` and return its id."""
     repo = planning_repository(root)
+    run = header_value(body, "run")
+    if run:
+        # Ordinary responses and interrupts do not use the scheduled-report writer.
+        check_root_run(api(f"/repos/{repo}/issues/{board}"), repo, board, run, explicit_run=explicit_run)
     result = subprocess.run(["gh", "issue", "comment", str(board), "--repo", repo, "--body-file", "-"],
                             input=body, check=True, capture_output=True, text=True)
     match = COMMENT_URL.fullmatch(result.stdout.strip())
@@ -297,6 +308,25 @@ def header_value(body: str, key: str) -> str:
     """A header field from the lines before the first blank line, or ''."""
     head = re.split(r"\r?\n\r?\n", body.lstrip("\r\n"), maxsplit=1)[0]
     return next((m[2] for m in HEADER_LINE.finditer(head) if m[1] == key), "")
+
+
+def declared_run(issue: dict) -> str:
+    """Some readers prepend the title. Ignore examples below the first blank line."""
+    body = issue.get("body") or ""
+    first, _, rest = body.partition("\n")
+    if first.rstrip("\r") == issue.get("title"):
+        body = rest
+    return header_value(body, "run")
+
+
+def check_root_run(issue: dict, repo: str, board: int, run: str, *, explicit_run=False):
+    if retired_board(issue):
+        raise ValueError(f"{repo}#{board} is archived or closed, verify the active board before posting")
+    declared = declared_run(issue)
+    if explicit_run and not declared:
+        raise ValueError(f"{repo}#{board} has no declared run to verify --board-run against")
+    if declared and declared != run:
+        raise ValueError(f"{repo}#{board} declares run {declared}, verify the selected run {run} before posting")
 
 
 def parse_since(value: str | None):
@@ -411,14 +441,7 @@ def post_report(args, identity, board, text):
     reader = default_board_reader(repository=repo, cwd=ROOT)
     # A carried board can still declare the previous release's run. Never
     # create a conflicting local binding, even on a pin predating the guard.
-    issue = reader.get_issue(repo, board)
-    root_body = issue.get("body") or ""
-    first, _, rest = root_body.partition("\n")
-    if first.rstrip("\r") == issue.get("title"):
-        root_body = rest
-    declared = header_value(root_body, "run")
-    if declared and declared != run:
-        raise ValueError(f"{repo}#{board} declares run {declared}, verify your saved run {run} before posting")
+    check_root_run(reader.get_issue(repo, board), repo, board, run)
     records = read_messages(reader, repository=repo, root_issue=board, run=run, extra_types=extra)
     previous = reconcile_posted(records, message_id, text)
     if previous.found:
@@ -467,6 +490,13 @@ def run_post(args) -> int:
     text = args.text if args.text is not None else Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
     if args.pulse and (args.type != "STATUS" or not args.slot):
         raise ValueError("--pulse requires --type STATUS and --slot")
+    if args.board_run is not None:
+        if (not args.board or args.type == "DEEP" or args.slot or
+                (args.type == "STATUS" and text.lstrip("\r\n").startswith("check-in:"))):
+            raise ValueError("--board-run is only for an ordinary message with an explicit --board")
+        if not re.fullmatch(r"\S+", args.board_run):
+            raise ValueError("--board-run needs a single declared run")
+        identity = dict(identity, run=args.board_run)
     if args.type == "DEEP":
         if any(v is not None for v in (args.state, args.next_at, args.ack)):
             raise ValueError("DEEP requires --slot only, not STATUS fields")
@@ -489,7 +519,7 @@ def run_post(args) -> int:
         print(body)
         return 0
     try:
-        print(create_comment(int(board), body))
+        print(create_comment(int(board), body, explicit_run=args.board_run is not None))
     except subprocess.CalledProcessError as exc:
         print(f"post failed: {(exc.stderr or exc.stdout or '').strip()}", file=sys.stderr)
         return 1
@@ -540,6 +570,8 @@ def main(argv: list[str] | None = None) -> int:
     pf = sub.add_parser("preflight", help="inspect the dispatcher's derived paths and tests without starting work")
     pf.add_argument("plan")
     pf.add_argument("cards", nargs="+")
+    pf.add_argument("--checkout", action="append", default=[], metavar="OWNER/REPO@SHA=PATH",
+                    help="inspect proof filenames at the exact local base (repeat for every repository)")
     w = sub.add_parser("whoami", help="Print this session's saved board identity, or --set it")
     w.add_argument("--set", nargs="+", metavar="KEY=VALUE", help="name=<name> session=<id> run=<run> board=<n>")
     po = sub.add_parser("post", help="Post one mailbox message with a header built from the saved identity")
@@ -548,6 +580,7 @@ def main(argv: list[str] | None = None) -> int:
     po.add_argument("--type", required=True, help="board message type, e.g. STATUS")
     po.add_argument("--reply-to", default="none", help="message id or comment id this answers (default none)")
     po.add_argument("--board", type=int, help="issue number (default: the identity's board)")
+    po.add_argument("--board-run", help="use this verified root run for one ordinary post to --board")
     src = po.add_mutually_exclusive_group()
     src.add_argument("--text")
     src.add_argument("--file")
@@ -570,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "preflight":
         import board_progress
         try:
-            return board_progress.preflight(args.plan, args.cards)
+            return board_progress.preflight(args.plan, args.cards, args.checkout)
         except (ValueError, OSError) as exc:
             print(exc, file=sys.stderr)
             return 1
