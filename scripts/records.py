@@ -404,6 +404,47 @@ def is_lane_brief(text: str) -> bool:
     return re.search(r"^\*\*Lane:\*\*", lane_header(text), re.M) is not None
 
 
+def lane_brief_files(root):
+    """Parsed lane briefs under releases/*/briefs/, keyed by root-relative path; files without **Lane:** are ignored."""
+    briefs = {}
+    for path in sorted((root / RELEASES).glob("*/briefs/*.md")):
+        text = path.read_text(encoding="utf-8")
+        if is_lane_brief(text):
+            relative = path.relative_to(root).as_posix()
+            briefs[relative] = lane_brief(text, relative)
+    return briefs
+
+
+def lane_targets(text, errors):
+    """Planning intent only. These numbers never enter releases or plan rows."""
+    targets = []
+    for value in re.findall(r"^\*\*Target release:\*\*([^\r\n]*)", lane_header(text), re.M):
+        value = value.strip()
+        if not re.fullmatch(r"[1-9][0-9]*", value) or not re.fullmatch(RELEASE_ID, value):
+            errors.append("**Target release:** needs a positive release number")
+        elif int(value) in targets:
+            errors.append(f"duplicate **Target release:** {value}")
+        else:
+            targets.append(int(value))
+    return targets
+
+
+def lane_proposals(root):
+    """A future lane has no approved delivery brief yet. Its filename gives the slug."""
+    for path in sorted((root / RELEASES / "targets").glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        errors = []
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", path.stem):
+            errors.append("use a lane slug as the filename")
+        targets = lane_targets(text, errors)
+        if not targets:
+            errors.append("add a **Target release:** line before the first ## heading")
+        if re.search(r"^\*\*(?:Releases|Go|State):\*\*", lane_header(text), re.M):
+            errors.append("delivery fields belong in an approved lane brief")
+        yield {"path": path.relative_to(root).as_posix(), "lane": path.stem, "state": "proposed",
+               "target_releases": targets, "releases": [], "errors": errors}
+
+
 def lane_brief(text: str, path: str) -> dict:
     """Parse one lane brief's shape. `path` is its root-relative posix path, which resolves the Plans links.
 
@@ -513,7 +554,9 @@ def lane_brief(text: str, path: str) -> dict:
     if LANE_PLACEHOLDER.search(launch):
         errors.append("## Launch still holds a template placeholder; write the lane orientation with its exact brief path")
 
+    targets = lane_targets(text, errors)
     return {"path": path, "lane": fields["Lane"], "releases": releases, "state": state,
+            "target_releases": targets,
             "go": fields["Go"], "plans": plans, "errors": errors}
 
 

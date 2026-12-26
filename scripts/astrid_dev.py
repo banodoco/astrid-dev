@@ -349,6 +349,10 @@ def main(argv=None, *, root=ROOT, registry=None):
     commands.add_parser("list", help="List each check's id, trigger and description")
     from project_query import add_arguments as add_project_arguments
     add_project_arguments(commands.add_parser("projects", help="Filter canonical project records and release allocations"))
+    lanes = commands.add_parser("lanes", help="List lane targets and declared release assignments")
+    lanes.add_argument("--target-release", "--targeted-release", type=int, help="Proposed release number")
+    lanes.add_argument("--release", type=int, help="Release declared in the lane brief")
+    lanes.add_argument("--json", action="store_true", help="Emit structured lane records")
     commands.add_parser("sync", help="Legacy spelling: regenerate declared Markdown views")
     views_command = commands.add_parser("views", help="Generated Markdown views")
     views_subcommands = views_command.add_subparsers(dest="views_action", required=True)
@@ -538,6 +542,9 @@ def main(argv=None, *, root=ROOT, registry=None):
             return int(bool(errors))
         from run_prepare import run
         return run(Path(root), args.number)
+    if args.command == "lanes":
+        from lane_query import run
+        return run(Path(root), args)
     if args.command == "projects":
         from project_query import run
         try:
