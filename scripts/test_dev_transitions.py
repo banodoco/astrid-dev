@@ -811,6 +811,71 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
                                          f"https://github.com/{self.PACK_REPO}/pull/102", [])
 
 
+class DevHandRecordedLandedUpgradeTests(unittest.TestCase):
+    """`task close --as orchestrator` upgrades a verified hand-recorded landed cell in place
+    (Chairman Option (b), 26 Dec 2026, #5476/8083780614; fault RM#1/8077414632)."""
+
+    DEV = "banodoco/astrid-dev"
+    SHA = "bc8b451b1a7795ce8d33a457843f0c99f360eba0"
+
+    def close(self, progress, *, landed_sha=None, as_role="orchestrator"):
+        import otto_dev as dev
+        from unittest import mock
+
+        ctx = SimpleNamespace(repository=self.DEV, release=18, number=142, branch_record="")
+        row = SimpleNamespace(task_id="PK-4b", outcome="Solve", scope="astrid-dev `tasks.md`",
+                              progress=progress)
+        args = SimpleNamespace(landed=f"{self.DEV}@{landed_sha or self.SHA}",
+                               receipt="https://github.com/banodoco/astrid-dev/pull/5871",
+                               run=None, ready_proof=None, claims_left="none", review=None,
+                               session="steerable-motion-orchestrator", as_role=as_role)
+        with mock.patch.object(dev, "_dev_carried_marker", return_value=None), \
+                mock.patch.object(dev, "_dev_carried_card_releases", return_value={"18"}), \
+                mock.patch.object(dev, "_dev_card_repositories", return_value={"astrid-agent"}), \
+                mock.patch.object(dev, "_dev_prior_landing",
+                                  side_effect=lambda c, r, repo, sha: (repo, sha, "release/18/main")), \
+                mock.patch.object(dev, "_dev_landing_receipt",
+                                  side_effect=lambda c, r, receipt, sha: receipt), \
+                mock.patch.object(dev, "_dev_close_session", return_value="steerable-motion-orchestrator"), \
+                mock.patch.object(dev, "_dev_board", return_value={"number": 4869, "state": "open"}):
+            return dev._dev_close_landed(SimpleNamespace(root=Path(".")), ctx, row, args, [])
+
+    def test_upgrades_a_hand_recorded_cell_in_place(self):
+        progress = (f"[x] landed {self.DEV}@{self.SHA} on main (PR #5871, head 8496d77c); "
+                    "hand-recorded")
+        _, _, _, upgraded, _ = self.close(progress)
+        self.assertEqual(
+            upgraded,
+            f"[x] landed {self.DEV}@{self.SHA} on release/18/main; accepted receipt "
+            "https://github.com/banodoco/astrid-dev/pull/5871; READY-PROOF none; claims left: none")
+
+    def test_upgrades_a_short_recorded_sha_that_prefixes_the_full_sha(self):
+        progress = f"[x] landed {self.DEV}@bc8b451b1a77 on main; hand-recorded"
+        _, _, _, upgraded, _ = self.close(progress)
+        self.assertIn(f"landed {self.DEV}@{self.SHA} on release/18/main", upgraded)
+
+    def test_a_manager_close_still_refuses_an_already_closed_hand_recorded_cell(self):
+        progress = (f"[x] landed {self.DEV}@{self.SHA} on main (PR #5871, head 8496d77c); "
+                    "hand-recorded")
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.close(progress, as_role=None)
+
+    def test_an_orchestrator_upgrade_refuses_a_sha_the_cell_does_not_name(self):
+        progress = f"[x] landed {self.DEV}@{'0' * 40} on main; hand-recorded"
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.close(progress)
+
+    def test_a_canonical_cell_is_still_verified_not_upgraded(self):
+        progress = (f"[x] landed {self.DEV}@{self.SHA} on release/18/main; accepted receipt "
+                    "https://github.com/banodoco/astrid-dev/pull/5871; READY-PROOF none; "
+                    "claims left: none")
+        # A canonical landing cell is accepted as-is (no upgrade needed); a wrong SHA is refused.
+        _, _, _, kept, _ = self.close(progress, as_role=None)
+        self.assertEqual(kept, progress)
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.close(progress, landed_sha="0" * 40, as_role=None)
+
+
 class DevPackVenuePairsTests(unittest.TestCase):
     """`_dev_pack_venue_pairs` gives each pack proof venue its own integration branch.
 

@@ -1330,6 +1330,20 @@ _DEV_LANDED_ONLY = re.compile(
 _DEV_RECORDS_LANDED_ONLY = re.compile(
     r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) on main; "
     r"proof (\S+); accepted receipt (\S+); READY-PROOF (\S+); claims left: (\S.*)")
+# The prose an orchestrator was forced to hand-record when `task close` refused to rewrite an
+# already-closed cell (RM#1/8077414632): names the repository and a (possibly short) SHA but
+# neither the canonical release/main landing form nor the records form. Ruled Option (b) by the
+# Chairman (26 Dec 2026, #5476/8083780614): keep the canonical forms strict and let
+# `task close --as orchestrator` upgrade this cell in place rather than refusing `already closed`.
+_DEV_HAND_RECORDED_LANDED = re.compile(
+    r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{7,40}) on \S+"
+    r"(?: \(PR #\d+, head [0-9a-f]+\))?; hand-recorded(?:\b.*)?")
+
+
+def _dev_hand_recorded_landing(progress):
+    """`(repository, short-SHA)` for a hand-recorded landed cell, or None for anything else."""
+    match = _DEV_HAND_RECORDED_LANDED.fullmatch(progress or "")
+    return (match[1].casefold(), match[2]) if match else None
 
 
 def _dev_pushes_nothing(row):
@@ -5431,8 +5445,15 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
             progress = f"[x] {closed_carried[2]}"
         pattern = _DEV_RECORDS_LANDED_ONLY if records else _DEV_LANDED_ONLY
         recorded = pattern.fullmatch(progress or "")
-        if (not recorded or recorded[1].casefold() != repository.casefold()
-                or recorded[2] != sha):
+        verified = (recorded is not None
+                    and recorded[1].casefold() == repository.casefold() and recorded[2] == sha)
+        # Option (b) (Chairman, 26 Dec 2026, #5476/8083780614): an orchestrator may upgrade a
+        # verified hand-recorded landing in place instead of re-running close on a fresh cell.
+        hand = None if recorded else _dev_hand_recorded_landing(progress)
+        upgrade = (hand is not None and hand[0] == repository.casefold()
+                   and sha.startswith(hand[1])
+                   and getattr(args, "as_role", None) == "orchestrator")
+        if not (verified or upgrade):
             raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
     ready = getattr(args, "ready_proof", None)
     if ready and not _DEV_COMMENT_LINK.fullmatch(ready):
