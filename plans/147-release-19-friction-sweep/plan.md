@@ -4,7 +4,7 @@
 
 **Goal:** Land bounded, non-gating `$0` CPU-only friction carries routed to Release 19, each proved by a focused check that fails on the release base before the fix and passes on the candidate, stopping cleanly at Release 19's freeze.
 
-**Status:** active
+**Status:** done
 
 **Owner:** i-08f6c995931bfd254
 
@@ -46,3 +46,5 @@ Consumes `banodoco/astrid-agent` `release/19/main` after `#866` forward-merges `
 ## Completion
 
 Every row is `landed` or `reclassified` with red-to-green evidence on `$0` CPU CI, `Later` is routed cleanly at Release 19's freeze, and the release-branch comparison is recorded. Checks use disposable fixtures on GitHub Actions; no GPU or paid coverage is claimed.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/1078; https://github.com/banodoco/astrid-dev/compare/a25e473d84037ce98c98d5f134fff1a0fcb08192...521cbed74856054fb286c780c126f2ba4d065979
