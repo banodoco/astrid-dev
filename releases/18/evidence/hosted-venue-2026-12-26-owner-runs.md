@@ -9,7 +9,7 @@ Qualifier: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`). Each §A run is on th
 | --- | --- | --- | --- | --- |
 | 1 | Windows task host journey (two shells) | astrid-agent `windows-journey.yml` | `51965779660` (jobs `pwsh.exe` + `powershell.exe`) | **PASS** |
 | 2 | Windows fresh install guard (long paths on/off) | astrid-agent `windows-install-guard.yml` | `51965789419` (2 jobs) | **PASS** |
-| 3 | Windows `direct-windows` fresh install | astrid-agent `journey.yml` | `51965874160` | **PASS** (incl. `Journey evidence (exact tuple)`) |
+| 3 | Windows `direct-windows` fresh install | astrid-agent `journey.yml` | `51965874160`; aggregate gate job `160674493499` (`Journey evidence (exact tuple)`, `## Journey evidence: PASS`, `15:22:16Z`) | **PASS** |
 | 4 | macOS `direct-macos-fresh` fresh install | astrid-agent `journey.yml` | `51965851274` | **FAIL** |
 | 5 | macOS `direct-macos` (`r0-handoff-then-update`) | astrid-agent `journey.yml` | `51965862001` | **FAIL** |
 | 6 | Linux Agent-writes-open-in-App | astrid-agent `row4-agent-writes-open.yml` | `51965802368` | **PASS** (`134 passed`) — **App source checkout, not an installed App binary** |
@@ -56,10 +56,22 @@ The owner dispatched matched **Release 17 controls** on the same R18 workflow, p
 - **Disposition this supports:** record the macOS install journey as an **inherited red / named limit** (fix at its roots in a green-mains plan), **not** as a freeze-reopening R18 regression. The Lead decides; the Qualifier does not accept failures.
 - **Artifact that would clear it:** a green macOS `direct-macos-fresh` + `direct-macos` on the frozen tuple.
 
+### C.1 — Verified source root cause (frozen `astrid-runtime@ee56b544d1`)
+
+Read-only source review at the frozen Runtime SHA, corroborating the Lead's verified attribution (`#6098/8096774225` §1). Zero reruns, zero frozen-branch edits.
+
+- **Failure #1 — `direct-macos-fresh` (task host never leaves `starting`).** `astrid-runtime:runtime_protocol/services.py:1204` gates the `pack-host` `state="running"` transition on `owner.phase == "running"` (`bound = not darwin_host or owner.phase == "running"`). `_DarwinHost.event()` advances `phase` to `"running"` only on a `"bind"` message (`services.py:337-339`), sent over the `ASTRID_RUNTIME_CUSTODY_SERVICE_LAUNCH_FD` passed to Darwin `pack-host` at `services.py:1110-1143`. Product `astrid-agent` never reads that FD or sends `"bind"`, so `phase` stays `"starting"` → readiness timeout (`services.py:1209-1211`) → `_DarwinHost.drain()` raises `"Darwin foreground drain is unavailable or spent"` (`services.py:399-400`, `self.phase != "reaped"`) → Runtime exits `1` → `launchd` respawns. The registration / ready-file path (`astrid/installer/backend.py#L387-L402`, ready file written) is therefore separate from, and cannot satisfy, the missing bind handshake.
+- **Failure #2 — `direct-macos` (`r0-handoff-then-update`, missing native owner authority).** `astrid-runtime:astrid_runtime/runtime_boundary.py:1381-1394` maps `OwnerPeerAbsent` → `retain_legacy_service_owner(...)` **on Linux only**; the Darwin branch (`:1395-1397`) calls `retain_owner_peer(...)` with no legacy fallback. An unbound Darwin rendezvous (`_address` → `<handoff_socket_parent>/astrid-owner-<sha256(instance_id)>/s`, `native_owner_peer.py:31-45`) raises `FileNotFoundError` in `_retain_darwin_owner_peer` (`native_owner_peer.py:257-294`; `:291-293` wraps `OSError` as `ProcessBindingError("native Darwin Runtime owner authority unavailable: …")`), which `runtime_boundary.py:1410-1411` re-raises as `BootstrapError("Runtime native cleanup refused: …")` — the exact `stop(old)` failure on both legs.
+- **Both code paths are byte-unchanged `759fa41ed8..ee56b544d1`**, so no R18 product change causes either failure — consistent with the R17 controls failing identically (§C).
+
 ## D. Source vs installed App (preserved)
 
 Run 6 exercises the App **source checkout** (`npm ci`) over `30` `opens-in-App` ops — **not an installed App binary**. The Tier-1 row "Agent writes open in the App" on an installed build stays **`unrun / held`**.
 
 ## E. R17 → R18 update/rollback kept distinct
 
-Rows A.4 / A.5 are **fresh-install** and **R9-handoff-then-update** legs — **not** the R17 → R18 update/rollback journey (Ubuntu-only `journey.yml` `update_rollback`, already **PASS ×2** `51871278960` / `51871289382` on the frozen tuple). The R17 → R18 update/rollback gate is unchanged and green.
+Rows A.4 / A.5 are **fresh-install** and **R9-handoff-then-update** legs — **not** the R17 → R18 update/rollback journey. **The R17 → R18 update & rollback gate is explicitly UNQUALIFIED for Windows and macOS** (never executed on any venue, R17 or R18): the only green R17 → R18 update/rollback receipt is the Ubuntu-only `journey.yml` `update_rollback` — **PASS ×2** (`51871278960` / `51871289382`) on the frozen tuple — and is **scoped to Linux only**.
+
+## F. Diff boundaries
+
+Produced solely by `astrid-r18-qualifier` on branch `qual/r18-checks`. It is **independent of the proposal-only `#6179`** (`records/18/proposal-16-plan-split-review` — Release 18 pre-Final 16-plan split review) and touches no file, branch or thread of it; the two are kept strictly separate. Nothing here is merged, and no frozen release branch is edited.
