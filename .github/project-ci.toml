@@ -18,6 +18,10 @@ project = [
 ]
 
 # These tests read live records from the named project.
-[by_project]
-110-app-demo-primitive = ["test_run_check_start.TestRunCases.test_check_start_rejects_accountable_template_in_real_plan_110_record"]
-141-steerable-motion-extraction = ["test_task_dispatch.TaskDispatchTests.test_pack_pr_card_spec_for_plan_141_ex2"]
+[[by_project]]
+projects = ["110-app-demo-primitive"]
+tests = ["test_run_check_start.TestRunCases.test_check_start_rejects_accountable_template_in_real_plan_110_record"]
+
+[[by_project]]
+projects = ["141-steerable-motion-extraction"]
+tests = ["test_task_dispatch.TaskDispatchTests.test_pack_pr_card_spec_for_plan_141_ex2"]
