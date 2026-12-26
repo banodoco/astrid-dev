@@ -573,6 +573,20 @@ candidate={"app":"0e1c9370721f1e6af183d425b7bd72c14b44e0b8","agent":"db6f9b3532d
 - **Also:** `sudo -n` is **missing** on `i-0b88ff94b46aa7da6` (Ubuntu 24.04.5, 2 vCPU), so the staged EC2-fallback runner cannot run in place.
 - **Artifact that would clear it:** (a) a broker grant for `workflow_dispatch` on `banodoco/astrid-agent` so the Qualifier dispatches the hosted `journey.yml` `update_rollback` rows directly; **or** (b) the Chairman runs the two hosted `journey.yml` `update_rollback` runs on the frozen tuple and posts the `update-rollback-receipts` run ids; **or** (c) a disposable `r18-proof-*` host with confirmed passwordless `sudo -n`.
 
+### 4.28 `R18 Phase-1 hosted-venue UNBLOCK` Verified — `direct-journey` GREEN / `three-products` INHERITED RED (`0` new); `update_rollback ×2` EXECUTING (`#5722/8080246268` ≙ `#4341/8080247347`, `2026-12-26T00:32Z`)
+
+Owner Proxy cleared §4.27.5 via artifact option (b): hosted `workflow_dispatch` on the frozen tuple, `r18-proof` lease `i-0b88ff94b46aa7da6` extended to `2026-12-26T08:28:22Z`. Independently verified by `astrid-r18-qualifier` via live broker `gh api` GET (`00:35Z..00:39Z`).
+
+| Dispatched run (frozen tuple) | Verdict (`00:39Z`) |
+| --- | --- |
+| `banodoco/astrid-agent` `51871278960` (`journey.yml` `update_rollback` #1/2) | `config` **PASS**; `update_rollback` **IN_PROGRESS** (steps 1–16 green, at `Establish isolated Linux user service manager`) |
+| `banodoco/astrid-agent` `51871289382` (`update_rollback` #2/2) | same, **IN_PROGRESS** |
+| `banodoco/astrid-app` `51870902597` (`direct-journey.yml`) | `direct-journey` job **PASS**; `three-products` job **FAIL** |
+
+**Run D `three-products` = INHERITED RED, `0` new (consistent with the `R334.1` OFF-GATE ruling, §4.18).** Report `{"unexpected":1,"flaky":1,"skipped":9}`: the 1 unexpected = `tests/e2e/local/three-products.spec.ts:1582` *M1 real gesture* — `astrid timelines visualize … --mode inputs` → `astrid timelines: error: unrecognized arguments: --mode inputs` (the App test calls a `--mode` flag the pinned Agent CLI `db6f9b3532` does not register; verified in `astrid/core/cli/domain_timelines.py@db6f9b3532`). The 1 flaky = `LM-4 non-image drop save and reopen: video` (Playwright `inconsistent test.use() options`; passed retry #1). **Byte-identical on the R17 served tree**: `banodoco/astrid-app` run `51716689378` (`main@c53bbbb7` = R17 served app), job `159873342309` — same test id, same `--mode` cause, same counts. By-`id` whole-run compare vs the published previous release ⇒ **`0` new / `0` fixed / inherited**; not attributable to any R18 frozen-tuple change. The 3 allowlisted `P39-R12-*` expected failures fell into the 9 cascaded skips, none newly fixed.
+
+**Next:** poll both `update_rollback` runs to completion (`update-attempt/report.json` stage list + `complete-receipt.json`/`receipt-validation.json`); `TF-1`/`TF-2`/non-Remotion `TF-3` still need the display-capable venue per `R343.1` Condition (3). `$50` Modal L40 reserve still `$0.00 / $50` (`0` containers); `R343.1` gates the unlock on `update_rollback` pass #1, not on `three-products`.
+
 ---
 
 ## 5. Qualification Checklist, `R314.1`/`R315.1` Ledger & Staged Phase-1 Inputs
