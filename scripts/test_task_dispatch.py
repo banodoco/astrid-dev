@@ -1523,6 +1523,38 @@ class TaskDispatchTests(unittest.TestCase):
         d.current_or_refresh(b"{}")
         c.execs.assert_not_called()
 
+    def test_a_fast_forward_installs_the_otto_pin_it_landed_before_the_rerun(self):
+        c = self.controller()
+        c.land("bump the pin")
+        sync = self.stub(d, "sync_otto_pin")
+        with self.assertRaisesRegex(SystemExit, "re-executed"):
+            d.current_or_refresh(b"{}")
+        sync.assert_called_once_with(c.ctl)
+
+    def test_sync_otto_pin_installs_the_landed_pin_with_the_setup_script(self):
+        problem = f"Otto {'a' * 12} is installed for /usr/bin/python3, but otto.toml pins {'b' * 12}; " \
+                  "from the astrid-dev checkout root run: bash env/otto-setup.sh"
+        seen = iter([problem, None])
+        with patch.object(d, "otto_pin_problem", side_effect=lambda root=None: next(seen)), \
+                patch.object(d.subprocess, "run") as setup:
+            d.sync_otto_pin(Path("/checkout"))
+        setup.assert_called_once_with(["bash", "env/otto-setup.sh"], cwd="/checkout", check=False)
+
+    def test_sync_otto_pin_stops_with_the_fix_when_the_landed_pin_will_not_install(self):
+        problem = f"Otto {'a' * 12} is installed for /usr/bin/python3, but otto.toml pins {'b' * 12}; " \
+                  "from the astrid-dev checkout root run: bash env/otto-setup.sh"
+        with patch.object(d, "otto_pin_problem", return_value=problem), \
+                patch.object(d.subprocess, "run") as setup:
+            with self.assertRaisesRegex(ValueError, "bash env/otto-setup.sh"):
+                d.sync_otto_pin(Path("/checkout"))
+        setup.assert_called_once()
+
+    def test_sync_otto_pin_leaves_an_editable_or_absent_install_alone(self):
+        with patch.object(d, "otto_pin_problem", return_value=None), \
+                patch.object(d.subprocess, "run") as setup:
+            d.sync_otto_pin(Path("/checkout"))
+        setup.assert_not_called()
+
     def test_refresh_is_bounded_across_reruns(self):
         c = self.controller()
         before = c.head()

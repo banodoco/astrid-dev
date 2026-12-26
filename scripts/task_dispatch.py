@@ -24,9 +24,26 @@ import time
 from types import SimpleNamespace
 import uuid
 
-from otto.config import load_workspace
-from otto.transitions import invoke
-import otto.runtime.routing as otto_routing
+# The dispatcher imports Otto at module load, so a pin bumped under a running pass (the fast-forward
+# below, or an operator) must be caught *before* those imports: an older Otto dies on a missing name
+# with a misleading ImportError instead of the one-line fix (#2696). `sync_otto_pin` re-installs the
+# pin the fast-forward just landed, so a self-refresh across a bump re-execs into the right Otto
+# (RM#1/8093570591).
+from otto_pin import otto_pin_problem
+
+_PIN_PROBLEM = otto_pin_problem(Path(__file__).resolve().parent.parent)
+if _PIN_PROBLEM:
+    raise SystemExit(_PIN_PROBLEM)
+
+try:
+    from otto.config import load_workspace
+    from otto.transitions import invoke
+    import otto.runtime.routing as otto_routing
+except ModuleNotFoundError as exc:
+    if exc.name != "otto":
+        raise
+    raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
+                     "bash env/otto-setup.sh") from None
 
 import ember_runner as runner
 import glm_runner as modal
@@ -2573,6 +2590,28 @@ def permit_identity_digest(identity):
     return hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def sync_otto_pin(root):
+    """Install the pin `otto.toml` now carries, before the rerun imports Otto.
+
+    A fast-forward can land a new `otto.toml` commit. The rerun imports Otto at module load, so the
+    pinned install must be in place *before* the re-exec: otherwise the rerun dies on the stale Otto
+    and the pass retries forever (`RM#1/8093570591`). Only a git install of another commit is
+    touched; an editable or absent install is left to the operator. A pin that will not install
+    stops the pass with the exact fix rather than re-execing into it."""
+    problem = otto_pin_problem(root)
+    if not problem:
+        return
+    print(f"otto.toml pin advanced; installing it before the rerun: {problem}",
+          file=sys.stderr, flush=True)
+    try:
+        subprocess.run(["bash", "env/otto-setup.sh"], cwd=str(root), check=False)
+    except OSError as exc:
+        raise ValueError(f"{problem} (could not run bash: {exc})") from None
+    problem = otto_pin_problem(root)
+    if problem:
+        raise ValueError(problem)
+
+
 def fast_forward(permit_digest):
     def git(*args):
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
@@ -2598,6 +2637,7 @@ def fast_forward(permit_digest):
     command("git", "merge", "--ff-only", "--quiet", target)
     if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
         raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
+    sync_otto_pin(ROOT)  # A landing that bumps otto.toml must be installed before the rerun imports Otto.
     print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
           f"({done + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
     sys.stdout.flush()
