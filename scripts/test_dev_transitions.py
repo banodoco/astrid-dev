@@ -811,6 +811,71 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
                                          f"https://github.com/{self.PACK_REPO}/pull/102", [])
 
 
+class DevHandRecordedLandedUpgradeTests(unittest.TestCase):
+    """`task close --as orchestrator` upgrades a verified hand-recorded landed cell in place
+    (Chairman Option (b), 26 Dec 2026, #5476/8083780614; fault RM#1/8077414632)."""
+
+    DEV = "banodoco/astrid-dev"
+    SHA = "bc8b451b1a7795ce8d33a457843f0c99f360eba0"
+
+    def close(self, progress, *, landed_sha=None, as_role="orchestrator"):
+        import otto_dev as dev
+        from unittest import mock
+
+        ctx = SimpleNamespace(repository=self.DEV, release=18, number=142, branch_record="")
+        row = SimpleNamespace(task_id="PK-4b", outcome="Solve", scope="astrid-dev `tasks.md`",
+                              progress=progress)
+        args = SimpleNamespace(landed=f"{self.DEV}@{landed_sha or self.SHA}",
+                               receipt="https://github.com/banodoco/astrid-dev/pull/5871",
+                               run=None, ready_proof=None, claims_left="none", review=None,
+                               session="steerable-motion-orchestrator", as_role=as_role)
+        with mock.patch.object(dev, "_dev_carried_marker", return_value=None), \
+                mock.patch.object(dev, "_dev_carried_card_releases", return_value={"18"}), \
+                mock.patch.object(dev, "_dev_card_repositories", return_value={"astrid-agent"}), \
+                mock.patch.object(dev, "_dev_prior_landing",
+                                  side_effect=lambda c, r, repo, sha: (repo, sha, "release/18/main")), \
+                mock.patch.object(dev, "_dev_landing_receipt",
+                                  side_effect=lambda c, r, receipt, sha: receipt), \
+                mock.patch.object(dev, "_dev_close_session", return_value="steerable-motion-orchestrator"), \
+                mock.patch.object(dev, "_dev_board", return_value={"number": 4869, "state": "open"}):
+            return dev._dev_close_landed(SimpleNamespace(root=Path(".")), ctx, row, args, [])
+
+    def test_upgrades_a_hand_recorded_cell_in_place(self):
+        progress = (f"[x] landed {self.DEV}@{self.SHA} on main (PR #5871, head 8496d77c); "
+                    "hand-recorded")
+        _, _, _, upgraded, _ = self.close(progress)
+        self.assertEqual(
+            upgraded,
+            f"[x] landed {self.DEV}@{self.SHA} on release/18/main; accepted receipt "
+            "https://github.com/banodoco/astrid-dev/pull/5871; READY-PROOF none; claims left: none")
+
+    def test_upgrades_a_short_recorded_sha_that_prefixes_the_full_sha(self):
+        progress = f"[x] landed {self.DEV}@bc8b451b1a77 on main; hand-recorded"
+        _, _, _, upgraded, _ = self.close(progress)
+        self.assertIn(f"landed {self.DEV}@{self.SHA} on release/18/main", upgraded)
+
+    def test_a_manager_close_still_refuses_an_already_closed_hand_recorded_cell(self):
+        progress = (f"[x] landed {self.DEV}@{self.SHA} on main (PR #5871, head 8496d77c); "
+                    "hand-recorded")
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.close(progress, as_role=None)
+
+    def test_an_orchestrator_upgrade_refuses_a_sha_the_cell_does_not_name(self):
+        progress = f"[x] landed {self.DEV}@{'0' * 40} on main; hand-recorded"
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.close(progress)
+
+    def test_a_canonical_cell_is_still_verified_not_upgraded(self):
+        progress = (f"[x] landed {self.DEV}@{self.SHA} on release/18/main; accepted receipt "
+                    "https://github.com/banodoco/astrid-dev/pull/5871; READY-PROOF none; "
+                    "claims left: none")
+        # A canonical landing cell is accepted as-is (no upgrade needed); a wrong SHA is refused.
+        _, _, _, kept, _ = self.close(progress, as_role=None)
+        self.assertEqual(kept, progress)
+        with self.assertRaisesRegex(ValueError, "already closed"):
+            self.close(progress, landed_sha="0" * 40, as_role=None)
+
+
 class DevPackVenuePairsTests(unittest.TestCase):
     """`_dev_pack_venue_pairs` gives each pack proof venue its own integration branch.
 
@@ -2265,7 +2330,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         executable.chmod(0o755)
         # The current Otto board interface is explicit: a configured shared
         # send store, a permitted poster login, and destination credentials
-        # verified through `_api`. The fixture supplies all three locally:
+        # verified through `github_api`. The fixture supplies all three locally:
         # a throwaway SQLite store in the temp home, a fictional poster, and
         # a fake token that the fake transport below verifies. No real
         # credential or network authority is involved.
@@ -2284,7 +2349,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        # Replace Otto's `_api` transport with the same fake REST state the
+        # Replace Otto's `github_api` transport with the same fake REST state the
         # fake `gh` executable serves, in the current credentials form. The
         # executable remains the state engine; this shim only adds the
         # `/user` identity answer and the provider identity fields (poster,
@@ -2347,7 +2412,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import otto_dev
 
         otto_dev._DEV_API_CREDENTIALS = None
-        transport = patch.object(otto.effects, "_api", fake_api)
+        transport = patch.object(otto.effects, "github_api", fake_api)
         transport.start()
         self.addCleanup(transport.stop)
         bytecode = patch.object(sys, "dont_write_bytecode", True)
@@ -2449,11 +2514,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import hashlib
 
         # Inspect the entire authored source tree as well as the fake board.
-        # Git objects and Python caches are not authored transition effects.
+        # Git objects, Otto's local control state (`.otto/`, which the
+        # repository keeps out of git) and Python caches are not authored
+        # transition effects.
         result = {}
         for path in self.root.rglob("*"):
             relative = path.relative_to(self.root)
-            if (".git" in relative.parts or "__pycache__" in relative.parts
+            if (".git" in relative.parts or ".otto" in relative.parts
+                    or "__pycache__" in relative.parts
                     or path.is_symlink() or not path.is_file()):
                 continue
             result[relative.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -3449,6 +3517,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         state["runs"][run]["conclusion"] = "success"
         self.set_state(state)
         self.accepted("review-start", *review(self.REVIEWER, self.base))
+
+    def test_review_start_accepts_a_records_card_closed_without_a_ready_proof(self):
+        # PK-4b (#4871 8088138780): task close defaults --ready-proof to "none" on an
+        # astrid-dev records card, so the review must accept the verified records landing
+        # without a READY-PROOF comment naming its head. The dependency check binds the
+        # merged records PR, the green run on its PR head and the accepted RULING receipt.
+        landed, _head, receipt, run = self.records_landing()
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            self.plan_branch, f"release/17/plan-{self.plan}"), encoding="utf-8")
+        self.accepted("task-close", *self.records_close_args(landed, receipt, run))
+        self.assertIn("READY-PROOF none", self.tasks.read_text(encoding="utf-8"))
+        self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
+                      "--reviewer", self.REVIEWER, "--base", self.base, "--head", landed)
 
     def test_close_records_pr_refuses_wrong_repository_and_evidence(self):
         landed, head, receipt, run = self.records_landing()
@@ -5005,7 +5087,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.two_plan_lane()
         self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
-        send, lock = otto.effects._api, threading.Lock()
+        send, lock = otto.effects.github_api, threading.Lock()
 
         def run(args, scope=otto_dev._dev_reads_once):
             reads = Counter()
@@ -5015,7 +5097,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                     reads[method, endpoint] += 1
                 return send(method, endpoint, payload, credentials=credentials)
 
-            with mock.patch.object(otto.effects, "_api", api), \
+            with mock.patch.object(otto.effects, "github_api", api), \
                     mock.patch.object(otto_dev, "_dev_reads_once", scope):
                 return otto_dev._dev_task_ready_lines(self.workspace, args), reads
 

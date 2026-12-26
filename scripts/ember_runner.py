@@ -40,7 +40,7 @@ _CODEX_WORKER = re.compile(r"^codex(?:[/-]|$)")
 _MANAGED_DEFAULTS = {
     "N": ("deepseek-flash", modal.MANAGED_DEEPSEEK_MODEL, None),
     "X": (PARENT_PROVIDER, "aws/us.anthropic.claude-sonnet-5-5", "default"),
-    "S": (PARENT_PROVIDER, "gcp/google/gemini-4-neon", "high"),
+    "S": (PARENT_PROVIDER, "gcp-native/gemini-4-neon", "high"),
 }
 
 

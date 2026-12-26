@@ -817,7 +817,7 @@ b.build_packages(root)
         with _build_lock(output.parent.resolve()):
             with self.assertRaisesRegex(RuntimeError, "another skill build"):
                 build_packages(self.root)
-        def change_source(stage, expected, config):
+        def change_source(stage, expected, config, layers=None):
             result = _build_output(stage, expected)
             source.write_text(source.read_text() + "\nLater.\n")
             return result
@@ -981,7 +981,7 @@ with b._build_lock(Path(sys.argv[1])):
     def test_unexpected_output_during_first_build_is_preserved(self):
         from skill_builder import _build_output
         output = self.root / ".generated" / "skills"
-        def foreign_appears(stage, expected, config):
+        def foreign_appears(stage, expected, config, layers=None):
             actions = _build_output(stage, expected)
             output.mkdir()
             (output / "foreign").write_text("keep")
@@ -1070,8 +1070,8 @@ import sys
 import skill_builder as b
 from otto.skills import builder as engine
 original = engine._build_output
-def pause(stage, expected, config):
-    result = original(stage, expected, config)
+def pause(stage, expected, config, layers=None):
+    result = original(stage, expected, config, layers=layers)
     print('staged', flush=True)
     sys.stdin.read(1)
     return result

@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "156893cab11fd9ff86d4e3cb075fe8e499ed8f86"
+commit = "fba674ddff25355e2b5d6d4394cfe337464c9a58"
 
 [workspace]
 name = "astrid-dev"
@@ -28,7 +28,7 @@ observation = "Evidence from a run or actual use, before choosing a change."
 usertest = "A report from a user test or journey."
 meta = "Friction or improvement in the development process."
 
-# Otto supplies STATUS, REQUEST, DECISION, DONE and BLOCKED.
+# Otto supplies STATUS, REQUEST, DECISION, DONE, BLOCKED and DEEP.
 [boards.types]
 ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use STATUS)."
 READY-PROOF = "Present an exact task candidate with proof and remaining claims."
@@ -54,7 +54,6 @@ ESCALATION = "Send a decision or impediment up a level."
 RULING = "Record a ruling by the responsible authority (as DECISION)."
 NOTE = "Record a note for the board's readers."
 HANDOVER = "Hand in-flight work to a replacement: each open item's head, continue ref, claims left and next step."
-DEEP = "Report a lane deep-dive: window, pattern, evidence, change made, escalation."
 
 [paths]
 agent = "agent"

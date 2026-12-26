@@ -1330,6 +1330,20 @@ _DEV_LANDED_ONLY = re.compile(
 _DEV_RECORDS_LANDED_ONLY = re.compile(
     r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) on main; "
     r"proof (\S+); accepted receipt (\S+); READY-PROOF (\S+); claims left: (\S.*)")
+# The prose an orchestrator was forced to hand-record when `task close` refused to rewrite an
+# already-closed cell (RM#1/8077414632): names the repository and a (possibly short) SHA but
+# neither the canonical release/main landing form nor the records form. Ruled Option (b) by the
+# Chairman (26 Dec 2026, #5476/8083780614): keep the canonical forms strict and let
+# `task close --as orchestrator` upgrade this cell in place rather than refusing `already closed`.
+_DEV_HAND_RECORDED_LANDED = re.compile(
+    r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{7,40}) on \S+"
+    r"(?: \(PR #\d+, head [0-9a-f]+\))?; hand-recorded(?:\b.*)?")
+
+
+def _dev_hand_recorded_landing(progress):
+    """`(repository, short-SHA)` for a hand-recorded landed cell, or None for anything else."""
+    match = _DEV_HAND_RECORDED_LANDED.fullmatch(progress or "")
+    return (match[1].casefold(), match[2]) if match else None
 
 
 def _dev_pushes_nothing(row):
@@ -2257,14 +2271,14 @@ def _dev_api_credentials(endpoint):
     if _DEV_API_CREDENTIALS is None:
         # Concurrent readers must not each resolve credentials again. The
         # resolution itself must not spend a provider read: Dev reads need
-        # only the token Otto's `_api` extracts, so build the scoped
+        # only the token Otto's `github_api` extracts, so build the scoped
         # credentials directly (Otto's post paths still verify via `/user`).
         with _DEV_API_CREDENTIALS_LOCK:
             if _DEV_API_CREDENTIALS is None:
                 import os
                 import subprocess
 
-                from otto.effects import Credentials, Destination, _board_binding
+                from otto.effects import Credentials, Destination, board_binding
 
                 token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
                 if not token:
@@ -2281,7 +2295,7 @@ def _dev_api_credentials(endpoint):
                         "GitHub credentials unavailable for Dev API reads; "
                         "configure GH_TOKEN/GITHUB_TOKEN or gh auth")
                 try:
-                    _path, poster = _board_binding()
+                    _path, poster = board_binding()
                 except Exception:
                     poster = os.environ.get("OTTO_BOARD_POSTER") or "otto-dev"
                 _DEV_API_CREDENTIALS = Credentials(
@@ -2294,7 +2308,7 @@ def _dev_api_send(method, endpoint, payload=None):
     # The same REST-only transport as Otto's generic issue/comment effects.
     # Reads go through the conditional-request cache, where an unchanged read
     # is free; a test that replaces Otto's transport keeps its fake.
-    from otto.effects import _api
+    from otto.effects import github_api as _api
     import gh_cache
 
     read = method == "GET" and payload is None
@@ -2520,15 +2534,15 @@ def _dev_managed_board(ctx, board):
     write". Such a board takes Otto's logical writer instead.
     """
     try:
-        from otto.effects import (_BoardRoutingStore, _board_binding, _repository_name,
-                                  _segment_key)
+        from otto.boards import segment_key
+        from otto.effects import _BoardRoutingStore, board_binding, _repository_name
     except ImportError:  # an Otto without the board-routing store has no managed boards
         return False
     try:
-        path, _poster = _board_binding()
+        path, _poster = board_binding()
         repo = _repository_name(ctx.repository).lower()
         store = _BoardRoutingStore(path)
-        return store.metadata("segment", _segment_key(repo, board["number"])) is not None
+        return store.metadata("segment", segment_key(repo, board["number"])) is not None
     except Exception:  # an unreadable binding or store is not an enrolled board
         return False
 
@@ -5431,8 +5445,15 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
             progress = f"[x] {closed_carried[2]}"
         pattern = _DEV_RECORDS_LANDED_ONLY if records else _DEV_LANDED_ONLY
         recorded = pattern.fullmatch(progress or "")
-        if (not recorded or recorded[1].casefold() != repository.casefold()
-                or recorded[2] != sha):
+        verified = (recorded is not None
+                    and recorded[1].casefold() == repository.casefold() and recorded[2] == sha)
+        # Option (b) (Chairman, 26 Dec 2026, #5476/8083780614): an orchestrator may upgrade a
+        # verified hand-recorded landing in place instead of re-running close on a fresh cell.
+        hand = None if recorded else _dev_hand_recorded_landing(progress)
+        upgrade = (hand is not None and hand[0] == repository.casefold()
+                   and sha.startswith(hand[1])
+                   and getattr(args, "as_role", None) == "orchestrator")
+        if not (verified or upgrade):
             raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")
     ready = getattr(args, "ready_proof", None)
     if ready and not _DEV_COMMENT_LINK.fullmatch(ready):
@@ -6996,12 +7017,20 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
             if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
                 raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
-            if not proof or links != [ready] or proof[1].casefold() != repository or proof[3] != head:
+            # A records card may close with no READY-PROOF comment: task close defaults
+            # --ready-proof to "none" on an astrid-dev records card (#4871 8088138780,
+            # Plan 142 PK-4b). The dependency check above already verified its merged
+            # records PR, the green run on that PR's head and the accepted RULING
+            # receipt, so the landing itself binds the card. Only a READY-PROOF that is
+            # present must name the head and come from a recorded holder.
+            if ready != "none" and (not proof or links != [ready]
+                                    or proof[1].casefold() != repository or proof[3] != head):
                 raise ValueError(f"{other.task_id}: READY-PROOF must identify the records PR head")
-            chain = _dev_holder_chain(ctx, board, other.task_id)
-            if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
-                raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
-            authors.add(_dev_author(message))
+            if proof is not None:
+                chain = _dev_holder_chain(ctx, board, other.task_id)
+                if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
+                    raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
+                authors.add(_dev_author(message))
             continue
         recorded_merge = direct[2] if direct else merged[1]
         landed = recorded_merge
