@@ -18,6 +18,8 @@
 
 **Review rounds:** RS1 at most 1 round on the author/test/update boundary and trust scope, then R at most 2 rounds on the integrated result (total at most 3). (`release-19-lead` delegated recording, 21 Dec 2026; matches the owner's recorded Release 19 cap `RS1<=1, R<=2` and the [lane brief § Reviews](../../releases/19/briefs/molten-workspace.md).)
 
+**R19 witness tuple (re-pinned 26 Dec 2026):** `astrid-app` `release/19/main` @ `1b0933371d` · `astrid-agent` `release/19/main` @ `d459c13c` · `astrid-runtime` `release/19/main` @ `fb305cc0`; Plan 41's product code is landed on this tuple, which the lane's freeze witness runs on — see the [molten witness run-sheet](../../releases/19/evidence/molten-witness-run-sheet.md) (release-19-lead DECISION `R19-MW-WITNESS-PREP`, 26 Dec 2026).
+
 **Readiness:** 2026-12-23 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; [x] plan branches open at the pinned bases (`astrid-app release/19/plan-41 @ e7ad73e88d`, `astrid-agent release/19/plan-41 @ 895d7695`) with card `41-1` as the first dispatch; sources sha256:fbc229d5eee496f2845fb7f9ab3e220d78c87bd1c791d302dd0902693f55ce68
 ## Owner decisions
 
