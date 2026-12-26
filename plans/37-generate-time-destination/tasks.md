@@ -52,7 +52,7 @@ The cases, each a test node:
 
 **Outcome:** one typed `Destination` (frozen dataclass plus a JSON Schema `SCHEMA`, version `1`), used by the SDK, the CLI and `land`. **Authority:** CPU only.
 
-1. **Shape:** `{variant_of: str | {generation_id, variant_id}, primary: "preserve" | "promote", timeline: {timeline, track, at: number | "end", for?: number}}`. Every field is optional; unknown keys are refused.
+1. **Shape:** `{variant_of: str or {generation_id, variant_id}, primary: "preserve" or "promote", timeline: {timeline, track, at: number or "end", for?: number}}`. Every field is optional; unknown keys are refused.
 2. **`parse(value)`** validates against `SCHEMA` and returns `Destination`. `primary: "promote"` without `variant_of` is refused.
 3. **`resolve_variant(client, project, destination)`:** move `_resolve_generation_variant` and `_validate_variant_controls` here from `sdk/invocation.py:2449-2562`, unchanged except for D9: a bare generation id resolves to its primary variant.
 4. **Stable refusal codes:** `unknown_generation`, `unknown_variant`, `other_project`, `promote_needs_variant_of`, `invalid_destination`. G2 writes plain working messages; G6 sets their final wording.
@@ -85,7 +85,7 @@ It returns the resolved `at`, with `"end"` becoming the end of that track, and t
 **Outcome:** `generate(..., destination=...)` and its image, video and audio aliases apply all three parts from one call. **Authority:** CPU only. **Delegate to N helpers:** the caller census for the deleted controls, the mechanical edits and running the checks.
 
 1. **Before admission:** `parse`, `resolve_variant` and `preflight_timeline`. Any refusal returns before a run or task row exists. `wait=False` with a `timeline` part is refused, pointing to `generate land` (D5).
-2. **Lineage and promotion:** the publication effect is built from the `Destination`: `generation.variant.append` with `primary_policy`, or `generation.publish_v1`. This happens on the single route Plan 32 R18-2 leaves, so default slots get it too (G1 case 2 flips). Delete the top-level `variant_of`/`primary` controls (`sdk/invocation.py:4508-4526`) and their `generation_publication` declarations in `pack.yaml`. `git grep -n "variant_of=\|primary=" -- astrid` shows only the destination code.
+2. **Lineage and promotion:** the publication effect is built from the `Destination`: `generation.variant.append` with `primary_policy`, or `generation.publish_v1`. This happens on the single route Plan 32 R18-2 leaves, so default slots get it too (G1 case 2 flips). Delete the top-level `variant_of`/`primary` controls (`sdk/invocation.py:4508-4526`) and their `generation_publication` declarations in `pack.yaml`. `git grep -n -e "variant_of=" -e "primary=" -- astrid` shows only the destination code.
 3. **After settlement:** `land(client, task_id, destination)` reads `generation_variant` or `generation_publish_v1` from the task result (Runtime `store.py:6209-6218`). It then calls `TimelineSession.add_media(source={asset: variant_id, generation_id, variant_id}, on=at, duration=length, track=track, idempotency_key="generate-destination:" + task_id)`. That call is told not to create tracks: one keyword on `media_add._placement_commands`, default unchanged for other callers.
 4. **The result block:** `destination: {variant: {generation_id, variant_id, primary}, timeline: {status, clip_id, revision_id, reason, retry}}`.
 5. **Partial failure:** the generation is never rolled back. If the commit is refused or conflicts after the session's normal rebase, or its outcome is unknown, then `timeline.status` is `failed`, with the timeline error code as `reason` and the exact `astrid generate land TASK_ID --timeline … --track … --at …` as `retry`. An unknown outcome keeps the outbox flight, so `land` resends the same flight.
@@ -102,10 +102,10 @@ It returns the resolved `at`, with `"end"` becoming the end of that track, and t
 
 **Outcome:** the CLI matches the SDK, and the skill shows the one-call form. **Authority:** CPU only.
 
-1. **Flags** on `generate image|video|audio` and `generate workflow`:
+1. **Flags** on `generate image`, `generate video`, `generate audio` and `generate workflow`:
    - `--variant-of GEN[:VARIANT]`;
    - `--promote`;
-   - `--timeline TL --track ID --at SECONDS|end [--for SECONDS]`;
+   - `--timeline TL --track ID --at SECONDS` (or `--at end`) `[--for SECONDS]`;
    - `--destination-json FILE`, exclusive with the flags.
    All of them go through `Destination.parse`.
 2. **`astrid generate land TASK_ID --timeline … --track … --at …`** runs only the timeline step, idempotent by task id.
