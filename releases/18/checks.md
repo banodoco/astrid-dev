@@ -4,7 +4,7 @@
 **Sole Release Authority:** `release-18-lead` (board [`#4341`](https://github.com/banodoco/astrid-dev/issues/4341))
 **Governing docs:** [Release 18](../18.md) · [Release 18 draft bar](qualification.md) · [Release qualification workstream](../../agent/shared/workstreams/release-qualification.md) · [Release 17 served baseline](../17.md)
 **Phase:** **Phase 1 (Post-Freeze Qualification) — UNLOCKED `2026-12-24T04:15Z`** by `R343.1` (`CUT / FREEZE`). The `$50` Modal L40 Phase-1 reserve moves from fenced to **pre-authorised**: it unlocks only once this Freeze fold lands **and** `update_rollback` pass #1 clears (0 freeze-reopening harm), on exact frozen `db6f9b3532` + `0e1c937072` + `d9cdf4dd75`, hard stop `$50`. `--workspace home` is never install proof; one owner-authorised early engine-layer smoke (`#5722/7979690111`, `R315.1` item 4) was charged to the `$20` acceleration grant (total R18 GPU ceiling `$70`).
-**Checkpoint UTC:** `2026-12-26T00:50Z`
+**Checkpoint UTC:** `2026-12-26T01:10Z`
 **Verdict:** **`CUT / FREEZE` — R18 immutable candidate frozen (`R343.1`, `#4341/8020162738` ≙ `#5722/8020178622`, `2026-12-24T04:15Z`); `astrid-agent@db6f9b3532d1` Whole-Run `ACCEPT` (`R340.1`/`R341.1`) intact; `astrid-app` advanced `c319703525 → 0e1c937072` (post-`#551` merge).** Phase-1 CPU `update_rollback ×2` = **`PASS`** on the frozen tuple (`0` freeze-reopening harm, §4.28), so `R343.1`'s conditional Modal L40 unlock is CLEARED; `TF-4` + Remotion half of `TF-3` = `not supported on frozen R18 candidate (product/recipe gap, #4449/8018476457)`, non-gating (`R342.1`). The machinery `TOOL-FAULT` (hosted `journey.yml` dispatch + `sudo -n`) is **CLEARED** — §4.28.
 
 ---
@@ -590,6 +590,28 @@ Owner Proxy cleared §4.27.5 via artifact option (b): hosted `workflow_dispatch`
 **GPU unlock condition CLEARED.** `R343.1`'s conditional Modal L40 gate required (a) the `#5728` freeze fold and (b) `update_rollback` pass #1 clean with `0` freeze-reopening harm. (b) is now met (`51871278960 = PASS`); (a) is on the `qual/r18-checks` branch (§4.27 fold, commit `23da88d0`). Fence still `$0.00 / $50` (`omp-modal container list` = `0`, probed `00:50Z`). The Phase-1 L40 gate is the next Phase-1 unit — a multi-hour matrix within the owner's `$50` cap, requiring cost reconciliation + a final `0`-container census — and is **not started inside this tick** (bounded-exposure rule).
 
 **Next:** drive the Phase-1 Modal L40 gate on exact `db6f9b3532` + `0e1c937072` + `d9cdf4dd75` per `R343.1`/`gpu-validate`; `TF-1`/`TF-2`/non-Remotion `TF-3` still need the display-capable venue per `R343.1` Condition (3).
+
+### 4.29 `R351.1` — `update_rollback ×2` receipts INDEPENDENTLY RE-VERIFIED (`0` freeze-reopening harm) & `$50` Modal L40 Phase-1 GPU gate UNLOCKED (`#5722/8080498996` ≙ `#4341`, lead note `#5722/8080546260`, `2026-12-26T00:47Z`)
+
+Independent re-verification by `astrid-r18-qualifier` (`01:00Z..01:08Z`) of **both** `update-rollback-receipts` artifacts via broker `gh api` GET → `gh api .../actions/artifacts/<id>/zip` → extract (run #1 artifact `17881869975` `4,713,921 B`, run #2 artifact `17883060029` `4,757,714 B`, neither expired).
+
+| Receipt field | Run #1 (`51871278960`) | Run #2 (`51871289382`) |
+| --- | --- | --- |
+| `report.json` `status` | `pass` | `pass` |
+| stages | **13/13 `pass`** (`admission, baseline, before_projection, candidate_projection, candidate_save, failure, final_projection, fixture, old_edit, reupdate, rollback, rollback_projection, update`) | **13/13 `pass`** (identical set) |
+| `failures` / `cleanup` | `{}` / `pass` | `{}` / `pass` |
+| `receipt_validation.errors` | `[]` | `[]` |
+| `rollback_verification` | `pass` | `pass` |
+| `complete-receipt` `candidate` | `agent db6f9b3532…`, `app 0e1c937072…` (+3 artifact SHA-256) | identical |
+| manifest `sha256` | **`1a2067d714830109c767f96a95661842440edd3b38c07db1a29d544b403130b2`** (= `R343.1` frozen) | identical |
+| `served` | `release 17`, `app c53bbbb7869a…` | `release 17`, `app c53bbbb7869a…` |
+| identity trace | `pre-update` health `release 17` → native refusal `fault/reject.log` `step=switched … ECONNREFUSED` → `final` health `release 18` (schema `d21fd2df…`) | identical shape (distinct realm/epoch) |
+
+Manifest bytes decode to `release 18`, `version 0.1.2`, `runtime sha ee56b544d1…`, `vibecomfy sha d9cdf4dd75…`, `poms_packs 81dcf0b499…`. Legacy `post_update_identity` stays `not-run` on both (known; receipt validation covers identity). **Verdict: `0` freeze-reopening harm on the exact frozen tuple — `R343.1` §3.3 unlock conditions (a) `#5728` freeze fold (commits `23da88d0`→`891c1d02`) and (b) `update_rollback` pass #1 clean are BOTH MET.**
+
+**`three-products` by-id comparison (`R351.1` item 1):** recorded in §4.28/§4.18 — `astrid-app` `51870902597` `three-products` `1 unexpected + 1 flaky`, byte-identical by ID to the R17 served tree (`51716689378`/job `159873342309` on `main@c53bbbb7`; same `three-products.spec.ts:1582` `astrid timelines visualize --mode inputs` + `LM-4` flaky) = **`0` new / inherited, OFF-GATE (`R334.1`)**.
+
+**Phase-1 Modal L40 GPU gate (Q4 live leg) — UNLOCKED, not yet run.** Pre-flight `2026-12-26T01:05Z`: `omp-modal container list` = **`0` active containers**; no GPU-app charges today. The gate is a bounded multi-slot matrix on the installed frozen candidate (`db6f9b3532` + `0e1c937072` + served pin `d9cdf4dd75`) within the owner's **`$50`** hard stop. **Artifact that clears Q4:** a Phase-1 L40 run receipt (per-slot/template pass-fail on the frozen SHA) + exact billed spend + final `omp-modal container list` = `0` census. Harness re-pinned to the frozen candidate is staged from the accepted Phase-0 smoke (`evidence/gpu-validation/2026-12-23-507f4b21-h3av-smoke.md`: 3/3 apps PASS, `$0.1276`); engine pins are byte-identical on `507f4b21→db6f9b3532` (`recipe.linux-cu130.json`/`pins.json` unchanged by `#987`). Paid RunPod rented execution stays disabled; publication stays `@peteromallet`-only.
 
 ---
 
