@@ -1,5 +1,7 @@
 # Dependable environment setup and recovery
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302`):** Proposed pause preserving open rows `94-G` and `94-P` (`ER-P1`; paid RunPod rental stays disabled and unadvertised per owner `#2696/7642804562`). **Custodian:** `fixes-orchestrator` (`#4423`). **Restart condition:** `90/WS-16` landing (for `94-G`); Plan 36 + Plan 35 `S35-4c` + Plan 38 `38-11..13` + explicit owner paid-route spend/policy GO (for `94-P`).
+
 > **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). No new branch yet. Keep paid routes disabled. 94-G waits on WS-16.
 
 > **12 Dec 2026 scope update.** [The owner moved 94-P (ER-P1) to Release 18](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7642804562). Paid RunPod rental stays disabled and unadvertised in Release 17. Local setup and recovery remain in Release 17. Preserve all unresolved paid safety claims for the [continuation](tasks.md).
@@ -12,7 +14,7 @@
 
 **Goal:** When a creator has no usable ComfyUI, Astrid offers one separate install with its real cost stated, sets it up safely and resumably after one consent, proves the GPU computes, and delivers an image in the editor, with the agent never improvising.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** core-orchestrator
 
