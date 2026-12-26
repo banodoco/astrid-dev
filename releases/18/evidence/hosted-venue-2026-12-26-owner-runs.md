@@ -1,7 +1,7 @@
 # R18 Hosted-Venue Verification — Owner-dispatched frozen-SHA runs (`2026-12-26T15:2xZ`)
 
 Authority: Owner `@peteromallet` REQUEST [`#5722#issuecomment-8096184714`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8096184714) (reply_to `8096064338`, the `$0` disposable-venue audit on `#6098`).
-Qualifier: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`). Every run is on the frozen tuple — Agent `db6f9b3532d120a35468609df3f115cf074de4bb`, App `0e1c9370721f1e6af183d425b7bd72c14b44e0b8`, Runtime `ee56b544d1cee829fd08758c72971372826c29fa`, Pinokio `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb`, VibeComfy installed pin `d9cdf4dd75` / cut `56b514392f`. Zero dispatches by the Qualifier, zero ref edits, `$0` spend.
+Qualifier: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`). Each §A run is on the frozen R18 tuple — Agent `db6f9b3532d120a35468609df3f115cf074de4bb`, App `0e1c9370721f1e6af183d425b7bd72c14b44e0b8`, Runtime `ee56b544d1cee829fd08758c72971372826c29fa`, Pinokio `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb`, VibeComfy installed pin `d9cdf4dd75` / cut `56b514392f`. **§C additionally reports matched Release 17 controls, which are NOT R18 reruns** (served R17 manifest `36c94a41850d…`; Agent `4bb39aa88ff5`, App `c53bbbb7869a`, Runtime `759fa41ed83e`) and are kept out of the R18 rerun count. Zero dispatches by the Qualifier, zero ref edits, `$0` spend.
 
 ## A. The six owner-dispatched runs
 
