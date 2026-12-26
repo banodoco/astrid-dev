@@ -22,6 +22,43 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import glm_runner  # noqa: E402
 
+
+def detach_env():
+    """The env a `--detach` command under test runs with: the host's, plus the escape from the seccomp
+    guard. A host whose interpreter carries a filter (a harness tool call, or a container) would
+    otherwise refuse every `--detach` and the launcher tests could not exercise it."""
+    return dict(os.environ, **{glm_runner.SECCOMP_OVERRIDE_ENV: "1"})
+
+
+class SeccompGuardTests(unittest.TestCase):
+    def test_seccomp_mode_and_detach_guard(self):
+        """`seccomp_mode` reads `Seccomp:` from `/proc/self/status`; `refuse_detach_under_seccomp`
+        refuses mode 2 with the host-started remedy and allows 0/1 or an unreadable file, so a pass
+        started from a harness tool call fails fast instead of spawning a doomed child
+        (TOOL-FAULT RM#1/8053393916)."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "status"
+            for text, expected in (("Seccomp:\t0\n", 0), ("Seccomp:\t2\nSeccomp_filters:\t1\n", 2),
+                                   ("Name:\tompy\n", None)):
+                path.write_text(text)
+                with mock.patch.object(glm_runner, "SECCOMP_STATUS", path):
+                    self.assertEqual(glm_runner.seccomp_mode(), expected)
+            with mock.patch.object(glm_runner, "SECCOMP_STATUS", path):
+                path.write_text("Seccomp:\t2\n")
+                with self.assertRaises(SystemExit) as refused:
+                    glm_runner.refuse_detach_under_seccomp()
+                self.assertIn("Seccomp: 2", str(refused.exception))
+                self.assertIn("systemd-run --user --scope", str(refused.exception))
+                path.write_text("Seccomp:\t0\n")
+                self.assertIsNone(glm_runner.refuse_detach_under_seccomp())
+                # The escape is for a filter whose supervisor outlives the child (a container runtime).
+                path.write_text("Seccomp:\t2\n")
+                with mock.patch.dict(os.environ, {glm_runner.SECCOMP_OVERRIDE_ENV: "1"}):
+                    self.assertIsNone(glm_runner.refuse_detach_under_seccomp())
+            with mock.patch.object(glm_runner, "SECCOMP_STATUS", Path(folder) / "absent"):
+                self.assertIsNone(glm_runner.seccomp_mode())
+                self.assertIsNone(glm_runner.refuse_detach_under_seccomp())
+
 FAKE_OMP = """#!/usr/bin/env python3
 import json, os, sys, time
 from pathlib import Path
@@ -45,6 +82,8 @@ def end(text, usage):
 print(json.dumps({"type": "session", "id": "s"}))
 end("working", usage if mode != "nousage" else None)
 end("COMMIT a.txt\\nProof: tests/x.py", usage if mode != "nousage" else None)
+if mode == "proto_error":
+    print(json.dumps({"type": "turn_end", "stopReason": "error", "errorStatus": 400}), flush=True)
 sys.exit(2 if mode == "fail" else 0)
 """
 
@@ -303,6 +342,28 @@ class GlmRunnerTests(unittest.TestCase):
     def test_failed_run_still_settles_its_charge(self):
         self.assertEqual(self.run_cli(mode="fail"), 1)
         self.assertGreater(self.totals()["settled"], 0)
+
+    def test_provider_error_turn_fails_even_when_omp_exits_0(self):
+        # omp exits 0 after a turn whose provider call failed (a Modal-proxy 400); the runner must
+        # still report the attempt as failed, not as a spent author.
+        self.assertEqual(self.run_cli(mode="proto_error"), 1)
+        self.assertGreater(self.totals()["settled"], 0)
+        attempt, = json.loads(self.ledger.read_text())["attempts"]
+        record = json.loads(glm_runner.exit_record(self.ledger, attempt).read_text())
+        self.assertEqual(record["exit"], 1)
+        self.assertEqual(record["error"]["errorStatus"], 400)
+
+    def test_error_stop_reads_the_event_and_message_shapes(self):
+        line = lambda event: json.dumps(event)
+        self.assertIsNone(glm_runner.error_stop([line({"type": "message_end", "message": {"role": "assistant"}})]))
+        self.assertIsNone(glm_runner.error_stop([line({"type": "turn_end", "stopReason": "stop"})]))
+        self.assertEqual(
+            glm_runner.error_stop([line({"type": "turn_end", "stopReason": "error", "errorStatus": 400})]),
+            {"event": "turn_end", "stopReason": "error", "errorStatus": 400})
+        self.assertEqual(
+            glm_runner.error_stop([line({"type": "message_end",
+                                         "message": {"role": "assistant", "stopReason": "error"}})]),
+            {"event": "message_end", "stopReason": "error", "errorStatus": None})
 
     def test_deepseek_route_settles_at_provisional_glm_rates(self):
         self.assertEqual(self.run_cli(route="deepseek-flash"), 0)
@@ -721,7 +782,7 @@ class GlmRunnerTests(unittest.TestCase):
         gate, worker, argv = self.detached(self.gated_omp(self.tmp / "gate-first", self.tmp / "worker-first.json"),
                                            "first")
         out = subprocess.run([sys.executable, str(SCRIPTS_DIR / "glm_runner.py"), *argv],
-                             capture_output=True, text=True, timeout=120)
+                             env=detach_env(), capture_output=True, text=True, timeout=120)
         self.assertEqual((out.returncode, out.stderr), (0, ""))
         self.assertEqual(out.stdout.count("\n"), 1)  # One line, while omp still waits for its gate.
         launched = self.assert_detached(out.stdout, "first")
@@ -745,7 +806,7 @@ class GlmRunnerTests(unittest.TestCase):
         gate, worker, argv = self.detached(self.gated_omp(self.tmp / "gate-options", self.tmp / "worker-options.json"),
                                            "options")
         out = subprocess.run([sys.executable, "-B", "-W", "ignore", "glm_runner.py", *argv],
-                             cwd=SCRIPTS_DIR, capture_output=True, text=True, timeout=120)
+                             cwd=SCRIPTS_DIR, env=detach_env(), capture_output=True, text=True, timeout=120)
         self.assertEqual((out.returncode, out.stderr), (0, ""))
         launched = self.assert_detached(out.stdout, "options")
         self.wait_for(worker.exists, "omp never started under the detached runner")
@@ -771,7 +832,7 @@ class GlmRunnerTests(unittest.TestCase):
             f"out = subprocess.run([sys.executable, {str(SCRIPTS_DIR / 'glm_runner.py')!r}, *{argv!r}],\n"
             "                       capture_output=True, text=True)\n"
             "print(out.returncode, out.stdout.strip(), out.stderr.strip(), sep='\\n', flush=True)\n"
-            "time.sleep(120)\n")], stdout=subprocess.PIPE, text=True, env=os.environ.copy(),
+            "time.sleep(120)\n")], stdout=subprocess.PIPE, text=True, env=detach_env(),
             start_new_session=True)
         self.addCleanup(leader.kill)
         code, line, err = [leader.stdout.readline().strip() for _ in range(3)]

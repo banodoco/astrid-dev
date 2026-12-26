@@ -336,6 +336,7 @@ class RunResult:
     charge: float | None
     models: list[str]
     timed_out: bool
+    error: dict | None = None
 
 
 def parse_events(lines: list[str]) -> tuple[str, dict | None, list[str]]:
@@ -366,6 +367,30 @@ def parse_events(lines: list[str]) -> tuple[str, dict | None, list[str]]:
         if texts:
             final_text = "\n".join(texts)
     return final_text, (usage if seen_usage else None), models
+
+
+def error_stop(lines: list[str]) -> dict | None:
+    """The first turn omp reported as ended in an error, or ``None`` when every turn ended normally.
+
+    A turn can fail inside the provider (for example a Modal-proxy 400) while omp still exits 0, so
+    exit 0 alone is not success. The reason sits on the terminal event (``turn_end``/``agent_end``
+    with ``stopReason: error``) or on the assistant message that event carries, depending on the
+    event type; both shapes are read."""
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        message = event.get("message")
+        containers = [event]
+        if isinstance(message, dict) and message.get("role") in (None, "assistant"):
+            containers.append(message)
+        for container in containers:
+            status = container.get("stopReason")
+            if isinstance(status, str) and status.lower() == "error":
+                return {"event": event.get("type"), "stopReason": status,
+                        "errorStatus": container.get("errorStatus", event.get("errorStatus"))}
+    return None
 
 
 def charge_for(usage: dict, route: str = "glm") -> float:
@@ -486,11 +511,17 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
                 exit_code = None if timed_out else proc.returncode
             events.seek(0)
             stdout = events.read()
-        final_text, usage, models = parse_events(stdout.splitlines())
+        lines = stdout.splitlines()
+        final_text, usage, models = parse_events(lines)
+        # A turn that ended in a provider error (for example a Modal-proxy 400) is a failed attempt
+        # even when omp exits 0, so the runner must not report success on that exit alone.
+        error = error_stop(lines)
+        if error is not None and exit_code == 0:
+            exit_code = 1
         # A timeout can cut off a turn whose tokens were billed but not reported.
         mismatch = any(m not in (model, f"{spec.provider}/{model}") for m in models)
         charge = None if usage is None or timed_out or mismatch else charge_for(usage, route)
-        return RunResult(exit_code, final_text, usage, charge, models, timed_out)
+        return RunResult(exit_code, final_text, usage, charge, models, timed_out, error)
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -541,10 +572,13 @@ def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout:
                note=f"runner stopped by {stopped}" if stopped else f"runner error: {type(exc).__name__}")
         write_exit(ledger, attempt, exit=None, signal=stopped, error=type(exc).__name__, usage=usage)
         raise
-    note = "timeout" if result.timed_out else f"exit {result.exit_code}"
+    note = ("timeout" if result.timed_out
+            else f"error {result.error['errorStatus']}" if result.error
+            else f"exit {result.exit_code}")
     settle(ledger, attempt, result.charge, result.usage, note=note)
     write_exit(ledger, attempt, exit=result.exit_code, timed_out=result.timed_out,
-               usage=result.usage, charge=result.charge, models=result.models)
+               usage=result.usage, charge=result.charge, models=result.models,
+               **(dict(error=result.error) if result.error else {}))
     return result
 
 
@@ -620,11 +654,52 @@ def child_command(script, args):
             str(Path(script).resolve()), *args]
 
 
+SECCOMP_STATUS = Path("/proc/self/status")
+
+# A seccomp filter is not by itself a reason to refuse: only a filter whose supervisor (the process
+# that installed it) exits with the caller does. A harness tool call installs one, so its `Seccomp: 2`
+# is treated as fatal by default; a container runtime's outlives the child, and a host that has
+# verified that sets this to keep detaching.
+SECCOMP_OVERRIDE_ENV = "ASTRID_ALLOW_DETACH_UNDER_SECCOMP"
+
+DETACH_UNDER_SECCOMP = (
+    "refusing to start a session of its own under a seccomp filter (Seccomp: 2): a detached child "
+    "inherits the filter and loses the supervisor that answers it when the tool call that installed "
+    "it exits, then dies or fails openat(2) with a misleading ENOSYS (TOOL-FAULT RM#1/8053393916); "
+    "start long-lived work from the host (cron, systemd-run --user --scope) or run the pass in the "
+    f"foreground without --detach (override with {SECCOMP_OVERRIDE_ENV}=1 only when the filter's "
+    "supervisor outlives the child)")
+
+
+def seccomp_mode():
+    """The process's seccomp mode as `/proc/self/status` reports it (`0` off, `1` strict, `2`
+    filter), or `None` when the file is unreadable or this platform has none."""
+    try:
+        lines = SECCOMP_STATUS.read_text().splitlines()
+    except OSError:
+        return None
+    value = next((line.split(":", 1)[1].strip() for line in lines if line.startswith("Seccomp:")), None)
+    return int(value) if value and value.isdigit() else None
+
+
+def refuse_detach_under_seccomp():
+    """Refuse a process that would start a session of its own while it runs under a seccomp filter.
+
+    A process started from inside a harness tool call (an `omp` bash call) inherits that call's
+    seccomp filter (`Seccomp: 2`, `SECCOMP_RET_USER_NOTIF`). The supervisor answering the filter
+    exits with the tool call, so the detached child is killed, or its `openat(2)` fails with a
+    misleading `ENOSYS` (`Errno 38`) long after its start looked successful
+    (`TOOL-FAULT RM#1/8053393916`). Long-lived work must be started from the host instead."""
+    if seccomp_mode() == 2 and not os.environ.get(SECCOMP_OVERRIDE_ENV):
+        raise SystemExit(DETACH_UNDER_SECCOMP)
+
+
 def detached_run(args, argv):
     """`--detach`: the same command again with `--detached`, in a session of its own with its output in a log
     beside the ledger. Returns at once with one JSON line naming the runner's PID and its log. The attempt
     then runs and settles as one started in the foreground does, and outlives the turn whose tool call
     started it: a harness that ends that call kills its process tree, not a session of its own."""
+    refuse_detach_under_seccomp()
     logs = args.ledger.with_name(args.ledger.name + ".logs")
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}.log"
@@ -732,6 +807,7 @@ def main(argv: list[str] | None = None) -> int:
     args.output.write_text(result.final_text)
     print(json.dumps({"attempt": attempt, "exit": result.exit_code, "timed_out": result.timed_out,
                       "models": result.models, "usage": result.usage, "charge": result.charge,
+                      "error": result.error,
                       "exit_record": str(exit_record(args.ledger, attempt))}))
     if result.charge is None:
         print(f"HOLD: charge uncertain; reconcile before the next {route_spec(args.route).short} attempt",
