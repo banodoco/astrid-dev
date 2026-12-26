@@ -22,6 +22,8 @@
 ## Owner decisions
 
 - **Release 19 placement (`D1`, owner, 19 Dec 2026):** Included in [Release 19](../../releases/19.md) alongside [Plan 37](../37-generate-time-destination/plan.md). Coordinate `astrid/core/generation/placement.py` file reservation between `DP-2` and Plan 37 before Release 19 dispatch.
+- **`$0` CPU-only GO for `DP-1` and `DP-2` (`D2`, owner, 26 Dec 2026, [#5140#issuecomment-8094598406](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8094598406), [#5142#issuecomment-8094607187](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8094607187)):** Approved `$0` CPU-only in `generation-speed` within existing capacity after verifying `133/M9` + `#830` on `release/19/main` (`d459c13cbc`, forward-merge into `release/19/plan-146` before dispatch) and coordinating `placement.py` with Plan 37 (0 lines touched by Plan 37; F-008 engine-neutral guard holds).
+
 
 ## Verified Snapshot & Upstream Origin Provenance (Opus R2 #1 / R3 #1 / R4 #1)
 
