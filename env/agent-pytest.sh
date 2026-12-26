@@ -9,8 +9,11 @@ if [ -n "${GEN_DESELECT_FILE:-}" ]; then while IFS= read -r n; do [ -n "$n" ] &&
 BT="$E/basetemp/$(date +%s%N)"
 # env -i wipes the caller env: pass through what verify.sh sets (PYTEST_ADDOPTS="-rA ..." gives per-node PASSED lines;
 # VERIFY_SIDE = base|head). TMPDIR stays $E/tmp: <checkout>.env is already per side and per run.
+# PYTHONPATH puts the checkout FIRST: PYTHONSAFEPATH=1 disables the implicit cwd/script-dir
+# prepend, so without it a venv whose editable `astrid` finder points at another checkout
+# (a copied/cloned <checkout>.env) silently imports `astrid` from that tree, not this one.
 exec env -i PATH="$E/venv/bin:$(cat "$E/uv-dir"):/usr/local/bin:/usr/bin:/bin" HOME="$E/home" TMPDIR="$E/tmp" \
   PYTEST_ADDOPTS="${PYTEST_ADDOPTS:-}" VERIFY_SIDE="${VERIFY_SIDE:-}" \
   XDG_CACHE_HOME="$E/cache" LANG=C.UTF-8 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 \
-  PYTHONPATH="$E/vibecomfy" VIBECOMFY_SOURCE="$E/vibecomfy" ASTRID_RUNTIME_CHECKOUT="$E/runtime" ASTRID_VIBECOMFY_CHECKOUT="$E/vibecomfy" ASTRID_TEST_LIFECYCLE_CHECKOUT="$E/lifecycle" ASTRID_RUNPOD_LIFECYCLE_CHECKOUT="$E/lifecycle" \
+  PYTHONPATH="$CO:$E/vibecomfy" VIBECOMFY_SOURCE="$E/vibecomfy" ASTRID_RUNTIME_CHECKOUT="$E/runtime" ASTRID_VIBECOMFY_CHECKOUT="$E/vibecomfy" ASTRID_TEST_LIFECYCLE_CHECKOUT="$E/lifecycle" ASTRID_RUNPOD_LIFECYCLE_CHECKOUT="$E/lifecycle" \
   "$E/venv/bin/python" -m pytest -p no:cacheprovider --basetemp="$BT" ${DES[@]+"${DES[@]}"} "$@"
