@@ -2330,7 +2330,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         executable.chmod(0o755)
         # The current Otto board interface is explicit: a configured shared
         # send store, a permitted poster login, and destination credentials
-        # verified through `_api`. The fixture supplies all three locally:
+        # verified through `github_api`. The fixture supplies all three locally:
         # a throwaway SQLite store in the temp home, a fictional poster, and
         # a fake token that the fake transport below verifies. No real
         # credential or network authority is involved.
@@ -2349,7 +2349,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
-        # Replace Otto's `_api` transport with the same fake REST state the
+        # Replace Otto's `github_api` transport with the same fake REST state the
         # fake `gh` executable serves, in the current credentials form. The
         # executable remains the state engine; this shim only adds the
         # `/user` identity answer and the provider identity fields (poster,
@@ -2412,7 +2412,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import otto_dev
 
         otto_dev._DEV_API_CREDENTIALS = None
-        transport = patch.object(otto.effects, "_api", fake_api)
+        transport = patch.object(otto.effects, "github_api", fake_api)
         transport.start()
         self.addCleanup(transport.stop)
         bytecode = patch.object(sys, "dont_write_bytecode", True)
@@ -2514,11 +2514,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         import hashlib
 
         # Inspect the entire authored source tree as well as the fake board.
-        # Git objects and Python caches are not authored transition effects.
+        # Git objects, Otto's local control state (`.otto/`, which the
+        # repository keeps out of git) and Python caches are not authored
+        # transition effects.
         result = {}
         for path in self.root.rglob("*"):
             relative = path.relative_to(self.root)
-            if (".git" in relative.parts or "__pycache__" in relative.parts
+            if (".git" in relative.parts or ".otto" in relative.parts
+                    or "__pycache__" in relative.parts
                     or path.is_symlink() or not path.is_file()):
                 continue
             result[relative.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -5070,7 +5073,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         self.two_plan_lane()
         self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER, "--holder", self.WORKER)
-        send, lock = otto.effects._api, threading.Lock()
+        send, lock = otto.effects.github_api, threading.Lock()
 
         def run(args, scope=otto_dev._dev_reads_once):
             reads = Counter()
@@ -5080,7 +5083,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                     reads[method, endpoint] += 1
                 return send(method, endpoint, payload, credentials=credentials)
 
-            with mock.patch.object(otto.effects, "_api", api), \
+            with mock.patch.object(otto.effects, "github_api", api), \
                     mock.patch.object(otto_dev, "_dev_reads_once", scope):
                 return otto_dev._dev_task_ready_lines(self.workspace, args), reads
 
