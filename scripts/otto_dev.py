@@ -2006,15 +2006,13 @@ def _dev_dependency_record_correction(ctx, row):
         records.extend(sorted(ctx.path / "evidence" / entry.relative_to(evidence)
                               for entry in evidence.rglob("*.md") if entry.is_file()))
     allowed = {path.as_posix() for path in records}
-    tasks = (ctx.path / "tasks.md").as_posix()
     if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):
         raise ValueError(f"record correction PR #{number} has an invalid file list")
-    # The finding's own scoped records are the upper bound, not an exact set: a multi-repository
-    # plan may tick `tasks.md` in a separate progress PR (#4117), so the record-only PR may land
-    # any non-empty subset of the finding's plan records inside the plan directory. Nothing
-    # outside the finding's scoped records is ever accepted.
-    expected = {path for path in allowed - {tasks} if path in row.scope} | {tasks}
-    if not changed or not changed <= expected:
+    # The upper bound is the plan's own records directory, not a single row's Scope: one combined
+    # record-only PR may resolve many findings at once (#5401 repaired fourteen findings across
+    # `evidence/fi-*.md` and `tasks.md`), so no individual row can bound it. Any non-empty subset
+    # of the plan directory is a plan record; nothing outside it is ever accepted.
+    if not changed or not changed <= allowed:
         raise ValueError(
             f"record correction PR #{number} files do not exactly match the finding's plan records")
     return True
@@ -8008,7 +8006,7 @@ def _dev_complete_state(workspace, args):
             require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
     links = []
-    for link in args.pr:
+    for link in args.pr or []:
         hit = _DEV_PR_LINK.fullmatch(link)
         if not hit or hit[1].casefold() not in pairs:
             raise ValueError("implementation PR must belong to a recorded plan repository")
@@ -8413,8 +8411,10 @@ def _dev_complete_args(parser):
     _dev_actor_args(parser)
     parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
                         help="must agree with the accountable role")
-    parser.add_argument("--pr", action="append", required=True,
-                        help="merged plan PR URL; repeat for each repository")
+    parser.add_argument("--pr", action="append",
+                        help="merged plan PR URL; repeat for each repository; omissible when the "
+                             "plan records no plan PR (a Dev-only records plan lands its evidence "
+                             "straight on main)")
 
 
 def _dev_move_args(parser):

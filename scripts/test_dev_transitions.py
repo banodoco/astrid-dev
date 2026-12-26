@@ -1506,6 +1506,31 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
         self.assertIsNone(outcome.error)
         self.assertIn(f"/repos/{self.DEV}/pulls/5401/files?per_page=100", outcome.calls)
 
+    def test_a_dev_only_combined_record_correction_completes_without_a_plan_pr(self):
+        # Fault #8102680466: Plan 106's fourteen findings were fixed in ONE combined record-only
+        # PR (#5401: `evidence/fi-*.md` + `tasks.md`). A finding row's Scope names only its own
+        # files, so no row bounds the PR, and a Dev-only records plan records no plan PR, so
+        # `plan complete` must accept it with no `--pr` at all.
+        rows = [
+            SimpleNamespace(task_id="R1.1",
+                            progress="[x] record correction landed in astrid-dev#5401: resolved",
+                            outcome="", scope="plans/106-demo/evidence/fi-2.md"),
+            SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="", scope=""),
+        ]
+        outcome = self.complete(rows=rows)
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/pulls/5401/files?per_page=100", outcome.calls)
+
+    def test_plan_complete_does_not_require_a_plan_pr_argument(self):
+        # Fault #8102680466 (2): `_dev_complete_state` accepts an empty plan-PR list, but the CLI
+        # made `--pr` required, so the Dev-only zero-PR path was unreachable from the command line.
+        import argparse
+        import otto_dev
+        parser = argparse.ArgumentParser()
+        otto_dev._dev_complete_args(parser)
+        args = parser.parse_args(["106", "--session", "timeline-integration-orchestrator"])
+        self.assertEqual(list(args.pr or []), [])
+
 
 class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
     """Plan 12: a multi-repository plan whose records repository records a `release/<N>/plan-<P>`
@@ -1667,12 +1692,26 @@ class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
 
             with mock.patch.object(otto_dev, "_dev_api", side_effect=api):
                 self.assertTrue(otto_dev._dev_dependency_record_correction(ctx, row))
-                bad_row = SimpleNamespace(
+                # A combined record-only PR resolves several findings at once (#5401 fixed
+                # fourteen across `evidence/fi-*.md` and `tasks.md`), so a row whose Scope names
+                # only one file still accepts any subset of the plan's records directory.
+                combined_row = SimpleNamespace(
                     task_id="RS1.6",
                     progress="[x] record correction landed in astrid-dev#5850: design note updated",
                     scope="plans/54-warm-latency/plan.md")
-                with self.assertRaisesRegex(ValueError, "files do not exactly match"):
-                    otto_dev._dev_dependency_record_correction(ctx, bad_row)
+                self.assertTrue(otto_dev._dev_dependency_record_correction(ctx, combined_row))
+                foreign_row = SimpleNamespace(
+                    task_id="RS1.6",
+                    progress="[x] record correction landed in astrid-dev#5850: design note updated",
+                    scope="scripts/otto_dev.py")
+                with mock.patch.object(
+                        otto_dev, "_dev_api",
+                        side_effect=lambda method, path: (
+                            [{"filename": "plans/54-warm-latency/plan.md"},
+                             {"filename": "scripts/otto_dev.py"}]
+                            if path.endswith("/files?per_page=100") else api(method, path))):
+                    with self.assertRaisesRegex(ValueError, "files do not exactly match"):
+                        otto_dev._dev_dependency_record_correction(ctx, foreign_row)
 
 
 class DevRetainedScratchTests(unittest.TestCase):
