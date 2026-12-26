@@ -4677,10 +4677,15 @@ def _dev_git_root(workspace, ctx, args, repository):
 
 
 def _dev_git(root, *command):
+    import os
     import subprocess
 
+    # GIT_NO_LAZY_FETCH (Git >= 2.46) makes an object this checkout does not hold fail at once
+    # instead of lazily fetching it: a genuine miss then reads as a miss, not a slow fetch. It is
+    # ignored by older Git, which the reviewed-range walk below is written not to depend on.
     return subprocess.run(["git", *command], cwd=root, text=True, capture_output=True,
-                          timeout=30, check=False)
+                          timeout=30, check=False,
+                          env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
 
 
 def _dev_ancestor(root, ancestor, descendant):
@@ -6917,11 +6922,42 @@ def _dev_plan_branch_uncut(workspace, ctx, repository, branch):
                == repository.casefold() for _, cells in rows)
 
 
-def _dev_review_ranges_holding(ranges, commit):
-    """The reviewed ranges with `commit` in base..head."""
-    return [(repository, ranges[repository]) for repository in ranges
-            if _dev_ancestor(ranges[repository][2], commit, ranges[repository][1])
-            and not _dev_ancestor(ranges[repository][2], commit, ranges[repository][0])]
+#: `(root, base, head) -> the commits in base..head`, walked once per reviewed range.
+_DEV_RANGE_COMMITS = {}
+
+
+def _dev_review_range_commits(base, head, root):
+    """The commits in `base..head` in `root`, walked once and cached.
+
+    Membership of this set is exactly the reviewed-range predicate (`commit` is an ancestor of
+    `head` and not of `base`), but one local commit walk answers it for every covered card. It
+    replaces a `git merge-base --is-ancestor` per repository per card, which in a partial clone
+    lazily fetches a foreign checkout's missing object — the ~2 s-per-object cost behind the R19
+    `review start 128 R` timeout (owner, 26 Dec 2026, #5476/8096665167). A range whose own history
+    cannot be walked raises its git error; it is never read as "the commit is outside the base".
+    """
+    key = (str(root), base, head)
+    commits = _DEV_RANGE_COMMITS.get(key)
+    if commits is None:
+        result = _dev_git(root, "rev-list", f"{base}..{head}")
+        if result.returncode:
+            raise ValueError(f"cannot walk {base}..{head} in {root}: "
+                             f"{result.stderr.strip() or result.returncode}")
+        commits = _DEV_RANGE_COMMITS[key] = frozenset(result.stdout.split())
+    return commits
+
+
+def _dev_review_ranges_holding(ranges, commit, *repositories):
+    """The reviewed ranges with `commit` in base..head.
+
+    `repositories`, when the caller knows them (a card's READY-PROOF or records landing names its
+    repository), restricts the probe to those ranges: a commit is a member of its own repository's
+    range only, so probing the other supplied checkouts for it is wasted work — and, on a partial
+    clone, a lazy fetch per foreign checkout.
+    """
+    names = repositories or tuple(ranges)
+    return [(repository, ranges[repository]) for repository in names
+            if repository in ranges and commit in _dev_review_range_commits(*ranges[repository])]
 
 
 def _dev_review_squash_landing(ctx, row, merge, ranges):
@@ -7015,7 +7051,8 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             repository, landing, _, _, ready, _ = records.groups()
             run = _dev_board_run(workspace, board)
             head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
-            if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
+            if repository not in dict(_dev_review_ranges_holding(ranges, landing,
+                                                                 repository.casefold())):
                 raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
             # A records card may close with no READY-PROOF comment: task close defaults
             # --ready-proof to "none" on an astrid-dev records card (#4871 8088138780,
@@ -7034,7 +7071,13 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             continue
         recorded_merge = direct[2] if direct else merged[1]
         landed = recorded_merge
-        found = _dev_review_ranges_holding(ranges, landed)
+        # The card's own record names the repository that holds its merge, so probe that range
+        # alone; a READY-PROOF names it too. Only a bare `merged <sha>` with neither probes every
+        # supplied checkout.
+        hint = tuple(dict.fromkeys(
+            value for value in (direct[1].casefold() if direct else None,
+                                proof[1].casefold() if proof is not None else None) if value))
+        found = _dev_review_ranges_holding(ranges, landed, *hint)
         if direct:
             found = [item for item in found if item[0] == direct[1].casefold()]
         if not found and not direct:
