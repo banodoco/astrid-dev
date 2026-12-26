@@ -1330,6 +1330,13 @@ _DEV_LANDED_ONLY = re.compile(
 _DEV_RECORDS_LANDED_ONLY = re.compile(
     r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) on main; "
     r"proof (\S+); accepted receipt (\S+); READY-PROOF (\S+); claims left: (\S.*)")
+# A verified landing a card carries as hand-recorded prose, the shape an earlier refusal forced
+# (`[x] landed <repo>@<sha> on main (PR #<n>, head <sha>); hand-recorded`). `task close
+# --as orchestrator` upgrades it in place to the canonical form above; the strict readers stay
+# strict, so this is option (b) (#5476 8077414632), not a loosened parser.
+_DEV_HAND_RECORDED_LANDED = re.compile(
+    r"\[x\] landed ([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)@([0-9a-f]{40}) on "
+    r"((?:release/\d+/)?main) \(PR #\d+, head [0-9a-f]{7,40}\); hand-recorded")
 
 
 def _dev_pushes_nothing(row):
@@ -5431,6 +5438,10 @@ def _dev_close_landed(workspace, ctx, row, args, warnings):
             progress = f"[x] {closed_carried[2]}"
         pattern = _DEV_RECORDS_LANDED_ONLY if records else _DEV_LANDED_ONLY
         recorded = pattern.fullmatch(progress or "")
+        if getattr(args, "as_role", None) == "orchestrator":
+            # Option (b) (#5476 8077414632): a verified hand-recorded landing is upgraded in
+            # place to the canonical form rather than refused as already closed.
+            recorded = recorded or _DEV_HAND_RECORDED_LANDED.fullmatch(progress or "")
         if (not recorded or recorded[1].casefold() != repository.casefold()
                 or recorded[2] != sha):
             raise ValueError(f"{row.task_id}: already closed ({row.progress[:120]})")

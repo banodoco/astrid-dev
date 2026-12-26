@@ -3415,6 +3415,28 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertTrue(dependent.ok, dependent.render())
         self.assertNotIn("unmerged dependencies", dependent.render())
 
+    def test_an_orchestrator_upgrades_a_hand_recorded_landed_cell_in_place(self):
+        """Option (b) (#5476 8077414632): a card whose cell an earlier refusal left as
+        `... on main (PR #17, head <sha>); hand-recorded` is upgraded to the canonical records
+        form by `task close --as orchestrator`, and refused without the gate, so the strict
+        readers (`_DEV_RECORDS_LANDED_ONLY`) stay strict."""
+        landed, head, receipt, run = self.records_landing(two_tasks=True)
+        text = self.tasks.read_text(encoding="utf-8")
+        hand = (f"[x] landed {self.REPOSITORY}@{landed} on main (PR #17, head {head[:8]}); "
+                f"hand-recorded")
+        self.tasks.write_text(text.replace("test_demo | [ ] |", f"test_demo | {hand} |", 1),
+                              encoding="utf-8")
+        args = self.records_close_args(landed, receipt, run)
+        self.refused("already closed", "task-close", *args)
+        result = self.accepted("task-close", *args, "--as", "orchestrator")
+        self.assertEqual(len(result.posted), 1)
+        identity = f"{self.REPOSITORY}@{landed}"
+        proof = f"https://github.com/{self.REPOSITORY}/actions/runs/{run}"
+        self.assertIn(
+            f"[x] landed {identity} on main; proof {proof}; accepted receipt {receipt}; "
+            "READY-PROOF none; claims left: record correction only; no code and no film proof",
+            self.tasks.read_text(encoding="utf-8"))
+
     def test_review_start_checks_a_records_pr_squashed_onto_main(self):
         landed, head, receipt, run = self.records_landing()
         # As in the timeline lanes, the release records a provisional, uncut branch.
