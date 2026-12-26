@@ -919,18 +919,32 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
+# A pass holds the lane's one admission lock for the whole `native_reply` wait, so an untaken handoff
+# must expire well inside the supervisor's tick cadence (a 15-minute parent by default, docs/task-dispatch.md):
+# otherwise one slow handoff serializes and starves *every* later pass, the ordinary N pass included —
+# agent-green pid 3136079, 23 Dec 2026 sat futex-blocked 32 minutes and starved X/S dispatch. Ten
+# minutes stays inside the cadence while still covering the orchestrator's `--take-native` watch, which
+# the contract says takes each handoff within minutes. Once an author takes the handoff the full
+# `worker_budget` (45 minutes by default) still applies, so pre-take wait never terminates a live author.
+NATIVE_TAKE_GRACE = 10 * 60.0
+
+
 def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
     """One trusted, same-host Codex parent relays a fresh subagent's final message.
 
-    `deadline` caps how long an untaken handoff waits. Once an author takes the handoff
-    (`author.txt` appears), the deadline extends to grant the full `worker_budget` from
-    the take moment so pre-take wait time never terminates a live author mid-flight.
+    `deadline` caps how long an untaken handoff waits, bounded by :data:`NATIVE_TAKE_GRACE` so a
+    handoff no author takes releases the pass at once instead of holding the admission lock for the
+    whole worker budget. Once an author takes the handoff (`author.txt` appears), the deadline
+    extends to grant the full `worker_budget` from the take moment so pre-take wait time never
+    terminates a live author mid-flight.
     """
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     agent = None
     entered = time.monotonic()
     budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
+    # The untaken handoff waits only inside the grace; a taken one is extended to its full budget below.
+    deadline = min(deadline, entered + NATIVE_TAKE_GRACE)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
            dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat())
     while time.monotonic() < deadline:

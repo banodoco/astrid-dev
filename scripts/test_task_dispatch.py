@@ -4890,6 +4890,31 @@ class NativeBudgetAndAppSelectorTests(unittest.TestCase):
             self.assertEqual(taken_snapshot["native_agent"], "sm-ex5-x3")
             self.assertIn("taken_at", taken_snapshot)
 
+    def test_native_reply_expires_an_untaken_handoff_inside_the_grace(self):
+        """A pass holds the lane's admission lock for the whole wait, so an untaken handoff must
+        expire within `NATIVE_TAKE_GRACE` even when the worker budget is a full 45 minutes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            state.mkdir()
+            prompt = Path(tmp) / "prompts" / "start.txt"
+            prompt.parent.mkdir()
+            prompt.write_text("prompt body", encoding="utf-8")
+            job = d.Job(fixtures.EmberRunnerTests()._spec(), "lane-141-EX-5-3", d.PARENT,
+                        "modal/zai-org/GLM-5.4", "default", ("docs/a",), native=True)
+            clock = [1000.0]
+
+            def fake_sleep(_):
+                clock[0] += 60.0
+
+            with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                    patch.object(d.time, "sleep", side_effect=fake_sleep):
+                with self.assertRaisesRegex(ValueError, "native handoff expired"):
+                    d.native_reply(job, state, prompt, Path(tmp), 1000.0 + 2700.0, worker_budget=2700.0)
+            # It gave up after the grace, not the 45-minute budget, and left the handoff visible.
+            self.assertLess(clock[0], 1000.0 + d.NATIVE_TAKE_GRACE + 60.0)
+            waiting, = d.waiting_native(d.receipts(state))
+            self.assertEqual(waiting["card"], job.spec.card)
+
     def test_app_node_test_only_card_reports_non_vitest_selector_cause(self):
         spec = replace(
             fixtures.EmberRunnerTests()._spec(),
