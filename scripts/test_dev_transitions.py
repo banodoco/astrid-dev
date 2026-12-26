@@ -3518,6 +3518,20 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.set_state(state)
         self.accepted("review-start", *review(self.REVIEWER, self.base))
 
+    def test_review_start_accepts_a_records_card_closed_without_a_ready_proof(self):
+        # PK-4b (#4871 8088138780): task close defaults --ready-proof to "none" on an
+        # astrid-dev records card, so the review must accept the verified records landing
+        # without a READY-PROOF comment naming its head. The dependency check binds the
+        # merged records PR, the green run on its PR head and the accepted RULING receipt.
+        landed, _head, receipt, run = self.records_landing()
+        brief = self.releases / "17" / "briefs" / "dp.md"
+        brief.write_text(brief.read_text(encoding="utf-8").replace(
+            self.plan_branch, f"release/17/plan-{self.plan}"), encoding="utf-8")
+        self.accepted("task-close", *self.records_close_args(landed, receipt, run))
+        self.assertIn("READY-PROOF none", self.tasks.read_text(encoding="utf-8"))
+        self.accepted("review-start", self.plan, "R", "--session", self.ORCHESTRATOR,
+                      "--reviewer", self.REVIEWER, "--base", self.base, "--head", landed)
+
     def test_close_records_pr_refuses_wrong_repository_and_evidence(self):
         landed, head, receipt, run = self.records_landing()
         args = self.records_close_args(landed, receipt, run)
