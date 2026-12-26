@@ -1,5 +1,7 @@
 # Local graphics in the Stage
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302` & `#6098/8096060525`):** All 34 checked Release 18 rows (`PG-1..PG-5a`, `R`, `R1.1..R1.24`, `#5839`) remain closed and landed on `release/18/main`. Only the unfinished Remotion clip-copy work (`R342.1`: `runner="remotion" != "pack"` → `RenderExportRefused`, `tf4-tint-square` descriptor absent) is proposed to carry to Release 19 `timeline-integration` (hands off to Plan 130 after Plan 128/125). **Alternative in review:** pause Plan 138 (`Status: paused`; custodian `timeline-fit-orchestrator` `#4449`; restart condition owner Option b vs a ruling) while still keeping the 34 checked rows closed and carrying only Remotion clip-copy to Release 19.
+
 **Project:** Local graphics in the Stage
 
 **Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine with the registered descriptor but no executable producer.

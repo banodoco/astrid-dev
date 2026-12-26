@@ -1,5 +1,7 @@
 # ComfyUI Desktop and existing environments
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302`):** Proposed pause preserving open rows `CD-5` (`#1952`), `CD-0L` (`#2414`), and incomplete `R` (`1/1` used; `release/18/plan-93` preserved). **Custodian:** `fixes-orchestrator` (`#4423`, standing Windows/desktop proof custodian). **Restart condition:** served/tester release build + owner tester handoff on `#2414`/`#1952` with a real Windows ComfyUI Desktop machine.
+
 > **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-93 62e8b4aa84faa631ca89e031b0604a61cb1a0287. Keep the Windows and tester gates. The incomplete review has used 1/1.
 
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
@@ -8,7 +10,7 @@
 
 **Goal:** A creator who already has ComfyUI, including ComfyUI Desktop on Windows, gets an image from Astrid through it, and when it is closed or broken is told exactly what is true and the one thing to do next.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** dependable-orchestrator
 

@@ -1,12 +1,14 @@
 # H3 one compiler
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302` & `#6098/8096060525`):** Proposed pause preserving unrun combined closing review `R` (`0/1`, linked to `Plan 67/R`; 76/76 code rows landed via `LAND-1` `astrid-agent#811@cc6087ef`, distinct from accepted completion). **Custodian:** `steerable-motion-orchestrator` (`#4869`, via `Plan 67/R`). **Restart condition:** `Plan 67` open rows (`CS-T1`, `CS-13`, `CS-15` disposition) cleared in Release 19 so combined H3 closing review `67/R` (`66/68/70/67`) runs. **Alternative in review:** carry `66/R` row to Release 19 `steerable-motion` (held on `67/R`).
+
 > **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue release/18/plan-66 74b79d53fd14bc06844cb741faf76d5789b8f1a2. Review with 67. FM-1 was released after three attempts. LAND-1 shipped.
 
 **Project:** H3 one compiler
 
 **Goal:** Every H3 request goes through one compiler, one capability table and one dry-run view, and every capability, built-in or community pack, plugs in through one typed extension contract that stacks safely, so agents learn one shape from one page.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** session_011EzfW4exucHx4FeFWbexak
 

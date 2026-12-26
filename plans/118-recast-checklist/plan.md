@@ -1,10 +1,12 @@
 # Recast checklist
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302`):** Proposed pause preserving owner-only proving row `RC-9` (distinct from 33/33 code/review rows landed via `RC-8` `astrid-agent#716@7561b364`; Lead/workers prohibited from dispatching `RC-9` or inferring from CPU). **Custodian:** `@peteromallet` (owner-held; tracked by `steerable-motion-orchestrator` `#4869`). **Restart condition:** owner-scheduled real-scene proving run on an installed release build (`RC-9`).
+
 **Project:** Recast checklist
 
 **Goal:** A creator and their agent recast a scene from a checklist they create at the start and tick off together, with the Recast skill as its how-to: every stage from sequencing to the final mix has a place, an owner gate and a pointer to the tool that does it.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** owner for RC-9; `p118-host` and `p118-manager-1` completed RC-8 and are retired. Requested by the owner on 1 December 2026
 

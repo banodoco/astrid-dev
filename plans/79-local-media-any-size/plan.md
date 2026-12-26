@@ -1,5 +1,7 @@
 # Local media of any size
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302`):** Proposed pause preserving open rows `LM-6` (`task/79/LM-6@2d71dc77`) and `R` (`0/1`), distinct from already-landed code rows including `LM-4` (`astrid-app#418@3ff7ecf8`). **Custodian:** `fixes-orchestrator` (`#4423`). **Restart condition:** owner-authorized quiet Linux real-stack venue on a frozen installed tuple (`<256 MiB` RSS gate) for `LM-6`, followed by fresh `R`.
+
 > **15 Dec 2026 (Lead under owner delegation)** — [Release 17 cut](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7734189563). Carried rows continue in [Release 18](../../releases/18.md#included-plans). Continue task/79/LM-6 at 2d71dc7785cad1755dc7167abbe8a4b40c444384. Continue LM-6 on its existing task ref and retain final review. Require the frozen installation and approved Linux venue.
 
 > **Draft reconciliation:** The dated Release 16 proposal below supersedes conflicting historical scope or dependency wording for review only. Existing statuses, decisions and delivery authority remain the historical record until the owner accepts a change.
@@ -8,7 +10,7 @@
 
 **Goal:** A creator or agent adds a clip from their own computer at any size the Runtime accepts, with one limit, one message and no extra step, and the original file is never touched.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** the dependable lane orchestrator (`dependable-orchestrator`, [lane brief](../../releases/16/briefs/dependable.md))
 

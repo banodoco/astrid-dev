@@ -1,10 +1,12 @@
 # Real-GPU proof of generation
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302` & `#6098/8096060525`):** Proposed pause preserving open rows `MS2`, `MS3`, `Q3`, `R` (`0/1`). **Custodian:** `portable-generation-orchestrator` (`#4080` / `#4086`). **Restart condition:** written owner spend GO (`34 D2` spend/trial caps, `MS2` <=$2 / `MS3` <=$5), pinned release candidate, and `133/M7a`+`M8`. **Alternative in review:** carry Plan 34 to Release 19 `portable-generation` (held, still gated on separate owner spend).
+
 **Project:** Real-GPU proof of generation
 
 **Goal:** Creators can see which local, RunPod and Modal combinations actually returned usable media on the selected release candidate and which remain unsupported.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** portable-generation-orchestrator
 

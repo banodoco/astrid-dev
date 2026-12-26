@@ -1,10 +1,12 @@
 # Task Deployer
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302`):** Proposed pause preserving unverified live-proof `claims left` on `DP-7` (live `N+X` + `codex`→Modal GLM `wire_api`/effort smoke on `scripts/unit_helper.py`) and `DP-8` (retired-host `dependable-orchestrator` `codex-hold.sh` keep-alive smoke); all 24/24 Dev code rows (`DP-7` `#5482@e3de9d03`, `DP-8` `#5481@2e198153`) landed `[x]`. **Custodian:** `fixes-orchestrator` (`#4423`) / Chairman (`peteromallet/2nd-Renaissance-Man#1`) for shared machinery verification. **Restart condition:** named session runs the live `DP-7` Modal/GLM smoke and Chairman/owner records disposition/retirement of the retired Claude Cloud `DP-8` smoke before closing `done`.
+
 **Project:** Task Deployer
 
 **Goal:** The commands know about deployers and orchestrators, so a lane runs on one deployer and its orchestrator with mechanical checks done by tools, not by reading boards by hand.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** fixes-orchestrator
 

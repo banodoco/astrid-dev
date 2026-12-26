@@ -1,10 +1,12 @@
 # Release 17 qualification
 
+> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302`):** Proposed pause preserving Release 17's historical unqualified cases (`QP-1`, `QP-4 [~]`, `QJ-3..5 [-]`, `Q7-A/B [-]`, `QJ-1`, `QG-4`, `QG-6`; `QG-8` landed in R18 via `astrid-agent#925@c3c2d1ee`; do not falsely mark `done`). **Custodian:** `release-18-lead` / `astrid-initiative-lead` (`#5476`, historical qualification archive). **Restart condition:** none for Release 17 (historical record only; unrun installed/OS witnesses remain tracked in subsequent release qualification plans rather than re-opening R17).
+
 **Project:** Release 17 qualification
 
 **Goal:** Independently demonstrate the 0.1 dependability milestone on the exact installed Release 17 candidate and give the owner a one-page evidence-backed shipping verdict.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** `r17-qualifier`, an owner-hosted Codex manager on GLM-5.4 (owner, 15 Dec 2026; [HANDOVER](https://github.com/banodoco/astrid-dev/issues/2757#issuecomment-7721034365)); the prior Claude Code Cloud session `session_011EzfW1CPAMT4n2h6uWt8xr` is stopped
 
