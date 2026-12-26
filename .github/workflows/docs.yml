@@ -37,7 +37,7 @@ jobs:
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
           echo "Candidate $GITHUB_SHA tree $tree"
       - name: Install pinned Otto
-        run: bash env/otto-setup.sh
+        uses: ./.github/actions/setup-otto
       - name: Require an exact, complete unittest-module inventory
         # Fast pre-flight, in parallel with the shards: refuse an unregistered
         # scripts/test_*.py module here instead of inside a late shard assertion.
@@ -162,7 +162,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Install pinned Otto
-        run: bash env/otto-setup.sh
+        uses: ./.github/actions/setup-otto
       - name: Verify the selected candidate
         env:
           TREE: ${{ needs.classify.outputs.tree }}
@@ -186,12 +186,14 @@ jobs:
           esac
           python3 scripts/ci_records_only.py "$command" "$RUNNER_TEMP/base" . "${plans[@]}"
       - name: Run the pinned Otto project checks and record exact test IDs
+        # pip may install in the runner's user site. Keep it visible while
+        # excluding both the current directory and inherited import paths.
         env:
           TREE: ${{ needs.classify.outputs.tree }}
           SCOPE: ${{ needs.classify.outputs.scope }}
           PLANS: ${{ needs.classify.outputs.plans }}
         run: |
-          python3 -I -m otto.project_ci run --scope "$SCOPE" --projects "$PLANS" \
+          env -u PYTHONPATH python3 -P -m otto.project_ci run --scope "$SCOPE" --projects "$PLANS" \
             --tree "$TREE" --receipt "$RUNNER_TEMP/project-ci.json"
       - name: Save focused proof for the main control
         uses: actions/upload-artifact@v4
@@ -228,7 +230,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Install pinned Otto
-        run: bash env/otto-setup.sh
+        uses: ./.github/actions/setup-otto
       - name: Run full-census unittest partition and record actual results
         id: suite
         env:
@@ -326,7 +328,7 @@ jobs:
         if: failure() && github.event_name == 'push' && steps.suite.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -I -m otto.project_ci audit "$RUNNER_TEMP/failures.json" --github dev
+        run: env -u PYTHONPATH python3 -P -m otto.project_ci audit "$RUNNER_TEMP/failures.json" --github dev
       - name: Upload exact shard receipt
         if: always()
         uses: actions/upload-artifact@v4
@@ -381,7 +383,7 @@ jobs:
           fetch-depth: 0
       - name: Install pinned Otto
         if: needs.classify.outputs.records_only != 'true'
-        run: bash env/otto-setup.sh
+        uses: ./.github/actions/setup-otto
       - uses: actions/download-artifact@v4
         if: needs.classify.outputs.records_only != 'true'
         with:
@@ -689,8 +691,7 @@ jobs:
         with:
           node-version: "20.19.0"
       - name: Install pinned Otto
-        working-directory: astrid-dev
-        run: bash env/otto-setup.sh
+        uses: ./astrid-dev/.github/actions/setup-otto
       - name: Export exactly the candidate content
         working-directory: astrid-dev
         run: python3 scripts/export_public_vision.py --output "$GITHUB_WORKSPACE/proposed-vision.json"

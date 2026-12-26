@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -333,6 +334,24 @@ A case.
 
 
 class WorkflowShadowContractTests(unittest.TestCase):
+    def test_validation_jobs_verify_the_pin_even_when_the_wheel_is_cached(self):
+        github = Path(__file__).resolve().parents[1] / ".github"
+        workflow = (github / "workflows/docs.yml").read_text(encoding="utf-8")
+        for job in ("workspace-validation", "project-validation", "documentation-tests", "documentation",
+                    "vision-consumer-contract"):
+            start = workflow.split(f"\n  {job}:\n", 1)[1]
+            block = re.split(r"(?m)^  [\w-]+:$", start, maxsplit=1)[0]
+            checkout = "astrid-dev/" if job == "vision-consumer-contract" else ""
+            self.assertIn(f"uses: ./{checkout}.github/actions/setup-otto", block)
+        action = (github / "actions/setup-otto/action.yml").read_text(encoding="utf-8")
+        self.assertIn("sha256sum otto.toml env/otto-setup.sh", action)
+        restore, save = action.split("- uses: actions/cache/save@v4")
+        self.assertIn("actions/cache/restore@v4", restore)
+        self.assertIn("bash env/otto-setup.sh", restore)
+        self.assertNotIn("cache-hit", restore)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", save)
+        self.assertIn("github.job == 'workspace-validation'", save)
+
     def test_required_aggregate_and_consumer_remain_full(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     ".github/workflows/docs.yml").read_text(encoding="utf-8")

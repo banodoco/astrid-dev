@@ -21,7 +21,10 @@ every selector still names tests.
 Both focused routes keep the workspace checks, validate refreshed generated
 views in a separate checkout and send the proposed public feed through the
 live Astrid App parser. Main can cache dependencies by the exact App tree
-and toolchain. Cache hits still run the parser. The required `documentation`
+and toolchain. The [Otto installer](actions/setup-otto/action.yml) reuses
+pip's built wheels for the same declaration, setup script and Python
+environment. Cache hits still verify Otto's Git commit and run the App
+parser. The required `documentation`
 job checks the job results and candidate identity. The broader impact report
 runs on full candidates and remains advisory.
 

@@ -102,8 +102,11 @@ class RecordsOnlyWorkflowTests(unittest.TestCase):
         self.assertIn("steps.records.outputs.scope == 'tasks'", classify)
         self.assertIn("steps.records.outputs.scope == 'project'", classify)
         self.assertIn("vars.OTTO_PROJECT_CI == '' || vars.OTTO_PROJECT_CI == 'enabled'", classify)
-        self.assertIn("python3 -I -m otto.project_ci run --scope", classify)
-        self.assertIn("otto.project_ci audit", self.workflow)
+        # -I also hides pip's user site. -P excludes the working tree while
+        # leaving the runner's verified install available in either location.
+        installed = "env -u PYTHONPATH python3 -P -m otto.project_ci"
+        self.assertIn(installed + " run --scope", classify)
+        self.assertIn(installed + " audit", self.workflow)
         self.assertIn("python3 scripts/astrid_dev.py sync", classify)
         self.assertIn("github.event_name == 'pull_request' && needs.classify.outputs.records_only != 'true'",
                       self.workflow.split("  classify:\n", 1)[0])
