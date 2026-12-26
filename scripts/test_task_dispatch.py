@@ -4937,6 +4937,103 @@ def detached_pass(config_path):
     return d.main()
 
 
+class _Direct:
+    """A `direct_url.json` body for one install, as `importlib.metadata` returns it."""
+
+    def __init__(self, direct):
+        self.direct = direct
+
+    def read_text(self, name):
+        return json.dumps(self.direct) if name == "direct_url.json" and self.direct is not None else None
+
+
+class _Ran:
+    def __init__(self, stdout=""):
+        self.stdout = stdout
+        self.returncode = 0
+
+
+class OttoPinRefreshTests(unittest.TestCase):
+    """`task_dispatch.py` names the fix when the installed Otto is not the commit otto.toml pins,
+    and a fast-forward installs that pin before it reruns, instead of dying on a bare `ImportError`
+    once a pin bump lands under a stale Otto (RM#1/8093570591)."""
+    PIN = "c" * 40
+
+    def declaration(self, root, commit=None):
+        (Path(root) / "otto.toml").write_text(
+            f'version = 1\n\n[otto]\ncommit = "{commit or self.PIN}"\n', encoding="utf-8")
+        return Path(root)
+
+    def test_a_git_install_of_another_commit_names_the_setup_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            direct = {"url": "https://github.com/banodoco/otto", "vcs_info": {"commit_id": "a" * 40}}
+            with patch("importlib.metadata.distribution", return_value=_Direct(direct)):
+                problem = d.otto_pin_problem(root)
+        self.assertIn("bash env/otto-setup.sh", problem)
+        self.assertIn("a" * 12, problem)
+        self.assertIn(self.PIN[:12], problem)
+
+    def test_the_pinned_commit_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            with patch("importlib.metadata.distribution", return_value=_Direct({"vcs_info": {"commit_id": self.PIN}})):
+                self.assertIsNone(d.otto_pin_problem(root))
+
+    def test_editable_and_non_git_installs_are_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            for direct in ({"url": "file:///src/otto", "dir_info": {"editable": True}}, None):
+                with patch("importlib.metadata.distribution", return_value=_Direct(direct)):
+                    self.assertIsNone(d.otto_pin_problem(root))
+
+    def test_a_checkout_without_a_pinned_otto_toml_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("importlib.metadata.distribution", return_value=_Direct({"vcs_info": {"commit_id": "a" * 40}})):
+                self.assertIsNone(d.otto_pin_problem(Path(tmp)))
+
+    def test_install_pinned_otto_runs_the_setup_script_and_rechecks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            with patch.object(d.subprocess, "run") as run, \
+                 patch.object(d, "otto_pin_problem", return_value="still stale") as check:
+                self.assertEqual(d.install_pinned_otto(root), "still stale")
+            self.assertEqual(run.call_args.args[0], ["bash", str(root / "env/otto-setup.sh")])
+            self.assertEqual(run.call_args.kwargs.get("cwd"), root)
+            check.assert_called_once_with(root)
+
+    def test_a_fast_forward_installs_the_pins_otto_before_it_reruns(self):
+        """The pass fast-forwards onto code pinning another Otto: it installs that pin and only then
+        execs the rerun, so the rerun's imports find the code the pin moved."""
+        head = {"sha": "a" * 40}
+
+        def command(*argv, cwd=None):
+            if argv == ("git", "rev-parse", "HEAD"):
+                return head["sha"]
+            if argv == ("git", "rev-parse", "refs/remotes/origin/main"):
+                return "b" * 40
+            if argv[:2] == ("git", "merge"):
+                head["sha"] = "b" * 40
+            return ""
+
+        def run(argv, **kwargs):
+            return _Ran("refs/heads/main" if argv[1:2] == ["symbolic-ref"] else "")
+
+        stderr = io.StringIO()
+        with patch.object(d, "command", side_effect=command), \
+             patch.object(d.subprocess, "run", side_effect=run), \
+             patch.object(d, "repository_identity", return_value=d.runner.RECORDS_PROOF_REPO), \
+             patch.object(d.dev, "_dev_remote_tip", return_value="b" * 40), \
+             patch.object(d, "otto_pin_problem", side_effect=["Otto stale", None]), \
+             patch.object(d, "install_pinned_otto", return_value=None) as install, \
+             patch.object(d.os, "execve") as execve, contextlib.redirect_stderr(stderr):
+            d.fast_forward("digest")
+        install.assert_called_once_with()
+        execve.assert_called_once()
+        self.assertIn("Otto stale", stderr.getvalue())
+        self.assertIn("installing otto.toml's pin", stderr.getvalue())
+
+
 if __name__ == "__main__":
     if os.environ.get(DETACHED_PASS):
         raise SystemExit(detached_pass(os.environ[DETACHED_PASS]))
