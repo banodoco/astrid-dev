@@ -441,7 +441,9 @@ def check_claims_left(grant):
 def check_grant_ready(permit):
     """`grant_ready` is exactly `true`, and each grant it derives takes `grant_defaults.claims_left`
     and, when its row names no path of its own, the `grant_defaults.paths` of its repository, named
-    shortly as `also` names one."""
+    shortly as `also` names one; an optional `grant_defaults.timeout_minutes` gives every derived
+    grant its worker budget, so a route that would otherwise take the runner default is bounded
+    once at the permit."""
     if "grant_ready" not in permit:
         return
     defaults = permit.get("grant_defaults")
@@ -459,6 +461,10 @@ def check_grant_ready(permit):
             grant_paths({"paths": part})
         except ValueError as exc:
             raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
+    try:
+        card_timeout(defaults)
+    except ValueError as exc:
+        raise ValueError(f"grant_defaults: {exc}") from None
 
 
 # A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
@@ -601,7 +607,8 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
                           f"names no path there; add \"{short}\": [\"<paths>\"] to grant_defaults.paths in the "
                           f"permit, or grant {plan}/{card} explicitly under cards with repo and paths")
         parts.append(dict(repo=repo, paths=list(paths)))
-    grant = dict(parts[0], claims_left=defaults["claims_left"])
+    grant = dict(parts[0], claims_left=defaults["claims_left"],
+                 **({"timeout_minutes": defaults["timeout_minutes"]} if "timeout_minutes" in defaults else {}))
     if len(parts) > 1:
         grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
     holder = dev._dev_open_reservation(ctx, dev._dev_board(ctx), card)

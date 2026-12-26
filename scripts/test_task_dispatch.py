@@ -4369,6 +4369,29 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual({call.args[0].provider for call in run.call_args_list}, {"deepseek-flash"})
         self.assertEqual(run.call_count, 2)
 
+    def test_grant_ready_carries_a_default_worker_budget(self):
+        """A permit's `grant_defaults.timeout_minutes` reaches every derived grant's worker budget
+        (`job.timeout_seconds`), and a malformed one fails the pass before any start (fix
+        `RM#1/8066574970`: a `grant_ready` X/S handoff took the runner default of 2700s)."""
+        permit = self.grant_ready()
+        permit["grant_defaults"]["timeout_minutes"] = 90
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        d.tick(self.args)
+        claim = self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="READY-PROOF"))
+        self.stub(d, "free_window", side_effect=ValueError("Ember free window exhausted"))
+        self.use_mode("execute").write_text(json.dumps(dict(permit, deepseek_ceiling=50)))
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            d.tick(self.args)
+        self.assertEqual({j.spec.card: j.timeout_seconds for j in claim.call_args.args[0]},
+                         {"RS1.18": 5400, "RS1.19": 5400})
+        # A malformed default budget is a pass-level refusal, not a per-card skip.
+        for bad in (0, 241, True, "90"):
+            permit["grant_defaults"]["timeout_minutes"] = bad
+            self.use_mode("preflight").write_text(json.dumps(permit))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "grant_defaults: timeout_minutes"):
+                d.tick(self.args)
+
     def test_grant_ready_explicit_grants_override_and_ungoverned_cards_are_skipped(self):
         explicit = dict(repo="banodoco/astrid-dev", paths=["plans/125-x/only.md"], claims_left="named in the permit")
         permit = self.grant_ready({"125/RS1.19": explicit})
