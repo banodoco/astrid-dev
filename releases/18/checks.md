@@ -779,19 +779,56 @@ gh workflow run journey.yml -R banodoco/astrid-agent --ref release/18/main \
 
 ### 5.5 Checklist
 
-| ID | Item | Tier | Phase-0 Status (`2026-12-24T02:10Z`) | Phase-1 Requirement (Post-Freeze) |
+| ID | Item | Tier | Status (Phase-0 → Phase-1, frozen SHA) | Phase-1 Evidence / Limits |
 | --- | --- | --- | --- | --- |
 | Q1 | Whole-run CI regression diff vs R17 served cut across all repos | 1 | **`R340.1`/`R340.2` WHOLE-RUN `ACCEPT` (`2026-12-24T02:10Z`, supersedes the §4.25 `HOLD`):** `agent@db6f9b3532d1` **`0` Tier-A / `38` Tier-B / `0` unwaived** across all **8/8** `CI 51439994240` Linux unit shards + `darwin native` + `windows native` + **6/6** `Lanes 51337783123`; all **26/26** Tier-A IDs FIXED on hosted CI; `R332.1` Conditions 1–4 CLEARED; the former 1 unwaived `unit_1` test-isolation artifact `test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result` **waived Tier-B #38 by `R340.1`** (`#4341/8014693834` ≙ `#5722/8014696254`; `banodoco/astrid-dev#5834`); `TF-4` = `"expected values not pinned"` (`R340.2`, §5.2); `R330.1`/`R340.1` Tier-B = 38 (`#5752`/`#5834`); `runtime@ee56b544` 1 waived; `VibeComfy@56b51439` paired sweep `0/2` S3. Awaiting Lead `CUT / FREEZE`. | Post-freeze exact-SHA full regression diff |
-| Q2 | Fresh install & engine readiness (local CPU refusal, existing targets) | 1 | **STAGED** (§5.4 — `R331.1` approved bundled `ee56b544d1` contract sync + R18 manifest re-pin `<APP_REPIN_SHA>` post-Step B; home workspace is coordination only) | Hosted/clean installed proof on frozen candidate |
-| Q3 | Update from R17 → R18, forced rollback, re-update; Plan 30 Ubuntu 22.04 / Debian 12 systemd | 1 | **STAGED** (§5.4 — served tuple + `runtime`/`pinokio` locked; `R331.1` adds R17 `b34b4e1b...` to `LEGACY_RUNTIME_SCHEMA_DIGESTS` in `<APP_REPIN_SHA>`; EC2 Ubuntu 24.04 `×2` fallback script staged pending Chairman `sudo -n` confirmation `RM#1/7996337048`) | Run `journey.yml` (`update_rollback_only=true`) twice on frozen tuple + Plan 30 older-Linux systemd proof |
+| Q2 | Fresh install & engine readiness (local CPU refusal, existing targets) | 1 | **PHASE-1 PASS (frozen tuple `db6f9b3532`+`0e1c937072`).** | Hosted `banodoco/astrid-agent` `journey.yml` `update_rollback` `51871278960` + `51871289382`: fresh install of served R17 → update; stages `admission`/`fixture`/`before_projection`/`baseline`/`update` `pass` (13/13), `receipt_validation.errors=[]`, `final-identity.json` health `release 18`. Refusal-before-spend = Plan 34 offline checker `68/68` (§5.3). **Limit:** the fresh install is served R17 (R18 reached by the update path); a first-ever install of R18 itself on a clean/no-GPU host is `unrun` — non-gating. |
+| Q3 | Update from R17 → R18, forced rollback, re-update; Plan 30 Ubuntu 22.04 / Debian 12 systemd | 1 | **PHASE-1 PASS (frozen tuple).** | Hosted `banodoco/astrid-agent` `journey.yml` `update_rollback ×2` `51871278960`/`51871289382`: `status=pass` 13/13 stages, `rollback_verification=pass`, native refusal `fault/reject.log` (`step=switched`, `ECONNREFUSED`), `restored-identity.json` health `release 17` (product's own rollback restored the served install), `final-identity.json` health `release 18` (distinct successful re-update). **Plan 30 older-Linux systemd (Ubuntu 22.04 / Debian 12 / UR-15) = `unrun / held`** — no older-Linux venue on frozen R18; non-gating per §Cut line, carried to R19. |
 | Q4 | Portable generation (Plans 32, 12, 133): refusal before spend, Wan2GP + Modal offline/live, paid rented disabled | 1 | **OFFLINE GREEN (Plan 34 checker 68/68) + Phase-0 L40S smoke ACCEPTED (`R316.1`) + Phase-1 Modal L40 GPU gate COMPLETE: `9/9` default slots `PASS`** (`h3_av ×2`, `image.t2i`, `image.edit`, `audio.music`, `audio.tts`, `audio.transcribe ×2` on live TTS speech, `audio.sfx ×2`), `29/29` locked models synced; **3 non-harmful `modal_worker.py` packaging findings attributed (M-1 `protobuf==3.19.6`, M-2 unpinned `transformers==5.27.1`, M-3 omitted `source_patches`; product `--placement modal` fail-closed on frozen `db6f9b3532`)** (§4.31, §4.33, §4.34; Phase-1 settled spend **`$0.2863 / $50.00`**, cumulative R18 **`$0.4139 / $70.00`**, **`0`** active containers) | Lead/Owner disposition on M-1..M-3 (R19 carry vs freeze-reopen); `local`/`attached` placements & Plan 34 A–G unrun (`expected.json` unfrozen; paid RunPod & managed F/G disabled) |
 | Q5 | Timeline fit & finish (Plans 136–138: `TF-1..TF-4`) | 1 (cut-line independent per `releases/18.md`) | **TF-1..TF-3 READY FOR FREEZE; TF-4 = `"expected values not pinned"` (`R340.2`, supersedes the `R339.1` synthetic-manifest hold)** — Dev-only producer chain landed: `#5718`, `#5727`, `#5744`, `#5800@307053b1`, `#5808@9cc9826dc8` (`138/R1.23`, merged `21:51:51Z`, `36/36` GREEN, `103/103 OK`), `#5831@e719c7fd2` (`138/R1.24`, squash `f55639dbbbf0`, merged `02:04:01Z`, `116/116` OK, 0 R18 product SHA churn); `MANIFEST.json` still pins the synthetic fixture (`pg5-plate media bytes`, `py-fixture-rgba`) so a SHA-only freeze is **NOT** authorised; `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`) named Phase-1 fallback capturer; mandatory **4-flag** command `--frozen-manifest MANIFEST.json --receipt RECEIPT.json --zip ARCHIVE.zip --repo-dir DIR`; `TF-4 · 125/EA-2g = UNPROVED / HELD` (`R314.1`, §5.2) | Installed replay `TF-1..TF-4` on frozen candidate using the mandatory 4-flag `compare_local.py` command once real installed-product expected values are captured at Phase 1 |
-| Q6 | Save/reopen, Agent writes open in App, render/export no-harm vs R17 | 1 | **STAGED** (§5.4) | Installed parity/render proof on frozen candidate |
+| Q6 | Save/reopen, Agent writes open in App, render/export no-harm vs R17 | 1 | **PHASE-1 PASS — `0` new.** | Hosted `banodoco/astrid-app` `direct-journey.yml` `51870902597`: `direct-journey` job `PASS`; `three-products` job INHERITED RED (`{"unexpected":1,"flaky":1}`, byte-identical by id to R17 served `51716689378` = `0` new, OFF-GATE `R334.1`). App `E2E 51501576608` (`0e1c937072`) vs `51239789376` (`c319703525`) = **`0` new**. Save/reopen + render/export parity: `candidate_save`/`candidate_projection`/`rollback_projection`/`final_projection` stages `pass` (§5.2). **Limit:** Agent-writes-open-in-App on the installed App = `unrun / held` (no installed-boundary venue; non-gating). |
 | Q7 | Steerable Motion (Plans 140–143, 107) | 3 (carried to R19 per Owner `Option A + B2`) | **CARRIED TO R19** (`#4341/7978684858`; `Steerable-Motion@0a9f98e5` locked) | N/A for R18 unless Lead/Owner restores scope |
 | Q8 | Plan 135 friction sweep fixed-checks & Plan 85 non-gating speed baseline | 2 | **NOT RUN** | Regression check on frozen candidate (non-gating) |
-| Q9 | Exact frozen manifest, SHA-256 artifacts, harm verdict & Owner exact-SHA GO | 1 | **4/5 LOCKED — `R340.1` WHOLE-RUN `ACCEPT` (`2026-12-24T02:10Z`):** `agent@db6f9b3532d1` **`0` Tier-A / `38` Tier-B / `0` unwaived** across all **8/8** `CI 51439994240` Linux unit shards + `darwin native` + `windows native` + **6/6** `Lanes 51337783123`; all **26/26** Tier-A IDs FIXED on hosted CI; `R332.1` Conditions (1)–(4) CLEARED (Condition (4) `#551@e05d1bc458` 5/5 required checks green, `three-products` OFF-GATE `R334.1`, Owner pin APPROVED; Condition (3) `Lanes 51337783123` 6/6 COMPLETE = `0` new reg / 6/6 Tier-A FIXED; Condition (2) 37/37 sibling files complete = `0` product reg / `r4` symlink fail isolated as `pack_resolver` import-order artifact; Condition (1) `ci.yml` `51439994240` COMPLETE 8/8: `38,950` vs `37,182`, `check_stepb_validity.py` `VALID` ×8, `unit 3/8` `158954553714` CLEAN per Chairman `#5722/8012668203`); the 1 former `unit_1` test-isolation regression `test_local_server_mode_selection_canonicalizes_url_and_requires_managed_result` **waived Tier-B #38 by `R340.1`** (`banodoco/astrid-dev#5834`); `R340.2` `TF-4` = `"expected values not pinned"` (`#5831` `138/R1.24` merged `02:04:01Z`; do not freeze from SHA-only `MANIFEST.json`); `$50` L40 GPU strictly `$0.00 / $50`** (`#4341` sole authority) | One-page verdict delivered to `#4341` |
+| Q9 | Exact frozen manifest, SHA-256 artifacts, harm verdict & Owner exact-SHA GO | 1 | **4/5 LOCKED (Phase-1).** | Frozen manifest `sha256 1a2067d714830109c767f96a95661842440edd3b38c07db1a29d544b403130b2` (= `R343.1`) + 4 artifact SHA-256s; `0` Tier-A / `38` Tier-B / `0` unwaived; harm verdict = none outside the known ledger (§5.7); all 6 R18 CUT heads unchanged (`R343.1`, §4.27). **5th — Owner exact-SHA GO = PENDING `@peteromallet`** (Tier-1; re-pinged `#6098/8083746755`); the Qualifier cannot mark this PASS. |
 
 **`R353.1` update (`2026-12-26T03:30Z`):** Q5 `TF-1` / `TF-2` / non-Remotion `TF-3` venues settled — **no freeze-reopening**; frozen-SHA receipts folded (TF-2 SDK leg 5 selectors `PASSED` + opt-in round-trip **preexisting, `0` new**; TF-3 `py_fixture` 44 IDs + managed-file suites **190/190 `PASSED`**), installed-boundary rows **`unrun / held`**; non-gating per `releases/18.md` §Cut line. See §4.32 + [`evidence/timeline-fit/q5-frozen-sha-receipts.md`](evidence/timeline-fit/q5-frozen-sha-receipts.md).
+
+### 5.6 OS coverage of the Tier-1 bar
+
+Per [`release-qualification.md#os-coverage-of-the-tier-1-bar`](../../agent/shared/workstreams/release-qualification.md#os-coverage-of-the-tier-1-bar): the bar is per platform, and a platform with no executed frozen-SHA run is **unqualified, not assumed**. Every row cites its exercised run.
+
+| Platform | Repository | Hosted job (frozen SHA) | Executed run id | Verdict |
+| --- | --- | --- | --- | --- |
+| Linux | astrid-agent | `ci.yml` `unit` shards 1–8 | `CI 51439994240` | **PASS** — `0` Tier-A, `38` Tier-B known (§2.3) |
+| Linux | astrid-agent | `journey.yml` `update_rollback` #1/#2 | `51871278960` / `51871289382` | **PASS** — 13/13 stages |
+| Linux | astrid-app | `direct-journey.yml` | `51870902597` | **PASS** (`direct-journey`); `three-products` inherited red, `0` new, OFF-GATE |
+| Linux | astrid-app | `E2E` (`push`) | `51501576608` | **`0` new** vs `51239789376` |
+| Linux | astrid-agent | Modal L40S GPU (Q4) | 7 apps (§4.34) | **PASS** — `9/9` default slots |
+| Linux (older, systemd) | astrid-agent | Plan 30 UR-15 (Ubuntu 22.04 / Debian 12) | — | **`unrun / unqualified`** — carried to R19 |
+| Windows | astrid-agent | `ci.yml` `windows-native-and-installer` | `CI 51439994240` job `158954552762` | **`0` new Tier-A** (build+installer); the journey rows (`journey.yml` `windows-2022`, `windows-journey.yml`, `windows-install-guard.yml`, `windows-runtime-retention.yml`), `astrid-app` Windows and `VibeComfy` `windows-latest` are **`unrun / unqualified`** on frozen R18 |
+| macOS | astrid-agent | `ci.yml` `darwin-native` | `CI 51439994240` job `158954553201` | **`0` new Tier-A** (peer-identity/custody); the real macOS install journey is **`unrun / unqualified`** |
+
+**Consequence.** Linux is qualified at the tier-1 bar; Windows and macOS are qualified **only for their native unit jobs**, not for the install/update journey — those platform rows are unqualified and must be named in the release notes, and the owner decides whether to ship them unqualified ([release-qualification.md](../../agent/shared/workstreams/release-qualification.md#os-coverage-of-the-tier-1-bar)).
+
+### 5.7 Release 18 Known Ledger & Unrun Limits
+
+Consolidated for `@peteromallet`'s acceptance at the exact-SHA publication GO. None of the ledger items is freeze-reopening on frozen `db6f9b3532` + `0e1c937072` + served `VibeComfy@d9cdf4dd75`.
+
+**Known ledger (accepted, carried to R19):**
+
+- **`38` Tier-B CI regressions** on `astrid-agent@db6f9b3532` (§2.3; `banodoco/astrid-dev#5752`, `#5834`) — non-harm, `0` Tier-A.
+- **`F-A`** — `h3_av` / `Steerable-Motion` node provenance mis-declaration (`MiniMax…` declared under `ComfyUI-H3-Motion-Context-MultiRef`; core `comfy_extras.nodes_minimax_h3` provides them) — LOCKED & carried R19 (`R316.1`, `#5140`).
+- **`three-products` `:1582`** — `astrid timelines visualize --mode inputs` App-test ↔ Agent-CLI drift, byte-identical at R17 cut/served and R18 frozen = **inherited, `0` new**, OFF-GATE (`R334.1`, `R351.1`).
+- **`M-1..M-3`** `modal_worker.py` packaging defects (`protobuf==3.19.6` downgrade, unpinned `transformers==5.27.1`, omitted `recipe.source_patches`) — **NON-HARM / Tier-2**, product `--placement modal` fail-closed (`machine.py:76-88`); `banodoco/astrid-dev#6120` (`bug`,`backlog`), carried R19 (`R354.1`).
+- **`runtime@ee56b544`** — 1 waived (`test_skip_registry.py` xfail); **`VibeComfy@56b51439`** — 2 gate debts (`strict-ready`, `canonical-parity`).
+
+**Unrun limits (honest — not covered on the frozen candidate):**
+
+- `local` / `attached` GPU placements (no attached hardware); paid **RunPod** and managed F/G (disabled by policy).
+- **Plan 34 supplement cells A–G** — `expected.json` unfrozen.
+- **Q5 non-gating installed-boundary rows** — `TF-1` installed gesture, `TF-2` App leg, `TF-3` installed matrix, `TF-4` (`"expected values not pinned"`, `R340.2`); Plan 138 Remotion clip-copy unwired.
+- **Q8** Plan 135 friction sweep / Plan 85 speed baseline — not run (Tier-2, non-gating).
+- **Windows / macOS install-update journeys**, **Plan 30 older-Linux systemd** (§5.6).
 
 ---
 
@@ -819,3 +856,24 @@ Evidence: [`evidence/gpu-validation/2026-12-23-507f4b21-h3av-smoke.md`](evidence
 Claims left unproven by this smoke (engine/graph layer only; not the `--placement modal` product path, not the full `gpu-validate.md` matrix) are enumerated in §8 of the evidence file.
 
 **Phase-1 continuation — same venue (`R352.2`, `2026-12-26`).** The `h3_av` row was re-run **twice** on the **frozen** candidate (`db6f9b3532` + `0e1c937072` + `d9cdf4dd75`) as **slots 1–2** of the Phase-1 Modal L40 gate: **`PASS`** — pack ⇄ engine `all_declared_classes_present` / `all_declared_commits_match` both `true`; real `h264 608×352 73 f + aac` output sha256 `b4f5b81c…` **byte-identical across both runs** (deterministic); walls `57.8 s` / `57.1 s`. Apps `ap-KalVYLKNuInWdsd2dptELT` + `ap-90vNyDgDoyhusZrRqWmXSp`, metered today `$0.06308406` (settling; rate-model bound `≈$0.092`). Fence now **`≈$0.22 / $50.00`** (`0` containers after); R18 GPU ceiling remaining **`≈$69.78 / $70`**. Details: §4.31.
+
+---
+
+## 7. Release 18 Phase-1 Qualification Verdict (one page)
+
+**Candidate:** `agent@db6f9b3532` + `app@0e1c937072` + `runtime@ee56b544d1` + `VibeComfy@56b51439` + `Steerable-Motion@0a9f98e5` + `pinokio:main@1e4c1e77f0` — frozen `R343.1`, all 6 heads unchanged.
+
+**Verdict: the candidate meets the Release 18 tier-1 bar on Linux, with one open owner gate and named unrun limits. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
+
+| Tier-1 item | State |
+| --- | --- |
+| No new failures vs R17 served, by id, whole run to whole run | **PASS** — `0` Tier-A / `38` Tier-B known (§2.3) |
+| Each promise works on a real installed build | **PASS** — hosted install/update/rollback on the frozen tuple (§5.5 Q2/Q3) |
+| Agent writes open in App | **`unrun / held`** — no installed-boundary venue; App E2E `0` new (§5.5 Q6) |
+| Update from the previous release + rollback | **PASS** — `update_rollback ×2` 13/13, native refusal + product rollback (§5.5 Q3) |
+| Nothing harmful | **PASS** — harm verdict = none outside the known ledger (§5.7) |
+| Owner's go on exact SHAs | **PENDING** — `@peteromallet` (§5.5 Q9) |
+
+**Blocking:** the sole open tier-1 gate is the owner's exact-SHA go. **Known ledger** (§5.7) is offered for acceptance at that GO. **Unrun** rows (§5.6, §5.7) are named, not assumed. **Spend:** Phase-1 Modal L40 `$0.28631865 / $50.00` (cumulative R18 `$0.4139 / $70.00`), `0` containers; **no further GPU spend authorized** without a new owner ruling (`R354.1`).
+
+Signed: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`)
