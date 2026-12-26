@@ -71,7 +71,9 @@ jobs:
           pin = data["runtime_lock_pin"]
           assert pin, "no runtime lock pin resolved"
           assert data["development_heads"]["astrid-runtime"] == pin, data["development_heads"]
-          assert data["lock_pins"] == {"astrid-runtime": pin}, data["lock_pins"]
+          # lock_pins records only checkouts changed by the resolver.
+          # A Runtime already at the Agent pin needs no change.
+          assert data["lock_pins"] in ({}, {"astrid-runtime": pin}), data["lock_pins"]
           assert "astrid-runtime" not in data["different_from_pin"], data["different_from_pin"]
           print("runtime lock pin", pin, "matches the release/18/main Agent pin")
           PY
