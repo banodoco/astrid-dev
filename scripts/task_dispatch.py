@@ -24,6 +24,51 @@ import time
 from types import SimpleNamespace
 import uuid
 
+
+def otto_pin_problem(root=None):
+    """One line naming the fix when the installed Otto is a git install of another commit than
+    otto.toml pins, else None.
+
+    A dispatcher pass fast-forwards its own checkout onto new code and reruns that code in a fresh
+    process, so an `otto.toml` pin bump lands under a Python whose installed Otto is still the old
+    commit; the new code then dies with a bare `ImportError` (RM#1/8093570591, 26 Dec 2026). This is
+    checked before the `otto` imports below and again after a fast-forward, so the pass names the
+    fix (or repairs it) instead of failing opaquely. Editable and non-git installs are deliberate and
+    left alone, exactly as `astrid_dev.otto_pin_problem` does."""
+    import json
+    import tomllib
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    root = Path(root or Path(__file__).resolve().parent.parent)
+    try:
+        pinned = tomllib.loads((root / "otto.toml").read_text())["otto"]["commit"]
+        direct = json.loads(distribution("banodoco-otto").read_text("direct_url.json") or "{}")
+    except (OSError, KeyError, ValueError, PackageNotFoundError):
+        return None
+    installed = (direct.get("vcs_info") or {}).get("commit_id")
+    if not installed or (direct.get("dir_info") or {}).get("editable") or installed == pinned:
+        return None
+    return (f"Otto {installed[:12]} is installed for {sys.executable}, but otto.toml pins "
+            f"{pinned[:12]}; from the astrid-dev checkout root run: bash env/otto-setup.sh")
+
+
+def install_pinned_otto(root=None):
+    """Install otto.toml's pin into this Python, then return the pin mismatch that remains, if any.
+
+    The repair `otto_pin_problem` names: `env/otto-setup.sh` installs the committed pin and refuses
+    to exit 0 until it is the one imported, so a fast-forward that lands a pin bump reinstalls before
+    it reruns instead of importing a stale Otto."""
+    root = Path(root or Path(__file__).resolve().parent.parent)
+    subprocess.run(["bash", str(root / "env/otto-setup.sh")], cwd=root, check=False)
+    return otto_pin_problem(root)
+
+
+# Checked before the `otto` imports: a pass on a checkout whose committed pin is not installed fails
+# with the exact remediation rather than an `ImportError` from code the pin moved.
+_OTTO_PIN = otto_pin_problem()
+if _OTTO_PIN:
+    raise SystemExit(_OTTO_PIN)
+
 from otto.config import load_workspace
 from otto.transitions import invoke
 import otto.runtime.routing as otto_routing
@@ -2598,6 +2643,12 @@ def fast_forward(permit_digest):
     command("git", "merge", "--ff-only", "--quiet", target)
     if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
         raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
+    # The code just fetched may pin an Otto this Python does not have yet: install it before the
+    # rerun imports the new code, so one lane's pin bump never breaks a cron pass (RM#1/8093570591).
+    if (problem := otto_pin_problem()):
+        print(f"{problem}; installing otto.toml's pin before rerunning", file=sys.stderr, flush=True)
+        if (problem := install_pinned_otto()):
+            raise ValueError(f"{problem} (the fast-forward landed a pin bump that did not install)")
     print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
           f"({done + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
     sys.stdout.flush()
