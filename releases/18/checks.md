@@ -613,6 +613,40 @@ Manifest bytes decode to `release 18`, `version 0.1.2`, `runtime sha ee56b544d1�
 
 **Phase-1 Modal L40 GPU gate (Q4 live leg) — UNLOCKED, not yet run.** Pre-flight `2026-12-26T01:05Z`: `omp-modal container list` = **`0` active containers**; no GPU-app charges today (reserve intact at `$0.00 / $50`; R18 GPU headroom `$69.87 / $70`). The gate is a bounded multi-slot matrix on the installed frozen candidate (`db6f9b3532` + `0e1c937072` + served pin `d9cdf4dd75`) within the owner's **`$50`** hard stop. **Artifact that clears Q4:** a Phase-1 L40 run receipt (per-slot/template pass-fail on the frozen SHA) + exact billed spend + final `omp-modal container list` = `0` census. Harness re-pinned to the frozen candidate is staged (`/tmp/r18-l40-gate/`, from the accepted Phase-0 smoke `evidence/gpu-validation/2026-12-23-507f4b21-h3av-smoke.md`: 3/3 apps PASS, `$0.1276`); verified engine pins **byte-identical** `507f4b21 → db6f9b3532` (`recipe.linux-cu130.json` / `runpod/pins.json` / `vibecomfy/pins.json` all sha-equal). **Phase-0 finding `F-B` is RESOLVED on the frozen SHA:** `astrid/packs/cloud_tools/modal_worker.py` now reads the VibeComfy revision from `packs/vibecomfy/pins.json` (= **`d9cdf4dd75…`**), not the stale hardcoded `861ce4f2` → the `--placement modal` worker image builds VibeComfy at the release pin. Paid RunPod rented execution stays disabled; publication stays `@peteromallet`-only.
 
+### 4.30 `R352` — `three-products` `:1582` `--mode inputs` DEFECT CLASSIFIED vs R17 baseline: INHERITED / `0` new, **NOT** freeze-reopening (`#5722/8080523285` ≙ reply `#5722/8080707361`, `2026-12-26T01:10Z`)
+
+Owner-Proxy `REQUEST` (`#5722/8080523285`) asked the Qualifier to classify the `three-products` run-D defect against the R17 baseline (`astrid-app@c53bbbb7`). Answered at `#5722/8080707361` after an independent fresh fetch of both job logs.
+
+**Verdict: `INHERITED / carried` — `0` new / `0` fixed vs R17 served; NOT a freeze-reopening defect (`#4341` untouched).** The stale side is the App E2E call site, and it is stale on both cuts (Option 2, not Option 1).
+
+| | R18 frozen candidate | R17 baseline (served) |
+| --- | --- | --- |
+| run | `banodoco/astrid-app` `51870902597` | `banodoco/astrid-app` `51716689378` |
+| ref | `release/18/main` @ `0e1c937072` | `main` @ `c53bbbb7` (R17 promotion, PR `#467`) |
+| tuple | app `0e1c937072` · agent `db6f9b3532` · runtime `ee56b544d1` | app `c53bbbb7` · agent `4bb39aa8` · runtime `759fa41e` |
+| `three-products` job | `160367644128` **FAILURE** | `159873342309` **FAILURE** |
+| unexpected id | `tests/e2e/local/three-products.spec.ts:1582:1` *M1 real gesture* | **same id** |
+| error | `astrid timelines: error: unrecognized arguments: --mode inputs` | **same** |
+| counts | `{"unexpected":1,"flaky":1,"skipped":9}` | **same** |
+| flaky | `three-products.spec.ts:2783:3` *LM-4 non-image drop save and reopen: video* (passed retry #1) | **same** |
+
+`direct-journey` job = **PASS** on both. Whole run to whole run, by id: `0` new / `0` fixed / inherited.
+
+**Three-tree byte-level attribution:**
+
+- `tests/e2e/local/three-products.spec.ts` git blob **`de44f69f5ee9eb585e32e5c8cddcc7ce9baf3e50`** identical at R17 *cut* `7ca231eb`, R17 *served* `c53bbbb7`, R18 *frozen* `0e1c937072`; line 1533 (`expectAgentRevision`) passes `--mode inputs --format md --json`.
+- `.github/workflows/direct-journey.yml` blob **`05b528a382a01701ef33a678525a38047f39ddb7`** identical at all three.
+- Agent CLI `astrid/core/cli/domain_timelines.py::_configure_visualize`: registers **no `--mode`** at R17 `4bb39aa8` **or** R18 `db6f9b3532` (`grep --mode` = `0` hits, both fetched raw).
+- App vendored `config/astrid-cli-surface/cli-surface.json`: `families.timelines.verbs.visualize.flags` (50 flags) contains **no `--mode`** at both `c53bbbb7` and `0e1c937072`.
+
+⇒ App-test ↔ Agent-CLI drift **predates R18** (reproduces at R17 cut and R17 served). The frozen Agent CLI did not "predate" a flag — **no pre-R18 release carried `--mode`**. (`astrid/packs/timeline/cli_visualize.py:551` only *suggests* it.)
+
+**Gate & clearing artifact:** `three-products` stays **OFF-GATE** (`R334.1`, reaffirmed `R351.1`) — non-gating for Phase-1 CPU and the `$50` L40 unlock; **no R18 action required**. If the release wants it green, the clearing artifact is an App-repo fix to `expectAgentRevision` (use the CLI's real `visualize` contract: `--preset`/`--show`/`--plan`) or an Agent-repo `--mode` implementation — both touch a **frozen** repo ⇒ **freeze-reopening ⇒ Lead + Owner decision**; the alternate allowlist disposition (owner + expiry in `config/testing/direct-journey-expected-failures.json`) is the harness owner's (Plan 39 orchestrator, `astrid-app` #249/#250/#251).
+
+**Previous disposition verified to have held:** `R334.1` (`#5722/8003161185`) OFF-GATE + `R351.1` (`#5722/8080498996`) — the `three-products` red gates neither the freeze nor the L40 unlock; re-verified today by independent job-log comparison.
+
+**Evidence:** `/tmp/r18-qual/defect/` on `i-0b88ff94b46aa7da6` (both job logs `2356`/`2352` lines, both spec blobs, both `cli-surface.json`). Zero spend (`omp-modal container list` = `0`, `01:05Z`).
+
 ---
 
 ## 5. Qualification Checklist, `R314.1`/`R315.1` Ledger & Staged Phase-1 Inputs
