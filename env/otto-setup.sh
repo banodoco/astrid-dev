@@ -1,6 +1,27 @@
 #!/usr/bin/env bash
 # Run from the candidate astrid-dev checkout root, with its Python environment active.
 set -euo pipefail
+
+# The active environment may hold no `pip`: `uv venv` (without seeding) and
+# `python3 -m venv --without-pip` both produce one, and a fresh pinned host then aborts on the
+# first `python3 -m pip` with "No module named pip" before any Otto pin is installed (#4076).
+# Seed pip from `uv` (a venv) or `ensurepip` (a stdlib venv) first; if neither can, name the exact
+# remedy and stop rather than fail later with a misleading error.
+ensure_pip() {
+    python3 -c 'import pip' >/dev/null 2>&1 && return 0
+    if command -v uv >/dev/null 2>&1; then
+        uv pip install --python "$(command -v python3)" pip >/dev/null 2>&1 || true
+        python3 -c 'import pip' >/dev/null 2>&1 && return 0
+    fi
+    python3 -m ensurepip --default-pip >/dev/null 2>&1 || true
+    python3 -c 'import pip' >/dev/null 2>&1
+}
+if ! ensure_pip; then
+    echo "No pip for $(command -v python3 || echo python3); install uv (recommended) or the" \
+         "distribution's python3-venv package, then re-run: bash env/otto-setup.sh" >&2
+    exit 1
+fi
+
 # Joint local development only. No arguments always selects the committed pin.
 if (( $# )); then
     if [[ $# != 2 || $1 != --editable || ! -d $2 ]]; then
