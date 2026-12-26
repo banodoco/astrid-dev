@@ -190,7 +190,7 @@ class WorkerTests(unittest.TestCase):
             return "COMMIT inputs.md\nProof: test_check_docs.py\n"
 
         result = runner.run_card(**self.options, spec=replace(self.spec, route="S"),
-                                 provider=runner.PARENT_PROVIDER, model="gcp/google/gemini-4-neon", effort="high",
+                                 provider=runner.PARENT_PROVIDER, model="gcp-native/gemini-4-neon", effort="high",
                                  managed_profile="modal-v1", native_handoff=author)
         self.assertEqual(result["status"], "READY-PROOF")
         self.worker.assert_not_called()

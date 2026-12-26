@@ -142,7 +142,7 @@ class DispatchLoadTests(unittest.TestCase):
             self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"])
                               for r in parent["results"]],
                              [("C-1", "aws/us.anthropic.claude-sonnet-5-5", "default", "native"),
-                              ("C-2", "gcp/google/gemini-4-neon", "high", "native")])
+                              ("C-2", "gcp-native/gemini-4-neon", "high", "native")])
 
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})

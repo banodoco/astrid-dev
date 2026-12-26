@@ -75,7 +75,7 @@ DEEPSEEK_FLASH_PROVIDER = "deepseek-flash"
 DEEPSEEK_LEDGER = "deepseek-flash-ledger.json"
 MANAGED_ASTRA = dict(transport="native", model="aws/us.openai.gpt-6.3-astra", effort="high")
 MANAGED_XHARD = dict(transport="native", model="aws/us.anthropic.claude-sonnet-5-5", effort="default")
-MANAGED_SHARD = dict(transport="native", model="gcp/google/gemini-4-neon", effort="high")
+MANAGED_SHARD = dict(transport="native", model="gcp-native/gemini-4-neon", effort="high")
 
 #: The managed routes the routing file may define: N, X and S bind an author, review and
 #: plan_judgment the read-only review roles. Nothing else in a managed permit is overridable.
