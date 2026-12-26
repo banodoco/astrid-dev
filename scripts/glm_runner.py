@@ -620,11 +620,52 @@ def child_command(script, args):
             str(Path(script).resolve()), *args]
 
 
+SECCOMP_STATUS = Path("/proc/self/status")
+
+# A seccomp filter is not by itself a reason to refuse: only a filter whose supervisor (the process
+# that installed it) exits with the caller does. A harness tool call installs one, so its `Seccomp: 2`
+# is treated as fatal by default; a container runtime's outlives the child, and a host that has
+# verified that sets this to keep detaching.
+SECCOMP_OVERRIDE_ENV = "ASTRID_ALLOW_DETACH_UNDER_SECCOMP"
+
+DETACH_UNDER_SECCOMP = (
+    "refusing to start a session of its own under a seccomp filter (Seccomp: 2): a detached child "
+    "inherits the filter and loses the supervisor that answers it when the tool call that installed "
+    "it exits, then dies or fails openat(2) with a misleading ENOSYS (TOOL-FAULT RM#1/8053393916); "
+    "start long-lived work from the host (cron, systemd-run --user --scope) or run the pass in the "
+    f"foreground without --detach (override with {SECCOMP_OVERRIDE_ENV}=1 only when the filter's "
+    "supervisor outlives the child)")
+
+
+def seccomp_mode():
+    """The process's seccomp mode as `/proc/self/status` reports it (`0` off, `1` strict, `2`
+    filter), or `None` when the file is unreadable or this platform has none."""
+    try:
+        lines = SECCOMP_STATUS.read_text().splitlines()
+    except OSError:
+        return None
+    value = next((line.split(":", 1)[1].strip() for line in lines if line.startswith("Seccomp:")), None)
+    return int(value) if value and value.isdigit() else None
+
+
+def refuse_detach_under_seccomp():
+    """Refuse a process that would start a session of its own while it runs under a seccomp filter.
+
+    A process started from inside a harness tool call (an `omp` bash call) inherits that call's
+    seccomp filter (`Seccomp: 2`, `SECCOMP_RET_USER_NOTIF`). The supervisor answering the filter
+    exits with the tool call, so the detached child is killed, or its `openat(2)` fails with a
+    misleading `ENOSYS` (`Errno 38`) long after its start looked successful
+    (`TOOL-FAULT RM#1/8053393916`). Long-lived work must be started from the host instead."""
+    if seccomp_mode() == 2 and not os.environ.get(SECCOMP_OVERRIDE_ENV):
+        raise SystemExit(DETACH_UNDER_SECCOMP)
+
+
 def detached_run(args, argv):
     """`--detach`: the same command again with `--detached`, in a session of its own with its output in a log
     beside the ledger. Returns at once with one JSON line naming the runner's PID and its log. The attempt
     then runs and settles as one started in the foreground does, and outlives the turn whose tool call
     started it: a harness that ends that call kills its process tree, not a session of its own."""
+    refuse_detach_under_seccomp()
     logs = args.ledger.with_name(args.ledger.name + ".logs")
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{os.getpid()}.log"
