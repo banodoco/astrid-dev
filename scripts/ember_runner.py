@@ -1099,10 +1099,23 @@ def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) ->
     return pr
 
 
+def repo_has_workflows(repo: str, deadline: float) -> bool:
+    """Whether a repository declares any Actions workflow at all (`total_count` > 0), i.e. whether a
+    check run can ever appear for a commit there. Steerable-Motion and poms_packs carry none, so
+    their pack cards prove on an isolated focus and the PR itself (releases/18/briefs/
+    steerable-motion.md), never on checks that cannot run."""
+    page = _proof_api(repo, "actions/workflows?per_page=1", deadline)
+    total = page.get("total_count") if isinstance(page, dict) else None
+    if type(total) is not int:
+        raise ProofError(f"{repo} has no readable Actions workflow list")
+    return total > 0
+
+
 def pack_pr_green(repo: str, pr_number: int, head_sha: str, deadline: float) -> bool:
     """Whether every check on the pack PR's head has completed and passed (True), or some is still
     queued or running (False). A failed, cancelled, timed-out or action-required check fails the
-    proof. A head with no check yet proves nothing and stays pending."""
+    proof. A head with no check yet normally proves nothing and stays pending; the one exception is
+    a repository that declares no Actions workflow, which can never produce a check run."""
     page = _proof_api(repo, f"commits/{head_sha}/check-runs?per_page=100", deadline)
     runs = page["check_runs"]
     if not isinstance(runs, list) or page["total_count"] != len(runs):
@@ -1111,7 +1124,11 @@ def pack_pr_green(repo: str, pr_number: int, head_sha: str, deadline: float) -> 
                     if run["status"] == "completed" and run["conclusion"] not in PACK_PR_PASS)
     if failed:
         raise ProofFailed(f"pack PR #{pr_number} check {failed[0]}")
-    return bool(runs) and all(run["status"] == "completed" for run in runs)
+    if not runs:
+        # No check run yet: pending unless the repository declares no workflow at all, in which case
+        # none can ever appear and the empty list is final rather than premature.
+        return not repo_has_workflows(repo, deadline)
+    return all(run["status"] == "completed" for run in runs)
 
 
 def pack_pr_result(spec: CardSpec, holder: str, branch: str, base: str, head: str, selectors: str,

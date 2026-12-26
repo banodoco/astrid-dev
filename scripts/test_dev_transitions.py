@@ -601,6 +601,39 @@ class DevFormatSourceTests(unittest.TestCase):
                                      r"\A(?:" + field["pattern"] + r")\Z")
 
 
+class DevClosedPlanBoardTests(unittest.TestCase):
+    """A closed plan board still yields its posts: a board is closed at plan completion, but a
+    card landed there remains the evidence a dependency check needs, so it must not read as
+    unclosed once its own plan's board closes (Plan 17's board closing left `47/IP4` blocked).
+    A board that genuinely cannot be read still yields none."""
+
+    def test_closed_plan_board_still_yields_its_posts(self):
+        import otto_dev
+        from unittest import mock
+
+        board = {"number": 4090, "state": "closed"}
+        comments = [{"id": 1, "created_at": "2026-12-24T12:00:00Z",
+                     "body": "run: r\nmessage_id: m1\nfrom: manager\nfrom_session: orch\nto: manager\n"
+                             "to_session: orch\ntype: MERGED\nreply_to: none\n\nMERGED IP4 " + "a" * 40}]
+
+        def board_read(context, *, allow_closed=False, **kwargs):
+            if board["state"] != "open" and not allow_closed:
+                raise ValueError("board is not open")
+            return board
+
+        with mock.patch.object(otto_dev, "_dev_board", side_effect=board_read), \
+                mock.patch.object(otto_dev, "_dev_comments", return_value=comments):
+            posts = otto_dev._dev_plan_posts(SimpleNamespace())
+        self.assertEqual([post["kind"] for post in posts], ["MERGED"])
+
+    def test_unreadable_plan_board_still_yields_none(self):
+        import otto_dev
+        from unittest import mock
+
+        with mock.patch.object(otto_dev, "_dev_board", side_effect=ValueError("no board")):
+            self.assertEqual(otto_dev._dev_plan_posts(SimpleNamespace()), [])
+
+
 class DevCutContainsTests(unittest.TestCase):
     """A plan PR merged into main before release/<N>/main was cut has landed."""
 
@@ -1030,7 +1063,8 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
     PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
 
     def complete(self, prs, *, dev_base="main", product_base="main", release_tip=RELEASE_TIP,
-                 contained=True, cut_contains=False, dev_main_tip=DEV_MAIN_TIP):
+                 contained=True, cut_contains=False, dev_main_tip=DEV_MAIN_TIP,
+                 rows=None, reviewed=None):
         """Run the plan-complete guard against a two-repository plan record.
 
         The review row records both repositories; only astrid-dev holds closed
@@ -1080,8 +1114,9 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
             branch_record=("banodoco/astrid-dev: release/18/plan-137 into main; "
                            "banodoco/astrid-agent: release/18/plan-137 into release/18/main"),
             plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
-            rows=[SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
-        reviewed = [(self.DEV, self.DEV_TIP), (self.AGENT, self.AGENT_TIP)]
+            rows=rows if rows is not None
+            else [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
+        reviewed = reviewed if reviewed is not None else [(self.DEV, self.DEV_TIP), (self.AGENT, self.AGENT_TIP)]
         outcome = SimpleNamespace(error=None, calls=calls)
         with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
                 mock.patch.object(otto_dev, "_dev_board",
@@ -1151,6 +1186,50 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
         self.assertEqual(
             outcome.error,
             f"{self.AGENT}: plan PR is not merged from release/18/plan-137 into release/18/main")
+
+    def test_a_landed_row_on_main_verifies_its_source_without_a_merged_marker(self):
+        # A records-only row lands on `main` and names it (`plans/32-generation-placement-targets`
+        # R18-0): it is closed, but it carries no `merged <40-hex>`.
+        sha = "a" * 40
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="B1",
+                                progress=(f"[x] landed {self.DEV}@{sha} on main; "
+                                          f"proof https://github.com/{self.DEV}/actions/runs/1; "
+                                          "accepted receipt https://github.com/x/1; "
+                                          "READY-PROOF https://github.com/x/2"), outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertIsNone(outcome.error)
+        # The landed source is verified: astrid-dev names it, and its plan PR source head is DEV_TIP.
+        self.assertIn(f"/repos/{self.DEV}/compare/{sha}...{self.DEV_TIP}?per_page=1", outcome.calls)
+
+    def test_a_proof_only_row_with_its_receipts_needs_no_product_merge(self):
+        # Plan 129 OCD-12: proof-only work pushes nothing, so it records no source. Both the
+        # board's `accepted receipt` and its `READY-PROOF` are named.
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="P1",
+                                progress=("[x] proof-only, nothing pushed; "
+                                          "accepted receipt https://github.com/x/1; "
+                                          "READY-PROOF https://github.com/x/2"), outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertIsNone(outcome.error)
+
+    def test_a_bare_proof_only_claim_still_needs_a_closed_task_merge(self):
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="P1",
+                                progress="[x] proof-only, nothing pushed; READY-PROOF https://github.com/x/2",
+                                outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertEqual(outcome.error,
+                         "P1: plan completion needs an exact closed task merge (close-task step 4)")
+
+    def test_a_records_release_name_with_no_cut_needs_no_missing_source(self):
+        # Fault #7978248866: Plan 12 keeps `astrid-dev: release/18/plan-12`, a name the release
+        # record never cuts, while every task row merged in the product repository. The records
+        # repository records no source there and needs none.
+        reviewed = [(self.AGENT, self.AGENT_TIP)]
+        outcome = self.complete([f"https://github.com/{self.AGENT}/pull/1042"],
+                                product_base="release/18/main", reviewed=reviewed)
+        self.assertIsNone(outcome.error)
 
     def test_plan_landing_names_main_for_records_and_standalone_plans(self):
         import otto_dev
@@ -1411,6 +1490,48 @@ class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
                                      "scripts/otto_dev.py"])
         self.assertIn("files do not exactly match", outcome.error)
 
+    def test_a_record_correction_touching_nested_evidence_md_is_accepted(self):
+        # Fault #8023620119 (otto-dev-rglob): nested plan evidence files (`evidence/<subdir>/*.md`)
+        # sit inside the plan directory and must be accepted when named in the finding's Scope.
+        import otto_dev, tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nested = root / "plans/54-warm-latency/evidence/2026-12-23-phase1-design/README.md"
+            nested.parent.mkdir(parents=True)
+            nested.write_text("# Design\n", encoding="utf-8")
+            ctx = SimpleNamespace(
+                workspace=SimpleNamespace(root=root), path=Path("plans/54-warm-latency"),
+                number=54, release=19, repository=self.DEV)
+            row = SimpleNamespace(
+                task_id="RS1.6",
+                progress="[x] record correction landed in astrid-dev#5850: design note updated",
+                scope="plans/54-warm-latency/evidence/2026-12-23-phase1-design/README.md; plans/54-warm-latency/tasks.md")
+
+            def api(method, path):
+                if path == f"/repos/{self.DEV}/pulls/5850":
+                    return {"merged": True, "merge_commit_sha": self.DEV_MERGE,
+                            "base": {"ref": "main", "repo": {"full_name": self.DEV}}}
+                if path == f"/repos/{self.DEV}/git/ref/heads/main":
+                    return {"object": {"sha": self.MAIN_TIP}}
+                if path == f"/repos/{self.DEV}/pulls/5850/files?per_page=100":
+                    return [{"filename": "plans/54-warm-latency/evidence/2026-12-23-phase1-design/README.md"},
+                            {"filename": "plans/54-warm-latency/tasks.md"}]
+                if path == f"/repos/{self.DEV}/compare/{self.DEV_MERGE}...{self.MAIN_TIP}?per_page=1":
+                    return {"status": "ahead", "base_commit": {"sha": self.DEV_MERGE},
+                            "merge_base_commit": {"sha": self.DEV_MERGE}}
+                raise AssertionError(f"unexpected API read {method} {path}")
+
+            with mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+                self.assertTrue(otto_dev._dev_dependency_record_correction(ctx, row))
+                bad_row = SimpleNamespace(
+                    task_id="RS1.6",
+                    progress="[x] record correction landed in astrid-dev#5850: design note updated",
+                    scope="plans/54-warm-latency/plan.md")
+                with self.assertRaisesRegex(ValueError, "files do not exactly match"):
+                    otto_dev._dev_dependency_record_correction(ctx, bad_row)
+
 
 class DevRetainedScratchTests(unittest.TestCase):
     def setUp(self):
@@ -1584,6 +1705,79 @@ class DevBoardReferenceTests(unittest.TestCase):
             # Still a ValueError, so every write command refuses it as before.
             with self.assertRaises(ValueError):
                 self.reference(run_start)
+
+
+class DevManagedBoardWriterTests(unittest.TestCase):
+    """An enrolled managed board takes Otto's logical writer for a new post
+    (#5476/8029661266); every other board keeps the native writer."""
+
+    DOCUMENT = ("run: plan-run\n"
+                "message_id: msg-1\n"
+                "from: orchestrator\n"
+                "from_session: o-1\n"
+                "to: lead\n"
+                "to_session: lead-1\n"
+                "type: STATUS\n\n"
+                "STATUS: the tick\n\n"
+                "<!-- otto:message:msg-1 -->")
+
+    def setUp(self):
+        import otto_dev
+
+        self.dev = otto_dev
+        self.ctx = SimpleNamespace(repository="banodoco/astrid-dev")
+        self.board = {"number": 4092}
+        self.marker = "<!-- otto:message:msg-1 -->"
+
+    def test_document_run_is_read_from_the_message_header(self):
+        self.assertEqual(self.dev._dev_document_run(self.DOCUMENT), "plan-run")
+        self.assertIsNone(self.dev._dev_document_run("no header here"))
+
+    def test_managed_board_routes_a_new_post_through_the_logical_writer(self):
+        from unittest import mock
+
+        effect = SimpleNamespace(name="post", needed=lambda: False, apply=lambda: None)
+        with mock.patch.object(self.dev, "_dev_comments", return_value=[]), \
+             mock.patch.object(self.dev, "_dev_managed_board", return_value=True), \
+             mock.patch("otto.effects.logical_board_comment", return_value=effect) as logical, \
+             mock.patch("otto.effects.comment_issue", return_value=effect) as native:
+            self.dev._dev_comment(self.ctx, self.board, self.DOCUMENT, self.marker)
+        logical.assert_called_once_with("banodoco/astrid-dev", 4092, self.DOCUMENT,
+                                        self.marker, run="plan-run")
+        native.assert_not_called()
+
+    def test_plain_board_still_takes_the_native_writer(self):
+        from unittest import mock
+
+        effect = SimpleNamespace(name="post", needed=lambda: False, apply=lambda: None)
+        with mock.patch.object(self.dev, "_dev_comments", return_value=[]), \
+             mock.patch.object(self.dev, "_dev_managed_board", return_value=False), \
+             mock.patch("otto.effects.logical_board_comment", return_value=effect) as logical, \
+             mock.patch("otto.effects.comment_issue", return_value=effect) as native:
+            self.dev._dev_comment(self.ctx, self.board, self.DOCUMENT, self.marker)
+        native.assert_called_once_with("banodoco/astrid-dev", 4092, self.DOCUMENT, self.marker)
+        logical.assert_not_called()
+
+    def test_enrollment_is_read_from_the_shared_routing_store(self):
+        import os
+        import sqlite3
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "send.db"
+            with sqlite3.connect(path) as db:
+                db.execute("CREATE TABLE board_routing (kind TEXT NOT NULL, key TEXT NOT NULL, "
+                           "value TEXT NOT NULL, PRIMARY KEY(kind,key))")
+                db.execute("INSERT INTO board_routing VALUES (?,?,?)",
+                           ("segment", "banodoco/astrid-dev#4092", '{"floor": 65}'))
+            with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": str(path),
+                                              "OTTO_BOARD_POSTER": "otto-dev"}):
+                self.assertTrue(self.dev._dev_managed_board(self.ctx, self.board))
+                self.assertFalse(self.dev._dev_managed_board(self.ctx, {"number": 5476}))
+            # No store configured: never a managed board, so never a routing fault.
+            with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": "",
+                                              "OTTO_BOARD_POSTER": "otto-dev"}):
+                self.assertFalse(self.dev._dev_managed_board(self.ctx, self.board))
 
 
 class DevLabelledBoardTests(unittest.TestCase):
@@ -9337,6 +9531,39 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             _dev_verified_review_record(
                 self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
 
+    def test_completion_accepts_a_lead_waived_review_row(self):
+        # A Lead or Owner may close a review row with no round started: the ticked Progress states
+        # `waived` and cites the ruling it rests on (Plan 135 R row, RULING R345.1). A bare
+        # `rounds used: 0 of 1` cell is not a waiver and is still refused.
+        self.define()
+        self.claim()
+        from otto_dev import (_dev_board, _dev_context, _dev_task_row,
+                              _dev_verified_review_record)
+
+        def verified():
+            ctx = _dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+            return _dev_verified_review_record(
+                self.workspace, ctx, _dev_board(ctx), _dev_task_row(ctx, "R"))
+
+        with self.assertRaisesRegex(ValueError, "R: review has no started round"):
+            verified()
+        text = self.tasks.read_text(encoding="utf-8")
+        waived = text.replace(
+            "| rounds used: 0 of 1 |",
+            "| [x] rounds used: 0 of 1 — waived/subsumed post-freeze "
+            "(RULING R345.1, 24 Dec 2026); plan is non-gating |")
+        self.assertNotEqual(waived, text)
+        self.tasks.write_text(waived, encoding="utf-8")
+        self.assertEqual(verified(), [])
+        bare = waived.replace(
+            "[x] rounds used: 0 of 1 — waived/subsumed post-freeze "
+            "(RULING R345.1, 24 Dec 2026); plan is non-gating",
+            "[x] rounds used: 0 of 1 — closed early")
+        self.tasks.write_text(bare, encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "R: review has no started round"):
+            verified()
+        self.check()
+
     def test_completion_reconciles_started_accept_round(self):
         self.define()
         self.claim()
@@ -10774,6 +11001,40 @@ class DevCarriedRecordsCloseTests(unittest.TestCase):
         prior.assert_called_once()
         self.assertIn("on release/17/main", progress)
         self.assertIn("prior landing release/17/main", closed)
+
+class DevApiCredentialFallbackTests(unittest.TestCase):
+    """A Dev REST read never fails for want of a token; a write still does (#5476 item 4)."""
+
+    def test_a_read_without_credentials_uses_the_brokered_reader(self):
+        import os
+        from unittest import mock
+
+        import gh_cache
+        import otto_dev
+
+        seen = []
+        sentinel = object()
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")), \
+                mock.patch.object(gh_cache, "get",
+                                  side_effect=lambda endpoint: seen.append(endpoint) or sentinel):
+            self.assertIs(otto_dev._dev_api_send("GET", "/repos/o/r"), sentinel)
+        self.assertEqual(seen, ["/repos/o/r"])
+
+    def test_a_write_without_credentials_still_raises(self):
+        import os
+        from unittest import mock
+
+        import otto_dev
+
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")):
+            with self.assertRaises(ValueError):
+                otto_dev._dev_api_send(
+                    "POST", "/repos/o/r/issues/1/comments", {"body": "x"})
+
 
 class AstridDevCleanMainStagingTests(unittest.TestCase):
     """Running `astrid_dev.py task accept|close|claim|release` on a clean `main` checkout
