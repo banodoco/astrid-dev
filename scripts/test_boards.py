@@ -122,6 +122,16 @@ class BoardsTest(unittest.TestCase):
         self.assertIn("page=2", m.call_args[0][0])
 
 
+    def test_board_cutover_excludes_the_still_open_archive(self):
+        old = {"title": "board: release 18 lead (archived, see #6098)", "number": 4341, "state": "open"}
+        new = {"title": "board: release 18 lead", "number": 6098}
+        with mock.patch.object(boards, "api", return_value={"items": [new, old]}), \
+                mock.patch.object(boards, "lane_names", return_value=[]):
+            self.assertEqual(boards.find_boards("18"), [new])
+        for issue in (old, dict(new, state="closed")):
+            with self.assertRaisesRegex(ValueError, "archived or closed"):
+                boards.check_root_run(issue, "org/repo", issue["number"], "r18")
+
     def test_find_boards_discovers_initiative_lead_board(self):
         initiative = {
             "title": "board: initiative lead — Astrid Programme & Cross-Release Intake",
@@ -250,13 +260,27 @@ class MailboxTest(unittest.TestCase):
         text.write_text("from file\n", encoding="utf-8")
         done = mock.Mock(stdout="https://github.com/banodoco/astrid-dev/issues/9#issuecomment-777\n")
         with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards, "api", return_value={"body": "Board\n\nrun: example"}) as read, \
                 mock.patch.object(boards.subprocess, "run", return_value=done) as run:
             code, out, _ = self.run_main("post", "--to", "all", "--type", "STATUS", "--file", str(text), "--board", "9")
+        read.assert_called_once_with("/repos/banodoco/astrid-dev/issues/9")
         self.assertEqual((code, out.strip()), (0, "777"))
         argv, kwargs = run.call_args
         self.assertEqual(argv[0], ["gh", "issue", "comment", "9", "--repo", "banodoco/astrid-dev", "--body-file", "-"])
         self.assertIn("from file", kwargs["input"])
         self.assertTrue(kwargs["check"])
+
+    def test_carried_root_protects_ordinary_replies_too(self):
+        boards.save_identity(dict(IDENTITY, run="new-lane"))
+        issue = {"title": "Lane", "body": "Lane\r\nrun: old-lane\r\n\r\nrun: example"}
+        with mock.patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards, "api", return_value=issue), \
+                mock.patch.object(boards.subprocess, "run") as send:
+            code, _, err = self.run_main("post", "--to", "all", "--type", "RESPONSE",
+                                         "--text", "receipt", "--board", "9")
+        self.assertEqual(code, 1)
+        self.assertIn("declares run old-lane", err)
+        send.assert_not_called()
 
     def test_create_comment_rejects_unexpected_permalink_output(self):
         bad_outputs = (
@@ -271,6 +295,28 @@ class MailboxTest(unittest.TestCase):
                         mock.patch.object(boards.subprocess, "run", return_value=mock.Mock(stdout=stdout)):
                     with self.assertRaisesRegex(ValueError, "unexpected `gh issue comment` output"):
                         boards.create_comment(9, "body")
+
+    def test_one_directed_reply_preserves_identity_and_verifies_the_live_destination(self):
+        boards.save_identity(IDENTITY)
+        done = mock.Mock(stdout="https://github.com/banodoco/astrid-dev/issues/9#issuecomment-777\n")
+        args = ["post", "--board", "9", "--board-run", "original", "--to", "lane",
+                "--to-session", "worker", "--type", "REQUEST", "--text", "receipt"]
+        with mock.patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards, "api") as read, mock.patch.object(boards.subprocess, "run", return_value=done) as send:
+            self.assertEqual(self.run_main(*args, "--dry-run")[0], 0)
+            read.assert_not_called()
+            for issue in ({"body": "run: different"}, {"body": "Heading\n\nrun: example"},
+                          {"state": "closed", "body": "run: original"}):
+                read.return_value = issue
+                self.assertEqual(self.run_main(*args)[0], 1)
+            self.assertEqual(self.run_main(*args, "--type", "STATUS", "--slot", "test")[0], 1)
+            send.assert_not_called()
+            read.return_value = {"body": "run: original\n\nNote."}
+            self.assertEqual(self.run_main(*args)[0:2], (0, "777\n"))
+            send.assert_called_once()
+            self.assertIn("run: original\n", send.call_args.kwargs["input"])
+            self.assertIn("to_session: worker\n", send.call_args.kwargs["input"])
+        self.assertEqual(boards.load_identity(), IDENTITY)
 
     def test_inbox_lists_mine_and_advances_unless_peek(self):
         boards.save_identity(IDENTITY)
@@ -470,6 +516,49 @@ class ScheduledReportTest(unittest.TestCase):
             self.assertIn("tests=missing", out.getvalue())
             self.assertIn("tests=tests/test_driver.py", out.getvalue())
             grant.assert_not_called()
+
+    def test_checkout_proof_uses_committed_files_even_if_a_local_file_exists(self):
+        import board_progress as bp
+        import task_dispatch as dispatch
+        root = Path(self.home.name) / "tree"
+        root.mkdir()
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+        git("init", "-q")
+        (root / "tests").mkdir()
+        (root / "tests/test_file.py").write_text("raise AssertionError('must never execute')")
+        git("add", "tests")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "base")
+        sha = git("rev-parse", "HEAD")
+        (root / "tests/test_untracked.py").write_text("")
+        spec = f"banodoco/Astrid-Agent@{sha}={root}"
+        row = mock.Mock(proof="tests/test_file.py::test_two[1-2] tests/test_untracked.py")
+        with mock.patch.object(dispatch, "context"), mock.patch.object(dispatch.dev, "_dev_task_row", return_value=row), \
+                mock.patch.object(dispatch, "card_repositories", return_value=["banodoco/astrid-agent"]), \
+                mock.patch.object(dispatch, "card_paths", return_value=["core/transaction.py"]), \
+                mock.patch.object(dispatch, "ready_grant") as grant:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args = ["preflight", "142", "R1.8"]
+                self.assertEqual(boards.main([*args, "--checkout", spec]), 1)
+                row.proof = "tests/test_file.py::test_two[1-2]"
+                self.assertEqual(boards.main([*args, "--checkout", spec]), 0)
+                self.assertEqual(boards.main([*args, "R1.6", "--checkout", spec]), 1)
+                self.assertEqual(boards.main([*args, "--checkout", spec.replace("Astrid-Agent", "other")]), 1)
+            self.assertIn(f"base={sha} absent=tests/test_untracked.py", out.getvalue())
+            self.assertIn("shared=core/transaction.py cards=R1.6,R1.8", out.getvalue())
+            self.assertIn("no --checkout provided", out.getvalue())
+            grant.assert_not_called()
+        for value in (["bad"], [spec, spec.lower()]):
+            with self.assertRaises(ValueError):
+                bp.checkout_specs(value)
+        with self.assertRaisesRegex(ValueError, "differs from requested"):
+            bp.proof_files((root, "0" * 40), "tests/test_file.py")
+        with self.assertRaisesRegex(ValueError, "repository root"):
+            bp.proof_files((root / "tests", sha), "test_file.py")
+        with self.assertRaisesRegex(ValueError, "repository-relative"):
+            bp.proof_files((root, sha), "../test_file.py")
+        self.assertEqual(git("rev-parse", "HEAD"), sha)
 
 
 if __name__ == "__main__":

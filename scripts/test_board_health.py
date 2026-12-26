@@ -23,6 +23,37 @@ def ctx(comments, root=Path("."), **kw):
     return bh.Context("16", NOW, posts, root, lead_names=("release-16-lead", "h3-lead"), **kw)
 
 
+class RoutingTest(unittest.TestCase):
+    def wire(self, number, minutes, sender="lane", target="wrong", run="new"):
+        kind = "STATUS" if sender == "lead" else "RESPONSE"
+        to = "all" if sender == "lead" else "lead"
+        text = mailbox(sender, to, kind, "run: body\nto_session: body", f"m-{number}")
+        return c(number, minutes, text.replace("run: h3-lane", f"run: {run}")
+                 .replace(f"from: {sender}\n", f"from: {sender}\nfrom_session: {sender}-host\n")
+                 .replace(f"to: {to}\n", f"to: {to}\nto_session: {target}\n"))
+
+    def test_carried_run_and_recipient_have_separate_evidence(self):
+        events = [self.wire(1, 21, "lead", "all", "original"), self.wire(2, 10)]
+        result = bh.run(ctx(events, board_runs={1: "original"}), ["routing"])
+        self.assertEqual(len(result), 1)
+        self.assertIn("root declares original", result[0].detail)
+        self.assertIn("STATUS observed from lead-host", result[0].detail)
+        self.assertEqual(result[0].refs, ["2", "1"])
+        events.append(self.wire(3, -1, target="lead-host", run="original"))
+        self.assertEqual(bh.routing(ctx(events, board_runs={1: "original"})), result)
+        events.append(self.wire(4, 2, target="lead-host", run="original"))
+        self.assertEqual(bh.routing(ctx(events, board_runs={1: "original"})), [])
+
+    def test_no_invented_run_or_redirect_on_ambiguous_evidence(self):
+        lead = self.wire(1, 21, "lead", "all")
+        changed = self.wire(2, 16, "lead", "all")
+        changed["body"] = changed["body"].replace("lead-host", "other-host")
+        self.assertEqual(bh.routing(ctx([lead, changed, self.wire(3, 10)])), [])
+        self.assertEqual(bh.routing(ctx([self.wire(4, 8)])), [])
+        self.assertEqual(bh.routing(ctx([lead, self.wire(5, 6, target="all")])), [])
+        self.assertEqual(bh.routing(ctx([lead, c(6, 5, "STATUS\n\nrun: other")])), [])
+
+
 class ParseTest(unittest.TestCase):
     def test_mailbox_and_first_line_formats(self):
         a = bh.parse(c(1, 5, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "x", "m-1")), 1)
