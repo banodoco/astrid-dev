@@ -47,7 +47,7 @@ Artifact: `journey-receipt-direct-macos` (`17918837254`).
 - **But the macOS install-journey row is no longer merely "unqualified" — it executed and FAILED.** That is worse than the prior disposition and must be named in the release notes.
 - **Both failures are darwin-only code paths** (`native_owner_peer` / owner-authority under `/private/tmp`, and the launchd/service-manager readiness gate) across two independent legs, so this is not a run-to-run flake.
 - **Artifact that would clear it:** a green macOS `direct-macos-fresh` + `direct-macos` run on the frozen tuple, **or** an Owner/Lead ruling that the macOS install-journey row is off-gate with both failures named in the release notes ([`release-qualification.md#os-coverage`](../../../agent/shared/workstreams/release-qualification.md#os-coverage-of-the-tier-1-bar)). Root cause is the `astrid_runtime` darwin owner-authority `/private/tmp` path (Runtime `fixes` owner), unless proven a runner `/tmp`-env harness artifact.
-- **Owner re-dispatch:** the owner re-dispatched both macOS rows at `15:21Z` (`51967469616` fresh, `51967481168` r0-handoff) — **in progress** at report time; result folded on completion.
+- **Owner re-dispatch (`15:21Z`) — reproduced:** the `direct-macos` r0-handoff re-run `51967481168` failed **again** with the identical error (`Candidate install --update exited 1 … native Darwin Runtime owner authority unavailable`, `15:28:55Z`) → **deterministic, not a flake**. The `direct-macos-fresh` re-run `51967469616` was still in progress at report time.
 
 ## D. Source vs installed App (preserved)
 
