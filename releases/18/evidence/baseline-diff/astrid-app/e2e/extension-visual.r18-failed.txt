@@ -1,0 +1,1 @@
+[chromium-visual] › tests/e2e/extension-visual-regression.spec.ts › desktop composed timeline › matches the composed extension timeline at desktop size

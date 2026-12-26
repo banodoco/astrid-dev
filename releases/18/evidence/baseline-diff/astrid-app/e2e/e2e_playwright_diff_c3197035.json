@@ -1,0 +1,52 @@
+{
+ "repo": "banodoco/astrid-app",
+ "r18_sha": "c319703525bb47373c358bc7a9cc2cf9e80bd677",
+ "r18_run_id": 51239789376,
+ "r17_sha": "7ca231eb",
+ "r17_run_id": 49877345153,
+ "note": "Playwright logs; env/baseline-diff.py exits 2 (not pytest). Exact Playwright test IDs below.",
+ "jobs": {
+  "playwright-default": {
+   "r17_distinct": 32,
+   "r18_distinct": 32,
+   "inherited": 32,
+   "new_regression": [],
+   "fixed_since_r17": []
+  },
+  "playwright-timeline": {
+   "r17_distinct": 31,
+   "r18_distinct": 31,
+   "inherited": 31,
+   "new_regression": [],
+   "fixed_since_r17": []
+  },
+  "playwright-timeline-chrome-export": {
+   "r17_distinct": 3,
+   "r18_distinct": 3,
+   "inherited": 3,
+   "new_regression": [],
+   "fixed_since_r17": []
+  },
+  "extension-visual": {
+   "r17_distinct": 1,
+   "r18_distinct": 1,
+   "inherited": 1,
+   "new_regression": [],
+   "fixed_since_r17": []
+  },
+  "extension-accessibility": {
+   "r17_distinct": 9,
+   "r18_distinct": 9,
+   "inherited": 9,
+   "new_regression": [],
+   "fixed_since_r17": []
+  },
+  "extension-cross-browser": {
+   "r17_distinct": 6,
+   "r18_distinct": 6,
+   "inherited": 6,
+   "new_regression": [],
+   "fixed_since_r17": []
+  }
+ }
+}

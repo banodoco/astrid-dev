@@ -1,0 +1,6 @@
+[chrome-stable] › tests/e2e/extension-cross-browser.spec.ts › combined extension surfaces compose and expose keyboard semantics
+[chrome-stable] › tests/e2e/extension-cross-browser.spec.ts › combined extension controls remain visible and operable at phone width
+[firefox] › tests/e2e/extension-cross-browser.spec.ts › combined extension surfaces compose and expose keyboard semantics
+[firefox] › tests/e2e/extension-cross-browser.spec.ts › combined extension controls remain visible and operable at phone width
+[webkit] › tests/e2e/extension-cross-browser.spec.ts › combined extension surfaces compose and expose keyboard semantics
+[webkit] › tests/e2e/extension-cross-browser.spec.ts › combined extension controls remain visible and operable at phone width

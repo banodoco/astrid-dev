@@ -1,0 +1,32 @@
+[chromium-desktop] › tests/e2e/extension-harness.spec.ts › Extension Harness — Integrated Manager Cycle › disable/enable persists and re-renders installed-extension activation without page refresh
+[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts › production Gallery refuses to add a route-project item to a dialog of another project
+[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts › production Gallery targets selected dialog in the same project and captures pending load
+[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts › production Tasks selects dialog query and captured managed-output action (same project)
+[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts › production Tasks selects dialog query and captured managed-output action (different project)
+[chromium-desktop] › tests/e2e/production-widget-scope.spec.ts › production Tasks recovers same admitted task after Widgets and editor close/reopen with background completion
+[chromium-desktop] › tests/e2e/public-astrid-integrated.spec.ts › A04/A05/A06/A07/A08 daylight palettes, resize, disclosure and live motion
+[chromium-desktop] › tests/e2e/video-editor-instance-lifecycle.spec.ts › full and dialog editor lifetimes keep independent roots, commands, selection and renderers
+[chromium-desktop] › tests/e2e/video-editor-workflow-parity.spec.ts › full/dialog save, reopen, canonical import, selected agent CAS and host Tasks recovery share authorities
+[chromium-desktop] › tests/e2e/video-editor-workflow-parity.spec.ts › the explicitly supported local browser renderer exports real media from the same editor
+[chromium-condensed] › tests/e2e/extension-harness.spec.ts › Extension Harness — Integrated Manager Cycle › disable/enable persists and re-renders installed-extension activation without page refresh
+[chromium-condensed] › tests/e2e/public-astrid-integrated.spec.ts › A04/A05/A06/A07/A08 daylight palettes, resize, disclosure and live motion
+[chromium-condensed] › tests/e2e/public-astrid-vision-content.spec.ts › project goals respect the responsive line budget and fade the overflow line
+[chromium-condensed] › tests/e2e/public-astrid-vision-hierarchy.spec.ts › principle cards use four reserved sigil colors, tinted panels and border-only hover feedback
+[chromium-condensed] › tests/e2e/public-astrid-vision-hierarchy.spec.ts › aspiration hover animates only its arrow without underlining the title
+[chromium-condensed] › tests/e2e/public-astrid-vision-hierarchy.spec.ts › every joined principle, including interior cards without physical left borders, gains a full hover box
+[chromium-condensed] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts › each principle animates a different part of its sigil on hover and respects reduced motion
+[chromium-condensed] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts › technical wrangling takes three seconds to resolve and one second to return
+[chromium-condensed] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts › principle sigils use softer faded page colors while their readable cue stays solid
+[chromium-condensed] › tests/e2e/video-editor-workflow-parity.spec.ts › full/dialog save, reopen, canonical import, selected agent CAS and host Tasks recovery share authorities
+[chromium-condensed] › tests/e2e/video-editor-workflow-parity.spec.ts › the explicitly supported local browser renderer exports real media from the same editor
+[chromium-mobile] › tests/e2e/extension-harness.spec.ts › Extension Harness — Integrated Manager Cycle › disable/enable persists and re-renders installed-extension activation without page refresh
+[chromium-mobile] › tests/e2e/public-astrid-integrated.spec.ts › A04/A05/A06/A07/A08 daylight palettes, resize, disclosure and live motion
+[chromium-mobile] › tests/e2e/public-astrid-vision-content.spec.ts › project goals respect the responsive line budget and fade the overflow line
+[chromium-mobile] › tests/e2e/public-astrid-vision-hierarchy.spec.ts › principle cards use four reserved sigil colors, tinted panels and border-only hover feedback
+[chromium-mobile] › tests/e2e/public-astrid-vision-hierarchy.spec.ts › aspiration hover animates only its arrow without underlining the title
+[chromium-mobile] › tests/e2e/public-astrid-vision-hierarchy.spec.ts › every joined principle, including interior cards without physical left borders, gains a full hover box
+[chromium-mobile] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts › each principle animates a different part of its sigil on hover and respects reduced motion
+[chromium-mobile] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts › technical wrangling takes three seconds to resolve and one second to return
+[chromium-mobile] › tests/e2e/public-astrid-vision-sigils-nav.spec.ts › principle sigils use softer faded page colors while their readable cue stays solid
+[chromium-mobile] › tests/e2e/video-editor-workflow-parity.spec.ts › full/dialog save, reopen, canonical import, selected agent CAS and host Tasks recovery share authorities
+[chromium-mobile] › tests/e2e/video-editor-workflow-parity.spec.ts › the explicitly supported local browser renderer exports real media from the same editor

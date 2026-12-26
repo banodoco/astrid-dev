@@ -1,0 +1,9 @@
+[chromium] › tests/e2e/extension-accessibility.spec.ts › the bundled extensions expose state and retain keyboard focus through disable and re-enable
+[chromium] › tests/e2e/extension-accessibility.spec.ts › bundled extension states remain reachable at tablet size
+[chromium] › tests/e2e/extension-accessibility.spec.ts › bundled extension states remain reachable at phone size
+[firefox] › tests/e2e/extension-accessibility.spec.ts › the bundled extensions expose state and retain keyboard focus through disable and re-enable
+[firefox] › tests/e2e/extension-accessibility.spec.ts › bundled extension states remain reachable at tablet size
+[firefox] › tests/e2e/extension-accessibility.spec.ts › bundled extension states remain reachable at phone size
+[webkit] › tests/e2e/extension-accessibility.spec.ts › the bundled extensions expose state and retain keyboard focus through disable and re-enable
+[webkit] › tests/e2e/extension-accessibility.spec.ts › bundled extension states remain reachable at tablet size
+[webkit] › tests/e2e/extension-accessibility.spec.ts › bundled extension states remain reachable at phone size

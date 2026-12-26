@@ -1,0 +1,1 @@
+tests/sdk/test_host_recovery.py::test_windows_cim_command_observation_returns_current_python_argv

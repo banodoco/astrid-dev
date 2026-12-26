@@ -1,0 +1,5 @@
+tests/test_bootstrap.py::StaleOwnerTests::test_down_reclaims_reused_pid_without_signalling
+tests/test_bootstrap.py::StaleOwnerTests::test_reused_pid_birth_change_before_manager_refuses
+tests/test_bootstrap.py::StaleOwnerTests::test_reused_pid_cleanup_waits_for_fenced_manager
+tests/test_bootstrap.py::StaleOwnerTests::test_up_reclaims_reused_pid_without_signalling
+tests/test_bootstrap.py::StaleOwnerTests::test_up_reclaims_stale_lock_without_discovery

@@ -1,0 +1,31 @@
+[timeline-devices] › tests/e2e/timeline/audio-reactive-colour-export.spec.ts › audio-reactive-colour browser export proof › loads and plays the managed source_audio asset after a user gesture
+[timeline-devices] › tests/e2e/timeline/command-outbox.spec.ts › persists and excludes native browser command outbox claims across restart
+[timeline-devices] › tests/e2e/timeline/data-lane-viewport.spec.ts › dense data lane paints late viewport items with bounded DOM and real geometry
+[timeline-devices] › tests/e2e/timeline/desktop-interaction.spec.ts › timeline desktop interaction › renders and responds to mouse interaction on desktop
+[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts › editor tour › runs the whole tour once, leaves the real editor with the composer focused, and never restarts
+[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts › editor tour › Esc leaves mid-tour, and a reload mid-tour does not bring it back
+[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts › editor tour › a skip at the welcome is remembered by the Runtime: with the browser flag gone, the tour stays away
+[timeline-devices] › tests/e2e/timeline/editor-tour.spec.ts › editor tour › Settings > Replay tour runs the whole tour again, and a reload after it does not restart it
+[timeline-devices] › tests/e2e/timeline/extension-performance-budget.spec.ts › extension performance and resource budgets › bounds startup, activation, command search, virtualization, DOM, and heap
+[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts › timeline layout geometry › desktop › desktop: geometry snapshot matches baseline
+[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts › timeline layout geometry › desktopFirstRun › desktopFirstRun: geometry snapshot matches baseline
+[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts › timeline layout geometry › phone › phone: geometry snapshot matches baseline
+[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts › timeline layout geometry › tabletPortrait › tabletPortrait: geometry snapshot matches baseline
+[timeline-devices] › tests/e2e/timeline/layout-geometry.spec.ts › timeline layout geometry › tabletLandscape › tabletLandscape: geometry snapshot matches baseline
+[timeline-devices] › tests/e2e/timeline/phone-gestures.spec.ts › timeline phone gestures › phone browse, Inspector and armed gestures survive real touch input
+[timeline-devices] › tests/e2e/timeline/seeded-preview-samples.spec.ts › seeded browser preview samples › asserts eight distinct observed frames across zoom and blend boundaries
+[timeline-devices] › tests/e2e/timeline/shell-responsive-overflow.spec.ts › desktop › keeps composed editor shell inside the desktop viewport
+[timeline-devices] › tests/e2e/timeline/shell-responsive-overflow.spec.ts › tablet-portrait › keeps composed editor shell inside the tablet-portrait viewport
+[timeline-devices] › tests/e2e/timeline/shell-responsive-overflow.spec.ts › phone › keeps composed editor shell inside the phone viewport
+[timeline-devices] › tests/e2e/timeline/tablet-gestures.spec.ts › timeline tablet gestures (portrait) › tablet portrait: Inspector, armed gestures and drag under touch
+[timeline-devices] › tests/e2e/timeline/tablet-gestures.spec.ts › timeline tablet gestures (landscape) › tablet landscape: Inspector, armed gestures and drag under touch
+[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts › condensed desktop › starts with the right panel closed, so the preview and the timeline are reachable
+[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts › phone › starts with the right panel closed, so the preview and the timeline are reachable
+[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts › thumb bar on phone › thumb bar reachable without scrolling
+[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts › thumb bar on tablet portrait › thumb bar reachable without scrolling
+[timeline-devices] › tests/e2e/timeline/toolbar-reachable.spec.ts › thumb bar on tablet landscape › thumb bar reachable without scrolling
+[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:240:5 › ordinary media: mounted App Player versus real task export › normal App Render action downloads a valid native-size MP4 without a parity comparison
+[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:257:5 › ordinary media: mounted App Player versus real task export › fixture readiness seeks actual managed Player video and captures native frames without export
+[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:278:5 › ordinary media: mounted App Player versus real task export › compares native-size actual Player frames with decoded real CPU Remotion task output
+[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:288:5 › ordinary media: mounted App Player versus real task export › captures the actual Player page as one native-PTS VP8/Opus tab stream without a physical-mix claim
+[timeline-devices] › tests/e2e/timeline/viewing-parity/cases.ts:328:5 › ordinary media: mounted App Player versus real task export › picture-only one-host patch is reported as a mismatch after the full passing baseline

@@ -1,0 +1,3 @@
+[timeline-chrome-export] › tests/e2e/timeline/audio-reactive-colour-export.spec.ts › audio-reactive-colour browser export proof › renders the pinned Astrid marker fixture with exact decoded frame boundaries @chrome-h264
+[timeline-chrome-export] › tests/e2e/timeline/audio-reactive-colour-export.spec.ts › audio-reactive-colour browser export proof › keeps marker frames clip-relative when the colour clip starts after a global gap @chrome-h264
+[timeline-chrome-export] › tests/e2e/timeline/preview-scrub-evidence.spec.ts › preview scrubbing pixel evidence › correlates cold/repeat, drag, pause, and replacement seeks with real pixels @chrome-h264

@@ -1,0 +1,1 @@
+tests/integrations/test_remote_machine_job_seam_cpu.py::test_controller_shipped_default_job_runs_on_the_real_local_path

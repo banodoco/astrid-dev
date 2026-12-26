@@ -1,0 +1,1 @@
+tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging

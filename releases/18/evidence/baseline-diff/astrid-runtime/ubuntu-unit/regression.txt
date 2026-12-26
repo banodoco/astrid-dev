@@ -1,0 +1,1 @@
+tests/test_skip_registry.py::test_declared_xfail_registry_has_required_metadata_and_is_within_cap

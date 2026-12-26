@@ -1,0 +1,2 @@
+tests/sdk/test_timeline_window_cut_survives.py::test_cut_last_use_survives_checkout_save_publish_and_restructure
+tests/sdk/test_timeline_window_cut_survives.py::test_restructure_of_the_fresh_cut_never_writes_the_picture_length
