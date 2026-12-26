@@ -1278,6 +1278,10 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
             outcome.cuts = cut.call_count
         return outcome
 
+    def test_a_product_plan_still_needs_at_least_one_plan_pr(self):
+        outcome = self.complete([])
+        self.assertIn("omit --pr only for a Dev-only release plan", outcome.error)
+
     def test_astrid_dev_records_land_on_main_whatever_the_recorded_cut(self):
         # The recorded astrid-dev Cut at does not contain the merge, and the
         # records repository never lands a plan PR on release/<N>/main.
@@ -1456,6 +1460,24 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
             else:
                 outcome.plan, outcome.evidence = plan, evidence
         return outcome
+
+    def test_complete_parser_allows_verified_dev_only_evidence_without_a_plan_pr(self):
+        import argparse
+        import otto_dev
+
+        parser = argparse.ArgumentParser()
+        otto_dev._dev_complete_args(parser)
+        flags = ["106", "--session", "demo", "--as", "orchestrator"]
+        args = parser.parse_args(flags)
+        self.assertEqual(args.pr, [])
+        self.assertIsNone(self.complete(prs=args.pr).error)
+        url = f"https://github.com/{self.DEV}/pull/5401"
+        self.assertEqual(parser.parse_args(flags + ["--pr", url]).pr, [url])
+
+    def test_no_pr_and_no_recorded_source_cannot_complete(self):
+        rows = [SimpleNamespace(task_id="R1.1", progress="declined: withdrawn", outcome="")]
+        outcome = self.complete(rows=rows)
+        self.assertIn("omit --pr only for a Dev-only release plan", outcome.error)
 
     def test_a_dev_only_plan_completes_without_a_plan_pr_on_main(self):
         outcome = self.complete()
