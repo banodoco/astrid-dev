@@ -1,0 +1,418 @@
+"""Dev's check-in adapter and read-only supervision of existing board receipts.
+
+Otto owns the wire format. A reported result is a claim for a supervisor to
+verify. Only the original task's events can establish its observed state.
+"""
+from __future__ import annotations
+
+import random
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from otto.checkin import (blocker_identities, lint_checkin, parse_checkin,
+                          parse_evidence, render_checkin)
+from otto.comms import GATE_REFERENCE
+
+HEADER = re.compile(r"^check-in:.*$", re.M)
+NEXT = re.compile(r"( \| next=)(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$")
+UTC = r"\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z"
+URL = r"https://[a-zA-Z0-9][a-zA-Z0-9.-]*/[^\s|]+"
+LOOP = re.compile(
+    rf"^LOOP: (\S+) \| (PENDING|VERIFIED_MOVING|RE_STALLED) \| owner=([^|\n]+?) "
+    rf"\| receipt=({URL}) \| expect=([^|]+)@({UTC})$")
+# Keep LOOP compatible with other readers. Retain the original deadline and
+# explanation across board rollover or a lookback shorter than the commitment.
+REVISION = re.compile(rf"^revised: (\S+) ({UTC}) (\S.*)$")
+RESOLUTION = re.compile(rf"^resolved: (\S+) ({URL})$")
+STAGES = {"diagnosed", "ready", "started", "implemented", "tested", "accepted", "integrated", "shipped"}
+
+
+def instant(value):
+    if not re.fullmatch(UTC, value):
+        raise ValueError(f"expected a UTC timestamp ending in Z, got {value!r}")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def minute(value):
+    return "none" if value == "none" else instant(value).strftime("%Y-%m-%dT%H:%MZ")
+
+
+def report_line(text):
+    """Repair only a seconds-bearing next instant. Never edit prose or evidence."""
+    lines = HEADER.findall(text)
+    if len(lines) != 1:
+        raise ValueError("use exactly one check-in line")
+    line = NEXT.sub(lambda m: m[1] + minute(m[2]), lines[0])
+    fields = parse_checkin(line)
+    if not fields:
+        raise ValueError("invalid check-in line, use --slot, --state, --next and numeric --ack IDs")
+    if fields["next"]:
+        instant(fields["next"])
+    return fields, line
+
+
+def receipts(text):
+    """Return one attributable result per task, stage and artifact."""
+    evidence = parse_evidence(text)
+    refs = set()
+    for item in evidence["did-ref"]:
+        parts = item.split()
+        if len(parts) != 3 or parts[1] not in STAGES or not re.fullmatch(URL, parts[2]):
+            raise ValueError("expected did-ref: <task> <stage> <https URL>")
+        refs.add(tuple(parts))
+    if len(refs) != len(evidence["did-ref"]):
+        raise ValueError("duplicate did-ref for the same task, stage and artifact")
+    if any(not GATE_REFERENCE.fullmatch(gate) for gate in evidence["gate"]):
+        raise ValueError("gate: requires owner/repo#number, use ask: for other blockers")
+    return refs
+
+
+def prepare(text, *, slot=None, state=None, next_at=None, ack=None):
+    """Generate a routine STATUS, or check an already composed one."""
+    text = text.replace("\r\n", "\n").strip("\n")
+    refs = receipts(text)
+    blockers = blocker_identities(text)
+    if len(set(blockers)) != len(blockers):
+        raise ValueError("duplicate gate or ask")
+    if slot is not None:
+        if HEADER.search(text) or not state or not next_at or not re.fullmatch(r"[^\s|]+", slot):
+            raise ValueError("supply --slot, --state and --next together without a hand-written check-in line")
+        if ack is not None and not re.fullmatch(r"none|\d+(?:,\d+)*", ack):
+            raise ValueError("--ack requires comma-separated numeric comment IDs or none")
+        line = render_checkin(state=state, slot=slot, did=len(refs), blocked=len(blockers),
+                              ack=[] if ack in (None, "none") else ack.split(","), next_at=minute(next_at))
+        text = f"{line}\n{text}"
+    fields, line = report_line(text)
+    if not text.startswith("check-in:"):
+        raise ValueError("put the terminal check-in line first, before any CLAIM or prose")
+    text = line + text[len(text.splitlines()[0]):]
+    problems = lint_checkin(text)
+    if fields["did"] != len(refs):
+        problems.append("did must equal distinct did-ref entries")
+    if fields["blocked"] != len(blockers):
+        problems.append("blocked must equal distinct gate and ask entries")
+    if fields["state"] == "blocked" and not blockers:
+        problems.append("name the gate or ask behind a blocked check-in")
+    if fields["state"] == "idle" and refs:
+        problems.append("idle cannot claim new work")
+    if len(set(fields["ack"])) != len(fields["ack"]) or 0 in fields["ack"]:
+        problems.append("use distinct positive comment IDs for ack")
+    labels = re.findall(r"^(RIGHT|WRONG|NOW|LAST):[ \t]+\S", text, re.M)
+    if labels != ["RIGHT", "WRONG", "NOW", "LAST"]:
+        problems.append("supply RIGHT, WRONG, NOW and LAST once each in order")
+    loops, revisions, resolved = commitments(text)
+    if set(revisions) - set(loops) or set(loops) & set(resolved):
+        problems.append("revise only an open loop and never resolve it in the same report")
+    if any((key, url) not in {(task, link) for task, _, link in refs} for key, url in resolved.items()):
+        problems.append("resolved needs a matching did-ref for the same key and downstream result")
+    if problems:
+        raise ValueError(" / ".join(problems))
+    return text
+
+
+@dataclass(frozen=True)
+class Promise:
+    state: str
+    owner: str
+    receipt: str
+    expected: str
+    due: datetime
+
+
+def commitments(text, *, errors=None):
+    """Refuse invalid entries on write. In an audit retain valid sibling records."""
+    loops, revisions, resolved = {}, {}, {}
+    for line in text.splitlines():
+        try:
+            if line.startswith(("LOOP:", "LOOP ")):
+                if errors is not None:
+                    line = re.sub(r"^LOOP ", "LOOP: ", line)
+                m = LOOP.fullmatch(line)
+                if not m or m[1] in loops or not m[3].strip() or not m[5].strip():
+                    raise ValueError("invalid or duplicate LOOP, check key, owner, receipt and expect time")
+                loops[m[1]] = Promise(m[2], m[3], m[4], m[5], instant(m[6]))
+            elif line.startswith("revised:"):
+                m = REVISION.fullmatch(line)
+                if not m or m[1] in revisions:
+                    raise ValueError("expected revised: <key> <first UTC deadline> <reason>")
+                revisions[m[1]] = instant(m[2])
+            elif line.startswith("resolved:"):
+                m = RESOLUTION.fullmatch(line)
+                if not m or m[1] in resolved:
+                    raise ValueError("expected resolved: <key> <https URL>")
+                resolved[m[1]] = m[2]
+        except ValueError as exc:
+            if errors is None:
+                raise
+            errors.append(str(exc))
+    return loops, revisions, resolved
+
+
+def evidence_gaps(body):
+    """Diagnose legacy reports without silently treating them as zero delivery."""
+    issues = []
+    try:
+        fields, canonical = report_line(body)
+        if canonical != HEADER.search(body)[0]:
+            issues.append("next includes seconds, invisible to Otto")
+        refs = receipts(body)
+        if fields["did"] != len(refs):
+            issues.append(f"did={fields['did']} with {len(refs)} distinct did-ref entries")
+        if fields["blocked"] != len(set(blocker_identities(body))):
+            issues.append("blocked count differs from unique gate/ask evidence")
+    except ValueError as exc:
+        issues.append(str(exc))
+    return issues
+
+
+def audit(reports, now):
+    """Reconstruct one role's commitments from GitHub time, not self-reported slots.
+
+    Report only outstanding discrepancies. Each distinct missed deadline counts
+    once, regardless of how often the same report is posted. Never treat a
+    changed deadline or a missing line as a successful intervention.
+    """
+    history, first, misses, seen = {}, {}, defaultdict(set), {}
+    issues = {}
+    for post in reports:
+        body = post.body.replace("\r\n", "\n")
+        issues = {}
+        try:
+            refs = receipts(body)
+        except ValueError:
+            refs = set()
+        for ref in sorted(refs):
+            if ref in seen:
+                issues[ref] = (f"repeated {ref[0]} {ref[1]} evidence, verify a new result",
+                               [seen[ref], post.id])
+            seen[ref] = post.id
+        errors = []
+        loops, revisions, resolved = commitments(body, errors=errors)
+        if errors:
+            issues["invalid"] = (f"{len(errors)} unreadable commitment(s). {errors[0]}", [post.id])
+        for key, url in resolved.items():
+            previous = history.get(key)
+            if (key in loops or not any(ref[0] == key and ref[2] == url for ref in refs)
+                    or (previous and previous[0].receipt == url)):
+                issues[key] = (f"{key} resolution lacks new downstream evidence", [post.id])
+                continue
+            history.pop(key, None)
+            first.pop(key, None)
+            misses.pop(key, None)
+        for key, current in loops.items():
+            previous = history.get(key)
+            original = first.setdefault(key, revisions.get(key, current.due))
+            changed = previous and previous[0].due != current.due
+            if previous and post.at > previous[0].due:
+                misses[key].add(previous[0].due)
+            if original < current.due and post.at > original:
+                misses[key].add(original)
+            if ((changed or current.due != original) and revisions.get(key) != original):
+                issues[key] = (f"{key} deadline changed without original {original.isoformat()} and reason",
+                               [previous[1], post.id] if previous else [post.id])
+            if previous and current.state == "VERIFIED_MOVING" and current.receipt == previous[0].receipt:
+                detail = issues.get(key, ("", []))[0]
+                issues[key] = (f"{key} reused movement receipt, verify downstream result"
+                               + (f". {detail}" if detail else ""), [previous[1], post.id])
+            history[key] = current, post.id
+
+    latest = reports[-1]
+    gaps = evidence_gaps(latest.body.replace("\r\n", "\n"))
+    if gaps:
+        yield " / ".join(gaps), [latest.id]
+    yield from issues.values()
+    for key in sorted(history, key=first.get):
+        current, last = history[key]
+        if last != latest.id:
+            yield f"{key} dropped without closure evidence", [last, latest.id]
+        if now > current.due:
+            misses[key].add(current.due)
+        if misses[key]:
+            action = "escalate one level" if len(misses[key]) >= 2 else "change method or holder"
+            yield (f"{key} first due {first[key].isoformat()}, {len(misses[key])} missed deadline(s). "
+                   f"Verify wait or {action}. {current.owner} owes {current.expected}"), [last]
+
+
+def reports_by_role(ctx):
+    groups, unreadable = defaultdict(list), defaultdict(list)
+    for post in sorted(ctx.posts, key=lambda p: (p.at, p.id)):
+        if post.at > ctx.now or not HEADER.search(post.body):
+            continue
+        if post.malformed or not post.type or post.sender == "?":
+            unreadable[post.board].append(str(post.id))
+        elif post.type == "STATUS":
+            groups[post.board, post.sender].append(post)
+    return groups, unreadable
+
+
+def progress(ctx):
+    """Check-in readability, repeated evidence and unresolved commitments by board and role."""
+    from board_health import Finding
+
+    groups, unreadable = reports_by_role(ctx)
+    out = [Finding("progress", f"#{board}", f"{len(ids)} unreadable check-in envelope(s), latest example",
+                   ids[-1:]) for board, ids in sorted(unreadable.items())]
+    if not groups:
+        return out + [Finding("progress", "unknown", "no check-ins in the board sample")]
+    return out + [Finding("progress", f"#{board} {sender}", detail, list(map(str, ids)))
+                  for (board, sender), posts in sorted(groups.items()) for detail, ids in audit(posts, ctx.now)]
+
+
+def gates(ctx):
+    """Recheck the last reported PR gates against GitHub and identify newly due actions."""
+    from board_health import Finding
+    from boards import api
+    from otto.comms import evaluate_recorded_gates
+
+    observations = {}
+
+    def observe(ref):
+        if ref not in observations:
+            observations[ref] = api(f"/repos/{ref.repository}/pulls/{ref.number}")
+        return observations[ref]
+
+    groups, _ = reports_by_role(ctx)
+    out = []
+    for (board, sender), posts in sorted(groups.items()):
+        last = posts[-1]
+        facts = parse_evidence(last.body)["gate"]
+        for check in evaluate_recorded_gates(facts, observe=observe):
+            detail = f"{check.reference} {check.verdict}"
+            if check.due:
+                detail += f" at {check.merged_at or 'unknown time'}. Verify the downstream step now"
+            elif check.verdict == "unknown":
+                detail += ". Inspect the gate directly before advancing"
+            out.append(Finding("gates", f"#{board} {sender}", detail, [str(last.id)]))
+    return out or [Finding("gates", "unknown", "no declared PR gates in latest readable reports")]
+
+
+def sample(ctx):
+    """Draw one distinct reported success for independent downstream verification."""
+    from board_health import Finding
+
+    candidates = {}
+    groups, _ = reports_by_role(ctx)
+    for posts in groups.values():
+        for post in posts:
+            try:
+                refs = receipts(post.body)
+            except ValueError:
+                continue
+            for task, stage, url in refs:
+                if stage in {"started", "implemented", "tested", "accepted", "integrated", "shipped"}:
+                    candidates[task, url] = (post, stage)
+            loops, _, _ = commitments(post.body, errors=[])
+            for key, item in loops.items():
+                if item.state == "VERIFIED_MOVING":
+                    candidates.setdefault((key, item.receipt), (post, "VERIFIED_MOVING"))
+    if not candidates:
+        return [Finding("sample", "unknown", "no attributable success in sample, inspect source records")]
+    (task, url), (post, stage) = random.choice(list(candidates.items()))
+    return [Finding("sample", f"#{post.board} {post.sender}", f"check {task} {stage} downstream at {url}",
+                    [str(post.id)])]
+
+
+def handoffs(ctx):
+    """Unfinished worker handoffs reconstructed from task messages, independently of Lead prose."""
+    from board_health import Finding, RESERVATION_RECEIPT
+
+    # Scope each attempt to its board, card and holder. A late stop from an
+    # earlier worker must not override its replacement's result.
+    held = {}
+    for post in sorted(ctx.posts, key=lambda p: (p.at, p.id)):
+        if post.at > ctx.now or post.malformed:
+            continue
+        body = post.body.replace("\r\n", "\n")
+        header, _, payload = body.partition("\n\n")
+        if post.type == "STATUS":
+            match = RESERVATION_RECEIPT.fullmatch(payload)
+            if match:
+                held[post.board, match[1], match[2]] = (post, "reserved", post)
+            continue
+        if post.type not in {"ACK", "BLOCKED", "READY-PROOF", "MERGED", "RELEASE"}:
+            continue
+        for key, (claim, state, last) in list(held.items()):
+            board, card, holder = key
+            if board != post.board:
+                continue
+            if post.type == "ACK" and state == "reserved" and claim.message_id and (
+                    post.reply_to == claim.message_id
+                    and f"<!-- dispatch:{holder}:{claim.message_id} -->" in payload):
+                held[key] = (claim, "dispatched", post)
+            elif post.type in {"BLOCKED", "READY-PROOF"} and (
+                    post.sender == holder or f"from_session: {holder}" in header.splitlines()):
+                held[key] = (claim, post.type, post)
+            elif post.type == "RELEASE" and payload.splitlines()[:1] == [f"RELEASE {card} holder: {holder}"]:
+                del held[key]
+            elif post.type == "MERGED" and re.match(rf"MERGED {re.escape(card)} [0-9a-f]{{40}}\b", payload):
+                del held[key]
+    out = []
+    for (board, card, holder), (claim, state, last) in held.items():
+        age = ctx.now - last.at
+        if state == "BLOCKED" or age >= timedelta(hours=ctx.hours):
+            refs = [str(claim.id)] + ([str(last.id)] if last.id != claim.id else [])
+            out.append(Finding("handoffs", f"#{board} {card} {holder}",
+                               f"{state} {age // timedelta(minutes=1)}m ago. Check current work and terminal receipt",
+                               refs))
+    return out
+
+
+def check_continuity(records, role, text):
+    """Compare two generated reports. No historical guesses on first adoption."""
+    prior = [(at, m) for m, at in records
+             if m.from_role == role and m.message_type == "STATUS"
+             and m.message_id.startswith("checkin:") and HEADER.search(m.body)]
+    if not prior:
+        return
+    old = max(prior, key=lambda pair: pair[0])[1]
+    loops, revisions, resolved = commitments(text)
+    before, origins, _ = commitments(old.body, errors=[])
+    missing = before.keys() - loops.keys() - resolved.keys()
+    if missing:
+        raise ValueError(f"carry or resolve missing loops: {', '.join(sorted(missing))}")
+    claimed = receipts(text)
+    for _, record in prior:
+        try:
+            previous = receipts(record.body)
+        except ValueError:
+            continue
+        if claimed & previous:
+            raise ValueError("a prior report already counted this did-ref")
+    for key in before.keys() & loops.keys():
+        original = origins.get(key, before[key].due)
+        if (key in origins or key in revisions or loops[key].due != original) and revisions.get(key) != original:
+            raise ValueError(f"preserve deadline with revised: {key} {original.isoformat().replace('+00:00', 'Z')} <reason>")
+        if loops[key].state == "VERIFIED_MOVING" and before[key].receipt == loops[key].receipt:
+            raise ValueError(f"{key} needs a new movement receipt or an honest pending/stalled state")
+    for key in before.keys() & resolved.keys():
+        if before[key].receipt == resolved[key]:
+            raise ValueError(f"{key} needs the downstream result to close")
+
+
+def preflight(plan, cards):
+    """Static dispatch inputs only. No permit, branch, board or holder changes."""
+    import task_dispatch as dispatch
+
+    ctx = dispatch.context(plan)
+    failures = 0
+    for card in cards:
+        row = dispatch.dev._dev_task_row(ctx, card)
+        repos = dispatch.card_repositories(ctx, row)
+        if not repos:
+            print(f"{plan}/{card} CHECK repository missing or ambiguous, verify the explicit grant")
+            failures += 1
+        for repo in repos:
+            paths = dispatch.card_paths(row, repo)
+            try:
+                proof = dispatch.repository_proof(row.proof, repo) if len(repos) > 1 else row.proof
+                tests = dispatch.runner.extract_proof_selectors("", proof, repo)
+            except ValueError as exc:
+                print(f"{plan}/{card} CHECK {repo} {exc}")
+                failures += 1
+                continue
+            status = "INPUTS" if paths and tests else "CHECK"
+            failures += status == "CHECK"
+            print(f"{plan}/{card} {status} {repo} paths={','.join(paths) or 'missing'} tests={tests or 'missing'}")
+    return int(bool(failures))

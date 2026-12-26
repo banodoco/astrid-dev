@@ -29,6 +29,9 @@ usertest = "A report from a user test or journey."
 meta = "Friction or improvement in the development process."
 
 # Otto supplies STATUS, REQUEST, DECISION, DONE, BLOCKED and DEEP.
+[boards]
+deep_dive_log = "banodoco/astrid-dev#5709"
+
 [boards.types]
 ACK = "Acknowledge receipt of a request (legacy mailbox; current run rules use STATUS)."
 READY-PROOF = "Present an exact task candidate with proof and remaining claims."
