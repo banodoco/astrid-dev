@@ -14,9 +14,9 @@
 
 **Proof and limits:** The 22 December checks ran the real admission and timing code on synthetic manifests, cloned and read all ten repos, and read the cited source lines. **Nothing was rendered**, so there are no claims about image quality. Search results truncate long messages, so some links may be missing from the catalogue, and **eight workflow/resource queries timed out** — five were re-run, not the identical set. Astra and Opus executed no candidate code and rechecked no repository heads. A feasibility slice proves admission and honest refusal; it does not prove the model responds to a control. **The next evidence is real, not another audit:** Probe 1 runs `Dials + Turbo` on the deployed quantized loader (R18's stack), and Probe 2 runs one real H3 attention block at `12,287` and `12,288` tokens inside `151-RS1`; both probes' pass conditions and owners are recorded in [plan.md](plan.md), and no further paper deep dive is planned.
 
-**Review rounds:** Pending — one contract review (`RS1`) before any format is persisted, and one integrated review (`R`) after live proof, at most 1 round each. The first protects persisted edits; the second protects compatibility and cost claims. Next: the owner confirms the review budget, separate from the sense-check by GPT-6.3 Astra.
+**Review rounds:** Agreed — one contract review (`RS1`, at most 1 round) before any format is persisted and one integrated review (`R`, at most 1 round) after live proof; total 2. The budget is already covered by the owner's go ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)) and merged lane brief `releases/19/briefs/open-h3.md` ([#5738](https://github.com/banodoco/astrid-dev/pull/5738), merged by `@peteromallet`, 23 Dec 2026), confirmed by the Release 19 Lead (24 Dec 2026; same precedent as `149-RS1` in [#5678#issuecomment-8010874144](https://github.com/banodoco/astrid-dev/issues/5678#issuecomment-8010874144)).
 
-**Run start:** Pending — no plan run is authorized; this draft is being sense-checked by GPT-6.3 Astra before the plan PR is opened on `banodoco/astrid-dev`. Next: the owner records the fields above when the plan itself starts.
+**Run start:** Lane [open-h3](../../releases/19/briefs/open-h3.md): the brief records the owner's go, authority and limits. Owner go recorded 22 Dec 2026 ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)): Release 19 `open-h3` lane on `i-0f147bffe8386d24d` (`release/19/plan-151`, strictly zero PRs/merges into `release/18/*`). **Check-ins:** Fast Pulse + 3 h fresh-Opus Deep Dive. Stop on pause or closure.
 
 ### Real-code probe findings
 
@@ -118,6 +118,21 @@ contributes:
 ```
 
 The host runs **collect → encode → pack once → freeze**: it resolves the spans *after* references are packed, sums the `pull` terms alongside RAMP's, applies at most one `share` per row, combines `mask_claim` holds by elementwise **`min`**, applies the backend choice, preserves any existing mask and cleans up after exceptions. The author never touches `optimized_attention_override`. A combination the host has not proven shows as `untested`; a genuine conflict refuses with a plain-language reason and a next step.
+
+**`RS1.6` read the candidate as an outside author would (`E27`, 24 Dec 2026).** The vocabulary above is surface syntax and nothing more: it desugars onto the admitted footprint with **the contract's own verbs and no second dialect**, and the desugaring is the whole translation —
+
+| Author writes | Admitted footprint | Translation |
+| --- | --- | --- |
+| `attention_term.op: logit_bias` | `footprint.writes[].mode: pull` | the contract's verb; pulls stack |
+| `attention_term.op: gain` | `footprint.writes[].mode: share` | the contract's verb; at most one per row |
+| `select.blocks: [12, 40]` | `patch_replace:dit/double_block/12`, `…/40` | the row-set surface the grammar already parses |
+| `select:` naming no block | `optimized_attention_override` | every row, declared honestly |
+| `mask_claim: {domain, hold}` | `mask_claims: [{stream, during, strength: 0}]` | a hold is a hard restriction; **`OH3-2` owns how holds combine** |
+| `reference_entry: {asset, occurrence, …}` | an occurrence identity | **`OH3-2` owns the projections** |
+| `signal_target: {id, parameter, axis}` | a Plan 149 binding target | unchanged field for field |
+| `amount: $pull` | an inferred `parameters_schema` property | the host infers the type; an author never declares one |
+
+**One screen is enforced, not described.** The fixture writes the pack above verbatim at eleven lines and the other three primitives at seven, four, five and five — zero Python — and the names `E27` bans are **rejected by name**, each with one remedy: `softmax`, the internal spelling of a mask (`attn_mask`, `noise_mask`, `mask_fn`, `mask_tensor`, `masked_fill`), a normalization domain, a backend matrix and a kernel. The four declared primitive names are author vocabulary, so the ban is on host internals: an author declares a **`hold`**, never a mask. The admitted rows go through the one admission module **unchanged** — no product edit was needed — and the four sentences hold on them: pulls add across two packs, one share composes with them on the same rows, a second share on intersecting rows refuses in **either declaration order** naming both controls and one remedy, and renaming or reordering a pack cannot move the compiled result. Proved by `astrid-agent` `tests/core/pack/test_tier1_one_screen_schema.py` (PR [banodoco/astrid-agent#1042](https://github.com/banodoco/astrid-agent/pull/1042)).
 
 ### Coverage of the cited sources
 

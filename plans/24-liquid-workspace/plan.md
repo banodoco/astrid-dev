@@ -4,7 +4,7 @@
 
 **Goal:** Make the real timeline, player, inspector and other-domain components movable, resizable and replaceable without losing editing state; Plan 45 connects data, and Plan 24 owns the conversational layout operations directly (absorbing the minimal layout control previously pointed at Plan 46).
 
-**Status:** active
+**Status:** done
 
 **Owner:** molten-workspace-orchestrator
 
@@ -70,3 +70,5 @@ Reuse the App's real `TimelineEditor`, `PreviewPanel`, `PropertiesPanel`, galler
 On the existing editor, a user rearranges and resizes the real timeline/player/inspector and one other-domain component, preserving playback, edits, selection and project authority. Reopen the layout and recover from invalid sizes or failed mounts. Mock UIs alone are not acceptable proof.
 
 **Authorization:** Draft only. Owner approval, exact source identities, focused tests and dependencies are required before product implementation.
+
+**Completion evidence:** https://github.com/banodoco/astrid-app/pull/562; https://github.com/banodoco/astrid-dev/compare/a7073dbedbc69ec2ffa63e34fab0617be2854755...c27d167d1a2b630757c06343ce398f766d65b3b1

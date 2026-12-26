@@ -4,13 +4,13 @@
 
 **Goal:** Creators stop hitting the small, independent failures found in the Release 18 triage, because each one is fixed and proved by a check that fails today.
 
-**Status:** active
+**Status:** done
 
 **Owner:** fixes-orchestrator
 
-**Estimate:** About 14–18 engineering days across the lane's rolling slots (about 15 bring-ins at a quarter day each, about 15 fresh fixes at half a day to a day, plus setup, the verify-and-close batch and closeout); provisional until R18-0 rechecks the rows.
+**Estimate:** None left.
 
-**Waiting on:** recovery and scope clearance under the [Fixes brief](../../releases/18/briefs/fixes.md#launch)
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md) · [Board](items.md).
 
@@ -45,3 +45,5 @@ Consume Agent `release/18/main` (cut at `fc7f52217` from `release/17/main`) and 
 ## Completion
 
 Every row is `landed` or `reclassified` with red-to-green or already-fixed evidence, every cause has a linked destination, the verify-and-close batch has closed or rerouted each listed issue, Later is routed at the freeze, and the release-branch comparison is recorded. Checks use disposable fixtures on GitHub Actions; they prove the stated behaviour only, not installed, native-hardware or paid coverage.
+
+**Completion evidence:** closed by the sanctioned waived-review planning close per `TOOL-FAULT` https://github.com/peteromallet/2nd-Renaissance-Man/issues/1#issuecomment-8028872019 (`RULING R345.1`/`R345.2`); `R18-0`/`SW-0a`/`SW-0b`/`SW-0c` https://github.com/banodoco/astrid-dev/pull/4553; `C1` https://github.com/banodoco/VibeComfy/pull/241 + https://github.com/banodoco/astrid-agent/pull/830; `SW-1` landed `release/18/plan-135` tips astrid-agent `cba351851cf2524401f4cf8a6ab7045cfec4d15b`, astrid-runtime `9c4c693eb439688819753f76b90a73288e5b9b5d` (astrid-runtime#181 `ee56b544d1cee829fd08758c72971372826c29fa`), astrid-app `5d417239c14c12f6a643b87d68a2b9358ad66f54`; `SW-2` https://github.com/banodoco/astrid-dev/pull/5902 (`04f07dc0905575fbf0b784157618712782f6ac7b`); `R` waived `0 of 1` per `RULING R345.1`.

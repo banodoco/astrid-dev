@@ -42,7 +42,7 @@ The Qualifier finds, measures, records and reports. It never decides that a fail
 Each release records its bar in its qualification plan's `checks.md` ([Release 16's](../../../plans/115-release-16-qualification/checks.md) is the model).
 
 - **Tier 1 blocks shipping:**
-  - no new failures against the published previous release, by id, whole run to whole run, in every repository;
+  - no new failures against the published previous release, by id, whole run to whole run, in every repository, **on every OS the release claims** ([the OS-coverage table](#os-coverage-of-the-tier-1-bar) names them; a platform with no row is unqualified, not assumed);
   - each promise of the release works on a real installed build of the frozen candidate;
   - Agent writes open in the App;
   - update from the previous release, plus rollback;
@@ -50,6 +50,22 @@ Each release records its bar in its qualification plan's `checks.md` ([Release 1
   - the owner's go on exact SHAs.
 - **Tier 2** should pass, or ship as a known issue with the owner's OK.
 - **Tier 3** is not this release.
+
+### OS coverage of the Tier-1 bar
+
+The bar is per platform, and each row names the exact hosted job that proves it. A row that does not run, is skipped or is cancelled is unqualified for that platform; the platform's release notes then say so explicitly, and the owner decides whether to ship it unqualified. No platform is silently covered by another.
+
+| Platform | Repository | Hosted job (workflow) | What it proves |
+| --- | --- | --- | --- |
+| Linux | astrid-runtime, astrid-agent, astrid-app, VibeComfy | the `unit`, `portability`, `sandbox-process-control` and `boundary` jobs on `ubuntu-latest` | The baseline: install, update, rollback, generation and the whole run-to-run comparison run here first. |
+| Windows | astrid-agent | `ci.yml` `windows-native-and-installer`; `chat.yml` `windows-launchers`; `journey.yml` `windows-2022` rows; `windows-journey.yml` `windows-journey`; `windows-install-guard.yml` `windows-install-guard`; `windows-runtime-retention.yml` `windows-runtime-retention` | Native build and installer, launchers, the install/update journey, the install guard, and runtime retention on Windows. |
+| Windows | astrid-app | `test.yml` `windows-native-and-installer`; `direct-journey.yml` `windows-journey` | The App's native install and direct journey on Windows. |
+| Windows | VibeComfy | `ci.yml` `workflow-bundle-imports` and `workflow-loading-compatibility` (`windows-latest`) | Workflow bundle import and loading compatibility on Windows. |
+| macOS | astrid-agent | `ci.yml` `darwin-native` | The Darwin peer-identity and custody paths, on a real macOS runner. |
+
+**Hosted-runner congestion and the EC2 offload.** Hosted Windows and macOS runners are the freeze's scarcest venue. When a Windows or macOS job cannot be scheduled on the hosted runner the release needs — the queue shows `in_progress==0 && queued>0` — the Qualifier does not wait it out: it records the stall and offloads that row's proof to AWS EC2, running Windows Server on an owner-authorized instance with the same job definition and the same candidate bytes, and binds the result to the row exactly as a hosted run would. Offloaded proof is proof only when it runs the frozen candidate and its job as written; a different tuple, an interim copy or a smaller suite does not stand in.
+
+**Tier-3 owner billing escalation on a 15-minute stall.** A hosted job that stays `in_progress==0 && queued>0` for **15 minutes** is a billing or capacity problem, not a queue to sit behind: the Qualifier posts it to the owner (Tier-3, owner-only) with the job, run id and the waiting time, and **immediately offloads the row's proof to AWS EC2** rather than leaving the freeze blocked. Waiting longer, or silently dropping the row, both fail the bar. Rehearse this path (a deliberate 15-minute hold is not needed; confirm the EC2 route and instance are ready before the freeze) so the escalation is a runbook step, not a discovery.
 
 **Rolled back** means the product's own rollback, not a reinstall, restores the previous release's exact App, Agent and Runtime versions. Its Runtime starts and opens a project saved under the new release, timeline identical wherever it can represent it; one edit saves; updating again works.
 

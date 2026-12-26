@@ -61,6 +61,7 @@ class TaskDispatchTests(unittest.TestCase):
 
     def test_preview_prepared_is_read_only(self):
         self.args.execute = None
+        self.stub(d, "current")
         self.stub(d, "scope", (None, "", {"state": "prepared", "lane": "test", "go": "Pending"}))
         claim = self.stub(d, "claim")
         self.assertIn("lane has no current go", d.tick(self.args)["holds"])
@@ -113,6 +114,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
         self.stub(d, "load_workspace")
         self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
 
         def ready(ws, args):
             self.assertFalse(args.dispatch_filter(121, "RS1.18", "N"))
@@ -137,6 +139,7 @@ class TaskDispatchTests(unittest.TestCase):
 
         landings = {(66, "LAND-1"), (66, "90-LAND"), (66, "38-LAND"), (66, "LAND-09P")}
         self.stub(d, "landing_card", side_effect=lambda ws, number, card: (number, card) in landings)
+        self.stub(d, "pushes_nothing_card", False)
 
         def ready(ws, args):
             for card in ("LAND-1", "90-LAND", "38-LAND", "LAND-09P"):
@@ -163,6 +166,46 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertTrue(d.landing_title(table, "90-LAND"))
         self.assertFalse(d.landing_title(table, "WS-3T"))
         self.assertFalse(d.landing_title(table, "MISSING"))
+
+    def test_read_only_pushes_nothing_cards_stay_with_the_orchestrator(self):
+        head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+        table = (
+            head
+            + "| AG-B15d Diagnose 25 failing ids. 0.25 | N | R18-0 | read-only (nothing is pushed) | diagnosis | [ ] open |\n"
+            + "| AG-B15 Fix composition test. 1 | N | AG-B15d | astrid-agent tests/foo.py | pytest | [ ] open |\n"
+        )
+        self.assertTrue(d.pushes_nothing_row(table, "AG-B15d"))
+        self.assertFalse(d.pushes_nothing_row(table, "AG-B15"))
+        self.assertFalse(d.pushes_nothing_row(table, "MISSING"))
+
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={91}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([91], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([91], []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", side_effect=lambda ws, number, card: (int(number), card) == (91, "AG-B15d"))
+        self.args.plan = None
+        permit = dict(self.permit, grant_ready=True,
+                      grant_defaults={"claims_left": "focused tests only", "paths": {"astrid-agent": ["tests/"]}},
+                      cards={})
+
+        def ready(ws, args):
+            self.assertFalse(args.dispatch_filter(91, "AG-B15d", "N"))
+            self.assertTrue(args.dispatch_filter(91, "AG-B15", "N"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args, permit)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("READ-ONLY [91] AG-B15d pushes nothing; stays with the orchestrator",
+                      report["attention"])
+
+        attention = []
+        unstarted = "HELD [91] AG-B15d by agent-green-91-AG-B15d-1 chat: none base: none state: unstarted act-on: 99"
+        self.assertEqual(d.reserved_starts(permit, [unstarted], None, True, 91, attention), [])
+        self.assertIn("READ-ONLY [91] AG-B15d pushes nothing; stays with the orchestrator", attention)
 
     def test_card_timeout_is_bounded_and_optional(self):
         self.assertIsNone(d.card_timeout({}))
@@ -280,6 +323,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_split_active_plans", (plans, []))
         self.stub(d, "load_workspace")
         self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
 
         def read(ws, args):
             item = ready_lines.pop(0)
@@ -466,10 +510,26 @@ class TaskDispatchTests(unittest.TestCase):
     def test_preview_stays_unchecked(self):
         self.args.execute = None
         self.args.preflight = None
+        self.stub(d, "current")
         self.stub(d, "scope", (None, "", dict(state="prepared", lane="test", go="Pending")))
         report = d.tick(self.args)
         self.assertEqual(report["preview"]["permit"], "not checked")
         self.assertEqual(report["preview"]["workers_started"], 0)
+
+    def test_preview_refuses_a_checkout_that_is_not_current_main(self):
+        """TOOL-FAULT #5476/8019093819: a `--lane` preview read plan records from a diverted
+        checkout and admitted rows that had already landed, so it must refuse a tree that is not
+        current main instead of reporting a successful-looking pass."""
+        self.stub(d, "current", side_effect=ValueError(
+            "run in a clean astrid-dev checkout at the current main SHA"))
+        queue = self.stub(d, "queue", self.report)
+        argv = ["task_dispatch.py", "--lane", "sm", "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual(code, 2)
+        self.assertIn("run in a clean astrid-dev checkout at the current main SHA", out.getvalue())
+        queue.assert_not_called()
 
     def test_active_shared_lock_prevents_second_pass(self):
         self.args.state_dir.mkdir()
@@ -737,6 +797,7 @@ class TaskDispatchTests(unittest.TestCase):
         tick = self.stub(d, "tick")
         out = io.StringIO()
         with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, "-BW", script, *argv[1:]]), \
+                patch.object(d.modal, "seccomp_mode", return_value=0), \
                 patch("subprocess.Popen") as popen, contextlib.redirect_stdout(out):
             popen.return_value.pid = 4242
             self.assertEqual(d.main(), 0)
@@ -758,6 +819,7 @@ class TaskDispatchTests(unittest.TestCase):
             argv = ["scripts/task_dispatch.py", *flags, "--execute", str(self.args.execute), "--state-dir",
                     str(self.args.state_dir), "--detach"]
             with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, *options, *argv]), \
+                    patch.object(d.modal, "seccomp_mode", return_value=0), \
                     patch("subprocess.Popen") as popen, contextlib.redirect_stdout(io.StringIO()):
                 popen.return_value.pid = 4243
                 self.assertEqual(d.main(), 0)
@@ -772,6 +834,25 @@ class TaskDispatchTests(unittest.TestCase):
             d.main()
         self.assertIn("--detach belongs to an execute pass", err.getvalue())
         popen.assert_not_called()
+
+    def test_detach_refuses_a_process_under_a_seccomp_filter(self):
+        """`--detach` starts a session of its own, so it must not run under a seccomp filter a harness
+        tool call installed: the child inherits the filter and loses the supervisor that answers it
+        when that call exits (TOOL-FAULT RM#1/8053393916). It refuses with the operator's remedy and
+        starts nothing."""
+        script = str(Path(d.__file__).resolve())
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute),
+                "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detach"]
+        out = io.StringIO()
+        with patch("sys.argv", argv), patch("sys.orig_argv", [sys.executable, "-BW", script, *argv[1:]]), \
+                patch.object(d.modal, "seccomp_mode", return_value=2), \
+                patch("subprocess.Popen") as popen, \
+                contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as refused:
+            d.main()
+        popen.assert_not_called()
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("Seccomp: 2", str(refused.exception))
+        self.assertIn("systemd-run --user --scope", str(refused.exception))
 
     def detached_config(self):
         """What a pass started with --detach under test reads from `detached_pass`: its stubbed queue, the
@@ -788,7 +869,9 @@ class TaskDispatchTests(unittest.TestCase):
         launcher = subprocess.run([sys.executable, "-W", "ignore", str(Path(__file__).resolve()), "--plan", "125",
                                    "--execute", str(self.args.execute), "--state-dir", str(self.args.state_dir),
                                    "--base-dir", str(self.args.base_dir), "--detach"],
-                                  env=dict(os.environ, **{DETACHED_PASS: str(config)}), cwd=self.args.base_dir,
+                                  env=dict(os.environ, **{DETACHED_PASS: str(config),
+                                                         d.modal.SECCOMP_OVERRIDE_ENV: "1"}),
+                                  cwd=self.args.base_dir,
                                   capture_output=True, text=True, timeout=120)
         # The command has exited. Its one line names the pass it started and the log that pass writes to.
         self.assertEqual((launcher.returncode, launcher.stderr), (0, ""))
@@ -3300,6 +3383,41 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base, job.retry_tip, job.fork_base),
                          (holder, True, 1, main, pushed, main))
 
+    def test_died_holder_recovery_reuses_fork_base_for_ack_and_handoff(self):
+        """A same-holder recovery continuing from a pushed tip keeps the original fork_base for
+        its board ACK marker and handoff ack_base, while a new-holder retry acknowledges retry_tip."""
+        state = self.args.state_dir
+        fork = "a" * 40
+        pushed = "b" * 40
+        head = "c" * 40
+        acked = []
+        handed = []
+        self.stub(d, "check_holder")
+        self.stub(d, "remote_base", fork)
+        self.stub(d, "free_window")
+        self.stub(d, "acknowledge", side_effect=lambda j, sha: acked.append((j.holder, sha)))
+        self.stub(d, "proof_step", side_effect=lambda j, sd, cl, row, auth, **kw: handed.append(dict(row)) or {"status": "READY-PROOF", "base_sha": row["base_sha"], "head_sha": row["head_sha"]})
+
+        def fake_run_card(**kw):
+            kw["on_start"](pushed)
+            return kw["focused_handoff"](pushed, head, ["tests/test_a.py"], state / "wt")
+
+        self.stub(d.runner, "run_card", side_effect=fake_run_card)
+
+        rec_job = replace(self.job, holder="lane-125-RS1.18-1", reserved=True, recovery=1,
+                          expected_base=fork, retry_tip=pushed, fork_base=fork)
+        d.run_child(rec_job, state, self.args.base_dir, muse_cli_login=None, authorize=None)
+        self.assertEqual(acked[-1], ("lane-125-RS1.18-1", fork))
+        self.assertEqual(handed[-1]["ack_base"], fork)
+        self.assertEqual(handed[-1]["worker_base"], pushed)
+        self.assertEqual(handed[-1]["base_sha"], fork)
+
+        retry_job = replace(self.job, holder="lane-125-RS1.18-e2", reserved=False, recovery=0,
+                            expected_base=fork, retry_tip=pushed, fork_base=fork)
+        d.run_child(retry_job, state, self.args.base_dir, muse_cli_login=None, authorize=None)
+        self.assertEqual(acked[-1], ("lane-125-RS1.18-e2", pushed))
+        self.assertEqual(handed[-1]["ack_base"], pushed)
+
     def test_a_clean_checkout_of_a_dead_worker_is_removed_and_one_with_work_is_kept(self):
         self.retry_setup()
         state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
@@ -4025,9 +4143,17 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((spec.repo, spec.plan_branch, spec.pinned_sha, spec.landing),
                          ("banodoco/steerable-motion", r18_pack_pin, r18_pack_pin, "pack-pr"))
         self.assertEqual(spec.task_branch, "task/141/EX-2")
+        brief_text = (d.ROOT / "releases/18/briefs/steerable-motion.md").read_text()
+        p141_rows = [line for line in brief_text.splitlines()
+                     if line.lstrip().startswith("|") and "plans/141-steerable-motion-extraction/plan.md" in line]
+        self.assertEqual(len(p141_rows), 1, f"steerable-motion.md must record one Plan 141 row, found {len(p141_rows)}")
+        branches_cell = [cell.strip() for cell in p141_rows[0].strip("|").split("|")][-1]
+        declared_agent_branches = re.findall(r"astrid-agent:\s*`?(release/\d+/plan-141)`?", branches_cell)
+        self.assertEqual(len(declared_agent_branches), 1,
+                         f"steerable-motion.md Plan 141 Branches must declare one astrid-agent branch, found {declared_agent_branches}")
         agent = d.card_spec("141", "EX-1", "banodoco/astrid-agent")
         self.assertEqual((agent.repo, agent.plan_branch, agent.pinned_sha, agent.landing),
-                         ("banodoco/astrid-agent", "release/18/plan-141", "", ""))
+                         ("banodoco/astrid-agent", declared_agent_branches[0], "", ""))
         with self.assertRaisesRegex(ValueError, "target disagrees"):
             d.card_spec("141", "EX-2", "banodoco/astrid-app")
 
@@ -4175,6 +4301,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_split_active_plans", ([125], []))
         self.stub(d, "load_workspace")
         self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
 
         def ready(ws, args):
             lines = [f"ADMIT EMBER [125] {row.task_id}" for row in rows

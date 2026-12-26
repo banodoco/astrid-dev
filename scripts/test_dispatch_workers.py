@@ -490,6 +490,7 @@ class WorkerTests(unittest.TestCase):
         seed = self.trees.parent / "seed-retry"
         self.real(["git", "clone", "-q", str(self.remote), str(seed)], check=True)
         self.git(seed, "config", "user.name", "Author")
+        self.git(seed, "config", "user.email", "author@example.org")
         self.git(seed, "checkout", "-q", "-b", self.branch, "origin/main")
         (seed / "inputs.md").write_text("Already verified tree")
         self.git(seed, "add", "inputs.md")

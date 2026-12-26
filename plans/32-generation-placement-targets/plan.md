@@ -4,13 +4,13 @@
 
 **Goal:** A creator can choose a compatible machine for the same approved generation request and get a verified result or a specific refusal without losing control of cost, cancellation or retries.
 
-**Status:** active
+**Status:** done
 
 **Owner:** portable-generation-orchestrator
 
-**Estimate:** 7–11 engineering days for this slice, provisional until CT-6 reconciliation. Excludes the original T8 remainder.
+**Estimate:** None left.
 
-**Waiting on:** Supervised acceptance and cleanup of Plan 34 R18-0 before the Dev records check. The first Agent card also requires [Plan 132 CT-6](inputs.md#source-identities) landing or Lead-approved reconciliation and proof on the joined base. [D1 and D2](inputs.md#owner-decisions) allow offline engineering before full T8.
+**Waiting on:** —
 
 **Start:** [Astrid agent start](../../agent/start.md) and [domain map](../../agent/shared/domains.md).
 
@@ -45,3 +45,5 @@ Hand the **reviewed and landed** F3 Agent SHA, dependency pins, versioned protoc
 The same ordinary request reaches the selected fake provider and returns a verified output through the real host. A retained provider and a per-call provider work consecutively on the same host, with distinct identities and correct cleanup. Invalid choices fail before submission. The reviewed merged revision preserves local, attached and RunPod regressions and carries explicit remaining claims to qualification.
 
 Record the exact plan PR, landing SHA, checks and review disposition before handing off. Only the Lead's reconciliation of all earlier obligations and the completion PR can close Plan 32. The slice alone cannot close F-008 or qualify any live provider.
+
+**Completion evidence:** sanctioned records close under Lead `RULING R346.2` ([#4080/8033039910](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8033039910)); the `plan complete` transition still refuses on the `scripts/otto_dev.py:7826-7831` defect re-routed to `astrid-initiative-lead` ([#5476](https://github.com/banodoco/astrid-dev/issues/5476)); the Release 18 slice landed as [banodoco/astrid-agent#956](https://github.com/banodoco/astrid-agent/pull/956) merged into `release/18/main` at `2026-12-22T12:59:28Z`; frozen Release 18 CUT `R343.1` = `release/18/main@db6f9b3532`.

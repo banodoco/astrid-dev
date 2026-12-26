@@ -4,7 +4,7 @@
 
 **Goal:** An author can install, use, update and roll back a separately distributed generation pack while a creator keeps working project media and understandable choices.
 
-**Status:** active
+**Status:** done
 
 **Owner:** portable-generation-orchestrator
 

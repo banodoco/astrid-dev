@@ -26,6 +26,7 @@ STEPS = [
     ("discover", "Discover the caption host's palette point"),
     ("scaffold", "Scaffold a novel contribution with the CLI"),
     ("author", "Author the novel contribution, the toolkit and the chart adapter"),
+    ("public-interfaces", "Scan the author's own code for private astrid.core imports"),
     ("bad-api", "Deliberate bad API version, then recovery"),
     ("caller", "Author a public caller and an optional colour service"),
     ("relationships", "Follow the relationships in both directions"),
@@ -55,6 +56,16 @@ class IndependentAuthorTrialTests(unittest.TestCase):
         self.assertIn("api: 1..2", output)
         self.assertIn("effects: none, read", output)
         self.assertIn("docs/packs/workflow-authoring.md#start-here", output)
+
+    def test_the_authors_own_code_imports_no_private_astrid_core_module(self) -> None:
+        step = self.steps["public-interfaces"]
+        self.assertTrue(step["files_scanned"], "the author wrote no Python to scan")
+        self.assertEqual(step["violations"], [])
+        for path, modules in step["files_scanned"].items():
+            for module in modules:
+                self.assertFalse(module == "astrid.core" or module.startswith("astrid.core."),
+                                 f"{path} imports private module {module}")
+        self.assertEqual(step["astrid_imports"], [])
 
     def test_scaffold_writes_a_contribution_and_declares_the_owner(self) -> None:
         step = self.steps["scaffold"]
@@ -107,8 +118,8 @@ class IndependentAuthorTrialTests(unittest.TestCase):
         self.assertTrue(step["answer"]["remedies"])
         self.assertIn("colorsvc", step["answer"]["remedies"][0]["reason"])
         self.assertTrue(step["answer"]["remedies"][0]["fix"])
-        self.assertIn("chroma_caption.caption_palette", step["contributions_still_usable"]["caption"])
-        self.assertIn("chroma_chart.chart_palette", step["contributions_still_usable"]["chart"])
+        self.assertIn("chroma_caption.caption_palette", step["contributions_still_usable"]["caption_tool.palette"])
+        self.assertIn("chroma_chart.chart_palette", step["contributions_still_usable"]["chart_tool.palette"])
 
     def test_disabling_the_adapter_is_reported_and_reversible(self) -> None:
         step = self.steps["disable"]
@@ -126,7 +137,17 @@ class IndependentAuthorTrialTests(unittest.TestCase):
         self.assertNotEqual(before["colors"], after["colors"], "the host output did not change")
         self.assertEqual(step["after_rollback"], step["before"], "rollback did not restore the output")
         self.assertEqual(list(step["after_removal"]), ["chroma_caption.caption_palette"])
-        self.assertTrue(step["swatch_after_removal"]["ok"])
+        swatch = step["swatch"]
+        self.assertTrue(swatch["before"]["digest"], "no rendered swatch before the update")
+        self.assertNotEqual(swatch["before"]["digest"], swatch["after_update"]["digest"],
+                            "the rendered swatch did not change on update")
+        self.assertEqual(swatch["before"]["digest"], swatch["after_rollback"]["digest"],
+                         "rollback did not restore the rendered swatch")
+        self.assertEqual(swatch["before"]["receipt"]["inputs"]["colors"],
+                         swatch["after_rollback"]["receipt"]["inputs"]["colors"])
+        self.assertNotEqual(swatch["before"]["receipt"]["inputs"]["colors"],
+                            swatch["after_update"]["receipt"]["inputs"]["colors"])
+        self.assertTrue(swatch["after_removal"]["ok"])
         self.assertEqual(step["host_digest"]["before"], step["host_digest"]["after_removal"])
 
     def test_the_record_names_the_transcript_digest(self) -> None:
@@ -134,13 +155,15 @@ class IndependentAuthorTrialTests(unittest.TestCase):
         self.assertIn(f"sha256:{digest}", self.record)
 
     def test_the_record_names_the_pins_and_every_required_outcome(self) -> None:
-        for pin in ("ddbc9e7c4e8ea307d92ce762b6a612f2a43f0a3b",
-                    "35a1cda7701f0b58f0bc012efaac2e80ffb4577b",
-                    "ebce92abb03a5f669ccbaf33cb96c39528bd800d",
-                    "9f88ef7640bc664f697112d966ecefa123d44340"):
+        for pin in ("30037577815eeed2eafc40adaa2ad6bbe1a78cd6",
+                    "b9cf378a0bb19cfc27d50a97aa685a404372847e",
+                    "d9cdf4dd753df61619ce420feb77793715e5018b",
+                    "f96b87bf6f685acba8b2874c79c24f6f80afb066"):
             self.assertIn(pin, self.record, f"the record omits pin {pin}")
         for claim in ("changed the recorded contribution declarations", "bad api version", "identical keys",
-                      "absent colour service", "disable", "rollback", "unchanged host digest"):
+                      "absent colour service", "disable", "rollback", "unchanged host digest",
+                      "rendered swatch changed", "restored the rendered swatch",
+                      "no authored file imports a private astrid.core module"):
             self.assertIn(claim, self.record_flat, f"the record omits {claim!r}")
         self.assertRegex(self.record, r"^# PK-7\b", re.M)
 

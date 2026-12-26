@@ -424,6 +424,12 @@ _DEV_PENDING = re.compile(
 _DEV_REVIEW = re.compile(r"(?:R\d+-\d+-)?(?:RS\d+[a-z]?|R)")
 _DEV_MAXIMUM = re.compile(r"\bat most (\d+|one|two|three|four|five)\b", re.I)
 _DEV_USED = re.compile(r"\brounds used:\s*(\d+)\s*of\s*(\d+)\b", re.I)
+# A Lead or Owner may close a review row with no round started: the Progress is ticked, states the
+# round was `waived`, and cites the RULING or DECISION it rests on. Completion accepts exactly that
+# citation and still refuses a bare `rounds used: 0 of N` cell, so a missing round is never silently
+# allowed through (release-18-lead, 24 Dec 2026; Plan 135 R row, RULING R345.1).
+_DEV_REVIEW_WAIVER = re.compile(
+    r"\bwaived\b(?=[^|]*(?:\bRULING\b|\bDECISION\b|#\d+/\d+))", re.I)
 
 
 def _dev_read(workspace, path):
@@ -1921,10 +1927,29 @@ def _dev_legacy_38_01(ctx, row, board, run):
 _DEV_REVIEW_LEGACY = re.compile(
     r"\[x\] rounds used: \d+ of \d+, over limit, closed before the 1 Dec 2026 rule; "
     r"closed on rows (RS\d+[a-z]?|R)\.(\d+)[–-](?:(RS\d+[a-z]?|R)\.)?(\d+)\b")
+# A review closed at its round limit on its own finding rows (review, step 6):
+#   [x] rounds used: 1 of 1 — closed per … §6 … all 7 blocking findings of
+#   HOLD [#4873/7925190084](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-7925190084) …
+# Its round never ran through `review start`, so no transition record exists to replay; the close
+# is admitted on the facts the cell names — a reached limit, the HOLD post it closes on, and its
+# finding rows, all closed or declined.
+_DEV_REVIEW_CLOSED_ON_ROWS = re.compile(r"\bHOLD\b[^|\n]*?(" + _DEV_COMMENT_LINK.pattern + r")")
 # A blocking finding whose correction only changes this plan's canonical records has no product
 # merge or proof-only receipt. Its hand-written close names the record PR; the helper below verifies
 # that PR, its exact record-only file set and its landing instead of treating the prose as evidence.
 _DEV_RECORD_CORRECTION = re.compile(r"\[x\] record correction landed in astrid-dev#(\d+): .+")
+
+
+def _dev_record_correction_merge(ctx, row):
+    """The verified merge commit of a record-correction finding's PR.
+
+    `_dev_dependency_record_correction` has already verified the PR is merged into the canonical
+    branch, so this only re-reads the same merge. Used to record the finding's landing on the
+    records repository so a multi-repository plan's completion evidence names it.
+    """
+    found = _DEV_RECORD_CORRECTION.fullmatch(row.progress)
+    pull = _dev_api("GET", f"/repos/{ctx.repository}/pulls/{found[1]}")
+    return pull["merge_commit_sha"]
 
 
 def _dev_dependency_record_correction(ctx, row):
@@ -1958,20 +1983,24 @@ def _dev_dependency_record_correction(ctx, row):
         raise ValueError(f"record correction PR #{number} needs a complete bounded file list")
     changed = {item.get("filename") for item in items if isinstance(item, dict)}
     # A blocking finding whose fix only repairs this plan's canonical records may also repair
-    # the plan's own evidence files (`evidence/*.md`), which sit inside the same plan directory.
+    # the plan's own evidence files (`evidence/**/*.md`), which sit inside the same plan directory.
     # `ctx.path` is workspace-relative, so the directory is resolved against the workspace root;
     # nothing outside the plan directory is ever a plan record, so anything else stays refused.
     records = [ctx.path / name for name in ("plan.md", "inputs.md", "tasks.md")]
     evidence = ctx.workspace.root / ctx.path / "evidence"
     if evidence.is_dir():
-        records.extend(sorted(ctx.path / "evidence" / entry.name
-                              for entry in evidence.glob("*.md") if entry.is_file()))
+        records.extend(sorted(ctx.path / "evidence" / entry.relative_to(evidence)
+                              for entry in evidence.rglob("*.md") if entry.is_file()))
     allowed = {path.as_posix() for path in records}
     tasks = (ctx.path / "tasks.md").as_posix()
     if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):
         raise ValueError(f"record correction PR #{number} has an invalid file list")
+    # The finding's own scoped records are the upper bound, not an exact set: a multi-repository
+    # plan may tick `tasks.md` in a separate progress PR (#4117), so the record-only PR may land
+    # any non-empty subset of the finding's plan records inside the plan directory. Nothing
+    # outside the finding's scoped records is ever accepted.
     expected = {path for path in allowed - {tasks} if path in row.scope} | {tasks}
-    if changed != expected:
+    if not changed or not changed <= expected:
         raise ValueError(
             f"record correction PR #{number} files do not exactly match the finding's plan records")
     return True
@@ -2011,6 +2040,22 @@ def _dev_dependency_review(ctx, row, board, run):
             raise ValueError("a review round recorded by hand closes through review verdict")
         return
     _, used, maximum = _dev_review_row(ctx, row.task_id)
+    # At the limit a review closes on its rows, not on a further ACCEPT (review, step 6). Where
+    # `review start` never ran the manual close is admitted on what its cell names: the limit is
+    # reached, it links the HOLD post it closes on, and every finding row it added is closed or
+    # explicitly declined. Any other shape keeps the refusal below.
+    closed_on_rows = (_DEV_REVIEW_CLOSED_ON_ROWS.search(row.progress)
+                      if row.progress.startswith("[x]") else None)
+    if closed_on_rows:
+        pattern = re.escape(row.task_id) + r"\.\d+(?:-[A-Za-z0-9]+)?"
+        findings = [other for other in ctx.rows if re.fullmatch(pattern, other.task_id)]
+        if used == maximum and findings and all(_dev_closed(found, ctx) for found in findings):
+            # The post is a hand-written verdict document, so its HOLD line stands on its own
+            # (the header block precedes it); the link must still resolve on the plan's board.
+            item, _ = _dev_verdict_post(ctx, board, closed_on_rows[1])
+            if not re.search(r"(?m)^HOLD\b", item.get("body") or ""):
+                raise ValueError("review dependency HOLD post does not record a HOLD verdict")
+            return
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
     started = _DEV_REVIEW_STARTED.search(row.progress)
     if not verdict or not started or used < 1:
@@ -2252,10 +2297,21 @@ def _dev_api_send(method, endpoint, payload=None):
     from otto.effects import _api
     import gh_cache
 
-    if (method == "GET" and payload is None and gh_cache.enabled()
+    read = method == "GET" and payload is None
+    if (read and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
         return gh_cache.get(endpoint)
-    return _api(method, endpoint, payload, credentials=_dev_api_credentials(endpoint))
+    try:
+        credentials = _dev_api_credentials(endpoint)
+    except ValueError:
+        if not read:
+            raise
+        # A read never needs a token. With the ETag cache off, resolving
+        # credentials above is the only thing standing between a GET and the
+        # brokered `gh api` reader, which answers an unauthenticated read (or
+        # reports GitHub's own refusal) instead of failing for want of a login.
+        return gh_cache.get(endpoint)
+    return _api(method, endpoint, payload, credentials=credentials)
 
 
 # Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,
@@ -2445,8 +2501,40 @@ def _dev_same_post(posted, expected):
     return posted == expected or _DEV_POST_FOOTER.sub("", posted) == expected
 
 
+# The `run` header field of a formatted Dev board message (`_dev_message`, `format_message`).
+_DEV_DOCUMENT_RUN = re.compile(r"^run: (.+)$", re.MULTILINE)
+
+
+def _dev_document_run(document):
+    """The `run` a formatted Dev board message was built with, or None."""
+    match = _DEV_DOCUMENT_RUN.search(document or "")
+    return match.group(1).strip() if match else None
+
+
+def _dev_managed_board(ctx, board):
+    """True when this repository#board is an enrolled managed board segment.
+
+    A managed board (a `board_routing` `segment` row bound to this
+    repo#number) refuses a raw native new write: Otto's `comment_issue`
+    guard raises "managed board segment: use logical board post for a new
+    write". Such a board takes Otto's logical writer instead.
+    """
+    try:
+        from otto.effects import (_BoardRoutingStore, _board_binding, _repository_name,
+                                  _segment_key)
+    except ImportError:  # an Otto without the board-routing store has no managed boards
+        return False
+    try:
+        path, _poster = _board_binding()
+        repo = _repository_name(ctx.repository).lower()
+        store = _BoardRoutingStore(path)
+        return store.metadata("segment", _segment_key(repo, board["number"])) is not None
+    except Exception:  # an unreadable binding or store is not an enrolled board
+        return False
+
+
 def _dev_comment(ctx, board, document, marker, replace=None):
-    from otto.effects import comment_issue
+    from otto.effects import comment_issue, logical_board_comment
 
     # The Otto marker is an idempotency key, not evidence that an arbitrary
     # differently worded comment is ours. Refuse collisions before any edit,
@@ -2468,7 +2556,14 @@ def _dev_comment(ctx, board, document, marker, replace=None):
 
         return Effect(f"comment on {ctx.repository}#{board['number']}: {marker}",
                       "post", lambda: False, lambda: None)
-    inner = comment_issue(ctx.repository, board["number"], document, marker)
+    run = _dev_document_run(document)
+    if run and _dev_managed_board(ctx, board):
+        # An enrolled board refuses the raw native write above; route the new
+        # post through Otto's logical writer, as `otto.boards.post_message` does
+        # for a board message that carries its run (`banodoco/otto#929`).
+        inner = logical_board_comment(ctx.repository, board["number"], document, marker, run=run)
+    else:
+        inner = comment_issue(ctx.repository, board["number"], document, marker)
     if not matches:
         # Recovery path: a rerun after the record applied but the post did
         # not reach the board finds no marker above, while Otto's custody
@@ -3326,9 +3421,14 @@ def _dev_board_closures(posts, plan):
 
 def _dev_plan_posts(ctx):
     """`_dev_board_posts` of the plan's own board; none when the board cannot be read, so the
-    board then closes and holds nothing, as before the board was consulted."""
+    board then closes and holds nothing, as before the board was consulted.
+
+    A closed board is still read: a plan board is closed at plan completion, but its MERGED
+    markers and RELEASE posts remain the evidence a dependency check needs, so a landed
+    dependency does not read as unclosed once its own plan's board closes (Plan 17's board
+    closing left `47/IP4` blocked on a landed dependency)."""
     try:
-        return _dev_board_posts(_dev_comments(ctx, _dev_board(ctx)))
+        return _dev_board_posts(_dev_comments(ctx, _dev_board(ctx, allow_closed=True)))
     except (ValueError, OSError, RuntimeError):
         return []
 
@@ -6634,6 +6734,13 @@ def _dev_task_close_args(parser):
         parser.add_argument(flag, action="store_true", help="accepted; not checked")
 
 
+def _dev_review_waived(row):
+    """Whether a Lead or Owner closed this review row without starting a round: the ticked Progress
+    states `waived` and cites the RULING or DECISION it rests on. A bare `0 of N` cell is not a
+    waiver and is still refused."""
+    return bool(row.progress.startswith("[x]") and _DEV_REVIEW_WAIVER.search(row.progress))
+
+
 def _dev_review_row(ctx, card):
     row = _dev_task_row(ctx, card)
     if not _DEV_REVIEW.fullmatch(row.task_id):
@@ -7570,6 +7677,10 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     """Reconcile the closed round with its linked verdict, not just its tick."""
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     if used < 1:
+        # A waived round has no reviewer record and no reviewed head to reconcile; the citation on
+        # the row is the whole evidence. Everything below needs a started round.
+        if _dev_review_waived(row):
+            return []
         raise ValueError(f"{row.task_id}: review has no started round")
     record = _DEV_REVIEW_RECORD.fullmatch(row.progress)
     if not record:
@@ -7744,6 +7855,25 @@ def _dev_plan_contained_in(repository, branch, sources):
     return tip
 
 
+# A closed row with no product commit of its own: `proof-only` work whose receipt the board
+# accepted and whose `READY-PROOF` it recorded. Nothing lands on a branch, so it names no source.
+_DEV_PROOF_ONLY_RECEIPT = re.compile(r"\bproof-only\b")
+_DEV_ACCEPTED_RECEIPT = re.compile(r"\baccepted receipt https?://\S+")
+# A row's own `READY-PROOF` link, distinct from the full multi-line proof parse
+# (`_DEV_READY_PROOF` above): this only needs to see that the receipt is named, so it never
+# rebinds that symbol.
+_DEV_PROOF_ONLY_READY_PROOF = re.compile(r"\bREADY-PROOF https?://\S+")
+
+
+def _dev_proof_only_row(progress):
+    """Whether a closed row is a proof-only receipt: it says `proof-only` and names both the
+    board's `accepted receipt` and its `READY-PROOF`. Such a row lands no source; a bare
+    `proof-only` claim still needs the usual closed task merge."""
+    return bool(_DEV_PROOF_ONLY_RECEIPT.search(progress)
+                and _DEV_ACCEPTED_RECEIPT.search(progress)
+                and _DEV_PROOF_ONLY_READY_PROOF.search(progress))
+
+
 def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
@@ -7777,15 +7907,31 @@ def _dev_complete_state(workspace, args):
                 continue
             # A blocking review finding whose fix repairs only this plan's own records has no
             # product merge; `_dev_dependency_record_correction` verifies its record-only PR.
+            # In a multi-repository plan the review record may name only product repositories,
+            # so such a finding still lands on the records repository and must satisfy
+            # `require_source` there: record it, don't just skip the row.
             if _dev_dependency_record_correction(ctx, row):
+                require_source(ctx.repository, _dev_record_correction_merge(ctx, row),
+                               f"{row.task_id}: closed task merge")
+                continue
+            # A records-only row lands on `main` and names it: `landed <repo>@<40-hex> on main`
+            # (`plans/32-generation-placement-targets` R18-0). Its source is verified on `main`
+            # like any closed task merge; only the spelling differs.
+            landed = re.search(r"\blanded ([^@\s]+)@([0-9a-f]{40}) on main\b", row.progress)
+            if landed:
+                require_source(landed[1], landed[2], f"{row.task_id}: landed task merge")
                 continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
-            if not merged:
-                raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
-                                 "(close-task step 4)")
-            repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
-            require_source(repository, merged[1], f"{row.task_id}: closed task merge")
-            continue
+            if merged:
+                repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
+                require_source(repository, merged[1], f"{row.task_id}: closed task merge")
+                continue
+            # A `proof-only` row with an accepted receipt and its READY-PROOF (Plan 129 OCD-12)
+            # pushes nothing, so it records no source: accept it, but keep refusing a bare claim.
+            if _dev_proof_only_row(row.progress):
+                continue
+            raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
+                             "(close-task step 4)")
         for repository, head_sha in _dev_verified_review_record(workspace, ctx, board, row):
             require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
@@ -7837,15 +7983,17 @@ def _dev_complete_state(workspace, args):
                 raise ValueError(diagnostic)
         links.append(link)
     missing = sorted(set(pairs) - seen)
-    # astrid-dev holds the plan records: its PR lands on `main` and is still required, unless
-    # this is a Dev-only plan (its only recorded repository is the records repository) whose
-    # recorded plan branch is a release name the release record reserves for records only
-    # (`releases/<N>.md` Branches: "Planning PRs target main"). Such a plan lands its evidence
-    # straight on `main` and records no plan PR; its recorded sources must then already be there.
+    # A missing repository whose recorded plan branch is a `release/<N>/plan-<P>` name lands its
+    # tip on a tracked branch and records no plan PR — its recorded sources are verified below on
+    # `release/<N>/main`, or, for the records repository (astrid-dev), on `main`. The records
+    # repository always lands on `main` (`releases/<N>.md`: "astrid-dev records land on `main`;
+    # the astrid-dev `release/<N>/main` entries reserve names only"), even when the plan also
+    # records a product repository and is therefore not Dev-only (Fault #7978248866: Plan 12 keeps
+    # `astrid-dev: release/18/plan-12`, a name the release record never cuts). A recorded
+    # `project/<slug>` branch is no release name and still needs its merged plan PR.
     dev_only = set(pairs) == {ctx.repository.casefold()}
     unrecorded = [repository for repository in missing
-                  if not pairs[repository].startswith("release/")
-                  or (repository == ctx.repository.casefold() and not dev_only)]
+                  if not pairs[repository].startswith("release/")]
     if unrecorded:
         raise ValueError("missing merged plan PR for " + ", ".join(unrecorded))
     # A product repository whose plan branch was merged straight into the release
@@ -7853,8 +8001,17 @@ def _dev_complete_state(workspace, args):
     # release/<N>/main. A Dev-only plan's records must already be on `main`.
     for repository in missing:
         if not required[repository]:
+            # A records-repository `release/<N>/plan-<P>` name is reserved, never cut (astrid-dev
+            # records land on `main`; Fault #7978248866: Plan 12 keeps `astrid-dev: release/18/plan-12`).
+            # With no task merge recorded for it there is no source to verify, so skip it rather
+            # than failing on "no recorded task merge or reviewed head".
+            if repository == ctx.repository.casefold() and pairs[repository].startswith("release/"):
+                continue
             raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
-        branch = "main" if dev_only else f"release/{ctx.release}/main"
+        # The records repository lands its plan tip on `main`; a product repository lands it on
+        # `release/<N>/main`. Both are the branch its plan PR would otherwise have targeted.
+        branch = ("main" if dev_only or repository == ctx.repository.casefold()
+                  else f"release/{ctx.release}/main")
         tip = _dev_plan_contained_in(repository, branch, required[repository])
         links.append(f"https://github.com/{repository}/compare/"
                      f"{next(reversed(required[repository]))}...{tip}")
