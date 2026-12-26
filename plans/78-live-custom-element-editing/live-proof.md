@@ -1,3 +1,5 @@
+> **R19 re-pin (26 Dec 2026).** RF.1 executes on the pinned R19 tuple `astrid-app release/19/main @ 1b0933371d` · `astrid-agent release/19/main @ d459c13c` · `astrid-runtime release/19/main @ fb305cc0` (the Plan 77 SV-2 `head_busy` fix is already present); the turnkey run-sheet is [releases/19/evidence/molten-witness-run-sheet.md](../../releases/19/evidence/molten-witness-run-sheet.md) (release-19-lead DECISION `R19-MW-WITNESS-PREP`). The pins below are the 23 November historical record.
+
 ## Final proof on the landing candidate (23 November 2026)
 
 [Plan](plan.md) · [Tasks](tasks.md) · [Evidence](evidence/live-proof-final/README.md)
