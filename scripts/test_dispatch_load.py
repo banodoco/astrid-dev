@@ -215,6 +215,26 @@ class DispatchLoadTests(unittest.TestCase):
                 self.assertEqual(d.tick(args)["candidates"], [])
         self.assertEqual(len(d.receipts(self.state)), 72)
 
+    def test_state_root_skips_a_runners_own_artifacts(self):
+        """A runner's own files in a shared state root — its `*.events.json` stream and a
+        `launch-*.json` launcher — are not dispatcher records: a pass reads its receipts beside
+        them instead of dying on the first file it cannot parse."""
+        self.state.mkdir(parents=True, exist_ok=True)
+        (self.state / "x-1.events.json").write_text('{"type":"start"}\n{"type":"end"}\n')
+        (self.state / "launch-x-1.json").write_text("#!/bin/sh\nomp run --prompt-file p\n")
+        receipt = dict(holder="x-1", status="RUNNING", plan="1", card="A")
+        (self.state / "x-1.json").write_text(json.dumps(receipt))
+        self.assertEqual(d.receipts(self.state), [receipt])
+        self.assertEqual(list(d.state_json(self.state)), [receipt])
+
+    def test_state_root_still_raises_on_an_unreadable_receipt(self):
+        """The skip is for a runner's artifacts alone: a record the dispatcher wrote and cannot read
+        still raises, so a receipt is never silently dropped."""
+        self.state.mkdir(parents=True, exist_ok=True)
+        (self.state / "x-1.json").write_text("{not json")
+        with self.assertRaises(json.JSONDecodeError):
+            d.receipts(self.state)
+
     def test_eight_lane_bursts_drain_without_duplicate_claims(self):
         lanes = [self.lane(f"lane-{i}", dict.fromkeys(range(10 + i * 8, 18 + i * 8), "NX"))
                  for i in range(8)]

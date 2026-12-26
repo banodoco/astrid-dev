@@ -3093,13 +3093,22 @@ def overlaps(a, b):
                for x in a for y in b)
 
 
+# Files a runner writes into the shared state root that are not dispatcher records: a runner's raw
+# event stream (`*.events.json`, JSONL) and a launcher's descriptor (`launch-*.json`). A pass skips
+# them rather than parsing them, so a foreign file in a state root two harnesses share cannot stop
+# the dispatcher. Every other `*.json` in the folder is a record: whatever is not JSON raises, so a
+# receipt is never dropped for being unreadable.
+NOT_A_RECORD = ("*.events.json", "launch-*.json")
+
+
 def state_json(folder):
     """Each `*.json` object saved directly in `folder`, in name order, except `<holder>.binding.json`
-    sidecars, which read_binding reads on their own. Whatever is not JSON raises: a receipt is never
-    dropped for being unreadable."""
+    sidecars, which read_binding reads on their own, and a runner artifact (`NOT_A_RECORD`), which is
+    not a record. Whatever else is not JSON raises: a receipt is never dropped for being unreadable."""
     for path in sorted(folder.glob("*.json")):
-        if not path.name.endswith(".binding.json"):
-            yield json.loads(path.read_text())
+        if path.name.endswith(".binding.json") or any(path.match(pattern) for pattern in NOT_A_RECORD):
+            continue
+        yield json.loads(path.read_text())
 
 
 def receipts(folder):

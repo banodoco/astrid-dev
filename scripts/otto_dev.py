@@ -424,6 +424,12 @@ _DEV_PENDING = re.compile(
 _DEV_REVIEW = re.compile(r"(?:R\d+-\d+-)?(?:RS\d+[a-z]?|R)")
 _DEV_MAXIMUM = re.compile(r"\bat most (\d+|one|two|three|four|five)\b", re.I)
 _DEV_USED = re.compile(r"\brounds used:\s*(\d+)\s*of\s*(\d+)\b", re.I)
+# A Lead or Owner may close a review row with no round started: the Progress is ticked, states the
+# round was `waived`, and cites the RULING or DECISION it rests on. Completion accepts exactly that
+# citation and still refuses a bare `rounds used: 0 of N` cell, so a missing round is never silently
+# allowed through (release-18-lead, 24 Dec 2026; Plan 135 R row, RULING R345.1).
+_DEV_REVIEW_WAIVER = re.compile(
+    r"\bwaived\b(?=[^|]*(?:\bRULING\b|\bDECISION\b|#\d+/\d+))", re.I)
 
 
 def _dev_read(workspace, path):
@@ -2291,10 +2297,21 @@ def _dev_api_send(method, endpoint, payload=None):
     from otto.effects import _api
     import gh_cache
 
-    if (method == "GET" and payload is None and gh_cache.enabled()
+    read = method == "GET" and payload is None
+    if (read and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
         return gh_cache.get(endpoint)
-    return _api(method, endpoint, payload, credentials=_dev_api_credentials(endpoint))
+    try:
+        credentials = _dev_api_credentials(endpoint)
+    except ValueError:
+        if not read:
+            raise
+        # A read never needs a token. With the ETag cache off, resolving
+        # credentials above is the only thing standing between a GET and the
+        # brokered `gh api` reader, which answers an unauthenticated read (or
+        # reports GitHub's own refusal) instead of failing for want of a login.
+        return gh_cache.get(endpoint)
+    return _api(method, endpoint, payload, credentials=credentials)
 
 
 # Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,
@@ -6717,6 +6734,13 @@ def _dev_task_close_args(parser):
         parser.add_argument(flag, action="store_true", help="accepted; not checked")
 
 
+def _dev_review_waived(row):
+    """Whether a Lead or Owner closed this review row without starting a round: the ticked Progress
+    states `waived` and cites the RULING or DECISION it rests on. A bare `0 of N` cell is not a
+    waiver and is still refused."""
+    return bool(row.progress.startswith("[x]") and _DEV_REVIEW_WAIVER.search(row.progress))
+
+
 def _dev_review_row(ctx, card):
     row = _dev_task_row(ctx, card)
     if not _DEV_REVIEW.fullmatch(row.task_id):
@@ -7653,6 +7677,10 @@ def _dev_verified_review_record(workspace, ctx, board, row):
     """Reconcile the closed round with its linked verdict, not just its tick."""
     _, used, maximum = _dev_review_row(ctx, row.task_id)
     if used < 1:
+        # A waived round has no reviewer record and no reviewed head to reconcile; the citation on
+        # the row is the whole evidence. Everything below needs a started round.
+        if _dev_review_waived(row):
+            return []
         raise ValueError(f"{row.task_id}: review has no started round")
     record = _DEV_REVIEW_RECORD.fullmatch(row.progress)
     if not record:
@@ -7827,6 +7855,25 @@ def _dev_plan_contained_in(repository, branch, sources):
     return tip
 
 
+# A closed row with no product commit of its own: `proof-only` work whose receipt the board
+# accepted and whose `READY-PROOF` it recorded. Nothing lands on a branch, so it names no source.
+_DEV_PROOF_ONLY_RECEIPT = re.compile(r"\bproof-only\b")
+_DEV_ACCEPTED_RECEIPT = re.compile(r"\baccepted receipt https?://\S+")
+# A row's own `READY-PROOF` link, distinct from the full multi-line proof parse
+# (`_DEV_READY_PROOF` above): this only needs to see that the receipt is named, so it never
+# rebinds that symbol.
+_DEV_PROOF_ONLY_READY_PROOF = re.compile(r"\bREADY-PROOF https?://\S+")
+
+
+def _dev_proof_only_row(progress):
+    """Whether a closed row is a proof-only receipt: it says `proof-only` and names both the
+    board's `accepted receipt` and its `READY-PROOF`. Such a row lands no source; a bare
+    `proof-only` claim still needs the usual closed task merge."""
+    return bool(_DEV_PROOF_ONLY_RECEIPT.search(progress)
+                and _DEV_ACCEPTED_RECEIPT.search(progress)
+                and _DEV_PROOF_ONLY_READY_PROOF.search(progress))
+
+
 def _dev_complete_state(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
@@ -7867,13 +7914,24 @@ def _dev_complete_state(workspace, args):
                 require_source(ctx.repository, _dev_record_correction_merge(ctx, row),
                                f"{row.task_id}: closed task merge")
                 continue
+            # A records-only row lands on `main` and names it: `landed <repo>@<40-hex> on main`
+            # (`plans/32-generation-placement-targets` R18-0). Its source is verified on `main`
+            # like any closed task merge; only the spelling differs.
+            landed = re.search(r"\blanded ([^@\s]+)@([0-9a-f]{40}) on main\b", row.progress)
+            if landed:
+                require_source(landed[1], landed[2], f"{row.task_id}: landed task merge")
+                continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
-            if not merged:
-                raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
-                                 "(close-task step 4)")
-            repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
-            require_source(repository, merged[1], f"{row.task_id}: closed task merge")
-            continue
+            if merged:
+                repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
+                require_source(repository, merged[1], f"{row.task_id}: closed task merge")
+                continue
+            # A `proof-only` row with an accepted receipt and its READY-PROOF (Plan 129 OCD-12)
+            # pushes nothing, so it records no source: accept it, but keep refusing a bare claim.
+            if _dev_proof_only_row(row.progress):
+                continue
+            raise ValueError(f"{row.task_id}: plan completion needs an exact closed task merge "
+                             "(close-task step 4)")
         for repository, head_sha in _dev_verified_review_record(workspace, ctx, board, row):
             require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
@@ -7943,6 +8001,12 @@ def _dev_complete_state(workspace, args):
     # release/<N>/main. A Dev-only plan's records must already be on `main`.
     for repository in missing:
         if not required[repository]:
+            # A records-repository `release/<N>/plan-<P>` name is reserved, never cut (astrid-dev
+            # records land on `main`; Fault #7978248866: Plan 12 keeps `astrid-dev: release/18/plan-12`).
+            # With no task merge recorded for it there is no source to verify, so skip it rather
+            # than failing on "no recorded task merge or reviewed head".
+            if repository == ctx.repository.casefold() and pairs[repository].startswith("release/"):
+                continue
             raise ValueError(f"{repository}: no recorded task merge or reviewed head for plan completion")
         # The records repository lands its plan tip on `main`; a product repository lands it on
         # `release/<N>/main`. Both are the branch its plan PR would otherwise have targeted.
