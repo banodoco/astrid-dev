@@ -16,7 +16,7 @@
 
 **Review rounds:** Agreed — one contract review (`RS1`, at most 1 round) before any format is persisted and one integrated review (`R`, at most 1 round) after live proof; total 2. The budget is already covered by the owner's go ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)) and merged lane brief `releases/19/briefs/open-h3.md` ([#5738](https://github.com/banodoco/astrid-dev/pull/5738), merged by `@peteromallet`, 23 Dec 2026), confirmed by the Release 19 Lead (24 Dec 2026; same precedent as `149-RS1` in [#5678#issuecomment-8010874144](https://github.com/banodoco/astrid-dev/issues/5678#issuecomment-8010874144)).
 
-**Run start:** Lane [open-h3](../../releases/19/briefs/open-h3.md): the brief records the owner's go, authority and limits. Owner go recorded 22 Dec 2026 ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)): Release 19 `open-h3` lane on `i-0f147bffe8386d24d` (`release/19/plan-151`, strictly zero PRs/merges into `release/18/*`). **Check-ins:** Fast Pulse + 3 h fresh-Opus Deep Dive. Stop on pause or closure.
+**Run start:** Lane [open-h3](../../releases/19/briefs/open-h3.md): the brief records the owner's go, authority and limits. Owner go recorded 22 Dec 2026 ([#5140#issuecomment-7965178534](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7965178534)): Release 19 `open-h3` lane on `i-0f147bffe8386d24d` (`release/19/plan-151`, strictly zero PRs/merges into `release/18/*`). **Check-ins:** Fast Pulse. Stop on pause or closure.
 
 ### Real-code probe findings
 
