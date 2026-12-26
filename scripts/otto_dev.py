@@ -7017,12 +7017,20 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
             if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
                 raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
-            if not proof or links != [ready] or proof[1].casefold() != repository or proof[3] != head:
+            # A records card may close with no READY-PROOF comment: task close defaults
+            # --ready-proof to "none" on an astrid-dev records card (#4871 8088138780,
+            # Plan 142 PK-4b). The dependency check above already verified its merged
+            # records PR, the green run on that PR's head and the accepted RULING
+            # receipt, so the landing itself binds the card. Only a READY-PROOF that is
+            # present must name the head and come from a recorded holder.
+            if ready != "none" and (not proof or links != [ready]
+                                    or proof[1].casefold() != repository or proof[3] != head):
                 raise ValueError(f"{other.task_id}: READY-PROOF must identify the records PR head")
-            chain = _dev_holder_chain(ctx, board, other.task_id)
-            if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
-                raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
-            authors.add(_dev_author(message))
+            if proof is not None:
+                chain = _dev_holder_chain(ctx, board, other.task_id)
+                if chain and not _dev_earlier_holder(chain, _dev_author(message), None, comment["id"]):
+                    raise ValueError(f"{other.task_id}: records READY-PROOF is not from a recorded holder")
+                authors.add(_dev_author(message))
             continue
         recorded_merge = direct[2] if direct else merged[1]
         landed = recorded_merge
