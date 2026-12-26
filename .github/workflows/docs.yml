@@ -66,6 +66,8 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_golden.py' -k test_golden_fixture_copy_excludes_generated_symlink_cycle
       - name: Run repository checks
         env:
+          # Use the event's canonical repository name for every record reader.
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         if: github.event_name == 'pull_request'
@@ -91,12 +93,16 @@ jobs:
       # On focused PRs project-validation has a second exact checkout. Refresh
       # there while this job checks the original files.
       - name: Validate refreshed generated views
+        env:
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
         if: github.event_name == 'pull_request' && needs.classify.outputs.records_only != 'true'
         run: |
           set -euo pipefail
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py sync
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py check
       - name: Run repository checks
+        env:
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
         if: github.event_name != 'pull_request'
         run: python3 scripts/astrid_dev.py check
 
@@ -195,6 +201,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
       - name: Validate refreshed generated views
+        env:
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py sync
@@ -680,8 +688,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20.19.0"
-          cache: npm
-          cache-dependency-path: astrid-app/package-lock.json
       - name: Install pinned Otto
         working-directory: astrid-dev
         run: bash env/otto-setup.sh
@@ -698,6 +704,12 @@ jobs:
         with:
           path: astrid-app/node_modules
           key: ${{ steps.dependencies.outputs.key }}
+      - name: Restore npm downloads only when installation is needed
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: vision-npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('astrid-app/package-lock.json') }}
       - name: Install the App's test dependencies
         if: steps.modules.outputs.cache-hit != 'true'
         working-directory: astrid-app
