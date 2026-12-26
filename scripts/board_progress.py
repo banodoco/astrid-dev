@@ -5,11 +5,14 @@ verify. Only the original task's events can establish its observed state.
 """
 from __future__ import annotations
 
+import os
 import random
 import re
+import subprocess
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from otto.checkin import (blocker_identities, lint_checkin, parse_checkin,
                           parse_evidence, render_checkin)
@@ -391,10 +394,57 @@ def check_continuity(records, role, text):
             raise ValueError(f"{key} needs the downstream result to close")
 
 
-def preflight(plan, cards):
+def checkout_specs(values):
+    """Only explicit checkouts and immutable commits. No fetch, switch or test execution."""
+    specs = {}
+    for spec in values:
+        identity, _, directory = spec.partition("=")
+        name, _, sha = identity.partition("@")
+        name = name.casefold()
+        if (not re.fullmatch(r"[\w.-]+/[\w.-]+", name)
+                or not re.fullmatch(r"[a-f0-9]{40}", sha) or not directory):
+            raise ValueError("use --checkout OWNER/REPO@<40-character base SHA>=PATH")
+        if name in specs:
+            raise ValueError(f"duplicate checkout for {name}")
+        specs[name] = (Path(directory).resolve(), sha)
+    return specs
+
+
+def proof_files(spec, tests):
+    """Check committed regular files only, including for a dirty or sparse checkout."""
+    root, sha = spec
+    names = {token.partition("::")[0] for token in tests.split()}
+    if any(not name or "\\" in name or name.startswith("/") or
+           {"", ".", ".."}.intersection(name.split("/")) for name in names):
+        raise ValueError("invalid repository-relative proof path")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="",
+               GIT_NO_REPLACE_OBJECTS="1", GIT_LITERAL_PATHSPECS="1")
+
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], cwd=root, env=env, capture_output=True,
+                                  check=True, timeout=15, text=True).stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError(f"cannot inspect local commit at {root}") from exc
+
+    if Path(git("rev-parse", "--show-toplevel").strip()).resolve() != root:
+        raise ValueError("use the repository root for --checkout")
+    actual = git("rev-parse", "--verify", "HEAD").strip()
+    if actual != sha:
+        raise ValueError(f"checkout HEAD {actual} differs from requested base {sha}")
+    entries = git("ls-tree", "-rz", sha, "--", *sorted(names)).split("\0")
+    tracked = {item.partition("\t")[2] for item in entries
+               if item.startswith(("100644 blob ", "100755 blob "))}
+    return sorted(names - tracked)
+
+
+def preflight(plan, cards, checkouts=()):
     """Static dispatch inputs only. No permit, branch, board or holder changes."""
     import task_dispatch as dispatch
 
+    specs = checkout_specs(checkouts)
+    scopes = defaultdict(set)
     ctx = dispatch.context(plan)
     failures = 0
     for card in cards:
@@ -405,14 +455,28 @@ def preflight(plan, cards):
             failures += 1
         for repo in repos:
             paths = dispatch.card_paths(row, repo)
+            for path in paths:
+                scopes[repo.casefold(), path].add(card)
             try:
                 proof = dispatch.repository_proof(row.proof, repo) if len(repos) > 1 else row.proof
                 tests = dispatch.runner.extract_proof_selectors("", proof, repo)
+                extra = ""
+                missing = []
+                if specs and tests:
+                    spec = specs.get(repo.casefold())
+                    if spec is None:
+                        raise ValueError("no --checkout provided for this repository")
+                    missing = proof_files(spec, tests)
+                    extra = f" base={spec[1]} absent={','.join(missing) or 'none'}"
             except ValueError as exc:
                 print(f"{plan}/{card} CHECK {repo} {exc}")
                 failures += 1
                 continue
-            status = "INPUTS" if paths and tests else "CHECK"
+            status = "INPUTS" if paths and tests and not missing else "CHECK"
             failures += status == "CHECK"
-            print(f"{plan}/{card} {status} {repo} paths={','.join(paths) or 'missing'} tests={tests or 'missing'}")
+            print(f"{plan}/{card} {status} {repo} paths={','.join(paths) or 'missing'} tests={tests or 'missing'}{extra}")
+    for (repo, path), writers in sorted(scopes.items()):
+        if len(writers) > 1:
+            print(f"{plan} CHECK {repo} shared={path} cards={','.join(sorted(writers))} verify one writer at a time")
+            failures += 1
     return int(bool(failures))

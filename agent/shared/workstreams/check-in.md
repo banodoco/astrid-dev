@@ -67,7 +67,9 @@ Use only the tools for your role and mode. On an ordinary wake, read the current
 
 For a scheduled Lead, lane or Qualifier report, separate **did the process run** from **what changed for the next person**. Check the scheduled slot, actual holder, branch, newest exit and the previous promise. If observations are missing, say unknown. Record a legitimate wait with its owner, remaining condition, first due time and next check. Keep unrelated work moving. Raise a material failure immediately on its owning issue, even if a routine report fails validation.
 
-Before promising a dispatcher start, run `python3 scripts/boards.py preflight <plan> <card> [<card> ...]`. It shows the paths and tests the dispatcher derives from the records. `CHECK` means inspect the named gap or explicit grant. Even `INPUTS` still needs the actual permit, dependencies, base, test availability, capacity and a single free holder checked on the receiving host. Never infer authority from a preflight.
+Before promising a dispatcher start, run `python3 scripts/boards.py preflight <plan> <card> [<card> ...]` with the cards you intend to run together. It shows the paths and tests derived from the records and flags shared files for a single writer. On the receiving host add `--checkout owner/repo@<40-character-base-sha>=<local-root>` for each repository to verify HEAD and committed test paths. An untracked file cannot satisfy this check. For a missing file, distinguish a new test owed by this card from a stale selector or missing dependency.
+
+`CHECK` means inspect the named gap or explicit grant. Even `INPUTS` still needs the actual permit, dependencies, base, test collection, capacity and a single free holder verified on the receiving host. No tests run during preflight. It grants no authority.
 
 On a non-plan board use your own saved identity. Supply the body below as a file, with your actual facts, existing summary and required flags and cursors. Keep the narrative within the board's line budget. Leave the machine line to the writer.
 
@@ -91,6 +93,8 @@ Use `ok`, `blocked`, `failed` or `idle`. Give a real next UTC instant, or `none`
 3. Preview checks format locally. For a carried issue verify that your saved run matches the issue's original header even after a release move. Preserve that header. Remove `--dry-run` to check history and send once through the configured Otto board poster and shared operation store. Verify the returned URL and the reader's parsed line, including numeric counts and minute-precision `next`. Reuse the scheduled slot across retries and handovers. Reconcile a conflict or uncertain send before retrying. Report missing custody to the operator. Keep worker milestones and urgent messages on their ordinary routes.
 
 ### Verify the level below
+
+Verify where each handoff went. Run `python3 scripts/boards.py health <release> --only routing` and compare cited comments with the active issue, its opening run and the recipient's current session. A STATUS is a clue. Verify the holder independently. Open archives can still take comments. Keep their history available and use the active board for new work. For a single ordinary reply to a different declared run, use `post --board <issue> --board-run <declared-run>` with the verified `--to` and `--to-session`. The live send checks the declaration and preserves the saved identity. Scheduled reports use their own run.
 
 At an already scheduled review, use the assigned independent reviewer and two passes. Preserve each release's timing, scope and holds.
 
