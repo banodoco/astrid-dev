@@ -360,26 +360,132 @@ def run_whoami(args) -> int:
     return 0
 
 
+def preview_status(role, kind, text):
+    """Advice only. Never change a post or advance a cursor here."""
+    if kind == "STATUS" and role.endswith(("-lead", "-orchestrator")):
+        if not re.search(r"(?mi)^flags:\s*raised\s+\d+", text):
+            print("Check flags: include numeric counts even on a quiet hour.", file=sys.stderr)
+        if not re.search(r"(?mi)^cursor:[^\n]*#?\d+[ \t]*[=:/][ \t]*\d+\b", text):
+            print("Check cursor: include each board and last read comment ID, e.g. #9200=90.", file=sys.stderr)
+
+
+def post_report(args, identity, board, text):
+    """Use Otto's slot ids, readback and replay-safe writer for scheduled reports."""
+    from otto.boards import (BoardMessage, default_board_reader, format_message, parse_message,
+                             post_message, read_messages)
+    from otto.comms import plan_checkin, plan_dive_record, reconcile_posted, require_log_home
+    from otto.checkin import parse_checkin
+    from board_progress import check_continuity, commitments
+
+    config = get_workspace().config
+    repo = planning_repository()
+    extra = config.board_type_extensions
+    role, session, run = (identity[k] for k in ("name", "session", "run"))
+    if args.slot and not re.fullmatch(r"[^\s|]+", args.slot):
+        raise ValueError("use a single token for the scheduled slot")
+    if args.type == "DEEP":
+        require_log_home("DEEP", f"{repo}#{board}", config.deep_dive_log)
+        if not args.slot:
+            raise ValueError("use the scheduled --slot for a DEEP record")
+        plan = plan_dive_record(text, workspace=config.name, role=role, slot=args.slot,
+                                log=config.deep_dive_log)
+        message_id = plan.message_id
+        # Otto binds one run per root. All Dev roles share this log.
+        run = f"{config.name}-deep"
+        text = plan.body
+    else:
+        fields = parse_checkin(text)
+        message_id = f"checkin:{config.name}:{role}:{fields['slot']}"
+    # Keep both routing fields. The pinned comms CLI omits to_session and
+    # consequently fails Otto's own format_message before a provider write.
+    message = BoardMessage(run=run, message_id=message_id, from_role=role, from_session=session,
+                           to_role=args.to, to_session=args.to_session, message_type=args.type,
+                           reply_to=None if args.reply_to == "none" else args.reply_to, body=text)
+    wire = format_message(message, extra_types=extra)
+    if parse_message(wire, extra_types=extra) != message:
+        raise ValueError("report did not survive the board round trip")
+    if args.dry_run:
+        preview_status(role, args.type, text)
+        print(wire)
+        return 0
+    reader = default_board_reader(repository=repo, cwd=ROOT)
+    # A carried board can still declare the previous release's run. Never
+    # create a conflicting local binding, even on a pin predating the guard.
+    issue = reader.get_issue(repo, board)
+    root_body = issue.get("body") or ""
+    first, _, rest = root_body.partition("\n")
+    if first.rstrip("\r") == issue.get("title"):
+        root_body = rest
+    declared = header_value(root_body, "run")
+    if declared and declared != run:
+        raise ValueError(f"{repo}#{board} declares run {declared}, verify your saved run {run} before posting")
+    records = read_messages(reader, repository=repo, root_issue=board, run=run, extra_types=extra)
+    previous = reconcile_posted(records, message_id, text)
+    if previous.found:
+        matches = [m for m, _ in records if m.message_id == message_id]
+        if len(matches) != 1 or any(getattr(matches[0], k) != getattr(message, k)
+                                    for k in ("from_role", "to_role", "message_type", "run")):
+            raise ValueError(f"{message_id} has conflicting routing or duplicates, reconcile before retry")
+        if not previous.same:
+            raise ValueError(f"{message_id} already has different content, reconcile before retry")
+        print(f"{message_id} already posted on {repo}#{board}")
+        return 0
+    if args.type == "STATUS":
+        check_continuity(records, role, text)
+        if args.pulse:
+            # The pinned planner consumes newest-first records. Also retain
+            # changes to open promises even when all numeric counts are flat.
+            recent = sorted(((m, at) for m, at in records if m.from_role == role
+                             and m.message_type == "STATUS" and parse_checkin(m.body)),
+                            key=lambda pair: pair[1], reverse=True)
+            plan = plan_checkin(recent, workspace=config.name, role=role, slot=fields["slot"],
+                                fields=fields, body=text.partition("\n")[2])
+            if not plan.post and recent and commitments(recent[0][0].body, errors=[]) == commitments(text):
+                print(plan.line)
+                return 0
+    # A new slot requires an initial send. Otto's reconcile-only mode
+    # rejects absent operations as pending, even on a pristine log.
+    effect = post_message(repo, board, message, run=run, actor=role, actor_session=session,
+                          extra_types=extra)
+    effect.needed()
+    effect.apply()
+    result = effect.confirmed_result()
+    if not result:
+        raise ValueError(f"unverified {message_id}, reconcile before retry")
+    print(result["url"])
+    return 0
+
+
 def run_post(args) -> int:
     from otto.boards import BoardFormatError
+    import board_progress
     identity = load_identity()
     require_identity(identity, ("name", "session", "run"))
     board = args.board or identity.get("board")
     if not board:
         raise ValueError("no board: pass --board <n> or save one with `boards.py whoami --set board=<n>`")
     text = args.text if args.text is not None else Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
+    if args.pulse and (args.type != "STATUS" or not args.slot):
+        raise ValueError("--pulse requires --type STATUS and --slot")
+    if args.type == "DEEP":
+        if any(v is not None for v in (args.state, args.next_at, args.ack)):
+            raise ValueError("DEEP requires --slot only, not STATUS fields")
+        return post_report(args, identity, int(board), text.strip())
+    options = dict(slot=args.slot, state=args.state, next_at=args.next_at, ack=args.ack)
+    if any(v is not None for v in options.values()) and (args.type != "STATUS" or not args.slot):
+        raise ValueError("check-in options require --type STATUS and --slot")
+    # Milestones and urgent interrupts must still be deliverable. Only a
+    # terminal check-in is subject to the progress contract.
+    if args.type == "STATUS" and (args.slot or text.lstrip("\r\n").startswith("check-in:")):
+        text = board_progress.prepare(text, **options)
+        return post_report(args, identity, int(board), text)
     try:
         body = compose(identity, to=args.to, to_session=args.to_session, kind=args.type, reply_to=args.reply_to, text=text)
     except BoardFormatError as exc:
         print(f"refused: the post would not parse ({exc}); nothing was posted", file=sys.stderr)
         return 1
     if args.dry_run:
-        # Advice on the preview only. Never change a post or advance a cursor here.
-        if args.type == "STATUS" and identity["name"].endswith(("-lead", "-orchestrator")):
-            if not re.search(r"(?mi)^flags:\s*raised\s+\d+", text):
-                print("Check flags: include numeric counts even on a quiet hour.", file=sys.stderr)
-            if not re.search(r"(?mi)^cursor:[^\n]*#?\d+[ \t]*[=:/][ \t]*\d+\b", text):
-                print("Check cursor: include each board and last read comment ID, e.g. #9200=90.", file=sys.stderr)
+        preview_status(identity["name"], args.type, text)
         print(body)
         return 0
     try:
@@ -427,10 +533,13 @@ def main(argv: list[str] | None = None) -> int:
     h = sub.add_parser("health", help="Health signals for a release: quiet sessions, unanswered asks, load, flags lines, merges without ACCEPT, rows depending on moved rows")
     h.add_argument("release")
     h.add_argument("--hours", type=float, default=2.0, help="window for load, flags-line and merged-without-accept (default 2)")
-    h.add_argument("--only", help="comma-separated signal names")
+    h.add_argument("--only", help="comma-separated signals. Explicit only: gates (live PRs), sample (spot check)")
     h.add_argument("--flags-since", help="ISO time the flags: line rule began (flags-line is skipped without it)")
     h.add_argument("--closed-since", help="ISO time the closed: line rule began (closed-line is skipped without it)")
     h.add_argument("--json", action="store_true")
+    pf = sub.add_parser("preflight", help="inspect the dispatcher's derived paths and tests without starting work")
+    pf.add_argument("plan")
+    pf.add_argument("cards", nargs="+")
     w = sub.add_parser("whoami", help="Print this session's saved board identity, or --set it")
     w.add_argument("--set", nargs="+", metavar="KEY=VALUE", help="name=<name> session=<id> run=<run> board=<n>")
     po = sub.add_parser("post", help="Post one mailbox message with a header built from the saved identity")
@@ -443,6 +552,11 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--text")
     src.add_argument("--file")
     po.add_argument("--dry-run", action="store_true", help="print the body; post nothing")
+    po.add_argument("--slot", help="scheduled slot for a generated STATUS or DEEP record")
+    po.add_argument("--pulse", action="store_true", help="stay silent on unchanged Fast Pulses")
+    po.add_argument("--state", choices=("ok", "idle", "blocked", "failed"))
+    po.add_argument("--next", dest="next_at", help="next UTC check-in instant or none when finished")
+    po.add_argument("--ack", help="comma-separated numeric comment IDs, default none")
     i = sub.add_parser("inbox", help="Posts addressed to this session since its saved read position")
     i.add_argument("--boards", help="comma-separated issue numbers (default: the identity's board)")
     i.add_argument("--since", help="comment id or ISO time; overrides the saved read position")
@@ -453,6 +567,13 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--as", dest="as_name", metavar="NAME",
                              help="your mailbox name: selects ~/.config/astrid/identities/NAME.json")
     args = p.parse_args(argv)
+    if args.command == "preflight":
+        import board_progress
+        try:
+            return board_progress.preflight(args.plan, args.cards)
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
     if args.command in ("whoami", "post", "inbox"):
         global _AS
         _AS = args.as_name

@@ -791,5 +791,121 @@ class UntriagedTest(unittest.TestCase):
         self.assertIn("untriaged", bh.SIGNALS)
         self.assertNotIn("untriaged", bh.BOARD_SIGNALS)
 
+
+class ProgressTest(unittest.TestCase):
+    def report(self, number, minutes, body):
+        header = "check-in: ok | slot=x | did=0 | blocked=0 | ack=none | next=2026-11-29T18:00Z\n"
+        return c(number, minutes, mailbox("release-19-lead", "all", "STATUS", header + body, f"m{number}"))
+
+    def promise(self, due, link=1, state="PENDING"):
+        return (f"LOOP: dev#1:test | {state} | owner=lane | receipt=https://github.com/x/y/pull/{link} "
+                f"| expect=worker start@2026-11-29T{due}Z")
+
+    def test_deadlines_and_reused_evidence(self):
+        a = self.report(1, 180, self.promise("14:00"))
+        b = self.report(2, 100, self.promise("15:00", state="VERIFIED_MOVING"))
+        d = self.report(3, 10, self.promise("17:00", state="VERIFIED_MOVING"))
+        findings = bh.run(ctx([a, b, d]), ["progress"])
+        rendered = bh.render(findings)
+        for expected in ["escalate one level", "reused movement", "14:00", "2 missed"]:
+            self.assertIn(expected, rendered)
+        self.assertIn("change method or holder", bh.render(bh.progress(ctx([a, self.report(4, 1, self.promise("14:00"))]))))
+
+    def test_drop_resolution_and_revised_due(self):
+        a = self.report(1, 45, self.promise("16:30"))
+        b = self.report(2, 30, "no updates")
+        self.assertIn("dropped", bh.render(bh.progress(ctx([a, b]))))
+        change = self.report(3, 20, self.promise("18:00") + "\nrevised: dev#1:test 2026-11-29T16:30Z dependency")
+        self.assertEqual(bh.progress(ctx([a, change])), [])
+        done = self.report(4, 10, "resolved: dev#1:test https://github.com/x/y/pull/2\n"
+                                 "did-ref: dev#1:test started https://github.com/x/y/pull/2")
+        done["body"] = done["body"].replace("did=0", "did=1")
+        self.assertEqual(bh.progress(ctx([a, b, done])), [])
+        done["body"] = done["body"].replace("/pull/2", "/pull/1")
+        self.assertIn("lacks new", bh.render(bh.progress(ctx([a, done]))))
+
+    def test_carry_survives_session_change(self):
+        from board_progress import check_continuity
+        from types import SimpleNamespace
+        first = self.promise("16:15")
+        later = self.promise("17:00")
+        old = SimpleNamespace(message_id="checkin:dev:lead:1", body=self.report(1, 20, first)["body"],
+                              from_role="lead", message_type="STATUS")
+        records = [(old, NOW)]
+        with self.assertRaisesRegex(ValueError, "carry or resolve"):
+            check_continuity(records, "lead", "unrelated")
+        with self.assertRaisesRegex(ValueError, "preserve deadline"):
+            check_continuity(records, "lead", later)
+        check_continuity(records, "lead", later + "\nrevised: dev#1:test 2026-11-29T16:15Z test")
+        check_continuity(records, "other", "")
+        with self.assertRaisesRegex(ValueError, "movement receipt"):
+            check_continuity(records, "lead", self.promise("16:15", state="VERIFIED_MOVING"))
+
+    def test_incomplete_coverage_never_counts_as_success(self):
+        self.assertIn("no check-ins", bh.render(bh.progress(ctx([]))))
+        a = self.report(1, 20, self.promise("17:00"))
+        a["body"] = a["body"].replace("18:00Z", "18:00:00Z").replace("did=0", "did=3")
+        self.assertIn("0 distinct", bh.render(bh.progress(ctx([a]))))
+        self.assertIn("seconds", bh.render(bh.progress(ctx([a]))))
+        a["body"] = a["body"].replace("18:00:00Z", "bad")
+        self.assertIn("invalid check-in", bh.render(bh.progress(ctx([a]))))
+
+    def test_bad_envelope_unattributed_and_bad_loop_isolated(self):
+        broken = self.report(1, 25, self.promise("15:00"))
+        broken["body"] = "~~~text\n" + broken["body"]
+        second = self.report(2, 20, "LOOP: malformed\n" + self.promise("15:30"))
+        report = bh.render(bh.progress(ctx([broken, second])))
+        self.assertIn("unreadable check-in envelope", report)
+        self.assertIn("unreadable commitment", report)
+        self.assertIn("15:30", report)
+        self.assertNotIn("15:00", report)
+
+    def test_gate_requires_real_merge_and_bad_read_stays_unknown(self):
+        a = self.report(1, 10, "gate: org/dev#1\ngate: org/app#2\ngate: org/app#3")
+        with patch("boards.api", side_effect=[{"state": "closed", "merged": False},
+                                              {"merged": True, "merged_at": "2026-11-29T15:40:00Z"},
+                                              ValueError("unavailable")]) as read:
+            found = bh.run(ctx([a]), ["gates"])
+        self.assertEqual(read.call_count, 3)
+        self.assertIn("pending", found[0].detail)
+        self.assertIn("downstream step now", found[1].detail)
+        self.assertIn("unknown", found[2].detail)
+        self.assertNotIn("unavailable", found[2].detail)
+
+    def test_distinct_success_draw_skips_diagnosis_and_future(self):
+        diagnosis = self.report(1, 10, "did-ref: a diagnosed https://github.com/x/y/pull/1")
+        success = self.report(2, 5, "did-ref: b started https://github.com/x/y/pull/2")
+        future = self.report(3, -5, "did-ref: c shipped https://github.com/x/y/pull/3")
+        self.assertIn("unknown", bh.render(bh.run(ctx([diagnosis, future]), ["sample"])))
+        self.assertIn("b started", bh.render(bh.run(ctx([diagnosis, success, future]), ["sample"])))
+
+    def test_terminal_display_bounds_each_role_and_keeps_oldest_miss(self):
+        items = [bh.Finding("progress", "lane", str(i)) for i in range(10)]
+        items.append(bh.Finding("progress", "lane", "2 missed deadlines"))
+        rendered = bh.render(items)
+        self.assertIn("2 missed deadlines", rendered)
+        self.assertIn("8 more", rendered)
+        self.assertEqual(len(items), 11)
+
+    def test_worker_stop_wins_over_start_and_retry_is_separate(self):
+        def claim(n, minutes, holder):
+            return c(n, minutes, mailbox("manager", "all", "STATUS",
+                     f"RESERVATION A holder: {holder}\n\n<!-- otto:plan:30:task:A:holder:{holder} -->", f"m{n}"))
+        a = claim(1, 180, "h1")
+        start = c(2, 150, mailbox("dispatcher", "all", "ACK", "<!-- dispatch:h1:m1 -->", "m2", "m1"))
+        stop = c(3, 5, mailbox("h1", "orchestrator", "BLOCKED", "BLOCKED A error", "m3"))
+        self.assertIn("reserved", bh.render(bh.handoffs(ctx([a]))))
+        self.assertIn("dispatched", bh.render(bh.handoffs(ctx([a, start]))))
+        events = [a, start, stop]
+        findings = bh.run(ctx(events), ["handoffs"])
+        self.assertEqual(findings[0].refs, ["1", "3"])
+        self.assertIn("BLOCKED", findings[0].detail)
+        events += [c(4, 4, mailbox("orchestrator", "all", "RELEASE", "RELEASE A holder: h1", "m4")),
+                   claim(5, 3, "h2"), c(6, 2, mailbox("h1", "orchestrator", "BLOCKED", "late", "m6"))]
+        self.assertEqual(bh.handoffs(ctx(events)), [])
+        self.assertEqual(bh.handoffs(ctx(events + [
+            c(7, 1, mailbox("manager", "all", "MERGED", "MERGED A " + "a" * 40, "m7"))], hours=0)), [])
+
+
 if __name__ == "__main__":
     unittest.main()

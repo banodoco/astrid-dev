@@ -60,8 +60,53 @@ Read the governing release and brief before acting. Run from astrid-dev main wit
 
 Use only the tools for your role and mode. On an ordinary wake, read the current grant and continue. Never replay a RESUME, set up a second timer or issue a claim because a report shows an inactive queue. For a manager lane skip lane pulse and flow. If the owner asks a direct question, answer it in the requesting conversation.
 
-**Posting.** Follow the [board rules](../run-contract.md#coordination-boards-and-check-ins). For a non-plan board with saved identity, check `python3 scripts/boards.py --as <your-mailbox> whoami` and use the same `--as` for posts (or set `ASTRID_BOARD_IDENTITY` for this session). Preview a lane report with `python3 scripts/boards.py post --board <lane-issue> --to <lead> --type STATUS --file <body> --dry-run`. Resolve preview warnings about missing counts or cursors. Verify the destination, header, [flags](flags.md#counts) and each numeric cursor yourself before posting once under authority. For an escalation change the board to the Lead issue and use the applicable type. For a directed message set `--to <mailbox>` and the verified `--to-session <id>` when known. For replies keep the original issue number and include `--reply-to <comment-id>`. Remove `--dry-run` to send. Verify the returned ID on the issue. The optional `boards.py inbox --all --peek` shows previews only. Without `--peek` it advances saved cursors even for filtered posts.
+**Posting.** Follow the [board rules](../run-contract.md#coordination-boards-and-check-ins). For a non-plan board with saved identity, check `python3 scripts/boards.py --as <your-mailbox> whoami` and use the same `--as` for posts (or set `ASTRID_BOARD_IDENTITY` for this session). Use [the scheduled report procedure](#show-what-moved) for check-ins. Preview an ordinary milestone with `python3 scripts/boards.py post --board <lane-issue> --to <lead> --type STATUS --file <body> --dry-run`. Resolve preview warnings about missing counts or cursors. Verify the destination, header, [flags](flags.md#counts) and each numeric cursor yourself before posting once under authority. For an escalation change the board to the Lead issue and use the applicable type. For a directed message set `--to <mailbox>` and the verified `--to-session <id>` when known. For replies keep the original issue number and include `--reply-to <comment-id>`. Remove `--dry-run` to send. Verify the returned ID on the issue. The optional `boards.py inbox --all --peek` shows previews only. Without `--peek` it advances saved cursors even for filtered posts.
 **The body is a file, never a shell string.** Write the post with the Write tool and pass it by path (`--file <path>`, or `gh issue comment --body-file <path>`); never build it with a heredoc or `$(cat <<'EOF' …)`, which mangles the canonical header and the numeric cursors your reader depends on. Address a role by its mailbox token in `to:` and `to_session:` — `release-19-lead`, `fixes-orchestrator` — never a raw `session_*` id and never a retired holder. Post `CLAIM` and `STATUS` on your own board, and `type: RULING` only on the board whose decision you own ([board rules](../run-contract.md#coordination-boards-and-check-ins)).
+
+### Show what moved
+
+For a scheduled Lead, lane or Qualifier report, separate **did the process run** from **what changed for the next person**. Check the scheduled slot, actual holder, branch, newest exit and the previous promise. If observations are missing, say unknown. Record a legitimate wait with its owner, remaining condition, first due time and next check. Keep unrelated work moving. Raise a material failure immediately on its owning issue, even if a routine report fails validation.
+
+Before promising a dispatcher start, run `python3 scripts/boards.py preflight <plan> <card> [<card> ...]`. It shows the paths and tests the dispatcher derives from the records. `CHECK` means inspect the named gap or explicit grant. Even `INPUTS` still needs the actual permit, dependencies, base, test availability, capacity and a single free holder checked on the receiving host. Never infer authority from a preflight.
+
+On a non-plan board use your own saved identity. Supply the body below as a file, with your actual facts, existing summary and required flags and cursors. Keep the narrative within the board's line budget. Leave the machine line to the writer.
+
+```text
+subagents: 0
+RIGHT: 55/LS-16 has selectors. Zero starts verified.
+WRONG: The record yields no paths. The holder must verify its explicit grant.
+NOW: Check admission on the intended base and preserve unrelated work.
+LAST: 8098232335 | flat | The records merge alone left the start unresolved.
+did-ref: 55/LS-16 diagnosed https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8098232335
+ask: Generation Speed to verify permitted paths
+LOOP: 55/LS-16 | PENDING | owner=generation-speed-orchestrator | receipt=https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8098232335 | expect=worker pickup on approved base@2026-12-26T17:26Z
+```
+
+`python3 scripts/boards.py post --as <mailbox> --board <own-issue> --to <recipient> --type STATUS --slot <role@scheduled-UTC> --state blocked --next <UTC> --ack <comment-id> --file <body> --dry-run`
+
+Use `ok`, `blocked`, `failed` or `idle`. Give a real next UTC instant, or `none` at the end. Use comma-separated numeric acknowledgements or omit `--ack`. Include the actual `subagents` count and each delegated result when applicable. Retain the lane's `acted on:`, `flags:` and full `cursor:` lines. For a brief requiring silent Fast Pulses add `--pulse`. An unchanged pulse returns the line for its usual relay without a board post. Keep mandatory reports on their existing schedule.
+
+1. Supply a `did-ref: <task> <stage> <https-url>` for each new result. The writer derives `did`. A diagnosis (`diagnosed`) or admission check (`ready`) has its own stage. Use `started` for worker pickup, `implemented` for changed code, `tested` for the required proof on that commit, `accepted` for the authoritative verdict, `integrated` for landing on the intended target and `shipped` for a served build with the required user journey. Check for later failures. Count starts and acceptances separately. A link makes a claim inspectable. Open it before relying on it.
+2. Use one `gate: owner/repo#number` per blocking PR or `ask: <condition>` for another blocker. Carry each intervention under a stable `LOOP:` key. Use `PENDING`, `VERIFIED_MOVING` with fresh downstream proof or `RE_STALLED`. When changing a deadline, carry `revised: <key> <first-UTC-deadline> <reason>` on every subsequent open report. At closure replace the loop with `resolved: <key> <https-url>` and the matching new `did-ref` for that key. A first actionable miss changes the method or holder within authority. A second goes up one level with a decision the recipient can make. Keep following the result. Escalate immediate machinery failures through the existing route.
+3. Preview checks format locally. For a carried issue verify that your saved run matches the issue's original header even after a release move. Preserve that header. Remove `--dry-run` to check history and send once through the configured Otto board poster and shared operation store. Verify the returned URL and the reader's parsed line, including numeric counts and minute-precision `next`. Reuse the scheduled slot across retries and handovers. Reconcile a conflict or uncertain send before retrying. Report missing custody to the operator. Keep worker milestones and urgent messages on their ordinary routes.
+
+### Verify the level below
+
+At an already scheduled review, use the assigned independent reviewer and two passes. Preserve each release's timing, scope and holds.
+
+1. **Start from raw facts.** Inventory the complete assigned list including quiet plans. Before opening previous reviews, write down expected next step, observed result and oldest dependency. Use the actual tasks, branch tips, proof runs and exits. `python3 scripts/boards.py health <release> --only handoffs,no-output` highlights stopped or aging worker handoffs and output gaps. Check missing holders and older history at source. An empty sample cannot establish health.
+2. **Compare the claims.** Now open the prior log and rulings. Run `python3 scripts/boards.py health <release> --only progress,gates,sample`. Use `--json` for all findings. Verify the oldest actionable miss, the dependency holding up the most work and one randomly drawn success. If no claim is readable, draw from the underlying completions. Follow each one step downstream. The board sample covers three days on discovered open issues. Confirm old commitments, valid waits and moved boards directly. A merged prerequisite makes the next action due.
+
+| Reviewer | Independent test and response |
+| --- | --- |
+| Lane orchestrator at each wake | Match reservations to pickup, latest worker exit, actual changes, proof and acceptance. Recover existing work or correct the first failing dispatch input. |
+| Release Lead | Recount distinct starts, acceptances and integrations per lane. Inspect spare capacity and one quiet plan. Rehearse the intended final state. Resolve ordering and check that the receiving lane advanced. |
+| Initiative Lead | Reconcile releases, exceptions and orphaned plans. Retest a shared fix in another affected lane. Give the common defect one owner and a regression check. |
+| Chairman | Trace a normal wake and a competing trigger to one holder, one terminal outcome and a readable report. Verify a missed promise reached the right role and changed the downstream result. Keep portfolio records in their own log. |
+
+For a Dev Deep Dive, record once in [the Dev log](https://github.com/banodoco/astrid-dev/issues/5709) with `python3 scripts/boards.py post --as <mailbox> --board 5709 --to all --type DEEP --slot <role@scheduled-UTC> --file <review> --dry-run`. Use five nonempty fields in order within ten lines. Give `window:` with coverage, `pattern:` with the recurring cause, `evidence:` with raw links, sample and last intervention's effect, `change made:` with the correction and `escalation:` with owner, expected proof and deadline or none. Verify the destination and post once. Send necessary actions to their own boards with the log link.
+
+After two windows compare due, on-time, actionable overdue and valid waits against original deadlines. Report oldest actionable age, eligibility to pickup, passing proof to integration and whether the same cause returned. Separate reporting accuracy from delivery. If reports improved but work still waits, change the intervention.
 
 ### Schedule and resume
 

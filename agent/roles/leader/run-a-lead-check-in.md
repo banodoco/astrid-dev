@@ -37,7 +37,7 @@ Follow [Schedule and resume](../../shared/workstreams/check-in.md#schedule-and-r
 
 ## Report the hour
 
-Open with accepted cards per lane. Give starts and acceptances by card ID in the last hour and three hours, capacity used, ready work, blockers and flags. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins) including numeric cursors. Include **What I moved forward** in `acted on:`. State the obstacle, action taken, observed result and remaining check. If no intervention was warranted, name the evidence of healthy flow or the governing hold. Never invent work for a quiet hour.
+Use the [scheduled evidence and review procedure](../../shared/workstreams/check-in.md#show-what-moved). Open RIGHT with accepted cards per lane. Give starts and acceptances by card ID in the last hour and three hours, capacity used, ready work, blockers and flags. Follow the [board format](../../shared/run-contract.md#coordination-boards-and-check-ins) including numeric cursors. Include **What I moved forward** in `acted on:`. State the obstacle, action taken, observed result and remaining check. If no intervention was warranted, name the evidence of healthy flow or the governing hold. Never invent work for a quiet hour.
 
 > Example · Two lanes waited on one pin. I ruled for the revision that passed both suites and replied to both original asks. One lane confirmed delivery. The other still has no receipt. Its orchestrator will check the host by 14:35 UTC. I will inspect the shared controller if that pass is missing.
 

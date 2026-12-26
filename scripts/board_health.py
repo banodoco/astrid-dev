@@ -20,6 +20,7 @@ from typing import Callable
 from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
+from board_progress import gates, handoffs, progress, sample
 
 # A TOOL-FAULT asks the Lead to fix a tool: H3's RS1.7 fault (#2696 7527975335) went unanswered for two hours.
 ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
@@ -809,6 +810,10 @@ def untriaged(ctx: Context) -> list[Finding]:
 
 
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
+    "handoffs": handoffs,
+    "progress": progress,
+    "sample": sample,
+    "gates": gates,
     "quiet": quiet,
     "unanswered": unanswered,
     "load": load,
@@ -823,13 +828,15 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "untriaged": untriaged,
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
-                 "silence"}
+                 "silence", "progress", "handoffs", "sample", "gates"}
+# A random review draw and live cross-repo gate reads require an explicit request.
+REVIEW_SIGNALS = {"sample", "gates"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
     found = []
     for name, fn in SIGNALS.items():
-        if not only or name in only:
+        if (name in only if only else name not in REVIEW_SIGNALS):
             found += fn(ctx)
     return found
 
@@ -889,6 +896,18 @@ def render(findings: list[Finding]) -> str:
         group = [f for f in findings if f.signal == name]
         if group:
             lines.append(f"{name} ({len(group)}): {SIGNALS[name].__doc__.strip().splitlines()[0]}")
+            if name == "progress":
+                # Show the oldest miss first without burying a quiet lane in
+                # hundreds of findings from a single large release report.
+                subjects = {}
+                for item in group:
+                    subjects.setdefault(item.subject, []).append(item)
+                group = []
+                for subject, items in subjects.items():
+                    items.sort(key=lambda f: "missed deadline" not in f.detail)
+                    group += items[:3]
+                    if len(items) > 3:
+                        group.append(Finding(name, subject, f"{len(items) - 3} more findings, use --json for all"))
             lines += [f"  - {f.subject}: {f.detail}" + (f" [{', '.join(f.refs)}]" if f.refs else "") for f in group]
     return "\n".join(lines)
 

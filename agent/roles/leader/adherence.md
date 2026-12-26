@@ -32,6 +32,8 @@ The deep audit uses steps 1 to 7 below, over the last day, with the zoom-outs' p
 
 ## Steps
 
+Use [two passes](../../shared/workstreams/check-in.md#verify-the-level-below) at the scheduled depth. Save raw findings before opening prior reviews.
+
 The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for every claim. The judgment and the routing are the Lead's, or one high-judgment session's ([routes](../../shared/run-contract.md#routing-and-bindings)).
 
 1. **The yardstick (one helper, then the Lead edits it).** From the rule-homes index, each role's page, its workstream, the lane briefs and the qualification plan's `checks.md`, write one short checklist per role in the run: the duties it must do, the things it must never do, and the time limits. For example:
@@ -68,7 +70,7 @@ The helpers are cheap (`N`) and read-only; they quote comment ids and SHAs for e
    - **one host or tool:** chats hitting limits, sessions losing state, a sign-in or scheduler that is missing.
 
    Name the cause, the units it explains, and the one change that addresses it. Then rule on what is left unit by unit.
-7. **Report and record.** Post the one-page result on the Lead board: what is working, the ranked findings with their routes, and the owner's decisions. Record the run as an [agent-test run sheet](../../../agent-tests/runs/TEMPLATE.md), naming the commit read and the window.
+7. **Report and record.** Record the Deep Dive in [the Dev log](../../shared/workstreams/check-in.md#verify-the-level-below). Link it in the next Lead report with the decisions needed. Route urgent actions immediately. Record the run as an [agent-test run sheet](../../../agent-tests/runs/TEMPLATE.md), naming the commit read and the window.
 
 ## Limits
 
