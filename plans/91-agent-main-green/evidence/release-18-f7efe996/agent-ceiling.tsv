@@ -863,7 +863,6 @@ unit	tests/core/execution/test_generic_host_child_bridge_d18.py::test_iteration_
 unit	tests/core/execution/test_generic_host_child_bridge_d18.py::test_iteration_video_logical_key_preserved_at_wire_boundary	FAILED	ci:C35	CA28	AG-B11
 unit	tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[cancelled]	FAILED	ci:C36	CA28	AG-B11
 unit	tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[lease]	FAILED	ci:C36	CA28	AG-B11
-unit	tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_rechecks_between_upload_and_admission[source]	FAILED	ci:C36	CA28	AG-B11
 unit	tests/core/execution/test_generic_host_child_bridge_d18.py::test_prepared_submission_uses_current_attempt_receipts_and_private_provenance	FAILED	ci:C35	CA28	AG-B11
 unit	tests/core/execution/test_generic_host_verified_preparation_gr03.py::test_private_dispatch_freezes_real_installed_producer_recipe	FAILED	ci:C93		AG-C59
 unit	tests/core/execution/test_host_cleanup_ack_barrier.py::test_native_exec_changes_token_without_changing_process_lifetime	ERROR	ci:C89		AG-C54
@@ -937,7 +936,6 @@ unit	tests/core/generation/test_discovery_scope.py::test_model_registry_rediscov
 unit	tests/core/generation/test_discovery_scope.py::test_reuse_does_not_share_mutable_definitions	FAILED	ci:C103		AG-B1
 unit	tests/core/generation/test_discovery_scope.py::test_symlinked_external_root_tracks_target_contents	FAILED	ci:C105		AG-B1
 unit	tests/core/generation/test_edit_image_ref_admission.py::test_edit_dry_run_binds_the_reference_image	FAILED	ci:C109		AG-C62
-unit	tests/core/generation/test_engine_release.py::test_actual_whole_wheels_build_extract_installed_canonical_dryrun	ERROR	ci:C15	CA12	AG-A2
 unit	tests/core/generation/test_engine_release.py::test_archive_digest_tamper_refused_before_extraction	ERROR	ci:C15	CA12	AG-A2
 unit	tests/core/generation/test_engine_release.py::test_explicit_entrypoint_verifier_refuses_fixture_and_tamper	ERROR	ci:C15	CA12	AG-A2
 unit	tests/core/generation/test_engine_release.py::test_fixture_cannot_launch_install_or_startup	ERROR	ci:C15	CA12	AG-A2
@@ -951,14 +949,11 @@ unit	tests/core/generation/test_param_map_migration_parity.py::test_param_map_pa
 unit	tests/core/generation/test_param_map_migration_parity.py::test_param_map_parity[qwen-image-2.1-turbo-edit-edit-local-{'prompt': 'prompt', 'negative_prompt': 'negative_prompt', 'seed': 'seed', 'count': 'count', 'image_ref': 'image'}-{'prompt': 'prompt', 'seed': 'seed', 'count': 'count', 'image_ref': 'image', 'size': 'size', 'guidance_scale': 'guidance', 'steps': 'steps'}-True]	FAILED	ci:C53		AG-C50
 unit	tests/core/generation/test_param_map_migration_parity.py::test_param_map_parity[z-image-i2i-local-{'prompt': 'prompt', 'seed': 'seed', 'image_ref': 'image', 'size': 'size', 'strength': 'strength', 'guidance_scale': 'guidance', 'steps': 'steps'}-{'prompt': 'prompt', 'seed': 'seed', 'image_ref': 'image_ref', 'size': 'size', 'strength': 'denoise', 'guidance_scale': 'guidance', 'steps': 'steps'}-True]	FAILED	ci:C113		AG-C50
 unit	tests/core/generation/test_public_route_guard.py::test_public_generation_routes_use_the_registered_central_paths	FAILED	ci:C114		AG-C52
-unit	tests/core/generation/test_public_route_guard.py::test_route_guard_rejects_a_planted_public_bypass	FAILED	ci:C115		AG-C52
-unit	tests/core/generation/test_public_route_guard.py::test_route_guard_rejects_a_registered_method_that_skips_its_route	FAILED	ci:C116		AG-C52
 unit	tests/core/generation/test_readiness_inputs_f04.py::test_missing_target_nodes_and_models_are_all_reported	FAILED	ci:C117		AG-C66
 unit	tests/core/generation/test_release_python.py::test_real_recipe_bootstrap_reaches_managed_cpython_3_12_10	ERROR	ci:C111		AG-C64
 unit	tests/core/generation/test_run_local.py::test_core_names_neither_build_nor_after_outputs	FAILED	ci:C118		AG-C67
 unit	tests/core/generation/test_runpod_engine_selection.py::test_h3_resolves_to_its_engine_through_the_same_helper	FAILED	ci:C119		AG-C51
 unit	tests/core/generation/test_runpod_engine_selection.py::test_selected_h3_accepts_plain_image_inputs_without_falling_back[False]	FAILED	ci:C54		AG-C51
-unit	tests/core/generation/test_runpod_engine_selection.py::test_selected_h3_accepts_plain_image_inputs_without_falling_back[True]	FAILED	ci:C54		AG-C51
 unit	tests/core/generation/test_trusted_inventory.py::test_catalog_trust_resolves_only_a_single_declared_missing_name	FAILED	ci:C120		AG-C68
 unit	tests/core/pack/test_build_hook_contract.py::test_checker_inputs_are_the_staged_source_of_each_selected_root	ERROR	ci:C4	CA03	AG-A2
 unit	tests/core/pack/test_build_hook_contract.py::test_hook_runs_once_per_pack_in_an_isolated_stage_and_writes_admission_records	ERROR	ci:C4	CA03	AG-A2
@@ -1116,10 +1111,8 @@ unit	tests/editing_conformance/test_reviewed_list_runtime_v3.py::test_reviewed_l
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_cli_retry_reports_accepted_part_from_durable_pending_state	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_explicit_atomic_function_fallback_rederives_after_disjoint_edit	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_f3_idempotency_mismatch_is_refused_and_saved	ERROR	ci:C2	CA01	AG-A1
-unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_f4_rederived_list_replay_is_idempotent_across_actors	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_function_swap_of_new_file_reruns_with_runtime_verified_media	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_function_swap_runtime_refusal_is_saved_and_retry_reruns	ERROR	ci:C2	CA01	AG-A1
-unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_j1_overlapping_list_survives_restart_and_rederive_closes_record	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_j3_exhausted_function_retry_lands_and_closes_record[False]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_j3_exhausted_function_retry_lands_and_closes_record[True]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/editing_conformance/test_timeline_clash_back_acceptance_runtime.py::test_j4_lost_ack_on_retry_is_confirmed_once_and_record_closes	ERROR	ci:C2	CA01	AG-A1
@@ -1139,7 +1132,6 @@ unit	tests/packs/builtin/test_training_run_support.py::test_training_run_main_dr
 unit	tests/packs/builtin/test_training_run_support.py::test_training_run_resume_registers_checkpoint_before_teardown	FAILED	ci:C165		AG-C3
 unit	tests/packs/builtin/test_training_run_support.py::test_training_run_resume_requires_paused_state_and_valid_checkpoint	FAILED	ci:C167		AG-C3
 unit	tests/packs/builtin/test_training_run_support.py::test_training_run_resume_skip_teardown_keeps_recovery_guard	FAILED	ci:C166		AG-C3
-unit	tests/packs/builtin/training_run/test_runtime_state_resume.py::test_dry_run_writes_plan_without_network_gpu_or_runpod_calls	FAILED	ci:C168		AG-C6
 unit	tests/packs/builtin/training_run/test_runtime_state_resume.py::test_live_missing_handle_path_records_recoverable_failure_without_teardown	FAILED	ci:C169		AG-C6
 unit	tests/packs/builtin/training_run/test_runtime_state_resume.py::test_live_training_failure_preserves_pod_for_checkpoint_recovery	FAILED	ci:C170		AG-C6
 unit	tests/packs/builtin/training_run/test_runtime_state_resume.py::test_resume_pulls_checkpoint_and_registers_before_teardown	FAILED	ci:C171		AG-C6
@@ -1190,11 +1182,9 @@ unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_fully_covere
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_legacy_service_keeps_covered_pre_tail_output[0-30]	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_legacy_service_keeps_covered_pre_tail_output[150-165]	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_middle_pre_tail_window_keeps_absolute_clips_and_tail_outside_output	FAILED	ci:C9	CA07	AG-A3
-unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_ordinary_full_tail_and_no_clock_controls_remain_distinct	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_support_and_locked_props_keep_pre_tail_positive[0-30]	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_support_and_locked_props_keep_pre_tail_positive[150-165]	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_unlayered_original_clock_native_windows_unchanged[0-30]	FAILED	ci:C9	CA07	AG-A3
-unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_unlayered_original_clock_native_windows_unchanged[150-165]	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_remotion_layer_tail_compat.py::test_unlayered_original_clock_native_windows_unchanged[300-330]	FAILED	ci:C9	CA07	AG-A3
 unit	tests/packs/rendering/test_render_remotion_registry.py::RenderRemotionRegistryGenerationTest::test_render_discovers_fixture_local_effect_assets_without_real_local_pack	FAILED	ci:C177		AG-C25
 unit	tests/packs/rendering/test_scene_source_carry.py::test_persistent_renderer_forwards_final_props_callback	FAILED	ci:C6		AG-P1
@@ -1207,7 +1197,6 @@ unit	tests/packs/rendering/test_timeline_storyboard.py::test_placeholder_flag_di
 unit	tests/packs/rendering/test_timeline_storyboard.py::test_placeholder_shot_carries_prompt_metadata_and_authored_bounds	FAILED	ci:C181		AG-C8
 unit	tests/packs/rendering/test_timeline_transfer_actions.py::test_check_only_stages_project_scoped_summary_without_prepared_body	FAILED	ci:C183		AG-C14
 unit	tests/packs/rendering/test_timeline_visualize_motion.py::test_motion_layer_registry_and_v3_element_lookup	FAILED	ci:C184		AG-C26
-unit	tests/packs/runpod/test_models_lock_paths.py::test_every_lock_path_is_repo_relative_and_safe	FAILED	ci:C185		AG-C27
 unit	tests/packs/runpod/test_ratchet_invariants.py::test_every_runpod_exception_name_is_receipt_safe_or_explicitly_excluded	FAILED	ci:C186		AG-C15
 unit	tests/packs/runpod/test_ratchet_invariants.py::test_runpod_host_target_operations_match_manifest_metadata	FAILED	ci:C187		AG-C15
 unit	tests/packs/runpod/test_review_rest_v2.py::test_terminate_action_is_not_write_permission	FAILED	ci:C188		AG-C28
@@ -1339,12 +1328,10 @@ unit	tests/packs/timeline/test_show_clip_working_copy.py::test_the_positional_fo
 unit	tests/packs/timeline/test_verbs_working_copy.py::test_duplicate_is_all_or_nothing	FAILED	ci:C226		AG-C38
 unit	tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv0-_cmd_words]	FAILED	ci:C25	CA19	AG-B4
 unit	tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv1-_cmd_lines]	FAILED	ci:C25	CA19	AG-B4
-unit	tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv2-_cmd_lint]	FAILED	ci:C25	CA19	AG-B4
 unit	tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv3-_cmd_discard]	FAILED	ci:C25	CA19	AG-B4
 unit	tests/packs/timeline/test_verbs_working_copy.py::test_each_verb_parses_to_its_handler[argv4-_cmd_duplicate]	FAILED	ci:C25	CA19	AG-B4
 unit	tests/packs/timeline/test_verbs_working_copy.py::test_normal_commit_conflict_keeps_head_and_has_no_force_overwrite	ERROR	ci:C1	CA01	AG-A1
 unit	tests/packs/timeline/test_visualize_drafts.py::test_visualize_reads_the_working_copy_with_banner_and_changed_cuts	FAILED	ci:C227		AG-C39
-unit	tests/packs/vibecomfy/test_local_launch_facts.py::test_probe_server_adds_only_verified_native_launch_facts	FAILED	ci:C228		AG-C40
 unit	tests/packs/vibecomfy/test_local_server_media.py::test_media_type_must_match_the_declared_kind[audio-clip.mp4]	FAILED	ci:C229		AG-C41
 unit	tests/reshape/test_compare_baselines.py::test_structure_baseline_script_runs_directly_from_outside_the_checkout	FAILED	ci:C230		AG-C163
 unit	tests/reshape/test_compare_baselines.py::test_tree_has_no_new_structure_violations	FAILED	ci:C231		AG-C163
@@ -1370,17 +1357,13 @@ unit	tests/scripts/test_pod_bootstrap.py::test_missing_lifecycle_is_installed_in
 unit	tests/scripts/test_pod_bootstrap.py::test_no_hardcoded_cache_paths_or_curl	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_no_secret_variables	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_pip_check_is_after_package_install_and_before_marker	FAILED	ci:C6	CA05	AG-P1
-unit	tests/scripts/test_pod_bootstrap.py::test_probe_check_reinstalls_astrid_when_installed_module_differs	FAILED	ci:C247		AG-P1
-unit	tests/scripts/test_pod_bootstrap.py::test_probe_check_runs_on_rerun_and_after_package_install_and_never_cleans_engine_state	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_realm_and_venv_overrides_are_honoured	FAILED	ci:C242		AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_setup_runtime_is_called_after_install_and_never_starts_a_runtime	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_setup_runtime_with_real_runtime_creates_workspace_once	FAILED	ci:C6	CA05	AG-P1
-unit	tests/scripts/test_pod_bootstrap.py::test_setup_runtime_writes_profile_and_is_idempotent	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_strict_mode_and_marker	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_syntax_ok	FAILED	ci:C9	CA05	AG-A3
 unit	tests/scripts/test_pod_bootstrap.py::test_unwritable_root_fails_clearly	FAILED	ci:C244		AG-P1
 unit	tests/scripts/test_pod_bootstrap.py::test_uv_missing_fails_clearly_without_curl	FAILED	ci:C243		AG-P1
-unit	tests/scripts/test_pod_bootstrap.py::test_vibecomfy_is_in_noneditable_package_step_before_marker	FAILED	ci:C6	CA05	AG-P1
 unit	tests/scripts/test_pod_h3_install.py::test_fresh_canonical_install_refuses_nonprivate_volume_before_any_process	FAILED	ci:C12	CA11	AG-P1
 unit	tests/scripts/test_pod_h3_install.py::test_receipt_only_diagnostic_is_private_and_cannot_start_or_repair[mismatch]	FAILED	ci:C252		AG-C145
 unit	tests/scripts/test_pod_held_budget.py::test_late_staging_failure_measures_four_record_shortfall	FAILED	ci:C254		AG-B2
@@ -1463,12 +1446,10 @@ unit	tests/sdk/test_timeline_capture_projection.py::test_projection_is_detached_
 unit	tests/sdk/test_timeline_checkout.py::test_duplicate_is_all_or_nothing	FAILED	ci:C288		AG-C77
 unit	tests/sdk/test_timeline_checkout.py::test_fast_lane_uses_v3_filmstrip_and_checks_the_managed_video_digest	FAILED	ci:C287		AG-C77
 unit	tests/sdk/test_timeline_checkout_history.py::test_checkout_accepted_inverse_reload_retry_and_redo_leave_draft_untouched	FAILED	ci:C289		AG-C96
-unit	tests/sdk/test_timeline_clash_back_runtime.py::test_abrupt_exit_after_saved_refusal_reopens_and_completes_recovery	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_cross_actor_history_recovers_saved_part_during_delayed_ack	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_five_agents_deterministic	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_function_commit_keeps_overlap_as_pending_clash_after_shared_outbox_advance	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_function_commit_uses_head_advanced_by_same_actor_default_outbox	ERROR	ci:C2	CA01	AG-A1
-unit	tests/sdk/test_timeline_clash_back_runtime.py::test_function_pending_retry_rereads_shared_outbox_and_keeps_original_suffix	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_function_rerun_overlap_during_same_actor_shared_outbox_advance_is_saved	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_new_file_swap_recovers_after_same_actor_default_outbox_race	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_new_file_swap_recovery_reimports_after_saved_runtime_refusal	ERROR	ci:C2	CA01	AG-A1
@@ -1477,7 +1458,6 @@ unit	tests/sdk/test_timeline_clash_back_runtime.py::test_reciprocal_refused_retr
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_reviewed_new_file_swap_runtime_conflict_is_saved_and_explicit_retry_recovers	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_runtime_function_retry_lands_prefix_then_previews_suffix	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_runtime_multipart_conflict_retries_prefix_and_suffix_across_reopens	ERROR	ci:C2	CA01	AG-A1
-unit	tests/sdk/test_timeline_clash_back_runtime.py::test_runtime_part_advance_clears_predecessor_conflict_before_same_value_suffix	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_same_actor_default_outbox_recovers_captured_function_after_process_exit	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_same_actor_default_outbox_recovers_captured_reviewed_list_after_process_exit	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_clash_back_runtime.py::test_same_value_reviewed_list_recovers_through_shared_outbox_cli	ERROR	ci:C2	CA01	AG-A1
@@ -1490,7 +1470,6 @@ unit	tests/sdk/test_timeline_commit_provider_scalar.py::test_committed_move_then
 unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case1_fps_removal_refusal_reason_and_wording	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case2_stale_literal_list_conflict_is_not_rerun	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case2_stale_literal_list_merges_disjoint_fields_without_rerun	ERROR	ci:C2	CA01	AG-A1
-unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case3_lost_reply_unknown_wording[False-function]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case3_lost_reply_unknown_wording[False-list]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case3_lost_reply_unknown_wording[True-function]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_commit_wording_runtime.py::test_case3_lost_reply_unknown_wording[True-list]	ERROR	ci:C2	CA01	AG-A1
@@ -1518,7 +1497,6 @@ unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_mixed_recut
 unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_music_beds_at_window_start_and_inside_follow_policy_and_undo[keep_end-4]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_music_beds_at_window_start_and_inside_follow_policy_and_undo[keep_end-5]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_music_beds_at_window_start_and_inside_follow_policy_and_undo[plays_on-4]	ERROR	ci:C2	CA01	AG-A1
-unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_music_beds_at_window_start_and_inside_follow_policy_and_undo[plays_on-5]	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_picture_and_voice_on_new_tracks_one_receipt_exact_undo	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_preview_does_not_reserve_a_key_and_keyed_replay_skips_evaluation	ERROR	ci:C2	CA01	AG-A1
 unit	tests/sdk/test_timeline_editing_acceptance_runtime.py::test_e14_twenty_ordered_media_one_receipt_exact_undo_and_timings	ERROR	ci:C2	CA01	AG-A1
@@ -1671,7 +1649,6 @@ unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_
 unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-other-False-True]	FAILED	ci:C13	CA10	AG-A3
 unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[False-selected-False-True]	FAILED	ci:C13	CA10	AG-A3
 unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-None-False-False]	FAILED	ci:C13	CA10	AG-A3
-unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-None-False-True]	FAILED	ci:C13	CA10	AG-A3
 unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-other-False-False]	FAILED	ci:C13	CA10	AG-A3
 unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-other-False-True]	FAILED	ci:C13	CA10	AG-A3
 unit	tests/stage1/test_pack_host_interpreter_identity.py::test_bootstrap_reuses_only_the_selected_interpreter[True-selected-False-True]	FAILED	ci:C13	CA10	AG-A3
@@ -1698,7 +1675,6 @@ unit	tests/test_ci_journey.py::test_windows_release0_failure_retains_raw_bootstr
 unit	tests/test_core_pack_boundary_guard.py::test_core_pack_boundary_ratchet_holds	FAILED	ci:C323		AG-C194
 unit	tests/test_core_provider_neutrality.py::test_provider_and_engine_mentions_in_core_do_not_grow	FAILED	ci:C324		AG-C195
 unit	tests/test_core_util_surface.py::test_duplicate_core_hash_and_timestamp_helpers_remain_collapsed	FAILED	ci:C325		AG-C196
-unit	tests/test_creator_entry_declarations.py::test_changed_pack_declarations_pass_pack_validation	FAILED	ci:C327		AG-C184
 unit	tests/test_creator_entry_declarations.py::test_only_declared_generation_actions_carry_generation_publication	FAILED	ci:C6	CA06	AG-P1
 unit	tests/test_creator_entry_declarations.py::test_pack_intent_projection_keeps_creator_selection_clear	FAILED	ci:C326		AG-C184
 unit	tests/test_diagnostics_callers.py::test_new_failed_job_is_not_hidden_by_prior_direct_journal[complete]	FAILED	ci:C72		AG-C175
@@ -1876,7 +1852,6 @@ unit	tests/test_local_install.py::test_update_rolls_back_each_failure_boundary[v
 unit	tests/test_n1_permission_boundary_guard.py::test_production_uses_platform_boundary_for_permission_decisions	FAILED	ci:C360		AG-C212
 unit	tests/test_omp_agent.py::test_generate_managed_dry_run_without_comfyui_returns_target_not_ready	FAILED	ci:C363		AG-C170
 unit	tests/test_omp_agent.py::test_installed_prompt_notice_preserves_overrides_and_names_packaged_skills	FAILED	ci:C362		AG-C170
-unit	tests/test_omp_agent.py::test_packaged_profile_resolves_skills_inside_selected_installation	FAILED	ci:C361		AG-C170
 unit	tests/test_onboarding_one_home.py::test_shipped_skills_run_astrid_through_the_launcher_not_python_m	FAILED	ci:C364	CA24	AG-C213
 unit	tests/test_pipeline_dispatch_aliases.py::PipelineDispatchAliasTest::test_root_help_explains_canonical_gateway	FAILED	ci:C365		AG-C214
 unit	tests/test_platform_matrix.py::test_generation_platform_matrix_references_existing_packs_and_sources	FAILED	ci:C366	CA24	AG-C215
