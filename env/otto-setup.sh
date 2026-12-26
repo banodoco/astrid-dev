@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Run from the candidate astrid-dev checkout root, with its Python environment active.
 set -euo pipefail
+# An automatic controller refresh must use its own interpreter for all pin reads
+# and installs, even when the wake has activated a different checkout's venv.
+python=python3
+if (( $# == 2 )) && [[ $1 == --python && $2 == /* ]]; then
+    python=$2
+    shift 2
+fi
 # Joint local development only. No arguments always selects the committed pin.
 if (( $# )); then
     if [[ $# != 2 || $1 != --editable || ! -d $2 ]]; then
-        echo 'Usage: bash env/otto-setup.sh [--editable PATH_TO_OTTO]' >&2
+        echo 'Usage: bash env/otto-setup.sh [--editable PATH_TO_OTTO | --python ABSOLUTE_PYTHON]' >&2
         exit 2
     fi
     source_root="$(cd -- "$2" && pwd -P)"
@@ -38,7 +45,7 @@ print(f"Editable Otto for local development: {source}")
 PYCODE
     exit 0
 fi
-commit="$(python3 - <<'PY'
+commit="$("$python" - <<'PY'
 import re
 import tomllib
 
@@ -50,7 +57,7 @@ print(commit)
 PY
 )"
 installed_commit() {
-    python3 - <<'PY'
+    "$python" - <<'PY'
 import json
 from importlib.metadata import PackageNotFoundError, distribution
 
@@ -61,11 +68,11 @@ except PackageNotFoundError:
 print((direct.get("vcs_info") or {}).get("commit_id", ""))
 PY
 }
-python3 -m pip install "banodoco-otto @ git+https://github.com/banodoco/otto@${commit}"
+"$python" -m pip install "banodoco-otto @ git+https://github.com/banodoco/otto@${commit}"
 # pip can keep an installed or cached build of the same version from another commit; verify the pin and,
 # if it did, reinstall from source (seen on cloud containers, 13 Dec 2026).
 if [[ "$(installed_commit)" != "$commit" ]]; then
-    python3 -m pip install --force-reinstall --no-cache-dir --no-deps \
+    "$python" -m pip install --force-reinstall --no-cache-dir --no-deps \
         "banodoco-otto @ git+https://github.com/banodoco/otto@${commit}"
 fi
 if [[ "$(installed_commit)" != "$commit" ]]; then
