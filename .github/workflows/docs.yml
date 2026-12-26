@@ -406,6 +406,8 @@ jobs:
           ids = [test.id() for test in _ids(loader.discover("scripts", pattern="test_*.py"))]
           if loader.errors or not ids or len(ids) != len(set(ids)):
               raise SystemExit(f"Invalid aggregate discovery: {loader.errors}")
+          from otto.project_ci import check_inventory
+          check_inventory(ids)
           partitions = assign(ids, load_model())
           serial = os.environ["SERIAL_PROOF"] == "true"
           expected = dict(partitions)

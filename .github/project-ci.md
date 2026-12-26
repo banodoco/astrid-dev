@@ -13,6 +13,11 @@ planner.
 | Plans or inputs, optionally with tasks | Add planning, delivery, record, catalog and public feed tests. Compare readiness for active projects |
 | Additions, moves, deletions, modes, evidence, releases, code and other changes | All 24 unittest shards with exact census and verdict checks |
 
+Project-specific tests in `[by_project]` follow the exact folder even for
+task-only changes. For example, project 141 runs its real pack dispatch
+test. Multi-project PRs run the union once. The full census checks that
+every selector still names tests.
+
 Both focused routes keep the workspace checks, validate refreshed generated
 views in a separate checkout and send the proposed public feed through the
 live Astrid App parser. Main can cache dependencies by the exact App tree
