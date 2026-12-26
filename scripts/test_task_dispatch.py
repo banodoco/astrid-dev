@@ -114,6 +114,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_split_active_plans", ([121, 125], []))
         self.stub(d, "load_workspace")
         self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
 
         def ready(ws, args):
             self.assertFalse(args.dispatch_filter(121, "RS1.18", "N"))
@@ -138,6 +139,7 @@ class TaskDispatchTests(unittest.TestCase):
 
         landings = {(66, "LAND-1"), (66, "90-LAND"), (66, "38-LAND"), (66, "LAND-09P")}
         self.stub(d, "landing_card", side_effect=lambda ws, number, card: (number, card) in landings)
+        self.stub(d, "pushes_nothing_card", False)
 
         def ready(ws, args):
             for card in ("LAND-1", "90-LAND", "38-LAND", "LAND-09P"):
@@ -164,6 +166,46 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertTrue(d.landing_title(table, "90-LAND"))
         self.assertFalse(d.landing_title(table, "WS-3T"))
         self.assertFalse(d.landing_title(table, "MISSING"))
+
+    def test_read_only_pushes_nothing_cards_stay_with_the_orchestrator(self):
+        head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+        table = (
+            head
+            + "| AG-B15d Diagnose 25 failing ids. 0.25 | N | R18-0 | read-only (nothing is pushed) | diagnosis | [ ] open |\n"
+            + "| AG-B15 Fix composition test. 1 | N | AG-B15d | astrid-agent tests/foo.py | pytest | [ ] open |\n"
+        )
+        self.assertTrue(d.pushes_nothing_row(table, "AG-B15d"))
+        self.assertFalse(d.pushes_nothing_row(table, "AG-B15"))
+        self.assertFalse(d.pushes_nothing_row(table, "MISSING"))
+
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={91}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([91], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([91], []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", side_effect=lambda ws, number, card: (int(number), card) == (91, "AG-B15d"))
+        self.args.plan = None
+        permit = dict(self.permit, grant_ready=True,
+                      grant_defaults={"claims_left": "focused tests only", "paths": {"astrid-agent": ["tests/"]}},
+                      cards={})
+
+        def ready(ws, args):
+            self.assertFalse(args.dispatch_filter(91, "AG-B15d", "N"))
+            self.assertTrue(args.dispatch_filter(91, "AG-B15", "N"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args, permit)
+        self.assertEqual(report["candidates"], [])
+        self.assertIn("READ-ONLY [91] AG-B15d pushes nothing; stays with the orchestrator",
+                      report["attention"])
+
+        attention = []
+        unstarted = "HELD [91] AG-B15d by agent-green-91-AG-B15d-1 chat: none base: none state: unstarted act-on: 99"
+        self.assertEqual(d.reserved_starts(permit, [unstarted], None, True, 91, attention), [])
+        self.assertIn("READ-ONLY [91] AG-B15d pushes nothing; stays with the orchestrator", attention)
 
     def test_card_timeout_is_bounded_and_optional(self):
         self.assertIsNone(d.card_timeout({}))
@@ -281,6 +323,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_split_active_plans", (plans, []))
         self.stub(d, "load_workspace")
         self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
 
         def read(ws, args):
             item = ready_lines.pop(0)
@@ -3317,6 +3360,41 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((job.holder, job.reserved, job.recovery, job.expected_base, job.retry_tip, job.fork_base),
                          (holder, True, 1, main, pushed, main))
 
+    def test_died_holder_recovery_reuses_fork_base_for_ack_and_handoff(self):
+        """A same-holder recovery continuing from a pushed tip keeps the original fork_base for
+        its board ACK marker and handoff ack_base, while a new-holder retry acknowledges retry_tip."""
+        state = self.args.state_dir
+        fork = "a" * 40
+        pushed = "b" * 40
+        head = "c" * 40
+        acked = []
+        handed = []
+        self.stub(d, "check_holder")
+        self.stub(d, "remote_base", fork)
+        self.stub(d, "free_window")
+        self.stub(d, "acknowledge", side_effect=lambda j, sha: acked.append((j.holder, sha)))
+        self.stub(d, "proof_step", side_effect=lambda j, sd, cl, row, auth, **kw: handed.append(dict(row)) or {"status": "READY-PROOF", "base_sha": row["base_sha"], "head_sha": row["head_sha"]})
+
+        def fake_run_card(**kw):
+            kw["on_start"](pushed)
+            return kw["focused_handoff"](pushed, head, ["tests/test_a.py"], state / "wt")
+
+        self.stub(d.runner, "run_card", side_effect=fake_run_card)
+
+        rec_job = replace(self.job, holder="lane-125-RS1.18-1", reserved=True, recovery=1,
+                          expected_base=fork, retry_tip=pushed, fork_base=fork)
+        d.run_child(rec_job, state, self.args.base_dir, muse_cli_login=None, authorize=None)
+        self.assertEqual(acked[-1], ("lane-125-RS1.18-1", fork))
+        self.assertEqual(handed[-1]["ack_base"], fork)
+        self.assertEqual(handed[-1]["worker_base"], pushed)
+        self.assertEqual(handed[-1]["base_sha"], fork)
+
+        retry_job = replace(self.job, holder="lane-125-RS1.18-e2", reserved=False, recovery=0,
+                            expected_base=fork, retry_tip=pushed, fork_base=fork)
+        d.run_child(retry_job, state, self.args.base_dir, muse_cli_login=None, authorize=None)
+        self.assertEqual(acked[-1], ("lane-125-RS1.18-e2", pushed))
+        self.assertEqual(handed[-1]["ack_base"], pushed)
+
     def test_a_clean_checkout_of_a_dead_worker_is_removed_and_one_with_work_is_kept(self):
         self.retry_setup()
         state, clone = self.args.state_dir, self.args.base_dir / "astrid-dev"
@@ -4200,6 +4278,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_split_active_plans", ([125], []))
         self.stub(d, "load_workspace")
         self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
 
         def ready(ws, args):
             lines = [f"ADMIT EMBER [125] {row.task_id}" for row in rows

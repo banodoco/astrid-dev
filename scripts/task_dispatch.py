@@ -1431,7 +1431,10 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         if job.provider == "muse" and job.expected_base:
             free_window(job.timeout_seconds)
         if holder is job:
-            acknowledge(job, sha)
+            # A same-holder recovery continues under the open reservation whose first start already
+            # acknowledged `fork_base` under the same marker; re-acknowledging `retry_tip` collides
+            # with `_dev_comment`'s marker-content guard and disagrees with `state["base"]`.
+            acknowledge(job, job.fork_base if (job.recovery and job.fork_base) else sha)
         # The spend ledger this attempt reserves: a runner that dies leaves its reservation open there.
         ledger = {"ledger": job.modal_binding["ledger"]} if job.modal_binding else {}
         record(state_dir, holder, "RUNNING", child=child, base_sha=sha, **ledger)
@@ -1444,9 +1447,14 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
         # refresh compare the destination with the point where that branch joins it.
         retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
-        # The board holds one acknowledged base per holder: its first repository's. Every
-        # repository's proof is checked against it.
-        ack_base = base if holder is job else holder_row(state_dir, holder)["worker_base"]
+        # The board holds one acknowledged base per holder: its first repository's (for a
+        # same-holder recovery from a pushed tip, that is still `fork_base`). Every repository's
+        # proof is checked against it.
+        if holder is job:
+            ack_base = job.fork_base if (job.recovery and job.fork_base) else base
+        else:
+            first_row = holder_row(state_dir, holder)
+            ack_base = first_row.get("ack_base") or first_row["worker_base"]
         venue = {"proof_venue": job.proof_venue} if job.proof_venue else {}
         with (state_dir / (holder.holder + ".proof.lock")).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -1693,6 +1701,12 @@ def queue(args, permit=None, *, snapshot=None):
             if note not in result["attention"]:
                 result["attention"].append(note)
             return False
+        if pushes_nothing_card(ws, number, card):
+            # Read-only / proof-only cards push nothing to a product branch and close on a receipt.
+            note = f"READ-ONLY [{number}] {card} pushes nothing; stays with the orchestrator"
+            if note not in result["attention"]:
+                result["attention"].append(note)
+            return False
         # A `grant_ready` permit also takes every card the ready reader admits on the pass's plans.
         return ((not args.plan or args.plan == number) and route in ("N", "X", "S")
                 and (permit is None or f"{number}/{card}" in cards
@@ -1777,6 +1791,19 @@ def landing_card(ws, number, card):
     return bool(text) and landing_title(text, card)
 
 
+def pushes_nothing_row(tasks_text, card):
+    """True when `card`'s row declares `nothing is pushed` / `pushes nothing` (read-only/proof-only)."""
+    for row in dev._dev_rows(tasks_text):
+        if row.task_id == card:
+            return dev._dev_pushes_nothing(row)
+    return False
+
+
+def pushes_nothing_card(ws, number, card):
+    text = plan_tasks(ws, number)
+    return bool(text) and pushes_nothing_row(text, card)
+
+
 def plan_tasks(ws, number):
     """The tasks.md of plan `number` in this checkout, or None when the workspace has no such plan."""
     try:
@@ -1829,6 +1856,11 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
             continue  # Started: only a holder whose dead runner's receipt is DIED recovers.
         if landing_card(ws, m[1], m[2]):
             note = f"LANDING [{m[1]}] {m[2]} stays with the orchestrator; the dispatcher never starts a landing card"
+            if note not in attention:
+                attention.append(note)
+            continue
+        if pushes_nothing_card(ws, m[1], m[2]):
+            note = f"READ-ONLY [{m[1]}] {m[2]} pushes nothing; stays with the orchestrator"
             if note not in attention:
                 attention.append(note)
             continue

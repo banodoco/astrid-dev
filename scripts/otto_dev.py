@@ -1977,14 +1977,14 @@ def _dev_dependency_record_correction(ctx, row):
         raise ValueError(f"record correction PR #{number} needs a complete bounded file list")
     changed = {item.get("filename") for item in items if isinstance(item, dict)}
     # A blocking finding whose fix only repairs this plan's canonical records may also repair
-    # the plan's own evidence files (`evidence/*.md`), which sit inside the same plan directory.
+    # the plan's own evidence files (`evidence/**/*.md`), which sit inside the same plan directory.
     # `ctx.path` is workspace-relative, so the directory is resolved against the workspace root;
     # nothing outside the plan directory is ever a plan record, so anything else stays refused.
     records = [ctx.path / name for name in ("plan.md", "inputs.md", "tasks.md")]
     evidence = ctx.workspace.root / ctx.path / "evidence"
     if evidence.is_dir():
-        records.extend(sorted(ctx.path / "evidence" / entry.name
-                              for entry in evidence.glob("*.md") if entry.is_file()))
+        records.extend(sorted(ctx.path / "evidence" / entry.relative_to(evidence)
+                              for entry in evidence.rglob("*.md") if entry.is_file()))
     allowed = {path.as_posix() for path in records}
     tasks = (ctx.path / "tasks.md").as_posix()
     if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):

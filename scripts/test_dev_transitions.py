@@ -1411,6 +1411,48 @@ class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
                                      "scripts/otto_dev.py"])
         self.assertIn("files do not exactly match", outcome.error)
 
+    def test_a_record_correction_touching_nested_evidence_md_is_accepted(self):
+        # Fault #8023620119 (otto-dev-rglob): nested plan evidence files (`evidence/<subdir>/*.md`)
+        # sit inside the plan directory and must be accepted when named in the finding's Scope.
+        import otto_dev, tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            nested = root / "plans/54-warm-latency/evidence/2026-12-23-phase1-design/README.md"
+            nested.parent.mkdir(parents=True)
+            nested.write_text("# Design\n", encoding="utf-8")
+            ctx = SimpleNamespace(
+                workspace=SimpleNamespace(root=root), path=Path("plans/54-warm-latency"),
+                number=54, release=19, repository=self.DEV)
+            row = SimpleNamespace(
+                task_id="RS1.6",
+                progress="[x] record correction landed in astrid-dev#5850: design note updated",
+                scope="plans/54-warm-latency/evidence/2026-12-23-phase1-design/README.md; plans/54-warm-latency/tasks.md")
+
+            def api(method, path):
+                if path == f"/repos/{self.DEV}/pulls/5850":
+                    return {"merged": True, "merge_commit_sha": self.DEV_MERGE,
+                            "base": {"ref": "main", "repo": {"full_name": self.DEV}}}
+                if path == f"/repos/{self.DEV}/git/ref/heads/main":
+                    return {"object": {"sha": self.MAIN_TIP}}
+                if path == f"/repos/{self.DEV}/pulls/5850/files?per_page=100":
+                    return [{"filename": "plans/54-warm-latency/evidence/2026-12-23-phase1-design/README.md"},
+                            {"filename": "plans/54-warm-latency/tasks.md"}]
+                if path == f"/repos/{self.DEV}/compare/{self.DEV_MERGE}...{self.MAIN_TIP}?per_page=1":
+                    return {"status": "ahead", "base_commit": {"sha": self.DEV_MERGE},
+                            "merge_base_commit": {"sha": self.DEV_MERGE}}
+                raise AssertionError(f"unexpected API read {method} {path}")
+
+            with mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+                self.assertTrue(otto_dev._dev_dependency_record_correction(ctx, row))
+                bad_row = SimpleNamespace(
+                    task_id="RS1.6",
+                    progress="[x] record correction landed in astrid-dev#5850: design note updated",
+                    scope="plans/54-warm-latency/plan.md")
+                with self.assertRaisesRegex(ValueError, "files do not exactly match"):
+                    otto_dev._dev_dependency_record_correction(ctx, bad_row)
+
 
 class DevRetainedScratchTests(unittest.TestCase):
     def setUp(self):
