@@ -1,0 +1,18 @@
+# Readiness, workspace, generated views and the live App parser are separate
+# required checks. These are the additional unittest groups for project edits.
+version = 1
+workspace = "."
+test_dir = "scripts"
+tasks = ["test_ci_records_only"]
+project = [
+    "test_check_project_planning",
+    "test_project_contract",
+    "test_records",
+    "test_project_query",
+    "test_project_delivery",
+    "test_project_delivery_parity",
+    "test_export_public_vision",
+    "test_vision_roadmap",
+    "test_checks.ProjectCatalogContractTests",
+    "test_checks.ProjectDeliveryCheckTests",
+]

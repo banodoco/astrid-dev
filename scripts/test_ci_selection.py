@@ -336,7 +336,7 @@ class WorkflowShadowContractTests(unittest.TestCase):
     def test_required_aggregate_and_consumer_remain_full(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     ".github/workflows/docs.yml").read_text(encoding="utf-8")
-        self.assertIn("needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract]", workflow)
+        self.assertIn("needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract, project-validation]", workflow)
         self.assertIn('if [ "$result" != success ]; then', workflow)
         self.assertIn('loader.discover("scripts", pattern="test_*.py")', workflow)
         self.assertIn("Require exact, successful and complete shard census", workflow)
@@ -346,6 +346,11 @@ class WorkflowShadowContractTests(unittest.TestCase):
         self.assertIn("Export exactly the candidate content", consumer)
         self.assertIn("npm ci --legacy-peer-deps", consumer)
         self.assertIn("run: npm run vision:check", consumer)
+        self.assertIn("steps.app-identity.outputs.tree", consumer)
+        self.assertIn("if: steps.modules.outputs.cache-hit != 'true'", consumer)
+        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", consumer)
+        parser = consumer.split("- name: Require the App parser", 1)[1].split("run: npm run vision:check", 1)[0]
+        self.assertNotIn("if:", parser)
         self.assertLess(consumer.index("run: npm run vision:check"),
                         consumer.index("Emit non-authoritative Otto impact receipt"))
         self.assertIn("worktree add --detach", consumer)
