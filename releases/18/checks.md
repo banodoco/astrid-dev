@@ -805,10 +805,22 @@ Per [`release-qualification.md#os-coverage-of-the-tier-1-bar`](../../agent/share
 | Linux | astrid-app | `E2E` (`push`) | `51501576608` | **`0` new** vs `51239789376` |
 | Linux | astrid-agent | Modal L40S GPU (Q4) | 7 apps (§4.34) | **PASS** — `9/9` default slots |
 | Linux (older, systemd) | astrid-agent | Plan 30 UR-15 (Ubuntu 22.04 / Debian 12) | — | **`unrun / unqualified`** — carried to R19 |
-| Windows | astrid-agent | `ci.yml` `windows-native-and-installer` | `CI 51439994240` job `158954552762` | **`0` new Tier-A** (build+installer); the journey rows (`journey.yml` `windows-2022`, `windows-journey.yml`, `windows-install-guard.yml`, `windows-runtime-retention.yml`), `astrid-app` Windows and `VibeComfy` `windows-latest` are **`unrun / unqualified`** on frozen R18 |
-| macOS | astrid-agent | `ci.yml` `darwin-native` | `CI 51439994240` job `158954553201` | **`0` new Tier-A** (peer-identity/custody); the real macOS install journey is **`unrun / unqualified`** |
+| Windows | astrid-agent | `ci.yml` `windows-native-and-installer` | `CI 51439994240` job `158954552762` | **`0` new Tier-A** (build+installer) |
+| Windows | astrid-agent | `chat.yml` `windows-launchers` | `51337783293` job `158688365545` | **PASS** |
+| Windows | astrid-agent | `windows-runtime-retention.yml` `windows-runtime-retention` | `51337793564` job `158601075142` | **PASS** |
+| Windows | astrid-agent | `windows-install-guard.yml` (long paths on/off) | `51965789419` (2 jobs) | **PASS** |
+| Windows | astrid-agent | `windows-journey.yml` (pwsh + powershell, task host) | `51965779660` (2 jobs) | **PASS** |
+| Windows | astrid-agent | `journey.yml` `direct-windows` fresh install | `51965874160` (+ aggregate gate job `160674493499`, `## Journey evidence: PASS`) | **PASS** (incl. exact-tuple evidence) |
+| Windows | VibeComfy | `ci.yml` `workflow bundle imports (windows-latest)` | `50579471598`/`156069173366` & `50815655566`/`156824848283` | **PASS** (run-level red on unrelated Linux jobs) |
+| Windows | astrid-app | `test.yml` `windows-native-and-installer`; `direct-journey.yml` `windows-journey` | — | **`unrun / unqualified`** — `push`/`pr`-only or Ubuntu-only (audit §3) |
+| macOS | astrid-agent | `ci.yml` `darwin-native` | `CI 51439994240` job `158954553201` | **`0` new Tier-A** (peer-identity/custody) |
+| macOS | astrid-runtime | `ci.yml` `darwin-native` (native primitives only; **not** whole installer) | `51976797500` job `160703921820` (matches Dec 22 `51163960425`/`158016208718`) | **PASS (`61/61`)** — proves hosted runner native primitives only; `portability-lifecycle` macOS `8/8` & Ubuntu `7/7`, `unit` macOS `477/477` & Ubuntu `473/473`, and `sandbox-process-control` `484/484` all match Dec 22 `51163960425` preexisting by id — `0` new / `0` gone (§C.2); both macOS installer journeys remain **OPEN** |
+| macOS | astrid-app | `test.yml` `release-tooling-macos` | `51501576693` job `159161183081` | **PASS** |
+| macOS | astrid-agent | `journey.yml` `direct-macos-fresh` | `51965851274` | **FAIL** — lifecycle driver; `VerificationError: task host didn't finish starting in time` (§A.4) |
+| macOS | astrid-agent | `journey.yml` `direct-macos` (r0-handoff-then-update) | `51965862001` | **FAIL** — candidate `install --update` exit 1: `Runtime native cleanup refused: native Darwin Runtime owner authority unavailable` (§A.5) |
+| macOS | astrid-agent | `row4-agent-writes-open.yml` (App **source** checkout) | `51965802368` | **PASS** (`134`) — **source checkout, not installed App** |
 
-**Consequence.** Linux is qualified at the tier-1 bar; Windows and macOS are qualified **only for their native unit jobs**, not for the install/update journey — those platform rows are unqualified and must be named in the release notes, and the owner decides whether to ship them unqualified ([release-qualification.md](../../agent/shared/workstreams/release-qualification.md#os-coverage-of-the-tier-1-bar)).
+**Consequence.** Linux is qualified at the tier-1 bar. Windows is executed on the frozen tuple for **launchers, runtime-retention, the install guard, the task-host journey and the direct fresh install** (all **PASS**, incl. the exact-tuple aggregate gate job `160674493499`), with the `astrid-app` Windows installer journey still `unrun`. **macOS install journey is an INHERITED red (verified) and both installer failures remain OPEN:** its two rows **executed and FAILED** (`51965851274`, `51965862001` — §A.4/A.5), and matched **R17 control runs fail identically** (`51967469616`, `51967481168` — §C), so it is **not an R18 regression** — a pre-existing macOS install-path red. Source root cause verified read-only at the frozen Runtime SHA for both legs (`runtime_protocol/services.py:1204`/`:337-339`/`:399-400`; `astrid_runtime/runtime_boundary.py:1381-1398` + `native_owner_peer.py:257-294`) — §C.1. Owner's `$0` comparison (`astrid-runtime` `51976797500`, `#6098/8098130292`) confirmed hosted `darwin-native` **`61/61` PASS** (`160703921820`) and `portability-lifecycle` macOS **`8/8`** / Ubuntu **`7/7`** exact match to Dec 22 `51163960425` (preexisting); **`darwin-native` proves hosted runner primitives only and does NOT exercise the whole installer**, so both macOS installer failures remain **OPEN** until the user journeys pass or an explicit release decision covers them (§C.2). **The R17 → R18 update & rollback gate is explicitly UNQUALIFIED for Windows and macOS** (the Ubuntu-only `update_rollback` PASS ×2 stays Linux-scoped). Evidence: [`evidence/hosted-venue-2026-12-26-owner-runs.md`](evidence/hosted-venue-2026-12-26-owner-runs.md) (§A–§F).
 
 ### 5.7 Release 18 Known Ledger & Unrun Limits
 
@@ -828,7 +840,8 @@ Consolidated for `@peteromallet`'s acceptance at the exact-SHA publication GO. N
 - **Plan 34 supplement cells A–G** — `expected.json` unfrozen.
 - **Q5 non-gating installed-boundary rows** — `TF-1` installed gesture, `TF-2` App leg, `TF-3` installed matrix, `TF-4` (`"expected values not pinned"`, `R340.2`); Plan 138 Remotion clip-copy unwired.
 - **Q8** Plan 135 friction sweep / Plan 85 speed baseline — not run (Tier-2, non-gating).
-- **Windows / macOS install-update journeys**, **Plan 30 older-Linux systemd** (§5.6).
+- **`astrid-app` Windows installer journey** and **Plan 30 older-Linux systemd** — `unrun` (§5.6).
+- **macOS install journey (`direct-macos-fresh`, `direct-macos`) — OPEN:** **executed and FAILED** on the frozen tuple (`51965851274`, `51965862001`, §A.4/A.5); matched **R17 controls fail identically** (`51967469616`, `51967481168`, §C) → **inherited red, not an R18 regression**; source root cause read-only at the frozen Runtime SHA (`runtime_protocol/services.py:1204`/`:337-339`/`:399-400`; `astrid_runtime/runtime_boundary.py:1381-1398` + `native_owner_peer.py:257-294`) — §C.1. Owner's `$0` Runtime CI comparison (`51976797500`, `#6098/8098130292`) confirms hosted `darwin-native` `61/61` PASS (hosted runner primitives only; **does NOT exercise the whole installer**) and `portability-lifecycle` macOS `8/8` / Ubuntu `7/7`, `unit` macOS `477/477` / Ubuntu `473/473`, `sandbox-process-control` `484/484` exact match to Dec 22 `51163960425` by id — `0` new / `0` gone (§C.2). Both installer failures **remain OPEN** until the user journeys pass or an explicit release decision covers them. **R17 → R18 update & rollback is UNQUALIFIED for Windows and macOS** (never executed; Ubuntu-only PASS ×2 is Linux-scoped).
 
 ---
 
@@ -863,17 +876,18 @@ Claims left unproven by this smoke (engine/graph layer only; not the `--placemen
 
 **Candidate:** `agent@db6f9b3532` + `app@0e1c937072` + `runtime@ee56b544d1` + `VibeComfy@56b51439` + `Steerable-Motion@0a9f98e5` + `pinokio:main@1e4c1e77f0` — frozen `R343.1`, all 6 heads unchanged.
 
-**Verdict: the candidate meets the Release 18 tier-1 bar on Linux, with one open owner gate and named unrun limits. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
+**Verdict: the candidate meets the Release 18 tier-1 bar on Linux; the macOS install journey is an inherited red (R17 controls fail identically, §C), not an R18 regression. One open owner gate and named unrun limits remain. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
 
 | Tier-1 item | State |
 | --- | --- |
 | No new failures vs R17 served, by id, whole run to whole run | **PASS** — `0` Tier-A / `38` Tier-B known (§2.3) |
-| Each promise works on a real installed build | **PASS** — hosted install/update/rollback on the frozen tuple (§5.5 Q2/Q3) |
+| Each promise works on a real installed build | **PARTIAL** — hosted Linux install/update/rollback on the frozen tuple **PASS** (§5.5 Q2/Q3); macOS install journey **FAILED** but **inherited** (R17 controls fail identically, §C) |
 | Agent writes open in App | **`unrun / held`** — no installed-boundary venue; App E2E `0` new (§5.5 Q6) |
 | Update from the previous release + rollback | **PASS** — `update_rollback ×2` 13/13, native refusal + product rollback (§5.5 Q3) |
 | Nothing harmful | **PASS** — harm verdict = none outside the known ledger (§5.7) |
 | Owner's go on exact SHAs | **PENDING** — `@peteromallet` (§5.5 Q9) |
+| OS coverage of the tier-1 bar | **Linux PASS; Windows install journey PASS; macOS install journey FAILED — inherited (R17 controls fail identically, §C)** (§5.6) |
 
-**Blocking:** the sole open tier-1 gate is the owner's exact-SHA go. **Known ledger** (§5.7) is offered for acceptance at that GO. **Unrun** rows (§5.6, §5.7) are named, not assumed. **Spend:** Phase-1 Modal L40 `$0.28631865 / $50.00` (cumulative R18 `$0.4139 / $70.00`), `0` containers; **no further GPU spend authorized** without a new owner ruling (`R354.1`).
+**Blocking:** the owner's exact-SHA go (§5.5 Q9) and explicit disposition of the **OPEN macOS install-journey failures** (§5.6/A.4-A.5; inherited — R17 controls fail identically, §C; `darwin-native` `61/61` proves hosted runner primitives only and does not exercise the whole installer, §C.2). Both installer failures remain open until the user journeys pass or an explicit release decision covers them (no publication, exclusion, spend, exception or frozen-branch change is approved). **Known ledger** (§5.7) is offered for acceptance at that GO. **Unrun/FAILED** rows (§5.6, §5.7) are named, not assumed. **Spend:** Phase-1 Modal L40 `$0.28631865 / $50.00` (cumulative R18 `$0.4139 / $70.00`), `0` containers; **no further GPU spend authorized** without a new owner ruling (`R354.1`).
 
 Signed: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`)
