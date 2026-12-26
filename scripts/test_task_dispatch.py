@@ -907,10 +907,11 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertNotIn("detached", finished)  # The pass wrote its result: no detached pass is open any more.
         receipt, = d.receipts(self.args.state_dir)
         self.assertEqual((receipt["status"], receipt["runner"], receipt["head_sha"]), ("READY-PROOF", child, "b" * 40))
+        # The pass saves "finished" before printing its report. Wait for stdout to flush on exit.
+        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
         log, = (self.args.state_dir / "passes").glob("plan-125-*.log")
         report = json.loads(log.read_text())  # The pass's own output, where the launcher sent it.
         self.assertEqual(report["results"], [dict(status="READY-PROOF", card="RS1.18")])
-        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
         # A later --status lists no detached pass any more.
         self.assertEqual(self.status()["detached"], [])
 
