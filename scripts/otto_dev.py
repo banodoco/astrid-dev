@@ -7994,6 +7994,15 @@ def _dev_proof_only_row(progress):
 
 
 def _dev_complete_state(workspace, args):
+    # `plan complete` is a transition, so it does not take the read-only fast path
+    # (`_dev_reads_once` + `_dev_concurrently`) that `task ready` uses. Its per-row landing
+    # lookup then sent one `gh` process per closed task, in series; a plan with dozens of rows
+    # (Plan 128 has ~29) exceeded the caller's timeout with no partial output (#RM#1/8127446920).
+    with _dev_reads_once():
+        return _dev_complete_verify(workspace, args)
+
+
+def _dev_complete_verify(workspace, args):
     ctx = _dev_context(workspace, args)
     if ctx.fields["Status"] not in {"active", "done"}:
         raise ValueError("plan complete requires an active or already completed plan")
@@ -8017,6 +8026,20 @@ def _dev_complete_state(workspace, args):
         if repository not in required:
             raise ValueError(f"{description}: no recorded plan branch for {repository}")
         required[repository].setdefault(sha, description)
+
+    # Start every closed task's landing lookup together, then read each result in order below,
+    # so a row the loop never reaches is never awaited (#RM#1/8127446920).
+    pending_merges = []
+    for row in ctx.rows:
+        if _DEV_REVIEW.fullmatch(row.task_id) or row.progress.startswith("declined: "):
+            continue
+        match = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
+        if match:
+            pending_merges.append((row, match[1]))
+    merge_lookup = {}
+    for (row, _sha), outcome in zip(pending_merges, _dev_concurrently(
+            lambda item: _dev_merge_repository(ctx, item[1], row=item[0]), pending_merges)):
+        merge_lookup[row.task_id] = outcome
 
     for row in ctx.rows:
         if not _DEV_REVIEW.fullmatch(row.task_id):
@@ -8042,7 +8065,8 @@ def _dev_complete_state(workspace, args):
                 continue
             merged = re.search(r"\bmerged ([0-9a-f]{40})\b", row.progress)
             if merged:
-                repository, _ = _dev_merge_repository(ctx, merged[1], row=row)
+                repository, _ = (merge_lookup[row.task_id].result() if row.task_id in merge_lookup
+                                 else _dev_merge_repository(ctx, merged[1], row=row))
                 require_source(repository, merged[1], f"{row.task_id}: closed task merge")
                 continue
             # A `proof-only` row with an accepted receipt and its READY-PROOF (Plan 129 OCD-12)

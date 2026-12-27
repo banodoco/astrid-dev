@@ -1553,6 +1553,71 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
         args = parser.parse_args(["106", "--session", "timeline-integration-orchestrator"])
         self.assertEqual(list(args.pr or []), [])
 
+    def test_each_closed_row_keeps_its_own_landing_repository(self):
+        # `plan complete` is a transition, so its per-row landing lookups are not the read-only
+        # fast path; it now starts them together inside `_dev_reads_once` and reads each result
+        # in order (#RM#1/8127446920). A mis-zip would record one row's repository for another:
+        # two closed rows on two repositories must each keep its own source.
+        import otto_dev
+        from unittest import mock
+
+        sha_dev, sha_agent = "a" * 40, "b" * 40
+        repositories = {sha_dev: self.DEV, sha_agent: self.AGENT}
+        agent_pr = "f" * 40
+        tip, bogus = "e" * 40, "0" * 40
+
+        def api(method, path):
+            if path == f"/repos/{self.AGENT}/pulls/901":
+                return {"merged": True, "merge_commit_sha": agent_pr,
+                        "head": {"ref": "release/19/plan-106", "sha": agent_pr,
+                                 "repo": {"full_name": self.AGENT}},
+                        "base": {"ref": "release/19/main", "repo": {"full_name": self.AGENT}}}
+            comparison = re.fullmatch(
+                r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
+            if comparison:
+                return {"status": "ahead", "base_commit": {"sha": comparison[1]},
+                        "merge_base_commit": {"sha": comparison[1]}}
+            raise AssertionError(f"unexpected API read {method} {path}")
+
+        ctx = SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")), path=Path("plans/106-demo"),
+            number=106, release=19, repository=self.DEV,
+            branch_record=("banodoco/astrid-dev: release/19/plan-106 into main; "
+                           "banodoco/astrid-agent: release/19/plan-106 into release/19/main"),
+            plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
+            rows=[SimpleNamespace(task_id="FI-1", progress=f"[x] merged {sha_dev}", outcome=""),
+              SimpleNamespace(task_id="FI-2", progress=f"[x] merged {sha_agent}", outcome=""),
+              # A finding row the loop closes at the record-correction guard, before its
+              # `merged <sha>` token is read; its landing lookup must never fail the run.
+              SimpleNamespace(task_id="R1.1",
+                              progress=f"[x] record correction landed in astrid-dev#5401: "
+                                       f"replaced the build merged {bogus}",
+                              outcome="", scope="plans/106-demo/plan.md"),
+              SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="")])
+        seen = {}
+
+        def landing(context, merge, run=None, row=None):
+            seen[row.task_id] = merge
+            return repositories[merge], "release/19/plan-106"
+
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+                mock.patch.object(otto_dev, "_dev_board",
+                                  return_value={"number": 1, "state": "open"}), \
+                mock.patch.object(otto_dev, "_dev_verified_review_record", return_value=[]), \
+                mock.patch.object(otto_dev, "_dev_merge_repository", side_effect=landing), \
+                mock.patch.object(otto_dev, "_dev_dependency_record_correction",
+                                  side_effect=lambda _ctx, row: row.task_id == "R1.1"), \
+                mock.patch.object(otto_dev, "_dev_record_correction_merge", return_value=sha_dev), \
+                mock.patch.object(otto_dev, "_dev_plan_contained_in", return_value=tip), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            _, _, plan, evidence = otto_dev._dev_complete_state(
+                SimpleNamespace(root=Path(".")),
+                SimpleNamespace(pr=[f"https://github.com/{self.AGENT}/pull/901"]))
+        self.assertEqual(seen, {"FI-1": sha_dev, "FI-2": sha_agent, "R1.1": bogus})
+        self.assertIn(f"https://github.com/{self.DEV}/compare/{sha_dev}...{tip}", evidence)
+        self.assertIn(f"https://github.com/{self.AGENT}/pull/901", evidence)
+        self.assertIn("**Status:** done", plan)
+
 
 class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
     """Plan 12: a multi-repository plan whose records repository records a `release/<N>/plan-<P>`
