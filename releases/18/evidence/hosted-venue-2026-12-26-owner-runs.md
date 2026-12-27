@@ -348,6 +348,17 @@ Per the exact-SHA tuple rule (`#5722/8108144791`, `8112538816`, `8113256934`), *
 
 **3. Still open:** `integration shard 3/4` (`161248380039`) and `shard 4/4` (`161248380185`) `in_progress` at `19:0xZ` (started `17:42:32Z`; ETA `~19:05Z` / `~20:15Z`) — the single remaining `Lanes` gate, held by `astrid-r18-qualifier` (`20:45Z`). Detail folded into [`checks.md`](../checks.md) §4.35. **Verdict: HOLD** (`$0`).
 
+### C.14 — Owner GO (`#6098/8127783753`, `2026-12-27T18:46:53Z`) Folded — Sole Remaining Gate = `Lanes 52146846097` Shards 3–4
+
+**Correction to §C.13 (`18:54Z`):** `@peteromallet` posted binding Owner GO [`#6098/8127783753`](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8127783753) at `18:46:53Z` approving Option A on exact tuple `319f9492eb8ce8237cd335e706cad25509489fe3` (Runtime) / `3e5ee204d16b82057cf71b2476a3193448f96b43` (Agent) / `787d6f0ca109762384a478ea66fac0c8ac219dfb` (App) / `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb` (Pinokio), `VibeComfy:main` V1 (`d9cdf4dd75` → `8251cd13aa`), test-only `App #584` & `Agent #1126` without repin, Known Ledger §5.7 for R18, `#6179` split (`5 Carry + 34 D2 + 7 Pause`), Plan 138 Option (b), Plan 34 D2, Plan 29 post-deploy check, and explicit release-note exclusions for all 3 unqualified surfaces. Exact-SHA `PUBLISH GO` is GRANTED subject **ONLY** to:
+
+1. `release-18-lead` formal disposition of `Agent #1126` — **SATISFIED** by `R360.2` (`#5722/8127711811` / `#4423/8127711037`).
+2. `astrid-r18-qualifier` confirmation of `regression=0` on `darwin native` (`52048626630` att.2, job `161248303190`) + `Lanes 52146846097` (`3e5ee204d1`) **shards 3–4**:
+   - `darwin native` `161248303190`: **CLEARED** (§C.12: `regression=0`, `test_text_card_render_smoke` PASS).
+   - `Lanes 52146846097` `integration shard 3/4` (`161248380039` vs baseline `158715607847`) & `shard 4/4` (`161248380185` vs baseline `158715607814`): **OPEN / SOLE REMAINING GATE** (`in_progress`; deadline `2026-12-27T20:45:00Z`).
+
+All 6 frozen `release/18/main` refs + 3 `cand/r18-darwin-*` refs live-verified untouched (`19:01Z`); `#5728` stays Draft; `$0` spend. **Verdict: HOLD** until shards 3–4 clear `env/baseline-diff.py`.
+
 
 ## D. Source vs installed App (preserved)
 
