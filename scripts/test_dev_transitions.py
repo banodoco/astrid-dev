@@ -2571,25 +2571,36 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.document = home / "message.txt"
 
     def _open_scratch_release(self):
-        """Make the scratch tree's Release 17 an open Draft that accepts this run's plan.
+        """Make the scratch tree's Release 17 (and any finalized later release) an open Draft.
 
-        The committed page may already be published (`Released`), which release_carry treats as
-        closed; without an open page the synthetic plan resolves no release placement. Restore the
-        Draft state (including the unpinned publication), isolate the page from the live later
-        releases, and refresh the derived Moved-in-and-out views the published page carried, exactly
-        as `astrid_dev.py sync` would."""
+        The committed page for Release 17 (or a later release such as 18) may already be published
+        (`Released`/`Final`), which release_carry treats as closed and which causes a finalized
+        release-number gap when Release 17 is reopened to Draft. Restore Draft state (including the
+        unpinned publication) on Release 17 and every finalized later release, isolate those pages
+        from newer open releases, and refresh the derived Moved-in-and-out views, exactly as
+        `astrid_dev.py sync` would."""
         from otto import views as otto_views
         import views
 
-        release = self.root / "releases" / "17.md"
-        body = release.read_text(encoding="utf-8")
-        body = re.sub(r"(?m)^\*\*State:\*\*.*$", "**State:** Draft", body, count=1)
-        heading = re.search(r"(?m)^## Publication\s*$", body)
-        self.assertIsNotNone(heading, "scratch release page has no Publication section")
-        release.write_text(
-            body[:heading.start()] + "## Publication\n\nNot pinned. A Draft is a strategy "
-            "document, never an instruction to publish.\n", encoding="utf-8")
-        self._drop_taken_plans(17)
+        reopened = []
+        for path in sorted((self.root / "releases").glob("[0-9]*.md"),
+                           key=lambda p: int(p.stem)):
+            number = int(path.stem)
+            if number < 17:
+                continue
+            body = path.read_text(encoding="utf-8")
+            state_match = re.search(r"(?m)^\*\*State:\*\*\s*(.+?)\s*$", body)
+            if number > 17 and (not state_match or state_match.group(1) == "Draft"):
+                continue
+            body = re.sub(r"(?m)^\*\*State:\*\*.*$", "**State:** Draft", body, count=1)
+            heading = re.search(r"(?m)^## Publication\s*$", body)
+            self.assertIsNotNone(heading, f"scratch release {number} page has no Publication section")
+            path.write_text(
+                body[:heading.start()] + "## Publication\n\nNot pinned. A Draft is a strategy "
+                "document, never an instruction to publish.\n", encoding="utf-8")
+            reopened.append(number)
+        for number in reopened:
+            self._drop_taken_plans(number)
         otto_views.sync(self.root, views.release_carry_views(self.root))
 
     def _drop_taken_plans(self, number):
@@ -2607,7 +2618,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         mine = set(release_carry.plan_folders(pages[number]))
         taken = set()
         for other, text in pages.items():
-            if other == number:
+            if other <= number:
                 continue
             for _plan, folder, summary in release_carry.plan_lines(text):
                 picked_up = release_carry.ROWS_LINE.match(summary)
