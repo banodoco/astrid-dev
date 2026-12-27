@@ -1818,8 +1818,10 @@ class ReleaseCandidatesViewTests(unittest.TestCase):
         mac = self.region(root, "release-candidates-mac")
         self.assertIn("astrid-release-tool &&\n  cd astrid-release-tool &&\n"
                       "  scripts/astrid-release/astrid-release release/18/main", mac)
-        self.assertIn("run `update` first (follow its rebuild steps if it refuses), "
-                      "then check `status` against **Exact versions** above", mac)
+        self.assertIn("Before reporting, run `status` and compare its commits with **Exact versions** "
+                      "above (a branch can move during a re-cut before this page refreshes). If you "
+                      "already built this branch before, run `update` first and follow its rebuild "
+                      "steps if it refuses.", mac)
         linux = self.region(root, "release-candidates-linux")
         self.assertIn("astrid-test-app &&\n  cd astrid-test-app &&\n"
                       f"  git checkout --detach {self.APP18} &&\n"
@@ -1829,7 +1831,8 @@ class ReleaseCandidatesViewTests(unittest.TestCase):
         self.assertIn("if ($null -eq $prevManifestUrl) {", windows)
         self.assertIn("$env:ASTRID_INSTALL_MANIFEST_URL = $prevManifestUrl", windows)
         self.assertIn("if ($LASTEXITCODE -ne 0) { throw 'git clone failed", windows)
-        self.assertIn("Push-Location astrid-test-app", windows)
+        self.assertIn("& {\n  $ErrorActionPreference = 'Stop'", windows)
+        self.assertIn("Push-Location -LiteralPath 'astrid-test-app' -ErrorAction Stop", windows)
         self.assertIn("if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }", windows)
         self.assertIn("Pop-Location", windows)
 
