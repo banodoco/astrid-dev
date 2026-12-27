@@ -104,7 +104,7 @@ At an already scheduled review, use the assigned independent reviewer and two pa
 | Reviewer | Independent test and response |
 | --- | --- |
 | Lane orchestrator at each wake | Match reservations to pickup, latest worker exit, actual changes, proof and acceptance. Recover existing work or correct the first failing dispatch input. |
-| Release Lead | Recount distinct starts, acceptances and integrations per lane. Inspect spare capacity and one quiet plan. Rehearse the intended final state. Resolve ordering and check that the receiving lane advanced. |
+| Release Lead | Recount distinct starts, acceptances and integrations per lane. Inspect spare capacity and one quiet plan. Rehearse the intended final state. On the proposed tree run `python3 scripts/boards.py health <release> --only intake` to compare carried work with the local claim and task readers. Verify the live board and holder independently. Resolve ordering and check that the receiving lane advanced. |
 | Initiative Lead | Reconcile releases, exceptions and orphaned plans. Retest a shared fix in another affected lane. Give the common defect one owner and a regression check. |
 | Chairman | Trace a normal wake and a competing trigger to one holder, one terminal outcome and a readable report. Verify a missed promise reached the right role and changed the downstream result. Keep portfolio records in their own log. |
 

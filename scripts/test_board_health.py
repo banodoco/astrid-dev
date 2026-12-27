@@ -938,5 +938,145 @@ class ProgressTest(unittest.TestCase):
             c(7, 1, mailbox("manager", "all", "MERGED", "MERGED A " + "a" * 40, "m7"))], hours=0)), [])
 
 
+class IntakeTest(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        from test_lane_briefs import plan_text, release_text
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.plan = self.root / "plans/66-alpha"
+        self.plan.mkdir(parents=True)
+        self.release = self.root / "releases/19.md"
+        self.release.parent.mkdir()
+        self.page = release_text(19, "- [Plan 66](../plans/66-alpha/plan.md) — (rows from Release 18: A) Continue")
+        self.release.write_text(self.page)
+        self.header = plan_text("active").replace("Ada", "alpha-orchestrator")
+        (self.plan / "plan.md").write_text(self.header)
+        self.tasks = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                      "| --- | --- | --- | --- | --- | --- |\n"
+                      "| A Land changes on `release/19/main` | X | none | src | check | [ ] |\n")
+        (self.plan / "tasks.md").write_text(self.tasks)
+        self.lane()
+        self.ctx = bh.Context("19", NOW, [], self.root)
+        workspace = SimpleNamespace(root=self.root, paths={"projects": self.root / "plans"})
+        for guard in (patch("release_status._workspace", return_value=workspace),
+                      patch.dict("os.environ", ASTRID_DEV_REPOSITORY="fixture/dev"),
+                      patch("otto_dev._dev_api", side_effect=AssertionError("unexpected network read"))):
+            guard.start()
+            self.addCleanup(guard.stop)
+
+    def lane(self, release="19", plans="66", state="running"):
+        from test_lane_briefs import brief
+
+        folder = self.root / "releases" / release / "briefs"
+        folder.mkdir(parents=True, exist_ok=True)
+        text = brief(releases=release, state=state, rows=(("66-alpha", release),), go="given")
+        text = text.replace("route X; session not yet started", "`alpha-orchestrator`")
+        if plans:
+            text = text.replace("## Roles\n", f"## Roles\n\n- **Dispatcher:** `alpha-dispatcher`. Plans: {plans}.\n")
+        (folder / "alpha.md").write_text(text)
+        (self.plan / "inputs.md").write_text(
+            f"**Run start:** Lane [alpha](../../releases/{release}/briefs/alpha.md): "
+            "the brief records the owner's go, authority and limits.\n")
+
+    def notes(self):
+        return [f.detail for f in bh.run(self.ctx, ["intake"])]
+
+    def test_local_only_and_advisory(self):
+        self.assertIn("intake", bh.REVIEW_SIGNALS)
+        self.assertNotIn("intake", bh.BOARD_SIGNALS)
+        self.assertEqual(self.notes(), [])
+        self.lane(plans="77")
+        self.assertIn("dispatcher omits", self.notes()[0])
+        self.lane(plans=None)  # A non-dispatcher lane may manage cards separately.
+        self.assertEqual(self.notes(), [])
+
+    def test_explicit_report_never_contacts_a_board_or_blocks_another_lane(self):
+        import contextlib
+        import io
+        import json
+        import boards
+
+        self.lane(plans="77")
+        output = io.StringIO()
+        with patch.object(bh, "ROOT", self.root), patch.object(bh, "health_boards", side_effect=AssertionError), \
+                contextlib.redirect_stdout(output):
+            self.assertEqual(boards.main(["health", "release-19", "--only", "intake", "--json"]), 0)
+        self.assertEqual([x["subject"] for x in json.loads(output.getvalue())], ["Plan 66"])
+
+    def test_dispatcher_enrollment_can_wait_for_a_named_predecessor(self):
+        self.lane(plans="77")
+        tasks = self.tasks.replace("| none |", "| B |") + "| B Supply fixture | X | none | src | check | [ ] |\n"
+        (self.plan / "tasks.md").write_text(tasks)
+        self.assertEqual(self.notes(), [])
+        (self.plan / "tasks.md").write_text(tasks.replace("B Supply fixture | X | none | src | check | [ ]",
+                                                         "B Supply fixture | X | none | src | check | [x]"))
+        self.assertIn("dispatcher omits", self.notes()[0])
+
+    def test_transfer_separate_from_canonical_cards_and_landings(self):
+        (self.root / "releases/19/briefs/alpha.md").unlink()
+        self.lane("18")
+        self.release.write_text(self.page.replace(": A)", ": A, P1-C1)"))
+        (self.plan / "tasks.md").write_text(self.tasks.replace("19/main", "17/main") +
+            "\n| Task / owner | Depends on | Outcome and focused proof | Progress |\n"
+            "| --- | --- | --- | --- |\n| P1-C1 Provider | gate | proof | [ ] |\n")
+        found = "\n".join(self.notes())
+        self.assertIn("Run start resolves to alpha R18", found)
+        self.assertIn("P1-C1 is included but absent", found)
+        self.assertIn("A still targets release/17/main", found)
+
+    def test_stale_owner_and_qualified_alias(self):
+        self.release.write_text(self.page.replace("rows from Release 18: A", "from Release 18, owner, 1 Dec 2026"))
+        path = self.plan / "plan.md"
+        path.write_text(self.header.replace("alpha-orchestrator", "old-alpha-orchestrator"))
+        self.assertIn("Owner", self.notes()[0])
+        path.write_text(self.header.replace("alpha-orchestrator", "handoff to `alpha-orchestrator` (confirmed)"))
+        self.assertEqual(self.notes(), [])
+
+    def test_held_moved_and_closed_landings_are_quiet(self):
+        self.lane(plans="77")
+        for value in ("[ ] blocked: historical release", "[ ] waiting on approval", "[x] landed",
+                      "Release 20 (owner, 1 Dec 2026) — [ ]"):
+            with self.subTest(progress=value):
+                text = self.tasks.replace("19/main", "17/main").replace("[ ]", value)
+                (self.plan / "tasks.md").write_text(text)
+                self.assertEqual(self.notes(), [])
+
+    def test_later_handoff_unopened_or_inactive_plan_and_old_comparison(self):
+        (self.plan / "tasks.md").write_text(self.tasks.replace("check", "compare release/17/main"))
+        self.assertEqual(self.notes(), [])
+        self.lane(plans="77")
+        for body in (self.page.replace("1 Dec 2026, owner", "not yet set"), self.page.replace("Draft", "Final"),
+                     self.page.replace("(rows from Release 18: A) ", "")):
+            self.release.write_text(body)
+            self.assertEqual(self.notes(), [])
+        self.release.write_text(self.page)
+        (self.plan / "plan.md").write_text(self.header.replace("active", "paused"))
+        self.assertEqual(self.notes(), [])
+        (self.plan / "plan.md").write_text(self.header)
+        self.lane(state="paused", plans="77")
+        self.assertEqual(self.notes(), [])
+        self.lane("20", plans="77")
+        self.assertEqual(self.notes(), [])
+
+    def test_unresolved_release_is_a_finding_only_for_an_expected_assignment(self):
+        from types import SimpleNamespace
+        plan = SimpleNamespace(lane=None, release=None)
+        with patch("release_status._context", return_value=plan):
+            self.assertIn("no resolved release", self.notes()[0])
+            with patch("release_status.lanes_for_release", return_value={}):
+                self.assertEqual(self.notes(), [])
+
+    def test_one_unreadable_plan_does_not_hide_another(self):
+        missing = "- [Plan 67](../plans/67-missing/plan.md) — (rows from Release 18: B) Continue\n"
+        self.release.write_text(self.page.replace("- [Plan 66]", missing + "- [Plan 66]"))
+        self.lane(plans="77")
+        findings = bh.run(self.ctx, ["intake"])
+        self.assertEqual([x.subject for x in findings], ["Plan 67", "Plan 66"])
+        self.assertIn("dispatcher omits", findings[1].detail)
+
+
 if __name__ == "__main__":
     unittest.main()

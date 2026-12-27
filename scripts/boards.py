@@ -563,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
     h = sub.add_parser("health", help="Health signals for a release: quiet sessions, unanswered asks, load, flags lines, merges without ACCEPT, rows depending on moved rows")
     h.add_argument("release")
     h.add_argument("--hours", type=float, default=2.0, help="window for load, flags-line and merged-without-accept (default 2)")
-    h.add_argument("--only", help="comma-separated signals. Explicit only: gates (live PRs), sample (spot check)")
+    h.add_argument("--only", help="comma-separated signals. Explicit only: gates (live PRs), sample (spot check), intake (local carry records)")
     h.add_argument("--flags-since", help="ISO time the flags: line rule began (flags-line is skipped without it)")
     h.add_argument("--closed-since", help="ISO time the closed: line rule began (closed-line is skipped without it)")
     h.add_argument("--json", action="store_true")
