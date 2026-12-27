@@ -302,6 +302,35 @@ Per the exact-SHA tuple rule (`#5722/8108144791`, `8112538816`, `8113256934`), *
 
 **Verdict this pass:** **HOLD (review build is not permission to promote; served R17 intact; `#5728` stays Draft).** App `#584` and Agent `#1126` are **ACCEPTED** as test-only evidence corrections; all 5 direct journeys (`52057829795`, 29/29 checks), Ubuntu 24.04 R17→R18 rollback (`52057871838`, 13/13 stages), Windows task hosts (`52059591615`, 2/2), App Tests/Lanes (`52052032271`/`52052043611`), and Runtime CI (`52044161650`, 0 new regressions) are independently verified GREEN on exact tuple `787d6f0ca1` / `3e5ee204d1` / `319f9492eb` / `1e4c1e77f0`. First outstanding red cell = Agent CI `darwin native` `test_text_card_render_smoke` (`52048626630/160934108989`); remaining unrun/unqualified gates itemized above with single named holders.
 
+### C.12 — Binding Lead Ruling `R360.1` (Option A) & Independent Verification of 3/4 Remaining Hosted Gates (`#5722/8125861943`, `2026-12-27T17:42Z–17:59Z`)
+
+**1. Independent Verification of `R360.1` Option A Prerequisites (`2026-12-27T17:48Z`):**
+
+- **Frozen & candidate custody untouched:** All 6 frozen `release/18/main` refs (`astrid-runtime@ee56b544`, `astrid-agent@db6f9b35`, `astrid-app@0e1c9370`, `VibeComfy@56b51439`, `Steerable-Motion@0a9f98e5`, `astrid-pinokio@main=1e4c1e77`) and all 3 `cand/r18-darwin-*` refs (`dd5a71d1` / `c56a438f` / `09f819b2`) live-verified byte-for-byte unchanged.
+- **Strict fast-forward ancestry (`behind_by=0`) live-verified from BOTH frozen `release/18/main` and `cand/r18-darwin-*` on all 3 repos:**
+  - `astrid-runtime`: `ee56b544..319f9492` (`+9/-0`, 8 files) · `cand/r18-darwin-runtime..319f9492` (`+5/-0`, 6 files).
+  - `astrid-agent`: `db6f9b35..3e5ee204` (`+16/-0`, 10 files) · `cand/r18-darwin-agent..3e5ee204` (`+5/-0`, 8 files).
+  - `astrid-app`: `0e1c9370..787d6f0c` (`+11/-0`, 5 files) · `cand/r18-darwin-app..787d6f0c` (`+5/-0`, 5 files).
+- **Modal L40 GPU carry-forward (`$0` additional GPU spend) independently confirmed:** `astrid-agent` compare `db6f9b3532..3e5ee204d1` touches **0** files under `astrid/packs/` or `VibeComfy` (10 files total: `astrid/core/execution/generic_host.py`, `task_scope.py`, `astrid/sdk/host_bootstrap.py`, `runtime.lock.json`, `astrid/resources/runtime.lock.json`, and 5 test files). Frozen Phase-1 Modal L40 `9/9` default slots PASS (`$0.2863`, `0` containers) carry forward cleanly.
+
+**2. Independent Verification of Owner-Dispatched Option A Hosted Gates (`actor=peteromallet`, `2026-12-27T17:42Z`):**
+
+| `R360.1` Gate | Run / Job / Artifact | Exact Checkouts & Independent Verdict |
+| --- | --- | --- |
+| **1. `astrid-agent` CI `darwin native` rerun** | [`52048626630`](https://github.com/banodoco/astrid-agent/actions/runs/52048626630) (`run_attempt=2`), job `161248303190` (`17:42:16Z → 17:58:36Z`) | **CLEARED (`regression=0`)** — Agent `3e5ee204d1`, Runtime `319f9492eb`, VibeComfy `d9cdf4dd75`. `env/baseline-diff.py` vs frozen `51439994240/158954553201` (`67` vs `63` tests): **`regression=0, no-baseline=0, preexisting=15, fixed=0, missing=0`**. `tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke` **PASSED**. Closes the §C.11 first outstanding red cell. |
+| **2. `astrid-agent` `windows-runtime-retention.yml`** | [`52146835585`](https://github.com/banodoco/astrid-agent/actions/runs/52146835585), job `161248348049` (`17:42:23Z → 17:43:21Z`), art `17990328490` (`windows-runtime-retention.xml`) | **CLEARED (`PASS`)** — Agent `3e5ee204d1`, pip-installed `astrid-runtime@319f9492eb` + `astrid-runtime-client@319f9492eb`. JUnit XML independently inspected: **22 tests, 0 failures, 0 errors, 0 skipped** (`4.616s`). |
+| **3. `astrid-agent` `windows-install-guard.yml` (paired exact tuple)** | [`52146843693`](https://github.com/banodoco/astrid-agent/actions/runs/52146843693), jobs `161248372111` (long paths off, art `17990832843`, `sha256:6dac1de9…`) & `161248372288` (long paths on, art `17990964888`, `sha256:7d81d585…`) | **CLEARED (`PASS 2/2`, PAIRED)** — Both logs & artifact `sources.json` independently confirm `INPUT_APP_REF=787d6f0ca1`, Agent `3e5ee204d1`, Runtime `319f9492eb`, App `787d6f0ca1`. Both `guard-result.json` `status=passed` (`release=18`) and `generation-timing.json` `status=passed` (`37.266s` off / `30.516s` on, `Qwen_image_2.1.png`, budget `240s`). |
+| **4. `astrid-agent` `lanes.yml`** | [`52146846097`](https://github.com/banodoco/astrid-agent/actions/runs/52146846097) (`17:42:24Z`): `installed wheel` `161248379883` (art `17990208335`), `opt-in` `161248380168`, `integration shards 1–4` (`161248379976`, `161248380054`, `161248380039`, `161248380185`) | **PARTIAL VERIFIED / IN PROGRESS** — `installed wheel` **PASS** (`3e5ee204d1` + `319f9492eb`, `3 passed, 56 deselected`). `opt-in` `env/baseline-diff.py` vs frozen `51337783123/158715607185` (`31` vs `31`): **`regression=0, no-baseline=0, preexisting=12, fixed=0, missing=0`**. Integration shards 1–4 remain `in_progress`; by-ID diff vs `51337783123` due on completion. |
+
+**3. Updated Remaining Option A Gates (Single Named Holder Each — `2026-12-27T18:00Z`):**
+
+1. **`astrid-agent` `lanes.yml` integration shards 1–4 (`52146846097`)** — **IN PROGRESS** (`installed wheel` PASS, `opt-in` `regression=0`) — Holder: `astrid-r18-qualifier` (`#5722`) to run `env/baseline-diff.py` vs frozen `51337783123` on shard completion.
+2. **Independent code review of Option A production deltas (`Runtime #200/#201/#203`, `Agent #1113/#1119/#1122`, `App #570/#579/#581/#583`)** + read-only `test_text_card_render_smoke` note & `87-03` custody (`#4423/8125861204`) — **PENDING (ACKed `#4423/8126607874`, enforced `#4423/8126791095`)** — Holder: `fixes-orchestrator` (`#4423`, due `19:00Z`).
+3. **Conditional `cand/r18-darwin-*` fast-forward** (once (1)+(2) clear) — **HELD** — Holder: `release-18-lead` (`#6098`).
+4. **Unqualified platform/boundary scope & exact-SHA `PUBLISH` GO** (macOS/Windows served R17→R18 rollback, non-Ubuntu-24.04 systemd, installed-App binary "Agent writes open in App", known ledger §5.7, remaining 13 `#6179` plans) — **PENDING** — Holder: Owner (`@peteromallet`).
+
+**Verdict this pass:** **HOLD** (3 of 4 `R360.1` Option A hosted gates — `darwin native` `regression=0`, `windows-runtime-retention` 22/22 PASS, paired `windows-install-guard` 2/2 PASS on App `787d6f0ca1` — are now independently **CLEARED**; `Lanes` `52146846097` integration shards 1–4 are `in_progress`, `fixes-orchestrator` Option A code review is pending, and Owner scope/publication GO remains open; served R17 and all frozen/candidate refs untouched; `#5728` stays Draft; `$0` spend).
+
 ## D. Source vs installed App (preserved)
 
 Run 6 (`52031915290`) and the App `#584` `Direct Journey` run (`52063768851`, `direct-journey` 45/45 + `three-products` 17/17) exercise the App **source checkout** (`npm ci`) — **not an installed App binary**. The Tier-1 row "Agent writes open in the App" on an installed build stays **`unrun / held`**.
