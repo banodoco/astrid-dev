@@ -631,6 +631,60 @@ class GeneratedViewsRefreshTests(unittest.TestCase):
         self.assertIn("target.md", errors[0])
         self.assertIn("scripts/checks.py", errors[0])
 
+    def test_views_for_includes_the_otto_agent_index_target(self):
+        import views
+        root = Path(__file__).resolve().parents[1]
+        targets = {view.target for view in views.views_for(root)[0]}
+        self.assertIn("agent/README.md", targets)
+        # Otto's built-in index owns it; Dev keeps no rival copy in VIEWS.
+        self.assertNotIn("agent/README.md", {view.target for view in views.VIEWS})
+
+    def test_refresh_guard_accepts_the_otto_target_and_refuses_unsafe_paths(self):
+        """Run docs.yml's refresh validation verbatim against a disposable repo.
+
+        agent/README.md comes from Otto's built-in index, so it is in views_for()
+        but not in VIEWS. A guard built from VIEWS alone rejects it and stalls
+        every generated refresh; that is the drift this job exists to repair.
+        """
+        import os
+        import sys
+        import textwrap
+        source = (Path(__file__).resolve().parents[1] / ".github/workflows/docs.yml").read_text(encoding="utf-8")
+        anchor = "python3 - \"$sync_log\" \"$sync_paths\" <<'PY'\n"
+        guard = textwrap.dedent(source.split(anchor, 1)[1].split("\n          PY\n", 1)[0])
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as scratch:
+            root = Path(directory)
+            (root / "scripts").mkdir()
+            (root / "agent").mkdir()
+            (root / "agent/README.md").write_text("index\n", encoding="utf-8")
+            # Mirror the real module: agent/README.md stays out of VIEWS and in views_for.
+            (root / "scripts/views.py").write_text(
+                "class V:\n"
+                "    def __init__(self, target):\n"
+                "        self.target = target\n\n"
+                "VIEWS = (V('plans/index.md'),)\n\n"
+                "def views_for(root):\n"
+                "    return ((*VIEWS, V('agent/README.md')), [])\n", encoding="utf-8")
+            commit_base(root)
+            (root / "agent/README.md").write_text("index changed\n", encoding="utf-8")
+            # CI keeps the sync log in $RUNNER_TEMP, outside the checkout.
+            log, paths = Path(scratch) / "sync.log", Path(scratch) / "sync-paths"
+            log.write_text("Updated agent/README.md\n", encoding="utf-8")
+
+            def run():
+                return subprocess.run([sys.executable, "-", str(log), str(paths)],
+                                      cwd=root, env=env, input=guard, text=True, capture_output=True)
+            allowed = run()
+            self.assertEqual(allowed.returncode, 0, allowed.stderr)
+            self.assertEqual(paths.read_bytes(), b"agent/README.md\0")
+            # An undeclared path is still refused before anything is staged.
+            (root / "escape.md").write_text("x\n", encoding="utf-8")
+            log.write_text("Updated escape.md\n", encoding="utf-8")
+            refused = run()
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("Unsafe or undeclared sync target: escape.md", refused.stderr)
+
 
 class PublicVisionRefreshTests(unittest.TestCase):
     def repo(self):
@@ -1454,6 +1508,354 @@ class AgentIndexTests(unittest.TestCase):
                 self.assertTrue(any("competing route-to-model-family table" in error for error in errors), errors)
                 with self.assertRaisesRegex(ValueError, "competing route-to-model-family table"):
                     sync(root)
+
+
+class ReleaseCandidatesViewTests(unittest.TestCase):
+    """docs/test-a-release.md: the five release-candidate regions and their selector."""
+
+    REGIONS = ("release-candidates-status", "release-candidates-mac", "release-candidates-linux",
+               "release-candidates-windows", "release-candidates-report")
+    APP17 = "7ca231ebc348ee0a6ffa24c05fffb2e2876bd4d7"
+    AGENT17 = "4bb39aa88ff51e25ed661cd4f963d134e6874b79"
+    RUNTIME17 = "759fa41ed83e8004abd610966379a6e942902c29"
+    APP18 = "0e1c9370721f1e6af183d425b7bd72c14b44e0b8"
+    AGENT18 = "db6f9b3532d120a35468609df3f115cf074de4bb"
+    RUNTIME18 = "ee56b544d1cee829fd08758c72971372826c29fa"
+    FALLBACK = ("Nothing is frozen for testing right now. "
+                "The current release is at [astrid.haus](https://astrid.haus).")
+
+    BRIEF = ("# Release {n} — {title}\n\n**Release:** {n}\n**State:** {state}\n{extra}"
+             "\n## Highlight\n\n{highlight}\n\n## Intent\n\nWhy this release exists.\n\n"
+             "## Included plans\n\nNone yet\n\n## Publication\n\nNot pinned. No publication authority.\n")
+    BRANCHES = ("## Branches\n\n| Repository | Branch | Role | Cut at | State |\n"
+                "| --- | --- | --- | --- | --- |\n"
+                "| astrid-app | `release/{n}/main` | release | {cut} | open |\n")
+
+    def page(self, n, state, *, title="Portable generation", highlight="Creators choose where a generation runs.",
+             extra="", branches=None):
+        text = self.BRIEF.format(n=n, state=state, title=title, highlight=highlight, extra=extra)
+        if branches is not None:
+            text = text.replace("## Publication", self.BRANCHES.format(n=n, cut=branches) + "\n## Publication")
+        return text
+
+    def files(self):
+        """Release pages mirroring the real R15/R17/R18/R19/R20/R22 shapes."""
+        return {
+            "15.md": self.page(15, "Draft", branches="c71ae2bc9f02fb525ed47828be97a6503074dcd6"),
+            "17.md": self.page(17, "Released", title="Dependable core (0.1)",
+                               extra=f"**Cut:** 16 Dec 2026 18:53:06 UTC (Lead, re-cut) — Runtime {self.RUNTIME17}, "
+                                     f"Agent {self.AGENT17}, App {self.APP17}\n",
+                               branches=self.APP17),
+            "18.md": self.page(18, "Draft",
+                               extra=f"**Cut:** 24 Dec 2026 04:14Z (Lead, CUT #4341): Runtime `{self.RUNTIME18}`, "
+                                     f"Agent `{self.AGENT18}`, App `{self.APP18}`\n",
+                               branches="bf30631f044350cb0d787000d384cd15fe1775af"),
+            "19.md": self.page(19, "Draft", title="A liquid workspace", extra="**Cut:** not set yet\n",
+                               branches="889a4159bb84699a6be51a7e886291446d3bb938"),
+            "20.md": self.page(20, "Draft", title="The Rust timeline core", extra="**Cut:** not set yet\n",
+                               branches="not yet cut"),
+            "22.md": self.page(22, "Draft", title="One native headless runtime", extra="**Cut:** not yet set\n",
+                               branches="not yet cut"),
+        }
+
+    def repo(self, files):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        (root / "releases").mkdir()
+        for name, text in files.items():
+            (root / "releases" / name).write_text(text, encoding="utf-8")
+        return root
+
+    def patch_views(self):
+        """Narrow sync/check to this page's views, as the strategy fixture does."""
+        import views
+        prior = (views.VIEWS, views.release_carry_views, views.otto_index_views)
+        views.VIEWS = tuple(view for view in views.VIEWS if view.name in self.REGIONS)
+        # The released-page and agent-index views are other subsystems' fixtures.
+        views.release_carry_views = lambda root: ()
+        views.otto_index_views = lambda root: ()
+        self.addCleanup(lambda: (setattr(views, "VIEWS", prior[0]),
+                                 setattr(views, "release_carry_views", prior[1]),
+                                 setattr(views, "otto_index_views", prior[2])))
+        return views
+
+    def declare(self, files):
+        views = self.patch_views()
+        root = self.repo(files)
+        self.scaffold(root)
+        self.assertEqual(sync(root), ["docs/test-a-release.md"])
+        return views, root
+
+    def scaffold(self, root):
+        """Author the prose and the five marker pairs; every region body is generated."""
+        path = root / "docs/test-a-release.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            "# Test a release\n\nIntro prose.\n\n"
+            + "".join(f"## {region}\n\n<!-- {region}:start -->\n<!-- {region}:end -->\n\n"
+                     for region in self.REGIONS)
+            + "Footer prose.\n", encoding="utf-8")
+        return path
+
+    def region(self, root, name):
+        text = (root / "docs/test-a-release.md").read_text(encoding="utf-8")
+        return text.split(f"<!-- {name}:start -->")[1].split(f"<!-- {name}:end -->")[0]
+
+    def view(self, views, name):
+        return next(view for view in views.VIEWS if view.name == name)
+
+    def test_five_regions_are_registered_for_the_shared_target(self):
+        import views
+        declared = [view for view in views.VIEWS if view.name.startswith("release-candidates-")]
+        self.assertEqual([view.name for view in declared], list(self.REGIONS))
+        sources = (f"{views.RELEASES}/*.md",)
+        for view in declared:
+            self.assertEqual(view.name, view.region)
+            self.assertEqual(view.sources, sources)
+            self.assertEqual(view.target, views.RELEASE_CANDIDATE_TARGET)
+        self.assertEqual(views.RELEASE_CANDIDATE_TARGET, "docs/test-a-release.md")
+
+    def test_selection_shows_frozen_live_and_in_progress_releases(self):
+        views, root = self.declare(self.files())
+        status = self.region(root, "release-candidates-status")
+        self.assertIn("**Frozen for testing, not yet approved for release:** "
+                      "[Release 18 — Portable generation](../releases/18.md#intent) (cut 24 Dec 2026 04:14Z)",
+                      status)
+        self.assertIn("Creators choose where a generation runs.", status)
+        for line in ("- Branch: `release/18/main`", f"- App: `{self.APP18}`",
+                     f"- Agent: `{self.AGENT18}`", f"- Runtime: `{self.RUNTIME18}`"):
+            self.assertIn(line, status)
+        self.assertIn("**Also in progress (not frozen):** [Release 19 — A liquid workspace]"
+                      "(../releases/19.md#intent) (`release/19/main`) — changes daily and may not start.", status)
+        self.assertIn("**Live now on [astrid.haus](https://astrid.haus):** [Release 17 — Dependable core (0.1)]"
+                      "(../releases/17.md#intent).", status)
+        # R15 is a stale Draft below the live release; R20-R22 are planned, not cut.
+        for absent in ("Release 15", "Release 20", "Release 21", "Release 22"):
+            self.assertNotIn(absent, status)
+
+    def test_each_platform_region_pins_the_frozen_candidate(self):
+        views, root = self.declare(self.files())
+        app = self.APP18
+        manifest = f"https://raw.githubusercontent.com/banodoco/astrid-app/{app}/public/install-manifest.json"
+        mac = self.region(root, "release-candidates-mac")
+        self.assertIn("git clone --depth 1 https://github.com/banodoco/astrid-app.git astrid-release-tool", mac)
+        self.assertIn("scripts/astrid-release/astrid-release release/18/main", mac)
+        self.assertIn("scripts/astrid-release/astrid-release status release/18/main", mac)
+        self.assertIn("scripts/astrid-release/astrid-release stop release/18/main", mac)
+        linux = self.region(root, "release-candidates-linux")
+        self.assertIn(f"ASTRID_INSTALL_MANIFEST_URL={manifest} \\", linux)
+        self.assertIn("sh -s -- --update --yes --no-browser", linux)
+        self.assertIn(f"git checkout --detach {app}", linux)
+        self.assertIn("npm run dev:local", linux)
+        self.assertIn("Do not run `npm run update`", linux)
+        self.assertIn("If [astrid.haus](https://astrid.haus) opens", linux)
+        windows = self.region(root, "release-candidates-windows")
+        self.assertIn(f"$env:ASTRID_INSTALL_MANIFEST_URL = '{manifest}'", windows)
+        self.assertIn("install.ps1", windows)
+        self.assertIn("--update --yes --no-browser", windows)
+        self.assertIn("Remove-Item Env:ASTRID_INSTALL_MANIFEST_URL -ErrorAction SilentlyContinue", windows)
+        report = self.region(root, "release-candidates-report")
+        self.assertIn("?template=observation.yml&title=observation%3A%20Release%2018%20test"
+                      "&version=Release%2018%20%280e1c9370%29", report)
+        self.assertIn("?template=bug.yml&version=Release%2018%20%280e1c9370%29", report)
+        self.assertIn("scripts/astrid-release/astrid-release status release/18/main", report)
+        self.assertIn("HOME=~/astrid-release/release-18-main/home "
+                      "~/astrid-release/release-18-main/program/run-astrid doctor --bundle", report)
+        self.assertIn("astrid doctor --bundle", report)
+        self.assertIn("astrid-doctor.zip", report)
+        for region in (mac, linux, windows, report):
+            self.assertNotIn("Nothing is frozen for testing", region)
+
+    def test_both_cut_sha_forms_parse_and_a_partial_tuple_is_not_frozen(self):
+        views = self.patch_views()
+        root = self.repo({
+            "18.md": self.page(18, "Draft", extra=f"**Cut:** 24 Dec 2026 04:14Z: Runtime `{self.RUNTIME18}`, "
+                                                  f"Agent `{self.AGENT18}`, App `{self.APP18}`\n"),
+            "19.md": self.page(19, "Draft", extra=f"**Cut:** 16 Dec 2026 18:53:06 UTC — Runtime {self.RUNTIME18}, "
+                                                  f"Agent {self.AGENT18}, App {self.APP18}\n"),
+            "20.md": self.page(20, "Draft", extra=f"**Cut:** 26 Dec 2026 09:00Z: Runtime `{self.RUNTIME18}`, "
+                                                  f"Agent `{self.AGENT18}`\n"),
+        })
+        data = views._release_candidates_data(root)
+        self.assertEqual([brief["number"] for brief in data["frozen"]], ["18", "19"])
+        backticked, plain = data["frozen"]
+        self.assertEqual((backticked["app_sha"], backticked["agent_sha"], backticked["runtime_sha"]),
+                         (self.APP18, self.AGENT18, self.RUNTIME18))
+        self.assertEqual((plain["app_sha"], plain["agent_sha"], plain["runtime_sha"]),
+                         (self.APP18, self.AGENT18, self.RUNTIME18))
+        self.assertEqual(backticked["cut_date"], "24 Dec 2026 04:14Z")
+        self.assertEqual(plain["cut_date"], "16 Dec 2026 18:53:06 UTC")
+        # A missing Runtime SHA is not a frozen tuple, and no release row means not in progress.
+        self.assertNotIn("20", [brief["number"] for brief in data["frozen"]])
+        self.assertEqual(data["in_progress"], [])
+        self.assertEqual(data["primary"], backticked)
+
+    def test_no_frozen_candidate_renders_the_calm_fallback_everywhere(self):
+        views, root = self.declare({
+            "17.md": self.page(17, "Released", title="Dependable core (0.1)",
+                               extra=f"**Cut:** 16 Dec 2026 18:53:06 UTC — Runtime {self.RUNTIME18}, "
+                                     f"Agent {self.AGENT18}, App {self.APP18}\n"),
+            "19.md": self.page(19, "Draft", title="A liquid workspace", extra="**Cut:** not set yet\n",
+                               branches="889a4159bb84699a6be51a7e886291446d3bb938"),
+        })
+        for region in self.REGIONS:
+            self.assertIn(self.FALLBACK, self.region(root, region))
+        status = self.region(root, "release-candidates-status")
+        self.assertNotIn("Frozen for testing", status)
+        self.assertIn("[Release 17 — Dependable core (0.1)](../releases/17.md#intent)", status)
+        self.assertIn("**Also in progress (not frozen):**", status)
+        report = self.region(root, "release-candidates-report")
+        self.assertIn("?template=observation.yml)**", report)
+        self.assertIn("?template=bug.yml)**", report)
+
+    def test_sync_is_idempotent_and_preserves_surrounding_prose(self):
+        views, root = self.declare(self.files())
+        self.assertEqual(sync(root), [])
+        text = (root / "docs/test-a-release.md").read_text(encoding="utf-8")
+        self.assertIn("Intro prose.", text)
+        self.assertIn("Footer prose.", text)
+        for region in self.REGIONS:
+            self.assertIn(f"## {region}", text)
+            self.assertEqual(check_view(self.view(views, region), root), [])
+        edited = text.replace("[Release 18 —", "[Edited —")
+        (root / "docs/test-a-release.md").write_text(edited, encoding="utf-8")
+        self.assertTrue(check_view(self.view(views, "release-candidates-status"), root))
+        self.assertEqual(sync(root), ["docs/test-a-release.md"])
+        self.assertIn("[Release 18 —", (root / "docs/test-a-release.md").read_text(encoding="utf-8"))
+
+    def test_missing_target_fails_check_view_cleanly(self):
+        views = self.patch_views()
+        root = self.repo(self.files())
+        errors = check_view(self.view(views, "release-candidates-status"), root)
+        self.assertTrue(errors)
+        self.assertIn("docs/test-a-release.md", errors[0])
+        with self.assertRaises(FileNotFoundError):
+            sync(root)
+        self.scaffold(root)
+        self.assertEqual(sync(root), ["docs/test-a-release.md"])
+        self.assertEqual(check_view(self.view(views, "release-candidates-status"), root), [])
+
+    def test_missing_duplicated_or_disordered_markers_are_refused(self):
+        views = self.patch_views()
+        mutations = (
+            ("release-candidates-mac",
+             lambda text: text.replace("<!-- release-candidates-mac:end -->", "")),
+            ("release-candidates-linux",
+             lambda text: text.replace("<!-- release-candidates-linux:start -->",
+                                       "<!-- release-candidates-linux:start -->\n"
+                                       "<!-- release-candidates-linux:start -->")),
+            ("release-candidates-windows",
+             lambda text: text.replace(
+                 "<!-- release-candidates-windows:start -->\n<!-- release-candidates-windows:end -->",
+                 "<!-- release-candidates-windows:end -->\n<!-- release-candidates-windows:start -->")),
+        )
+        for name, mutation in mutations:
+            with self.subTest(region=name):
+                root = self.repo(self.files())
+                path = self.scaffold(root)
+                path.write_text(mutation(path.read_text(encoding="utf-8")), encoding="utf-8")
+                errors = check_view(self.view(views, name), root)
+                self.assertTrue(errors)
+                self.assertIn("restore", errors[0])
+                with self.assertRaisesRegex(ValueError, "restore"):
+                    self.view(views, name).render(root)
+
+    def test_conflicting_duplicate_cut_fields_are_not_frozen(self):
+        views = self.patch_views()
+        root = self.repo({
+            "18.md": self.page(18, "Draft",
+                               extra=f"**Cut:** 24 Dec 2026 04:14Z: Runtime `{self.RUNTIME18}`, "
+                                     f"Agent `{self.AGENT18}`, App `{self.APP18}`\n"
+                                     f"**Cut:** 25 Dec 2026 09:00Z: Runtime `{self.RUNTIME17}`, "
+                                     f"Agent `{self.AGENT17}`, App `{self.APP17}`\n"),
+        })
+        data = views._release_candidates_data(root)
+        self.assertEqual(data["frozen"], [])
+        self.assertIsNone(data["primary"])
+        self.assertIsNone(views._cut_value("**Cut:** one\n**Cut:** two\n"))
+        self.assertEqual(views._cut_value("**Cut:** same\n**Cut:** same\n"), "same")
+
+    def test_repeated_identical_cut_fields_stay_frozen(self):
+        views = self.patch_views()
+        cut = (f"**Cut:** 24 Dec 2026 04:14Z: Runtime `{self.RUNTIME18}`, "
+               f"Agent `{self.AGENT18}`, App `{self.APP18}`\n")
+        root = self.repo({"18.md": self.page(18, "Draft", extra=cut + cut)})
+        data = views._release_candidates_data(root)
+        self.assertEqual([brief["number"] for brief in data["frozen"]], ["18"])
+        self.assertEqual(data["frozen"][0]["app_sha"], self.APP18)
+        self.assertEqual(data["primary"]["number"], "18")
+
+    def test_conflicting_component_sha_in_one_cut_line_is_not_frozen(self):
+        views = self.patch_views()
+        root = self.repo({"18.md": self.page(
+            18, "Draft",
+            extra=f"**Cut:** 24 Dec 2026 04:14Z: Runtime `{self.RUNTIME18}`, "
+                  f"Agent `{self.AGENT18}`, App `{self.APP18}`, App `{self.APP17}`\n")})
+        data = views._release_candidates_data(root)
+        self.assertEqual(data["frozen"], [])
+        self.assertIsNone(views._cut_sha(f"App `{self.APP18}`, App `{self.APP17}`", "App"))
+        self.assertEqual(views._cut_sha(f"App `{self.APP18}`, App `{self.APP18}`", "App"),
+                         self.APP18)
+
+    def test_moved_releases_root_keeps_links_resolving(self):
+        views = self.patch_views()
+        prior = views.RELEASES
+        views.RELEASES = "dd4-releases"
+        self.addCleanup(setattr, views, "RELEASES", prior)
+        root = self.repo(self.files())
+        (root / "releases").rename(root / "dd4-releases")
+        path = self.scaffold(root)
+        self.assertEqual(sync(root), ["docs/test-a-release.md"])
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("[Release 18 — Portable generation](../dd4-releases/18.md#intent)", text)
+        self.assertIn("[Release 19 — A liquid workspace](../dd4-releases/19.md#intent)", text)
+        self.assertIn("[Release 17 — Dependable core (0.1)](../dd4-releases/17.md#intent)", text)
+        self.assertNotIn("../releases/", text)
+
+    def test_platform_commands_fail_closed_on_a_dirty_destination(self):
+        views, root = self.declare(self.files())
+        mac = self.region(root, "release-candidates-mac")
+        self.assertIn("astrid-release-tool &&\n  cd astrid-release-tool &&\n"
+                      "  scripts/astrid-release/astrid-release release/18/main", mac)
+        self.assertIn("Before reporting, run `status` and compare its commits with **Exact versions** "
+                      "above (a branch can move during a re-cut before this page refreshes). If you "
+                      "already built this branch before, run `update` first and follow its rebuild "
+                      "steps if it refuses.", mac)
+        linux = self.region(root, "release-candidates-linux")
+        self.assertIn("astrid-test-app &&\n  cd astrid-test-app &&\n"
+                      f"  git checkout --detach {self.APP18} &&\n"
+                      "  npx -y npm@11 ci &&\n  npm run dev:local", linux)
+        windows = self.region(root, "release-candidates-windows")
+        self.assertIn("$prevManifestUrl = $env:ASTRID_INSTALL_MANIFEST_URL", windows)
+        self.assertIn("if ($null -eq $prevManifestUrl) {", windows)
+        self.assertIn("$env:ASTRID_INSTALL_MANIFEST_URL = $prevManifestUrl", windows)
+        self.assertIn("if ($LASTEXITCODE -ne 0) { throw 'git clone failed", windows)
+        self.assertIn("& {\n  $ErrorActionPreference = 'Stop'", windows)
+        self.assertIn("Push-Location -LiteralPath 'astrid-test-app' -ErrorAction Stop", windows)
+        self.assertIn("if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }", windows)
+        self.assertIn("Pop-Location", windows)
+
+    def test_report_encodes_links_and_states_pattern_based_redaction(self):
+        caveat = ("The bundle command saves `astrid-doctor.zip` in your current folder using "
+                  "pattern-based redaction for common paths, usernames, and secrets. Check the "
+                  "files inside before posting publicly, and remove anything private.")
+        views, root = self.declare(self.files())
+        report = self.region(root, "release-candidates-report")
+        self.assertIn(caveat, report)
+        self.assertIn("&version=Release%2018%20%280e1c9370%29", report)
+        self.assertNotIn("(0e1c9370)", report)
+        fallback_root = self.repo({
+            "17.md": self.page(17, "Released", title="Dependable core (0.1)",
+                               extra=f"**Cut:** 16 Dec 2026 18:53:06 UTC — Runtime {self.RUNTIME18}, "
+                                     f"Agent {self.AGENT18}, App {self.APP18}\n"),
+        })
+        self.scaffold(fallback_root)
+        self.assertEqual(sync(fallback_root), ["docs/test-a-release.md"])
+        fallback = self.region(fallback_root, "release-candidates-report")
+        self.assertIn(caveat, fallback)
+        self.assertIn("issues/new?template=observation.yml)**", fallback)
+        self.assertIn("issues/new?template=bug.yml)**", fallback)
 
 
 if __name__ == "__main__":

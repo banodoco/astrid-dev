@@ -9,7 +9,7 @@ We're building an open creative environment that people and agents can shape tog
 
 This is the workspace where we organise that endeavour — from our shared ambitions to the things we build and ship.
 
-Looking to create with Astrid? Visit [astrid.haus](https://astrid.haus).
+Looking to create with Astrid? Visit [astrid.haus](https://astrid.haus). Want to try the next release before it ships? [Test a release](docs/test-a-release.md).
 
 ## Explore what we're building
 
