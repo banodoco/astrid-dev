@@ -24,7 +24,6 @@ Trim the second use of a shot, edit its graphic, hear the right mix and open the
 | --- | --- | --- | --- |
 | [136 Shot timing and sound](../../../plans/136-shot-windows-and-sound/plan.md) | 18 | SWN-1 and SWN-2 can start independently after activation | `banodoco/astrid-agent: release/18/plan-136`; `banodoco/astrid-app: release/18/plan-136`; `banodoco/astrid-dev: release/18/plan-136`; `banodoco/astrid-runtime: release/18/plan-136`; each cut 13 Dec 2026 from its `release/18/main` (the Runtime branch on the Lead's V5 ruling, [#4341](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7672212378)) |
 | [137 Predictable timeline transfers](../../../plans/137-predictable-timeline-archives/plan.md) | 18 | ARC-1 and ARC-2 can start independently after activation | `banodoco/astrid-agent: release/18/plan-137`; `banodoco/astrid-app: release/18/plan-137`; `banodoco/astrid-dev: release/18/plan-137`; each cut 13 Dec 2026 from its `release/18/main` |
-| [138 Local graphics in the Stage](../../../plans/138-portable-producers-in-the-stage/plan.md) | 18 | PG-1 needs the pinned local installation. Only PG-5 requires both earlier landings | `banodoco/astrid-agent: release/18/plan-138`; `banodoco/astrid-app: release/18/plan-138`; `banodoco/astrid-dev: release/18/plan-138`; each cut 13 Dec 2026 from its `release/18/main` |
 
 **Entry gate.** Early start, on the fixes lane's terms: land only into `release/18/main`, Release 17's CI and machines first, and rows on files Release 17 holds wait for its freeze. Installed steps (PG-1's pinned installation, TF-1 to TF-4) wait for an installed candidate. Reconcile open 125/128 and 126 work with the Lead. Attach pinned, sanitized fixture data and necessary trace excerpts to the card before dispatch. One checkout per worker.
 
@@ -65,8 +64,8 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 
 ## Roles
 
-- **Orchestrator:** accountable for all three projects, permits, acceptances, joins and status. Record its live session at activation.
-- **Dispatcher:** `timeline-fit-deployer`. Plans: 136, 137 and 138. Host: `i-034273ed68e01968a`, recorded at activation under [R163](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7874162737): it shares the host with Steerable Motion and keeps a separate state directory for this lane at `~/.local/state/astrid-dispatch/timeline-fit`. The retained Claude Code host `session_011EzfW3SABzR8hdbAU5mw5P` is not serving; preserve its records and start no writer there. That dispatcher starts the Plan 138 `R` S-route reviewer. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
+- **Orchestrator:** accountable for 136 and 137, their permits, acceptances, joins and status. Retain the Release 18 evidence for 138. Record its live session at activation.
+- **Dispatcher:** `timeline-fit-deployer`. Plans: 136, 137. Host: `i-034273ed68e01968a`, recorded at activation under [R163](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7874162737): it shares the host with Steerable Motion and keeps a separate state directory for this lane at `~/.local/state/astrid-dispatch/timeline-fit`. The retained Claude Code host `session_011EzfW3SABzR8hdbAU5mw5P` is not serving; preserve its records and start no writer there. That dispatcher starts the Plan 138 `R` S-route reviewer. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Claims, starts and READY-PROOF receipts go on the plan boards; proof decisions, holds and reviews stay with the orchestrator role. No plan managers.
 - **Programmatic dispatch:** on
 - **Dispatch routes:** `N` authors through `scripts/ember_runner.py`, `X` through `scripts/glm_runner.py`, `S` through Opus subagents, under the same dispatcher.
 - **Permit at activation:** write one expiring local permit for `timeline-fit-deployer`, outside the checkout. Grant each READY card explicitly, or set `grant_ready: true` with `grant_defaults.claims_left` (what the hosted runs leave unproved) and a `grant_defaults.paths` entry for each repository's short name; a permit that sets `grant_ready` and omits either field fails the pass before anything starts ([grant every READY card](../../../docs/task-dispatch.md#grant-every-ready-card)).
@@ -83,6 +82,10 @@ For a restart, recover the [claim and proof inventory](../evidence/restart-revie
 - **Manager board, Plan 138:** https://github.com/banodoco/astrid-dev/issues/4452
 
 ## Standing rulings
+
+- **Plan 138 handoff, 27 Dec 2026.** The R19 receiving lane is [timeline-integration](../../19/briefs/timeline-integration.md). Preserve [R18 evidence #4452](https://github.com/banodoco/astrid-dev/issues/4452), custodies, holds and review counts. The following R18 entry is historical only.
+
+> | [138 Local graphics in the Stage](../../../plans/138-portable-producers-in-the-stage/plan.md) | 18 | PG-1 needs the pinned local installation. Only PG-5 requires both earlier landings | `banodoco/astrid-agent: release/18/plan-138`; `banodoco/astrid-app: release/18/plan-138`; `banodoco/astrid-dev: release/18/plan-138`; each cut 13 Dec 2026 from its `release/18/main` |
 
 - **Early start and routes (owner, 13 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)):** the lane runs now under the Entry gate's early-start terms, on the Routes above.
 - **Placement:** one R18 lane for the three product projects. Keep the independent format and R19 adoption separate (owner, 13 Dec 2026, [scope request](https://github.com/banodoco/astrid-dev/pull/4428)).

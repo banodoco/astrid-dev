@@ -1,16 +1,18 @@
 # Local graphics in the Stage
 
+> **27 Dec 2026 (Option b approved by owner `#6098/8107586180`, `#4449/8107585236`; `#6179` draft as a whole stays PROPOSAL ONLY — DO NOT MERGE):** All 34 checked Release 18 rows (`PG-1..PG-5a`, `R`, `R1.1..R1.24`, `#5839`) remain closed and landed on `release/18/main`, and TF-4 plus the Remotion part of TF-3 are recorded as unsupported on frozen Release 18. Only the unfinished Remotion clip-copy support (`astrid/core/rendering/registry.py`, `astrid/packs/rendering/actions/render/task_adapter.py`, real registered descriptor) and real-identity recipe (`R19-CC1`) carry into Release 19 `timeline-integration` after Plan 128 and Plan 125/`EA-2f` landings (scope and routing decision only; R18 candidate remains frozen and publication held).
+
 **Project:** Local graphics in the Stage
 
 **Goal:** A creator can inspect and adjust a generated graphic, compare it with a rendered copy and reopen the project on a machine with the registered descriptor but no executable producer.
 
 **Status:** active
 
-**Owner:** timeline-fit-orchestrator
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** 7–12 engineering days provisionally, including 1–2 for installed capability checks and 2–3 for local render, transfer and recovery proof. Re-estimate after PG-1 measures the host. Queue time for a shared machine is separate.
 
-**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and scoped RESUME. Confirm the installed local producer subset and execution limits in D1.
+**Waiting on:** Release 19 · [timeline-integration](../../releases/19/briefs/timeline-integration.md). Only R19-CC1 after Plan 128 and 125/EA-2f land. The 34 closed tasks stay closed.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 
