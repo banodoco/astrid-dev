@@ -1,0 +1,125 @@
+{
+  "format": "probe2-gate-preflight-v1",
+  "schema": "astrid.probe2-gate-preflight.pins",
+  "recorded": "2026-12-27",
+  "lane": "open-h3",
+  "release": "19",
+  "probe": "Probe 2 / MOD-9a",
+  "style": "Mirrors tools/p4-d73-pinned-launch.sh (banodoco/astrid-agent): a format marker, one full-40-hex sha plus tree per pinned checkout, and the exact file:line each derived value is read from. A pin is asserted, never inferred.",
+
+  "checkouts": {
+    "agent": {
+      "repo": "banodoco/astrid-agent",
+      "branch": "release/19/plan-151",
+      "sha": "7e038dddb47c7d4a1e312c8a6f7356c5c6e60bc0",
+      "tree": "c346a8d8068a2464b558ba3456e592a9eed0e3a8"
+    },
+    "agent_mod": {
+      "repo": "banodoco/astrid-agent",
+      "branch": "release/19/plan-149",
+      "sha": "132580d204ca0fc54cdbcf83fc82ff7601a02a08",
+      "tree": "77c6e9c6cd8424a9f71ef865d0da55614d95d6df"
+    },
+    "steerable": {
+      "repo": "banodoco/Steerable-Motion",
+      "branch": "release/19/plan-151",
+      "sha": "8b79396f1f97e237ead7595dcb9d6cdf5d352b1b",
+      "tree": "2b237ef886dca455e4f290906d517e02d45f5b02"
+    },
+    "runtime": {
+      "repo": "banodoco/astrid-runtime",
+      "lock": "runtime.lock.json",
+      "source_commit": "759fa41ed83e8004abd610966379a6e942902c29",
+      "producer": "astrid-runtime",
+      "lock_sha256": "4d7b694ab71ebf0425076cc8bd4182cf6f7de4b17718aef5d58412eb4a08fc89"
+    },
+    "dev_records": {
+      "repo": "banodoco/astrid-dev",
+      "branch": "main",
+      "sha": "34392d4879e356b5277a8e8ae2cd00480fa1ccfe"
+    }
+  },
+
+  "engine_recipe": {
+    "engine": "comfyui",
+    "platform": "linux-x86_64-cu130",
+    "manifest_path": "astrid/packs/vibecomfy/extensions/generation.engine/comfyui.yaml",
+    "manifest_read": "astrid/packs/vibecomfy/extensions/generation.engine/comfyui.yaml:7-9 (platform linux-x86_64-cu130 -> path packs/runpod/recipe.linux-cu130.json, sha256 876cf544...)",
+    "recipe_path": "astrid/packs/runpod/recipe.linux-cu130.json",
+    "recipe_sha256": "876cf5445acaf102205129e52e499ba846fa090a70ec6c824d8d5d64eb3ccb38",
+    "pins_path": "astrid/packs/runpod/pins.json",
+    "pins_sha256": "26c6165a584b3b91ae2c330fcb42b9006042168cd1766c94f7c9023f9709c212",
+    "pins": {
+      "comfy_commit": {
+        "value": "6bfaacc67c2103481e5f0c84d75257cd0581d86a",
+        "read_from": "astrid/packs/runpod/pins.json:11",
+        "via": "astrid/core/generation/engine_recipe.py:519 engine_source_revision('comfyui','linux-x86_64-cu130','comfyui') reached from astrid/core/generation/engine_facts.py:316 comfy_commit() and astrid/packs/h3_av/shared/generation.py:971 facts().comfy_commit()"
+      },
+      "comfy_version": {
+        "value": "==0.36.0",
+        "read_from": "astrid/packs/h3_av/shared/generation.py:972",
+        "via": "native_runtime_requirements()"
+      },
+      "torch": {
+        "value": "==2.10.0+cu130",
+        "read_from": "astrid/packs/h3_av/shared/generation.py:973",
+        "via": "native_runtime_requirements() packages.torch"
+      },
+      "launch_flags": {
+        "value": ["--use-ck-attention", "--disable-comfy-compiler"],
+        "read_from": "astrid/packs/h3_av/shared/generation.py:974",
+        "via": "native_runtime_requirements() launch_flags"
+      },
+      "loader": {
+        "value": "astrid/packs/cloud_tools/modal_worker.py:233 load_recipe(ENGINE, PLATFORM)",
+        "read_from": "astrid/packs/cloud_tools/modal_worker.py:55 (import), 233 (call)"
+      }
+    },
+    "pin_consumers_tested_by": [
+      "tests/packs/cloud_tools/test_modal_worker.py:383 (recipe comfyui revision == 6bfaacc67c2103481e5f0c84d75257cd0581d86a)"
+    ]
+  },
+
+  "probe_ceilings": {
+    "refuse_dense_bhqk_at_or_above_tokens": 12288,
+    "peak_vram_delta_mib_max": 256,
+    "step_time_pct_max_vs_standalone_ramp": 5,
+    "modal_total_usd_max": 50,
+    "modal_only": true,
+    "includes": ["setup", "idle time", "storage", "execution", "cleanup"],
+    "sole_holder": "open-h3-orchestrator",
+    "authorization": [
+      "banodoco/astrid-dev#5140#issuecomment-8095514537",
+      "banodoco/astrid-dev#5678#issuecomment-8095506055"
+    ],
+    "recorded_at": [
+      "plans/151-open-h3-control-layer/tasks.md (OH3-3 row, Progress cell)",
+      "plans/151-open-h3-control-layer/inputs.md:47 (D5)",
+      "plans/149-composable-signals-and-modulation/inputs.md:88 (D4)"
+    ],
+    "path": "existing managed Modal L40S / ck-attention",
+    "forbidden": ["RunPod", "DIAL", "Probe 1", "paid retries", "R18 resources", "new permissions"]
+  },
+
+  "cost_bound_mechanism": {
+    "deployment_pin": "astrid/packs/cloud_tools/extensions/generation.machine/machine.py:67-79 (DEPLOYMENT)",
+    "image_id_key": "image_id",
+    "image_id_unset_at": "astrid/packs/cloud_tools/extensions/generation.machine/machine.py:71 (null until the Qualifier records a deployed worker)",
+    "price_keys": ["usd_micros_per_second", "setup_usd_micros", "storage_usd_micros", "transfer_usd_micros"],
+    "price_keys_unset_at": "astrid/packs/cloud_tools/extensions/generation.machine/machine.py:75-78",
+    "ceiling_fn": "astrid/packs/cloud_tools/extensions/generation.machine/machine.py:216-226 (conservative_ceiling)",
+    "pricing_fn": "astrid/packs/cloud_tools/extensions/generation.machine/machine.py:229-246 (deployment_pricing; priced=False while prices are null)",
+    "overage_error": "astrid/packs/cloud_tools/extensions/generation.machine/machine.py:109-110 (CostOverageError); raised at :465-469"
+  },
+
+  "claim_mechanism": {
+    "reserve_submit": "astrid/core/execution/machine_attempts.py:172-179 (INSERT ... ON CONFLICT DO NOTHING)",
+    "paid_journal": "astrid/core/execution/machine_host.py:73-80 (_PaidCallJournal: one budget funds one host-admitted attempt, even across task retries)"
+  },
+
+  "reconciliation_mechanism": {
+    "reconciler": "astrid/core/execution/reconciler.py:287-288 (ExecutionReconciler)",
+    "per_call_runner": "astrid/core/execution/machine_attempts.py:503 run_per_call (submit once or reattach)",
+    "pending_probe": "astrid/core/execution/machine_attempts.py:440 paid_submission_pending"
+  }
+}

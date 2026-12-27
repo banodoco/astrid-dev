@@ -1,10 +1,12 @@
 # Real-GPU proof of generation
 
+> **27 Dec 2026 (Owner-approved pre-Final split & Plan 34 D2, [#6098/8127783753](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8127783753) & [#6098/8109847425](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8109847425)):** Paused on Release 18 preserving open rows `MS2`, `MS3`, `Q3`, `R` (`0/1`), with live spend caps and Q3 reconciliation routed to Release 19 evidence planning only (`$0` additional spend; broader A–G budget request does not block R18). **Custodian:** `portable-generation-orchestrator` (`#4080` / `#4086`). **Restart condition:** written owner spend GO (`34 D2` spend/trial caps, `MS2` <=$2 / `MS3` <=$5), pinned release candidate, and `133/M7a`+`M8`.
+
 **Project:** Real-GPU proof of generation
 
 **Goal:** Creators can see which local, RunPod and Modal combinations actually returned usable media on the selected release candidate and which remain unsupported.
 
-**Status:** active
+**Status:** paused
 
 **Owner:** portable-generation-orchestrator
 
