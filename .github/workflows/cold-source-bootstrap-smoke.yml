@@ -77,6 +77,21 @@ jobs:
           assert "astrid-runtime" not in data["different_from_pin"], data["different_from_pin"]
           print("runtime lock pin", pin, "matches the release/18/main Agent pin")
           PY
+          python3 - "$RUNNER_TEMP/resolve.json" <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          # resolve --json reports development_heads, so --expect must accept exactly
+          # those heads: a lock-pinned Runtime is validated by its pin, not the branch tip.
+          data = json.load(open(sys.argv[1]))
+          argv = ["python3", "env/dev/releases.py", "18", "--check"]
+          for repo, sha in data["development_heads"].items():
+              argv += ["--expect", f"{repo}={sha}"]
+          print("require --expect", " ".join(argv[4:]))
+          subprocess.run(argv, check=True)
+          print("releases.py 18 --check --expect accepts the resolve --json development_heads")
+          PY
       - name: F3 - clone the release sources at the pin
         run: |
           set -euo pipefail

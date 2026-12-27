@@ -765,6 +765,53 @@ class RuntimeLockPinTests(AstridCloudTest):
         self.assertEqual(data["different_from_pin"], [])
         self.assertEqual(self.checkouts, [])
 
+    def test_expect_accepts_development_heads_when_runtime_is_lock_pinned(self):
+        # resolve --json reports the lock-pinned Runtime; --expect must accept exactly
+        # those heads instead of comparing against the raw release branch tip.
+        self._run(["resolve", "--release", "18", "--json"], pins=self._pins())
+        heads = json.loads(self.out.getvalue())["development_heads"]
+        self.assertEqual(heads["astrid-runtime"], self.PIN)
+        self.assertNotEqual(heads["astrid-runtime"], HEADS["astrid-runtime"])
+        argv = ["18"]
+        for repo, sha in heads.items():
+            argv += ["--expect", f"{repo}={sha}"]
+        self._run(argv, pins=self._pins())
+        data = json.loads(((self.root / "current").resolve() / "snapshot.json").read_text())
+        self.assertEqual(data["development_heads"]["astrid-runtime"], self.PIN)
+        self.assertEqual(self.checkout_pins["astrid-runtime"], self.PIN)
+
+    def test_expect_rejects_raw_branch_head_when_runtime_is_lock_pinned(self):
+        old = self._make_current()
+        with self.assertRaises(SystemExit) as caught:
+            self._run(
+                ["18", "--expect", f"astrid-runtime={HEADS['astrid-runtime']}"],
+                pins=self._pins(),
+            )
+        self.assertIn("expected", str(caught.exception))
+        self.assertIn("Selection unchanged.", str(caught.exception))
+        current = self.root / "current"
+        self.assertEqual(current.readlink(), Path(old.name))
+        self.assertEqual(current.resolve(), old.resolve())
+        self.assertEqual(self.checkouts, [])
+
+    def test_expect_accepts_explicit_runtime_override_branch_head(self):
+        # Ahead-of-Agent mode keeps the explicit branch, so --expect also matches its
+        # head rather than a pin the resolver never applied.
+        self._run(
+            [
+                "18",
+                "--branch",
+                "astrid-runtime=integration",
+                "--expect",
+                f"astrid-runtime={HEADS['astrid-runtime']}",
+            ],
+            pins=self._pins(),
+        )
+        data = json.loads(((self.root / "current").resolve() / "snapshot.json").read_text())
+        self.assertEqual(data["development_heads"]["astrid-runtime"], HEADS["astrid-runtime"])
+        self.assertEqual(data["lock_pins"], {})
+        self.assertIsNone(self.checkout_pins["astrid-runtime"])
+
 
 if __name__ == "__main__":
     unittest.main()
