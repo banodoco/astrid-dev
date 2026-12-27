@@ -909,10 +909,12 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertNotIn("detached", finished)  # The pass wrote its result: no detached pass is open any more.
         receipt, = d.receipts(self.args.state_dir)
         self.assertEqual((receipt["status"], receipt["runner"], receipt["head_sha"]), ("READY-PROOF", child, "b" * 40))
+        # The pass records completion before its interpreter flushes redirected
+        # stdout. Wait for the same child exit before consuming its final report.
+        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
         log, = (self.args.state_dir / "passes").glob("plan-125-*.log")
         report = json.loads(log.read_text())  # The pass's own output, where the launcher sent it.
         self.assertEqual(report["results"], [dict(status="READY-PROOF", card="RS1.18")])
-        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
         # A later --status lists no detached pass any more.
         self.assertEqual(self.status()["detached"], [])
 
@@ -4708,6 +4710,96 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
             d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
         reservation.assert_not_called()
+
+
+class DispatchScopeReaderTests(unittest.TestCase):
+    """Use the real target reader, since a stub returning the requested repo hides disagreement."""
+
+    def setUp(self):
+        self.row = SimpleNamespace(
+            task_id="R1.5", route="X", outcome="Preview a selection", depends_on="—",
+            scope=("astrid-agent astrid/core/pack/pack_management.py; "
+                   "Runtime astrid_runtime/update.py; App `src/integrations/runtime/client.ts`"),
+            proof=("Agent `tests/core/pack/test_pack_management.py`; "
+                   "Runtime `tests/test_pack_management.py`; App `src/client.test.ts`"),
+        )
+        self.ctx = SimpleNamespace(rows=[self.row], lane=None, release=19, run_id=None,
+                                   lane_path="releases/18/briefs/steerable-motion.md",
+                                   lane_text="**Lane:** steerable-motion\n**Orchestrator:** signing `motion`\n",
+                                   path=Path("plans/142-pack-relationships"), inputs="", plan="",
+                                   repository="banodoco/astrid-dev", branch_record="")
+        self.pairs = {"banodoco/" + name: "release/19/plan-142" for name in
+                      ("astrid-app", "astrid-agent", "astrid-runtime", "vibecomfy")}
+        for obj, attr, result in [
+            ("otto.config", "load_workspace", SimpleNamespace()),
+            ("records", "source_repository", self.ctx.repository),
+            ("otto_dev", "_dev_context", self.ctx),
+            ("otto_dev", "_dev_board", {"number": 4871}),
+            ("otto_dev", "_dev_branch_pairs", self.pairs),
+        ]:
+            patcher = patch(f"{obj}.{attr}", return_value=result)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def specs(self, *repos):
+        grant = {"repo": repos[0], "also": {repo: {"paths": ["src"]} for repo in repos[1:]}}
+        return d.card_specs("142", "R1.5", grant, self.ctx)
+
+    def test_literal_and_alias_targets_use_the_same_reader_and_per_repo_proof(self):
+        repos = d.card_repositories(self.ctx, self.row)
+        self.assertEqual(repos, ["banodoco/astrid-agent", "banodoco/astrid-runtime", "banodoco/astrid-app"])
+        specs = self.specs(*repos)
+        self.assertEqual([s.repo for s in specs], repos)
+        self.assertTrue(all(s.plan_branch == "release/19/plan-142" for s in specs))
+        self.assertEqual([d.runner.extract_proof_selectors("", s.proof, s.repo) for s in specs],
+                         ["tests/core/pack/test_pack_management.py", "tests/test_pack_management.py",
+                          "src/client.test.ts"])
+        d.require_focused_selectors(specs)
+
+    def test_a_single_grant_cannot_drop_aliases_or_choose_an_unlisted_branch(self):
+        with self.assertRaisesRegex(ValueError, "multi-repository"):
+            self.specs("astrid-agent")
+        with self.assertRaisesRegex(ValueError, "names exactly"):
+            self.specs("astrid-agent", "astrid-app")
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            self.specs("astrid-agent", "astrid-app", "astrid-runtime", "vibecomfy")
+        del self.pairs["banodoco/astrid-runtime"]
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            self.specs("astrid-agent", "astrid-runtime", "astrid-app")
+
+    def test_alias_prose_links_and_proof_mentions_cannot_authorize_a_target(self):
+        self.row.scope = ("astrid-app src/view.ts; compare Agent receipts with Runtime and Dev "
+                          "[evidence](https://github.com/banodoco/astrid-runtime/blob/main/a.py)")
+        self.assertEqual(d.named_repositories(self.row), ["banodoco/astrid-app"])
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            self.specs("astrid-app", "astrid-agent")
+
+    def test_every_missing_repository_is_named_before_workflow_lookup(self):
+        self.row.proof = "Agent `tests/core/pack/test_pack_management.py`"
+        specs = self.specs("astrid-agent", "astrid-runtime", "astrid-app")
+        with self.assertRaisesRegex(ValueError, r"missing for banodoco/astrid-runtime, banodoco/astrid-app"):
+            d.require_focused_selectors(specs)
+
+    def test_vibecomfy_label_and_override_agree_without_accepting_other_targets(self):
+        self.row.scope = "VibeComfy `src/y.py` and `docs/z.md`"
+        self.row.proof = "test_check_docs.py"
+        self.assertEqual(d.card_repositories(self.ctx, self.row), ["banodoco/vibecomfy"])
+        self.assertEqual(self.specs("VibeComfy")[0].repo, "banodoco/vibecomfy")
+        self.assertEqual(d.runner.resolve_target(self.pairs, {"vibecomfy"}, "VibeComfy"),
+                         "banodoco/vibecomfy")
+        for other in ("astrid-app", "unknown/VibeComfy", "vibecomfy-extra"):
+            with self.subTest(other=other), self.assertRaisesRegex(ValueError, "target disagrees"):
+                self.specs(other)
+
+    def test_config_filenames_and_evidence_links_dont_expand_the_grant(self):
+        self.row.scope = ("App `config/astrid-runtime.json` see "
+                          "[evidence](../astrid-agent/notes.md) and astrid-dev#123")
+        self.assertEqual(d.named_repositories(self.row), ["banodoco/astrid-app"])
+
+    def test_proof_selectors_still_need_labels(self):
+        self.row.proof = "`tests/core/pack/test_pack_management.py`"
+        with self.assertRaisesRegex(ValueError, "label every proof selector"):
+            self.specs("astrid-agent", "astrid-runtime", "astrid-app")
 
 
 class ManagedRoutingOverrideTests(unittest.TestCase):

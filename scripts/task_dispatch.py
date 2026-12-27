@@ -530,31 +530,13 @@ def check_grant_ready(permit):
         raise ValueError(f"grant_defaults: {exc}") from None
 
 
-# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
-# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
-# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
-_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_ALIASES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
-# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
-# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
-_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
-                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
-                 for alias, repo in _ALIASES.items()}
-
-
 def scope_text(scope):
-    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
-    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
-    alias by that repository, as it does after a literal name."""
-    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], scope or "")
+    return dev._dev_dispatch_scope(scope)
 
 
 def named_repositories(row):
-    """The repositories a card's outcome and Scope name by a name of their own: literally
-    (`_dev_card_repositories`) or through an alias labelling paths, each as `banodoco/<name>`."""
-    scope = scope_text(row.scope)
-    named = {name.casefold() for name in dev._dev_card_repositories(row)}
-    named.update(name for name in landing_scope.scope_paths(scope) if name)
-    return [f"banodoco/{name}" for name in named]
+    """Full repository names using the same scope reader as the launcher."""
+    return [f"banodoco/{name}" for name in dev._dev_dispatch_repositories(row)]
 
 
 def card_text(row):
@@ -631,7 +613,7 @@ def card_paths(row, repo):
     allowed paths (those under no repository name apply to every repository). A link's target names
     evidence, not a write, and a glob or a brace list is nothing the runner can match (`_check_scope`),
     so none counts. [] when nothing is left."""
-    named = landing_scope.scope_paths(re.sub(r"\]\([^)]*\)", "]", scope_text(row.scope)))
+    named = landing_scope.scope_paths(scope_text(row.scope))
     short = repo.rsplit("/", 1)[-1].casefold()
     found = []
     for path in named.get(None, []) + named.get(short, []):
@@ -2232,6 +2214,26 @@ def check_upstream(ctx, spec, base):
             raise ValueError(f"unverified dependency {label}: {exc}") from exc
 
 
+def require_focused_selectors(specs):
+    """Check all write targets before the first workflow lookup. Never start a partial grant."""
+    missing = []
+    for subject in specs:
+        if runner.records_proof_route(subject.repo) or runner.extract_proof_selectors(
+                "", subject.proof, subject.repo):
+            continue
+        detail = subject.repo
+        if subject.repo == "banodoco/astrid-app":
+            node_tests = runner._APP_NODE_TEST_RE.findall(subject.proof)
+            if node_tests:
+                detail += ("/.github/focused-proof.py runs only Vitest selectors under src/, "
+                           "config/vite/, or supabase/functions/; found non-Vitest "
+                           f"node --test selector(s): {', '.join(dict.fromkeys(node_tests))}")
+        missing.append(detail)
+    if missing:
+        raise ValueError("record focused test selectors on the card before dispatch "
+                         "(missing for " + ", ".join(missing) + ")")
+
+
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     if "managed_profile" in permit:
@@ -2265,19 +2267,9 @@ def prepare(key, admission, permit, args):
         raise ValueError("missing orchestrator identity")
     # A repository without focused-proof.yml proves on its pack PR's own checks only when recorded.
     venue = pack_pr_venue(ctx, grant, spec)
+    require_focused_selectors(specs)
     for subject in specs:
         if not runner.records_proof_route(subject.repo):
-            if not runner.extract_proof_selectors("", subject.proof, subject.repo):
-                if subject.repo == "banodoco/astrid-app":
-                    node_tests = runner._APP_NODE_TEST_RE.findall(subject.proof)
-                    if node_tests:
-                        raise ValueError(
-                            "record focused test selectors on the card before dispatch "
-                            "(banodoco/astrid-app/.github/focused-proof.py runs only Vitest selectors "
-                            "under src/, config/vite/, or supabase/functions/; found non-Vitest "
-                            f"node --test selector(s): {', '.join(dict.fromkeys(node_tests))})"
-                        )
-                raise ValueError("record focused test selectors on the card before dispatch")
             if venue:
                 continue
             workflow = runner.DEFAULT_PROOF_WORKFLOW
