@@ -8087,6 +8087,10 @@ def _dev_complete_state(workspace, args):
         tip = _dev_plan_contained_in(repository, branch, required[repository])
         links.append(f"https://github.com/{repository}/compare/"
                      f"{next(reversed(required[repository]))}...{tip}")
+    # The CLI formerly required at least one plan PR. Only the Dev-only path above
+    # can replace it with verified main ancestry. An empty evidence set cannot close.
+    if not args.pr and (not dev_only or not links):
+        raise ValueError("omit --pr only for a Dev-only release plan with verified sources on main")
     evidence = "; ".join(sorted(links))
     plan = _dev_replace_field(ctx.plan, "Status", "done")
     existing = _dev_field(ctx.plan, "Completion evidence")
@@ -8413,8 +8417,9 @@ def _dev_complete_args(parser):
     _dev_actor_args(parser)
     parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
                         help="must agree with the accountable role")
-    parser.add_argument("--pr", action="append", required=True,
-                        help="merged plan PR URL; repeat for each repository")
+    parser.add_argument("--pr", action="append", default=[],
+                        help="merged plan PR URL; omit only for a Dev-only release plan "
+                             "whose recorded sources are verified on main")
 
 
 def _dev_move_args(parser):
