@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run from the candidate astrid-dev checkout root, with its Python environment active.
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 # An automatic controller refresh must use its own interpreter for all pin reads
 # and installs, even when the wake has activated a different checkout's venv.
 python=python3
