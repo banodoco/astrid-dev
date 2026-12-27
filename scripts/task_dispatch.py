@@ -3327,12 +3327,22 @@ def resume_proof(args, permit, holder):
         key = f"{row['plan']}/{row['card']}"
         grant = permit_cards(permit).get(key)
         ctx = context(row["plan"])
-        if grant is None and permit.get("grant_ready") is True:
+        derived = grant is None and permit.get("grant_ready") is True
+        if derived:
             grant = ready_grant(permit, row["plan"], row["card"], ctx)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
         specs = [replace(spec, claims_left=grant["claims_left"])
                  for spec in card_specs(row["plan"], row["card"], grant, ctx)]
+        if derived and "holder" in grant:
+            # A fresh admission precedes its own board claim. Recover that exact grant only
+            # for the same holder. A pre-reserved start already bound its holder, and every
+            # repository must match the same grant. proof_step still checks live custody.
+            if grant["holder"] != holder:
+                raise ValueError(f"{holder}: no matching active reservation")
+            before_claim = {k: v for k, v in grant.items() if k != "holder"}
+            if proof_authority(permit, specs[0], before_claim) == row["authority"]:
+                grant = before_claim
         job = proof_job(permit, holder, row, grant, specs[0])
         others = []
         # A holder that wrote several repositories publishes once: each other repository's proof
