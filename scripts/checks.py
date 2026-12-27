@@ -764,11 +764,10 @@ def _rule_homes(context):
 
 
 def _markdown_links(context):
-    from check_docs import read, CATALOG, README, local_links
+    from check_docs import CATALOG, README, local_links_batch
     root = context.root
     if not _catalog_ready(context):
         return []
-    errors = []
     mandatory = [README, CATALOG, Path(f'{VISION}/README.md'),
                  Path(f'{VISION}/templates/subject.md'),
                  Path('CONTRIBUTING.md'),
@@ -791,10 +790,7 @@ def _markdown_links(context):
     if tracked:
         mandatory = [path for path in mandatory
                      if (path.relative_to(root) if path.is_absolute() else path) in tracked]
-    for path in sorted(set(mandatory)):
-        errors.extend(local_links(root, path))
-
-    return errors
+    return local_links_batch(root, sorted(set(mandatory)))
 
 
 def _link_anchors(context):

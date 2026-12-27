@@ -38,6 +38,8 @@
 
 **Review rounds:** Recommended: no review stop, and one final review of at most 2 rounds, because the change is small but touches what a commit may contain. Adopted by the owner on 21 November 2026 (D4): one review at the end, by a reviewer that did none of the work; at most 3 rounds since the Lead's exception, approved by the owner on 1 December 2026.
 
+**R19 witness tuple (re-pinned 26 Dec 2026):** `astrid-app` `release/19/main` @ `1b0933371d` · `astrid-agent` `release/19/main` @ `d459c13c` · `astrid-runtime` `release/19/main` @ `fb305cc0`; RF.1 executes on this tuple, with the Plan 77 SV-2 `head_busy` fix already present — see the [molten witness run-sheet](../../releases/19/evidence/molten-witness-run-sheet.md) (release-19-lead DECISION `R19-MW-WITNESS-PREP`, 26 Dec 2026).
+
 **Run start:** Lane [molten-workspace](../../releases/19/briefs/molten-workspace.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); Release 19 carries RF.1 and D2 only, the rest of Plan 78 landed in Release 15. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 Ten statements for the owner to strike or keep:

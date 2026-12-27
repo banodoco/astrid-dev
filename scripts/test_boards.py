@@ -122,6 +122,16 @@ class BoardsTest(unittest.TestCase):
         self.assertIn("page=2", m.call_args[0][0])
 
 
+    def test_board_cutover_excludes_the_still_open_archive(self):
+        old = {"title": "board: release 18 lead (archived, see #6098)", "number": 4341, "state": "open"}
+        new = {"title": "board: release 18 lead", "number": 6098}
+        with mock.patch.object(boards, "api", return_value={"items": [new, old]}), \
+                mock.patch.object(boards, "lane_names", return_value=[]):
+            self.assertEqual(boards.find_boards("18"), [new])
+        for issue in (old, dict(new, state="closed")):
+            with self.assertRaisesRegex(ValueError, "archived or closed"):
+                boards.check_root_run(issue, "org/repo", issue["number"], "r18")
+
     def test_find_boards_discovers_initiative_lead_board(self):
         initiative = {
             "title": "board: initiative lead — Astrid Programme & Cross-Release Intake",
@@ -250,13 +260,27 @@ class MailboxTest(unittest.TestCase):
         text.write_text("from file\n", encoding="utf-8")
         done = mock.Mock(stdout="https://github.com/banodoco/astrid-dev/issues/9#issuecomment-777\n")
         with mock.patch.dict("os.environ", {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards, "api", return_value={"body": "Board\n\nrun: example"}) as read, \
                 mock.patch.object(boards.subprocess, "run", return_value=done) as run:
             code, out, _ = self.run_main("post", "--to", "all", "--type", "STATUS", "--file", str(text), "--board", "9")
+        read.assert_called_once_with("/repos/banodoco/astrid-dev/issues/9")
         self.assertEqual((code, out.strip()), (0, "777"))
         argv, kwargs = run.call_args
         self.assertEqual(argv[0], ["gh", "issue", "comment", "9", "--repo", "banodoco/astrid-dev", "--body-file", "-"])
         self.assertIn("from file", kwargs["input"])
         self.assertTrue(kwargs["check"])
+
+    def test_carried_root_protects_ordinary_replies_too(self):
+        boards.save_identity(dict(IDENTITY, run="new-lane"))
+        issue = {"title": "Lane", "body": "Lane\r\nrun: old-lane\r\n\r\nrun: example"}
+        with mock.patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards, "api", return_value=issue), \
+                mock.patch.object(boards.subprocess, "run") as send:
+            code, _, err = self.run_main("post", "--to", "all", "--type", "RESPONSE",
+                                         "--text", "receipt", "--board", "9")
+        self.assertEqual(code, 1)
+        self.assertIn("declares run old-lane", err)
+        send.assert_not_called()
 
     def test_create_comment_rejects_unexpected_permalink_output(self):
         bad_outputs = (
@@ -271,6 +295,28 @@ class MailboxTest(unittest.TestCase):
                         mock.patch.object(boards.subprocess, "run", return_value=mock.Mock(stdout=stdout)):
                     with self.assertRaisesRegex(ValueError, "unexpected `gh issue comment` output"):
                         boards.create_comment(9, "body")
+
+    def test_one_directed_reply_preserves_identity_and_verifies_the_live_destination(self):
+        boards.save_identity(IDENTITY)
+        done = mock.Mock(stdout="https://github.com/banodoco/astrid-dev/issues/9#issuecomment-777\n")
+        args = ["post", "--board", "9", "--board-run", "original", "--to", "lane",
+                "--to-session", "worker", "--type", "REQUEST", "--text", "receipt"]
+        with mock.patch.dict(os.environ, {"ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"}), \
+                mock.patch.object(boards, "api") as read, mock.patch.object(boards.subprocess, "run", return_value=done) as send:
+            self.assertEqual(self.run_main(*args, "--dry-run")[0], 0)
+            read.assert_not_called()
+            for issue in ({"body": "run: different"}, {"body": "Heading\n\nrun: example"},
+                          {"state": "closed", "body": "run: original"}):
+                read.return_value = issue
+                self.assertEqual(self.run_main(*args)[0], 1)
+            self.assertEqual(self.run_main(*args, "--type", "STATUS", "--slot", "test")[0], 1)
+            send.assert_not_called()
+            read.return_value = {"body": "run: original\n\nNote."}
+            self.assertEqual(self.run_main(*args)[0:2], (0, "777\n"))
+            send.assert_called_once()
+            self.assertIn("run: original\n", send.call_args.kwargs["input"])
+            self.assertIn("to_session: worker\n", send.call_args.kwargs["input"])
+        self.assertEqual(boards.load_identity(), IDENTITY)
 
     def test_inbox_lists_mine_and_advances_unless_peek(self):
         boards.save_identity(IDENTITY)
@@ -302,6 +348,217 @@ class MailboxTest(unittest.TestCase):
         code, _, err = self.run_main("inbox")
         self.assertEqual(code, 1)
         self.assertIn("whoami --set", err)
+
+
+class ScheduledReportTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.home.cleanup)
+        env = mock.patch.dict(os.environ, {"ASTRID_BOARD_IDENTITY": self.home.name + "/id.json",
+                                          "ASTRID_DEV_REPOSITORY": "banodoco/astrid-dev"})
+        env.start()
+        self.addCleanup(env.stop)
+        boards.save_identity(dict(IDENTITY, name="release-19-lead", board=5140))
+        reader = mock.patch("otto.boards.default_board_reader")
+        self.reader = reader.start().return_value
+        self.reader.get_issue.return_value = {"body": "Board"}
+        self.addCleanup(reader.stop)
+        self.args = ["post", "--type", "STATUS", "--to", "all", "--slot", "release-19@12",
+                     "--state", "blocked", "--next", "2026-12-26T14:00:00Z", "--ack", "42,43"]
+        self.text = ("RIGHT: admission checked\nWRONG: missing proof\nNOW: repair\nLAST: none\n"
+                     "did-ref: 55/LS-7 diagnosed https://github.com/org/dev/pull/42\n"
+                     "ask: verify the Runtime target")
+        self.deep = "window: 6h\npattern: stuck\nevidence: observed\nchange made: tested\nescalation: none"
+        self.review = ["post", "--type", "DEEP", "--slot", "6h-1200", "--board", "5709", "--to", "all"]
+
+    def invoke(self, args, text, expected=0):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = boards.main([*args, "--text", text])
+        self.assertEqual(code, expected, err.getvalue())
+        return err.getvalue() if expected else out.getvalue()
+
+    def test_round_trip(self):
+        from otto.boards import parse_message
+        from otto.checkin import parse_checkin
+        with mock.patch("otto.boards.read_messages") as read, mock.patch("otto.boards.post_message") as post:
+            msg = parse_message(self.invoke([*self.args, "--dry-run"], self.text))
+            self.assertEqual(parse_checkin(msg.body), dict(slot="release-19@12", state="blocked",
+                             did=1, blocked=1, ack=[42, 43], next="2026-12-26T14:00Z"))
+            self.assertEqual(msg.message_id, "checkin:astrid-dev:release-19-lead:release-19@12")
+            self.assertEqual(msg.to_session, "all")
+            read.assert_not_called()
+            post.assert_not_called()
+
+    def test_legacy_and_interrupt(self):
+        raw = ("check-in: blocked | slot=s | did=1 | blocked=1 | ack=42 | next=2026-12-26T14:00:12Z\n"
+               + self.text)
+        self.assertIn("next=2026-12-26T14:00Z", self.invoke([*self.args[:5], "--dry-run"], raw))
+        with mock.patch("otto.boards.post_message") as post:
+            self.assertIn("did must equal", self.invoke(self.args[:5], raw.replace("did=1", "did=50"), 1))
+            self.assertIn("duplicate", self.invoke(self.args, self.text + "\n" + self.text.splitlines()[4], 1))
+            self.assertIn("exactly one", self.invoke(self.args[:5], raw + "\n" + raw.splitlines()[0], 1))
+            self.assertIn("invalid", self.invoke(self.args[:5], raw.replace("ack=42", "ack=foo"), 1))
+            self.assertIn("ask", self.invoke(self.args, self.text.split("ask:")[0], 1))
+            post.assert_not_called()
+        urgent = ["post", "--to", "all", "--type", "BLOCKED", "--dry-run"]
+        self.assertIn("did=50", self.invoke(urgent, raw.replace("did=1", "did=50")))
+
+    def test_review_routing_and_replay(self):
+        from otto.boards import parse_message
+        with mock.patch("otto.boards.read_messages") as read, \
+                mock.patch("otto.boards.post_message") as post:
+            wrong = [arg if arg != "5709" else "5140" for arg in self.review]
+            self.assertIn("log", self.invoke(wrong, self.deep, 1))
+            self.assertIn("fields", self.invoke(self.review, "window: missing", 1))
+            msg = parse_message(self.invoke([*self.review, "--dry-run"], self.deep))
+            self.assertEqual(msg.message_id, "deep:astrid-dev:release-19-lead:6h-1200")
+            self.assertEqual((msg.from_session, msg.to_session), (IDENTITY["session"], "all"))
+            read.assert_not_called()
+            read.return_value = [(msg, NOW)]
+            self.assertIn("already posted", self.invoke(self.review, self.deep))
+            self.assertIn("different content", self.invoke(self.review, self.deep + " changed", 1))
+            post.assert_not_called()
+            read.return_value = []
+            post.return_value.confirmed_result.return_value = {"url": "https://github.com/example"}
+            self.assertIn("https://github.com/example", self.invoke(self.review, self.deep))
+            self.assertEqual(post.call_args.args[:2], ("banodoco/astrid-dev", 5709))
+            self.assertFalse(post.call_args.kwargs.get("reconcile", False))
+            post.return_value.apply.assert_called_once()
+
+    def test_native_first_writes_two_roles_and_replay(self):
+        """Real routing, send store and readback. Only GitHub is simulated."""
+        from otto import boards as native
+
+        repo = "banodoco/astrid-dev"
+        issue = f"/repos/{repo}/issues/5709"
+        url = f"https://github.com/{repo}/issues/5709"
+        author = {"login": "test-poster"}
+        items = []
+
+        def rest(method, endpoint, payload=None, **kwargs):
+            path = endpoint.partition("?")[0]
+            if method == "POST":
+                self.assertEqual(path, issue + "/comments")
+                n = len(items) + 1
+                items.append(dict(id=n, user=author, body=json.loads(payload)["body"],
+                                  issue_url="https://api.github.com" + issue, html_url=f"{url}#issuecomment-{n}",
+                                  created_at="2026-12-26T14:00:00Z", updated_at="2026-12-26T14:00:00Z"))
+                return items[-1]
+            self.assertEqual(method, "GET")
+            if path == "/user":
+                return author
+            if path == issue:
+                return dict(number=5709, id=9007, title="Log", body="Deep", labels=[], user=author,
+                            comments=len(items), html_url=url, repository_url=f"https://api.github.com/repos/{repo}")
+            if path == issue + "/comments":
+                return list(items)
+            self.assertTrue(path.startswith(f"/repos/{repo}/issues/comments/"), path)
+            return items[int(path.rsplit("/", 1)[-1]) - 1]
+
+        def reader(**kwargs):
+            return native.ConditionalBoardReader(
+                lambda ep, tag: native.FetchResult(200, None, rest("GET", ep)), scope="test", cache_dir=None)
+
+        env = {"OTTO_BOARD_POSTER": author["login"], "OTTO_BOARD_SEND_STORE": self.home.name + "/ops.db",
+               "OTTO_BOARD_TRANSPORT": "rest", "GH_TOKEN": "fixture"}
+        with mock.patch.dict(os.environ, env), mock.patch("otto.effects.github_api", side_effect=rest), \
+                mock.patch("otto.boards.default_board_reader", side_effect=reader):
+            self.assertIn(url + "#issuecomment-1", self.invoke(self.review, self.deep))
+            self.assertIn("already posted", self.invoke(self.review, self.deep))
+            boards.save_identity(dict(IDENTITY, name="release-18-lead", board=6098, run="r18"))
+            self.assertIn(url + "#issuecomment-2", self.invoke(self.review, self.deep))
+            self.assertEqual(len(items), 2)
+
+    def test_silent_fast_pulse_and_fixed_cadence(self):
+        from otto.boards import parse_message
+        args = self.args[:-2]
+        text = self.text.replace(self.text.splitlines()[4], "")
+        msg = parse_message(self.invoke([*args, "--dry-run"], text))
+        later = [x.replace("@12", "@13") for x in args]
+        with mock.patch("otto.boards.read_messages", return_value=[(msg, NOW)]), \
+                mock.patch("otto.boards.post_message") as post:
+            line = self.invoke([*later, "--pulse"], text)
+            self.assertIn("slot=release-19@13", line)
+            post.assert_not_called()
+            post.return_value.confirmed_result.return_value = {"url": "https://github.com/example"}
+            self.invoke(later, text)
+            post.assert_called_once()
+
+    def test_carried_board_refuses_a_mismatched_run_before_binding(self):
+        self.reader.get_issue.return_value = {"title": "Lane", "body": "Lane\r\nrun: prior-run\r\n\r\nbody"}
+        with mock.patch("otto.boards.read_messages") as read, mock.patch("otto.boards.post_message") as post:
+            self.assertIn("declares run prior-run", self.invoke(self.args, self.text, 1))
+            read.assert_not_called()
+            post.assert_not_called()
+
+    def test_previous_actions_not_recounted(self):
+        from otto.boards import parse_message
+        msg = parse_message(self.invoke([*self.args, "--dry-run"], self.text))
+        with mock.patch("otto.boards.read_messages", return_value=[(msg, NOW)]), \
+                mock.patch("otto.boards.post_message") as post:
+            later = [x.replace("@12", "@13") for x in self.args]
+            self.assertIn("already counted", self.invoke(later, self.text, 1))
+            post.assert_not_called()
+
+    def test_preflight_has_no_dispatch_side_effects(self):
+        import task_dispatch as dispatch
+        row = mock.Mock(proof="no tests")
+        with mock.patch.object(dispatch, "context"), mock.patch.object(dispatch.dev, "_dev_task_row", return_value=row), \
+                mock.patch.object(dispatch, "card_repositories", return_value=["banodoco/astrid-agent"]), \
+                mock.patch.object(dispatch, "card_paths", return_value=["scripts/driver.py"]), \
+                mock.patch.object(dispatch, "ready_grant") as grant:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(boards.main(["preflight", "55", "LS-7"]), 1)
+                row.proof = "python -m pytest -q tests/test_driver.py"
+                self.assertEqual(boards.main(["preflight", "30", "UR-18a"]), 0)
+            self.assertIn("tests=missing", out.getvalue())
+            self.assertIn("tests=tests/test_driver.py", out.getvalue())
+            grant.assert_not_called()
+
+    def test_checkout_proof_uses_committed_files_even_if_a_local_file_exists(self):
+        import board_progress as bp
+        import task_dispatch as dispatch
+        root = Path(self.home.name) / "tree"
+        root.mkdir()
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+        git("init", "-q")
+        (root / "tests").mkdir()
+        (root / "tests/test_file.py").write_text("raise AssertionError('must never execute')")
+        git("add", "tests")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "base")
+        sha = git("rev-parse", "HEAD")
+        (root / "tests/test_untracked.py").write_text("")
+        spec = f"banodoco/Astrid-Agent@{sha}={root}"
+        row = mock.Mock(proof="tests/test_file.py::test_two[1-2] tests/test_untracked.py")
+        with mock.patch.object(dispatch, "context"), mock.patch.object(dispatch.dev, "_dev_task_row", return_value=row), \
+                mock.patch.object(dispatch, "card_repositories", return_value=["banodoco/astrid-agent"]), \
+                mock.patch.object(dispatch, "card_paths", return_value=["core/transaction.py"]), \
+                mock.patch.object(dispatch, "ready_grant") as grant:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args = ["preflight", "142", "R1.8"]
+                self.assertEqual(boards.main([*args, "--checkout", spec]), 1)
+                row.proof = "tests/test_file.py::test_two[1-2]"
+                self.assertEqual(boards.main([*args, "--checkout", spec]), 0)
+                self.assertEqual(boards.main([*args, "R1.6", "--checkout", spec]), 1)
+                self.assertEqual(boards.main([*args, "--checkout", spec.replace("Astrid-Agent", "other")]), 1)
+            self.assertIn(f"base={sha} absent=tests/test_untracked.py", out.getvalue())
+            self.assertIn("shared=core/transaction.py cards=R1.6,R1.8", out.getvalue())
+            self.assertIn("no --checkout provided", out.getvalue())
+            grant.assert_not_called()
+        for value in (["bad"], [spec, spec.lower()]):
+            with self.assertRaises(ValueError):
+                bp.checkout_specs(value)
+        with self.assertRaisesRegex(ValueError, "differs from requested"):
+            bp.proof_files((root, "0" * 40), "tests/test_file.py")
+        with self.assertRaisesRegex(ValueError, "repository root"):
+            bp.proof_files((root / "tests", sha), "test_file.py")
+        with self.assertRaisesRegex(ValueError, "repository-relative"):
+            bp.proof_files((root, sha), "../test_file.py")
+        self.assertEqual(git("rev-parse", "HEAD"), sha)
 
 
 if __name__ == "__main__":

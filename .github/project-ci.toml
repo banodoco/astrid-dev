@@ -1,0 +1,27 @@
+# Readiness, workspace, generated views and the live App parser are separate
+# required checks. These are the additional unittest groups for project edits.
+version = 1
+workspace = "."
+test_dir = "scripts"
+tasks = ["test_ci_records_only"]
+project = [
+    "test_check_project_planning",
+    "test_project_contract",
+    "test_records",
+    "test_project_query",
+    "test_project_delivery",
+    "test_project_delivery_parity",
+    "test_export_public_vision",
+    "test_vision_roadmap",
+    "test_checks.ProjectCatalogContractTests",
+    "test_checks.ProjectDeliveryCheckTests",
+]
+
+# These tests read live records from the named project.
+[[by_project]]
+projects = ["110-app-demo-primitive"]
+tests = ["test_run_check_start.TestRunCases.test_check_start_rejects_accountable_template_in_real_plan_110_record"]
+
+[[by_project]]
+projects = ["141-steerable-motion-extraction"]
+tests = ["test_task_dispatch.TaskDispatchTests.test_pack_pr_card_spec_for_plan_141_ex2"]

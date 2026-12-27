@@ -2,7 +2,7 @@
 
 **Lane:** molten-workspace
 **Releases:** 19
-**State:** running — opened 20 Dec 2026 (owner go); Plan 24 starts immediately (App UI over `PreviewPanel`)
+**State:** running — opened 20 Dec 2026 (owner go); Plans 24 and 41 complete on `release/19/main`, lane parked read-only pending R19 freeze (`R19-MW-COMPLETE-PENDING-FREEZE`); `78/RF.1`, `D2` and `24/R1.28` execute at freeze
 **Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host. Plan 24 is **unblocked**: the panel model, Full Screen, side-by-side players and conversational layout operations are App UI over the real `PreviewPanel` and wait on no Release 20 engine and no contract freeze. Each product start still waits on the owner's per-lane launch; nothing beyond the Day-1 safe launch set is claimed, written, migrated or spent.
 **Orchestrator:** `molten-workspace-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026).
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
@@ -62,6 +62,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - **Orchestrator:** accountable for Plans 24, 41 and 78; signs as `molten-workspace-orchestrator` once the owner names it. Owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
 - **Deployer:** `molten-workspace-deployer-manager`. Plans: 24, 41 and 78. At most 3 open writers and 3 new starts per tick. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane molten-workspace deployer` once opened. No plan managers.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
+- **Receiving-proof owner:** `release-19-lead` owns Release 19 qualification ([releases/19/qualification.md](../../19/qualification.md)) and is the single receiving-proof owner until a dedicated R19 Qualifier session is stood up at freeze, at which point custody transfers explicitly on [#5141](https://github.com/banodoco/astrid-dev/issues/5141) (release-19-lead DECISION `R19-MW-WITNESS-PREP`, 26 Dec 2026).
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only.
 
@@ -71,6 +72,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Standing rulings
 
+- **Lane complete, parked pending R19 freeze (`R19-MW-COMPLETE-PENDING-FREEZE`, release-19-lead, 26 Dec 2026, [#5140/8084656460](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8084656460), [#5141/8084657793](https://github.com/banodoco/astrid-dev/issues/5141#issuecomment-8084657793)).** Plans 24 and 41 are complete on `astrid-app:release/19/main@1b0933371d`; the lane is read-only and silent on no-change ticks until R19 freeze or new Lead routing, with `78/RF.1`, `D2` and `24/R1.28` executing at freeze. The turnkey run-sheet is [releases/19/evidence/molten-witness-run-sheet.md](../evidence/molten-witness-run-sheet.md); the receiving-proof owner is `release-19-lead`.
 - **Plan 24 is not gated (owner, 19 Dec 2026).** The lane's original freeze gate is removed for Plan 24: its panel model, Full Screen and layout operations are App UI over the real `PreviewPanel` and ship no engine, no second state owner and no migration. Plan 41 is sequence-bound to Plan 24's component/slot definition, not to the engine. Different files across Plans 24/41/78 are still not independent contracts, so agree shared-file ownership before overlapping edits.
 - **AWS fleet direct execution (release-19-lead, 22 Dec 2026):** On AWS fleet hosts where no local deployer timer or `molten-workspace-deployer-manager` session runs, the fleet parent tick is the wake path and the orchestrator executes eligible `$0` CPU-only lane work directly (single-writer or bounded in-tick subagents, respecting the 3-writer cap and shared-file locks); do not wait for a separate deployer session or enable a local deployer timer without owner direction.
 - **Trust scope (Plan 78).** Local project-pack code is the creator's own and stays trusted build source. This lane adds no sandbox, provenance tier or silence; it removes ceremony rather than checks. Isolation and new grants stay with Plan 15 and the reviewed bridge.

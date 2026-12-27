@@ -1215,7 +1215,8 @@ def resolve_target(pairs: dict[str, str], named: set[str], override: str | None,
         repo = next(iter(pairs))
     else:
         raise ValueError("ambiguous repository: specify a recorded target")
-    if repo.casefold() not in pairs or (named and repo.split("/")[-1] not in named):
+    if repo.casefold() not in pairs or (
+            named and repo.rsplit("/", 1)[-1].casefold() not in {name.casefold() for name in named}):
         raise ValueError("target disagrees with the card or its recorded plan branches")
     return repo.casefold()
 
@@ -1259,7 +1260,9 @@ def load_card_spec(root: Path, plan: str, card: str, *, lane: str | None = None,
     brief_path = str(getattr(ctx, "lane_path", None) or lane or "")
     brief_text = getattr(ctx, "lane_text", None)
     pairs = otto_dev._dev_branch_pairs(ctx) if pairs is None else pairs
-    named = otto_dev._dev_card_repositories(row)
+    # The dispatcher expands path-labelled aliases when it builds a joined
+    # grant. Resolve the same set here, before validating every branch.
+    named = otto_dev._dev_dispatch_repositories(row)
     pinned_sha = landing = ""
     try:
         repo = resolve_target(pairs, named, repo_override, many=multi_repository)

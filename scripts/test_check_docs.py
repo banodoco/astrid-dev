@@ -116,6 +116,30 @@ with TemporaryDirectory() as directory:
             (root / 'README.md').write_text('[ok](plans/) and [missing](absent.md)\n')
             self.assertEqual(len(local_links(root, Path('README.md'))), 1)
 
+    def test_batched_links_preserve_order_missing_files_and_ignored_targets(self):
+        import subprocess
+        from unittest.mock import patch
+        from check_docs import local_links_batch
+        from otto.checks import _gitignored_targets
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", directory], check=True)
+            (root / ".gitignore").write_text("private.md\n")
+            (root / "private.md").write_text("# Hidden")
+            for name in ("first.md", "last.md"):
+                (root / name).write_text("[a](private.md) [b](missing.md)\n")
+            paths = [Path(name) for name in ("first.md", "absent.md", "docs/ledger/archive.md", "last.md")]
+            with patch("otto.checks._gitignored_targets", wraps=_gitignored_targets) as query:
+                findings = local_links_batch(root, paths)
+                query.assert_called_once()
+            self.assertEqual(findings, [
+                "first.md: missing link target missing.md",
+                "first.md: link target private.md is gitignored",
+                "absent.md: missing Markdown source",
+                "last.md: missing link target missing.md",
+                "last.md: link target private.md is gitignored",
+            ])
+
     def test_frozen_ledger_links_are_exempt_but_live_links_are_checked(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

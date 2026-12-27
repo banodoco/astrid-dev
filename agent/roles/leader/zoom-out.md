@@ -54,6 +54,8 @@ The governing idea: **the Lead cannot see the causes it is part of.** It answers
 
 ## Steps
 
+Apply [the independent checks](../../shared/workstreams/check-in.md#verify-the-level-below) in order. When the release assigns a Deep Dive, use its log in place of the ordinary ZOOM post below.
+
 About 20 minutes. Keep it grounded: every claim names a card, and every card names its evidence.
 
 1. **Count what finished.** Run `python3 scripts/boards.py health <N> --hours 6 --only output` on freshly pulled main: the cards ticked done in the window, per active plan, and the total. Add tasks merged and anything landed on each repository's `release/<N>/main`. This number leads the `ZOOM` post; activity (posts, proofs, reruns) is not output. On 5 Dec 2026 the core lane posted about 320 times in a day and ticked no card.

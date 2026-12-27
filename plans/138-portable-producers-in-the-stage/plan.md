@@ -8,11 +8,11 @@
 
 **Status:** active
 
-**Owner:** timeline-fit-orchestrator
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** 7–12 engineering days provisionally, including 1–2 for installed capability checks and 2–3 for local render, transfer and recovery proof. Re-estimate after PG-1 measures the host. Queue time for a shared machine is separate.
 
-**Waiting on:** Release 18 · [Timeline fit and finish](../../releases/18/briefs/timeline-fit.md). Confirm scope, review limits, branch pins, venue and scoped RESUME. Confirm the installed local producer subset and execution limits in D1.
+**Waiting on:** Release 19 · [timeline-integration](../../releases/19/briefs/timeline-integration.md). Only R19-CC1 after Plan 128 and 125/EA-2f land. The 34 closed tasks stay closed.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 

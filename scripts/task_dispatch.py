@@ -24,6 +24,69 @@ import time
 from types import SimpleNamespace
 import uuid
 
+
+def otto_pin_problem(root=None, *, require_pin=False):
+    """One line naming the fix when the installed Otto is a git install of another commit than
+    otto.toml pins, else None.
+
+    A dispatcher pass fast-forwards its own checkout onto new code and reruns that code in a fresh
+    process, so an `otto.toml` pin bump lands under a Python whose installed Otto is still the old
+    commit; the new code then dies with a bare `ImportError` (RM#1/8093570591, 26 Dec 2026). This is
+    checked before the `otto` imports below and again after a fast-forward, so the pass names the
+    fix (or repairs it) instead of failing opaquely. Editable and non-git installs are deliberate and
+    left alone, exactly as `astrid_dev.otto_pin_problem` does. Only a repair of a known stale git
+    install must prove the new pin, even if the old metadata disappeared during setup."""
+    import json
+    import tomllib
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    root = Path(root or Path(__file__).resolve().parent.parent)
+    unverified = f"cannot verify the installed Otto pin for {sys.executable}" if require_pin else None
+    try:
+        pinned = tomllib.loads((root / "otto.toml").read_text())["otto"]["commit"]
+        direct = json.loads(distribution("banodoco-otto").read_text("direct_url.json") or "{}")
+    except (OSError, KeyError, ValueError, PackageNotFoundError):
+        return unverified
+    installed = (direct.get("vcs_info") or {}).get("commit_id")
+    if not installed or (direct.get("dir_info") or {}).get("editable"):
+        return unverified
+    if installed == pinned:
+        return None
+    return (f"Otto {installed[:12]} is installed for {sys.executable}, but otto.toml pins "
+            f"{pinned[:12]}; from the astrid-dev checkout root run: "
+            f"bash env/otto-setup.sh --python {shlex.quote(sys.executable)}")
+
+
+def install_pinned_otto(root=None):
+    """Repair this interpreter's git install or return the reason the pass must stop."""
+    root = Path(root or Path(__file__).resolve().parent.parent)
+    # Never resolve a venv symlink to its base Python. The wake's PATH and VIRTUAL_ENV
+    # may name a lane environment that must retain a different pin.
+    python = Path(sys.executable)
+    if not python.is_absolute():
+        return "cannot run env/otto-setup.sh without an absolute controller Python"
+    env = os.environ.copy()
+    env["PATH"] = str(python.parent) + os.pathsep + env.get("PATH", os.defpath)
+    if sys.prefix != sys.base_prefix:
+        env["VIRTUAL_ENV"] = sys.prefix
+    else:
+        env.pop("VIRTUAL_ENV", None)
+    # A pip destination inherited from a lane can redirect even an explicit `python -m pip`.
+    for key in ("PIP_PYTHON", "PIP_TARGET", "PIP_PREFIX", "PIP_ROOT", "PIP_USER"):
+        env.pop(key, None)
+    setup = subprocess.run(["bash", str(root / "env/otto-setup.sh"), "--python", sys.executable],
+                           cwd=root, env=env, check=False)
+    if setup.returncode:
+        return f"env/otto-setup.sh exited {setup.returncode} for {sys.executable}"
+    return otto_pin_problem(root, require_pin=True)
+
+
+# Checked before the `otto` imports: a pass on a checkout whose committed pin is not installed fails
+# with the exact remediation rather than an `ImportError` from code the pin moved.
+_OTTO_PIN = otto_pin_problem()
+if _OTTO_PIN:
+    raise SystemExit(_OTTO_PIN)
+
 from otto.config import load_workspace
 from otto.transitions import invoke
 import otto.runtime.routing as otto_routing
@@ -441,7 +504,9 @@ def check_claims_left(grant):
 def check_grant_ready(permit):
     """`grant_ready` is exactly `true`, and each grant it derives takes `grant_defaults.claims_left`
     and, when its row names no path of its own, the `grant_defaults.paths` of its repository, named
-    shortly as `also` names one."""
+    shortly as `also` names one; an optional `grant_defaults.timeout_minutes` gives every derived
+    grant its worker budget, so a route that would otherwise take the runner default is bounded
+    once at the permit."""
     if "grant_ready" not in permit:
         return
     defaults = permit.get("grant_defaults")
@@ -459,33 +524,19 @@ def check_grant_ready(permit):
             grant_paths({"paths": part})
         except ValueError as exc:
             raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
-
-
-# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
-# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
-# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
-_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_ALIASES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
-# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
-# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
-_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
-                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
-                 for alias, repo in _ALIASES.items()}
+    try:
+        card_timeout(defaults)
+    except ValueError as exc:
+        raise ValueError(f"grant_defaults: {exc}") from None
 
 
 def scope_text(scope):
-    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
-    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
-    alias by that repository, as it does after a literal name."""
-    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], scope or "")
+    return dev._dev_dispatch_scope(scope)
 
 
 def named_repositories(row):
-    """The repositories a card's outcome and Scope name by a name of their own: literally
-    (`_dev_card_repositories`) or through an alias labelling paths, each as `banodoco/<name>`."""
-    scope = scope_text(row.scope)
-    named = {name.casefold() for name in dev._dev_card_repositories(row)}
-    named.update(name for name in landing_scope.scope_paths(scope) if name)
-    return [f"banodoco/{name}" for name in named]
+    """Full repository names using the same scope reader as the launcher."""
+    return [f"banodoco/{name}" for name in dev._dev_dispatch_repositories(row)]
 
 
 def card_text(row):
@@ -562,7 +613,7 @@ def card_paths(row, repo):
     allowed paths (those under no repository name apply to every repository). A link's target names
     evidence, not a write, and a glob or a brace list is nothing the runner can match (`_check_scope`),
     so none counts. [] when nothing is left."""
-    named = landing_scope.scope_paths(re.sub(r"\]\([^)]*\)", "]", scope_text(row.scope)))
+    named = landing_scope.scope_paths(scope_text(row.scope))
     short = repo.rsplit("/", 1)[-1].casefold()
     found = []
     for path in named.get(None, []) + named.get(short, []):
@@ -587,6 +638,8 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
         raise ValueError("the permit does not grant ready cards")
     defaults = permit["grant_defaults"]
     row = dev._dev_task_row(ctx, card)
+    if start:
+        require_author_scope(row, plan, card)
     repos = card_repositories(ctx, row)
     if not repos:
         raise Refused("grant_ready cannot name one repository for the card; grant it explicitly",
@@ -601,7 +654,8 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
                           f"names no path there; add \"{short}\": [\"<paths>\"] to grant_defaults.paths in the "
                           f"permit, or grant {plan}/{card} explicitly under cards with repo and paths")
         parts.append(dict(repo=repo, paths=list(paths)))
-    grant = dict(parts[0], claims_left=defaults["claims_left"])
+    grant = dict(parts[0], claims_left=defaults["claims_left"],
+                 **({"timeout_minutes": defaults["timeout_minutes"]} if "timeout_minutes" in defaults else {}))
     if len(parts) > 1:
         grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
     holder = dev._dev_open_reservation(ctx, dev._dev_board(ctx), card)
@@ -903,14 +957,20 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
     prompt = Path(row["prompt"])
     owner = prompt.with_name("author.txt")
     if message is None:
-        with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-            f.write(agent)
-        os.link(f.name, owner)
-        if ledger:
+        # Serialize just the take with the dispatcher's final owner check.
+        # Older running passes have no take_until field and keep their original window.
+        with record_lock(prompt):
+            expiry = row.get("take_until_monotonic")
+            if expiry is not None and time.monotonic() >= expiry:
+                raise ValueError("native handoff expired before take, check the supervising pass")
             with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-                f.write(str(Path(ledger).resolve()))
-            os.link(f.name, prompt.with_name(NATIVE_LEDGER))
-        return dict(row, native_agent=agent, instructions=prompt.read_text())
+                f.write(agent)
+            os.link(f.name, owner)
+            if ledger:
+                with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+                    f.write(str(Path(ledger).resolve()))
+                os.link(f.name, prompt.with_name(NATIVE_LEDGER))
+            return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
     with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
@@ -919,37 +979,41 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
-def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
-    """One trusted, same-host Codex parent relays a fresh subagent's final message.
+# Bound idle time under the shared lane lock inside one 15-minute parent tick.
+NATIVE_TAKE_GRACE = 10 * 60
 
-    `deadline` caps how long an untaken handoff waits. Once an author takes the handoff
-    (`author.txt` appears), the deadline extends to grant the full `worker_budget` from
-    the take moment so pre-take wait time never terminates a live author mid-flight.
+
+def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
+    """Wait briefly for an author, then allow its full work budget from the take.
+
+    The native relay runs on this host. Both sides use the same monotonic clock.
+    The admission lock remains held until every worker in the pass has returned.
     """
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
-    agent = None
     entered = time.monotonic()
     budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
+    take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
-           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat())
-    while time.monotonic() < deadline:
-        if agent is None and owner.exists():
-            agent = owner.read_text()
-            deadline = max(deadline, time.monotonic() + budget)
-            record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
-                   prompt=str(prompt), dispatcher_pid=os.getpid(),
-                   taken_at=datetime.now(timezone.utc).isoformat())
-        if agent and reply.exists():
-            record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
-            return reply.read_text()
+           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
+           take_until_monotonic=take_until)
+    while not owner.exists() and time.monotonic() < take_until:
         time.sleep(1)
-    if agent is None and owner.exists():
+    # A take may have won just before the last poll. Observe its complete
+    # handoff (including the optional ledger) before deciding it expired.
+    with record_lock(prompt):
+        if not owner.exists():
+            raise ValueError("native handoff expired before take, check the supervisor and retained workspace")
         agent = owner.read_text()
-    if agent and reply.exists():
+    record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
+           prompt=str(prompt), dispatcher_pid=os.getpid(), taken_at=datetime.now(timezone.utc).isoformat())
+    finish_by = time.monotonic() + budget
+    while not reply.exists() and time.monotonic() < finish_by:
+        time.sleep(1)
+    if reply.exists():
         record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
         return reply.read_text()
-    raise ValueError("native handoff expired, check the parent and worker before recovery")
+    raise ValueError("native handoff expired after take, check the parent and worker before recovery")
 
 
 # A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
@@ -1702,7 +1766,8 @@ def queue(args, permit=None, *, snapshot=None):
                 result["attention"].append(note)
             return False
         if pushes_nothing_card(ws, number, card):
-            # Read-only / proof-only cards push nothing to a product branch and close on a receipt.
+            if not delivery:
+                ready.remove((number, card))  # No author grant to request on an empty permit.
             note = f"READ-ONLY [{number}] {card} pushes nothing; stays with the orchestrator"
             if note not in result["attention"]:
                 result["attention"].append(note)
@@ -1791,11 +1856,21 @@ def landing_card(ws, number, card):
     return bool(text) and landing_title(text, card)
 
 
+def orchestrator_only_row(row):
+    """A leading proof-only scope bars author starts. Receipt closure still requires Otto's explicit marker."""
+    return dev._dev_pushes_nothing(row) or bool(re.match(r"^\s*proof(?:\s+|-)only\s*(?:$|[.,;:])", row.scope, re.I))
+
+
+def require_author_scope(row, plan, card):
+    if orchestrator_only_row(row):
+        raise ValueError(f"READ-ONLY [{plan}] {card} stays with the orchestrator")
+
+
 def pushes_nothing_row(tasks_text, card):
-    """True when `card`'s row declares `nothing is pushed` / `pushes nothing` (read-only/proof-only)."""
+    """True when the card's role excludes it from author dispatch."""
     for row in dev._dev_rows(tasks_text):
         if row.task_id == card:
-            return dev._dev_pushes_nothing(row)
+            return orchestrator_only_row(row)
     return False
 
 
@@ -2016,7 +2091,7 @@ def recover_runners(folder, base_dir):
     return list(dict.fromkeys(recovered))
 
 
-NATIVE_WAIT_ALERT = timedelta(minutes=15)
+NATIVE_WAIT_ALERT = timedelta(minutes=5)
 
 
 def waiting_native(rows):
@@ -2162,6 +2237,26 @@ def check_upstream(ctx, spec, base):
             raise ValueError(f"unverified dependency {label}: {exc}") from exc
 
 
+def require_focused_selectors(specs):
+    """Check all write targets before the first workflow lookup. Never start a partial grant."""
+    missing = []
+    for subject in specs:
+        if runner.records_proof_route(subject.repo) or runner.extract_proof_selectors(
+                "", subject.proof, subject.repo):
+            continue
+        detail = subject.repo
+        if subject.repo == "banodoco/astrid-app":
+            node_tests = runner._APP_NODE_TEST_RE.findall(subject.proof)
+            if node_tests:
+                detail += ("/.github/focused-proof.py runs only Vitest selectors under src/, "
+                           "config/vite/, or supabase/functions/; found non-Vitest "
+                           f"node --test selector(s): {', '.join(dict.fromkeys(node_tests))}")
+        missing.append(detail)
+    if missing:
+        raise ValueError("record focused test selectors on the card before dispatch "
+                         "(missing for " + ", ".join(missing) + ")")
+
+
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     if "managed_profile" in permit:
@@ -2183,6 +2278,7 @@ def prepare(key, admission, permit, args):
     for part in other_repositories(grant).values():
         grant_paths(part)
     spec, *others = specs = card_specs(plan, card, grant, ctx)
+    require_author_scope(spec, plan, card)  # Recheck the live card, including explicit grants.
     # A selector under another repository's label cannot run in this one: one grant covers
     # every repository the card's proof names.
     ungranted = labelled_repositories(spec.proof, spec.repo) - {spec.repo} if not others else set()
@@ -2195,19 +2291,9 @@ def prepare(key, admission, permit, args):
         raise ValueError("missing orchestrator identity")
     # A repository without focused-proof.yml proves on its pack PR's own checks only when recorded.
     venue = pack_pr_venue(ctx, grant, spec)
+    require_focused_selectors(specs)
     for subject in specs:
         if not runner.records_proof_route(subject.repo):
-            if not runner.extract_proof_selectors("", subject.proof, subject.repo):
-                if subject.repo == "banodoco/astrid-app":
-                    node_tests = runner._APP_NODE_TEST_RE.findall(subject.proof)
-                    if node_tests:
-                        raise ValueError(
-                            "record focused test selectors on the card before dispatch "
-                            "(banodoco/astrid-app/.github/focused-proof.py runs only Vitest selectors "
-                            "under src/, config/vite/, or supabase/functions/; found non-Vitest "
-                            f"node --test selector(s): {', '.join(dict.fromkeys(node_tests))})"
-                        )
-                raise ValueError("record focused test selectors on the card before dispatch")
             if venue:
                 continue
             workflow = runner.DEFAULT_PROOF_WORKFLOW
@@ -2598,6 +2684,12 @@ def fast_forward(permit_digest):
     command("git", "merge", "--ff-only", "--quiet", target)
     if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
         raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
+    # The code just fetched may pin an Otto this Python does not have yet: install it before the
+    # rerun imports the new code, so one lane's pin bump never breaks a cron pass (RM#1/8093570591).
+    if (problem := otto_pin_problem()):
+        print(f"{problem}; installing otto.toml's pin before rerunning", file=sys.stderr, flush=True)
+        if (problem := install_pinned_otto()):
+            raise ValueError(f"{problem} (the fast-forward landed a pin bump that did not install)")
     print(f"controller fast-forwarded {head[:12]}..{target[:12]}, rerunning "
           f"({done + 1}/{REFRESH_LIMIT})", file=sys.stderr, flush=True)
     sys.stdout.flush()
@@ -2613,7 +2705,9 @@ def records_checkout():
     transition writes stays in the temporary directory: nothing here is committed, pushed or opened."""
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
-        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        # A forced local clone aborts on EXDEV when the controller and TMPDIR sit on
+        # different mounts. Copy the objects locally so a claim still needs no network.
+        command("git", "clone", "--quiet", "--local", "--no-hardlinks", str(ROOT), str(path))
         # `--local` points the clone's origin at ROOT's filesystem path, which
         # workspace.repository_identity() refuses, so a transition that reads the workspace identity
         # (`task-claim` does) failed on every programmatic claim. Carry ROOT's own origin URL across
@@ -3251,12 +3345,22 @@ def resume_proof(args, permit, holder):
         key = f"{row['plan']}/{row['card']}"
         grant = permit_cards(permit).get(key)
         ctx = context(row["plan"])
-        if grant is None and permit.get("grant_ready") is True:
+        derived = grant is None and permit.get("grant_ready") is True
+        if derived:
             grant = ready_grant(permit, row["plan"], row["card"], ctx)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
         specs = [replace(spec, claims_left=grant["claims_left"])
                  for spec in card_specs(row["plan"], row["card"], grant, ctx)]
+        if derived and "holder" in grant:
+            # A fresh admission precedes its own board claim. Recover that exact grant only
+            # for the same holder. A pre-reserved start already bound its holder, and every
+            # repository must match the same grant. proof_step still checks live custody.
+            if grant["holder"] != holder:
+                raise ValueError(f"{holder}: no matching active reservation")
+            before_claim = {k: v for k, v in grant.items() if k != "holder"}
+            if proof_authority(permit, specs[0], before_claim) == row["authority"]:
+                grant = before_claim
         job = proof_job(permit, holder, row, grant, specs[0])
         others = []
         # A holder that wrote several repositories publishes once: each other repository's proof

@@ -1061,6 +1061,83 @@ class DevPackVenueReviewRangesTests(unittest.TestCase):
             self.assertEqual(authors, set())
 
 
+class DevReviewRangeProbeTests(unittest.TestCase):
+    """`_dev_review_ranges_holding` answers range membership from local history, never a fetching
+    ancestry probe.
+
+    On the R19 review host (Git 2.43) each `git merge-base --is-ancestor` in a partial clone lazily
+    fetches a foreign checkout's missing object (~2 s), so probing every supplied checkout for every
+    covered merge exceeded the tool timeout and read the covered merge as "not in the reviewed
+    range" (`review start 128 R`, #5476/8096557477, #5476/8097785175).
+    """
+
+    def _init_repo(self, path, origin_url):
+        import subprocess
+
+        path.mkdir(parents=True, exist_ok=True)
+
+        def run(*args):
+            result = subprocess.run(["git", *args], cwd=path, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout.strip()
+
+        run("init", "-q", "-b", "main")
+        run("config", "user.name", "Test")
+        run("config", "user.email", "test@example.com")
+        run("remote", "add", "origin", origin_url)
+        return run
+
+    def _commit(self, run, filename, content, message, *, parent=None):
+        if parent is not None:
+            run("checkout", "-q", "--detach", parent)
+        tree_file = Path(run("rev-parse", "--show-toplevel")) / filename
+        tree_file.write_text(content, encoding="utf-8")
+        run("add", filename)
+        run("commit", "-q", "-m", message)
+        return run("rev-parse", "HEAD")
+
+    def test_membership_is_read_from_the_owning_range_without_a_fetching_ancestry_probe(self):
+        import subprocess
+        from unittest import mock
+
+        import otto_dev as dev
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            agent = root / "astrid-agent"
+            runtime = root / "astrid-runtime"
+            agent_git = self._init_repo(agent, "https://github.com/banodoco/astrid-agent.git")
+            agent_base = self._commit(agent_git, "a.txt", "1\n", "agent base")
+            covered = self._commit(agent_git, "a.txt", "2\n", "covered merge", parent=agent_base)
+            agent_head = self._commit(agent_git, "a.txt", "3\n", "agent head", parent=covered)
+            runtime_git = self._init_repo(runtime, "https://github.com/banodoco/astrid-runtime.git")
+            runtime_base = self._commit(runtime_git, "r.txt", "1\n", "runtime base")
+            runtime_head = self._commit(runtime_git, "r.txt", "2\n", "runtime head",
+                                        parent=runtime_base)
+            ranges = {
+                "banodoco/astrid-agent": (agent_base, agent_head, agent),
+                "banodoco/astrid-runtime": (runtime_base, runtime_head, runtime),
+            }
+            real = dev._dev_git
+
+            def git(root_, *command):
+                # The R19 host: a fetching ancestry probe in a partial clone exceeds the tool
+                # timeout; a local commit walk is answered from history the checkout already has.
+                if command[:2] == ("merge-base", "--is-ancestor"):
+                    return subprocess.CompletedProcess(command, 124, "",
+                                                       "timed out after 30 seconds")
+                return real(root_, *command)
+
+            with mock.patch.object(dev, "_dev_git", side_effect=git):
+                found = dev._dev_review_ranges_holding(ranges, covered)
+                self.assertEqual([repo for repo, _ in found], ["banodoco/astrid-agent"])
+                # A named repository is probed alone: a foreign checkout is never walked.
+                self.assertEqual(
+                    [repo for repo, _ in dev._dev_review_ranges_holding(
+                        ranges, runtime_head, "banodoco/astrid-runtime")],
+                    ["banodoco/astrid-runtime"])
+
+
 class DevPlanMergedIntoReleaseTests(unittest.TestCase):
     """task close accepts the plan branch merged into release/<N>/main, and nothing else ahead of it."""
 
@@ -1200,6 +1277,10 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
                 outcome.plan, outcome.evidence = plan, evidence
             outcome.cuts = cut.call_count
         return outcome
+
+    def test_a_product_plan_still_needs_at_least_one_plan_pr(self):
+        outcome = self.complete([])
+        self.assertIn("omit --pr only for a Dev-only release plan", outcome.error)
 
     def test_astrid_dev_records_land_on_main_whatever_the_recorded_cut(self):
         # The recorded astrid-dev Cut at does not contain the merge, and the
@@ -1380,6 +1461,24 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
                 outcome.plan, outcome.evidence = plan, evidence
         return outcome
 
+    def test_complete_parser_allows_verified_dev_only_evidence_without_a_plan_pr(self):
+        import argparse
+        import otto_dev
+
+        parser = argparse.ArgumentParser()
+        otto_dev._dev_complete_args(parser)
+        flags = ["106", "--session", "demo", "--as", "orchestrator"]
+        args = parser.parse_args(flags)
+        self.assertEqual(args.pr, [])
+        self.assertIsNone(self.complete(prs=args.pr).error)
+        url = f"https://github.com/{self.DEV}/pull/5401"
+        self.assertEqual(parser.parse_args(flags + ["--pr", url]).pr, [url])
+
+    def test_no_pr_and_no_recorded_source_cannot_complete(self):
+        rows = [SimpleNamespace(task_id="R1.1", progress="declined: withdrawn", outcome="")]
+        outcome = self.complete(rows=rows)
+        self.assertIn("omit --pr only for a Dev-only release plan", outcome.error)
+
     def test_a_dev_only_plan_completes_without_a_plan_pr_on_main(self):
         outcome = self.complete()
         self.assertIsNone(outcome.error)
@@ -1428,6 +1527,31 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
         outcome = self.complete(rows=rows)
         self.assertIsNone(outcome.error)
         self.assertIn(f"/repos/{self.DEV}/pulls/5401/files?per_page=100", outcome.calls)
+
+    def test_a_dev_only_combined_record_correction_completes_without_a_plan_pr(self):
+        # Fault #8102680466: Plan 106's fourteen findings were fixed in ONE combined record-only
+        # PR (#5401: `evidence/fi-*.md` + `tasks.md`). A finding row's Scope names only its own
+        # files, so no row bounds the PR, and a Dev-only records plan records no plan PR, so
+        # `plan complete` must accept it with no `--pr` at all.
+        rows = [
+            SimpleNamespace(task_id="R1.1",
+                            progress="[x] record correction landed in astrid-dev#5401: resolved",
+                            outcome="", scope="plans/106-demo/evidence/fi-2.md"),
+            SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="", scope=""),
+        ]
+        outcome = self.complete(rows=rows)
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/pulls/5401/files?per_page=100", outcome.calls)
+
+    def test_plan_complete_does_not_require_a_plan_pr_argument(self):
+        # Fault #8102680466 (2): `_dev_complete_state` accepts an empty plan-PR list, but the CLI
+        # made `--pr` required, so the Dev-only zero-PR path was unreachable from the command line.
+        import argparse
+        import otto_dev
+        parser = argparse.ArgumentParser()
+        otto_dev._dev_complete_args(parser)
+        args = parser.parse_args(["106", "--session", "timeline-integration-orchestrator"])
+        self.assertEqual(list(args.pr or []), [])
 
 
 class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
@@ -1590,12 +1714,26 @@ class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
 
             with mock.patch.object(otto_dev, "_dev_api", side_effect=api):
                 self.assertTrue(otto_dev._dev_dependency_record_correction(ctx, row))
-                bad_row = SimpleNamespace(
+                # A combined record-only PR resolves several findings at once (#5401 fixed
+                # fourteen across `evidence/fi-*.md` and `tasks.md`), so a row whose Scope names
+                # only one file still accepts any subset of the plan's records directory.
+                combined_row = SimpleNamespace(
                     task_id="RS1.6",
                     progress="[x] record correction landed in astrid-dev#5850: design note updated",
                     scope="plans/54-warm-latency/plan.md")
-                with self.assertRaisesRegex(ValueError, "files do not exactly match"):
-                    otto_dev._dev_dependency_record_correction(ctx, bad_row)
+                self.assertTrue(otto_dev._dev_dependency_record_correction(ctx, combined_row))
+                foreign_row = SimpleNamespace(
+                    task_id="RS1.6",
+                    progress="[x] record correction landed in astrid-dev#5850: design note updated",
+                    scope="scripts/otto_dev.py")
+                with mock.patch.object(
+                        otto_dev, "_dev_api",
+                        side_effect=lambda method, path: (
+                            [{"filename": "plans/54-warm-latency/plan.md"},
+                             {"filename": "scripts/otto_dev.py"}]
+                            if path.endswith("/files?per_page=100") else api(method, path))):
+                    with self.assertRaisesRegex(ValueError, "files do not exactly match"):
+                        otto_dev._dev_dependency_record_correction(ctx, foreign_row)
 
 
 class DevRetainedScratchTests(unittest.TestCase):

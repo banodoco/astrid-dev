@@ -16,9 +16,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from types import SimpleNamespace
 import unittest
 from unittest.mock import call, patch
+import venv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
@@ -206,6 +208,61 @@ class TaskDispatchTests(unittest.TestCase):
         unstarted = "HELD [91] AG-B15d by agent-green-91-AG-B15d-1 chat: none base: none state: unstarted act-on: 99"
         self.assertEqual(d.reserved_starts(permit, [unstarted], None, True, 91, attention), [])
         self.assertIn("READ-ONLY [91] AG-B15d pushes nothing; stays with the orchestrator", attention)
+
+    def test_proof_scope_blocks_authors_without_authorizing_receipt_closure(self):
+        head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+        permit = dict(self.permit, grant_ready=True, cards={},
+                      grant_defaults={"claims_left": "tests only", "paths": {"astrid-agent": ["tests/"]}})
+        for scope in ("Proof only, orchestrator. Use scripts/save-loop/start-isolated-linux.sh",
+                      "proof only, no code; failures go to Plan 38's manager", "Proof-only.", "proof only"):
+            with self.subTest(scope=scope):
+                table = head + f"| 87-03 Smoke | N | none | {scope} | command | [ ] open |\n"
+                row, = d.dev._dev_rows(table)
+                self.assertTrue(d.pushes_nothing_row(table, "87-03"))
+                self.assertFalse(d.dev._dev_pushes_nothing(row))
+                with self.assertRaisesRegex(ValueError, "READ-ONLY"):
+                    d.ready_grant(permit, "87", "87-03", SimpleNamespace(rows=[row]), start=True)
+        for scope in ("", "astrid-agent", "Proof-only fixture repair", "tests/ (proof only, then fix)"):
+            with self.subTest(scope=scope):
+                table = head + f"| T1 Fix proof only fixture | X | none | {scope} | proof only | [ ] open |\n"
+                self.assertFalse(d.pushes_nothing_row(table, "T1"))
+
+    def test_proof_scope_needs_no_author_grant_even_under_an_existing_reservation(self):
+        table = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                 "| --- | --- | --- | --- | --- | --- |\n"
+                 "| 87-06 Render | N | none | proof only, orchestrator. A quiet Linux machine | proof | [ ] open |\n")
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={87}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([87], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([87], []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "plan_tasks", table)
+        self.args.plan = None
+
+        def ready(ws, args):
+            self.assertFalse(args.dispatch_filter(87, "87-06", "N"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args, dict(self.permit, cards={}))
+        self.assertEqual(report["candidates"], [])
+        self.assertTrue(any(note.startswith("READ-ONLY [87] 87-06") for note in report["attention"]))
+        self.assertFalse(any("EMPTY PERMIT" in note for note in report["attention"]))
+        holder = "agent-green-87-87-06-1"
+        held = f"HELD [87] 87-06 by {holder} chat: none base: none state: unstarted act-on: 99"
+        for permit in (dict(self.permit, cards={"87/87-06": {"holder": holder}}),
+                       dict(self.permit, cards={}, grant_ready=True)):
+            attention = []
+            self.assertEqual(d.reserved_starts(permit, [held], None, True, 87, attention), [])
+            self.assertTrue(any(note.startswith("READ-ONLY [87] 87-06") for note in attention))
+
+    def test_explicit_grant_cannot_start_a_card_now_marked_proof_only(self):
+        lookup = self.prepared("X")
+        self.stub(d, "card_specs", [replace(self.spec, scope="proof only, orchestrator.")])
+        with self.assertRaisesRegex(ValueError, "READ-ONLY"):
+            d.prepare("125/RS1.18", "START", self.permit, self.args)
+        lookup.assert_not_called()
 
     def test_card_timeout_is_bounded_and_optional(self):
         self.assertIsNone(d.card_timeout({}))
@@ -907,10 +964,12 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertNotIn("detached", finished)  # The pass wrote its result: no detached pass is open any more.
         receipt, = d.receipts(self.args.state_dir)
         self.assertEqual((receipt["status"], receipt["runner"], receipt["head_sha"]), ("READY-PROOF", child, "b" * 40))
+        # The pass records completion before its interpreter flushes redirected
+        # stdout. Wait for the same child exit before consuming its final report.
+        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
         log, = (self.args.state_dir / "passes").glob("plan-125-*.log")
         report = json.loads(log.read_text())  # The pass's own output, where the launcher sent it.
         self.assertEqual(report["results"], [dict(status="READY-PROOF", card="RS1.18")])
-        self.wait_until(lambda: d.modal.liveness(child) == d.modal.GONE)
         # A later --status lists no detached pass any more.
         self.assertEqual(self.status()["detached"], [])
 
@@ -1504,6 +1563,16 @@ class TaskDispatchTests(unittest.TestCase):
 
         return SimpleNamespace(ctl=ctl, run=run, land=land, execs=execs,
                                head=lambda: run("rev-parse", "HEAD", cwd=ctl))
+
+    def test_a_failed_pin_install_stops_the_fast_forward_before_reexec(self):
+        c = self.controller()
+        c.land("pin bump")
+        self.stub(d, "otto_pin_problem", "Otto stale")
+        install = self.stub(d, "install_pinned_otto", "env/otto-setup.sh exited 23")
+        with self.assertRaisesRegex(ValueError, "otto-setup.sh exited 23"), contextlib.redirect_stderr(io.StringIO()):
+            d.current_or_refresh(b"{}")
+        install.assert_called_once_with()
+        c.execs.assert_not_called()
 
     def test_clean_controller_behind_main_fast_forwards_and_reruns_the_same_command(self):
         c = self.controller()
@@ -2355,6 +2424,8 @@ class TaskDispatchTests(unittest.TestCase):
         (source / "records.md").write_text("records\n", encoding="utf-8")
         git("add", "records.md")
         git("commit", "--quiet", "-m", "records")
+        commit = git("rev-parse", "HEAD")
+        obj = Path(".git", "objects", commit[:2], commit[2:])
         overridden = patch.dict(os.environ)
         overridden.start()
         self.addCleanup(overridden.stop)
@@ -2363,6 +2434,10 @@ class TaskDispatchTests(unittest.TestCase):
             # A ROOT with no origin of its own: the clone is left exactly as `git clone` made it.
             with d.records_checkout() as clone:
                 self.assertTrue((clone / "records.md").is_file())
+                # A claim must also work when ROOT and the temporary directory cannot share
+                # hard links. Check the actual object store even on a single filesystem.
+                self.assertEqual((clone / obj).read_bytes(), (source / obj).read_bytes())
+                self.assertFalse((clone / obj).samefile(source / obj))
                 self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
                                  str(source))
             git("remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")
@@ -3980,7 +4055,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertIsNone(d.plan_dispatcher(ctx))
         self.assertFalse(d.plan_dispatched(ctx))
 
-    # Gap: a waiting native handoff names its age, so a Lead can see one left over 15 minutes.
+    # Gap: a waiting native handoff names its age, so a Lead can see a missed take before expiry.
 
     def test_waiting_native_handoffs_show_their_age(self):
         job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
@@ -4000,6 +4075,79 @@ class TaskDispatchTests(unittest.TestCase):
         row["updated"] = (now - d.timedelta(minutes=16)).isoformat()
         d.save(state / (other.holder + ".json"), row)
         self.assertEqual([w["overdue"] for w in d.waiting_native(d.receipts(state))], [True, True])
+
+    def test_idle_native_releases_inside_one_pass_and_refuses_a_late_take(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        clock = [1000.0]
+
+        def advance(_):
+            clock[0] += 60
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            with self.assertRaisesRegex(ValueError, "native handoff expired before take"):
+                d.native_reply(job, state, prompt, state.parent, 3700.0, worker_budget=2700)
+            self.assertEqual(clock[0], 1600.0)
+            # Even in the gap before the runner records RECONCILE, a cached
+            # RUNNING receipt must never grant the expired workspace.
+            with self.assertRaisesRegex(ValueError, "expired"):
+                d.relay(state, job.holder, "late-worker")
+            self.assertFalse(prompt.with_name("author.txt").exists())
+
+    def test_native_alert_precedes_take_expiry(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1,
+                 waiting_since=(datetime.now(timezone.utc) - d.timedelta(minutes=6)).isoformat())
+        waiting, = d.waiting_native(d.receipts(state))
+        self.assertTrue(waiting["overdue"])
+
+    def test_native_take_at_last_poll_gets_full_work_window(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        clock = [100.0]
+        message = "COMMIT docs/a\nProof: test_a.py"
+
+        def advance(_):
+            if clock[0] == 100.0:
+                clock[0] = 699.9
+                d.relay(state, job.holder, "worker")
+                clock[0] = 700.1
+            elif clock[0] == 700.1:
+                clock[0] = 3200.0
+                d.relay(state, job.holder, "worker", message)
+            else:
+                self.fail("the accepted reply was ignored")
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            self.assertEqual(d.native_reply(job, state, prompt, state.parent, 2800.0,
+                                            worker_budget=2700), message)
+        self.assertEqual(d.receipts(state)[0]["native_agent"], "worker")
+
+    def test_native_take_honours_a_shorter_dispatch_deadline(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        clock = [100.0]
+
+        def advance(_):
+            clock[0] += 1
+            if clock[0] == 103.0:
+                with self.assertRaisesRegex(ValueError, "expired"):
+                    d.relay(state, job.holder, "late")
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            with self.assertRaisesRegex(ValueError, "native handoff expired before take"):
+                d.native_reply(job, state, prompt, state.parent, 103.0, worker_budget=2700)
+        self.assertEqual(clock[0], 103.0)
 
     def test_native_reply_dates_its_waiting_handoff(self):
         job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
@@ -4369,6 +4517,29 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual({call.args[0].provider for call in run.call_args_list}, {"deepseek-flash"})
         self.assertEqual(run.call_count, 2)
 
+    def test_grant_ready_carries_a_default_worker_budget(self):
+        """A permit's `grant_defaults.timeout_minutes` reaches every derived grant's worker budget
+        (`job.timeout_seconds`), and a malformed one fails the pass before any start (fix
+        `RM#1/8066574970`: a `grant_ready` X/S handoff took the runner default of 2700s)."""
+        permit = self.grant_ready()
+        permit["grant_defaults"]["timeout_minutes"] = 90
+        self.use_mode("preflight").write_text(json.dumps(permit))
+        d.tick(self.args)
+        claim = self.stub(d, "claim", "progress-url")
+        self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="READY-PROOF"))
+        self.stub(d, "free_window", side_effect=ValueError("Ember free window exhausted"))
+        self.use_mode("execute").write_text(json.dumps(dict(permit, deepseek_ceiling=50)))
+        with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            d.tick(self.args)
+        self.assertEqual({j.spec.card: j.timeout_seconds for j in claim.call_args.args[0]},
+                         {"RS1.18": 5400, "RS1.19": 5400})
+        # A malformed default budget is a pass-level refusal, not a per-card skip.
+        for bad in (0, 241, True, "90"):
+            permit["grant_defaults"]["timeout_minutes"] = bad
+            self.use_mode("preflight").write_text(json.dumps(permit))
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "grant_defaults: timeout_minutes"):
+                d.tick(self.args)
+
     def test_grant_ready_explicit_grants_override_and_ungoverned_cards_are_skipped(self):
         explicit = dict(repo="banodoco/astrid-dev", paths=["plans/125-x/only.md"], claims_left="named in the permit")
         permit = self.grant_ready({"125/RS1.19": explicit})
@@ -4484,6 +4655,41 @@ class TaskDispatchTests(unittest.TestCase):
         poll.reset_mock()
         self.args.execute.write_text(json.dumps({k: v for k, v in permit.items() if k != "grant_ready"}))
         d.tick(self.args)
+        poll.assert_not_called()
+
+    def test_auto_granted_native_proof_resumes_after_its_own_claim_only(self):
+        # Motion 142/R1.3a: the first pass computes authority before its board claim.
+        binding = dict(transport="native", model="example-parent-model", effort="max")
+        permit = self.grant_ready(routes={"X": binding})
+        self.args.native_parent = True
+        self.stub(d.runner, "load_card_spec", replace(self.spec, card="RS1.19", route="X",
+                  repo="banodoco/astrid-agent", proof="tests/test_inputs.py"))
+        job = d.prepare("125/RS1.19", "START", permit, self.args)
+        self.assertTrue(job.native)
+        self.assertFalse(job.reserved)
+        d.record(self.args.state_dir, job, "PROOF_PENDING", worker_base=job.expected_base,
+                 worker_sha="b" * 40, base_sha=job.expected_base, head_sha="b" * 40,
+                 branch="task/125/RS1.19", selectors=job.spec.proof, run_attempt=1,
+                 workflow=".github/workflows/focused-proof.yml", run_id=7,
+                 run_url=f"https://github.com/{job.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        poll = self.stub(d, "proof_step")
+        reservation = self.stub(d.dev, "_dev_open_reservation", job.holder)
+        d.resume_proof(self.args, permit, job.holder)
+        resumed = poll.call_args.args[0]
+        self.assertEqual((resumed.holder, resumed.authority), (job.holder, job.authority))
+        poll.reset_mock()
+        reservation.return_value = "another-holder"
+        with self.assertRaisesRegex(ValueError, "reservation|authority"):
+            d.resume_proof(self.args, permit, job.holder)
+        reservation.return_value = job.holder
+        # Explicit holder grants still bind exactly. A changed route, scope or permit still refuses.
+        for change in (dict(cards={"125/RS1.19": dict(self.DERIVED["125/RS1.19"], holder=job.holder)}),
+                       dict(routes={"X": dict(binding, effort="high")}),
+                       dict(grant_defaults=dict(permit["grant_defaults"], paths={"astrid-agent": ["tests/"]})),
+                       dict(session="other"), dict(brief_sha256="changed"), dict(activation="other")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "authority"):
+                d.resume_proof(self.args, dict(permit, **change), job.holder)
         poll.assert_not_called()
 
     def test_grant_ready_takes_each_cards_paths_from_its_own_scope(self):
@@ -4673,6 +4879,96 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
             d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
         reservation.assert_not_called()
+
+
+class DispatchScopeReaderTests(unittest.TestCase):
+    """Use the real target reader, since a stub returning the requested repo hides disagreement."""
+
+    def setUp(self):
+        self.row = SimpleNamespace(
+            task_id="R1.5", route="X", outcome="Preview a selection", depends_on="—",
+            scope=("astrid-agent astrid/core/pack/pack_management.py; "
+                   "Runtime astrid_runtime/update.py; App `src/integrations/runtime/client.ts`"),
+            proof=("Agent `tests/core/pack/test_pack_management.py`; "
+                   "Runtime `tests/test_pack_management.py`; App `src/client.test.ts`"),
+        )
+        self.ctx = SimpleNamespace(rows=[self.row], lane=None, release=19, run_id=None,
+                                   lane_path="releases/18/briefs/steerable-motion.md",
+                                   lane_text="**Lane:** steerable-motion\n**Orchestrator:** signing `motion`\n",
+                                   path=Path("plans/142-pack-relationships"), inputs="", plan="",
+                                   repository="banodoco/astrid-dev", branch_record="")
+        self.pairs = {"banodoco/" + name: "release/19/plan-142" for name in
+                      ("astrid-app", "astrid-agent", "astrid-runtime", "vibecomfy")}
+        for obj, attr, result in [
+            ("otto.config", "load_workspace", SimpleNamespace()),
+            ("records", "source_repository", self.ctx.repository),
+            ("otto_dev", "_dev_context", self.ctx),
+            ("otto_dev", "_dev_board", {"number": 4871}),
+            ("otto_dev", "_dev_branch_pairs", self.pairs),
+        ]:
+            patcher = patch(f"{obj}.{attr}", return_value=result)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def specs(self, *repos):
+        grant = {"repo": repos[0], "also": {repo: {"paths": ["src"]} for repo in repos[1:]}}
+        return d.card_specs("142", "R1.5", grant, self.ctx)
+
+    def test_literal_and_alias_targets_use_the_same_reader_and_per_repo_proof(self):
+        repos = d.card_repositories(self.ctx, self.row)
+        self.assertEqual(repos, ["banodoco/astrid-agent", "banodoco/astrid-runtime", "banodoco/astrid-app"])
+        specs = self.specs(*repos)
+        self.assertEqual([s.repo for s in specs], repos)
+        self.assertTrue(all(s.plan_branch == "release/19/plan-142" for s in specs))
+        self.assertEqual([d.runner.extract_proof_selectors("", s.proof, s.repo) for s in specs],
+                         ["tests/core/pack/test_pack_management.py", "tests/test_pack_management.py",
+                          "src/client.test.ts"])
+        d.require_focused_selectors(specs)
+
+    def test_a_single_grant_cannot_drop_aliases_or_choose_an_unlisted_branch(self):
+        with self.assertRaisesRegex(ValueError, "multi-repository"):
+            self.specs("astrid-agent")
+        with self.assertRaisesRegex(ValueError, "names exactly"):
+            self.specs("astrid-agent", "astrid-app")
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            self.specs("astrid-agent", "astrid-app", "astrid-runtime", "vibecomfy")
+        del self.pairs["banodoco/astrid-runtime"]
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            self.specs("astrid-agent", "astrid-runtime", "astrid-app")
+
+    def test_alias_prose_links_and_proof_mentions_cannot_authorize_a_target(self):
+        self.row.scope = ("astrid-app src/view.ts; compare Agent receipts with Runtime and Dev "
+                          "[evidence](https://github.com/banodoco/astrid-runtime/blob/main/a.py)")
+        self.assertEqual(d.named_repositories(self.row), ["banodoco/astrid-app"])
+        with self.assertRaisesRegex(ValueError, "target disagrees"):
+            self.specs("astrid-app", "astrid-agent")
+
+    def test_every_missing_repository_is_named_before_workflow_lookup(self):
+        self.row.proof = "Agent `tests/core/pack/test_pack_management.py`"
+        specs = self.specs("astrid-agent", "astrid-runtime", "astrid-app")
+        with self.assertRaisesRegex(ValueError, r"missing for banodoco/astrid-runtime, banodoco/astrid-app"):
+            d.require_focused_selectors(specs)
+
+    def test_vibecomfy_label_and_override_agree_without_accepting_other_targets(self):
+        self.row.scope = "VibeComfy `src/y.py` and `docs/z.md`"
+        self.row.proof = "test_check_docs.py"
+        self.assertEqual(d.card_repositories(self.ctx, self.row), ["banodoco/vibecomfy"])
+        self.assertEqual(self.specs("VibeComfy")[0].repo, "banodoco/vibecomfy")
+        self.assertEqual(d.runner.resolve_target(self.pairs, {"vibecomfy"}, "VibeComfy"),
+                         "banodoco/vibecomfy")
+        for other in ("astrid-app", "unknown/VibeComfy", "vibecomfy-extra"):
+            with self.subTest(other=other), self.assertRaisesRegex(ValueError, "target disagrees"):
+                self.specs(other)
+
+    def test_config_filenames_and_evidence_links_dont_expand_the_grant(self):
+        self.row.scope = ("App `config/astrid-runtime.json` see "
+                          "[evidence](../astrid-agent/notes.md) and astrid-dev#123")
+        self.assertEqual(d.named_repositories(self.row), ["banodoco/astrid-app"])
+
+    def test_proof_selectors_still_need_labels(self):
+        self.row.proof = "`tests/core/pack/test_pack_management.py`"
+        with self.assertRaisesRegex(ValueError, "label every proof selector"):
+            self.specs("astrid-agent", "astrid-runtime", "astrid-app")
 
 
 class ManagedRoutingOverrideTests(unittest.TestCase):
@@ -4935,6 +5231,182 @@ def detached_pass(config_path):
 
     patch.object(d, "run_one", side_effect=run_one).start()
     return d.main()
+
+
+class _Direct:
+    """A `direct_url.json` body for one install, as `importlib.metadata` returns it."""
+
+    def __init__(self, direct):
+        self.direct = direct
+
+    def read_text(self, name):
+        return json.dumps(self.direct) if name == "direct_url.json" and self.direct is not None else None
+
+
+class _Ran:
+    def __init__(self, stdout=""):
+        self.stdout = stdout
+        self.returncode = 0
+
+
+class OttoPinRefreshTests(unittest.TestCase):
+    """`task_dispatch.py` names the fix when the installed Otto is not the commit otto.toml pins,
+    and a fast-forward installs that pin before it reruns, instead of dying on a bare `ImportError`
+    once a pin bump lands under a stale Otto (RM#1/8093570591)."""
+    PIN = "c" * 40
+
+    def declaration(self, root, commit=None):
+        (Path(root) / "otto.toml").write_text(
+            f'version = 1\n\n[otto]\ncommit = "{commit or self.PIN}"\n', encoding="utf-8")
+        return Path(root)
+
+    def test_a_git_install_of_another_commit_names_the_setup_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            direct = {"url": "https://github.com/banodoco/otto", "vcs_info": {"commit_id": "a" * 40}}
+            with patch("importlib.metadata.distribution", return_value=_Direct(direct)):
+                problem = d.otto_pin_problem(root)
+        self.assertIn("bash env/otto-setup.sh", problem)
+        self.assertIn("a" * 12, problem)
+        self.assertIn(self.PIN[:12], problem)
+
+    def test_the_pinned_commit_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            with patch("importlib.metadata.distribution", return_value=_Direct({"vcs_info": {"commit_id": self.PIN}})):
+                self.assertIsNone(d.otto_pin_problem(root))
+
+    def test_editable_and_non_git_installs_are_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            for direct in ({"url": "file:///src/otto", "dir_info": {"editable": True}}, None):
+                with patch("importlib.metadata.distribution", return_value=_Direct(direct)):
+                    self.assertIsNone(d.otto_pin_problem(root))
+
+    def test_a_checkout_without_a_pinned_otto_toml_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("importlib.metadata.distribution", return_value=_Direct({"vcs_info": {"commit_id": "a" * 40}})):
+                self.assertIsNone(d.otto_pin_problem(Path(tmp)))
+
+    def test_install_pinned_otto_runs_the_setup_script_and_rechecks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            with patch.dict(os.environ, {"PIP_TARGET": "/lane", "PIP_PYTHON": "/lane/bin/python"}), \
+                 patch.object(d.subprocess, "run", return_value=_Ran()) as run, \
+                 patch.object(d, "otto_pin_problem", return_value="still stale") as check:
+                self.assertEqual(d.install_pinned_otto(root), "still stale")
+            self.assertEqual(run.call_args.args[0],
+                             ["bash", str(root / "env/otto-setup.sh"), "--python", sys.executable])
+            self.assertEqual(run.call_args.kwargs.get("cwd"), root)
+            self.assertNotIn("PIP_TARGET", run.call_args.kwargs["env"])
+            self.assertNotIn("PIP_PYTHON", run.call_args.kwargs["env"])
+            check.assert_called_once_with(root, require_pin=True)
+
+    def test_setup_failure_stops_even_if_the_pin_appears_correct(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            (root / "env").mkdir()
+            (root / "env/otto-setup.sh").write_text("exit 23\n")
+            with patch("importlib.metadata.distribution", return_value=_Direct({"vcs_info": {"commit_id": self.PIN}})):
+                self.assertIn("otto-setup.sh exited 23", d.install_pinned_otto(root))
+
+    def test_a_repair_must_verify_the_git_pin_even_after_exit_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            for direct in (None, {"dir_info": {"editable": True}}, {}):
+                with self.subTest(direct=direct), patch.object(d.subprocess, "run", return_value=_Ran()), \
+                     patch("importlib.metadata.distribution", return_value=_Direct(direct)):
+                    self.assertIn("cannot verify", d.install_pinned_otto(root))
+
+    def test_controller_repairs_its_own_venv_under_a_different_lane_activation(self):
+        """Real setup and metadata reads. Only pip is a local stub, including its stale-cache retry."""
+        with tempfile.TemporaryDirectory(prefix="pin test ") as tmp:
+            root = self.declaration(tmp)
+            (root / "env").mkdir()
+            shutil.copyfile(d.ROOT / "env/otto-setup.sh", root / "env/otto-setup.sh")
+            controller, lane = root / "controller env", root / "lane env"
+            old = tomllib.loads((d.ROOT / "otto.toml").read_text())["otto"]["commit"]
+            pins = {}
+            for path, commit in ((controller, old), (lane, "d" * 40)):
+                venv.EnvBuilder(with_pip=False, symlinks=True).create(path)
+                site = subprocess.check_output([str(path / "bin/python"), "-I", "-c",
+                                                "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True)
+                metadata = Path(site.strip()) / "banodoco_otto-1.dist-info"
+                self.assertTrue(metadata.is_relative_to(path))
+                metadata.mkdir()
+                (metadata / "METADATA").write_text("Name: banodoco-otto\nVersion: 1\n")
+                pins[path] = metadata / "direct_url.json"
+                pins[path].write_text(json.dumps({"vcs_info": {"commit_id": commit}}))
+            python = controller / "bin/python"
+            # `python -m pip` sees this file in setup's cwd. It cannot touch either real installation.
+            (root / "pip.py").write_text("""
+import json, os, sys, sysconfig
+from pathlib import Path
+prefix = Path(sys.prefix)
+if prefix.parent != Path.cwd() or sys.argv[1] != "install":
+    raise SystemExit(51)
+with (prefix / "calls").open("a") as log:
+    print(json.dumps([sys.executable, os.environ.get("VIRTUAL_ENV"), os.environ["PATH"].split(os.pathsep)[0],
+                      "--force-reinstall" in sys.argv]), file=log)
+if "--force-reinstall" in sys.argv:
+    metadata = Path(sysconfig.get_path("purelib")) / "banodoco_otto-1.dist-info"
+    (metadata / "direct_url.json").write_text(json.dumps({"vcs_info": {"commit_id": sys.argv[-1].split("@")[-1]}}))
+""")
+            # Locate the same Dev/Otto modules as this suite, after the new venv's site-packages.
+            program = """
+import json, os, sys
+from pathlib import Path
+sys.path.extend(json.loads(sys.argv[1]))
+import task_dispatch
+before = dict(os.environ)
+problem = task_dispatch.install_pinned_otto(Path.cwd())
+if problem:
+    raise SystemExit(problem)
+assert before == dict(os.environ)
+"""
+            env = dict(PATH=str(lane / "bin") + os.pathsep + os.defpath, VIRTUAL_ENV=str(lane),
+                       HOME=tmp, PIP_NO_INDEX="1", GIT_ALLOW_PROTOCOL="file", PYTHONDONTWRITEBYTECODE="1")
+            result = subprocess.run([str(python), "-c", program, json.dumps(sys.path)], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(self.PIN, result.stdout)
+            self.assertFalse((lane / "calls").exists())
+            self.assertEqual(json.loads(pins[lane].read_text())["vcs_info"]["commit_id"], "d" * 40)
+            self.assertEqual(json.loads(pins[controller].read_text())["vcs_info"]["commit_id"], self.PIN)
+            self.assertEqual([json.loads(line) for line in (controller / "calls").read_text().splitlines()],
+                             [[str(python), str(controller), str(controller / "bin"), retry]
+                              for retry in (False, True)])
+
+    def test_a_fast_forward_installs_the_pins_otto_before_it_reruns(self):
+        """The pass fast-forwards onto code pinning another Otto: it installs that pin and only then
+        execs the rerun, so the rerun's imports find the code the pin moved."""
+        head = {"sha": "a" * 40}
+
+        def command(*argv, cwd=None):
+            if argv == ("git", "rev-parse", "HEAD"):
+                return head["sha"]
+            if argv == ("git", "rev-parse", "refs/remotes/origin/main"):
+                return "b" * 40
+            if argv[:2] == ("git", "merge"):
+                head["sha"] = "b" * 40
+            return ""
+
+        def run(argv, **kwargs):
+            return _Ran("refs/heads/main" if argv[1:2] == ["symbolic-ref"] else "")
+
+        stderr = io.StringIO()
+        with patch.object(d, "command", side_effect=command), \
+             patch.object(d.subprocess, "run", side_effect=run), \
+             patch.object(d, "repository_identity", return_value=d.runner.RECORDS_PROOF_REPO), \
+             patch.object(d.dev, "_dev_remote_tip", return_value="b" * 40), \
+             patch.object(d, "otto_pin_problem", side_effect=["Otto stale", None]), \
+             patch.object(d, "install_pinned_otto", return_value=None) as install, \
+             patch.object(d.os, "execve") as execve, contextlib.redirect_stderr(stderr):
+            d.fast_forward("digest")
+        install.assert_called_once_with()
+        execve.assert_called_once()
+        self.assertIn("Otto stale", stderr.getvalue())
+        self.assertIn("installing otto.toml's pin", stderr.getvalue())
 
 
 if __name__ == "__main__":

@@ -2,6 +2,20 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+## Release 19 editing handoff
+
+The [Release Lead](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8107913007) and [Plan 126 receiver](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8107942125) cleared the minimum inputs under `R19-SM-140-P126-MIN-PINS`. The [lane brief](../../releases/18/briefs/steerable-motion.md) lists the exact accepted pieces and exclusions. On 27 December 2026 the owner confirmed both existing Plan 140 branches. The App branch is already at [1b093337](https://github.com/banodoco/astrid-app/commit/1b0933371dfde9f899fffabe4a9a907bf6dc879b). Preserve current reservations. Do not cut it again.
+
+- SM-7a takes only TS-20 through TS-22 and the named TS-2 helper. Start from the existing Agent reviews [1093](https://github.com/banodoco/astrid-agent/pull/1093), [1100](https://github.com/banodoco/astrid-agent/pull/1100) and [1107](https://github.com/banodoco/astrid-agent/pull/1107). Coordinate the common test fixture with its current owner and keep the Retake legacy compatibility check.
+- SM-9 takes TS-23, R1.3 and the optional metadata field. Start from the existing App reviews [566](https://github.com/banodoco/astrid-app/pull/566), [569](https://github.com/banodoco/astrid-app/pull/569) and [580](https://github.com/banodoco/astrid-app/pull/580). Recheck cache isolation, stale writes and retirement against the matching Agent and Runtime. The Motion orchestrator is the sole writer for both editing tasks. Reserve shared paths before changing them.
+- SM-7b still requires SM-7a and R18-TAGS. Keep SM-18, the installed default and GPU qualification gated. Do not merge the whole Plan 126 branch.
+
+### Local approval and retirement
+
+The owner assigns the existing Motion holder to prepare a separate, fully local, explicitly invoked startup review. The [Release Lead and Plan 100 owner](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8110302005) review its interface and exact files before integration. Keep ordinary detached Start, hosted access, unattended startup and updates unbound. The [supervised Agent review](https://github.com/banodoco/astrid-agent/pull/1125) needs a trusted, active local session and a dedicated view. The installed owner retains the private writer. Losing the view, session or process must retire access independently. A web page, command argument, environment value or URL cannot grant consent. No external launcher paths are included in these two task grants.
+
+On a supported desktop prove cancellation, selection, Apply, Reset, Undo, switching away and Back, renderer loss and replacement. Check refusal of the old session and count the saved SDK snapshots. A terminal rehearsal with a simulated seat leaves this acceptance open. The [Motion review](https://github.com/banodoco/astrid-dev/issues/4873#issuecomment-8111683129) records the first result and limits.
+
 ## Planning evidence
 
 **Scope decision:** Accepted — [Owner direction recorded on #4790](https://github.com/banodoco/astrid-dev/issues/4790#issuecomment-7708438722). On 14 December 2026 the owner requested a project for [#4790](https://github.com/banodoco/astrid-dev/issues/4790), selected default delivery, then selected evolution of the existing Steerable Motion repository with the earlier code preserved and linked. The owner explicitly limited the repository transition to planning in this scope PR. This supersedes the issue's optional-only starting point and provisional pack name.

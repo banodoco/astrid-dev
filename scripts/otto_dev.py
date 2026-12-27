@@ -24,8 +24,10 @@ from otto.markdown import markdown_heading_anchors, section_after_match
 from otto.pipelines import Pipeline, load_pipeline
 from otto.records import Record, RecordBatch, RelationshipRow
 from otto.relationships import Relationship as _Relationship
+from otto.skills.documents import document_snapshot
 
 import gap_relationships as goal_links
+import landing_scope
 from gap_relationships import gap_metadata
 from project_contract import (
     GAP_LINK, PLAN_FOLDER, VISION_GAPS, VISION_ROLE, plan_gap_links, project_number,
@@ -365,6 +367,7 @@ def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:
     )
 
 
+@document_snapshot()
 def register_dev_views(workspace: Workspace):
     """Keep Dev-specific views; Otto owns equivalent built-in agent indexes."""
     from otto import views as otto_views
@@ -2006,15 +2009,13 @@ def _dev_dependency_record_correction(ctx, row):
         records.extend(sorted(ctx.path / "evidence" / entry.relative_to(evidence)
                               for entry in evidence.rglob("*.md") if entry.is_file()))
     allowed = {path.as_posix() for path in records}
-    tasks = (ctx.path / "tasks.md").as_posix()
     if len(changed) != len(items) or not all(isinstance(path, str) for path in changed):
         raise ValueError(f"record correction PR #{number} has an invalid file list")
-    # The finding's own scoped records are the upper bound, not an exact set: a multi-repository
-    # plan may tick `tasks.md` in a separate progress PR (#4117), so the record-only PR may land
-    # any non-empty subset of the finding's plan records inside the plan directory. Nothing
-    # outside the finding's scoped records is ever accepted.
-    expected = {path for path in allowed - {tasks} if path in row.scope} | {tasks}
-    if not changed or not changed <= expected:
+    # The upper bound is the plan's own records directory, not a single row's Scope: one combined
+    # record-only PR may resolve many findings at once (#5401 repaired fourteen findings across
+    # `evidence/fi-*.md` and `tasks.md`), so no individual row can bound it. Any non-empty subset
+    # of the plan directory is a plan record; nothing outside it is ever accepted.
+    if not changed or not changed <= allowed:
         raise ValueError(
             f"record correction PR #{number} files do not exactly match the finding's plan records")
     return True
@@ -3366,11 +3367,50 @@ def _dev_card_repositories(row):
     """The repositories a card's outcome and scope name. A link (a board comment, a run) or an
     issue reference (`astrid-dev#3031`) names where evidence is, not where the card writes, so
     both are left out."""
-    text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
+    return _dev_literal_repositories(f"{row.outcome} {row.scope}")
+
+
+def _dev_literal_repositories(text):
+    text = re.sub(r"https?://\S+", "", text)
     # A JSON filename such as config/astrid-runtime.json is not a repository.
     # Keep any explicit repository prefix or separate mention in the same card.
     text = re.sub(r"(?<=/)[\w-]+\.json\b", "", text)
     return set(_DEV_REPOSITORIES.findall(re.sub(r"\b[A-Za-z0-9_.-]+#\d+", "", text)))
+
+
+# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
+# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
+# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
+_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_DEV_LEGACY_REPOSITORIES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
+# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
+# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
+_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
+                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
+                 for alias, repo in _DEV_LEGACY_REPOSITORIES.items()}
+
+
+def _dev_without_link_destinations(text):
+    return re.sub(r"\]\([^)]*\)", "]", text or "")
+
+
+def _dev_dispatch_scope(scope):
+    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
+    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
+    alias by that repository, as it does after a literal name."""
+    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], _dev_without_link_destinations(scope))
+
+
+def _dev_dispatch_repositories(row):
+    """Short names for dispatch, shared by grant derivation and the worker target gate.
+
+    Only a scope label followed by a path is an alias. Keep the literal reader for
+    plan history, where a mention and permission to edit are different questions.
+    """
+    text = _dev_without_link_destinations(f"{row.outcome} {row.scope}")
+    names = {name.casefold() for name in _dev_literal_repositories(text)}
+    scope = _dev_dispatch_scope(row.scope)
+    names.update(name for name in landing_scope.scope_paths(scope) if name)
+    return names
 
 
 # The CHECK `task ready` gives a card naming a repository its plan records no plan branch for;
@@ -4677,10 +4717,15 @@ def _dev_git_root(workspace, ctx, args, repository):
 
 
 def _dev_git(root, *command):
+    import os
     import subprocess
 
+    # GIT_NO_LAZY_FETCH (Git >= 2.46) makes an object this checkout does not hold fail at once
+    # instead of lazily fetching it: a genuine miss then reads as a miss, not a slow fetch. It is
+    # ignored by older Git, which the reviewed-range walk below is written not to depend on.
     return subprocess.run(["git", *command], cwd=root, text=True, capture_output=True,
-                          timeout=30, check=False)
+                          timeout=30, check=False,
+                          env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
 
 
 def _dev_ancestor(root, ancestor, descendant):
@@ -6917,11 +6962,42 @@ def _dev_plan_branch_uncut(workspace, ctx, repository, branch):
                == repository.casefold() for _, cells in rows)
 
 
-def _dev_review_ranges_holding(ranges, commit):
-    """The reviewed ranges with `commit` in base..head."""
-    return [(repository, ranges[repository]) for repository in ranges
-            if _dev_ancestor(ranges[repository][2], commit, ranges[repository][1])
-            and not _dev_ancestor(ranges[repository][2], commit, ranges[repository][0])]
+#: `(root, base, head) -> the commits in base..head`, walked once per reviewed range.
+_DEV_RANGE_COMMITS = {}
+
+
+def _dev_review_range_commits(base, head, root):
+    """The commits in `base..head` in `root`, walked once and cached.
+
+    Membership of this set is exactly the reviewed-range predicate (`commit` is an ancestor of
+    `head` and not of `base`), but one local commit walk answers it for every covered card. It
+    replaces a `git merge-base --is-ancestor` per repository per card, which in a partial clone
+    lazily fetches a foreign checkout's missing object — the ~2 s-per-object cost behind the R19
+    `review start 128 R` timeout (owner, 26 Dec 2026, #5476/8096665167). A range whose own history
+    cannot be walked raises its git error; it is never read as "the commit is outside the base".
+    """
+    key = (str(root), base, head)
+    commits = _DEV_RANGE_COMMITS.get(key)
+    if commits is None:
+        result = _dev_git(root, "rev-list", f"{base}..{head}")
+        if result.returncode:
+            raise ValueError(f"cannot walk {base}..{head} in {root}: "
+                             f"{result.stderr.strip() or result.returncode}")
+        commits = _DEV_RANGE_COMMITS[key] = frozenset(result.stdout.split())
+    return commits
+
+
+def _dev_review_ranges_holding(ranges, commit, *repositories):
+    """The reviewed ranges with `commit` in base..head.
+
+    `repositories`, when the caller knows them (a card's READY-PROOF or records landing names its
+    repository), restricts the probe to those ranges: a commit is a member of its own repository's
+    range only, so probing the other supplied checkouts for it is wasted work — and, on a partial
+    clone, a lazy fetch per foreign checkout.
+    """
+    names = repositories or tuple(ranges)
+    return [(repository, ranges[repository]) for repository in names
+            if repository in ranges and commit in _dev_review_range_commits(*ranges[repository])]
 
 
 def _dev_review_squash_landing(ctx, row, merge, ranges):
@@ -7015,7 +7091,8 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             repository, landing, _, _, ready, _ = records.groups()
             run = _dev_board_run(workspace, board)
             head = _dev_records_landed_dependency(ctx, other, board, run, *records.groups())
-            if repository not in dict(_dev_review_ranges_holding(ranges, landing)):
+            if repository not in dict(_dev_review_ranges_holding(ranges, landing,
+                                                                 repository.casefold())):
                 raise ValueError(f"{other.task_id}: records landing is not in the reviewed range")
             # A records card may close with no READY-PROOF comment: task close defaults
             # --ready-proof to "none" on an astrid-dev records card (#4871 8088138780,
@@ -7034,7 +7111,13 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
             continue
         recorded_merge = direct[2] if direct else merged[1]
         landed = recorded_merge
-        found = _dev_review_ranges_holding(ranges, landed)
+        # The card's own record names the repository that holds its merge, so probe that range
+        # alone; a READY-PROOF names it too. Only a bare `merged <sha>` with neither probes every
+        # supplied checkout.
+        hint = tuple(dict.fromkeys(
+            value for value in (direct[1].casefold() if direct else None,
+                                proof[1].casefold() if proof is not None else None) if value))
+        found = _dev_review_ranges_holding(ranges, landed, *hint)
         if direct:
             found = [item for item in found if item[0] == direct[1].casefold()]
         if not found and not direct:
@@ -7965,7 +8048,7 @@ def _dev_complete_state(workspace, args):
             require_source(repository, head_sha, f"{row.task_id}: reviewed head")
     seen = set()
     links = []
-    for link in args.pr:
+    for link in args.pr or []:
         hit = _DEV_PR_LINK.fullmatch(link)
         if not hit or hit[1].casefold() not in pairs:
             raise ValueError("implementation PR must belong to a recorded plan repository")
@@ -8044,6 +8127,10 @@ def _dev_complete_state(workspace, args):
         tip = _dev_plan_contained_in(repository, branch, required[repository])
         links.append(f"https://github.com/{repository}/compare/"
                      f"{next(reversed(required[repository]))}...{tip}")
+    # The CLI formerly required at least one plan PR. Only the Dev-only path above
+    # can replace it with verified main ancestry. An empty evidence set cannot close.
+    if not args.pr and (not dev_only or not links):
+        raise ValueError("omit --pr only for a Dev-only release plan with verified sources on main")
     evidence = "; ".join(sorted(links))
     plan = _dev_replace_field(ctx.plan, "Status", "done")
     existing = _dev_field(ctx.plan, "Completion evidence")
@@ -8370,8 +8457,10 @@ def _dev_complete_args(parser):
     _dev_actor_args(parser)
     parser.add_argument("--as", dest="as_role", choices=("manager", "orchestrator"),
                         help="must agree with the accountable role")
-    parser.add_argument("--pr", action="append", required=True,
-                        help="merged plan PR URL; repeat for each repository")
+    parser.add_argument("--pr", action="append", default=[],
+                        help="merged plan PR URL; repeat for each repository; omissible when the "
+                             "plan records no plan PR (a Dev-only records plan lands its evidence "
+                             "straight on main)")
 
 
 def _dev_move_args(parser):

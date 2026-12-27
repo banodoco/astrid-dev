@@ -23,6 +23,37 @@ def ctx(comments, root=Path("."), **kw):
     return bh.Context("16", NOW, posts, root, lead_names=("release-16-lead", "h3-lead"), **kw)
 
 
+class RoutingTest(unittest.TestCase):
+    def wire(self, number, minutes, sender="lane", target="wrong", run="new"):
+        kind = "STATUS" if sender == "lead" else "RESPONSE"
+        to = "all" if sender == "lead" else "lead"
+        text = mailbox(sender, to, kind, "run: body\nto_session: body", f"m-{number}")
+        return c(number, minutes, text.replace("run: h3-lane", f"run: {run}")
+                 .replace(f"from: {sender}\n", f"from: {sender}\nfrom_session: {sender}-host\n")
+                 .replace(f"to: {to}\n", f"to: {to}\nto_session: {target}\n"))
+
+    def test_carried_run_and_recipient_have_separate_evidence(self):
+        events = [self.wire(1, 21, "lead", "all", "original"), self.wire(2, 10)]
+        result = bh.run(ctx(events, board_runs={1: "original"}), ["routing"])
+        self.assertEqual(len(result), 1)
+        self.assertIn("root declares original", result[0].detail)
+        self.assertIn("STATUS observed from lead-host", result[0].detail)
+        self.assertEqual(result[0].refs, ["2", "1"])
+        events.append(self.wire(3, -1, target="lead-host", run="original"))
+        self.assertEqual(bh.routing(ctx(events, board_runs={1: "original"})), result)
+        events.append(self.wire(4, 2, target="lead-host", run="original"))
+        self.assertEqual(bh.routing(ctx(events, board_runs={1: "original"})), [])
+
+    def test_no_invented_run_or_redirect_on_ambiguous_evidence(self):
+        lead = self.wire(1, 21, "lead", "all")
+        changed = self.wire(2, 16, "lead", "all")
+        changed["body"] = changed["body"].replace("lead-host", "other-host")
+        self.assertEqual(bh.routing(ctx([lead, changed, self.wire(3, 10)])), [])
+        self.assertEqual(bh.routing(ctx([self.wire(4, 8)])), [])
+        self.assertEqual(bh.routing(ctx([lead, self.wire(5, 6, target="all")])), [])
+        self.assertEqual(bh.routing(ctx([lead, c(6, 5, "STATUS\n\nrun: other")])), [])
+
+
 class ParseTest(unittest.TestCase):
     def test_mailbox_and_first_line_formats(self):
         a = bh.parse(c(1, 5, mailbox("h3-p66-manager", "h3-orchestrator", "REQUEST", "x", "m-1")), 1)
@@ -790,6 +821,262 @@ class UntriagedTest(unittest.TestCase):
         self.assertEqual(bh.lead_names("initiative"), ("astrid-initiative-lead",))
         self.assertIn("untriaged", bh.SIGNALS)
         self.assertNotIn("untriaged", bh.BOARD_SIGNALS)
+
+
+class ProgressTest(unittest.TestCase):
+    def report(self, number, minutes, body):
+        header = "check-in: ok | slot=x | did=0 | blocked=0 | ack=none | next=2026-11-29T18:00Z\n"
+        return c(number, minutes, mailbox("release-19-lead", "all", "STATUS", header + body, f"m{number}"))
+
+    def promise(self, due, link=1, state="PENDING"):
+        return (f"LOOP: dev#1:test | {state} | owner=lane | receipt=https://github.com/x/y/pull/{link} "
+                f"| expect=worker start@2026-11-29T{due}Z")
+
+    def test_deadlines_and_reused_evidence(self):
+        a = self.report(1, 180, self.promise("14:00"))
+        b = self.report(2, 100, self.promise("15:00", state="VERIFIED_MOVING"))
+        d = self.report(3, 10, self.promise("17:00", state="VERIFIED_MOVING"))
+        findings = bh.run(ctx([a, b, d]), ["progress"])
+        rendered = bh.render(findings)
+        for expected in ["escalate one level", "reused movement", "14:00", "2 missed"]:
+            self.assertIn(expected, rendered)
+        self.assertIn("change method or holder", bh.render(bh.progress(ctx([a, self.report(4, 1, self.promise("14:00"))]))))
+
+    def test_drop_resolution_and_revised_due(self):
+        a = self.report(1, 45, self.promise("16:30"))
+        b = self.report(2, 30, "no updates")
+        self.assertIn("dropped", bh.render(bh.progress(ctx([a, b]))))
+        change = self.report(3, 20, self.promise("18:00") + "\nrevised: dev#1:test 2026-11-29T16:30Z dependency")
+        self.assertEqual(bh.progress(ctx([a, change])), [])
+        done = self.report(4, 10, "resolved: dev#1:test https://github.com/x/y/pull/2\n"
+                                 "did-ref: dev#1:test started https://github.com/x/y/pull/2")
+        done["body"] = done["body"].replace("did=0", "did=1")
+        self.assertEqual(bh.progress(ctx([a, b, done])), [])
+        done["body"] = done["body"].replace("/pull/2", "/pull/1")
+        self.assertIn("lacks new", bh.render(bh.progress(ctx([a, done]))))
+
+    def test_carry_survives_session_change(self):
+        from board_progress import check_continuity
+        from types import SimpleNamespace
+        first = self.promise("16:15")
+        later = self.promise("17:00")
+        old = SimpleNamespace(message_id="checkin:dev:lead:1", body=self.report(1, 20, first)["body"],
+                              from_role="lead", message_type="STATUS")
+        records = [(old, NOW)]
+        with self.assertRaisesRegex(ValueError, "carry or resolve"):
+            check_continuity(records, "lead", "unrelated")
+        with self.assertRaisesRegex(ValueError, "preserve deadline"):
+            check_continuity(records, "lead", later)
+        check_continuity(records, "lead", later + "\nrevised: dev#1:test 2026-11-29T16:15Z test")
+        check_continuity(records, "other", "")
+        with self.assertRaisesRegex(ValueError, "movement receipt"):
+            check_continuity(records, "lead", self.promise("16:15", state="VERIFIED_MOVING"))
+
+    def test_incomplete_coverage_never_counts_as_success(self):
+        self.assertIn("no check-ins", bh.render(bh.progress(ctx([]))))
+        a = self.report(1, 20, self.promise("17:00"))
+        a["body"] = a["body"].replace("18:00Z", "18:00:00Z").replace("did=0", "did=3")
+        self.assertIn("0 distinct", bh.render(bh.progress(ctx([a]))))
+        self.assertIn("seconds", bh.render(bh.progress(ctx([a]))))
+        a["body"] = a["body"].replace("18:00:00Z", "bad")
+        self.assertIn("invalid check-in", bh.render(bh.progress(ctx([a]))))
+
+    def test_bad_envelope_unattributed_and_bad_loop_isolated(self):
+        broken = self.report(1, 25, self.promise("15:00"))
+        broken["body"] = "~~~text\n" + broken["body"]
+        second = self.report(2, 20, "LOOP: malformed\n" + self.promise("15:30"))
+        report = bh.render(bh.progress(ctx([broken, second])))
+        self.assertIn("unreadable check-in envelope", report)
+        self.assertIn("unreadable commitment", report)
+        self.assertIn("15:30", report)
+        self.assertNotIn("15:00", report)
+
+    def test_gate_requires_real_merge_and_bad_read_stays_unknown(self):
+        a = self.report(1, 10, "gate: org/dev#1\ngate: org/app#2\ngate: org/app#3")
+        with patch("boards.api", side_effect=[{"state": "closed", "merged": False},
+                                              {"merged": True, "merged_at": "2026-11-29T15:40:00Z"},
+                                              ValueError("unavailable")]) as read:
+            found = bh.run(ctx([a]), ["gates"])
+        self.assertEqual(read.call_count, 3)
+        self.assertIn("pending", found[0].detail)
+        self.assertIn("downstream step now", found[1].detail)
+        self.assertIn("unknown", found[2].detail)
+        self.assertNotIn("unavailable", found[2].detail)
+
+    def test_distinct_success_draw_skips_diagnosis_and_future(self):
+        diagnosis = self.report(1, 10, "did-ref: a diagnosed https://github.com/x/y/pull/1")
+        success = self.report(2, 5, "did-ref: b started https://github.com/x/y/pull/2")
+        future = self.report(3, -5, "did-ref: c shipped https://github.com/x/y/pull/3")
+        self.assertIn("unknown", bh.render(bh.run(ctx([diagnosis, future]), ["sample"])))
+        self.assertIn("b started", bh.render(bh.run(ctx([diagnosis, success, future]), ["sample"])))
+
+    def test_terminal_display_bounds_each_role_and_keeps_oldest_miss(self):
+        items = [bh.Finding("progress", "lane", str(i)) for i in range(10)]
+        items.append(bh.Finding("progress", "lane", "2 missed deadlines"))
+        rendered = bh.render(items)
+        self.assertIn("2 missed deadlines", rendered)
+        self.assertIn("8 more", rendered)
+        self.assertEqual(len(items), 11)
+
+    def test_worker_stop_wins_over_start_and_retry_is_separate(self):
+        def claim(n, minutes, holder):
+            return c(n, minutes, mailbox("manager", "all", "STATUS",
+                     f"RESERVATION A holder: {holder}\n\n<!-- otto:plan:30:task:A:holder:{holder} -->", f"m{n}"))
+        a = claim(1, 180, "h1")
+        start = c(2, 150, mailbox("dispatcher", "all", "ACK", "<!-- dispatch:h1:m1 -->", "m2", "m1"))
+        stop = c(3, 5, mailbox("h1", "orchestrator", "BLOCKED", "BLOCKED A error", "m3"))
+        self.assertIn("reserved", bh.render(bh.handoffs(ctx([a]))))
+        self.assertIn("dispatched", bh.render(bh.handoffs(ctx([a, start]))))
+        events = [a, start, stop]
+        findings = bh.run(ctx(events), ["handoffs"])
+        self.assertEqual(findings[0].refs, ["1", "3"])
+        self.assertIn("BLOCKED", findings[0].detail)
+        events += [c(4, 4, mailbox("orchestrator", "all", "RELEASE", "RELEASE A holder: h1", "m4")),
+                   claim(5, 3, "h2"), c(6, 2, mailbox("h1", "orchestrator", "BLOCKED", "late", "m6"))]
+        self.assertEqual(bh.handoffs(ctx(events)), [])
+        self.assertEqual(bh.handoffs(ctx(events + [
+            c(7, 1, mailbox("manager", "all", "MERGED", "MERGED A " + "a" * 40, "m7"))], hours=0)), [])
+
+
+class IntakeTest(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        from test_lane_briefs import plan_text, release_text
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.plan = self.root / "plans/66-alpha"
+        self.plan.mkdir(parents=True)
+        self.release = self.root / "releases/19.md"
+        self.release.parent.mkdir()
+        self.page = release_text(19, "- [Plan 66](../plans/66-alpha/plan.md) — (rows from Release 18: A) Continue")
+        self.release.write_text(self.page)
+        self.header = plan_text("active").replace("Ada", "alpha-orchestrator")
+        (self.plan / "plan.md").write_text(self.header)
+        self.tasks = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                      "| --- | --- | --- | --- | --- | --- |\n"
+                      "| A Land changes on `release/19/main` | X | none | src | check | [ ] |\n")
+        (self.plan / "tasks.md").write_text(self.tasks)
+        self.lane()
+        self.ctx = bh.Context("19", NOW, [], self.root)
+        workspace = SimpleNamespace(root=self.root, paths={"projects": self.root / "plans"})
+        for guard in (patch("release_status._workspace", return_value=workspace),
+                      patch.dict("os.environ", ASTRID_DEV_REPOSITORY="fixture/dev"),
+                      patch("otto_dev._dev_api", side_effect=AssertionError("unexpected network read"))):
+            guard.start()
+            self.addCleanup(guard.stop)
+
+    def lane(self, release="19", plans="66", state="running"):
+        from test_lane_briefs import brief
+
+        folder = self.root / "releases" / release / "briefs"
+        folder.mkdir(parents=True, exist_ok=True)
+        text = brief(releases=release, state=state, rows=(("66-alpha", release),), go="given")
+        text = text.replace("route X; session not yet started", "`alpha-orchestrator`")
+        if plans:
+            text = text.replace("## Roles\n", f"## Roles\n\n- **Dispatcher:** `alpha-dispatcher`. Plans: {plans}.\n")
+        (folder / "alpha.md").write_text(text)
+        (self.plan / "inputs.md").write_text(
+            f"**Run start:** Lane [alpha](../../releases/{release}/briefs/alpha.md): "
+            "the brief records the owner's go, authority and limits.\n")
+
+    def notes(self):
+        return [f.detail for f in bh.run(self.ctx, ["intake"])]
+
+    def test_local_only_and_advisory(self):
+        self.assertIn("intake", bh.REVIEW_SIGNALS)
+        self.assertNotIn("intake", bh.BOARD_SIGNALS)
+        self.assertEqual(self.notes(), [])
+        self.lane(plans="77")
+        self.assertIn("dispatcher omits", self.notes()[0])
+        self.lane(plans=None)  # A non-dispatcher lane may manage cards separately.
+        self.assertEqual(self.notes(), [])
+
+    def test_explicit_report_never_contacts_a_board_or_blocks_another_lane(self):
+        import contextlib
+        import io
+        import json
+        import boards
+
+        self.lane(plans="77")
+        output = io.StringIO()
+        with patch.object(bh, "ROOT", self.root), patch.object(bh, "health_boards", side_effect=AssertionError), \
+                contextlib.redirect_stdout(output):
+            self.assertEqual(boards.main(["health", "release-19", "--only", "intake", "--json"]), 0)
+        self.assertEqual([x["subject"] for x in json.loads(output.getvalue())], ["Plan 66"])
+
+    def test_dispatcher_enrollment_can_wait_for_a_named_predecessor(self):
+        self.lane(plans="77")
+        tasks = self.tasks.replace("| none |", "| B |") + "| B Supply fixture | X | none | src | check | [ ] |\n"
+        (self.plan / "tasks.md").write_text(tasks)
+        self.assertEqual(self.notes(), [])
+        (self.plan / "tasks.md").write_text(tasks.replace("B Supply fixture | X | none | src | check | [ ]",
+                                                         "B Supply fixture | X | none | src | check | [x]"))
+        self.assertIn("dispatcher omits", self.notes()[0])
+
+    def test_transfer_separate_from_canonical_cards_and_landings(self):
+        (self.root / "releases/19/briefs/alpha.md").unlink()
+        self.lane("18")
+        self.release.write_text(self.page.replace(": A)", ": A, P1-C1)"))
+        (self.plan / "tasks.md").write_text(self.tasks.replace("19/main", "17/main") +
+            "\n| Task / owner | Depends on | Outcome and focused proof | Progress |\n"
+            "| --- | --- | --- | --- |\n| P1-C1 Provider | gate | proof | [ ] |\n")
+        found = "\n".join(self.notes())
+        self.assertIn("Run start resolves to alpha R18", found)
+        self.assertIn("P1-C1 is included but absent", found)
+        self.assertIn("A still targets release/17/main", found)
+
+    def test_stale_owner_and_qualified_alias(self):
+        self.release.write_text(self.page.replace("rows from Release 18: A", "from Release 18, owner, 1 Dec 2026"))
+        path = self.plan / "plan.md"
+        path.write_text(self.header.replace("alpha-orchestrator", "old-alpha-orchestrator"))
+        self.assertIn("Owner", self.notes()[0])
+        path.write_text(self.header.replace("alpha-orchestrator", "handoff to `alpha-orchestrator` (confirmed)"))
+        self.assertEqual(self.notes(), [])
+
+    def test_held_moved_and_closed_landings_are_quiet(self):
+        self.lane(plans="77")
+        for value in ("[ ] blocked: historical release", "[ ] waiting on approval", "[x] landed",
+                      "Release 20 (owner, 1 Dec 2026) — [ ]"):
+            with self.subTest(progress=value):
+                text = self.tasks.replace("19/main", "17/main").replace("[ ]", value)
+                (self.plan / "tasks.md").write_text(text)
+                self.assertEqual(self.notes(), [])
+
+    def test_later_handoff_unopened_or_inactive_plan_and_old_comparison(self):
+        (self.plan / "tasks.md").write_text(self.tasks.replace("check", "compare release/17/main"))
+        self.assertEqual(self.notes(), [])
+        self.lane(plans="77")
+        for body in (self.page.replace("1 Dec 2026, owner", "not yet set"), self.page.replace("Draft", "Final"),
+                     self.page.replace("(rows from Release 18: A) ", "")):
+            self.release.write_text(body)
+            self.assertEqual(self.notes(), [])
+        self.release.write_text(self.page)
+        (self.plan / "plan.md").write_text(self.header.replace("active", "paused"))
+        self.assertEqual(self.notes(), [])
+        (self.plan / "plan.md").write_text(self.header)
+        self.lane(state="paused", plans="77")
+        self.assertEqual(self.notes(), [])
+        self.lane("20", plans="77")
+        self.assertEqual(self.notes(), [])
+
+    def test_unresolved_release_is_a_finding_only_for_an_expected_assignment(self):
+        from types import SimpleNamespace
+        plan = SimpleNamespace(lane=None, release=None)
+        with patch("release_status._context", return_value=plan):
+            self.assertIn("no resolved release", self.notes()[0])
+            with patch("release_status.lanes_for_release", return_value={}):
+                self.assertEqual(self.notes(), [])
+
+    def test_one_unreadable_plan_does_not_hide_another(self):
+        missing = "- [Plan 67](../plans/67-missing/plan.md) — (rows from Release 18: B) Continue\n"
+        self.release.write_text(self.page.replace("- [Plan 66]", missing + "- [Plan 66]"))
+        self.lane(plans="77")
+        findings = bh.run(self.ctx, ["intake"])
+        self.assertEqual([x.subject for x in findings], ["Plan 67", "Plan 66"])
+        self.assertIn("dispatcher omits", findings[1].detail)
+
 
 if __name__ == "__main__":
     unittest.main()

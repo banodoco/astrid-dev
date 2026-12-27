@@ -1,54 +1,39 @@
-"""Records-only fast path for Documentation integrity (owner go-ahead, 8 Dec 2026).
+"""Compare task readiness for exact project folders selected by Otto.
 
-A pull request whose merge changes only `plans/<plan>/tasks.md` files skips the full
-unittest census. It still runs workspace-validation and vision-consumer-contract, and this
-script's `compare`: `task ready` on each changed plan, at main and at the merge, read
-without the board. The PR fails on any ERROR the merge adds; a CHECK line it adds is
-reported as a warning. Every push to main still runs the full census.
+Both revisions are read without board posts. Dependency checks can still
+query GitHub. A newly introduced ERROR fails the pull request. Added CHECK
+lines are warnings. Every push to main requests the full unittest census.
 
-This is astrid-dev's interim answer; Otto's change-aware validation plan (CI-5S, CI-5T)
-owns the general one.
-
-    python3 scripts/ci_records_only.py classify <base> <head>   # prints records_only=, plans=
     python3 scripts/ci_records_only.py ready <plan>             # task ready lines, no board
     python3 scripts/ci_records_only.py compare <base-root> <head-root> <plan>...
+    python3 scripts/ci_records_only.py compare-projects <base-root> <head-root> <folder>...
 """
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import re
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
-
-
-def records_plans(paths, projects):
-    """The changed plans' numbers when every path is a plan's tasks.md under the declared
-    projects folder (otto.toml paths.projects); None otherwise."""
-    records = re.compile(re.escape(projects) + r"/(\d+)-[^/]+/tasks\.md")
-    plans = []
-    for path in paths:
-        match = records.fullmatch(path)
-        if not match:
-            return None
-        plans.append(match[1])
-    return sorted(set(plans), key=int) or None
 
 
 def added_faults(base_lines, head_lines):
     """(errors, checks) the head adds over the base."""
-    added = [line for line in head_lines if line not in set(base_lines)]
+    def key(line):
+        # The same failed API read can have different timings in two worktrees.
+        if line.startswith("CHECK") and "gh api " in line:
+            return re.sub(r"(failed http=\S+ exit=\S+ attempt=\d+) elapsed=[0-9.]+s", r"\1", line)
+        return line
+
+    baseline = Counter(map(key, base_lines))
+    added = []
+    for line in head_lines:
+        identity = key(line)
+        if baseline[identity]:
+            baseline[identity] -= 1
+        else:
+            added.append(line)
     return ([line for line in added if line.startswith("ERROR")],
             [line for line in added if line.startswith("CHECK")])
-
-
-def _projects(revision):
-    """paths.projects from otto.toml at `revision`: the decision reads the base's declaration."""
-    text = subprocess.check_output(["git", "show", f"{revision}:otto.toml"], text=True)
-    return tomllib.loads(text)["paths"]["projects"]
-
-
-def _changed(base, head):
-    out = subprocess.check_output(["git", "diff", "--name-only", "--no-renames", base, head], text=True)
-    return [line for line in out.splitlines() if line]
 
 
 def _ready(plan):
@@ -57,11 +42,11 @@ def _ready(plan):
     from otto.config import load_workspace
     from otto_dev import _dev_task_ready_lines
 
+    workspace = load_workspace(Path.cwd(), validate_registrations=False)
     try:
-        workspace = load_workspace(Path.cwd(), validate_registrations=False)
         lines = _dev_task_ready_lines(workspace, SimpleNamespace(
             plan=plan, held=False, lane=None, free=None, posts=[]))
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+    except ValueError as exc:
         lines = [f"ERROR {exc}"]
     print("\n".join(lines))
 
@@ -71,23 +56,35 @@ def _ready_at(root, plan):
                             cwd=root, capture_output=True, text=True)
     lines = result.stdout.splitlines()
     if result.returncode:
-        lines.append(f"ERROR task ready exited {result.returncode}: {result.stderr.strip()[-300:]}")
+        raise RuntimeError(f"task ready exited {result.returncode}: {result.stderr.strip()[-300:]}")
+    if not result.stdout.strip():
+        raise RuntimeError("task ready produced no output")
     return lines
 
 
 def main(argv):
-    if len(argv) == 3 and argv[0] == "classify":
-        plans = records_plans(_changed(argv[1], argv[2]), _projects(argv[1]))
-        print(f"records_only={'true' if plans else 'false'}")
-        print(f"plans={' '.join(plans or [])}")
-        return 0
     if len(argv) == 2 and argv[0] == "ready":
         _ready(argv[1])
         return 0
-    if len(argv) >= 4 and argv[0] == "compare":
+    if len(argv) >= 4 and argv[0] in ("compare", "compare-projects"):
         failed = False
         for plan in argv[3:]:
-            errors, checks = added_faults(_ready_at(argv[1], plan), _ready_at(argv[2], plan))
+            if argv[0] == "compare-projects":
+                # A plan edit may legitimately close a project. Readiness is
+                # only defined on active plans. Closure has its own PR checks.
+                from records import PROJECTS, project_fields
+                from project_contract import project_number
+                path = Path(argv[2]) / PROJECTS / plan / "plan.md"
+                project_number(path)
+                status = project_fields(path.read_text(encoding="utf-8"))["Status"]
+                if status != "active":
+                    print(f"{plan}: {status}, task readiness does not apply")
+                    continue
+            # Independent interpreters read separate worktrees. Bound concurrency
+            # even for a PR touching many plans.
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                base, head = pool.map(lambda root: _ready_at(root, plan), argv[1:3])
+            errors, checks = added_faults(base, head)
             for line in checks:
                 print(f"::warning::plan {plan}: this change adds {line}")
             for line in errors:

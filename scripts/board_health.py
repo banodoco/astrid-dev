@@ -20,6 +20,7 @@ from typing import Callable
 from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
+from board_progress import gates, handoffs, intake, progress, sample
 
 # A TOOL-FAULT asks the Lead to fix a tool: H3's RS1.7 fault (#2696 7527975335) went unanswered for two hours.
 ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
@@ -48,6 +49,9 @@ class Post:
     message_id: str
     body: str
     malformed: str = ""  # why a header-shaped post did not parse; empty otherwise
+    run: str = ""
+    sender_session: str = ""
+    target_session: str = ""
 
 
 @dataclass
@@ -69,6 +73,7 @@ class Context:
     closed_since: datetime | None = None
     lead_names: tuple[str, ...] = ()
     issues: list[dict] | None = None
+    board_runs: dict[int, str] = field(default_factory=dict)
 
 
 def parse(comment: dict, board: int) -> Post:
@@ -81,6 +86,7 @@ def parse(comment: dict, board: int) -> Post:
     first = next((line for line in body.splitlines() if line.strip()), "")
     config = get_workspace().config
     sender, to, kind, reply_to, message_id, malformed = "?", "", "", "", "", ""
+    run, sender_session, target_session = "", "", ""
     if first.partition(":")[0] in (*REQUIRED_HEADER_FIELDS, "from_session", "to_session"):
         text = body.lstrip("\r\n")
         # Old mailbox posts could leave message_id blank. Keep that legacy
@@ -105,6 +111,9 @@ def parse(comment: dict, board: int) -> Post:
             sender, to, kind = message.from_role, message.to_role, message.message_type
             reply_to = message.reply_to or "none"
             message_id = "" if legacy_no_id else message.message_id
+            run = message.run
+            sender_session = message.from_session or ""
+            target_session = message.to_session or ""
     else:
         # Legacy human shorthand has no mailbox header. Only match complete
         # declared type tokens, so an unknown FOO-PROOF is not a PROOF.
@@ -117,7 +126,38 @@ def parse(comment: dict, board: int) -> Post:
         names = [n for n in re.findall(NAME, first.split("to:")[0]) if n != to]
         sender = signed.group(1) if signed else (names[0] if names else "?")
     return Post(int(comment.get("id") or 0), board, datetime.fromisoformat(comment["created_at"].replace("Z", "+00:00")),
-                sender, to, kind, reply_to, message_id, body, malformed)
+                sender, to, kind, reply_to, message_id, body, malformed, run, sender_session, target_session)
+
+
+def routing(ctx: Context) -> list[Finding]:
+    """Check declared runs and surface inconsistent destinations for human verification.
+
+    A STATUS is an observation of a session, never authority to redirect a message.
+    No claim is made for absent headers, broadcasts or ambiguous multi-holder roles.
+    """
+    latest, sessions = {}, defaultdict(dict)
+    for post in sorted(ctx.posts, key=lambda p: (p.at, p.id)):
+        if post.at > ctx.now or not post.run or post.malformed:
+            continue
+        if post.type == "STATUS" and post.sender_session not in ("", "all", "none"):
+            sessions[post.sender][post.sender_session] = post.id
+        latest[post.board, post.sender, post.to] = post
+    out = []
+    for (board, sender, to), post in sorted(latest.items()):
+        discrepancies, refs = [], [str(post.id)]
+        expected = ctx.board_runs.get(board)
+        if expected and post.run != expected:
+            discrepancies.append(f"sent on {post.run}, root declares {expected}")
+        observed = sessions.get(to, {})
+        target = post.target_session
+        if (to not in ("all", "none") and target not in ("", "all", "none")
+                and len(observed) == 1 and target not in observed):
+            session, source = next(iter(observed.items()))
+            discrepancies.append(f"addressed to {target}, STATUS observed from {session}. Verify current recipient")
+            refs.append(str(source))
+        if discrepancies:
+            out.append(Finding("routing", f"#{board} {sender} to {to}", ". ".join(discrepancies), refs))
+    return out
 
 
 def _release_briefs(root: Path, release: str) -> list[Path]:
@@ -809,6 +849,12 @@ def untriaged(ctx: Context) -> list[Finding]:
 
 
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
+    "routing": routing,
+    "handoffs": handoffs,
+    "progress": progress,
+    "sample": sample,
+    "gates": gates,
+    "intake": intake,
     "quiet": quiet,
     "unanswered": unanswered,
     "load": load,
@@ -823,13 +869,15 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "untriaged": untriaged,
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
-                 "silence"}
+                 "silence", "progress", "handoffs", "sample", "gates", "routing"}
+# Independent review, live PR reads and local intake reconciliation are opt-in.
+REVIEW_SIGNALS = {"sample", "gates", "intake"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:
     found = []
     for name, fn in SIGNALS.items():
-        if not only or name in only:
+        if (name in only if only else name not in REVIEW_SIGNALS):
             found += fn(ctx)
     return found
 
@@ -889,6 +937,18 @@ def render(findings: list[Finding]) -> str:
         group = [f for f in findings if f.signal == name]
         if group:
             lines.append(f"{name} ({len(group)}): {SIGNALS[name].__doc__.strip().splitlines()[0]}")
+            if name == "progress":
+                # Show the oldest miss first without burying a quiet lane in
+                # hundreds of findings from a single large release report.
+                subjects = {}
+                for item in group:
+                    subjects.setdefault(item.subject, []).append(item)
+                group = []
+                for subject, items in subjects.items():
+                    items.sort(key=lambda f: "missed deadline" not in f.detail)
+                    group += items[:3]
+                    if len(items) > 3:
+                        group.append(Finding(name, subject, f"{len(items) - 3} more findings, use --json for all"))
             lines += [f"  - {f.subject}: {f.detail}" + (f" [{', '.join(f.refs)}]" if f.refs else "") for f in group]
     return "\n".join(lines)
 
@@ -913,6 +973,8 @@ def main(args) -> int:
     closed_since = datetime.fromisoformat(args.closed_since.replace("Z", "+00:00")) if getattr(args, "closed_since", None) else None
     ctx = Context(args.release, datetime.now(timezone.utc), posts, ROOT, args.hours, flags_since, closed_since,
                   lead_names(args.release))
+    from boards import declared_run
+    ctx.board_runs = {board["number"]: declared_run(board) for board in boards}
     found = run(ctx, only)
     print(json.dumps([asdict(f) for f in found], indent=2) if args.json else render(found))
     if any(f.signal == "untriaged" and f.subject == "unknown" for f in found):
