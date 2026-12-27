@@ -340,11 +340,12 @@ def select_release(parser, args, choice):
         print(f"{branch} ({states[number]}) — source selection only", flush=True)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         resolved = dict(zip(branches, pool.map(lambda repo: resolve(repo, branches[repo]), branches)))
-        for repo, sha in expected.items():
-            if resolved.get(repo) != sha:
-                raise SystemExit(
-                    f"{repo}: expected {sha}, resolved {resolved.get(repo)}. Selection unchanged."
-                )
+        # A wrong Agent base commit fails before the extra pin fetch below.
+        if "astrid-agent" in expected and resolved.get("astrid-agent") != expected["astrid-agent"]:
+            raise SystemExit(
+                f"astrid-agent: expected {expected['astrid-agent']}, "
+                f"resolved {resolved.get('astrid-agent')}. Selection unchanged."
+            )
         if not args.json:
             for repo, sha in resolved.items():
                 print(repo, branches[repo], sha, flush=True)
@@ -352,10 +353,20 @@ def select_release(parser, args, choice):
         identity = [args.plan, branches, resolved] if overrides else resolved
         key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:12]
         folder = ROOT / f"r{number}-{key}"
+        # The Agent's runtime.lock.json decides the Runtime checkout. Read it from the
+        # local checkout when one exists, otherwise straight from the remote commit, so
+        # --check, resolve --json and a cold checkout all agree on one selection.
+        agent = folder / "astrid-agent"
+        pins = agent_pins(resolved["astrid-agent"], agent if (agent / ".git").exists() else None)
+        heads, pinned = lock_pin_selection(overrides, branches, resolved, pins)
+        # --expect matches the selection that is really checked out: a lock-pinned
+        # Runtime is validated by its pin, not by the release baseline branch head.
+        for repo, sha in expected.items():
+            if heads.get(repo) != sha:
+                raise SystemExit(
+                    f"{repo}: expected {sha}, resolved {heads.get(repo)}. Selection unchanged."
+                )
         if args.check:
-            agent = folder / "astrid-agent"
-            pins = agent_pins(resolved["astrid-agent"], agent if (agent / ".git").exists() else None)
-            heads, pinned = lock_pin_selection(overrides, branches, resolved, pins)
             differences = [name for name in pins if pins[name] != heads[name]]
             if not args.json:
                 report_lock_pins(pins, resolved, branches, overrides, pinned)
@@ -387,11 +398,9 @@ def select_release(parser, args, choice):
         if current.exists() and not current.is_symlink():
             raise SystemExit(f"{current} is not a symlink. Refusing to replace it.")
         folder.mkdir(exist_ok=True)
-        # The selected Agent's runtime.lock.json decides the Runtime checkout, so
-        # materialise the Agent first and read its pins from the local checkout.
+        # The pins read above already fix the Runtime checkout, so materialise the
+        # Agent before the rest and report the selection.
         checkout("astrid-agent", branches["astrid-agent"], resolved["astrid-agent"], folder)
-        pins = agent_pins(resolved["astrid-agent"], folder / "astrid-agent")
-        heads, pinned = lock_pin_selection(overrides, branches, resolved, pins)
         report_lock_pins(pins, resolved, branches, overrides, pinned)
         list(
             pool.map(
