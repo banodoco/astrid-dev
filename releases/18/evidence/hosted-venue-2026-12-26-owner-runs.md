@@ -147,6 +147,37 @@ Authority: Lead REQUEST [`#5722/8104497617`](https://github.com/banodoco/astrid-
 - **Prior disposition re-verified held:** `R_FINAL` Stage-1 gate (§C.5; `52001023711` attempt-2 `regression=0`, all 5 test jobs `0` new) present on `dd5a71d14a`; Draft `#5728` OPEN / `isDraft=true`.
 - **Gate binding on dispatch** (artifact that clears each; cite run id + job id + SHA binding): `A_FINAL` `execution-size.yml` / `ci.yml` / `windows-install-guard.yml` / `windows-runtime-retention.yml`; `P_FINAL` `test.yml` / `lanes.yml` / manifest-pin; installed journey `astrid-agent` `journey.yml`. `R17→R18` macOS/Windows update & rollback stays **UNQUALIFIED** unless separately executed (§E).
 
+### C.7 — Owner-dispatched sealed-tuple runs independently verified (7 runs, exact job/test id) + App `P_FINAL` `boundary` gate OPEN
+
+Authority: Owner `@peteromallet` REQUEST [`#5722/8107584453`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8107584453) (reply_to `8105629451`; "independent verification can start now … compare by exact test ID … capture checkouts, manifest digest, installation owner, cleanup and evidence status for each installed row … `R342.1` option (b) … record `TF-4` and the Remotion part of `TF-3` as unsupported"). Read-only `gh api` GET; `2026-12-27T00:5xZ`. No merge, no dispatch, `$0`.
+
+- **Sealed-tuple binding of all seven dispatches (exact SHA).** Every run's `head_sha` equals its sealed tip: the five `banodoco/astrid-agent` runs on `c56a438f746b5398e9ee7630874daf2fb7a4d75a` (`A_FINAL`) and the two `banodoco/astrid-app` runs on `09f819b24812535227de3b30533a7c6479cfac9a` (`P_FINAL`). The direct-install runner's dispatched `CANDIDATE`/`EXPLICIT_CANDIDATE` env is **byte-identical to the sealed tuple** — `{"app":"09f819b24812535227de3b30533a7c6479cfac9a","agent":"c56a438f746b5398e9ee7630874daf2fb7a4d75a","runtime":"dd5a71d14a81585e88966a46e91e59e453a250c1","pinokio":"1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb","manifest_sha256":"07489177705073742c0c914c9918d4b3355420508b69e1329069dc94818255ff","artifacts":{"public/install":"c268a5fae7ff…","public/install.sh":"591c4c51b148…","public/install.ps1":"ea581d5d7c2d…"}}`. No interim tuple.
+
+| # | Repo / workflow | Run | Head | Verdict (`00:5xZ`) |
+| --- | --- | --- | --- | --- |
+| 1 | astrid-agent `Release-1 installed lifecycle receipts` (5 direct-install rows) | `52031915126` | `A_FINAL` | `config` **✓** + tuple bound; 5 journey jobs (`direct-macos`/`direct-macos-fresh`/`direct-linux`/`direct-linux-fresh`/`direct-windows`) `in_progress` — **PENDING** |
+| 2 | astrid-agent `CI` | `52031915267` | `A_FINAL` | release wheel py3.11 `160880184449` **✓**, py3.12 `160880184655` **✓**, `fast checks` `160880184697` **✓**, `boundary` `160880184873` **✓**; `darwin native` `160880184798`, 8× `unit shard`, `windows-native-and-installer` `160880184724`, `engine deps` `160880184731` `in_progress` — **PENDING** |
+| 3 | astrid-agent `Windows task host journey` | `52031924497` | `A_FINAL` | `pwsh.exe` `160880213576` + `powershell.exe` `160880213910` `in_progress` — **PENDING** |
+| 4 | astrid-agent `Windows fresh user install guard` | `52031923958` | `A_FINAL` | 2 jobs `160880212998`/`160880213273` `in_progress` — **PENDING** |
+| 5 | astrid-agent `Windows runtime retention` | `52031925154` | `A_FINAL` | `windows-runtime-retention` `160880215519` **✓ success** — **PASS** |
+| 6 | astrid-app `Tests` | `52031914299` | `P_FINAL` | `boundary` `160880183180` **✗ FAILURE** (below); `vitest` `160880182836` + `release-tooling-macos` `160880183250` `in_progress` — **GATE OPEN** |
+| 7 | astrid-app `Lanes` | `52031915290` | `P_FINAL` | `checkout-lanes` `160880185690` **✓**, `installer-posix (macos-latest)` `160880185442` **✓**, `installer-powershell` `160880185814` **✓**, `installer-posix (ubuntu-latest)` `160880185904` **✓**, `quick-journey` `160880185876` **✓** — **PASS (5/5)** |
+
+- **NEW GATE — App `P_FINAL` `boundary` (job `160880183180`, run `52031914299`) FAILS:**
+  `astrid-agent: checkout HEAD c56a438f746b5398e9ee7630874daf2fb7a4d75a does not match pinned source_commit db6f9b3532d120a35468609df3f115cf074de4bb`.
+  `boundary` (`.github/workflows/test.yml` @ `P_FINAL`) reads `agent_sha = public/install-manifest.json`'s `agent.sha`, checks out `banodoco/astrid-agent` at that SHA as `astrid-producer`, then runs `vendor-lock.mjs check config/astrid-cli-surface/vendor.lock.json --producer astrid-producer`. On `P_FINAL` the two disagree:
+
+| Field | `P_FINAL` `09f819b248` | Frozen baseline `0e1c937072` |
+| --- | --- | --- |
+| `public/install-manifest.json` `agent.sha` | `c56a438f74…` (`A_FINAL`) | `db6f9b3532…` |
+| `config/astrid-cli-surface/vendor.lock.json` producer `astrid-agent` `source_commit` | `db6f9b3532…` | `db6f9b3532…` |
+| `boundary` job | **failure** | **success** (run `51501576693`) |
+
+- **Attribution.** `P_FINAL` is a 2-file pin commit (`public/install-manifest.json` + `runtime.lock.json`; §C.6) that bumps the install-manifest agent pin to `A_FINAL` but does **not** regenerate the cli-surface `vendor.lock.json`. Relative to the frozen baseline (`boundary` **success** at `0e1c937072`), this is a **new failure** by job id — a candidate-internal inconsistency, not a venue flake. Routed to `#6098` + `fixes-orchestrator` (`#6098/8107684065`).
+- **Artifact that clears it:** `config/astrid-cli-surface/vendor.lock.json` re-pinned to `source_commit = c56a438f746b5398e9ee7630874daf2fb7a4d75a` (or the pin tool regenerating the cli-surface lock alongside the manifest), then a re-dispatch of app `Tests` `boundary` on the resulting `P_FINAL'` — expected green by job id against the frozen baseline.
+- **Directives recorded.** `TF-4` and the Remotion part of `TF-3` = **unsupported on this R18 candidate** (product/recipe gap; non-gating, `R342.1`). `R342.1` option (b) applied. `#5728` held **Draft**; macOS/Windows `R17→R18` update/rollback remains **UNQUALIFIED** (§E).
+- **Prior disposition re-verified held:** §C.5 `R_FINAL` Stage-1 `52001023711` attempt-2 `regression=0` present on `dd5a71d14a`; Draft `#5728` OPEN / `isDraft=true`. **Verdict this pass:** partial — runs 5 and 7 PASS; run 6 gate OPEN; runs 1–4 PENDING as their jobs settle.
+
 ## D. Source vs installed App (preserved)
 
 Run 6 exercises the App **source checkout** (`npm ci`) over `30` `opens-in-App` ops — **not an installed App binary**. The Tier-1 row "Agent writes open in the App" on an installed build stays **`unrun / held`**.
