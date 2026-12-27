@@ -3,7 +3,10 @@
 These exercise the merge directly with synthetic worker output, so a missing,
 duplicated, extra or failed worker is refused without spawning a real suite.
 """
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import ci_runner
 import ci_shards
@@ -21,17 +24,24 @@ def model(classes=None, tests=None, split=(), default_class=1.0, default_test=1.
 
 class MergeTests(unittest.TestCase):
     def fake_workers(self, outputs):
-        """Force `_run_worker` to return, in order, the given output per group."""
+        """Force `_run_worker` to return, in order, the given values per group.
+
+        Each value is either ``(returncode, stdout)`` or ``(returncode, stdout,
+        channel)``; the two-tuple form is the empty-channel fallback.
+        """
         sequence = iter(outputs)
         original = ci_runner._run_worker
 
         def worker(index, group):
             try:
-                return next(sequence)
+                value = next(sequence)
             except StopIteration:
                 # The split is an implementation detail under test; report every
                 # ID in this group as passing so only the merge is exercised.
-                return 0, "".join(f"x ({i}) ... ok\n" for i in group)
+                return 0, "".join(f"x ({i}) ... ok\n" for i in group), ""
+            if len(value) == 2:
+                return value[0], value[1], ""
+            return value
 
         ci_runner._run_worker = worker
         self.addCleanup(setattr, ci_runner, "_run_worker", original)
@@ -103,6 +113,82 @@ class MergeTests(unittest.TestCase):
         receipt = ci_runner.run("0", ids, model())
         self.assertTrue(receipt["ok"])
         self.assertEqual(sorted(receipt["started"]), sorted(ids))
+
+    def test_the_channel_is_authoritative_over_a_torn_stdout_line(self):
+        # A test that prints to stdout can split unittest's ``... status`` line
+        # across a flush, so parsing stdout drops that ID while the worker still
+        # exits 0 (the shard-6 regression). The fd-3 channel records every
+        # verdict regardless, so the receipt must come from it.
+        ids = ["m.C.test_a", "m.C.test_b"]
+        channel = ("[\"m.C.test_a\", \"m.C.test_a\", \"pass\", \"\"]\n"
+                   "[\"m.C.test_b\", \"m.C.test_b\", \"pass\", \"\"]\n")
+        torn = "test_a (m.C.test_a) ... ok\ntest_b (m.C.test_b) ... \nok\n"
+        self.fake_workers([(0, torn, channel)])
+        receipt = ci_runner.run("0", ids, model())
+        self.assertTrue(receipt["ok"])
+        self.assertEqual(receipt["started"], ids)
+
+    def test_an_empty_channel_falls_back_to_stdout(self):
+        # A worker that never reached the channel (import failure) is still read
+        # from stdout so its verdicts are not lost.
+        self.fake_workers([(0, "a (m.C.test_a) ... ok\n", "")])
+        receipt = ci_runner.run("0", ["m.C.test_a"], model())
+        self.assertTrue(receipt["ok"])
+
+    def test_the_channel_keeps_skips_and_failures(self):
+        ids = ["m.C.test_a", "m.C.test_b"]
+        channel = ("[\"m.C.test_a\", \"m.C.test_a\", \"skip\", \"why\"]\n"
+                   "[\"m.C.test_b\", \"m.C.test_b\", \"fail\", \"\"]\n")
+        self.fake_workers([(1, "test_a (m.C.test_a) ... skipped 'why'\n", channel)])
+        receipt = ci_runner.run("0", ids, model())
+        self.assertFalse(receipt["ok"])
+        self.assertEqual(receipt["verdicts"]["m.C.test_a"], [["skip", "m.C.test_a", ""]])
+        self.assertEqual(receipt["verdicts"]["m.C.test_b"], [["fail", "m.C.test_b", ""]])
+
+    def test_a_missing_channel_row_fails_the_shard(self):
+        # The channel is written only by our result class, so a shard whose
+        # channel omits an ID must be refused, not silently completed.
+        ids = ["m.C.test_a", "m.C.test_b"]
+        channel = "[\"m.C.test_a\", \"m.C.test_a\", \"pass\", \"\"]\n"
+        self.fake_workers([(0, "test_a (m.C.test_a) ... ok\n", channel)])
+        receipt = ci_runner.run("0", ids, model())
+        self.assertFalse(receipt["ok"])
+
+    def test_the_receipt_carries_the_identity_the_census_reads(self):
+        # The aggregate census keys off commit/tree/run/attempt and requires
+        # three-field verdict rows whose first field is the event name.
+        self.fake_workers([(0, "a (m.C.test_a) ... ok\n",
+                            "[\"m.C.test_a\", \"m.C.test_a\", \"pass\", \"\"]\n")])
+        receipt = ci_runner.run("0", ["m.C.test_a"], model())
+        for key in ("commit", "tree", "run", "attempt"):
+            self.assertIn(key, receipt)
+        self.assertRegex(receipt["commit"], r"^[0-9a-f]{40}$")
+        self.assertEqual(receipt["verdicts"]["m.C.test_a"], [["pass", "m.C.test_a", ""]])
+
+
+class ChannelTests(unittest.TestCase):
+    def test_the_worker_command_is_a_valid_program(self):
+        # A typo in WORKER only shows up when a real subprocess runs it, so drive
+        # one against a throwaway module and read its channel back. The module
+        # has one passing test and one skipped test, so both channel paths run.
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "zz_channel_probe.py").write_text(
+                "import unittest\n\n\n"
+                "class Probe(unittest.TestCase):\n"
+                "    def test_ok(self):\n        pass\n\n"
+                "    @unittest.skip('why')\n"
+                "    def test_skip(self):\n        pass\n",
+                encoding="utf-8")
+            original = ci_runner.ROOT
+            ci_runner.ROOT = Path(directory)
+            self.addCleanup(setattr, ci_runner, "ROOT", original)
+            rc, _out, channel = ci_runner._run_worker(
+                0, ["zz_channel_probe.Probe.test_ok", "zz_channel_probe.Probe.test_skip"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            ci_runner._verdict_channel(channel),
+            [("zz_channel_probe.Probe.test_ok", "pass"),
+             ("zz_channel_probe.Probe.test_skip", "skip")])
 
 
 if __name__ == "__main__":

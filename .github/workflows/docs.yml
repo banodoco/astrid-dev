@@ -242,6 +242,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, "scripts")
           from ci_runner import discover
           from ci_shards import assign, load_model, partition
           shard, workers = os.environ["SHARD"], int(os.environ["WORKERS"])
