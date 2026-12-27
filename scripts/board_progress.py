@@ -250,6 +250,93 @@ def reports_by_role(ctx):
     return groups, unreadable
 
 
+def delivery(ctx):
+    """Promised slots without a later scheduled receipt. Check the original duty and any silent pulse."""
+    from board_health import Finding
+
+    # Compare UTC slot times, not comment order alone. A slow post about an
+    # earlier slot, a replay with a new deadline or an event is not a new wake.
+    # This is read-only and scoped to the sampled board and its declared run.
+    groups, _ = reports_by_role(ctx)
+    unreadable = {}
+    for post in ctx.posts:
+        if post.at <= ctx.now and post.malformed and HEADER.search(post.body):
+            unreadable[post.board] = max(unreadable.get(post.board, (post.at, post.id)), (post.at, post.id))
+    pending, uncertain = {}, {}
+    latest = {}
+    for (board, sender), posts in sorted(groups.items()):
+        for post in posts:
+            expected = ctx.board_runs.get(board)
+            if not post.run or (expected and post.run != expected):
+                continue
+            key = board, sender, post.run
+            body = post.body.replace("\r\n", "\n")
+            try:
+                fields, line = report_line(body)
+                if line != HEADER.search(body)[0]:
+                    uncertain[key] = (post.at, post.id, "noncanonical next")
+                    continue
+                role, _, when = fields["slot"].removeprefix("slot:").rpartition("@")
+                if role != sender:
+                    continue
+                slot = instant(when)
+                due = instant(fields["next"]) if fields["next"] else None
+            except ValueError:
+                uncertain[key] = (post.at, post.id, "invalid check-in")
+                continue
+            if slot > post.at or (due is not None and due <= slot):
+                uncertain[key] = (post.at, post.id, "check slot and posting times")
+                continue
+            earlier = latest.get(key)
+            if earlier is not None and slot <= earlier:
+                if key in pending:
+                    due_at, original, past = pending[key]
+                    pending[key] = (due_at, original, [*past[-1:], str(post.id)])
+                continue
+            latest[key] = slot
+            prior = pending.get(key)
+            if prior and slot < prior[0] and due and due >= prior[0]:
+                continue  # an early update cannot push a promise out
+            if due is None:
+                pending.pop(key, None)
+            else:
+                pending[key] = (due, post, [])
+
+    if not latest:
+        return [Finding("delivery", "unknown", "no qualifying scheduled receipt in this board sample")]
+
+    # Minute-precision promises stay open through that minute. A missing
+    # receipt is a request to verify the scheduler, not proof it failed.
+    now = ctx.now.replace(second=0, microsecond=0)
+    out, roles, inspect = [], {}, set()
+    for (board, sender, run), (due, source, replay) in sorted(pending.items(), key=lambda item: item[1][0]):
+        if due >= now:
+            continue
+        roles.setdefault(sender, str(source.id))
+        detail = f"{run} due {due:%Y-%m-%d %H:%M}Z, no qualifying later slot in this sample"
+        if replay:
+            detail += ". Later citations are duplicate or older slots"
+        extra = []
+        later = uncertain.get((board, sender, run))
+        if later and later[:2] > (source.at, source.id):
+            detail += f". Inspect later STATUS ({later[2]})"
+            extra.append(str(later[1]))
+        unknown = unreadable.get(board)
+        if unknown and unknown > (source.at, source.id):
+            detail += ". Unreadable later envelope on this board, sender unknown"
+            extra.append(str(unknown[1]))
+        if extra:
+            inspect.add(sender)
+        out.append(Finding("delivery", f"#{board} {sender}", detail, [str(source.id), *replay, *extra]))
+    if len(roles) >= 3:
+        out.insert(0, Finding("delivery", "shared delivery",
+                              f"{len(roles)} roles have outstanding promises. {len(inspect)} need later record review. "
+                              "Check holds and the shared "
+                              "scheduler first. Trace one due slot through to its original receipt",
+                              list(roles.values())))
+    return out
+
+
 def progress(ctx):
     """Check-in readability, repeated evidence and unresolved commitments by board and role."""
     from board_health import Finding
