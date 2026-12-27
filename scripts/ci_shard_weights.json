@@ -1,10 +1,12 @@
 {
  "source": {
   "runs": [
-   "banodoco/astrid-dev Actions run 50587609576 (main 2e49bab4, twelve weighted shards)"
+   "banodoco/astrid-dev Actions run 50587609576 (main 2e49bab4, twelve weighted shards)",
+   "banodoco/astrid-dev Actions run 52026946492 (PR head 2026-12-26, all twenty-four shards succeeded): recorded only as the observed ceiling this table was validated against, not as a source of per-ID weights"
   ],
   "method": "Per-ID hosted durations read from the twelve documentation-tests job logs of Actions run 50587609576 (result-line timestamps): a test's duration is the gap between the timestamp of its own result line and that of the previous result line in the same shard. Discovery imports every test module before the first result line, so that fixed cost is not attributed to any unit. A class's shared setup falls inside the delta of the first of its tests to run, so a grouped class's weight is its setup plus its tests.",
-  "unit": "seconds"
+  "unit": "seconds",
+  "validated": "Run 52026946492's twenty-four jobs finished 1296-2520s apart (wall clock including checkout, Otto install and discovery), so the recorded relative weights still balance: the heaviest scaled shard carries about 1511s of measured test time against the lightest 1472s. The spread is discovery and setup, not placement, which is why the intra-shard WORKERS split matters more than a re-shard."
  },
  "split_classes": [
   "test_checks.RegisteredRuleTests",

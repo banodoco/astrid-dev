@@ -215,9 +215,13 @@ jobs:
       contents: read
       actions: read
     # Full discovery on every runner; partition only execution, never selection.
+    # Each shard then splits its own IDs across WORKERS processes (ci_runner.py),
+    # so a shard dominated by one grouped class uses every core of its runner.
+    # The aggregate census still proves every ID ran exactly once.
     # Skipped only for a records-only pull request (classify).
     needs: classify
     if: needs.classify.outputs.records_only != 'true'
+    timeout-minutes: 75
     # CI-2's authorized draft PR also runs an unpartitioned serial control.
     strategy:
       fail-fast: false
@@ -231,99 +235,28 @@ jobs:
           fetch-depth: 0
       - name: Install pinned Otto
         uses: ./.github/actions/setup-otto
+      - name: Show how this shard splits across worker processes
+        env:
+          SHARD: ${{ matrix.shard }}
+          WORKERS: "4"
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from ci_runner import discover
+          from ci_shards import assign, load_model, partition
+          shard, workers = os.environ["SHARD"], int(os.environ["WORKERS"])
+          ids, _ = discover()
+          model = load_model()
+          groups = partition(assign(ids, model)[shard], model, workers) if shard != "serial" else {0: ids}
+          for index, group in sorted(groups.items()):
+              print(f"shard {shard} worker {index + 1}/{workers}: {len(group)} IDs")
+          PY
       - name: Run full-census unittest partition and record actual results
         id: suite
         env:
           SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json, os, subprocess, sys, unittest
-          from collections import Counter
-          from pathlib import Path
-          sys.path.insert(0, "scripts")
-          from run_tests_parallel import _ids
-
-          def git(*args):
-              return subprocess.check_output(["git", *args], text=True).strip()
-
-          commit, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
-          if commit != os.environ["GITHUB_SHA"]:
-              raise SystemExit("Incorrect candidate checkout")
-          loader = unittest.TestLoader()
-          suite = loader.discover("scripts", pattern="test_*.py")
-          tests = list(_ids(suite))
-          ids = [test.id() for test in tests]
-          if loader.errors or not ids or len(ids) != len(set(ids)):
-              raise SystemExit(f"Invalid full discovery: {loader.errors}")
-          shard = os.environ["SHARD"]
-          # Deterministic duration-weighted assignment by test class (scripts/ci_shards.py):
-          # every discovered ID runs exactly once; unweighted units get the default.
-          if shard == "serial":
-              selected = tests
-          else:
-              from ci_shards import assign, load_model
-              mine = set(assign(ids, load_model())[shard])
-              selected = [test for test in tests if test.id() in mine]
-          expected = [test.id() for test in selected]
-
-          class ReceiptResult(unittest.TextTestResult):
-              def __init__(self, *args, **kwargs):
-                  super().__init__(*args, **kwargs)
-                  self.started = []
-                  self.passed = []
-
-              def startTest(self, test):
-                  self.started.append(test.id())
-                  super().startTest(test)
-
-              def addSuccess(self, test):
-                  self.passed.append(test.id())
-                  super().addSuccess(test)
-
-          result = unittest.TextTestRunner(
-              verbosity=2, resultclass=ReceiptResult
-          ).run(suite if shard == "serial" else unittest.TestSuite(selected))
-          verdicts = {test_id: [] for test_id in result.started}
-
-          def record(test, status, detail=""):
-              # A subtest belongs to its discovered parent, but retain its ID.
-              parent = getattr(test, "test_case", test).id()
-              verdicts.setdefault(parent, []).append([status, test.id(), detail])
-
-          for test_id in result.passed:
-              verdicts[test_id].append(["pass", test_id, ""])
-          for test, reason in result.skipped:
-              record(test, "skip", reason)
-          for test, _ in result.expectedFailures:
-              record(test, "expected-failure")
-          for test, _ in result.failures:
-              record(test, "fail")
-          for test, _ in result.errors:
-              record(test, "error")
-          for test in result.unexpectedSuccesses:
-              record(test, "unexpected-success")
-
-          ok = (result.wasSuccessful() and result.testsRun == len(expected)
-                and result.started == expected and set(verdicts) == set(expected)
-                and all(verdicts.values()) and git("rev-parse", "HEAD^{tree}") == tree)
-          receipt = {
-              "shard": shard, "commit": commit, "tree": tree,
-              "run": os.environ["GITHUB_RUN_ID"],
-              "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-              "ok": ok, "started": result.started,
-              "verdicts": {key: sorted(value) for key, value in verdicts.items()},
-          }
-          Path(os.environ["RUNNER_TEMP"], "docs-shard.json").write_text(
-              json.dumps(receipt, sort_keys=True), encoding="utf-8")
-          print(f"Shard {shard}: candidate {commit} tree {tree}; "
-                f"{len(result.started)}/{len(expected)} IDs; "
-                f"verdict events {dict(Counter(event[0] for rows in verdicts.values() for event in rows))}; ok={ok}")
-          if not ok:
-              from otto.project_ci import record_failures
-              record_failures(result, Path(os.environ["RUNNER_TEMP"], "failures.json"))
-          sys.exit(0 if ok else 1)
-          PY
+          WORKERS: "4"
+        run: python3 scripts/ci_runner.py "$SHARD"
       - name: Compare main failures to the focused PR receipt
         if: failure() && github.event_name == 'push' && steps.suite.outcome == 'failure'
         env:

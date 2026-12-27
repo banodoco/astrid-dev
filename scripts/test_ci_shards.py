@@ -84,5 +84,50 @@ class ShardAssignmentTests(unittest.TestCase):
                 ci_shards._number(bad)
 
 
+class WorkerPartitionTests(unittest.TestCase):
+    """The intra-shard split must be exact-once and stay in discovery order."""
+
+    def test_every_id_goes_to_exactly_one_worker(self):
+        ids = [f"m.C{n % 11}.test_{n:03}" for n in range(70)]
+        parts = ci_shards.partition(ids, model({f"m.C{k}": float(k + 1) for k in range(11)}))
+        self.assertEqual(sorted(parts), list(range(ci_shards.WORKERS)))
+        self.assertEqual(sorted(flat(parts)), sorted(ids))
+        self.assertEqual(len(flat(parts)), len(set(flat(parts))))
+
+    def test_each_worker_keeps_discovery_order_within_hardware(self):
+        ids = [f"m.C{n}.test_a" for n in range(30)] + [f"m.H.test_{n}" for n in range(30)]
+        weights = {f"m.H.test_{n}": float(30 - n) for n in range(30)}
+        parts = ci_shards.partition(ids, model({f"m.C{n}": 1.0 for n in range(30)}, weights, {"m.H"}))
+        order = {i: k for k, i in enumerate(ids)}
+        for group in parts.values():
+            self.assertEqual(group, sorted(group, key=lambda i: order[i]))
+
+    def test_a_grouped_class_stays_on_one_worker(self):
+        ids = [f"m.Split.test_{n}" for n in range(20)] + [f"m.Grouped.test_{n}" for n in range(4)]
+        parts = ci_shards.partition(ids, model({"m.Grouped": 40.0}, default_class=40.0,
+                                               split={"m.Split"}))
+        holders = {w for w, group in parts.items() for i in group if i.startswith("m.Grouped.")}
+        self.assertEqual(len(holders), 1)
+
+    def test_one_worker_is_the_whole_shard_in_order(self):
+        ids = ["m.B.test_b", "m.A.test_a", "m.C.test_c"]
+        self.assertEqual(ci_shards.partition(ids, model(), workers=1), {0: ids})
+
+    def test_duplicate_ids_and_zero_workers_are_refused(self):
+        with self.assertRaises(ValueError):
+            ci_shards.partition(["m.C.test_a", "m.C.test_a"], model())
+        with self.assertRaises(ValueError):
+            ci_shards.partition(["m.C.test_a"], model(), workers=0)
+
+    def test_balanced_load_is_within_one_heavy_unit(self):
+        # Heaviest-first placement keeps the busiest worker at most one unit
+        # heavier than the lightest, which is the whole point of the split.
+        ids = [f"m.C{n}.test_{n}" for n in range(24)]
+        parts = ci_shards.partition(ids, model({f"m.C{n}": float(n + 1) for n in range(24)}))
+        loads = {w: sum(n + 1 for n in range(24) if f"m.C{n}.test_{n}" in g)
+                 for w, g in parts.items()}
+        self.assertLessEqual(max(loads.values()) - min(loads.values()), 24)
+
+
 if __name__ == "__main__":
     unittest.main()
