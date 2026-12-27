@@ -775,6 +775,24 @@ Both are **test-only**; `fixes-orchestrator` proved them fixed verbatim (`+1/−
 
 **Custody & spend live-verified (`19:01Z`):** All 6 frozen `release/18/main` refs (`ee56b544` / `db6f9b35` / `0e1c9370` / `56b51439` / `0a9f98e5` / `pinokio:main=1e4c1e77`) and all 3 `cand/r18-darwin-*` refs (`dd5a71d1` / `c56a438f` / `09f819b2`) remain untouched; `#5728` stays Draft; `$0` spend this wake. **Verdict remains HOLD strictly until `Lanes 52146846097` shards 3–4 complete and pass independent `env/baseline-diff.py` (`regression=0`).**
 
+### 4.37 `Lanes 52146846097` integration shard 4/4 CLOSED — `1` regression, attributed to the known 2-vCPU 120s `pytest-timeout` flake (NOT a product defect); shard 3/4 still `in_progress` (`2026-12-27T19:33Z`)
+
+**Independent by-ID `env/baseline-diff.py --allow-base-mismatch` vs frozen run `51337783123` (`db6f9b3532d120a35468609df3f115cf074de4bb`):**
+
+| Job | Candidate / baseline job | Tests | regression | no-baseline | preexisting | fixed | missing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| integration shard 4/4 | `161248380185` / `158715607814` | 572 / 572 | **1** | 0 | 135 | 0 | 0 |
+| integration shard 3/4 | `161248380039` / `158715607847` | pending | pending | pending | pending | pending | pending (`in_progress` `17:42:32Z–`) |
+
+**Sole shard-4 red — attributed, NOT a product regression:**
+
+- `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` (Tier-A #6, `tiers-61.md`) — candidate `19:20:27Z` `FAILED … Timeout (>120.0s) from pytest-timeout` (`_run_proofs` call `118.92s`); R17 baseline `PASSED` (call `102.92s`). The proof group already consumes ~103–119 s of the 120 s `pytest-timeout` budget, so the red is runner-load timing, not changed product behaviour.
+- **Known/recorded:** `releases/17/decisions.md` (owner-accepted combined 120 s overrun, Lanes `49666318618`/job `152978243543`; all five individual checks green) and R18 `checks.md` §4.12 (`lanes integration shard 4/4` job `158445236841`, same test) — a **recurring** shard-4 timing flake. Local RED→GREEN already proven on `#979@e67950c82`.
+- **Artifact that clears it:** one green rerun of this test/shard on an 8-vCPU venue, or a Lead/Owner disposition accepting it as the R18-known timing artifact.
+- Evidence: `evidence/baseline-diff/astrid-agent/lanes-integration-3e5ee204d1-shard4/`.
+
+**Verdict this pass:** **HOLD** — shard 4 verified (`1` attributed timing flake, `0` product regressions); shard 3/4 `in_progress` remains the sole open `Lanes` gate. Frozen refs untouched; `#5728` stays Draft; `$0`.
+
 ---
 
 ## 5. Qualification Checklist, `R314.1`/`R315.1` Ledger & Staged Phase-1 Inputs
