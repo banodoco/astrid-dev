@@ -4,7 +4,7 @@
 
 **Goal:** Astrid's contributors have a source-backed, independently reviewed route to simpler, interchangeable creative tools and domains, with concrete reuse and removal decisions before the native foundation is implemented.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-integration-orchestrator
 
@@ -48,3 +48,5 @@ Consumes the shipped manifest and installed/candidate Runtime/Agent/App/Pinokio 
 - Alternatives compare retaining/refactoring current implementation, native bootstrap with contract extraction, and modular native replacement; give explicit tradeoffs and falsifiers, security/portability limits and no framework invented by assumption.
 - Independent reviewer examines source and challenges duplication, unjustified abstraction, missing authority/security or domain assumptions; document dispositions, owner decisions and unresolved blockers. Each material unknown has the smallest discriminating next check.
 - Hand off a source-linked decision pack with revised estimates, critical path and routing into existing projects. A report alone does not close LS-006, authorize product changes, or qualify any runtime/tool journey.
+
+**Completion evidence:** https://github.com/banodoco/astrid-dev/compare/105bfc884bbaa37f37c1db28ae06df9ae8d6d602...18537d07d69d2536042518d6166b7b349df46917
