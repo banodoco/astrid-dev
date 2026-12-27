@@ -1,0 +1,120 @@
+{
+ "summary": {
+  "base": "astrid-agent release/19/plan-126 0c00e8ff",
+  "recipes": 21,
+  "tagged_donor_filled": 21,
+  "tagged_donor_refused": [],
+  "untagged_donor_filled": [
+   "h3:source-free"
+  ],
+  "untagged_donor_refused_count": 20,
+  "untagged_donor_all_name_tag": false
+ },
+ "per_recipe": {
+  "h3:bridge": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'left': missing tagged input"
+  },
+  "h3:character-swap": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source|character|look|voice', hole 'references': missing tagged input"
+  },
+  "h3:continuation-guide": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:continuation": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:edit-combined": {
+   "n_donor_inputs": 5,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:edit-lens-reference": {
+   "n_donor_inputs": 3,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:edit-mouth-replacement-audio": {
+   "n_donor_inputs": 3,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:exact-first-last": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'start', hole 'first_image': missing tagged input"
+  },
+  "h3:exact-mid-shot-still": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'keyframe', hole 'keyframe_image': missing tagged input"
+  },
+  "h3:first-frame-via-still": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'start', hole 'start': missing tagged input"
+  },
+  "h3:fixed-audio-redub": {
+   "n_donor_inputs": 3,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:guided-end": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'end', hole 'end_image': missing tagged input"
+  },
+  "h3:insert": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:mouth-mask-speaker": {
+   "n_donor_inputs": 3,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:references": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'character|look|voice|motion|layout|keyframe|start|end|source', hole 'references': missing tagged input"
+  },
+  "h3:regional-mask": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  },
+  "h3:shot-fixed-audio-redub": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: missing fill for hole 'prompt' (source {'shot': 'line'})"
+  },
+  "h3:soft-keyframe": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'keyframe', hole 'first_image': missing tagged input"
+  },
+  "h3:source-free": {
+   "n_donor_inputs": 0,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "FILLED"
+  },
+  "h3:start-still-speaker": {
+   "n_donor_inputs": 2,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'start', hole 'start': missing tagged input"
+  },
+  "h3:temporal-edit": {
+   "n_donor_inputs": 1,
+   "tagged_donor": "FILLED",
+   "untagged_donor": "REFUSED: shot 'minkhole@05977c5', tag 'source', hole 'source': missing tagged input"
+  }
+ }
+}
