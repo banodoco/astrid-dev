@@ -1,5 +1,6 @@
 """Declared generated views, their sources, and stale-view diagnostics."""
 from pathlib import Path
+import posixpath
 import subprocess
 import os
 import re
@@ -177,20 +178,37 @@ def _release_header(text: str) -> str:
     return re.split(r"^## ", text, maxsplit=1, flags=re.M)[0]
 
 
-def _cut_value(text: str) -> str:
-    """The header's `**Cut:**` value, or "" when the field is absent."""
-    match = _CUT_FIELD.search(_release_header(text))
-    return match.group(1).strip() if match else ""
+def _cut_value(text: str) -> str | None:
+    """The header's `**Cut:**` value: "" absent, None when the fields conflict.
+
+    A release is re-cut in place, so several `**Cut:**` lines can accumulate.
+    Conflicting values are ambiguous; returning None keeps the release out of the
+    frozen set rather than advertising one cut's SHAs as if it were pinned.
+    """
+    values = [match.group(1).strip() for match in _CUT_FIELD.finditer(_release_header(text))]
+    if not values:
+        return ""
+    return values[0] if len(set(values)) == 1 else None
 
 
-def _cut_sha(cut: str, label: str) -> str | None:
-    """A 40-hex commit named by `label` in a Cut line, with or without backticks."""
-    match = re.search(rf"(?i)(?<![\w-]){label}[ \t]+`?([0-9a-f]{{40}})`?(?![\w-])", cut)
-    return match.group(1).lower() if match else None
+def _cut_sha(cut: str | None, label: str) -> str | None:
+    """The single 40-hex commit named by `label` in a Cut line, else None.
+
+    A re-cut can leave one component named twice. Only one distinct SHA is
+    unambiguous; two different SHAs for a component, or a missing field, are not
+    a frozen tuple.
+    """
+    if not cut:
+        return None
+    matches = {match.group(1).lower() for match in
+               re.finditer(rf"(?i)(?<![\w-]){label}[ \t]+`?([0-9a-f]{{40}})`?(?![\w-])", cut)}
+    return matches.pop() if len(matches) == 1 else None
 
 
-def _cut_date(cut: str) -> str:
+def _cut_date(cut: str | None) -> str:
     """The Cut line's date label: text before its first parenthesis, dash or repo list."""
+    if not cut:
+        return ""
     return re.split(r"\s*[\(—]|\s+--\s+|:\s+", cut, maxsplit=1)[0].strip()
 
 
@@ -213,6 +231,12 @@ def _release_branch_cut(text: str) -> bool:
 def _release_label(brief: dict) -> str:
     title = (brief.get("title") or "").strip()
     return f"Release {brief['number']} — {title}" if title else f"Release {brief['number']}"
+
+
+def _release_link(number: str) -> str:
+    """The brief link relative to the tester guide, so a moved RELEASES root still resolves."""
+    base = Path(RELEASE_CANDIDATE_TARGET).parent.as_posix()
+    return posixpath.relpath(f"{RELEASES}/{number}.md", base) + "#intent"
 
 
 def _release_candidates_data(root: Path) -> dict:
@@ -291,7 +315,7 @@ def _release_candidates_status(root: Path) -> str:
         for brief in data["frozen"]:
             number = brief["number"]
             line = (f"**Frozen for testing, not yet approved for release:** "
-                    f"[{_release_label(brief)}](../releases/{number}.md#intent)")
+                    f"[{_release_label(brief)}]({_release_link(number)})")
             if brief["cut_date"]:
                 line += f" (cut {brief['cut_date']})"
             lines.append(line)
@@ -310,12 +334,12 @@ def _release_candidates_status(root: Path) -> str:
         for brief in data["in_progress"]:
             number = brief["number"]
             lines.append(f"**Also in progress (not frozen):** "
-                         f"[{_release_label(brief)}](../releases/{number}.md#intent) "
+                         f"[{_release_label(brief)}]({_release_link(number)}) "
                          f"(`release/{number}/main`) — changes daily and may not start.")
     latest = data["latest_released"]
     if latest is not None:
         lines += ["", f"**Live now on [astrid.haus](https://astrid.haus):** "
-                      f"[{_release_label(latest)}](../releases/{latest['number']}.md#intent)."]
+                      f"[{_release_label(latest)}]({_release_link(latest['number'])})."]
     return _release_candidate_region(root, "release-candidates-status", "\n".join(lines) + "\n")
 
 
@@ -328,16 +352,18 @@ def _release_candidates_mac(root: Path) -> str:
         body = (
             "**Step 1 — Clone the app repository and start the separate copy:**\n\n"
             "```sh\n"
-            "git clone --depth 1 https://github.com/banodoco/astrid-app.git astrid-release-tool\n"
-            "cd astrid-release-tool\n"
-            f"scripts/astrid-release/astrid-release release/{number}/main\n"
+            "git clone --depth 1 https://github.com/banodoco/astrid-app.git astrid-release-tool &&\n"
+            "  cd astrid-release-tool &&\n"
+            f"  scripts/astrid-release/astrid-release release/{number}/main\n"
             "```\n\n"
             "**Step 2 — Manage or stop this separate copy later:**\n\n"
             "```sh\n"
             f"scripts/astrid-release/astrid-release status release/{number}/main\n"
             f"scripts/astrid-release/astrid-release update release/{number}/main\n"
             f"scripts/astrid-release/astrid-release stop release/{number}/main\n"
-            "```\n")
+            "```\n\n"
+            "If you already built this branch before, run `update` first (follow its rebuild steps "
+            "if it refuses), then check `status` against **Exact versions** above.\n")
     return _release_candidate_region(root, "release-candidates-mac", body)
 
 
@@ -359,11 +385,11 @@ def _release_candidates_linux(root: Path) -> str:
             "current release, not the test version. Continue to step 2.\n\n"
             "**Step 2 — Start the matching editor locally:**\n\n"
             "```sh\n"
-            "git clone --no-checkout https://github.com/banodoco/astrid-app.git astrid-test-app\n"
-            "cd astrid-test-app\n"
-            f"git checkout --detach {app}\n"
-            "npx -y npm@11 ci\n"
-            "npm run dev:local\n"
+            "git clone --no-checkout https://github.com/banodoco/astrid-app.git astrid-test-app &&\n"
+            "  cd astrid-test-app &&\n"
+            f"  git checkout --detach {app} &&\n"
+            "  npx -y npm@11 ci &&\n"
+            "  npm run dev:local\n"
             "```\n\n"
             "Keep this terminal open while testing. Do not run `npm run update` in this folder — "
             "it switches the editor back to the current published release.\n")
@@ -380,12 +406,17 @@ def _release_candidates_windows(root: Path) -> str:
         body = (
             "**Step 1 — Update Astrid on your computer (PowerShell):**\n\n"
             "```powershell\n"
+            "$prevManifestUrl = $env:ASTRID_INSTALL_MANIFEST_URL\n"
             "try {\n"
             f"  $env:ASTRID_INSTALL_MANIFEST_URL = '{manifest}'\n"
             f"  & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/banodoco/astrid-app/{app}/public/install.ps1'))) "
             "--update --yes --no-browser\n"
             "} finally {\n"
-            "  Remove-Item Env:ASTRID_INSTALL_MANIFEST_URL -ErrorAction SilentlyContinue\n"
+            "  if ($null -eq $prevManifestUrl) {\n"
+            "    Remove-Item Env:ASTRID_INSTALL_MANIFEST_URL -ErrorAction SilentlyContinue\n"
+            "  } else {\n"
+            "    $env:ASTRID_INSTALL_MANIFEST_URL = $prevManifestUrl\n"
+            "  }\n"
             "}\n"
             "```\n\n"
             "If [astrid.haus](https://astrid.haus) opens in your browser, close it — that is the "
@@ -393,14 +424,37 @@ def _release_candidates_windows(root: Path) -> str:
             "**Step 2 — Start the matching editor locally (PowerShell):**\n\n"
             "```powershell\n"
             "git clone --no-checkout https://github.com/banodoco/astrid-app.git astrid-test-app\n"
-            "cd astrid-test-app\n"
-            f"git checkout --detach {app}\n"
-            "npx -y npm@11 ci\n"
-            "npm run dev:local\n"
+            "if ($LASTEXITCODE -ne 0) { throw 'git clone failed; make sure astrid-test-app does not already exist.' }\n"
+            "Push-Location astrid-test-app\n"
+            "try {\n"
+            f"  git checkout --detach {app}\n"
+            "  if ($LASTEXITCODE -ne 0) { throw 'git checkout failed.' }\n"
+            "  npx -y npm@11 ci\n"
+            "  if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }\n"
+            "  npm run dev:local\n"
+            "} finally {\n"
+            "  Pop-Location\n"
+            "}\n"
             "```\n\n"
             "Keep this terminal open while testing. Do not run `npm run update` in this folder — "
             "it switches the editor back to the current published release.\n")
     return _release_candidate_region(root, "release-candidates-windows", body)
+
+
+# The doctor bundle redacts common patterns, not every personal detail; say so
+# plainly so a tester inspects the archive before posting it publicly.
+_REDACTION_NOTE = (
+    "The bundle command saves `astrid-doctor.zip` in your current folder using pattern-based "
+    "redaction for common paths, usernames, and secrets. Check the files inside before posting "
+    "publicly, and remove anything private.\n")
+_ISSUE_TEMPLATE = "https://github.com/banodoco/astrid-dev/issues/new"
+
+
+def _issue_link(**params: str) -> str:
+    """A new-issue link whose values are percent-encoded, so parentheses never leak."""
+    query = "&".join(f"{quote(key, safe='')}={quote(value, safe='')}"
+                     for key, value in params.items())
+    return f"{_ISSUE_TEMPLATE}?{query}"
 
 
 def _release_candidates_report(root: Path) -> str:
@@ -408,27 +462,23 @@ def _release_candidates_report(root: Path) -> str:
     if primary is None:
         body = (
             RELEASE_CANDIDATE_FALLBACK + "\n\n"
-            "- **[Tell us how it went](https://github.com/banodoco/astrid-dev/issues/new?template=observation.yml)** "
+            f"- **[Tell us how it went]({_issue_link(template='observation.yml')})** "
             "— what worked, what felt awkward, even if nothing broke.\n"
-            "- **[Something broke](https://github.com/banodoco/astrid-dev/issues/new?template=bug.yml)** "
+            f"- **[Something broke]({_issue_link(template='bug.yml')})** "
             "— crashes, errors, or stuck steps.\n\n"
             "**Diagnostics on Mac, Linux or Windows:**\n\n"
             "```sh\n"
             "astrid doctor --bundle\n"
             "```\n\n"
-            "The bundle command saves a redacted `astrid-doctor.zip` (personal paths, usernames, and "
-            "secrets removed) in your current folder so you can attach it safely.\n")
+            + _REDACTION_NOTE)
     else:
         number, app = primary["number"], primary["app_sha"]
         short, slug = app[:8], f"release-{number}-main"
-        template = "https://github.com/banodoco/astrid-dev/issues/new"
         body = (
-            f"- **[Tell us how it went]({template}?template=observation.yml"
-            f"&title=observation%3A%20Release%20{number}%20test"
-            f"&version=Release%20{number}%20({short}))** — what worked, what felt awkward, "
-            "even if nothing broke.\n"
-            f"- **[Something broke]({template}?template=bug.yml"
-            f"&version=Release%20{number}%20({short}))** — crashes, errors, or stuck steps.\n\n"
+            f"- **[Tell us how it went]({_issue_link(template='observation.yml', title=f'observation: Release {number} test', version=f'Release {number} ({short})')})** "
+            "— what worked, what felt awkward, even if nothing broke.\n"
+            f"- **[Something broke]({_issue_link(template='bug.yml', version=f'Release {number} ({short})')})** "
+            "— crashes, errors, or stuck steps.\n\n"
             "**Diagnostics on Mac** (the `astrid` command on your PATH is still your live install — "
             "use these instead):\n\n"
             "```sh\n"
@@ -439,8 +489,7 @@ def _release_candidates_report(root: Path) -> str:
             "```sh\n"
             "astrid doctor --bundle\n"
             "```\n\n"
-            "The bundle command saves a redacted `astrid-doctor.zip` (personal paths, usernames, and "
-            "secrets removed) in your current folder so you can attach it safely.\n")
+            + _REDACTION_NOTE)
     return _release_candidate_region(root, "release-candidates-report", body)
 
 
