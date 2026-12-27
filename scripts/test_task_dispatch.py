@@ -4521,6 +4521,41 @@ class TaskDispatchTests(unittest.TestCase):
         d.tick(self.args)
         poll.assert_not_called()
 
+    def test_auto_granted_native_proof_resumes_after_its_own_claim_only(self):
+        # Motion 142/R1.3a: the first pass computes authority before its board claim.
+        binding = dict(transport="native", model="example-parent-model", effort="max")
+        permit = self.grant_ready(routes={"X": binding})
+        self.args.native_parent = True
+        self.stub(d.runner, "load_card_spec", replace(self.spec, card="RS1.19", route="X",
+                  repo="banodoco/astrid-agent", proof="tests/test_inputs.py"))
+        job = d.prepare("125/RS1.19", "START", permit, self.args)
+        self.assertTrue(job.native)
+        self.assertFalse(job.reserved)
+        d.record(self.args.state_dir, job, "PROOF_PENDING", worker_base=job.expected_base,
+                 worker_sha="b" * 40, base_sha=job.expected_base, head_sha="b" * 40,
+                 branch="task/125/RS1.19", selectors=job.spec.proof, run_attempt=1,
+                 workflow=".github/workflows/focused-proof.yml", run_id=7,
+                 run_url=f"https://github.com/{job.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=job.authority)
+        poll = self.stub(d, "proof_step")
+        reservation = self.stub(d.dev, "_dev_open_reservation", job.holder)
+        d.resume_proof(self.args, permit, job.holder)
+        resumed = poll.call_args.args[0]
+        self.assertEqual((resumed.holder, resumed.authority), (job.holder, job.authority))
+        poll.reset_mock()
+        reservation.return_value = "another-holder"
+        with self.assertRaisesRegex(ValueError, "reservation|authority"):
+            d.resume_proof(self.args, permit, job.holder)
+        reservation.return_value = job.holder
+        # Explicit holder grants still bind exactly. A changed route, scope or permit still refuses.
+        for change in (dict(cards={"125/RS1.19": dict(self.DERIVED["125/RS1.19"], holder=job.holder)}),
+                       dict(routes={"X": dict(binding, effort="high")}),
+                       dict(grant_defaults=dict(permit["grant_defaults"], paths={"astrid-agent": ["tests/"]})),
+                       dict(session="other"), dict(brief_sha256="changed"), dict(activation="other")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "authority"):
+                d.resume_proof(self.args, dict(permit, **change), job.holder)
+        poll.assert_not_called()
+
     def test_grant_ready_takes_each_cards_paths_from_its_own_scope(self):
         permit = self.grant_ready()
         # Two cards of one repository name paths of their own: neither reserves the other's.
