@@ -491,7 +491,7 @@ jobs:
           import sys
 
           sys.path.insert(0, "scripts")
-          from views import VIEWS
+          from views import views_for
 
           lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
           if lines == ["Views are current"]:
@@ -500,8 +500,12 @@ jobs:
               if not lines or any(not line.startswith("Updated ") for line in lines):
                   raise SystemExit("Unexpected sync output; refusing to stage anything")
               printed = [line.removeprefix("Updated ") for line in lines]
-          declared = {view.target for view in VIEWS}
           root = Path.cwd().resolve()
+          # Mirror sync's own target set: VIEWS plus Otto's built-in agent
+          # indexes, the shared-block copies and the release-carry views. A
+          # narrower set (VIEWS alone) rejects agent/README.md and stalls every
+          # refresh, which is exactly the stale-view drift this job exists to fix.
+          declared = {view.target for view in views_for(root)[0]}
           if len(set(printed)) != len(printed):
               raise SystemExit("Duplicate sync path; refusing to stage anything")
           for name in printed:

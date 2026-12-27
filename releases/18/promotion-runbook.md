@@ -7,7 +7,7 @@
 ## Gate 0 — Do Not Merge Final or Promote Until Confirmed
 
 1. **Condition 1 (CLEARED):** Formal disposition of `Agent #1126` (`9346c511fe`) & `App #584` (`121e343851`) recorded in [decisions.md](decisions.md) and `#6098`.
-2. **Condition 2 (SOLE REMAINING GATE):** `astrid-r18-qualifier` posts `regression=0` confirmation on `#6098` for `astrid-agent` `lanes.yml` ([`52146846097`](https://github.com/banodoco/astrid-agent/actions/runs/52146846097), `3e5ee204d1`) **integration shards 3–4** + `darwin native` ([`52048626630`](https://github.com/banodoco/astrid-agent/actions/runs/52048626630) attempt 2, job `161248303190`).
+2. **Condition 2 (SOLE REMAINING GATE):** `astrid-r18-qualifier` posts final `regression=0` (product regressions) confirmation on `#6098` for `astrid-agent` `lanes.yml` ([`52146846097`](https://github.com/banodoco/astrid-agent/actions/runs/52146846097), `3e5ee204d1`, all 6/6 jobs complete as of `19:42:19Z` — Lead raw diff on shard 3/4 `161248380039` = `regression=0`; shard 4/4 `161248380185` single `#4881` 120s timing flake ruled accepted under `R360.4` [`#5722/8129334668`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8129334668)) + `darwin native` ([`52048626630`](https://github.com/banodoco/astrid-agent/actions/runs/52048626630) attempt 2, job `161248303190`).
 
 ## Step 1 — Finalize `releases/18.md` in `banodoco/astrid-dev`
 

@@ -100,6 +100,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 - **Plan board, Plan 124:** https://github.com/banodoco/astrid-dev/issues/5123
 - **Plan board, Plan 145:** https://github.com/banodoco/astrid-dev/issues/5118
 - **Plan board, Plan 128:** https://github.com/banodoco/astrid-dev/issues/3345
+- **Plan board, Plan 125:** https://github.com/banodoco/astrid-dev/issues/6316
 
 ## Standing rulings
 
