@@ -52,11 +52,16 @@ Approved to ship with explicit exclusions in [Release 18 release notes](release-
 - **Plan 138 Option (b) & Plan 34 D2:** Confirmed.
 - **Plan 29 post-publish real-install owner check:** Runs **post-deploy** (non-blocking for publication).
 
-### 7. Sole Remaining Gate Before Final `releases/18.md` Merge and Promotion
+### 7. Condition 2 CLEARED — Independent Qualifier `ACCEPT` Verdict (`20:13Z`)
 
-`astrid-r18-qualifier` confirming `astrid-agent` `lanes.yml` ([`52146846097`](https://github.com/banodoco/astrid-agent/actions/runs/52146846097), on `3e5ee204d1`) **integration shards 3–4** + `darwin native` ([`52048626630`](https://github.com/banodoco/astrid-agent/actions/runs/52048626630) attempt 2, job `161248303190`, `test_text_card_render_smoke` PASS) = **`regression=0`** (product regressions):
+All pre-publication gates in [`#6098/8127783753`](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8127783753) §5 are now **CLEARED**; `astrid-r18-qualifier` transitioned its verdict from **`HOLD` → `ACCEPT`** ([`#6098/8129448585`](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8129448585), [`#5722/8129447427`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8129447427), folded into `releases/18/checks.md` §4.38 at `#5728@529d6e55`):
 
-- **All 6/6 `Lanes 52146846097` jobs completed (`19:42:19Z`):**
-  - `installed wheel` (`161248379883`), `opt-in` (`161248380168`), `shard 1/4` (`161248379976`), `shard 2/4` (`161248380054`) — independently verified **`regression=0`** by Qualifier (`#6098/8127922828`).
-  - `shard 4/4` (`161248380185` vs frozen `158715607814`, `572/572`: `regression=1, no-baseline=0, preexisting=135`) — sole ID `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` (`Timeout (>120.0s)` at `118.92s` vs `102.92s` baseline; `0/10` changed files in `db6f9b3532..3e5ee204d1` touch `stage1` or capability proofs) **ruled ACCEPTED as the recorded R17/R18 `#4881` 2-vCPU 120s runner-load timing artifact (`0` product regressions, `$0`) under Binding Ruling `R360.4`** ([`#5722/8129334668`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8129334668)).
-  - `shard 3/4` (`161248380039` vs frozen `158715607847`, `572/572`) — Lead raw `env/baseline-diff.py --allow-base-mismatch` returned `exit 0` (**`regression=0, no-baseline=0, preexisting=237`**); awaiting `astrid-r18-qualifier`'s independent by-ID verification + `#5728` fold + final `#6098` Condition 2 confirmation (`<=20:45Z`).
+- **All 6/6 `Lanes 52146846097` (`3e5ee204d1`) jobs + `darwin native` att.2 (`52048626630/161248303190`) independently verified `regression=0` (product regressions) vs frozen `51337783123` (`db6f9b3532`) / `51439994240`:**
+  - `installed wheel` (`161248379883`): `3/3` pass (`3 passed, 56 deselected`, 0 errors).
+  - `opt-in` (`161248380168` vs `158715607185`): `31/31`, `regression=0, no-baseline=0, preexisting=12`.
+  - `integration shard 1/4` (`161248379976` vs `158715607614`): `573/573`, `regression=0, no-baseline=0, preexisting=39`.
+  - `integration shard 2/4` (`161248380054` vs `158715607619`): `573/573`, `regression=0, no-baseline=0, preexisting=427`.
+  - `integration shard 3/4` (`161248380039` vs `158715607847`): `572/572`, `regression=0, no-baseline=0, preexisting=237` (exit `0`).
+  - `integration shard 4/4` (`161248380185` vs `158715607814`): `572/572`, `regression=1, no-baseline=0, preexisting=135` — sole ID `tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof` (`Timeout (>120.0s)` at `118.92s` vs `102.92s` baseline; `0/10` changed files in `db6f9b3532..3e5ee204d1` touch `stage1` or capability proofs) **ruled ACCEPTED as the recorded R17/R18 `#4881` 2-vCPU 120s runner-load timing artifact (`0` product regressions, `$0`) under Binding Ruling `R360.4`** ([`#5722/8129334668`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8129334668)).
+  - `darwin native` att.2 (`52048626630/161248303190` vs `51439994240/158954553201`, `67` vs `63` tests): `regression=0, no-baseline=0, preexisting=15`; `tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke` **PASSED**.
+- **Zero unresolved qualification gates remain.** `releases/18.md` is finalized in `#6318` ready for `@peteromallet`'s single `APPROVED` review & merge (alongside `#5728@529d6e55`).

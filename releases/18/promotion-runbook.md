@@ -4,35 +4,22 @@
 **Authorized publisher:** `@peteromallet` (EC2 Lead broker lacks product-repo `push`/`merge` permission).
 **Decision log:** [decisions.md](decisions.md) · **Release notes:** [release-notes.md](release-notes.md).
 
-## Gate 0 — Do Not Merge Final or Promote Until Confirmed
+## Gate 0 — All Pre-Publication Gates CLEARED (`20:13Z`)
 
 1. **Condition 1 (CLEARED):** Formal disposition of `Agent #1126` (`9346c511fe`) & `App #584` (`121e343851`) recorded in [decisions.md](decisions.md) and `#6098`.
-2. **Condition 2 (SOLE REMAINING GATE):** `astrid-r18-qualifier` posts final `regression=0` (product regressions) confirmation on `#6098` for `astrid-agent` `lanes.yml` ([`52146846097`](https://github.com/banodoco/astrid-agent/actions/runs/52146846097), `3e5ee204d1`, all 6/6 jobs complete as of `19:42:19Z` — Lead raw diff on shard 3/4 `161248380039` = `regression=0`; shard 4/4 `161248380185` single `#4881` 120s timing flake ruled accepted under `R360.4` [`#5722/8129334668`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8129334668)) + `darwin native` ([`52048626630`](https://github.com/banodoco/astrid-agent/actions/runs/52048626630) attempt 2, job `161248303190`).
+2. **Condition 2 (CLEARED):** `astrid-r18-qualifier` independently verified **`regression=0`** (product regressions) on all 6 `astrid-agent` `lanes.yml` ([`52146846097`](https://github.com/banodoco/astrid-agent/actions/runs/52146846097), `3e5ee204d1`) jobs (`shard 4/4` single `#4881` 120s timing flake ruled accepted under `R360.4` [`#5722/8129334668`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8129334668)) + `darwin native` att.2 ([`52048626630`](https://github.com/banodoco/astrid-agent/actions/runs/52048626630)/`161248303190`) and posted Verdict **`HOLD → ACCEPT`** ([`#6098/8129448585`](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8129448585), folded into `releases/18/checks.md` §4.38 at `#5728@529d6e55`).
 
-## Step 1 — Finalize `releases/18.md` in `banodoco/astrid-dev`
+## Step 1 — Approve and Merge Final `releases/18.md` (`#6318`) & `#5728` in `banodoco/astrid-dev`
 
-Once Gate 0 Condition 2 clears and `#5728` + the 13-plan split PR are merged on `banodoco/astrid-dev:main`:
+`banodoco/astrid-dev#6318` atomically lands the owner-approved 13-plan split, publication prep pack (`decisions.md`, `release-notes.md`, `promotion-runbook.md`), and **`releases/18.md` `Draft → Final`** (refreshed Plan status, frozen `## Issues`, and validated Option A `## Publication` JSON payload; `release_record.py check 18` and `astrid_dev.py check` exit `0`, `release contributions 18` = `0 unresolved`):
 
-1. `release-18-lead` opens the non-draft Final PR changing only `releases/18.md`:
-   - `**State:** Final`
-   - `python3 scripts/astrid_dev.py release status 18 --refresh`
-   - `python3 scripts/release_issues.py 18 --freeze`
-   - Replaces `## Publication` with the validated Option A JSON payload (pre-tested via `release_record.py check 18` & `render 18`):
-     - `version: "0.1.2"`, `kind: "patch"`, `required: {"release": 15, "reason": "This update fixes renders that could fail on a fresh install, keeps large projects saving reliably, and makes updates and rollbacks safer."}`
-     - `app: "787d6f0ca109762384a478ea66fac0c8ac219dfb"`
-     - `agent: "3e5ee204d16b82057cf71b2476a3193448f96b43"`
-     - `runtime: "319f9492eb8ce8237cd335e706cad25509489fe3"`
-     - `runtime_schema_digest: "sha256:d21fd2df12ae5dfee1c53095c22f882e51594ed2dc8720aac6b2df55d8c5f520"`
-     - `vibecomfy: {"sha": "d9cdf4dd753df61619ce420feb77793715e5018b"}`
-     - `lifecycle: {"repo": "https://github.com/banodoco/runpod-lifecycle.git", "sha": "f96b87bf6f685acba8b2874c79c24f6f80afb066", "version": "0.3.1.dev0"}`
-     - `packs`, `tools`, `versions` (`"1".."18"`) byte-identical to `astrid-app@787d6f0ca1:public/install-manifest.json`.
-   - `python3 scripts/release_record.py check 18` and `python3 scripts/astrid_dev.py check` exit `0`.
-2. `@peteromallet` submits an `APPROVED` review bound to the exact PR HEAD and merges the Final PR to `banodoco/astrid-dev:main` → `<FINAL_DEV_SHA>`.
+1. `@peteromallet` marks `#5728` (`@529d6e55`, Qualifier's final `checks.md` §4.38 fold) ready & merges it to `banodoco/astrid-dev:main` (non-overlapping with `#6318`), and closes superseded Draft `#6179`.
+2. `@peteromallet` submits an `APPROVED` review bound to `#6318`'s exact final HEAD and merges `#6318` to `banodoco/astrid-dev:main` → `<FINAL_DEV_SHA>`.
 3. Verify the approval & zero-unresolved-contribution gate:
 
 ```sh
 python3 scripts/release_gate.py approval \
-  --repo banodoco/astrid-dev --pr <FINAL_PR> --release 18 --owner peteromallet
+  --repo banodoco/astrid-dev --pr 6318 --release 18 --owner peteromallet
 ```
 
 ## Step 2 — Render and Land Generated `public/install-manifest.json` on `astrid-app`
