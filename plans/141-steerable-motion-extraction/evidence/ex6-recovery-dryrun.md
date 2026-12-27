@@ -6,6 +6,10 @@ from public `banodoco/Steerable-Motion#98` in disposable `/tmp` clones against a
 simulated-default-branch **bare mirror**. Nothing was committed, pushed, installed into Astrid, run on a
 GPU, or written outside `/tmp`; no source repo was modified.
 
+The completed EX-6 handoff — migration checklist, reviewed origin and distribution digests, hook
+revision, rollback pair, legacy restore results and the stock-fixture handoff — is
+[ex6-recovery-handoff.md](ex6-recovery-handoff.md).
+
 **Kept out of claims (by the ruling):** the `#98` merge; a `legacy/comfyui` branch; any release tag; the
 default-branch README cut-over; the ComfyUI Manager retirement (`EX-2a`/Owner); any live ComfyUI runtime
 or render; EX-2a's full-checkout import scan. README step 3 (`pip install`) is the only network step and
