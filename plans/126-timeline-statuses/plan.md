@@ -8,11 +8,11 @@
 
 **Status:** active
 
-**Owner:** h3-orchestrator
+**Owner:** timeline-integration-orchestrator
 
 **Estimate:** About 11 to 14 engineering days across Runtime, Agent, App and the Retake docs: 6 to 8 for statuses, where TS-14 (editor preview) and TS-18 (placement) carry most of the uncertainty, and 5 to 6 for the plan view (TS-20 to TS-25), which does not wait on TS-1.
 
-**Waiting on:** The Run start PR to merge, then the Lead's plan claim; Release 17 placement is ruled ([Lead ruling](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)).
+**Waiting on:** Release 19 · [timeline-integration](../../releases/19/briefs/timeline-integration.md). Confirm a single R18-TAGS author and R1.5 lock holder, checked claim and receiving branches. Keep the three-repository landing, Plan 38 and 125/EA-2f dependencies.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

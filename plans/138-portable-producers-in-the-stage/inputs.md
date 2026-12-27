@@ -14,7 +14,13 @@
 
 **Review rounds:** Owner agreed 13 Dec 2026 (brief Go). R at most 1 round covering PG-4 and PG-5 together. If PG-1 exposes a new permission, cost or execution boundary, stop that path and propose a scoped review with its own limit before implementing it. Total at most 1.
 
-**Run start:** Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Follow this brief for check-ins, caps and holds.
+
+**Release 19 intake, 27 Dec 2026.** [6098/8107586180](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8107586180). Only R19-CC1, after both Plan 128 and 125/EA-2f land. Keep 34 closed tasks, the Release 18 TF-4 and partial TF-3 limitations and the recipe handoff to Plan 130. The provisional App entry grants no additional code scope. Retain [R18 evidence #4452](https://github.com/banodoco/astrid-dev/issues/4452) and every existing reservation. The receiving orchestrator must verify the live claim, exact repository heads and cut records before dispatch. No frozen branch changes, new spend or review reset.
+
+**Release 18 sources.** astrid-agent `release/18/plan-138@3d1bb2b1bd662418a35b6615702fe4666d3f9242` · astrid-dev `release/18/plan-138@20a9213ae76c32f6095ffdd0831f4f61cd5df858` · astrid-app `release/18/plan-138@6c8fdb6b7b8c11c362e2846878e32ba04caf25e0`.
+
+**Previous run (historical).** Accountable at handoff — timeline-fit-orchestrator. Lane [timeline-fit](../../releases/18/briefs/timeline-fit.md): the brief records the owner's go, authority and limits. **Check-ins:** hourly after activation until pause or closure.
 
 **Readiness:** 2026-12-13 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:5766992d4417380585546131de0246a6505bdc6f659c2aa171ed4edd0ddf62b0
 ## Owner decisions

@@ -57,7 +57,13 @@ One review stop after the contract tasks (RS1) protects all three repositories f
 
 **Review rounds:** RS1 is at most 2 rounds after TS-1, TS-6 and TS-7, because a wrong contract there would redo every later task. Round 1 used the H3-forbidden Opus route and is retained only as noncanonical evidence; the Release 17 Lead authorized one replacement on the H3 route under the release's pre-approved spare-round ruling on 10 Dec 2026. A final R of at most 1 round follows TS-19. The original budgets were confirmed by the Release 17 Lead (6 Dec 2026).
 
-**Run start:** Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min while cards are in flight, with the critical path TS-1 → TS-6 → TS-7 first and #738 kept to its by-id result first; until R closes or the Lead replaces the run.
+**Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Follow this brief for check-ins, caps and holds.
+
+**Release 19 intake, 27 Dec 2026.** [4076/8109438929](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-8109438929). One author for R18-TAGS and one R1.5 lock holder in this lane. CPU donor and missing-tag checks may proceed. Before writes verify no live conflicting holder, record one claim and cross-link the handoff on #3162 and #4869. Keep EX-1 for moved recipes, SM-7a before SM-7b, the joined 38 and 125/EA-2f gates, all three coordinated landings and the spent RS1 (2/2) and R (1/1) rounds. Retain [R18 evidence #3162](https://github.com/banodoco/astrid-dev/issues/3162) and every existing reservation. The receiving orchestrator must verify the live claim, exact repository heads and cut records before dispatch. No frozen branch changes, new spend or review reset.
+
+**Release 18 sources.** astrid-agent `release/18/plan-126@0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64` · astrid-runtime `release/18/plan-126@56fd5cd09a178036c9cd2aac95fefd642a134bbe` · astrid-app `release/18/plan-126@a19f08f03d817af4ff6483c7160af98653c2401b`.
+
+**Previous run (historical).** Accountable at handoff — h3-orchestrator. Lane [h3](../../releases/16/briefs/h3.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min while cards are in flight, with the critical path TS-1 → TS-6 → TS-7 first and #738 kept to its by-id result first; until R closes or the Lead replaces the run.
 
 **Rulings (Lead, 6 Dec 2026, [comment](https://github.com/banodoco/astrid-dev/issues/2696#issuecomment-7459686697)):**
 
