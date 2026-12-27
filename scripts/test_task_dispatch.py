@@ -209,6 +209,61 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.reserved_starts(permit, [unstarted], None, True, 91, attention), [])
         self.assertIn("READ-ONLY [91] AG-B15d pushes nothing; stays with the orchestrator", attention)
 
+    def test_proof_scope_blocks_authors_without_authorizing_receipt_closure(self):
+        head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
+        permit = dict(self.permit, grant_ready=True, cards={},
+                      grant_defaults={"claims_left": "tests only", "paths": {"astrid-agent": ["tests/"]}})
+        for scope in ("Proof only, orchestrator. Use scripts/save-loop/start-isolated-linux.sh",
+                      "proof only, no code; failures go to Plan 38's manager", "Proof-only.", "proof only"):
+            with self.subTest(scope=scope):
+                table = head + f"| 87-03 Smoke | N | none | {scope} | command | [ ] open |\n"
+                row, = d.dev._dev_rows(table)
+                self.assertTrue(d.pushes_nothing_row(table, "87-03"))
+                self.assertFalse(d.dev._dev_pushes_nothing(row))
+                with self.assertRaisesRegex(ValueError, "READ-ONLY"):
+                    d.ready_grant(permit, "87", "87-03", SimpleNamespace(rows=[row]), start=True)
+        for scope in ("", "astrid-agent", "Proof-only fixture repair", "tests/ (proof only, then fix)"):
+            with self.subTest(scope=scope):
+                table = head + f"| T1 Fix proof only fixture | X | none | {scope} | proof only | [ ] open |\n"
+                self.assertFalse(d.pushes_nothing_row(table, "T1"))
+
+    def test_proof_scope_needs_no_author_grant_even_under_an_existing_reservation(self):
+        table = ("| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n"
+                 "| --- | --- | --- | --- | --- | --- |\n"
+                 "| 87-06 Render | N | none | proof only, orchestrator. A quiet Linux machine | proof | [ ] open |\n")
+        self.stub(d, "scope", (Path("brief"), "## Roles\n\n- **Programmatic dispatch:** on",
+                               dict(state="running", lane="test", go="granted")))
+        self.stub(d, "lane_dispatcher", dict(plans={87}, session="deploy"))
+        self.stub(d.dev, "_dev_lane_limits", ([87], 2, 2, ""))
+        self.stub(d.dev, "_dev_split_active_plans", ([87], []))
+        self.stub(d, "load_workspace")
+        self.stub(d, "plan_tasks", table)
+        self.args.plan = None
+
+        def ready(ws, args):
+            self.assertFalse(args.dispatch_filter(87, "87-06", "N"))
+            return []
+
+        self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
+        report = d.queue(self.args, dict(self.permit, cards={}))
+        self.assertEqual(report["candidates"], [])
+        self.assertTrue(any(note.startswith("READ-ONLY [87] 87-06") for note in report["attention"]))
+        self.assertFalse(any("EMPTY PERMIT" in note for note in report["attention"]))
+        holder = "agent-green-87-87-06-1"
+        held = f"HELD [87] 87-06 by {holder} chat: none base: none state: unstarted act-on: 99"
+        for permit in (dict(self.permit, cards={"87/87-06": {"holder": holder}}),
+                       dict(self.permit, cards={}, grant_ready=True)):
+            attention = []
+            self.assertEqual(d.reserved_starts(permit, [held], None, True, 87, attention), [])
+            self.assertTrue(any(note.startswith("READ-ONLY [87] 87-06") for note in attention))
+
+    def test_explicit_grant_cannot_start_a_card_now_marked_proof_only(self):
+        lookup = self.prepared("X")
+        self.stub(d, "card_specs", [replace(self.spec, scope="proof only, orchestrator.")])
+        with self.assertRaisesRegex(ValueError, "READ-ONLY"):
+            d.prepare("125/RS1.18", "START", self.permit, self.args)
+        lookup.assert_not_called()
+
     def test_card_timeout_is_bounded_and_optional(self):
         self.assertIsNone(d.card_timeout({}))
         self.assertEqual(d.card_timeout({"timeout_minutes": 120}), 7200)
@@ -2369,6 +2424,8 @@ class TaskDispatchTests(unittest.TestCase):
         (source / "records.md").write_text("records\n", encoding="utf-8")
         git("add", "records.md")
         git("commit", "--quiet", "-m", "records")
+        commit = git("rev-parse", "HEAD")
+        obj = Path(".git", "objects", commit[:2], commit[2:])
         overridden = patch.dict(os.environ)
         overridden.start()
         self.addCleanup(overridden.stop)
@@ -2377,6 +2434,10 @@ class TaskDispatchTests(unittest.TestCase):
             # A ROOT with no origin of its own: the clone is left exactly as `git clone` made it.
             with d.records_checkout() as clone:
                 self.assertTrue((clone / "records.md").is_file())
+                # A claim must also work when ROOT and the temporary directory cannot share
+                # hard links. Check the actual object store even on a single filesystem.
+                self.assertEqual((clone / obj).read_bytes(), (source / obj).read_bytes())
+                self.assertFalse((clone / obj).samefile(source / obj))
                 self.assertEqual(d.command("git", "config", "--get", "remote.origin.url", cwd=clone),
                                  str(source))
             git("remote", "add", "origin", "https://github.com/banodoco/astrid-dev.git")

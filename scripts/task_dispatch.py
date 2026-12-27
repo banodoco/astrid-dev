@@ -638,6 +638,8 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
         raise ValueError("the permit does not grant ready cards")
     defaults = permit["grant_defaults"]
     row = dev._dev_task_row(ctx, card)
+    if start:
+        require_author_scope(row, plan, card)
     repos = card_repositories(ctx, row)
     if not repos:
         raise Refused("grant_ready cannot name one repository for the card; grant it explicitly",
@@ -1764,7 +1766,8 @@ def queue(args, permit=None, *, snapshot=None):
                 result["attention"].append(note)
             return False
         if pushes_nothing_card(ws, number, card):
-            # Read-only / proof-only cards push nothing to a product branch and close on a receipt.
+            if not delivery:
+                ready.remove((number, card))  # No author grant to request on an empty permit.
             note = f"READ-ONLY [{number}] {card} pushes nothing; stays with the orchestrator"
             if note not in result["attention"]:
                 result["attention"].append(note)
@@ -1853,11 +1856,21 @@ def landing_card(ws, number, card):
     return bool(text) and landing_title(text, card)
 
 
+def orchestrator_only_row(row):
+    """A leading proof-only scope bars author starts. Receipt closure still requires Otto's explicit marker."""
+    return dev._dev_pushes_nothing(row) or bool(re.match(r"^\s*proof(?:\s+|-)only\s*(?:$|[.,;:])", row.scope, re.I))
+
+
+def require_author_scope(row, plan, card):
+    if orchestrator_only_row(row):
+        raise ValueError(f"READ-ONLY [{plan}] {card} stays with the orchestrator")
+
+
 def pushes_nothing_row(tasks_text, card):
-    """True when `card`'s row declares `nothing is pushed` / `pushes nothing` (read-only/proof-only)."""
+    """True when the card's role excludes it from author dispatch."""
     for row in dev._dev_rows(tasks_text):
         if row.task_id == card:
-            return dev._dev_pushes_nothing(row)
+            return orchestrator_only_row(row)
     return False
 
 
@@ -2265,6 +2278,7 @@ def prepare(key, admission, permit, args):
     for part in other_repositories(grant).values():
         grant_paths(part)
     spec, *others = specs = card_specs(plan, card, grant, ctx)
+    require_author_scope(spec, plan, card)  # Recheck the live card, including explicit grants.
     # A selector under another repository's label cannot run in this one: one grant covers
     # every repository the card's proof names.
     ungranted = labelled_repositories(spec.proof, spec.repo) - {spec.repo} if not others else set()
@@ -2691,7 +2705,9 @@ def records_checkout():
     transition writes stays in the temporary directory: nothing here is committed, pushed or opened."""
     with tempfile.TemporaryDirectory(prefix="dispatch-") as tmp:
         path = Path(tmp) / "records"
-        command("git", "clone", "--quiet", "--local", str(ROOT), str(path))
+        # A forced local clone aborts on EXDEV when the controller and TMPDIR sit on
+        # different mounts. Copy the objects locally so a claim still needs no network.
+        command("git", "clone", "--quiet", "--local", "--no-hardlinks", str(ROOT), str(path))
         # `--local` points the clone's origin at ROOT's filesystem path, which
         # workspace.repository_identity() refuses, so a transition that reads the workspace identity
         # (`task-claim` does) failed on every programmatic claim. Carry ROOT's own origin URL across
