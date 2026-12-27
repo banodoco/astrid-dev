@@ -16,6 +16,8 @@
 
 **Review rounds:** Owner agreed 20 Dec 2026: RS1 at most 1 round on the versioned component/slot contract and panel lifecycle, then R at most 2 rounds on the integrated result. Total at most 3. Planning sense checks are separate.
 
+**R19 witness tuple (re-pinned 26 Dec 2026):** `astrid-app` `release/19/main` @ `1b0933371d` · `astrid-agent` `release/19/main` @ `d459c13c` · `astrid-runtime` `release/19/main` @ `fb305cc0`; the lane's freeze witness (R1.28) runs on this tuple — see the [molten witness run-sheet](../../releases/19/evidence/molten-witness-run-sheet.md) (release-19-lead DECISION `R19-MW-WITNESS-PREP`, 26 Dec 2026).
+
 **Run start:** Lane [molten-workspace](../../releases/19/briefs/molten-workspace.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); Plan 24 is unblocked (App UI over `PreviewPanel`) and LW-1 → LW-2 start immediately. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 **Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:fa5f46e580496f01ec9e0028a8413ed5e30eaf6bab64660013bf425c4ab17c67

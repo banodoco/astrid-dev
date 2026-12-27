@@ -62,6 +62,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 - **Orchestrator:** accountable for Plans 24, 41 and 78; signs as `molten-workspace-orchestrator` once the owner names it. Owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
 - **Deployer:** `molten-workspace-deployer-manager`. Plans: 24, 41 and 78. At most 3 open writers and 3 new starts per tick. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane molten-workspace deployer` once opened. No plan managers.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
+- **Receiving-proof owner:** `release-19-lead` owns Release 19 qualification ([releases/19/qualification.md](../../19/qualification.md)) and is the single receiving-proof owner until a dedicated R19 Qualifier session is stood up at freeze, at which point custody transfers explicitly on [#5141](https://github.com/banodoco/astrid-dev/issues/5141) (release-19-lead DECISION `R19-MW-WITNESS-PREP`, 26 Dec 2026).
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.
 - **Owner:** retains the decisions under Owner only.
 
