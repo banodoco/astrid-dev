@@ -1,14 +1,10 @@
-# Legacy recovery rehearsal checklist — Steerable-Motion (EX-2)
+# EX-2 legacy recovery review
 
-Read-only, `$0`-CPU reconciliation for Plan 141 card `EX-2` ("Draft legacy recovery"). **Its read-only focused proof needs no write to `banodoco/Steerable-Motion`.** EX-2's outcome is the transition/recovery draft plus its reconciliation; the draft already exists as [#98](https://github.com/banodoco/Steerable-Motion/pull/98) at head `63baf4d7e22bab92e84e4a2fc95182d52f778219`. The open items are the pack PR #98 merge (EX-2 is held on the pack-repo write) and the runtime/recovery rehearsal (deferred to EX-6); publishing the transition, creating `legacy/comfyui`, the release tag, the default-branch README switch and the Manager retirement are owner-only ([plan](../plan.md#completion), [inputs](../inputs.md), lane brief) and carry forward to `EX-2a`.
+The [owner accepted the static scope](https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-8111201128) on 27 December 2026 under [R258.2 §4](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-7923952215). The existing [Steerable-Motion draft #98](https://github.com/banodoco/Steerable-Motion/pull/98) at `63baf4d7e22bab92e84e4a2fc95182d52f778219` is one commit above frozen `main` at `1b18a647f70528076156d6b9867d4684bab0e148`. It changes only README.md and docs/legacy-recovery.md. It remains open and unpublished. The orchestrator owns the proof-only close on [the original inspection](https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-7882086760).
 
-Companion evidence: [README handoff](legacy-readme.md) · [legacy tree inventory](r18-0-source-inventory.md#steerable-motion-legacy-tree-ex-2-input) · [legacy import inventory](legacy-import-violations.md) (EX-2a).
+The follow-up check retrieved all six immutable workflow links in the draft through GitHub. All six responses matched the complete UTF-8 contents of the frozen Git blobs, totaling 581,881 bytes. The sample node names below matched the source maps. EX-6 still has to load the nodes in ComfyUI and resolve both example workflows under the [approved recovery scope](https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-8111201128).
 
-## Verdict — the read-only focused proof needs no pack write
-
-`gh api repos/banodoco/Steerable-Motion/pulls/98` → `"draft": true, "state": "open", "merged": false, "changed_files": 2, "additions": 322, "deletions": 5`; base `main` `1b18a647f70528076156d6b9867d4684bab0e148`, head `task/141/EX-2` `63baf4d7e22bab92e84e4a2fc95182d52f778219` (single commit, parent `1b18a647`). Files: `README.md` (modified) and `docs/legacy-recovery.md` (added). No code, manifest, branch, tag or `main` change, and every claim is marked *proposed*. The read-only reconciliation is therefore satisfied; the outstanding items are the pack PR #98 merge and the owner-only cutover under `EX-2a`.
-
-The read-only rehearsal already passed on this head (`astrid-dev#4870/7882086760`); this file records it durably in astrid-dev evidence so the card no longer depends on a board comment.
+See the [README handoff](legacy-readme.md), [legacy tree inventory](r18-0-source-inventory.md#steerable-motion-legacy-tree-ex-2-input) and [import inventory](legacy-import-violations.md).
 
 ## Frozen facts reconciled
 
@@ -69,22 +65,22 @@ gh api repos/banodoco/Steerable-Motion/pulls/98 --jq '{draft,state,merged,change
 gh api repos/banodoco/Steerable-Motion/pulls/98/files --jq '.[].filename'
 ```
 
-Tick only when observed:
+Verified on 27 December 2026 against the two revisions above.
 
-- [ ] `rev-parse HEAD` prints `1b18a647f70528076156d6b9867d4684bab0e148`.
-- [ ] `ls-tree -r` lists 20 entries (5 top-level files + 15 `demo/` files).
-- [ ] `requirements.txt` is the single unpinned line `matplotlib`.
-- [ ] `SteerableMotion.py:1055-1073` holds the seven-key class map and matching display map.
-- [ ] `__init__.py` re-exports both maps.
-- [ ] README lines 32-36 are the five `main`-following AnimateDiff links.
-- [ ] The six sample node types resolve against the seven-entry map; `VideoFrameExtractorAndMaskGenerator` is unused.
-- [ ] PR #98 head `63baf4d7` touches only `README.md` and `docs/legacy-recovery.md`, is `draft: true`, unmerged, and keeps every claim "proposed".
+- [x] `rev-parse HEAD` prints `1b18a647f70528076156d6b9867d4684bab0e148`.
+- [x] `ls-tree -r` lists 20 entries (5 top-level files + 15 `demo/` files).
+- [x] `requirements.txt` is the single unpinned line `matplotlib`.
+- [x] `SteerableMotion.py:1055-1073` holds the seven-key class map and matching display map.
+- [x] `__init__.py` re-exports both maps.
+- [x] README lines 32-36 are the five `main`-following AnimateDiff links.
+- [x] The six sample node types resolve against the seven-entry map; `VideoFrameExtractorAndMaskGenerator` is unused.
+- [x] PR #98 head `63baf4d7` touches only `README.md` and `docs/legacy-recovery.md`, is `draft: true`, unmerged, and keeps every claim "proposed".
 
-## What remains (not EX-2)
+## Remaining work
 
 - **EX-6** — runtime recovery rehearsal on fresh and simulated-updated clones ([legacy-readme rehearsal](legacy-readme.md#rehearsal-and-publication-checks) section).
 - **EX-2a** — resolve legacy private-import violations at the owner-authorized cutover ([inventory](legacy-import-violations.md)).
-- **Owner only** — publish `legacy/comfyui` + release tag, switch the default-branch README, retire the Manager entry.
+- **Owner only** — decide whether to merge the draft, publish `legacy/comfyui` + release tag, switch the default-branch README, retire the Manager entry.
 
 ## Provenance
 
