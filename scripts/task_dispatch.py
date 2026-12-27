@@ -955,14 +955,20 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
     prompt = Path(row["prompt"])
     owner = prompt.with_name("author.txt")
     if message is None:
-        with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-            f.write(agent)
-        os.link(f.name, owner)
-        if ledger:
+        # Serialize just the take with the dispatcher's final owner check.
+        # Older running passes have no take_until field and keep their original window.
+        with record_lock(prompt):
+            expiry = row.get("take_until_monotonic")
+            if expiry is not None and time.monotonic() >= expiry:
+                raise ValueError("native handoff expired before take, check the supervising pass")
             with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-                f.write(str(Path(ledger).resolve()))
-            os.link(f.name, prompt.with_name(NATIVE_LEDGER))
-        return dict(row, native_agent=agent, instructions=prompt.read_text())
+                f.write(agent)
+            os.link(f.name, owner)
+            if ledger:
+                with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+                    f.write(str(Path(ledger).resolve()))
+                os.link(f.name, prompt.with_name(NATIVE_LEDGER))
+            return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
     with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
@@ -971,37 +977,41 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
-def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
-    """One trusted, same-host Codex parent relays a fresh subagent's final message.
+# Bound idle time under the shared lane lock inside one 15-minute parent tick.
+NATIVE_TAKE_GRACE = 10 * 60
 
-    `deadline` caps how long an untaken handoff waits. Once an author takes the handoff
-    (`author.txt` appears), the deadline extends to grant the full `worker_budget` from
-    the take moment so pre-take wait time never terminates a live author mid-flight.
+
+def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
+    """Wait briefly for an author, then allow its full work budget from the take.
+
+    The native relay runs on this host. Both sides use the same monotonic clock.
+    The admission lock remains held until every worker in the pass has returned.
     """
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
-    agent = None
     entered = time.monotonic()
     budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
+    take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
-           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat())
-    while time.monotonic() < deadline:
-        if agent is None and owner.exists():
-            agent = owner.read_text()
-            deadline = max(deadline, time.monotonic() + budget)
-            record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
-                   prompt=str(prompt), dispatcher_pid=os.getpid(),
-                   taken_at=datetime.now(timezone.utc).isoformat())
-        if agent and reply.exists():
-            record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
-            return reply.read_text()
+           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
+           take_until_monotonic=take_until)
+    while not owner.exists() and time.monotonic() < take_until:
         time.sleep(1)
-    if agent is None and owner.exists():
+    # A take may have won just before the last poll. Observe its complete
+    # handoff (including the optional ledger) before deciding it expired.
+    with record_lock(prompt):
+        if not owner.exists():
+            raise ValueError("native handoff expired before take, check the supervisor and retained workspace")
         agent = owner.read_text()
-    if agent and reply.exists():
+    record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
+           prompt=str(prompt), dispatcher_pid=os.getpid(), taken_at=datetime.now(timezone.utc).isoformat())
+    finish_by = time.monotonic() + budget
+    while not reply.exists() and time.monotonic() < finish_by:
+        time.sleep(1)
+    if reply.exists():
         record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
         return reply.read_text()
-    raise ValueError("native handoff expired, check the parent and worker before recovery")
+    raise ValueError("native handoff expired after take, check the parent and worker before recovery")
 
 
 # A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
@@ -2068,7 +2078,7 @@ def recover_runners(folder, base_dir):
     return list(dict.fromkeys(recovered))
 
 
-NATIVE_WAIT_ALERT = timedelta(minutes=15)
+NATIVE_WAIT_ALERT = timedelta(minutes=5)
 
 
 def waiting_native(rows):

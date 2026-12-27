@@ -3994,7 +3994,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertIsNone(d.plan_dispatcher(ctx))
         self.assertFalse(d.plan_dispatched(ctx))
 
-    # Gap: a waiting native handoff names its age, so a Lead can see one left over 15 minutes.
+    # Gap: a waiting native handoff names its age, so a Lead can see a missed take before expiry.
 
     def test_waiting_native_handoffs_show_their_age(self):
         job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
@@ -4014,6 +4014,79 @@ class TaskDispatchTests(unittest.TestCase):
         row["updated"] = (now - d.timedelta(minutes=16)).isoformat()
         d.save(state / (other.holder + ".json"), row)
         self.assertEqual([w["overdue"] for w in d.waiting_native(d.receipts(state))], [True, True])
+
+    def test_idle_native_releases_inside_one_pass_and_refuses_a_late_take(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        clock = [1000.0]
+
+        def advance(_):
+            clock[0] += 60
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            with self.assertRaisesRegex(ValueError, "native handoff expired before take"):
+                d.native_reply(job, state, prompt, state.parent, 3700.0, worker_budget=2700)
+            self.assertEqual(clock[0], 1600.0)
+            # Even in the gap before the runner records RECONCILE, a cached
+            # RUNNING receipt must never grant the expired workspace.
+            with self.assertRaisesRegex(ValueError, "expired"):
+                d.relay(state, job.holder, "late-worker")
+            self.assertFalse(prompt.with_name("author.txt").exists())
+
+    def test_native_alert_precedes_take_expiry(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        d.record(state, job, "RUNNING", prompt=str(state / "start.txt"), dispatcher_pid=1,
+                 waiting_since=(datetime.now(timezone.utc) - d.timedelta(minutes=6)).isoformat())
+        waiting, = d.waiting_native(d.receipts(state))
+        self.assertTrue(waiting["overdue"])
+
+    def test_native_take_at_last_poll_gets_full_work_window(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        clock = [100.0]
+        message = "COMMIT docs/a\nProof: test_a.py"
+
+        def advance(_):
+            if clock[0] == 100.0:
+                clock[0] = 699.9
+                d.relay(state, job.holder, "worker")
+                clock[0] = 700.1
+            elif clock[0] == 700.1:
+                clock[0] = 3200.0
+                d.relay(state, job.holder, "worker", message)
+            else:
+                self.fail("the accepted reply was ignored")
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            self.assertEqual(d.native_reply(job, state, prompt, state.parent, 2800.0,
+                                            worker_budget=2700), message)
+        self.assertEqual(d.receipts(state)[0]["native_agent"], "worker")
+
+    def test_native_take_honours_a_shorter_dispatch_deadline(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        state = self.args.state_dir
+        prompt = state.parent / "start.txt"
+        prompt.write_text("test prompt")
+        clock = [100.0]
+
+        def advance(_):
+            clock[0] += 1
+            if clock[0] == 103.0:
+                with self.assertRaisesRegex(ValueError, "expired"):
+                    d.relay(state, job.holder, "late")
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            with self.assertRaisesRegex(ValueError, "native handoff expired before take"):
+                d.native_reply(job, state, prompt, state.parent, 103.0, worker_budget=2700)
+        self.assertEqual(clock[0], 103.0)
 
     def test_native_reply_dates_its_waiting_handoff(self):
         job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")

@@ -52,7 +52,7 @@ python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-as
 python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1 --detach
 ```
 
-Confirm the prepared card, scope and base before executing. Started with `--detach`, the executing process outlives your turn and waits through the handoff. Immediately read `--status` in a second terminal and identify this pass’s waiting native holder by lane, plan, card and base. Use a new short agent name. Take once.
+Confirm the prepared card, scope and base before executing. Started with `--detach`, the executing process outlives your turn and waits through the handoff. Immediately read `--status` in a second terminal and identify this pass’s waiting native holder by lane, plan, card and base. Use a new short agent name. Take once. An untaken handoff alerts after five minutes and expires at ten minutes or an earlier dispatch deadline. Check the original holder and workspace before recovering an expired handoff. A taken author keeps the full work window.
 
 ```sh
 python3 scripts/task_dispatch.py --state-dir "$STATE" --take-native "$HOLDER" --agent "$NAME"
