@@ -4,7 +4,7 @@
 
 **Goal:** One optional `destination` on the generate request (SDK and CLI) makes the result a variant of an existing generation, promotes it to main, and places it on the timeline at a given time and track, with no follow-up calls; refusals come before any work, and a failed timeline step keeps the generation and names the exact retry.
 
-**Status:** active
+**Status:** done
 
 **Owner:** generation-speed-orchestrator
 
@@ -118,3 +118,5 @@ What already exists, with file:line evidence, is in [inputs.md](inputs.md#planni
   - the App's display of the result is not proven here;
   - if the caller dies between settlement and the timeline step, the clip is placed only by `generate land` (D2);
   - [F-003](../../vision/gaps/F-003-creative-execution.md) does not close automatically.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/1106
