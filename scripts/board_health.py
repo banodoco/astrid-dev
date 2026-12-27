@@ -20,7 +20,7 @@ from typing import Callable
 from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
-from board_progress import gates, handoffs, progress, sample
+from board_progress import gates, handoffs, intake, progress, sample
 
 # A TOOL-FAULT asks the Lead to fix a tool: H3's RS1.7 fault (#2696 7527975335) went unanswered for two hours.
 ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
@@ -854,6 +854,7 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "progress": progress,
     "sample": sample,
     "gates": gates,
+    "intake": intake,
     "quiet": quiet,
     "unanswered": unanswered,
     "load": load,
@@ -869,8 +870,8 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
                  "silence", "progress", "handoffs", "sample", "gates", "routing"}
-# A random review draw and live cross-repo gate reads require an explicit request.
-REVIEW_SIGNALS = {"sample", "gates"}
+# Independent review, live PR reads and local intake reconciliation are opt-in.
+REVIEW_SIGNALS = {"sample", "gates", "intake"}
 
 
 def run(ctx: Context, only: list[str] | None = None) -> list[Finding]:

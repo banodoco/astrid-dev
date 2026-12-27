@@ -263,6 +263,108 @@ def progress(ctx):
                   for (board, sender), posts in sorted(groups.items()) for detail, ids in audit(posts, ctx.now)]
 
 
+# Restrict this to instructions to land on an old target. Donor references,
+# comparison baselines and paths in the focused proof are ordinary history.
+_LANDING = re.compile(r"(?:partially )?land\b[^.;]*?\b(?:on|to|into)\s+`?(release/(\d+)/main)\b", re.I)
+
+
+def _intake_notes(workspace, folder, release, target, picked):
+    from board_health import plan_rows_text
+    from records import project_fields
+    from release_carry import MARKER
+    import release_status as status
+
+    dev = status.dev
+    path = dev._dev_project(workspace, folder)
+    if project_fields(dev._dev_read(workspace, path / "plan.md"))["Status"] != "active":
+        return
+    plan = status._context(workspace, folder)
+    if not plan.lane and not target:  # A standalone plan may be assigned directly.
+        return
+    if plan.release is None:
+        yield f"R{release} assignment has no resolved release. Check Run start and current membership"
+        return
+    if plan.release > release:  # Its next handoff has already happened.
+        return
+    if plan.lane and plan.lane["state"] != "running":
+        return
+
+    cards = {row.task_id: row for row in plan.rows}
+    ids = re.split(r"[,\s]+", picked[2].strip()) if picked else list(cards)
+    if picked:
+        authored = plan_rows_text(plan.tasks)
+        for card in ids:
+            if card not in cards:
+                progress = authored.get(card, ("", ""))[1]
+                marker = MARKER.match(progress)
+                if marker and int(marker[1]) > release:
+                    continue
+                state = marker[5] if marker else progress
+                if not state.startswith(("[x]", "[~]", "declined:", "deferred to", "moved to")):
+                    yield f"{card} is included but absent from the task reader. Check the ID and six-column tasks.md table"
+
+    current = plan.lane["lane"] if plan.lane else "standalone"
+    candidates = [cards[k] for k in ids if k in cards and not dev._dev_unoffered(plan, cards[k])]
+    available = [row for row in candidates if not dev._DEV_HOLDER.search(row.progress)
+                 and dev._dev_unclaimed_progress(row.progress)]
+    if plan.release != release or target != current:
+        yield (f"R{release} lane {target or 'unlisted'}. Run start resolves to {current} R{plan.release}. "
+               "Reconcile Plans and order, inputs.md and Owner before transfer")
+    elif candidates and dev._dev_dispatcher(plan):
+        actors = dev._dev_role_ids(workspace, plan, "orchestrator")
+        if dev._dev_dispatcher_plan(plan) and not any(
+                re.search(rf"(?<![\w-]){re.escape(actor)}(?![\w-])", plan.fields["Owner"]) for actor in actors):
+            yield f"Owner names no recorded {current} orchestrator. Verify custody before a new plan claim"
+        # A receiver may intentionally stage intake before enrolling the plan.
+        # Check only named local evidence. Full dependency checks can contact GitHub.
+        if not dev._dev_dispatcher_plan(plan):
+            for row in available:
+                if all(done for _, _, done in dev._dev_hold_cards(plan, row, row.depends_on)):
+                    yield (f"{current} dispatcher omits this plan in Roles. Confirm the board, holder and "
+                           f"intended coverage for {row.task_id} before admission")
+                    break
+    for row in available:
+        match = _LANDING.match(row.outcome)
+        if match and int(match[2]) < release:
+            yield f"{row.task_id} still targets {match[1]}. Verify the R{release} target and comparison refs before landing"
+
+
+def intake(ctx):
+    """Review local carry records before dispatch. Findings do not establish holds or live worker state."""
+    from board_health import Finding
+    from checks import OPENED_RECORD_FROM
+    from records import RELEASES, release_brief
+    from release_carry import FROM_LINE, ROWS_LINE
+    import release_status as status
+
+    try:
+        number = int(ctx.release)
+        text = (ctx.root / RELEASES / f"{number}.md").read_text(encoding="utf-8")
+        page = release_brief(text, strict=False, root=ctx.root)
+        if page["number"] != str(number):
+            raise ValueError("release number differs from the requested brief")
+        if (number < OPENED_RECORD_FROM or page["state"] != "Draft"
+                or any(not value or value.lower().startswith("not yet") for value in (page["lead"], page["opened"]))):
+            return []
+        lanes = status.lanes_for_release(ctx.root, number)
+        workspace = status._workspace(ctx.root)
+    except (OSError, ValueError) as exc:
+        return [Finding("intake", "unknown", f"Cannot inspect release records. {exc}")]
+    findings = []
+    for item in page["plans"]:
+        picked = ROWS_LINE.match(item["sentence"])
+        if not picked and not FROM_LINE.match(item["sentence"]):
+            continue
+        folder = item["folder"]
+        subject = f"Plan {item['number']}"
+        try:
+            for note in _intake_notes(workspace, folder, number, lanes.get(folder), picked):
+                findings.append(Finding("intake", subject, note))
+        except (OSError, KeyError, ValueError) as exc:
+            findings.append(Finding("intake", subject, f"Check local transfer records. {exc}"))
+    return findings
+
+
 def gates(ctx):
     """Recheck the last reported PR gates against GitHub and identify newly due actions."""
     from board_health import Finding
