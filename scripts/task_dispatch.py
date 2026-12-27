@@ -25,7 +25,7 @@ from types import SimpleNamespace
 import uuid
 
 
-def otto_pin_problem(root=None):
+def otto_pin_problem(root=None, *, require_pin=False):
     """One line naming the fix when the installed Otto is a git install of another commit than
     otto.toml pins, else None.
 
@@ -34,33 +34,51 @@ def otto_pin_problem(root=None):
     commit; the new code then dies with a bare `ImportError` (RM#1/8093570591, 26 Dec 2026). This is
     checked before the `otto` imports below and again after a fast-forward, so the pass names the
     fix (or repairs it) instead of failing opaquely. Editable and non-git installs are deliberate and
-    left alone, exactly as `astrid_dev.otto_pin_problem` does."""
+    left alone, exactly as `astrid_dev.otto_pin_problem` does. Only a repair of a known stale git
+    install must prove the new pin, even if the old metadata disappeared during setup."""
     import json
     import tomllib
     from importlib.metadata import PackageNotFoundError, distribution
 
     root = Path(root or Path(__file__).resolve().parent.parent)
+    unverified = f"cannot verify the installed Otto pin for {sys.executable}" if require_pin else None
     try:
         pinned = tomllib.loads((root / "otto.toml").read_text())["otto"]["commit"]
         direct = json.loads(distribution("banodoco-otto").read_text("direct_url.json") or "{}")
     except (OSError, KeyError, ValueError, PackageNotFoundError):
-        return None
+        return unverified
     installed = (direct.get("vcs_info") or {}).get("commit_id")
-    if not installed or (direct.get("dir_info") or {}).get("editable") or installed == pinned:
+    if not installed or (direct.get("dir_info") or {}).get("editable"):
+        return unverified
+    if installed == pinned:
         return None
     return (f"Otto {installed[:12]} is installed for {sys.executable}, but otto.toml pins "
-            f"{pinned[:12]}; from the astrid-dev checkout root run: bash env/otto-setup.sh")
+            f"{pinned[:12]}; from the astrid-dev checkout root run: "
+            f"bash env/otto-setup.sh --python {shlex.quote(sys.executable)}")
 
 
 def install_pinned_otto(root=None):
-    """Install otto.toml's pin into this Python, then return the pin mismatch that remains, if any.
-
-    The repair `otto_pin_problem` names: `env/otto-setup.sh` installs the committed pin and refuses
-    to exit 0 until it is the one imported, so a fast-forward that lands a pin bump reinstalls before
-    it reruns instead of importing a stale Otto."""
+    """Repair this interpreter's git install or return the reason the pass must stop."""
     root = Path(root or Path(__file__).resolve().parent.parent)
-    subprocess.run(["bash", str(root / "env/otto-setup.sh")], cwd=root, check=False)
-    return otto_pin_problem(root)
+    # Never resolve a venv symlink to its base Python. The wake's PATH and VIRTUAL_ENV
+    # may name a lane environment that must retain a different pin.
+    python = Path(sys.executable)
+    if not python.is_absolute():
+        return "cannot run env/otto-setup.sh without an absolute controller Python"
+    env = os.environ.copy()
+    env["PATH"] = str(python.parent) + os.pathsep + env.get("PATH", os.defpath)
+    if sys.prefix != sys.base_prefix:
+        env["VIRTUAL_ENV"] = sys.prefix
+    else:
+        env.pop("VIRTUAL_ENV", None)
+    # A pip destination inherited from a lane can redirect even an explicit `python -m pip`.
+    for key in ("PIP_PYTHON", "PIP_TARGET", "PIP_PREFIX", "PIP_ROOT", "PIP_USER"):
+        env.pop(key, None)
+    setup = subprocess.run(["bash", str(root / "env/otto-setup.sh"), "--python", sys.executable],
+                           cwd=root, env=env, check=False)
+    if setup.returncode:
+        return f"env/otto-setup.sh exited {setup.returncode} for {sys.executable}"
+    return otto_pin_problem(root, require_pin=True)
 
 
 # Checked before the `otto` imports: a pass on a checkout whose committed pin is not installed fails
