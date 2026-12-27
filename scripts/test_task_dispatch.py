@@ -16,9 +16,11 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from types import SimpleNamespace
 import unittest
 from unittest.mock import call, patch
+import venv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
@@ -1504,6 +1506,16 @@ class TaskDispatchTests(unittest.TestCase):
 
         return SimpleNamespace(ctl=ctl, run=run, land=land, execs=execs,
                                head=lambda: run("rev-parse", "HEAD", cwd=ctl))
+
+    def test_a_failed_pin_install_stops_the_fast_forward_before_reexec(self):
+        c = self.controller()
+        c.land("pin bump")
+        self.stub(d, "otto_pin_problem", "Otto stale")
+        install = self.stub(d, "install_pinned_otto", "env/otto-setup.sh exited 23")
+        with self.assertRaisesRegex(ValueError, "otto-setup.sh exited 23"), contextlib.redirect_stderr(io.StringIO()):
+            d.current_or_refresh(b"{}")
+        install.assert_called_once_with()
+        c.execs.assert_not_called()
 
     def test_clean_controller_behind_main_fast_forwards_and_reruns_the_same_command(self):
         c = self.controller()
@@ -5018,12 +5030,91 @@ class OttoPinRefreshTests(unittest.TestCase):
     def test_install_pinned_otto_runs_the_setup_script_and_rechecks(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.declaration(tmp)
-            with patch.object(d.subprocess, "run") as run, \
+            with patch.dict(os.environ, {"PIP_TARGET": "/lane", "PIP_PYTHON": "/lane/bin/python"}), \
+                 patch.object(d.subprocess, "run", return_value=_Ran()) as run, \
                  patch.object(d, "otto_pin_problem", return_value="still stale") as check:
                 self.assertEqual(d.install_pinned_otto(root), "still stale")
-            self.assertEqual(run.call_args.args[0], ["bash", str(root / "env/otto-setup.sh")])
+            self.assertEqual(run.call_args.args[0],
+                             ["bash", str(root / "env/otto-setup.sh"), "--python", sys.executable])
             self.assertEqual(run.call_args.kwargs.get("cwd"), root)
-            check.assert_called_once_with(root)
+            self.assertNotIn("PIP_TARGET", run.call_args.kwargs["env"])
+            self.assertNotIn("PIP_PYTHON", run.call_args.kwargs["env"])
+            check.assert_called_once_with(root, require_pin=True)
+
+    def test_setup_failure_stops_even_if_the_pin_appears_correct(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            (root / "env").mkdir()
+            (root / "env/otto-setup.sh").write_text("exit 23\n")
+            with patch("importlib.metadata.distribution", return_value=_Direct({"vcs_info": {"commit_id": self.PIN}})):
+                self.assertIn("otto-setup.sh exited 23", d.install_pinned_otto(root))
+
+    def test_a_repair_must_verify_the_git_pin_even_after_exit_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.declaration(tmp)
+            for direct in (None, {"dir_info": {"editable": True}}, {}):
+                with self.subTest(direct=direct), patch.object(d.subprocess, "run", return_value=_Ran()), \
+                     patch("importlib.metadata.distribution", return_value=_Direct(direct)):
+                    self.assertIn("cannot verify", d.install_pinned_otto(root))
+
+    def test_controller_repairs_its_own_venv_under_a_different_lane_activation(self):
+        """Real setup and metadata reads. Only pip is a local stub, including its stale-cache retry."""
+        with tempfile.TemporaryDirectory(prefix="pin test ") as tmp:
+            root = self.declaration(tmp)
+            (root / "env").mkdir()
+            shutil.copyfile(d.ROOT / "env/otto-setup.sh", root / "env/otto-setup.sh")
+            controller, lane = root / "controller env", root / "lane env"
+            old = tomllib.loads((d.ROOT / "otto.toml").read_text())["otto"]["commit"]
+            pins = {}
+            for path, commit in ((controller, old), (lane, "d" * 40)):
+                venv.EnvBuilder(with_pip=False, symlinks=True).create(path)
+                site = subprocess.check_output([str(path / "bin/python"), "-I", "-c",
+                                                "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True)
+                metadata = Path(site.strip()) / "banodoco_otto-1.dist-info"
+                self.assertTrue(metadata.is_relative_to(path))
+                metadata.mkdir()
+                (metadata / "METADATA").write_text("Name: banodoco-otto\nVersion: 1\n")
+                pins[path] = metadata / "direct_url.json"
+                pins[path].write_text(json.dumps({"vcs_info": {"commit_id": commit}}))
+            python = controller / "bin/python"
+            # `python -m pip` sees this file in setup's cwd. It cannot touch either real installation.
+            (root / "pip.py").write_text("""
+import json, os, sys, sysconfig
+from pathlib import Path
+prefix = Path(sys.prefix)
+if prefix.parent != Path.cwd() or sys.argv[1] != "install":
+    raise SystemExit(51)
+with (prefix / "calls").open("a") as log:
+    print(json.dumps([sys.executable, os.environ.get("VIRTUAL_ENV"), os.environ["PATH"].split(os.pathsep)[0],
+                      "--force-reinstall" in sys.argv]), file=log)
+if "--force-reinstall" in sys.argv:
+    metadata = Path(sysconfig.get_path("purelib")) / "banodoco_otto-1.dist-info"
+    (metadata / "direct_url.json").write_text(json.dumps({"vcs_info": {"commit_id": sys.argv[-1].split("@")[-1]}}))
+""")
+            # Locate the same Dev/Otto modules as this suite, after the new venv's site-packages.
+            program = """
+import json, os, sys
+from pathlib import Path
+sys.path.extend(json.loads(sys.argv[1]))
+import task_dispatch
+before = dict(os.environ)
+problem = task_dispatch.install_pinned_otto(Path.cwd())
+if problem:
+    raise SystemExit(problem)
+assert before == dict(os.environ)
+"""
+            env = dict(PATH=str(lane / "bin") + os.pathsep + os.defpath, VIRTUAL_ENV=str(lane),
+                       HOME=tmp, PIP_NO_INDEX="1", GIT_ALLOW_PROTOCOL="file", PYTHONDONTWRITEBYTECODE="1")
+            result = subprocess.run([str(python), "-c", program, json.dumps(sys.path)], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(self.PIN, result.stdout)
+            self.assertFalse((lane / "calls").exists())
+            self.assertEqual(json.loads(pins[lane].read_text())["vcs_info"]["commit_id"], "d" * 40)
+            self.assertEqual(json.loads(pins[controller].read_text())["vcs_info"]["commit_id"], self.PIN)
+            self.assertEqual([json.loads(line) for line in (controller / "calls").read_text().splitlines()],
+                             [[str(python), str(controller), str(controller / "bin"), retry]
+                              for retry in (False, True)])
 
     def test_a_fast_forward_installs_the_pins_otto_before_it_reruns(self):
         """The pass fast-forwards onto code pinning another Otto: it installs that pin and only then
