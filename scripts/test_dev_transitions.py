@@ -2880,6 +2880,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                          after_comments)
         self.assertEqual(self.snapshot(), after)
 
+    def test_plan_claim_ignores_a_historical_board_with_the_same_plan_number(self):
+        # Plan numbers repeat across releases: an earlier release opened a board
+        # for this number in another lane. Its historical board marker must not
+        # block the new claim, which the fail-closed marker scan would otherwise
+        # read as an unowned duplicate.
+        self.define()
+        state = self.state()
+        historical = {
+            "number": state["next_issue"], "state": "open",
+            "title": f"board: lane h3 plan {self.plan}",
+            "body": f"historical board for this number\n\n<!-- otto:plan:{self.plan}:board -->",
+        }
+        state["issues"].append(historical)
+        state["next_issue"] += 1
+        state["comments"][str(historical["number"])] = []
+        self.set_state(state)
+        result = self.invoke("plan-claim", self.plan,
+                             "--session", self.LEAD, "--manager", self.MANAGER)
+        self.assertTrue(result.ok, result.render())
+        self.assertEqual(len(result.posted), 1)
+        created = [issue for issue in self.state()["issues"]
+                   if issue["title"] == f"board: release 17 plan {self.plan}"]
+        self.assertEqual(len(created), 1, self.state()["issues"])
+        self.assertIn(f"<!-- otto:plan:{self.plan}:board:release-17 -->", created[0]["body"])
+
     def test_plan_claim_ignores_a_ruling_comment_link_in_run_start(self):
         self.define()
         text = self.inputs.read_text(encoding="utf-8")
