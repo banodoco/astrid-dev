@@ -27,6 +27,7 @@ from otto.relationships import Relationship as _Relationship
 from otto.skills.documents import document_snapshot
 
 import gap_relationships as goal_links
+import landing_scope
 from gap_relationships import gap_metadata
 from project_contract import (
     GAP_LINK, PLAN_FOLDER, VISION_GAPS, VISION_ROLE, plan_gap_links, project_number,
@@ -3368,11 +3369,50 @@ def _dev_card_repositories(row):
     """The repositories a card's outcome and scope name. A link (a board comment, a run) or an
     issue reference (`astrid-dev#3031`) names where evidence is, not where the card writes, so
     both are left out."""
-    text = re.sub(r"https?://\S+", "", f"{row.outcome} {row.scope}")
+    return _dev_literal_repositories(f"{row.outcome} {row.scope}")
+
+
+def _dev_literal_repositories(text):
+    text = re.sub(r"https?://\S+", "", text)
     # A JSON filename such as config/astrid-runtime.json is not a repository.
     # Keep any explicit repository prefix or separate mention in the same card.
     text = re.sub(r"(?<=/)[\w-]+\.json\b", "", text)
     return set(_DEV_REPOSITORIES.findall(re.sub(r"\b[A-Za-z0-9_.-]+#\d+", "", text)))
+
+
+# A standard alias labels the paths after it as a repository name does in `landing_scope.scope_paths`:
+# a backticked path or a bare file follows it (`Agent astrid/x.py`, `App `src/y.ts``, as Plans 136 and
+# 140 write them). One in prose (`Dev evidence`, `the existing App and CLI`) names no repository.
+_ALIAS_LABEL = re.compile(r"(?<![\w/-])(" + "|".join(_DEV_LEGACY_REPOSITORIES) + r")(?![\w/-])(?=\s+`|\s+" + landing_scope.BARE_PATH + ")")
+# `landing_scope.scope_paths` recognises a repository name only as `landing_scope.REPOSITORIES` spells it
+# (`VibeComfy`), never as the alias's casefolded target spells it (`vibecomfy`).
+_SCOPED_NAMES = {alias: next(name for name in landing_scope.REPOSITORIES
+                             if name.casefold() == repo.rsplit("/", 1)[-1].casefold())
+                 for alias, repo in _DEV_LEGACY_REPOSITORIES.items()}
+
+
+def _dev_without_link_destinations(text):
+    return re.sub(r"\]\([^)]*\)", "]", text or "")
+
+
+def _dev_dispatch_scope(scope):
+    """The Scope cell with each alias labelling paths replaced by the repository it names, spelled as
+    `landing_scope.REPOSITORIES` spells it, so `landing_scope.scope_paths` keys the paths after an
+    alias by that repository, as it does after a literal name."""
+    return _ALIAS_LABEL.sub(lambda found: _SCOPED_NAMES[found[1]], _dev_without_link_destinations(scope))
+
+
+def _dev_dispatch_repositories(row):
+    """Short names for dispatch, shared by grant derivation and the worker target gate.
+
+    Only a scope label followed by a path is an alias. Keep the literal reader for
+    plan history, where a mention and permission to edit are different questions.
+    """
+    text = _dev_without_link_destinations(f"{row.outcome} {row.scope}")
+    names = {name.casefold() for name in _dev_literal_repositories(text)}
+    scope = _dev_dispatch_scope(row.scope)
+    names.update(name for name in landing_scope.scope_paths(scope) if name)
+    return names
 
 
 # The CHECK `task ready` gives a card naming a repository its plan records no plan branch for;
