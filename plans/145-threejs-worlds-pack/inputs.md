@@ -2,6 +2,14 @@
 
 [Plan](plan.md) · [Tasks](tasks.md)
 
+## Release 19 replay
+
+On 27 December 2026 the [Release Lead’s condition](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8107912150) cleared with [Plan 128 at 26405061](https://github.com/banodoco/astrid-agent/commit/26405061f01dcae2578d0bd35f018c6ffe5c5dbb). Follow the [lane handoff](https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8111502895) on the existing Plan 145 branches. Check current custody and replay both accepted inputs before editing. The local merge projection from Agent 8f52097c had four conflicts in the renderer pack fixtures. Reconcile against the accepted producer and preserve all five TH-1 controls. App 857acedc was an ancestor of ae379c5b. Check again if either reference moves.
+
+TH-3 owns the physical move into `astrid/packs/threejs_worlds/`. Reserve the named shared files with their current holders first, including package metadata and generated catalogs. Edit shared files only for the move. Regenerate the manifests and vendor output from the accepted source. Limit test updates to the relocated imports and ownership expectations. Preserve the existing selectors, compatibility aliases, authorization checks and quality thresholds.
+
+A 320 × 180 plain FFmpeg export succeeded before omission. Removing the old capture module alone broke the ordinary export at `ffmpeg/elements.py`. Removing the editor alone left a dangling import in `editor/catalog.ts`. Check the ordinary build and a plain export with the pack omitted, then restore and rerun the mixed export. Continue to require separate installed proofs and review.
+
 ## Planning evidence
 
 **Scope decision:** Accepted — the owner requested a Release 18 Portable Generation demo and orchestrator handoff (owner, 16 Dec 2026, [Lead session](https://claude.ai/code/session_011EzfVzMCDZDp8DvVAuAzaV)); the Lead placed it in the Portable Generation lane under [R37](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7762987375).
