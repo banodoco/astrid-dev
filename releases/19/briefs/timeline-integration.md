@@ -94,6 +94,8 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 
 - **Manager board, Plan 102:** https://github.com/banodoco/astrid-dev/issues/5446
 
+- **Manager board, Plan 138:** https://github.com/banodoco/astrid-dev/issues/6304
+
 ## Standing rulings
 
 - **R19 intake for 126 and 138, 27 Dec 2026.** The receiving orchestrator owns the intake under [the handoff](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8109439899). Keep each plan out of the dispatcher list until its canonical board exists, its checked claim is linked in Roles and prior custody is reconciled. Add that plan only with the verified link. Keep holds and capacity limits in force.
