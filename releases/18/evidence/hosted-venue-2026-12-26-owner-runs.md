@@ -179,6 +179,40 @@ Authority: Owner `@peteromallet` REQUEST [`#5722/8107584453`](https://github.com
 - **SECOND FINDING — `astrid-agent` run `52031915126` `journey (direct-linux, r0-handoff-then-update)` (job `160880253738`) FAILS** (`completed/failure` `00:36:51Z`, step "Run the matrix-owned lifecycle driver", `JOURNEY_ROOT_NAME=astrid-r1-direct-linux`): `RuntimeError: Candidate install --update exited 1 from the handed-off Release 9 install`; `Journey service logs absent (before-/after-cleanup): runtime-service.log`. The driver message is **byte-identical to §A.5** (`direct-macos` r0-handoff, run `51965862001`). **Disposition:** this Linux `r0-handoff-then-update` row is newly executed on the sealed tuple; **no matched Linux control exists yet** ⇒ cannot be classified inherited vs new. The identical message to the §C-inherited macOS r0-handoff supports an inherited-red reading but does not prove it. **Artifact that would clear/classify it:** a matched Linux `r0-handoff-then-update` control on the frozen R17 tuple, or a green re-run on the candidate. Recorded **OPEN**, flagged to the Lead.
 - **Prior disposition re-verified held:** §C.5 `R_FINAL` Stage-1 `52001023711` attempt-2 `regression=0` present on `dd5a71d14a`; Draft `#5728` OPEN / `isDraft=true`. **Verdict this pass:** partial — run 5 (`windows-runtime-retention`) and run 7 (app `Lanes` 5/5) **PASS**; run 6 app `Tests` `boundary` **GATE OPEN**; run 1 `direct-linux` r0-handoff **FAIL** (OPEN, second finding above); runs 1–4 remaining jobs + agent `CI` `darwin-native`/8 unit shards/`engine deps` + 2 Windows task-host + 2 install-guard jobs **PENDING**.
 
+### C.8 — Owner ANSWER folded: Linux R17→R18 rollback dispatch, execution-size evidence kept LOCAL & CLI producer path vs frozen baseline (`#5722/8107654589`)
+
+Authority: Owner `@peteromallet` ANSWER [`#5722/8107654589`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8107654589) (reply_to [`#5722/8107584453`](https://github.com/banodoco/astrid-dev/issues/5722#issuecomment-8107584453); "Compare the CLI producer path and row against the frozen baseline. Keep the candidate unchanged while other jobs finish."). Read-only `gh api` GET; `2026-12-27T00:4xZ`. No merge, no dispatch, `$0`. **Candidate unchanged; `#5728` stays `isDraft=true`.**
+
+**1. CLI producer path vs frozen baseline — the app `boundary` two-lock sequence, job `160880183180` (run `52031914299` @ `P_FINAL` `09f819b248`).** The job runs two independent producer-lock checks in order; the **Runtime lock passes**, the **CLI vendor lock refuses**:
+
+| Order | Step (command) | `P_FINAL` `09f819b248` | Frozen baseline `0e1c937072` (`Tests 51501576693`, `boundary` job `159161183470`) |
+| --- | --- | --- | --- |
+| 1 | `vendor-lock.mjs check runtime.lock.json --producer runtime-producer` | **`ok`** — `runtime.lock.json.source_commit = dd5a71d14a` == `install-manifest.runtime.sha` | `ok` — `ee56b544d1` == `ee56b544d1` |
+| 2 | `vendor-lock.mjs check config/astrid-cli-surface/vendor.lock.json --producer astrid-producer` | **REFUSED** — checkout HEAD `c56a438f74` ≠ pinned `source_commit db6f9b3532` | **`ok`** — `db6f9b3532` == `db6f9b3532` |
+| — | job conclusion | **failure** | **success** |
+
+- Exact job logic (`boundary.log:129-133, 317-326`): the job reads `agent_sha = public/install-manifest.json.agent.sha`, `actions/checkout@v4` fetches `banodoco/astrid-agent@<agent_sha>` into `astrid-producer`, then asserts the cli-surface lock's producer `source_commit` equals that checkout HEAD. On `P_FINAL` the manifest moved (`agent.sha = c56a438f74`, A_FINAL) but the lock did not (`source_commit = db6f9b3532`) ⇒ `astrid-agent: checkout HEAD c56a438f746b5398e9ee7630874daf2fb7a4d75a does not match pinned source_commit db6f9b3532d120a35468609df3f115cf074de4bb` (`boundary.log:326`).
+- **The CLI producer content did NOT change** — the two cli-surface blobs are **byte-identical** at baseline and `P_FINAL` (`gh api` blob sha): `config/astrid-cli-surface/vendor.lock.json = eddbdb1732d829189da7146e96186d33ee417a80` at **both** `0e1c937072` and `09f819b248`; `config/astrid-cli-surface/cli-surface.json = d45da286652065fd95955dc013fa0bfc352eac79` at **both**. `A_FINAL` (`c56a438f74`) is a 4-file pin commit (`astrid/resources/runtime.lock.json`, `runtime.lock.json`, `tests/test_vendor_lock.py`, `tests/test_windows_path_budget.py`; commit message: *"The candidate touches no `contract/` file, so files, manifest, producer and producer_version are unchanged"*), so the cli-surface `producer_version sha256:f96fbf0c…` is **unchanged**; only `source_commit` must move.
+- **Verdict: NEW failure by job id** (frozen baseline `boundary` = success on the same workflow/tuple family) — a `P_FINAL` manifest-pin bump without a matching cli-surface lock regeneration, the same class `R331.1` guarded when it required the `config/astrid-cli-surface` re-vendor in the `<APP_REPIN_SHA>` PR. **Artifact that clears it:** regenerate `config/astrid-cli-surface/vendor.lock.json` with `source_commit = c56a438f746b5398e9ee7630874daf2fb7a4d75a` (`producer_version` unchanged), then re-dispatch app `Tests` `boundary` on the resulting `P_FINAL'` — expected green by job id vs the frozen baseline. Routed `#6098/8107684065` → `fixes-orchestrator`.
+
+**2. Linux `R17→R18` rollback dispatched on the sealed tuple — PENDING.** `astrid-agent` run [`52032229778`](https://github.com/banodoco/astrid-agent/actions/runs/52032229778) (`Release-1 installed lifecycle receipts`, `workflow_dispatch`, head `c56a438f74` = A_FINAL, started `00:34:29Z`): `config` job `160881223951` **✓**; `update_rollback` job `160881268476` **`in_progress`**; `journey`/`failure_modes`/`release2`/`m4_4b_local` **skipped**. This is the R17→R18 rollback leg on the sealed tuple (§E); verdict pending its `update-attempt/report.json` receipt.
+
+**3. Execution-size evidence labelled LOCAL (owner's own words).** `execution-size.yml` is PR-only; the owner ran its exact command locally on `c56a438f74` against `db6f9b3532` → `violations=0`. Recorded as **local**, not a hosted run.
+
+**4. Windows retention re-confirmed PASS** — `52031925154` `windows-runtime-retention` job `160880215519` ✓ (matches §C.7 run 5).
+
+**5. Status delta since §C.7** (`2026-12-27T00:4xZ`):
+
+| Run | Repo | §C.7 | Now |
+| --- | --- | --- | --- |
+| `52031924497` Windows task host journey | astrid-agent | PENDING | **PASS** (2/2: `pwsh.exe` `160880213576`, `powershell.exe` `160880213910`) |
+| `52031923958` Windows install guard | astrid-agent | PENDING | **PASS** (2/2: long paths on/off) |
+| `52031915267` CI (`windows-native-and-installer`) | astrid-agent | PENDING | **PASS**; `engine deps` + `darwin native` + 7/8 unit shards still `in_progress` |
+| `52031914299` (`release-tooling-macos`) | astrid-app | PENDING | **PASS**; `vitest` still `in_progress` |
+| `52031915126` direct-install journeys | astrid-agent | PENDING | `direct-linux` r0-handoff **FAIL** (§C.7 second finding); 4 journeys `in_progress` |
+
+**Verdict this pass:** CLI producer path comparison complete — the `boundary` failure is confirmed **new** against the frozen baseline by job id, with the CLI producer content proven unchanged (so a one-line `source_commit` regeneration clears it); Linux rollback **PENDING**; Windows task-host + install-guard + agent `windows-native-and-installer` + app `release-tooling-macos` newly **PASS**; candidate unchanged, `#5728` Draft.
+
 ## D. Source vs installed App (preserved)
 
 Run 6 exercises the App **source checkout** (`npm ci`) over `30` `opens-in-App` ops — **not an installed App binary**. The Tier-1 row "Agent writes open in the App" on an installed build stays **`unrun / held`**.
@@ -186,6 +220,8 @@ Run 6 exercises the App **source checkout** (`npm ci`) over `30` `opens-in-App` 
 ## E. R17 → R18 update/rollback kept distinct
 
 Rows A.4 / A.5 are **fresh-install** and **R9-handoff-then-update** legs — **not** the R17 → R18 update/rollback journey. **The R17 → R18 update & rollback gate is explicitly UNQUALIFIED for Windows and macOS** (never executed on any venue, R17 or R18): the only green R17 → R18 update/rollback receipt is the Ubuntu-only `journey.yml` `update_rollback` — **PASS ×2** (`51871278960` / `51871289382`) on the frozen tuple — and is **scoped to Linux only**.
+
+A second sealed-tuple Linux `R17→R18` rollback was dispatched by the owner (`astrid-agent` run `52032229778`, head `c56a438f74` = A_FINAL, `2026-12-27T00:34Z`, §C.8.2) and is **PENDING** (`update_rollback` job `160881268476` `in_progress`); it does not change the Windows/macOS status above.
 
 ## F. Diff boundaries
 
