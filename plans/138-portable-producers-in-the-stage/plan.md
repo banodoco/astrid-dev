@@ -1,6 +1,6 @@
 # Local graphics in the Stage
 
-> **26 Dec 2026 (PROPOSAL ONLY — unmerged pre-Final split review, `#6098/8095928302` & `#6098/8096060525`):** All 34 checked Release 18 rows (`PG-1..PG-5a`, `R`, `R1.1..R1.24`, `#5839`) remain closed and landed on `release/18/main`. Only the unfinished Remotion clip-copy work (`R342.1`: `runner="remotion" != "pack"` → `RenderExportRefused`, `tf4-tint-square` descriptor absent) is proposed to carry to Release 19 `timeline-integration` (hands off to Plan 130 after Plan 128/125). **Alternative in review:** pause Plan 138 (`Status: paused`; custodian `timeline-fit-orchestrator` `#4449`; restart condition owner Option b vs a ruling) while still keeping the 34 checked rows closed and carrying only Remotion clip-copy to Release 19.
+> **27 Dec 2026 (Option b approved by owner `#6098/8107586180`, `#4449/8107585236`; `#6179` draft as a whole stays PROPOSAL ONLY — DO NOT MERGE):** All 34 checked Release 18 rows (`PG-1..PG-5a`, `R`, `R1.1..R1.24`, `#5839`) remain closed and landed on `release/18/main`, and TF-4 plus the Remotion part of TF-3 are recorded as unsupported on frozen Release 18. Only the unfinished Remotion clip-copy support (`astrid/core/rendering/registry.py`, `astrid/packs/rendering/actions/render/task_adapter.py`, real registered descriptor) and real-identity recipe (`R19-CC1`) carry into Release 19 `timeline-integration` after Plan 128 and Plan 125/`EA-2f` landings (scope and routing decision only; R18 candidate remains frozen and publication held).
 
 **Project:** Local graphics in the Stage
 
