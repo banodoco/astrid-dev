@@ -14,6 +14,10 @@ Two record shapes share one grammar (`who` is owner, Lead or a role; the date re
 A plan belongs to the open release page that links it. A row belongs to its plan's release unless its
 Progress cell carries a row marker. Regenerate with `python3 scripts/astrid_dev.py sync`; enforce with the
 `release-carry` check. See agent/shared/workstreams/release.md.
+
+The generated tables carry only the move: plan, rows, the release moved to or from, who and the date, and the
+continue ref. The `<state>` text after the dash stays in the record where the work lives and is never
+rendered, so a page changes when work moves, not when it progresses.
 """
 from pathlib import Path
 import posixpath
@@ -126,9 +130,9 @@ def homes(root: Path) -> dict[str, list[int]]:
     return out
 
 
-def _entry(plan, rows, to, frm, who, date, cont, state):
-    """One move. rows is a list of row ids, or None for a whole plan; cont/state map row id -> text."""
-    return {"plan": plan, "rows": rows, "to": to, "from": frm, "who": who, "date": date, "cont": cont, "state": state}
+def _entry(plan, rows, to, frm, who, date, cont):
+    """One move. rows is a list of row ids, or None for a whole plan; cont maps row id -> text."""
+    return {"plan": plan, "rows": rows, "to": to, "from": frm, "who": who, "date": date, "cont": cont}
 
 
 def moves(root: Path) -> tuple[list[dict], list[str]]:
@@ -160,12 +164,11 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
             if not hit:
                 problems.append(f"{where}: Progress \"{_short(cell, 45)}\" is not a complete move record; {FIX}")
                 continue
-            _, who, date, cont, state = hit.groups()
+            _, who, date, cont, _ = hit.groups()  # the text after the dash is the record's own, never rendered
             key = (folder, target, who.strip(), date)
-            entry = found.setdefault(key, _entry(folder, [], target, own, who.strip(), date, {}, {}))
+            entry = found.setdefault(key, _entry(folder, [], target, own, who.strip(), date, {}))
             entry["rows"].append(row)
             entry["cont"][row] = (cont or "").strip()  # rendered through _cont
-            entry["state"][row] = state.strip()
     for n, text in open_pages(root).items():
         for number, folder, summary in plan_lines(text):
             if ROWS_LOOSE.match(summary):
@@ -179,11 +182,11 @@ def moves(root: Path) -> tuple[list[dict], list[str]]:
                 problems.append(f"{where}: the \"(from Release ...)\" note has no who and date; "
                                 f"write \"(from Release <M>, <who>, <D Mon YYYY>[; continue <ref>]) <summary>\"")
                 continue
-            source, who, date, cont, rest = hit.groups()
+            source, who, date, cont, _ = hit.groups()
             if int(source) == n:
                 problems.append(f"{where}: \"(from Release {n}\" names the page's own release; remove the note")
                 continue
-            entry = _entry(folder, None, n, [int(source)], who.strip(), date, {"": (cont or "").strip()}, {"": rest})
+            entry = _entry(folder, None, n, [int(source)], who.strip(), date, {"": (cont or "").strip()})
             entry["whole"] = True
             found[(folder, n, "plan", date)] = entry
     for folder, owners in sorted(home.items()):
@@ -222,7 +225,7 @@ def errors(root: Path) -> list[str]:
     return sorted(moves(root)[1])
 
 
-def _short(text: str, limit: int = 140) -> str:
+def _short(text: str, limit: int) -> str:
     text = " ".join(text.replace("|", "/").split())
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + " …"
 
@@ -234,16 +237,12 @@ def _line(entry: dict, side: str) -> str:
     link = f"[Plan {number}]({_PROJECT_LINK_ROOT}/{folder}/plan.md)"
     other = f"Release {entry['to']}" if side == "deferred" else ", ".join(f"Release {n}" for n in entry["from"]) or "unlisted"
     if entry["rows"] is None:
-        rows, cont, state = "whole plan", _cont(entry["cont"].get("")) or "—", _short(entry["state"][""])
+        rows, cont = "whole plan", _cont(entry["cont"].get("")) or "—"
     else:
         rows = ", ".join(f"`{r}`" for r in entry["rows"])
         refs = [f"`{r}`: {_cont(entry['cont'][r])}" for r in entry["rows"] if entry["cont"][r]]
         cont = "; ".join(refs) or "—"
-        if len({entry["state"][r] for r in entry["rows"]}) == 1:
-            state = _short(entry["state"][entry["rows"][0]])
-        else:
-            state = "; ".join(f"`{r}`: {_short(entry['state'][r], 60)}" for r in entry["rows"])
-    return f"| {link} | {rows} | {other} | {entry['who']}, {entry['date']} | {cont} | {state} |"
+    return f"| {link} | {rows} | {other} | {entry['who']}, {entry['date']} | {cont} |"
 
 
 def report(root: Path, number: int) -> str:
@@ -254,7 +253,7 @@ def report(root: Path, number: int) -> str:
     out_ = [e for e in entries if e["to"] != number
             and number in (e["from"] if e.get("whole") else home.get(e["plan"], []))]
     in_ = [e for e in entries if e["to"] == number]
-    head = "| Plan | Rows | {} | Who, date | Continue from | State |\n| --- | --- | --- | --- | --- | --- |"
+    head = "| Plan | Rows | {} | Who, date | Continue from |\n| --- | --- | --- | --- | --- |"
     parts = []
     for title, side, items in (("Moved out", "deferred", out_), ("Moved in", "carried", in_)):
         label = "To" if side == "deferred" else "From"

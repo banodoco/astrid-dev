@@ -85,8 +85,11 @@ class RepoTest(unittest.TestCase):
     def test_generates_both_tables(self):
         self.fixture()
         sixteen, seventeen = rc.report(self.root, 16), rc.report(self.root, 17)
-        self.assertIn("| [Plan 01](../plans/01-a/plan.md) | `A-1` | Release 17 | owner, 30 Nov 2026 | `A-1`: astrid-agent#688 | half done |", sixteen)
+        self.assertIn("| [Plan 01](../plans/01-a/plan.md) | `A-1` | Release 17 | owner, 30 Nov 2026 | `A-1`: astrid-agent#688 |", sixteen)
         self.assertIn("whole plan | Release 17 | owner, 28 Nov 2026", sixteen)
+        # The record's own state text stays in the Progress cell; a page changes when work moves.
+        self.assertNotIn("| State |", sixteen)
+        self.assertNotIn("half done", sixteen)
         self.assertIn("| Release 16 |", seventeen.split("**Moved in:**")[1])
         self.assertIn("Plan 03", seventeen.split("**Moved in:**")[1])
         self.assertTrue(seventeen.split("**Moved in:**")[0].strip().endswith("None."))
