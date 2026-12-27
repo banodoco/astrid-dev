@@ -2,7 +2,7 @@
 
 **Lane:** molten-workspace
 **Releases:** 19
-**State:** running — opened 20 Dec 2026 (owner go); Plan 24 starts immediately (App UI over `PreviewPanel`)
+**State:** running — opened 20 Dec 2026 (owner go); Plans 24 and 41 complete on `release/19/main`, lane parked read-only pending R19 freeze (`R19-MW-COMPLETE-PENDING-FREEZE`); `78/RF.1`, `D2` and `24/R1.28` execute at freeze
 **Go:** Owner go recorded 20 Dec 2026 (early-start parallel with Release 18) on a dedicated Release 19 AWS host. Plan 24 is **unblocked**: the panel model, Full Screen, side-by-side players and conversational layout operations are App UI over the real `PreviewPanel` and wait on no Release 20 engine and no contract freeze. Each product start still waits on the owner's per-lane launch; nothing beyond the Day-1 safe launch set is claimed, written, migrated or spent.
 **Orchestrator:** `molten-workspace-orchestrator` on the dedicated Release 19 AWS Lead host (owner appointment, 20 Dec 2026).
 **Reviewer:** fresh independent reviewers under the [review workstream](../../../agent/roles/manager/review.md). Use `plan_judgment` for planning sense checks and `completion_reviewer` for final R.
@@ -72,6 +72,7 @@ The astrid-dev rows are provisional records destinations only. Planning PRs targ
 
 ## Standing rulings
 
+- **Lane complete, parked pending R19 freeze (`R19-MW-COMPLETE-PENDING-FREEZE`, release-19-lead, 26 Dec 2026, [#5140/8084656460](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8084656460), [#5141/8084657793](https://github.com/banodoco/astrid-dev/issues/5141#issuecomment-8084657793)).** Plans 24 and 41 are complete on `astrid-app:release/19/main@1b0933371d`; the lane is read-only and silent on no-change ticks until R19 freeze or new Lead routing, with `78/RF.1`, `D2` and `24/R1.28` executing at freeze. The turnkey run-sheet is [releases/19/evidence/molten-witness-run-sheet.md](../evidence/molten-witness-run-sheet.md); the receiving-proof owner is `release-19-lead`.
 - **Plan 24 is not gated (owner, 19 Dec 2026).** The lane's original freeze gate is removed for Plan 24: its panel model, Full Screen and layout operations are App UI over the real `PreviewPanel` and ship no engine, no second state owner and no migration. Plan 41 is sequence-bound to Plan 24's component/slot definition, not to the engine. Different files across Plans 24/41/78 are still not independent contracts, so agree shared-file ownership before overlapping edits.
 - **AWS fleet direct execution (release-19-lead, 22 Dec 2026):** On AWS fleet hosts where no local deployer timer or `molten-workspace-deployer-manager` session runs, the fleet parent tick is the wake path and the orchestrator executes eligible `$0` CPU-only lane work directly (single-writer or bounded in-tick subagents, respecting the 3-writer cap and shared-file locks); do not wait for a separate deployer session or enable a local deployer timer without owner direction.
 - **Trust scope (Plan 78).** Local project-pack code is the creator's own and stays trusted build source. This lane adds no sandbox, provenance tier or silence; it removes ceremony rather than checks. Isolation and new grants stay with Plan 15 and the reviewed bridge.
