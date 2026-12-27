@@ -331,6 +331,24 @@ Per the exact-SHA tuple rule (`#5722/8108144791`, `8112538816`, `8113256934`), *
 
 **Verdict this pass:** **HOLD** (3 of 4 `R360.1` Option A hosted gates — `darwin native` `regression=0`, `windows-runtime-retention` 22/22 PASS, paired `windows-install-guard` 2/2 PASS on App `787d6f0ca1` — are now independently **CLEARED**; `Lanes` `52146846097` integration shards 1–4 are `in_progress`, `fixes-orchestrator` Option A code review is pending, and Owner scope/publication GO remains open; served R17 and all frozen/candidate refs untouched; `#5728` stays Draft; `$0` spend).
 
+### C.13 — `RULING R360.2` (Option A code review CLEARED) & Independent by-ID Verification of `Lanes` `52146846097` jobs (`#5722/8127711811`, `2026-12-27T18:43Z–19:10Z`)
+
+**1. `R360.2` folded** (`release-18-lead` `#5722/8127711811`; ACK `astrid-r18-qualifier` `#5722/8127866950`): Option A independent code review **CLEARED for production code** — runtime `dd5a71d14a..319f9492eb` ACCEPT, app `09f819b248..787d6f0ca1` ACCEPT, agent `c56a438f74..3e5ee204d1` **0 blocking production defects**. Sole agent finding is **test-only** stale Runtime pin literals, cleared verbatim by `astrid-agent#1126@9346c511fe` (`52064437191`). Frozen `release/18/main`, `cand/r18-darwin-*` and served R17 untouched; `#5728` stays Draft; `$0`.
+
+**2. Independent by-ID verification of the owner-dispatched `Lanes` run `52146846097` completed jobs** (`gh api …/actions/jobs/<id>/logs` raw bytes → `env/baseline-diff.py --allow-base-mismatch` vs frozen baseline `51337783123`):
+
+| Job | Candidate / baseline job | Tests | regression | no-baseline | preexisting | fixed | missing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| integration shard 1/4 | `161248379976` / `158715607614` | 573 / 573 | **0** | 0 | 39 | 0 | 0 |
+| integration shard 2/4 | `161248380054` / `158715607619` | 573 / 573 | **0** | 0 | 427 | 0 | 0 |
+| opt-in | `161248380168` / `158715607185` | 31 / 31 | **0** | 0 | 12 | 0 | 0 |
+| installed wheel | `161248379883` / `158715607503` | 3 / 3 pass | n/a † | n/a | n/a | n/a | n/a |
+
+† `installed wheel` selector runs `pytest -q … --junitxml=…` (no `-rA`), so `baseline-diff.py` rejects the input (exit 2); raw bytes show `3 passed, 56 deselected` and no `##[error]` on both sides → **0 failures**. `STALE BASE` (candidate `3e5ee204d1` vs baseline `db6f9b3532`) present and suppressed by `--allow-base-mismatch`, as required.
+
+**3. Still open:** `integration shard 3/4` (`161248380039`) and `shard 4/4` (`161248380185`) `in_progress` at `19:0xZ` (started `17:42:32Z`; ETA `~19:05Z` / `~20:15Z`) — the single remaining `Lanes` gate, held by `astrid-r18-qualifier` (`20:45Z`). Detail folded into [`checks.md`](../checks.md) §4.35. **Verdict: HOLD** (`$0`).
+
+
 ## D. Source vs installed App (preserved)
 
 Run 6 (`52031915290`) and the App `#584` `Direct Journey` run (`52063768851`, `direct-journey` 45/45 + `three-products` 17/17) exercise the App **source checkout** (`npm ci`) — **not an installed App binary**. The Tier-1 row "Agent writes open in the App" on an installed build stays **`unrun / held`**.

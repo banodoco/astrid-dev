@@ -725,6 +725,34 @@ Closed the remaining `3/9` default audio slots (`audio.tts`, `audio.transcribe`,
 - **Teardown census (`05:06Z`):** `omp-modal container list` = **`0`** active containers; all 7 Phase-1 apps stopped cleanly.
 - **Evidence:** [`evidence/gpu-validation/2026-12-26-db6f9b3532-phase1-default-slots.md`](evidence/gpu-validation/2026-12-26-db6f9b3532-phase1-default-slots.md) · [`evidence/gpu-validation/2026-12-26-db6f9b3532-phase1-h3av.md`](evidence/gpu-validation/2026-12-26-db6f9b3532-phase1-h3av.md).
 
+### 4.35 `RULING R360.2` Recorded — Option A Independent Code Review CLEARED for Production Code (`$0`, `#5728` stays Draft); `Lanes 52146846097` shards 1–4 independently by-ID verified (`2026-12-27T18:43Z–19:10Z`)
+
+**1. `R360.2` folded (`#5722/8127711811`; ACK `astrid-r18-qualifier` `#5722/8127866950`) — no repin, no second writer:** production-code dispositions **runtime `dd5a71d14a..319f9492eb` ACCEPT** (`#200`/`#201`/`#203`), **app `09f819b248..787d6f0ca1` ACCEPT** (`#570`/`#579`/`#581`/`#583`), **agent `c56a438f74..3e5ee204d1` = 0 blocking production defects** (`#1113`/`#1119`/`#1122`). Frozen `release/18/main`, three `cand/r18-darwin-*` refs and served R17 untouched; `#5728` stays Draft; `$0`.
+
+**2. The 2 Option A test-only stale-pin unit IDs on `3e5ee204d1` (each paired with test-only diagnostic `astrid-agent#1126@9346c511fe`, run `52064437191` PASS):**
+
+- `tests/test_vendor_lock.py::test_one_root_lock_covers_all_known_runtime_paths` — asserts `bundle["source_commit"] == "dd5a71d14a81585e88966a46e91e59e453a250c1"` (`:76`) while `runtime.lock.json`/`astrid/resources/runtime.lock.json` are bumped to `319f9492eb8ce8237cd335e706cad25509489fe3` (`:71`).
+- `tests/test_windows_path_budget.py::test_installed_runtime_pinned_source_witness_fits_fresh_version_staging` — module constant `RUNTIME_PIN = "dd5a71d14a81585e88966a46e91e59e453a250c1"` (`:23`), asserted with message `refresh the pinned Runtime path witnesses` (`:125`).
+
+Both are **test-only**; `fixes-orchestrator` proved them fixed verbatim (`+1/−1` each) on `#1126@9346c511fe` and the production lock itself is sound (`scripts/vendor_lock.py check runtime.lock.json` exit 0). **No repin and no second writer under Option A.**
+
+**3. Three non-blocking review observations carried to R19 backlog:** (i) Runtime `_DarwinHost.ack_seal` unset until `drain()`'s freeze loop (safe today, fragile); (ii) Agent `host_bootstrap.py:554-561` `_freeze` blocks its caller until every admitted child reports a wait (crossed-freeze interleaving untested) and `generic_host.py:6942-6954` `_untrack_*` can raise from `finally` after an earlier custody failure; (iii) App new tests are not run by CI on the review-branch PRs and `app.sha` is unchanged at `b46360c7` (177 behind, unvalidated).
+
+**4. `astrid-agent` `Lanes 52146846097` (`3e5ee204d1`) — independent `env/baseline-diff.py --allow-base-mismatch` vs frozen baseline `51337783123` (`db6f9b3532`):**
+
+| Job | Candidate / baseline job | Tests | regression | no-baseline | preexisting | fixed | missing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| integration shard 1/4 | `161248379976` / `158715607614` | 573 / 573 | **0** | 0 | 39 | 0 | 0 |
+| integration shard 2/4 | `161248380054` / `158715607619` | 573 / 573 | **0** | 0 | 427 | 0 | 0 |
+| opt-in | `161248380168` / `158715607185` | 31 / 31 | **0** | 0 | 12 | 0 | 0 |
+| installed wheel | `161248379883` / `158715607503` | 3 / 3 pass | n/a † | n/a | n/a | n/a | n/a |
+
+† `installed wheel` runs its selector as `pytest -q … --junitxml=…` with **no `-rA`** (`lanes.yml` ~L515), so `baseline-diff.py` refuses it as bad input (exit 2); by raw bytes both sides show `3 passed, 56 deselected` and no `##[error]` — **0 failures, 0 regressions observable**.
+
+- **`integration shard 3/4` (`161248380039`) and `shard 4/4` (`161248380185`) remain `in_progress` at `19:0xZ`** (started `17:42:32Z`; baseline shard durations ~83 m / ~153 m → ETA `~19:05Z` / `~20:15Z`). These two are the **single remaining `Lanes` gate**; `astrid-r18-qualifier` holds the by-ID diff (deadline `2026-12-27T20:45:00Z`, extended by `#5722/8127157091`).
+
+**Verdict this pass:** **HOLD** — production code review is **CLEARED** (`R360.2`) and 4 of 6 `Lanes` jobs are independently `regression=0`; **`Lanes` integration shards 3–4 remain unverified** and the Owner's exact-SHA scope/`PUBLISH` GO remains open. Served R17 and all frozen/candidate refs untouched; `#5728` stays Draft; `$0` spend.
+
 ---
 
 ## 5. Qualification Checklist, `R314.1`/`R315.1` Ledger & Staged Phase-1 Inputs
