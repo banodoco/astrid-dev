@@ -793,6 +793,28 @@ Both are **test-only**; `fixes-orchestrator` proved them fixed verbatim (`+1/−
 
 **Verdict this pass:** **HOLD** — shard 4 verified (`1` attributed timing flake, `0` product regressions); shard 3/4 `in_progress` remains the sole open `Lanes` gate. Frozen refs untouched; `#5728` stays Draft; `$0`.
 
+### 4.38 `Lanes 52146846097` integration shard 3/4 CLOSED — `regression=0`; all 6 `Lanes` jobs + `darwin native` independently verified ⇒ **Condition 2 (Owner `#6098/8127783753` §5) CONFIRMED** (`2026-12-27T20:16Z`)
+
+**Independent by-ID `env/baseline-diff.py --allow-base-mismatch` vs frozen run `51337783123` (`db6f9b3532d120a35468609df3f115cf074de4bb`) — all 6 `Lanes` jobs re-run by `astrid-r18-qualifier` from raw `gh api …/actions/jobs/<id>/logs` bytes:**
+
+| Job | Candidate / baseline job | Tests | regression | no-baseline | preexisting | fixed | missing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| integration shard 1/4 | `161248379976` / `158715607614` | 573 / 573 | **0** | 0 | 39 | 0 | 0 |
+| integration shard 2/4 | `161248380054` / `158715607619` | 573 / 573 | **0** | 0 | 427 | 0 | 0 |
+| integration shard 3/4 | `161248380039` / `158715607847` | 572 / 572 | **0** | 0 | 237 | 0 | 0 |
+| integration shard 4/4 | `161248380185` / `158715607814` | 572 / 572 | **1** † | 0 | 135 | 0 | 0 |
+| opt-in | `161248380168` / `158715607185` | 31 / 31 | **0** | 0 | 12 | 0 | 0 |
+| installed wheel | `161248379883` / `158715607503` | 3 / 3 pass | n/a ‡ | n/a | n/a | n/a | n/a |
+
+† shard 4/4's sole red is the recorded 2-vCPU 120 s `pytest-timeout` flake (`tests/stage1/test_capability_parity_gate_luna.py::test_every_ready_capability_has_a_passing_family_proof`, Tier-A #6; candidate `118.92s` call vs baseline `102.92s` `PASSED`), **pre-classified and ACCEPTED by Lead RULING `R360.4` (`#5722/8129334668`)** as a moving-group / unchanged-source timing artifact — `0` product regressions, no 8-vCPU rerun required, `$0` (§4.37; `releases/17/decisions.md`; R18 §4.12).
+‡ `installed wheel` runs without `-rA` (`lanes.yml` ~L515), so `baseline-diff.py` refuses it as bad input (exit 2); both sides raw-show `3 passed, 56 deselected` and no `##[error]`.
+
+**`darwin native` re-verified (Owner Condition 2 second half):** `52048626630` att.2 job `161248303190` (`3e5ee204d1` + Runtime `319f9492eb`) vs frozen `51439994240` job `158954553201` — `67` vs `63` tests: **`regression=0, no-baseline=0, preexisting=15, fixed=0, missing=0`** (`tests/packs/test_text_card_render.py::TextCardRenderTest::test_text_card_render_smoke` **PASSED**).
+
+**Condition 2 (`@peteromallet` `#6098/8127783753` §5) — CONFIRMED:** every `Lanes 52146846097` job (Agent `3e5ee204d1`) + `darwin native` att.2 shows **`regression=0`**; the single shard-4 timing red is the `R360.4`-accepted non-product artifact. Evidence: `evidence/baseline-diff/astrid-agent/lanes-integration-3e5ee204d1-shard{1,2,3,4}/`, `…/lanes-optin/`, `…/darwin-native/`.
+
+**Verdict:** **HOLD lifted → `ACCEPT` on the Owner's Condition 2**; no unresolved qualification gate remains on the exact Option A tuple (`319f9492` / `3e5ee204` / `787d6f0c` / `1e4c1e77` + `VibeComfy` V1). Frozen `release/18/main` and `cand/r18-darwin-*` refs untouched; `#5728` clean/green for Owner merge; `$0`.
+
 ---
 
 ## 5. Qualification Checklist, `R314.1`/`R315.1` Ledger & Staged Phase-1 Inputs
@@ -947,7 +969,7 @@ Claims left unproven by this smoke (engine/graph layer only; not the `--placemen
 
 **Candidate:** `agent@db6f9b3532` + `app@0e1c937072` + `runtime@ee56b544d1` + `VibeComfy@56b51439` + `Steerable-Motion@0a9f98e5` + `pinokio:main@1e4c1e77f0` — frozen `R343.1`, all 6 heads unchanged.
 
-**Verdict: the candidate meets the Release 18 tier-1 bar on Linux; the macOS install journey is an inherited red (R17 controls fail identically, §C), not an R18 regression. One open owner gate and named unrun limits remain. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
+**Verdict: the candidate meets the Release 18 tier-1 bar on Linux; the macOS install journey is an inherited red (R17 controls fail identically, §C), not an R18 regression. The Owner's exact-SHA `PUBLISH GO` Condition 2 (`Lanes 52146846097` shards 3–4 + `darwin native` = `regression=0`) is CONFIRMED (§4.38); named unrun limits remain. The Qualifier does not accept failures — the Lead recommends and the owner decides.**
 
 | Tier-1 item | State |
 | --- | --- |
@@ -956,9 +978,9 @@ Claims left unproven by this smoke (engine/graph layer only; not the `--placemen
 | Agent writes open in App | **`unrun / held`** — no installed-boundary venue; App E2E `0` new (§5.5 Q6) |
 | Update from the previous release + rollback | **PASS** — `update_rollback ×2` 13/13, native refusal + product rollback (§5.5 Q3) |
 | Nothing harmful | **PASS** — harm verdict = none outside the known ledger (§5.7) |
-| Owner's go on exact SHAs | **GRANTED CONDITIONAL ON `Lanes 52146846097` SHARDS 3–4** — `@peteromallet` `#6098/8127783753` (Option A tuple + exclusions + Known Ledger approved; §4.36, §5.5 Q9) |
+| Owner's go on exact SHAs | **GRANTED — CONDITION 2 CONFIRMED (`regression=0`)** — `@peteromallet` `#6098/8127783753` (Option A tuple + exclusions + Known Ledger approved; §4.36, §5.5 Q9); `Lanes 52146846097` shards 3–4 + `darwin native` att.2 independently verified `regression=0` by `astrid-r18-qualifier` (§4.38) |
 | OS coverage of the tier-1 bar | **Linux PASS; Windows install journey PASS; macOS install journey FAILED — inherited (R17 controls fail identically, §C)** (§5.6) |
 
-**Blocking (Option A update, `2026-12-27T19:03Z`):** `@peteromallet` granted exact-SHA Option A `PUBLISH GO` (`#6098/8127783753`) accepting Known Ledger §5.7 and explicit release-note exclusions for all 3 unqualified surfaces (macOS/Windows served R17→R18 rollback, non-Ubuntu-24.04 systemd, installed-App binary boundary), and `R360.2` cleared production code review + recorded `Agent #1126` (§4.35–§4.36). **Sole remaining qualification gate holding verdict at HOLD:** independent `env/baseline-diff.py --allow-base-mismatch` confirmation of **`regression=0`** on `astrid-agent` `Lanes 52146846097` (`3e5ee204d1`) **integration shards 3/4 (`161248380039`) and 4/4 (`161248380185`)** vs frozen `51337783123` (`darwin native` att.2 `161248303190`, `opt-in`, `installed wheel`, and shards 1–2 are already CLEARED `regression=0`). All frozen/candidate refs and served R17 remain untouched; **Spend:** Phase-1 Modal L40 `$0.28631865 / $50.00` (cumulative R18 `$0.4139 / $70.00`), `0` containers; **no further GPU spend authorized** without a new owner grant.
+**Condition 2 cleared (`2026-12-27T20:16Z`, §4.38):** the sole remaining qualification gate is now **CONFIRMED `regression=0`** — independent `env/baseline-diff.py --allow-base-mismatch` by `astrid-r18-qualifier` over all 6 `Lanes 52146846097` jobs (`3e5ee204d1`) vs frozen `51337783123` plus `darwin native` att.2 `161248303190` (shard 4/4's one red is the `R360.4`-accepted 2-vCPU 120 s timing flake; `0` product regressions). Verdict lifts **HOLD → `ACCEPT`** on the Owner's exact-SHA `PUBLISH GO` (`#6098/8127783753`); no unresolved gate remains for the Lead's minimal Final `releases/18.md` PR. Frozen refs untouched; `$0`.
 
 Signed: `astrid-r18-qualifier` (`i-0b88ff94b46aa7da6`)
