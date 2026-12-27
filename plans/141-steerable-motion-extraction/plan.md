@@ -10,7 +10,7 @@
 
 **Estimate:** 11–20 engineering days including 1–2 for cleanup and 2–4 for workflow isolation, preflight and installed author proof
 
-**Waiting on:** integrated H3 donor for parity and approved migration pins for the installed proof; only the initial source inventory is authorized.
+**Waiting on:** The orchestrator must accept the [existing draft review](tasks.md) before EX-6 can complete the recovery rehearsal. Public cutover remains a separate owner decision under EX-2a.
 
 **Start:** [Astrid agent start document](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Steerable Motion lane](../../releases/18/briefs/steerable-motion.md)
 
