@@ -2926,7 +2926,14 @@ def _dev_claim_effects(workspace, args):
     plan = _dev_replace_field(ctx.plan, "Status", "active")
     plan = _dev_replace_field(plan, "Owner", owner)
     effects = []
-    marker = f"<!-- otto:plan:{ctx.number}:board -->"
+    # Scope the send marker by the board it opens. Plan numbers repeat across
+    # releases, so an unscoped `otto:plan:<N>:board` collides with a historical
+    # lane's board for the same number (Release 17 boards #3162/#3168 for plans
+    # 126/125), and the fail-closed marker scan then refuses the new claim. The
+    # marker is only the send-operation identity — a board is discovered by its
+    # title — so scoping it cannot hide an existing board.
+    scope = f"lane-{ctx.lane['lane']}" if ctx.lane else f"release-{ctx.release}"
+    marker = f"<!-- otto:plan:{ctx.number}:board:{scope} -->"
     budget = _dev_field(ctx.inputs, "Review rounds")
     if args.manager is None:
         launch = (f"Plan {ctx.number} is activated by {args.session} with no plan manager: "
