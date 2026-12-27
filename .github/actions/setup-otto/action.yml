@@ -1,0 +1,34 @@
+name: Install pinned Otto
+description: Reuse the wheel for this immutable pin and still verify the installed commit
+runs:
+  using: composite
+  steps:
+    - name: Identify the pin and Python environment
+      id: environment
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH/../../.."
+        # Use the same key in the App job's nested Dev checkout. Scope the
+        # cache to pip's built wheels and keep it outside either checkout.
+        key="$( { sha256sum otto.toml env/otto-setup.sh; python3 -V; python3 -m pip --version; } | sha256sum | cut -d' ' -f1)"
+        echo "key=otto-wheels-v1-$RUNNER_OS-$RUNNER_ARCH-$key" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v4
+      id: wheels
+      with:
+        path: ${{ runner.temp }}/otto-pip/wheels
+        key: ${{ steps.environment.outputs.key }}
+    - name: Install and verify the exact commit even on hits
+      shell: bash
+      env:
+        PIP_CACHE_DIR: ${{ runner.temp }}/otto-pip
+      run: |
+        cd "$GITHUB_ACTION_PATH/../../.."
+        bash env/otto-setup.sh
+    - uses: actions/cache/save@v4
+      # Only one trusted main job writes this cache, before any tests.
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.job == 'workspace-validation' && steps.wheels.outputs.cache-hit != 'true'
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/otto-pip/wheels
+        key: ${{ steps.environment.outputs.key }}

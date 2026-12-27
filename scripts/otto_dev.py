@@ -24,6 +24,7 @@ from otto.markdown import markdown_heading_anchors, section_after_match
 from otto.pipelines import Pipeline, load_pipeline
 from otto.records import Record, RecordBatch, RelationshipRow
 from otto.relationships import Relationship as _Relationship
+from otto.skills.documents import document_snapshot
 
 import gap_relationships as goal_links
 from gap_relationships import gap_metadata
@@ -365,6 +366,7 @@ def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:
     )
 
 
+@document_snapshot()
 def register_dev_views(workspace: Workspace):
     """Keep Dev-specific views; Otto owns equivalent built-in agent indexes."""
     from otto import views as otto_views

@@ -1,9 +1,8 @@
 name: Documentation integrity
 
-# Validate every PR, and refresh the derived public feed after every main push.
-# No path allowlist can silently skip a Markdown or metadata change. One exception, decided
-# from the merge itself: a PR that changes only plans/<plan>/tasks.md skips the unittest
-# census (scripts/ci_records_only.py); every push to main still runs it (owner, 8 Dec 2026).
+# Every PR gets workspace, regenerated-view and live App validation. Otto
+# can narrow unittests only for existing project records on a PR into main.
+# Pushes to main and controls always request the full census.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -20,6 +19,7 @@ concurrency:
 
 jobs:
   workspace-validation:
+    needs: classify
     runs-on: ubuntu-latest
     outputs:
       tree: ${{ steps.identity.outputs.tree }}
@@ -37,7 +37,7 @@ jobs:
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
           echo "Candidate $GITHUB_SHA tree $tree"
       - name: Install pinned Otto
-        run: bash env/otto-setup.sh
+        uses: ./.github/actions/setup-otto
       - name: Require an exact, complete unittest-module inventory
         # Fast pre-flight, in parallel with the shards: refuse an unregistered
         # scripts/test_*.py module here instead of inside a late shard assertion.
@@ -58,9 +58,6 @@ jobs:
           set -euo pipefail
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py skills build
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py skills check
-      - name: Check the workspace with the pinned Otto
-        if: github.event_name == 'pull_request'
-        run: python3 -c "import sys; from otto.cli import main; sys.exit(main(['check']))"
       - name: Verify view fixtures after generated-skill build
         if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'p73/')
         run: |
@@ -69,6 +66,8 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_golden.py' -k test_golden_fixture_copy_excludes_generated_symlink_cycle
       - name: Run repository checks
         env:
+          # Use the event's canonical repository name for every record reader.
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         if: github.event_name == 'pull_request'
@@ -82,14 +81,28 @@ jobs:
             fi
             base_sha="$(git rev-parse HEAD^1)"
           fi
-          PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py check --base "$base_sha" --event "$GITHUB_EVENT_PATH"
+          # Both read the original candidate after skills build. Wait for both
+          # verdicts before sync is allowed to write any generated view.
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -c "import sys; from otto.cli import main; sys.exit(main(['check']))" &
+          otto_pid=$!
+          dev_status=0
+          python3 scripts/astrid_dev.py check --base "$base_sha" --event "$GITHUB_EVENT_PATH" || dev_status=$?
+          wait "$otto_pid"
+          exit "$dev_status"
+      # On focused PRs project-validation has a second exact checkout. Refresh
+      # there while this job checks the original files.
       - name: Validate refreshed generated views
-        if: github.event_name == 'pull_request'
+        env:
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
+        if: github.event_name == 'pull_request' && needs.classify.outputs.records_only != 'true'
         run: |
           set -euo pipefail
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py sync
           PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py check
       - name: Run repository checks
+        env:
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
         if: github.event_name != 'pull_request'
         run: python3 scripts/astrid_dev.py check
 
@@ -97,13 +110,24 @@ jobs:
     # Runs on every event so the jobs that need it are never skipped with it.
     runs-on: ubuntu-latest
     outputs:
-      records_only: ${{ steps.records.outputs.records_only }}
-      plans: ${{ steps.records.outputs.plans }}
+      records_only: >-
+        ${{ github.event_name == 'pull_request' && github.base_ref == 'main'
+            && (vars.OTTO_PROJECT_CI == '' || vars.OTTO_PROJECT_CI == 'enabled')
+            && github.head_ref != 'task/change-aware-validation/CI-2'
+            && (steps.records.outputs.scope == 'tasks' || steps.records.outputs.scope == 'project') }}
+      scope: ${{ steps.records.outputs.scope }}
+      plans: ${{ steps.records.outputs.projects }}
+      tree: ${{ steps.records.outputs.tree }}
     steps:
+      - name: Full census on main
+        if: github.event_name != 'pull_request'
+        run: echo "Full census required"
       - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 2
+          persist-credentials: false
       - name: Classify a records-only pull request from its merge
         id: records
         if: github.event_name == 'pull_request'
@@ -113,15 +137,83 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^2)" = "$PR_HEAD_SHA"
-          # Decide with main's classifier, never the candidate's (Otto CI-5T): a PR that edits
-          # the classifier is not records-only, and main without one takes the full path.
-          if git show HEAD^1:scripts/ci_records_only.py > "$RUNNER_TEMP/classify.py" 2>/dev/null; then
-            python3 -I "$RUNNER_TEMP/classify.py" classify HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+          # Read the merge base pin as data. Never install a candidate package
+          # or execute a candidate script before deciding what can be omitted.
+          pin="$(git show HEAD^1:otto.toml | python3 -I -c 'import sys,tomllib; print(tomllib.load(sys.stdin.buffer)["otto"]["commit"])')"
+          [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
+          repo="$RUNNER_TEMP/otto.git"
+          git init -q --bare "$repo"
+          if git -C "$repo" fetch --no-tags --depth=1 https://github.com/banodoco/otto.git "$pin" &&
+             git -C "$repo" show "$pin:otto/project_ci.py" > "$RUNNER_TEMP/project_ci.py"; then
+            python3 -I "$RUNNER_TEMP/project_ci.py" plan --github | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'records_only=false\nplans=\n' | tee -a "$GITHUB_OUTPUT"
+            # The deployment PR's base still pins an Otto without this module.
+            echo "scope=full" | tee -a "$GITHUB_OUTPUT"
           fi
 
+  project-validation:
+    needs: classify
+    if: needs.classify.outputs.records_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Otto
+        uses: ./.github/actions/setup-otto
+      - name: Verify the selected candidate
+        env:
+          TREE: ${{ needs.classify.outputs.tree }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+      - name: Compare task readiness on the exact changed projects
+        env:
+          SCOPE: ${{ needs.classify.outputs.scope }}
+          PLANS: ${{ needs.classify.outputs.plans }}
+        run: |
+          set -euo pipefail
+          read -ra plans <<< "$PLANS"
+          test "${#plans[@]}" -gt 0
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          case "$SCOPE" in
+            tasks) command=compare ;;
+            project) command=compare-projects ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/ci_records_only.py "$command" "$RUNNER_TEMP/base" . "${plans[@]}"
+      - name: Run the pinned Otto project checks and record exact test IDs
+        # pip may install in the runner's user site. Keep it visible while
+        # excluding both the current directory and inherited import paths.
+        env:
+          TREE: ${{ needs.classify.outputs.tree }}
+          SCOPE: ${{ needs.classify.outputs.scope }}
+          PLANS: ${{ needs.classify.outputs.plans }}
+        run: |
+          env -u PYTHONPATH python3 -P -m otto.project_ci run --scope "$SCOPE" --projects "$PLANS" \
+            --tree "$TREE" --receipt "$RUNNER_TEMP/project-ci.json"
+      - name: Save focused proof for the main control
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-ci-${{ needs.classify.outputs.tree }}-dev
+          path: ${{ runner.temp }}/project-ci.json
+          if-no-files-found: error
+          overwrite: true
+      - name: Validate refreshed generated views
+        env:
+          ASTRID_DEV_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py sync
+          PYTHONDONTWRITEBYTECODE=1 python3 scripts/astrid_dev.py check
+
   documentation-tests:
+    permissions:
+      contents: read
+      actions: read
     # Full discovery on every runner; partition only execution, never selection.
     # Skipped only for a records-only pull request (classify).
     needs: classify
@@ -138,8 +230,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Install pinned Otto
-        run: bash env/otto-setup.sh
+        uses: ./.github/actions/setup-otto
       - name: Run full-census unittest partition and record actual results
+        id: suite
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -226,8 +319,16 @@ jobs:
           print(f"Shard {shard}: candidate {commit} tree {tree}; "
                 f"{len(result.started)}/{len(expected)} IDs; "
                 f"verdict events {dict(Counter(event[0] for rows in verdicts.values() for event in rows))}; ok={ok}")
+          if not ok:
+              from otto.project_ci import record_failures
+              record_failures(result, Path(os.environ["RUNNER_TEMP"], "failures.json"))
           sys.exit(0 if ok else 1)
           PY
+      - name: Compare main failures to the focused PR receipt
+        if: failure() && github.event_name == 'push' && steps.suite.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: env -u PYTHONPATH python3 -P -m otto.project_ci audit "$RUNNER_TEMP/failures.json" --github dev
       - name: Upload exact shard receipt
         if: always()
         uses: actions/upload-artifact@v4
@@ -240,43 +341,49 @@ jobs:
     # Keep the existing required check name and fail closed even if dependencies
     # fail, are cancelled, or are skipped. Publication still depends on this job.
     if: always()
-    needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract]
+    needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract, project-validation]
     runs-on: ubuntu-latest
     steps:
       - name: Require all independent jobs to succeed
         env:
+          PROJECT_RESULT: ${{ needs.project-validation.result }}
+          CLASSIFIED_TREE: ${{ needs.classify.outputs.tree }}
+          WORKSPACE_TREE: ${{ needs.workspace-validation.outputs.tree }}
+          CONSUMER_TREE: ${{ needs.vision-consumer-contract.outputs.tree }}
           CLASSIFY_RESULT: ${{ needs.classify.result }}
           RECORDS_ONLY: ${{ needs.classify.outputs.records_only }}
+          SCOPE: ${{ needs.classify.outputs.scope }}
           WORKSPACE_RESULT: ${{ needs.workspace-validation.result }}
           TEST_RESULT: ${{ needs.documentation-tests.result }}
           CONSUMER_RESULT: ${{ needs.vision-consumer-contract.result }}
         run: |
           set -euo pipefail
-          if [ "$RECORDS_ONLY" = true ] && [ "$TEST_RESULT" = skipped ]; then
-            echo "Records-only pull request: unittest census skipped by classify."
-            TEST_RESULT=success
-          fi
-          for result in "$CLASSIFY_RESULT" "$WORKSPACE_RESULT" "$TEST_RESULT" "$CONSUMER_RESULT"; do
+          for result in "$CLASSIFY_RESULT" "$WORKSPACE_RESULT" "$CONSUMER_RESULT"; do
             if [ "$result" != success ]; then
               echo "Required job did not succeed: $result" >&2
               exit 1
             fi
           done
+          if [ "$RECORDS_ONLY" = true ]; then
+            test "$GITHUB_EVENT_NAME" = pull_request
+            [[ "$SCOPE" = tasks || "$SCOPE" = project ]]
+            test -n "$CLASSIFIED_TREE"
+            test "$CLASSIFIED_TREE" = "$WORKSPACE_TREE"
+            test "$CLASSIFIED_TREE" = "$CONSUMER_TREE"
+            test "$PROJECT_RESULT" = success
+            test "$TEST_RESULT" = skipped
+          else
+            test "$PROJECT_RESULT" = skipped
+            test "$TEST_RESULT" = success
+          fi
       - uses: actions/checkout@v4
+        if: needs.classify.outputs.records_only != 'true'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
       - name: Install pinned Otto
-        run: bash env/otto-setup.sh
-      - name: Records-only - no task ready error added at the changed plans
-        if: needs.classify.outputs.records_only == 'true'
-        env:
-          PLANS: ${{ needs.classify.outputs.plans }}
-        run: |
-          set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
-          # shellcheck disable=SC2086
-          python3 scripts/ci_records_only.py compare "$RUNNER_TEMP/base" . $PLANS
+        if: needs.classify.outputs.records_only != 'true'
+        uses: ./.github/actions/setup-otto
       - uses: actions/download-artifact@v4
         if: needs.classify.outputs.records_only != 'true'
         with:
@@ -309,6 +416,8 @@ jobs:
           ids = [test.id() for test in _ids(loader.discover("scripts", pattern="test_*.py"))]
           if loader.errors or not ids or len(ids) != len(set(ids)):
               raise SystemExit(f"Invalid aggregate discovery: {loader.errors}")
+          from otto.project_ci import check_inventory
+          check_inventory(ids)
           partitions = assign(ids, load_model())
           serial = os.environ["SERIAL_PROOF"] == "true"
           expected = dict(partitions)
@@ -542,6 +651,7 @@ jobs:
           exit 1
 
   vision-consumer-contract:
+    needs: classify
     # The Dev exporter alone cannot prove Astrid App can render the feed.
     # Test the proposed JSON with the actual App main parser before publication.
     runs-on: ubuntu-24.04
@@ -580,17 +690,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20.19.0"
-          cache: npm
-          cache-dependency-path: astrid-app/package-lock.json
       - name: Install pinned Otto
-        working-directory: astrid-dev
-        run: bash env/otto-setup.sh
+        uses: ./astrid-dev/.github/actions/setup-otto
       - name: Export exactly the candidate content
         working-directory: astrid-dev
         run: python3 scripts/export_public_vision.py --output "$GITHUB_WORKSPACE/proposed-vision.json"
+      # Only main populates the cache, before any consumer test. Include the
+      # entire App tree (including postinstall scripts), runner and toolchain.
+      - name: Identify the App dependency environment
+        id: dependencies
+        run: echo "key=vision-v1-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$(node -v)-$(npm -v)-${{ steps.app-identity.outputs.tree }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: modules
+        with:
+          path: astrid-app/node_modules
+          key: ${{ steps.dependencies.outputs.key }}
+      - name: Restore npm downloads only when installation is needed
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: vision-npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('astrid-app/package-lock.json') }}
       - name: Install the App's test dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         working-directory: astrid-app
         run: npm ci --legacy-peer-deps
+      - uses: actions/cache/save@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.modules.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: astrid-app/node_modules
+          key: ${{ steps.dependencies.outputs.key }}
       - name: Require the App parser to accept the candidate feed
         working-directory: astrid-app
         env:
@@ -598,6 +728,8 @@ jobs:
         run: npm run vision:check
       - name: Emit non-authoritative Otto impact receipt
         id: impact
+        # Keep impact telemetry on full candidates and main controls.
+        if: needs.classify.outputs.records_only != 'true'
         # Run only AFTER the unchanged consumer proof, on separate clean
         # worktrees. Telemetry cannot mutate either tested checkout before
         # its required test, or authorize any omitted required work.

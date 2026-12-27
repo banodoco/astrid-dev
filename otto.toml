@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "4f572007460607854a26dd0d254b64cd91fae7f0"
+commit = "e4fecbbcac311320e16bed252ddc35b10f399214"
 
 [workspace]
 name = "astrid-dev"

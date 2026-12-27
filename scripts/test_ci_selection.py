@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -333,10 +334,28 @@ A case.
 
 
 class WorkflowShadowContractTests(unittest.TestCase):
+    def test_validation_jobs_verify_the_pin_even_when_the_wheel_is_cached(self):
+        github = Path(__file__).resolve().parents[1] / ".github"
+        workflow = (github / "workflows/docs.yml").read_text(encoding="utf-8")
+        for job in ("workspace-validation", "project-validation", "documentation-tests", "documentation",
+                    "vision-consumer-contract"):
+            start = workflow.split(f"\n  {job}:\n", 1)[1]
+            block = re.split(r"(?m)^  [\w-]+:$", start, maxsplit=1)[0]
+            checkout = "astrid-dev/" if job == "vision-consumer-contract" else ""
+            self.assertIn(f"uses: ./{checkout}.github/actions/setup-otto", block)
+        action = (github / "actions/setup-otto/action.yml").read_text(encoding="utf-8")
+        self.assertIn("sha256sum otto.toml env/otto-setup.sh", action)
+        restore, save = action.split("- uses: actions/cache/save@v4")
+        self.assertIn("actions/cache/restore@v4", restore)
+        self.assertIn("bash env/otto-setup.sh", restore)
+        self.assertNotIn("cache-hit", restore)
+        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", save)
+        self.assertIn("github.job == 'workspace-validation'", save)
+
     def test_required_aggregate_and_consumer_remain_full(self):
         workflow = (Path(__file__).resolve().parents[1] /
                     ".github/workflows/docs.yml").read_text(encoding="utf-8")
-        self.assertIn("needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract]", workflow)
+        self.assertIn("needs: [classify, workspace-validation, documentation-tests, vision-consumer-contract, project-validation]", workflow)
         self.assertIn('if [ "$result" != success ]; then', workflow)
         self.assertIn('loader.discover("scripts", pattern="test_*.py")', workflow)
         self.assertIn("Require exact, successful and complete shard census", workflow)
@@ -346,6 +365,11 @@ class WorkflowShadowContractTests(unittest.TestCase):
         self.assertIn("Export exactly the candidate content", consumer)
         self.assertIn("npm ci --legacy-peer-deps", consumer)
         self.assertIn("run: npm run vision:check", consumer)
+        self.assertIn("steps.app-identity.outputs.tree", consumer)
+        self.assertIn("if: steps.modules.outputs.cache-hit != 'true'", consumer)
+        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/main'", consumer)
+        parser = consumer.split("- name: Require the App parser", 1)[1].split("run: npm run vision:check", 1)[0]
+        self.assertNotIn("if:", parser)
         self.assertLess(consumer.index("run: npm run vision:check"),
                         consumer.index("Emit non-authoritative Otto impact receipt"))
         self.assertIn("worktree add --detach", consumer)

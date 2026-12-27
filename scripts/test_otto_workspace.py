@@ -171,9 +171,10 @@ write('author/release/anchors.md', '## Present\\n\\n[good](#present)\\n')
 assert _link_anchors(Context(root)) == []
 write('author/bug-pr.md', '# Obsolete duplicate\\n')
 assert obsolete_template_paths(root) == ['author/bug-pr.md: obsolete duplicate or ungrouped template']
-with patch('check_docs.local_links', return_value=[]) as links:
+with patch('check_docs.local_links_batch', return_value=[]) as links:
     assert _markdown_links(Context(root)) == []
-    mandatory = {call.args[1] for call in links.call_args_list}
+    links.assert_called_once()
+    mandatory = set(links.call_args.args[1])
     assert Path('author/product-pr/review.md') in mandatory
     assert Path('author/templates/product-pr/review.md') not in mandatory
 assert release_errors('0.md', brief, root=root) == []

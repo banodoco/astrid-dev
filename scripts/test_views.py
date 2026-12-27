@@ -940,6 +940,8 @@ class PullRequestBaseTests(unittest.TestCase):
             ("pr-head", "merge-main", 0, "merge-main"),
             ("", "", 0, "event-base"),
             ("wrong-head", "merge-main", 1, None),
+            ("pr-head", "merge-main", 9, "merge-main"),
+            ("pr-head", "merge-main", 8, "merge-main"),
         ):
             with self.subTest(second_parent=second_parent), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
@@ -951,12 +953,14 @@ class PullRequestBaseTests(unittest.TestCase):
                                "  'rev-parse HEAD^1') printf '%s\\n' \"$FIRST_PARENT\" ;;\n"
                                "  *) exit 2 ;;\nesac\n", encoding="utf-8")
                 python = bin_dir / "python3"
-                python.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CAPTURE\"\n", encoding="utf-8")
+                python.write_text('#!/bin/sh\nif [ "$1" = -c ]; then exit "$OTTO_STATUS"; fi\n' +
+                                  "printf '%s\\n' \"$@\" > \"$CAPTURE\"\nexit \"$DEV_STATUS\"\n", encoding="utf-8")
                 git.chmod(0o755)
                 python.chmod(0o755)
                 capture = root / "args.txt"
                 env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
                            SECOND_PARENT=second_parent, FIRST_PARENT=first_parent,
+                           OTTO_STATUS="9" if status == 9 else "0", DEV_STATUS="8" if status == 8 else "0",
                            PR_BASE_SHA="event-base", PR_HEAD_SHA="pr-head",
                            GITHUB_EVENT_PATH="event.json", CAPTURE=str(capture))
                 result = subprocess.run(["bash", "-c", script], cwd=root, env=env,

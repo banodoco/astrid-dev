@@ -7,7 +7,7 @@ import hashlib
 import re
 import subprocess
 from pathlib import Path
-from otto.checks import LINK, local_links as _otto_local_links
+from otto.checks import LINK, local_links_batch as check_local_links
 
 from gap_relationships import parse_gap_relationships
 from otto import lifecycle
@@ -33,12 +33,13 @@ def read(root: Path, path: Path) -> str:
 
 def local_links(root: Path, path: Path) -> list[str]:
     """Apply Otto's link engine with Dev's frozen-history and source policy."""
-    if path.parts[:2] in (('docs', 'ledger'), ('docs', 'handoffs')):
-        return []  # frozen entries cannot be repaired when a document they cite is retired
-    try:
-        return _otto_local_links(root, path)
-    except FileNotFoundError:
-        return [f'{path}: missing Markdown source']
+    return local_links_batch(root, [path])
+
+
+def local_links_batch(root: Path, paths) -> list[str]:
+    """Keep frozen history outside the live source set."""
+    return check_local_links(root, (path for path in paths
+                              if path.parts[:2] not in (("docs", "ledger"), ("docs", "handoffs"))))
 
 
 def unnamed_active_owners(rows: list[list[str]]) -> list[str]:
