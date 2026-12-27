@@ -282,7 +282,7 @@ _SYNC = re.compile(r"^Syncing repository: (\S+)")
 _CHECKOUT = re.compile(r"^##\[group\]Checking out the ref$")
 _MERGE_HEAD = re.compile(r"^HEAD is now at ([0-9a-f]{7,40}) Merge ([0-9a-f]{40}) into ([0-9a-f]{40})$")
 _PLAIN_HEAD = re.compile(r"^HEAD is now at ([0-9a-f]{7,40}) ")
-_LOG_SHA = re.compile(r"git log -1 --format=%H$")
+_LOG_SHA = re.compile(r'(?:git|^\[command\]"[A-Za-z]:\\[^"\r\n]*\\git\.exe") log -1 --format=%H$')
 _FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
