@@ -260,3 +260,33 @@ def test_read_ceiling_filters_by_family_and_reads_the_id(tmp_path):
     whole = _write(tmp_path, "ceil_other.tsv", _CEIL_OTHER)
     assert bd.read_ceiling(str(whole), "unit") == {}
     assert bd.read_ceiling(str(whole)) == {"tests/test_a.py::test_two": bd.FAIL}
+
+
+def test_windows_checkout_detects_a_different_tested_commit(tmp_path, capsys):
+    # The Windows runner prints a quoted absolute path, including a space.
+    def job(name, sha):
+        header = (
+            "Syncing repository: banodoco/astrid-agent\n"
+            "##[group]Checking out the ref\n"
+            '2026-12-27T00:31:51.9571858Z [command]"C:\\Program Files\\Git\\bin\\git.exe" log -1 --format=%H\n'
+            f"2026-12-27T00:31:51.9847714Z {sha}\n"
+        )
+        return str(_write(tmp_path, name, header + _STEP + _OUTER))
+
+    base = job("base.log", "a" * 40)
+    candidate = job("candidate.log", "b" * 40)
+    assert bd.tested_commit(candidate) == ("banodoco/astrid-agent", "b" * 40, False)
+    args = ["--baseline", f"frozen={base}", "--candidate", candidate, "--strict"]
+    assert bd.main(args) == 3
+    assert "STALE BASE:" in capsys.readouterr().out
+    assert bd.main(args + ["--allow-base-mismatch"]) == 0
+    assert "STALE BASE:" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line", [
+    r'[command]"C:\Program Files\Git\bin\notgit.exe" log -1 --format=%H',
+    r'"C:\Program Files\Git\bin\git.exe" log -1 --format=%H',
+])
+def test_windows_checkout_does_not_trust_a_lookalike_command(tmp_path, line):
+    path = _write(tmp_path, "job.log", "##[group]Checking out the ref\n" + line + "\n" + "a" * 40 + "\n")
+    assert bd.tested_commit(path) is None
