@@ -2312,6 +2312,14 @@ def _dev_api_send(method, endpoint, payload=None):
     from otto.effects import github_api as _api
     import gh_cache
 
+    if payload is not None and not isinstance(payload, (bytes, bytearray)):
+        # Otto's transport hands `payload` straight to `http.client`, which takes
+        # only bytes or text; a mapping makes the write die as "GitHub board
+        # request could not be verified" (Otto swallows the TypeError). Serialize
+        # the JSON body here, exactly as Otto's own board effects do (#5476).
+        import json
+
+        payload = json.dumps(payload, ensure_ascii=True).encode("ascii")
     read = method == "GET" and payload is None
     if (read and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
