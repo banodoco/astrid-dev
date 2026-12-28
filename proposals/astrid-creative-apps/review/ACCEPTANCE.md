@@ -1,10 +1,12 @@
-# Six examples that make the proposal testable
+# Six additional acceptance examples
+
+Run the [current studio comparison](../STUDIO.md) first. Use the first two examples below to extend the existing compatibility checks. Use the later examples for the tools and products they name.
 
 These are proposed checks using generated material. The [source inventory](SOURCES.md) identifies current tests. The examples below define what a future implementation should demonstrate. A run records the exact client, dependency pins, fixture revision, access scope, environment, request, observed result and remaining exclusions. Keep credentials and creator files out of evidence.
 
 ## 1. A clip moves once
 
-**Applies to Plan 100, then 102, 130, 103 and project C.** Start from the [existing disjoint-move example](https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_timeline_commit_integration.py#L475-L509). Use a disposable populated film with two parent audio clips, called `music-bed` and `music-other`. The test harness owns setup. A separately built TypeScript application receives an authorized session and resource identity through the supported path.
+**Applies to Plan 100, then 102, 130, 103 and project C.** Start from the [existing disjoint-move example](https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_timeline_commit_integration.py#L475-L509). Use a disposable populated film with two parent audio clips, called `music-bed` and `music-other`. The test harness owns setup. A minimal TypeScript test client built separately from the studio receives an authorized session and resource identity through the supported path.
 
 1. Read the timeline head and identify the first clip. Request a move to one second with the exact base revision and publication through `commitTimeline`. Drop the reply after acceptance.
 2. Repeat that request with the same idempotency key. Read history and the exact accepted revision through public calls. Expect one logical change and the original receipt. Repeat with a different body under the same key. Expect refusal and the same history.

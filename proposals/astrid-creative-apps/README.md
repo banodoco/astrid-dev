@@ -1,31 +1,31 @@
-# Build small creative apps on Astrid
+# A shared engine for today’s Astrid
 
-**Proposal for iteration review · 28 December 2026 · Draft 1**
+**Proposal for iteration review · 28 December 2026 · Draft 2**
 
-> A filmmaker sends an editor a tiny app for comparing takes. The editor opens the chosen cut, checks a line against the picture and moves one clip. The filmmaker sees the same edit in Astrid. Another team forks the little app to make a shot list. They inherit the editing behavior and bring their own footage.
+> Open yesterday’s project, move a clip, have the agent make a separate change, then close and reopen Astrid. Undo your move. The agent’s change stays. The exported film still matches the cut you chose.
 
-This is the end state I would design for. Astrid remains a complete, polished studio. The people building a focused experience can take a player, a control or just an operation. They can choose a different interface and still exchange the work.
+**Start with [the existing app and editor](STUDIO.md).** Keep the studio, React controls, Remotion preview, Python tools and existing projects. Put the same timeline rules underneath the browser and the Runtime. Use the existing editor to judge whether that worked.
 
-**Decision for this review.** Keep the current migration. Use the existing independent-client work to prove one real edit first. Consider three additional projects and one conditional device trial. The simplest useful outcome is a working review player outside the editor. Everything beyond that should earn its place.
+**First decision for review.** Make the current editor’s drag, save, recovery and export tests the starting point for the migration in Plans 100, 102, 129 and 130. Keep the independent client small enough to test the public interface. Defer the four product ideas below. The migration is worthwhile even if none of them ships.
 
-## What changes for a creator
+## What changes first
 
-| Today’s question | Experience to aim for | Evidence that would convince us |
-|---|---|---|
-| Can I open this quickly? | A gallery shows useful, correctly labelled pictures before the full editor loads. | A cold open transfers only the needed representations. An idle card starts no player. |
-| Can I trust a trim? | My drag, a Python script, a forked app and the final film agree on where a shot ends. | Run the same cut, conflict, undo and replay against the current engine and the proposed one. Check picture and sound. |
-| Can an agent make my tool? | It reuses existing operations, adds a control and shows me what it changed. | Replace a tool during use, deny an unauthorized job and revert to the last good version. |
-| Can I give someone my interface? | They get the tool choices and defaults. I choose separately whether to share media. | Rebuild it on another machine with different footage and no access to the first workspace. |
-| Will it travel? | A phone can review a permitted cut with a touch interface. | Test a real device with two film revisions, a disconnect and revoked access. |
+| For creators | For the team |
+|---|---|
+| Keep opening, editing and exporting current projects. | Replace duplicate editing rules in stages. Compare on copies, with one writer per workspace. |
+| Keep the same agent tools and controls. | Check edits, permissions, history, undo and recovery across the app and Python. |
+| Keep working while a save is in flight. | Preserve local interaction, drafts and safe retries. Measure responsiveness against the installed build. |
 
 ## Read in this order
 
-1. [Vision and architecture](VISION.md) explains what should be shared, what stays local and why Rust belongs in some parts of the stack.
-2. [Build sequence](ROADMAP.md) places the work against existing projects and identifies the next deliverables for App, Agent and Runtime.
-3. [Codebase map](review/SOURCES.md) connects the proposal to the current source, gaps and tests. [Acceptance examples](review/ACCEPTANCE.md) define the scenarios to share across teams.
+1. [Current studio migration](STUDIO.md) traces the existing tests, what to replace and how to prove a safe switch.
+2. [Build sequence](ROADMAP.md) places the work in the existing projects. [Codebase map](review/SOURCES.md) links to the source.
+3. [Vision and architecture](VISION.md) describes the longer-term opportunity. [Six further examples](review/ACCEPTANCE.md) test compatibility and possible extensions.
 4. [Review questions](review/DECISIONS.md) lists the choices that could change the proposed scope. There is also a [single offline reading copy](review.html).
 
-## Candidate projects
+## Later options
+
+A filmmaker could share a transcript view and a player. Another team could fork that app into a shot list, keep the same editing rules and bring its own footage. Revisit these briefs when the studio works on the shared engine and a specific need justifies the extra work.
 
 | Proposal | Smallest useful result | Where it fits |
 |---|---|---|

@@ -1,6 +1,8 @@
 # One creative project, many ways to work
 
-## What success feels like
+**The first application is the studio people already use.** [The migration brief](STUDIO.md) defines a complete outcome for that product. This chapter explains the design flexibility that follows.
+
+## What that can enable later
 
 A director opens the day’s takes. She sees small previews and a clear indication of which are sources, rough cuts or finished renders. She opens two, listens to one and chooses a take. The rest stay inexpensive. An agent adds a control that aligns a title change to a beat. She rearranges the controls without changing the film.
 
@@ -25,7 +27,7 @@ This extends the [existing foundation proposal](https://github.com/banodoco/astr
 
 1. **Open.** The client asks the Runtime for an authorized snapshot and records its revision and publication. It can start with metadata and an existing picture. Opening a view never implies starting a paid task.
 2. **Drag.** The interface handles pointer capture, snapping affordances and a temporary visual position. The local evaluator determines the tentative edit against a known base. Discard outdated results. Keep network traffic and full project serialization off the pointer path.
-3. **Release.** Submit one named edit with a stable retry key and the original base. The Runtime validates the request. A disjoint change can merge when the command permits. A conflicting change preserves the newer work and explains the choice.
+3. **Release.** Submit one logical edit with a stable retry key and the original base. The current [mounted move](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1379-L1396) uses a guarded document patch. A named public command can arrive later under [Plan 18](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/18-timeline-editing/plan.md). The Runtime validates the request. A disjoint change can merge when the command permits. A conflicting change preserves the newer work and explains the choice.
 4. **Reopen.** The durable receipt identifies the accepted result. Another client can retrieve it even if the first client lost the reply. Undo is another authorized operation. It must preserve unrelated later work.
 5. **Present.** The player may show a labelled local draft. On acceptance it adopts the saved result. A late picture from a previous seek, grant or revision cannot replace it. A fast but incorrect frame counts as a failure.
 
@@ -33,7 +35,7 @@ This extends the [existing foundation proposal](https://github.com/banodoco/astr
 
 Keep the existing editor. Keep [drag feedback](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useClipDrag.ts), selection, keyboard behavior, the [panel lifecycle](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/24-liquid-workspace/plan.md) and the inspector close to the UI. Move the meaning of editing operations into the shared engine under [102](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/tasks.md). Retire duplicate mutation rules only after comparison and recovery. Keep transient upload and selection state out of the authored document.
 
-Start the player from [PreviewHandle](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L36-L52) and [PreviewRevision](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewRevision.ts). The player needs its own clock and an explicit answer about which content appeared. Two live players may retain position with only one audible. A gallery card is a thumbnail until activated. It should never acquire the lifetime of a mounted editor panel by accident.
+Keep the current player in place through migration. If another host needs playback later, start from [PreviewHandle](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L36-L52) and [PreviewRevision](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewRevision.ts). The player needs its own clock and an explicit answer about which content appeared. Two live players may retain position with only one audible. A gallery card is a thumbnail until activated. It should never acquire the lifetime of a mounted editor panel by accident.
 
 Retain Remotion as the first player implementation. Preserve existing opaque effects and the [clip rendering and cache path](https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/packs/rendering/rendering/renderers/clip_runner.py#L36-L55). The [Three.js surface](https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/packs/rendering/ui/threejs-live-editor/SceneSurface.tsx#L148-L183) and [Remotion wrapper](https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/remotion/src/LiveSceneClip.tsx#L1-L17) already coordinate scene time. Use that experience when specifying presentation. A frozen export snapshot, a source thumbnail and an interactive frame each answer a different question.
 

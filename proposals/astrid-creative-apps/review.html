@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Build small creative apps on Astrid</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A shared engine for today’s Astrid</title><style>
 :root{color-scheme:light dark;--bg:#fcfbf7;--fg:#193437;--green:#06685c;--mute:#50666a;--soft:#ecf4ee;--border:#d8e1de;--accent:#8a491a;--th:#eef1ec}
 @media(prefers-color-scheme:dark){:root{--bg:#121c20;--fg:#e4efed;--green:#8ce0cb;--mute:#b5cbc7;--soft:#1a3030;--border:#384b4d;--accent:#ffc084;--th:#263638}}
 *{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.61 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
@@ -12,57 +12,44 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 @media(max-width:1010px){main{grid-template-columns:minmax(0,1fr);gap:12px}nav{position:static;max-height:none;overflow:visible;margin-top:24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:13px}.brand{grid-column:1/-1;margin-bottom:12px}section:first-child{padding-top:15px}.navgroup{padding:8px 0}}
 @media(max-width:710px){nav{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}nav a{font-size:14px;padding:2px 0}.projects{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.projects span{grid-column:1/-1}.navgroup span{margin-bottom:4px}body{font-size:16px}.eyebrow{font-size:11px}blockquote{padding:1em;font-size:1.06em}table,tbody,tr,th,td{display:block}thead{display:none}table td,table tr td:first-child,table.tasks td,table.tasks tr td:first-child,table:not(.tasks) tr td:first-child,table.tasks td:nth-child(4),table.tasks td:nth-child(5){width:100%;border:none;padding:4px 0}td:before{content:attr(data-key);display:block;color:var(--mute);font-size:.83em;font-weight:600;margin-bottom:4px}tr{padding:10px 0;border-top:1px solid var(--border)}}
 @media print{body{font-size:10pt;background:white;color:#162721}main{display:block;width:100%;margin:0}nav,.sub,.back{display:none}section{break-before:page;border:none;padding:0}section:first-child{break-before:auto}tr,blockquote{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit}}
-</style></head><body><main><nav id="contents" aria-label="Contents"><div class="brand"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32"><path fill="currentColor" d="M16 0q1 14 16 16Q18 17 16 32 14 18 0 16 14 14 16 0Z"/></svg>ASTRID</div><div class="navgroup"><span>Proposal</span><a href="#overview">Overview</a><a href="#vision">Vision & architecture</a><a href="#sequence">Build sequence</a></div><div class="navgroup"><span>Review</span><a href="#decisions">Review questions</a><a href="#acceptance">Six examples</a><a href="#sources">Codebase map</a></div><div class="navgroup projects"><span>Draft projects</span><a href="#player-plan"><b>A</b> Player</a><a href="#overview-plan"><b>B</b> Media overview</a><a href="#fork-plan"><b>C</b> Forkable app</a><a href="#phone-plan"><b>D</b> Phone trial</a></div></nav><article><section id="overview"><div class="eyebrow">Iteration review  ·  28 December 2026  ·  Draft&nbsp;1</div><h1>Build small creative apps on Astrid</h1>
+</style></head><body><main><nav id="contents" aria-label="Contents"><div class="brand"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32"><path fill="currentColor" d="M16 0q1 14 16 16Q18 17 16 32 14 18 0 16 14 14 16 0Z"/></svg>ASTRID</div><div class="navgroup"><span>Proposal</span><a href="#overview">Overview</a><a href="#studio">Current studio</a><a href="#sequence">Build sequence</a><a href="#vision">Longer-term vision</a></div><div class="navgroup"><span>Review</span><a href="#decisions">Review questions</a><a href="#acceptance">Six examples</a><a href="#sources">Codebase map</a></div><div class="navgroup projects"><span>Later options</span><a href="#player-plan"><b>A</b> Player</a><a href="#overview-plan"><b>B</b> Media overview</a><a href="#fork-plan"><b>C</b> Forkable app</a><a href="#phone-plan"><b>D</b> Phone trial</a></div></nav><article><section id="overview"><div class="eyebrow">Iteration review  ·  28 December 2026  ·  Draft&nbsp;2</div><h1>A shared engine for today’s Astrid</h1>
 <blockquote>
-<p>A filmmaker sends an editor a tiny app for comparing takes. The editor opens the chosen cut, checks a line against the picture and moves one clip. The filmmaker sees the same edit in Astrid. Another team forks the little app to make a shot list. They inherit the editing behavior and bring their own footage.</p>
+<p>Open yesterday’s project, move a clip, have the agent make a separate change, then close and reopen Astrid. Undo your move. The agent’s change stays. The exported film still matches the cut you chose.</p>
 </blockquote>
-<p>This is the end state I would design for. Astrid remains a complete, polished studio. The people building a focused experience can take a player, a control or just an operation. They can choose a different interface and still exchange the work.</p>
-<p><strong>Decision for this review.</strong> Keep the current migration. Use the existing independent-client work to prove one real edit first. Consider three additional projects and one conditional device trial. The simplest useful outcome is a working review player outside the editor. Everything beyond that should earn its place.</p>
-<h2>What changes for a creator</h2>
+<p><strong>Start with <a href="#studio">the existing app and editor</a>.</strong> Keep the studio, React controls, Remotion preview, Python tools and existing projects. Put the same timeline rules underneath the browser and the Runtime. Use the existing editor to judge whether that worked.</p>
+<p><strong>First decision for review.</strong> Make the current editor’s drag, save, recovery and export tests the starting point for the migration in Plans 100, 102, 129 and 130. Keep the independent client small enough to test the public interface. Defer the four product ideas below. The migration is worthwhile even if none of them ships.</p>
+<h2>What changes first</h2>
 <table>
 <thead>
 <tr class="header">
-<th>Today’s question</th>
-<th>Experience to aim for</th>
-<th>Evidence that would convince us</th>
+<th>For creators</th>
+<th>For the team</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td data-key="Today’s question">Can I open this quickly?</td>
-<td data-key="Experience to aim for">A gallery shows useful, correctly labelled pictures before the full editor loads.</td>
-<td data-key="Evidence that would convince us">A cold open transfers only the needed representations. An idle card starts no player.</td>
+<td data-key="For creators">Keep opening, editing and exporting current projects.</td>
+<td data-key="For the team">Replace duplicate editing rules in stages. Compare on copies, with one writer per workspace.</td>
 </tr>
 <tr class="even">
-<td data-key="Today’s question">Can I trust a trim?</td>
-<td data-key="Experience to aim for">My drag, a Python script, a forked app and the final film agree on where a shot ends.</td>
-<td data-key="Evidence that would convince us">Run the same cut, conflict, undo and replay against the current engine and the proposed one. Check picture and sound.</td>
+<td data-key="For creators">Keep the same agent tools and controls.</td>
+<td data-key="For the team">Check edits, permissions, history, undo and recovery across the app and Python.</td>
 </tr>
 <tr class="odd">
-<td data-key="Today’s question">Can an agent make my tool?</td>
-<td data-key="Experience to aim for">It reuses existing operations, adds a control and shows me what it changed.</td>
-<td data-key="Evidence that would convince us">Replace a tool during use, deny an unauthorized job and revert to the last good version.</td>
-</tr>
-<tr class="even">
-<td data-key="Today’s question">Can I give someone my interface?</td>
-<td data-key="Experience to aim for">They get the tool choices and defaults. I choose separately whether to share media.</td>
-<td data-key="Evidence that would convince us">Rebuild it on another machine with different footage and no access to the first workspace.</td>
-</tr>
-<tr class="odd">
-<td data-key="Today’s question">Will it travel?</td>
-<td data-key="Experience to aim for">A phone can review a permitted cut with a touch interface.</td>
-<td data-key="Evidence that would convince us">Test a real device with two film revisions, a disconnect and revoked access.</td>
+<td data-key="For creators">Keep working while a save is in flight.</td>
+<td data-key="For the team">Preserve local interaction, drafts and safe retries. Measure responsiveness against the installed build.</td>
 </tr>
 </tbody>
 </table>
 <h2>Read in this order</h2>
 <ol type="1">
-<li><a href="#vision">Vision and architecture</a> explains what should be shared, what stays local and why Rust belongs in some parts of the stack.</li>
-<li><a href="#sequence">Build sequence</a> places the work against existing projects and identifies the next deliverables for App, Agent and Runtime.</li>
-<li><a href="#sources">Codebase map</a> connects the proposal to the current source, gaps and tests. <a href="#acceptance">Acceptance examples</a> define the scenarios to share across teams.</li>
+<li><a href="#studio">Current studio migration</a> traces the existing tests, what to replace and how to prove a safe switch.</li>
+<li><a href="#sequence">Build sequence</a> places the work in the existing projects. <a href="#sources">Codebase map</a> links to the source.</li>
+<li><a href="#vision">Vision and architecture</a> describes the longer-term opportunity. <a href="#acceptance">Six further examples</a> test compatibility and possible extensions.</li>
 <li><a href="#decisions">Review questions</a> lists the choices that could change the proposed scope.</li>
 </ol>
-<h2>Candidate projects</h2>
+<h2>Later options</h2>
+<p>A filmmaker could share a transcript view and a player. Another team could fork that app into a shot list, keep the same editing rules and bring its own footage. Revisit these briefs when the studio works on the shared engine and a specific need justifies the extra work.</p>
 <table>
 <thead>
 <tr class="header">
@@ -95,8 +82,196 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 </tbody>
 </table>
 <p><strong>A–D are proposal labels.</strong> No plan numbers, owners, milestones, review budgets or release slots have been assigned. Each project folder has a plan, inputs and a draft task table. The roadmap suggests where existing projects could take on the other work. The GitHub issue is the place to revise scope. This package grants no implementation, publication, migration or spending authority.</p>
-<a class="back" href="#contents">Back to contents ↑</a></section><section id="vision"><div class="eyebrow">Astrid / Vision & architecture</div><h1>One creative project, many ways to work</h1>
-<h2>What success feels like</h2>
+<a class="back" href="#contents">Back to contents ↑</a></section><section id="studio"><div class="eyebrow">Astrid / Current studio</div><h1>Run today’s Astrid on the shared engine</h1>
+<p><strong>First deliverable for iteration review.</strong> Open a copy of a real project in the familiar editor. Move a clip, make a second change through Python, scrub, undo, reopen and export. Run that same sequence against the proposed engine. Keep the existing interface, shortcuts, media, extensions, history and agent workflows usable. A creator should be able to carry on working in the same project.</p>
+<p>This fits <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/plan.md" rel="noopener noreferrer">Plan 102’s existing goal</a> and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L60-L66" rel="noopener noreferrer">the Release 20 sequence</a>. Use the projects already assigned to the work. There is no need to open a fifth project or build another editor to start.</p>
+<h2>The first comparison already has a test</h2>
+<p>Use the <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1459-L1479" rel="noopener noreferrer">mounted editor gesture</a> and its <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1600-L1703" rel="noopener noreferrer">recovery and undo case</a> in <code>three-products.spec.ts</code>. Keep the test’s real pointer input and Python client. It defines a particularly useful sequence.</p>
+<ol type="1">
+<li>Drag the clip from 0 to 5 seconds and release. No write should happen during movement. Let the server accept the edit and withhold the reply.</li>
+<li>Drag again to 7 seconds. A separate agent adds a track. Reload the app and restart the Runtime.</li>
+<li>Recover the exact first request, including its retry key. Apply the waiting move once and retain the extra track. The editor preview and Python must identify the accepted revision.</li>
+<li>Click Undo in the editor. The clip returns to 5 seconds and the extra track stays. Repeat with a <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L2935-L2958" rel="noopener noreferrer">genuine conflict</a> and require the newer work and the local draft to survive.</li>
+</ol>
+<p><strong>An important difference to preserve.</strong> Today the mounted drag sends a <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1379-L1396" rel="noopener noreferrer"><code>doc.patch</code> with field reads</a>. The <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1704-L1726" rel="noopener noreferrer">Python move at the same position</a> can additionally declare placement metadata. A clip appearing at the right second can still hide a changed file or the wrong undo target. Compare authored fields, accepted history and each client’s behavior. Document intended differences before changing the mapping. Retrying an old request and issuing a new command with the same value have different consequences.</p>
+<h2>Change one part at a time</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Reuse in the existing product</th>
+<th>Change and decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-key="Stage">Establish the reference</td>
+<td data-key="Reuse in the existing product"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/direct-journey.spec.ts#L437-L469" rel="noopener noreferrer">Open, rename, save, reopen</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L4011-L4040" rel="noopener noreferrer">App and CLI together</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L4277-L4302" rel="noopener noreferrer">create a project timeline</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L2431-L2445" rel="noopener noreferrer">drop media</a>.</td>
+<td data-key="Change and decision">Record the exact installed versions, retained drafts and accepted results on disposable data. Keep the published baseline available for comparison.</td>
+</tr>
+<tr class="even">
+<td data-key="Stage">Evaluate the edit locally</td>
+<td data-key="Reuse in the existing product">Keep <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useClipDrag.ts" rel="noopener noreferrer">drag feedback</a>, selection, snapping controls, upload indicators and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L407-L453" rel="noopener noreferrer">Remotion seeking</a>.</td>
+<td data-key="Change and decision">Under <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/tasks.md#L14-L20" rel="noopener noreferrer">102 TE-3a and TE-4</a>, compare the existing local edit with the same input evaluated by Rust compiled to Wasm. Discard the comparison result. Check overlaps, missing media and delayed replies. No second save.</td>
+</tr>
+<tr class="odd">
+<td data-key="Stage">Commit through the existing session</td>
+<td data-key="Reuse in the existing product">Keep the <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/timelineLocalSaveHandoff.ts#L726-L748" rel="noopener noreferrer">gesture checks</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/timelineLocalSaveHandoff.ts#L1159-L1203" rel="noopener noreferrer">save handoff</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/commands/localSaveSession.ts#L319-L381" rel="noopener noreferrer">stored retry queue</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useTimelinePersistence.ts#L515-L541" rel="noopener noreferrer">draft recovery</a>. Preserve refusal and permission behavior.</td>
+<td data-key="Change and decision">Connect the native version of the same rules through 102 TE-4a. Run on a separate project copy with one Runtime authorizing writes. Reconcile the accepted result with the editor. An unknown outcome stays recoverable.</td>
+</tr>
+<tr class="even">
+<td data-key="Stage">Verify the film</td>
+<td data-key="Reuse in the existing product">Retain the current preview, clip renderer and export workflow. The <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L3792-L3807" rel="noopener noreferrer">existing render test</a> requests one revision and publishes a newer one before it runs.</td>
+<td data-key="Change and decision">Check the requested version, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L3962-L4001" rel="noopener noreferrer">decoded pictures, sound and duration</a>. Add the repeated-shot and exact audio example from <a href="#acceptance">acceptance case 2</a>. A seek finishing late must not display an obsolete cut.</td>
+</tr>
+<tr class="odd">
+<td data-key="Stage">Verify the rest of the studio</td>
+<td data-key="Reuse in the existing product">Existing gallery, project media, tools, agent jobs, pack updates, file import and export.</td>
+<td data-key="Change and decision">Select a take, consume that exact object in a second tool, interrupt a worker and recover the same job. Reopen the result and the original. Check denied access and a rejected tool update. See <a href="#acceptance">case 4</a>.</td>
+</tr>
+<tr class="even">
+<td data-key="Stage">Decide on adoption</td>
+<td data-key="Reuse in the existing product">Preserve the current production writer while the candidate runs on copies.</td>
+<td data-key="Change and decision">Use <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/tasks.md#L14-L20" rel="noopener noreferrer">102 TE-5</a> and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/130-adopt-open-timeline-format/tasks.md#L38-L44" rel="noopener noreferrer">130 AOT-6 and AOT-7</a> for parity, output, backup and recovery. Rehearse rollback <strong>after a new edit</strong>. Keep the current writer if evidence is missing. Activation and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/tasks.md#L22-L24" rel="noopener noreferrer">removing duplicate code</a> require the existing cutover approval.</td>
+</tr>
+</tbody>
+</table>
+<h2>How to tell whether this improved anything</h2>
+<p><strong>Record a before and after for the same project and machine.</strong> Use the <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/save-latency-capture.spec.ts#L1-L27" rel="noopener noreferrer">existing editor save capture</a> at 3 and 300 history entries. Add a representative heavy project under the current performance plans. Keep first useful picture, last seek to correct frame, dropped frames, audio drift, pointer response, durable save, peak memory and restart recovery separate. Declare the acceptable limits before the run. <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/86-the-timeline-feels-fast/tasks.md#L11-L16" rel="noopener noreferrer">Correct the stall counter</a> before using it to choose a renderer.</p>
+<p><strong>A successful migration can keep every screen.</strong> The immediate return is one place to fix editing behavior and a tested way to keep project data safe. A faster start, scrub or export needs its own measurement. If the delay is media fetch or decoding, address it in the current player first. Only test another playback backend against a specific missed target.</p>
+<h2>What stays separate</h2>
+<ul>
+<li><strong>Required foundation work.</strong> Keep <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/tasks.md#L26-L28" rel="noopener noreferrer">Plan 100’s client, worker and second resource checks</a> and its <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-2.md#L218-L243" rel="noopener noreferrer">reference run</a>. A small test consumer can supply independent evidence without becoming a product. Respect the release order and existing holds in the <a href="#sequence">roadmap</a>.</li>
+<li><strong>Later infrastructure.</strong> The desktop installer and shell have their own checks. <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/103-native-workspace-runtime/tasks.md#L11-L18" rel="noopener noreferrer">Plan 103</a> can later change the workspace service behind the same application. <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/21.md#L21-L30" rel="noopener noreferrer">Plans 104 and 18</a> cover agent recovery and wider command mapping. Keep Python authoring available throughout.</li>
+<li><strong>Optional expansion.</strong> Return to A–D if a real use justifies them. An independent player, a new overview, forkable apps and phone review can all wait. The studio migration has a useful finish even if none proceeds.</li>
+</ul>
+<p><strong>Evidence status.</strong> This is a proposed comparison using existing test definitions. The review did not execute those product journeys or qualify a new engine. <a href="#decisions">Review the decisions</a> · <a href="#sources">See the code behind this proposal</a></p>
+<a class="back" href="#contents">Back to contents ↑</a></section><section id="sequence"><div class="eyebrow">Astrid / Build sequence</div><h1>Build sequence and project ownership</h1>
+<p><strong>Move the existing studio onto the shared engine first.</strong> <a href="#studio">Start with the App’s own workflows</a>. Keep the independent client, worker and second resource as foundation checks. A small public test client is sufficient for the proposed additional move. No new application, player package or device is required for it.</p>
+<h2>The current studio first</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Existing home</th>
+<th>Deliverable and handoff</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-key="Step">1 · Record today’s behavior</td>
+<td data-key="Existing home">Release 19, Plans 24, 41, 75, 78, 100, 102, 130</td>
+<td data-key="Deliverable and handoff">Pin the installed App, Agent and Runtime. Keep the editor’s existing <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/direct-journey.spec.ts#L437-L469" rel="noopener noreferrer">save and reopen</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1600-L1703" rel="noopener noreferrer">drag and undo</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L3962-L4001" rel="noopener noreferrer">film comparison</a> cases with the edit corpus and staged read evidence.</td>
+</tr>
+<tr class="even">
+<td data-key="Step">2 · Exercise the public interface</td>
+<td data-key="Existing home">Plan 100, reference cases before NF-4</td>
+<td data-key="Deliverable and handoff">Run the reference suite after publication and opening. Compare the studio’s accepted and refused moves with a small public client. Record any difference in saved intent.</td>
+</tr>
+<tr class="odd">
+<td data-key="Step">3 · Remove hidden dependencies</td>
+<td data-key="Existing home">Plan 100, NF-4 → NF-5 and NF-6 in parallel</td>
+<td data-key="Deliverable and handoff">Decouple the worker. Complete client and worker recovery. Prove a tiny image layer that owns its operations. Keep studio workflows running.</td>
+</tr>
+<tr class="even">
+<td data-key="Step">4 · Qualify the current editor</td>
+<td data-key="Existing home">Plans 129, 130 and 102</td>
+<td data-key="Deliverable and handoff">Compare native Rust and Wasm on copies. Run the existing mounted editor, Python and CLI with the same project before and after the change. Verify output and rollback before any approved switch.</td>
+</tr>
+</tbody>
+</table>
+<p>The editor comparison stands on its own. The following delivery and infrastructure work has separate acceptance criteria.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Existing home</th>
+<th>Deliverable and handoff</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-key="Step">5 · Deliver the desktop</td>
+<td data-key="Existing home">Plan 101</td>
+<td data-key="Deliverable and handoff">Compare host media, file access, overlapping controls and repair. Keep the same web studio available. Desktop installation can succeed even if native video adds no benefit.</td>
+</tr>
+<tr class="even">
+<td data-key="Step">6 · Change the workspace underneath</td>
+<td data-key="Existing home">Plans 103, 104 and 18 Phase A</td>
+<td data-key="Deliverable and handoff">Reuse the reference clients to compare the headless Runtime. Recover admitted work across agent replacement. Introduce the bounded command surface against the qualified engine.</td>
+</tr>
+<tr class="odd">
+<td data-key="Step">7 · Reach another device</td>
+<td data-key="Existing home">Plans 25, 26, 105</td>
+<td data-key="Deliverable and handoff">Prove authenticated access and task behavior on the same core. Only then add live phone review if it has separate value.</td>
+</tr>
+</tbody>
+</table>
+<p>The <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L56-L66" rel="noopener noreferrer">Release 20 draft</a> keeps mandatory work behind Release 19 publication and explicit opening. The <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/21.md" rel="noopener noreferrer">Release 21 draft</a> covers the headless Runtime, agent recovery and bounded command work. <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/22.md" rel="noopener noreferrer">Release 22</a> covers hosted activation. These plans establish dependencies. The proposals have no delivery dates.</p>
+<h2>Amend existing work before opening new projects</h2>
+<h3>The public client and worker · 100</h3>
+<p><strong>Before NF-4.</strong> NF-2 records a <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-2.md#L218-L243" rel="noopener noreferrer">specification with an outstanding execution requirement</a>. Its existing review round has been used. After Release 19 publishes and the owner opens the new work, run the reference cases against the exact published App, Agent, Runtime, Dev and dependency revisions. Record commands, test IDs, observed outcomes and omissions. Require all seven reader cases to pass and each other case to pass or have an explicit case-specific owner waiver. Do not count the proposed outside edit alone as the full baseline.</p>
+<p><strong>Runtime.</strong> Extend the <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/conformance/fake-second-product.ts#L44-L57" rel="noopener noreferrer">neutral client scenario</a> alongside the original. A separate consumer should import only the compiled public package. Seed a disposable populated film through supported setup. Read the head pair, move the music clip, inspect the receipt and reopen the accepted revision. Verify the <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/contract/openapi/workspace-v1.yaml#L374-L424" rel="noopener noreferrer">actual requests</a>. Comparing step names alone misses a client that never edits content. Keep the existing worker/task cases intact.</p>
+<p><strong>Agent.</strong> Compare <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-3.md#L258-L280" rel="noopener noreferrer">the ownership inventory</a> with <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/core/execution/generic_host.py#L49-L61" rel="noopener noreferrer">current host imports</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/core/execution/generic_host.py#L424-L487" rel="noopener noreferrer">pack source access</a>. Refer process identity, worker staging and host modularity to 38, 50 and 83. Leave a documented public replacement or a justified platform primitive for each import. Add a guard that fails when a private dependency is reintroduced. Exercise an independent worker with a superseded lease and a late settlement.</p>
+<p><strong>App.</strong> Run the <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L4011-L4040" rel="noopener noreferrer">existing editor and agent test</a> against the adopted timeline. Let the independent client inspect the same accepted work. Avoid building a new control for that check. Close NF-5 only with the task and worker proof too. In parallel use NF-6 for a Python or TypeScript service with a layer transform and visibility. Refuse an invalid transform and a conflicting update. Keep mature editors in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/43-nonvideo-editors/plan.md" rel="noopener noreferrer">43</a> and new durable data facilities in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/57-pack-database-extensions/plan.md" rel="noopener noreferrer">57</a>.</p>
+<h3>The engine and the editor · 102, 129, 130, 18, 76</h3>
+<p><strong>File and operation first.</strong> Give 130 AOT-FC and 129 one account of the authored format, compatibility and shared example bytes. The archive is transport. Evaluator caches never become saved work. Explicitly handle repeating a shot, trimming one use, fractional frame rates, old readers and unknown extensions. Preserve the existing read-only staging boundary until the switch.</p>
+<p><strong>One gesture first.</strong> Follow the <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1459-L1479" rel="noopener noreferrer">existing pointer gesture</a> through local feedback, one logical save and receipt recovery. Compare the mounted editor, Python and CLI, including <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1704-L1726" rel="noopener noreferrer">intentional metadata differences</a>. The <a href="https://github.com/banodoco/astrid-dev/blob/6a63a82d8e1ec82ffbeae80cd494dfe913f5fd2f/plans/102-one-timeline-engine/evidence/te-2.md" rel="noopener noreferrer">draft contract</a> leaves gaps including a placement-only trim. Start with a supported move and keep the harder cut as a parity test. Send general gesture conversion to <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/18-timeline-editing/plan.md" rel="noopener noreferrer">18</a> within its approved phase. Coordinate live changes with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/76-editing-together/plan.md" rel="noopener noreferrer">76</a>. Avoid a second command registry.</p>
+<p><strong>Roll back for real.</strong> Restore the permanent backup through production import. On duplicates, downgrade, save with the previous Runtime and update again. Check work, provenance, history and undo. Carry <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L138-L146" rel="noopener noreferrer">the right qualification requirements</a> into the handoff. Only a separate, approved cutover can retire existing writers.</p>
+<h3>Speed and presentation · 75, 77, 85, 86, 128, 138, 145</h3>
+<p><strong>Assign the missing measurement work.</strong> <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/85-one-place-to-measure/tasks.md#L13-L14" rel="noopener noreferrer">85 MS-1 and MS-2</a> and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/77-saving-holds-on-a-heavy-timeline/tasks.md#L32" rel="noopener noreferrer">77 SL-7</a> precede <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/86-the-timeline-feels-fast/tasks.md#L11-L16" rel="noopener noreferrer">86 TF-0</a>. Resolve them or formally defer the benchmark. Honor the <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/19.md#L205" rel="noopener noreferrer">recorded hold</a>. The current playback comparison counts fields. It needs to count stalls. Correct this in the existing project. Separate useful first picture, scrubbing, decode, composition and saving. The <a href="#acceptance">acceptance examples</a> specify controls.</p>
+<p><strong>Use an existing backend first.</strong> Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/128-pack-renderers-assembled/plan.md" rel="noopener noreferrer">128</a> for prepared clips, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/138-portable-producers-in-the-stage/tasks.md" rel="noopener noreferrer">138</a> for copy support and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/145-threejs-worlds-pack/tasks.md#L15-L21" rel="noopener noreferrer">145</a> for removable scenes. <a href="https://github.com/banodoco/astrid-dev/pull/6333" rel="noopener noreferrer">Draft 153</a> already proposes browser/process renderers. Reconcile its time input with the player work before any broader framework. Test plain cuts, sound, overlays and one supported effect. If a candidate cannot show the effect, use an authorized, revision-matched copy, fall back to the existing renderer or mark it unavailable.</p>
+<p><strong>Make native work conditional.</strong> After valid instrumentation, compare the same media and compiled builds. If opening loads unrelated tools, reduce dependencies. If fetch dominates, fix media access. If the correct frame still arrives late in decode or composition, prototype a device backend behind the player. Keep it only if a predeclared user-visible target improves on the target devices without fidelity or recovery regressions.</p>
+<h3>Composition and agent tools · 24, 41, 45, 46, 47, 142, 149</h3>
+<p>Use one real music connection as the design test for <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/45-component-connections/plan.md" rel="noopener noreferrer">45</a>. Feed a known beat grid with a source revision, exact time basis and explicit mapping to a timeline lane and a music control. Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/149-composable-signals-and-modulation/tasks.md#L13-L17" rel="noopener noreferrer">149’s timing cases</a>. Reject unsupported mappings. Never bind tools solely because they sit beside each other.</p>
+<p>Let the agent open, bind, focus and restore through <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/46-agent-workspace-operations/plan.md" rel="noopener noreferrer">46</a> on one clearly identified session. It must observe the real mounted result. If it asks for the wrong window or a human is dragging, refuse or defer with an explanation. The agent can propose a new trusted tool through <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/41-agent-managed-tools/plan.md" rel="noopener noreferrer">41</a>. Demonstrate a failed update and recovery with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/47-pack-stress-tests/plan.md" rel="noopener noreferrer">47</a>. Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/142-pack-relationships/tasks.md#L26-L28" rel="noopener noreferrer">142</a> for public capability discovery. Leave public search, licenses and withdrawal with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/49-contribution-discovery/plan.md" rel="noopener noreferrer">49</a>.</p>
+<h3>Permissions, generation and transfer · 35, 36, 57, 104, 131, 137, 144, 148</h3>
+<ul>
+<li><strong>Settings and access.</strong> Keep authored work, app preferences, local handles and credentials separate. Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/35-one-home-for-user-state/plan.md" rel="noopener noreferrer">35</a> for state placement and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/36-one-credential-path/plan.md" rel="noopener noreferrer">36</a> for secret custody. Write grants do not follow a copied template. Model and pack grants alone do not prove revocable remote access to one film.</li>
+<li><strong>Reuse a take.</strong> Use the existing <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/sdk/media_handles.py" rel="noopener noreferrer">media handle resolver</a> for a selected output. Let a second authorized action consume that exact object, with an explicit destination and receipt. Put search and short identifiers in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/131-media-short-ids-follow-up/plan.md" rel="noopener noreferrer">131</a> and repeatable finishing operations in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/144-composable-processing/plan.md" rel="noopener noreferrer">144</a>. Lose the agent, resume from task status under <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/104-provider-independent-agents/plan.md" rel="noopener noreferrer">104</a>, and verify one effect.</li>
+<li><strong>Separate three sharing choices.</strong> Share app code and defaults through project C. Share a selected movie through <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/137-predictable-timeline-archives/plan.md" rel="noopener noreferrer">137</a> and the eventual 130 migration. Keep personal fork-and-return with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/148-personal-cloud-workspaces/tasks.md" rel="noopener noreferrer">148a</a>, which is separate from ongoing live remote access. No new sync service.</li>
+</ul>
+<h2>Options to revisit after the studio works</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Candidate</th>
+<th>Can be designed from</th>
+<th>First working dependency</th>
+<th>What it must never delay</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td data-key="Candidate"><a href="#player-plan">A · Player</a></td>
+<td data-key="Can be designed from">Existing preview controls, generated fixture and Remotion</td>
+<td data-key="First working dependency">Public reader and authorized media access for the claimed profile</td>
+<td data-key="What it must never delay">The Rust writer switch</td>
+</tr>
+<tr class="even">
+<td data-key="Candidate"><a href="#overview-plan">B · Overview</a></td>
+<td data-key="Can be designed from">Existing paginated gallery, generation objects, source thumbnails</td>
+<td data-key="First working dependency">Correct identity and access for two media types. Activate the existing player first.</td>
+<td data-key="What it must never delay">A’s alternate renderer or full canvas work</td>
+</tr>
+<tr class="odd">
+<td data-key="Candidate"><a href="#fork-plan">C · Fork</a></td>
+<td data-key="Can be designed from">Existing packs, public client and a single reusable view</td>
+<td data-key="First working dependency">An independently loadable view, public edit and approved dependencies. The optional music version also needs 45 and 149.</td>
+<td data-key="What it must never delay">The marketplace, agent-provider rewrite or mobile delivery</td>
+</tr>
+<tr class="even">
+<td data-key="Candidate"><a href="#phone-plan">D · Phone trial</a></td>
+<td data-key="Can be designed from">A packaged fixture and read-only viewer</td>
+<td data-key="First working dependency">Real device plus an approved, revocable route for any remote claim</td>
+<td data-key="What it must never delay">Local desktop work, personal archives or ordinary editing</td>
+</tr>
+</tbody>
+</table>
+<p>The proposed edits add no release gates. If effort is limited, protect the current studio, the required foundation checks, accurate measurements and reversible migration. Defer all four candidates. Revisit A only when a second host needs a player.</p>
+<a class="back" href="#contents">Back to contents ↑</a></section><section id="vision"><div class="eyebrow">Astrid / Longer-term vision</div><h1>One creative project, many ways to work</h1>
+<p><strong>The first application is the studio people already use.</strong> <a href="#studio">The migration brief</a> defines a complete outcome for that product. This chapter explains the design flexibility that follows.</p>
+<h2>What that can enable later</h2>
 <p>A director opens the day’s takes. She sees small previews and a clear indication of which are sources, rough cuts or finished renders. She opens two, listens to one and chooses a take. The rest stay inexpensive. An agent adds a control that aligns a title change to a beat. She rearranges the controls without changing the film.</p>
 <p>A collaborator wants just the transcript and a viewer. He can open a view at an exact word, see the correct cut and make an authorized change. If a third person changes that clip first, he can see the conflict and keep his own proposal. Nobody needs to install an inference environment to read a film.</p>
 <p>A developer can ship that transcript view as a small app. Someone else can fork its code, replace the controls and keep the same editing and playback behavior. Sharing an app and sharing a project are separate decisions. The default editor remains the best integrated example.</p>
@@ -147,13 +322,13 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 <ol type="1">
 <li><strong>Open.</strong> The client asks the Runtime for an authorized snapshot and records its revision and publication. It can start with metadata and an existing picture. Opening a view never implies starting a paid task.</li>
 <li><strong>Drag.</strong> The interface handles pointer capture, snapping affordances and a temporary visual position. The local evaluator determines the tentative edit against a known base. Discard outdated results. Keep network traffic and full project serialization off the pointer path.</li>
-<li><strong>Release.</strong> Submit one named edit with a stable retry key and the original base. The Runtime validates the request. A disjoint change can merge when the command permits. A conflicting change preserves the newer work and explains the choice.</li>
+<li><strong>Release.</strong> Submit one logical edit with a stable retry key and the original base. The current <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1379-L1396" rel="noopener noreferrer">mounted move</a> uses a guarded document patch. A named public command can arrive later under <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/18-timeline-editing/plan.md" rel="noopener noreferrer">Plan 18</a>. The Runtime validates the request. A disjoint change can merge when the command permits. A conflicting change preserves the newer work and explains the choice.</li>
 <li><strong>Reopen.</strong> The durable receipt identifies the accepted result. Another client can retrieve it even if the first client lost the reply. Undo is another authorized operation. It must preserve unrelated later work.</li>
 <li><strong>Present.</strong> The player may show a labelled local draft. On acceptance it adopts the saved result. A late picture from a previous seek, grant or revision cannot replace it. A fast but incorrect frame counts as a failure.</li>
 </ol>
 <h2>The video editor is the first application</h2>
 <p>Keep the existing editor. Keep <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useClipDrag.ts" rel="noopener noreferrer">drag feedback</a>, selection, keyboard behavior, the <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/24-liquid-workspace/plan.md" rel="noopener noreferrer">panel lifecycle</a> and the inspector close to the UI. Move the meaning of editing operations into the shared engine under <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/tasks.md" rel="noopener noreferrer">102</a>. Retire duplicate mutation rules only after comparison and recovery. Keep transient upload and selection state out of the authored document.</p>
-<p>Start the player from <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L36-L52" rel="noopener noreferrer">PreviewHandle</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewRevision.ts" rel="noopener noreferrer">PreviewRevision</a>. The player needs its own clock and an explicit answer about which content appeared. Two live players may retain position with only one audible. A gallery card is a thumbnail until activated. It should never acquire the lifetime of a mounted editor panel by accident.</p>
+<p>Keep the current player in place through migration. If another host needs playback later, start from <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L36-L52" rel="noopener noreferrer">PreviewHandle</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewRevision.ts" rel="noopener noreferrer">PreviewRevision</a>. The player needs its own clock and an explicit answer about which content appeared. Two live players may retain position with only one audible. A gallery card is a thumbnail until activated. It should never acquire the lifetime of a mounted editor panel by accident.</p>
 <p>Retain Remotion as the first player implementation. Preserve existing opaque effects and the <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/packs/rendering/rendering/renderers/clip_runner.py#L36-L55" rel="noopener noreferrer">clip rendering and cache path</a>. The <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/packs/rendering/ui/threejs-live-editor/SceneSurface.tsx#L148-L183" rel="noopener noreferrer">Three.js surface</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/remotion/src/LiveSceneClip.tsx#L1-L17" rel="noopener noreferrer">Remotion wrapper</a> already coordinate scene time. Use that experience when specifying presentation. A frozen export snapshot, a source thumbnail and an interactive frame each answer a different question.</p>
 <h2>Why this split, even with unlimited development time</h2>
 <ul>
@@ -167,123 +342,12 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 <p><strong>Identity and access.</strong> An object ID identifies bytes. A revision identifies authored work. A grant determines access. Knowing one never grants the others. Recheck access after reconnect and before consuming new media. Do not promise to recall a copy someone already downloaded.</p>
 <p><strong>Code and data.</strong> A shared app description can name compatible components, inputs and optional features. Installing executable code requires the normal trust path. Never let loading a description grant permissions, run a job or install arbitrary code. The current <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/docs/extensions/trust-and-security.md" rel="noopener noreferrer">trusted extension model</a> does not isolate hostile code.</p>
 <p><strong>Reference and copy.</strong> A source thumbnail represents media. A composited frame also depends on the cut, exact time, effect versions and rendering choices. A pre-rendered copy is valid only for the inputs it records. Report unavailable work instead of dropping a layer.</p>
-<a class="back" href="#contents">Back to contents ↑</a></section><section id="sequence"><div class="eyebrow">Astrid / Build sequence</div><h1>Build sequence and project ownership</h1>
-<p><strong>Make two clients agree on a real edit before replacing the engine underneath them.</strong> Use the current release to finish the evidence already in scope. Carry the independent app forward as a customer of each change. Keep the product migration independent of the optional phone, gallery and rendering experiments.</p>
-<h2>The shortest useful path</h2>
-<table>
-<thead>
-<tr class="header">
-<th>Step</th>
-<th>Existing home</th>
-<th>Deliverable and handoff</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-key="Step">1 · Know the baseline</td>
-<td data-key="Existing home">Release 19, Plans 24, 41, 75, 78, 100, 102, 130</td>
-<td data-key="Deliverable and handoff">Reconcile the installed App, Agent and Runtime versions. Record the current live tool check, edit behavior and limits of the read-only migration. Pass that exact build to the next team.</td>
-</tr>
-<tr class="even">
-<td data-key="Step">2 · Change one cut</td>
-<td data-key="Existing home">Plan 100, execute the reference cases before NF-4</td>
-<td data-key="Deliverable and handoff">Add a real content edit to the independent-client evidence on the published baseline once the work can open. Compare accepted and refused cases with an independent reader.</td>
-</tr>
-<tr class="odd">
-<td data-key="Step">3 · Remove hidden dependencies</td>
-<td data-key="Existing home">Plan 100, NF-4 → NF-5 and NF-6 in parallel</td>
-<td data-key="Deliverable and handoff">Decouple the worker. Complete client and worker recovery. Prove a tiny image layer that owns its operations. Make the same client usable in the App.</td>
-</tr>
-<tr class="even">
-<td data-key="Step">4 · Switch one engine</td>
-<td data-key="Existing home">Plans 129, 130 and 102</td>
-<td data-key="Deliverable and handoff">Confirm the permanent format boundary, compare Rust native and Wasm, then qualify one writer switch on copies. Run the same outside client before and after.</td>
-</tr>
-<tr class="odd">
-<td data-key="Step">5 · Deliver the desktop</td>
-<td data-key="Existing home">Plan 101</td>
-<td data-key="Deliverable and handoff">Compare host media, file access, overlapping controls and repair. Keep the same web studio available. Desktop installation can succeed even if native video adds no benefit.</td>
-</tr>
-<tr class="even">
-<td data-key="Step">6 · Change the workspace underneath</td>
-<td data-key="Existing home">Plans 103, 104 and 18 Phase A</td>
-<td data-key="Deliverable and handoff">Reuse the reference clients to compare the headless Runtime. Recover admitted work across agent replacement. Introduce the bounded command surface against the qualified engine.</td>
-</tr>
-<tr class="odd">
-<td data-key="Step">7 · Reach another device</td>
-<td data-key="Existing home">Plans 25, 26, 105</td>
-<td data-key="Deliverable and handoff">Prove authenticated access and task behavior on the same core. Only then add live phone review if it has separate value.</td>
-</tr>
-</tbody>
-</table>
-<p>The <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L56-L66" rel="noopener noreferrer">Release 20 draft</a> keeps mandatory work behind Release 19 publication and explicit opening. The <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/21.md" rel="noopener noreferrer">Release 21 draft</a> covers the headless Runtime, agent recovery and bounded command work. <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/22.md" rel="noopener noreferrer">Release 22</a> covers hosted activation. These plans establish dependencies. The proposals have no delivery dates.</p>
-<h2>Amend existing work before opening new projects</h2>
-<h3>The public client and worker · 100</h3>
-<p><strong>Before NF-4.</strong> NF-2 records a <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-2.md#L218-L243" rel="noopener noreferrer">specification with an outstanding execution requirement</a>. Its existing review round has been used. After Release 19 publishes and the owner opens the new work, run the reference cases against the exact published App, Agent, Runtime, Dev and dependency revisions. Record commands, test IDs, observed outcomes and omissions. Require all seven reader cases to pass and each other case to pass or have an explicit case-specific owner waiver. Do not count the proposed outside edit alone as the full baseline.</p>
-<p><strong>Runtime.</strong> Extend the <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/conformance/fake-second-product.ts#L44-L57" rel="noopener noreferrer">neutral client scenario</a> alongside the original. A separate consumer should import only the compiled public package. Seed a disposable populated film through supported setup. Read the head pair, move the music clip, inspect the receipt and reopen the accepted revision. Verify the <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/contract/openapi/workspace-v1.yaml#L374-L424" rel="noopener noreferrer">actual requests</a>. Comparing step names alone misses a client that never edits content. Keep the existing worker/task cases intact.</p>
-<p><strong>Agent.</strong> Compare <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-3.md#L258-L280" rel="noopener noreferrer">the ownership inventory</a> with <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/core/execution/generic_host.py#L49-L61" rel="noopener noreferrer">current host imports</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/core/execution/generic_host.py#L424-L487" rel="noopener noreferrer">pack source access</a>. Refer process identity, worker staging and host modularity to 38, 50 and 83. Leave a documented public replacement or a justified platform primitive for each import. Add a guard that fails when a private dependency is reintroduced. Exercise an independent worker with a superseded lease and a late settlement.</p>
-<p><strong>App.</strong> Embed that same small control in the existing studio and in a clean external build. Confirm a fresh editor and a Python client agree on the accepted cut. Close NF-5 only with the task and worker proof too. In parallel use NF-6 for a Python or TypeScript service with a layer transform and visibility. Refuse an invalid transform and a conflicting update. No dummy video fields. Keep mature editors in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/43-nonvideo-editors/plan.md" rel="noopener noreferrer">43</a> and new durable data facilities in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/57-pack-database-extensions/plan.md" rel="noopener noreferrer">57</a>.</p>
-<h3>The engine and the editor · 102, 129, 130, 18, 76</h3>
-<p><strong>File and operation first.</strong> Give 130 AOT-FC and 129 one account of the authored format, compatibility and shared example bytes. The archive is transport. Evaluator caches never become saved work. Explicitly handle repeating a shot, trimming one use, fractional frame rates, old readers and unknown extensions. Preserve the existing read-only staging boundary until the switch.</p>
-<p><strong>One gesture first.</strong> For a simple move, keep immediate local feedback, calculate candidate semantics in the common implementation, submit once on release and reconcile success, merge, refusal or lost reply. Use the actual editor, the small app and Python. The <a href="https://github.com/banodoco/astrid-dev/blob/6a63a82d8e1ec82ffbeae80cd494dfe913f5fd2f/plans/102-one-timeline-engine/evidence/te-2.md" rel="noopener noreferrer">draft contract</a> leaves gaps including a placement-only trim. Start with a supported move and keep the harder cut as a parity test. Send general gesture conversion to <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/18-timeline-editing/plan.md" rel="noopener noreferrer">18</a> within its approved phase. Coordinate live changes with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/76-editing-together/plan.md" rel="noopener noreferrer">76</a>. Avoid a second command registry.</p>
-<p><strong>Roll back for real.</strong> Restore the permanent backup through production import. On duplicates, downgrade, save with the previous Runtime and update again. Check work, provenance, history and undo. Carry <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L138-L146" rel="noopener noreferrer">the right qualification requirements</a> into the handoff. Only a separate, approved cutover can retire existing writers.</p>
-<h3>Speed and presentation · 75, 77, 85, 86, 128, 138, 145</h3>
-<p><strong>Assign the missing measurement work.</strong> <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/85-one-place-to-measure/tasks.md#L13-L14" rel="noopener noreferrer">85 MS-1 and MS-2</a> and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/77-saving-holds-on-a-heavy-timeline/tasks.md#L32" rel="noopener noreferrer">77 SL-7</a> precede <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/86-the-timeline-feels-fast/tasks.md#L11-L16" rel="noopener noreferrer">86 TF-0</a>. Resolve them or formally defer the benchmark. Honor the <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/19.md#L205" rel="noopener noreferrer">recorded hold</a>. The current playback comparison counts fields. It needs to count stalls. Correct this in the existing project. Separate useful first picture, scrubbing, decode, composition and saving. The <a href="#acceptance">acceptance examples</a> specify controls.</p>
-<p><strong>Use an existing backend first.</strong> Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/128-pack-renderers-assembled/plan.md" rel="noopener noreferrer">128</a> for prepared clips, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/138-portable-producers-in-the-stage/tasks.md" rel="noopener noreferrer">138</a> for copy support and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/145-threejs-worlds-pack/tasks.md#L15-L21" rel="noopener noreferrer">145</a> for removable scenes. <a href="https://github.com/banodoco/astrid-dev/pull/6333" rel="noopener noreferrer">Draft 153</a> already proposes browser/process renderers. Reconcile its time input with the player work before any broader framework. Test plain cuts, sound, overlays and one supported effect. If a candidate cannot show the effect, use an authorized, revision-matched copy, fall back to the existing renderer or mark it unavailable.</p>
-<p><strong>Make native work conditional.</strong> After valid instrumentation, compare the same media and compiled builds. If opening loads unrelated tools, reduce dependencies. If fetch dominates, fix media access. If the correct frame still arrives late in decode or composition, prototype a device backend behind the player. Keep it only if a predeclared user-visible target improves on the target devices without fidelity or recovery regressions.</p>
-<h3>Composition and agent tools · 24, 41, 45, 46, 47, 142, 149</h3>
-<p>Use one real music connection as the design test for <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/45-component-connections/plan.md" rel="noopener noreferrer">45</a>. Feed a known beat grid with a source revision, exact time basis and explicit mapping to a timeline lane and a music control. Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/149-composable-signals-and-modulation/tasks.md#L13-L17" rel="noopener noreferrer">149’s timing cases</a>. Reject unsupported mappings. Never bind tools solely because they sit beside each other.</p>
-<p>Let the agent open, bind, focus and restore through <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/46-agent-workspace-operations/plan.md" rel="noopener noreferrer">46</a> on one clearly identified session. It must observe the real mounted result. If it asks for the wrong window or a human is dragging, refuse or defer with an explanation. The agent can propose a new trusted tool through <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/41-agent-managed-tools/plan.md" rel="noopener noreferrer">41</a>. Demonstrate a failed update and recovery with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/47-pack-stress-tests/plan.md" rel="noopener noreferrer">47</a>. Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/142-pack-relationships/tasks.md#L26-L28" rel="noopener noreferrer">142</a> for public capability discovery. Leave public search, licenses and withdrawal with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/49-contribution-discovery/plan.md" rel="noopener noreferrer">49</a>.</p>
-<h3>Permissions, generation and transfer · 35, 36, 57, 104, 131, 137, 144, 148</h3>
-<ul>
-<li><strong>Settings and access.</strong> Keep authored work, app preferences, local handles and credentials separate. Reuse <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/35-one-home-for-user-state/plan.md" rel="noopener noreferrer">35</a> for state placement and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/36-one-credential-path/plan.md" rel="noopener noreferrer">36</a> for secret custody. Write grants do not follow a copied template. Model and pack grants alone do not prove revocable remote access to one film.</li>
-<li><strong>Reuse a take.</strong> Use the existing <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/sdk/media_handles.py" rel="noopener noreferrer">media handle resolver</a> for a selected output. Let a second authorized action consume that exact object, with an explicit destination and receipt. Put search and short identifiers in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/131-media-short-ids-follow-up/plan.md" rel="noopener noreferrer">131</a> and repeatable finishing operations in <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/144-composable-processing/plan.md" rel="noopener noreferrer">144</a>. Lose the agent, resume from task status under <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/104-provider-independent-agents/plan.md" rel="noopener noreferrer">104</a>, and verify one effect.</li>
-<li><strong>Separate three sharing choices.</strong> Share app code and defaults through project C. Share a selected movie through <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/137-predictable-timeline-archives/plan.md" rel="noopener noreferrer">137</a> and the eventual 130 migration. Keep personal fork-and-return with <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/148-personal-cloud-workspaces/tasks.md" rel="noopener noreferrer">148a</a>, which is separate from ongoing live remote access. No new sync service.</li>
-</ul>
-<h2>Where the four candidates join</h2>
-<table>
-<thead>
-<tr class="header">
-<th>Candidate</th>
-<th>Can be designed from</th>
-<th>First working dependency</th>
-<th>What it must never delay</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-key="Candidate"><a href="#player-plan">A · Player</a></td>
-<td data-key="Can be designed from">Existing preview controls, generated fixture and Remotion</td>
-<td data-key="First working dependency">Public reader and authorized media access for the claimed profile</td>
-<td data-key="What it must never delay">The Rust writer switch</td>
-</tr>
-<tr class="even">
-<td data-key="Candidate"><a href="#overview-plan">B · Overview</a></td>
-<td data-key="Can be designed from">Existing paginated gallery, generation objects, source thumbnails</td>
-<td data-key="First working dependency">Correct identity and access for two media types. Activate the existing player first.</td>
-<td data-key="What it must never delay">A’s alternate renderer or full canvas work</td>
-</tr>
-<tr class="odd">
-<td data-key="Candidate"><a href="#fork-plan">C · Fork</a></td>
-<td data-key="Can be designed from">Existing packs, public client and a single reusable view</td>
-<td data-key="First working dependency">An independently loadable view, public edit and approved dependencies. The optional music version also needs 45 and 149.</td>
-<td data-key="What it must never delay">The marketplace, agent-provider rewrite or mobile delivery</td>
-</tr>
-<tr class="even">
-<td data-key="Candidate"><a href="#phone-plan">D · Phone trial</a></td>
-<td data-key="Can be designed from">A packaged fixture and read-only viewer</td>
-<td data-key="First working dependency">Real device plus an approved, revocable route for any remote claim</td>
-<td data-key="What it must never delay">Local desktop work, personal archives or ordinary editing</td>
-</tr>
-</tbody>
-</table>
-<p>The package has no new release gates. If effort is limited, protect the public edit, measurement accuracy, reversible migration and project A. Fold B into the gallery if its extension is small. A starter repository may meet C’s goal. Treat D as a device test until it proves a product need.</p>
 <a class="back" href="#contents">Back to contents ↑</a></section><section id="decisions"><div class="eyebrow">Astrid / Review questions</div><h1>What the iteration review should decide</h1>
 <p>A useful response can be a short list of changes, an existing project to take each item, and the first example that should fail if the team chose the wrong architecture. Approval to implement, scheduling and budget are separate.</p>
 <h2>First pass</h2>
 <ol type="1">
-<li><strong>Would one useful outside app change the design?</strong> Start with a transcript viewer and one clip move. If the clean consumer already works with the existing provider, cut the packaging work down to an example and a regression test.</li>
-<li><strong>Where does ownership belong?</strong> Keep the general client, independent worker and second medium with 100. Keep editing and format changes with 102, 129 and 130. Identify any other existing owner who should absorb A, B, C or D.</li>
+<li><strong>Can the current app remain the first customer?</strong> Review the <a href="#studio">mounted editor comparison</a>. Name a supported project, tool, extension or recovery path that could still fail even if the drag and export cases pass. Add that case to the existing owner’s evidence.</li>
+<li><strong>What does the same edit mean?</strong> The <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1704-L1726" rel="noopener noreferrer">App and Agent example</a> can show equal positions and different authored fields. Decide which differences must survive, how old history remains readable, and what divergence blocks a switch.</li>
 <li><strong>Which target should the team optimize first?</strong> Choose cold open, first correct picture, scrub latency, smooth playback or durable save. Preserve correctness measures for the rest. Do not choose a renderer from invalid timing data.</li>
 </ol>
 <h2>Decisions open to challenge</h2>
@@ -297,43 +361,50 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 </thead>
 <tbody>
 <tr class="odd">
+<td data-key="Choice">First application</td>
+<td data-key="Recommendation">Keep the current App and editor. Run them on the proposed engine using the existing recovery and output checks.</td>
+<td data-key="What would change it">A real compatibility gap needs an earlier experiment. Keep that experiment bounded to its purpose.</td>
+</tr>
+<tr class="even">
 <td data-key="Choice">How much to share across languages</td>
 <td data-key="Recommendation">Share content identity, typed operations and observable results. Use one portable timeline implementation.</td>
 <td data-key="What would change it">A different domain needs semantics that do not survive that contract. Narrow the common layer before extending the core.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Choice">How far to take a Rust UI</td>
 <td data-key="Recommendation">Keep React controls. Use the best native media and input paths where measured.</td>
 <td data-key="What would change it">A representative device misses a defined target after fixing obvious loading and media issues, and a native comparison passes fidelity and accessibility.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Choice">What the player supports</td>
 <td data-key="Recommendation">Start with committed cuts and a clear feature profile. Preserve existing local drafts in the studio.</td>
 <td data-key="What would change it">A first external customer genuinely needs live speculative edits and can prove correct supersession and undo.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Choice">Where the overview belongs</td>
 <td data-key="Recommendation">Improve the gallery first and extract only repeated behavior.</td>
 <td data-key="What would change it">Two independent clients need the same selection, cancellation or resource limits.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Choice">How to distribute apps</td>
 <td data-key="Recommendation">Share ordinary source and pinned dependencies with generated examples, local bindings and explicit rights.</td>
 <td data-key="What would change it">Two real forks require a stable declarative description. A registry or marketplace needs separate demand and trust work.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Choice">Whether to prioritize the phone</td>
 <td data-key="Recommendation">Use a read-only trial as a check on portability and authorization.</td>
 <td data-key="What would change it">Phone review is itself a product priority, or the browser cannot meet the device profile and a native experiment can.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Choice">What to defer</td>
 <td data-key="Recommendation">Universal document schema, new shell rewrite, blanket GPU migration, broad plug-in execution and new cloud storage.</td>
 <td data-key="What would change it">A real customer has a demonstrated need that existing owners cannot satisfy.</td>
 </tr>
 </tbody>
 </table>
-<h2>Revisions made during the draft check</h2>
+<h2>What changed in this draft</h2>
+<p>The current studio now comes first. The external client is a test of the public interface. A separate player and the other product ideas can wait. No implementation or release work was opened.</p>
+<h2>Dependencies from the first review</h2>
 <p>The baseline still needs an executed reference run. A must supply an independently packaged reader. B uses the shared measurement method. C can prove a fork with a shot list, leaving the beat-grid example conditional on 45 and 149. Formal review of scope remains open.</p>
 <h2>Before any scope is accepted</h2>
 <ul>
@@ -343,11 +414,12 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 <li>Allocate actual project numbers only through the normal <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/docs/contribution-workflow.md" rel="noopener noreferrer">contribution workflow</a>. The proposal letters deliberately avoid reserving catalog entries.</li>
 </ul>
 <h2>Suggested reply</h2>
-<p>For each candidate, record <strong>keep</strong>, <strong>fold into an existing plan</strong>, <strong>split</strong>, <strong>defer</strong> or <strong>drop</strong>. Give the affected plan or code path, the reason, the smallest useful result, and the evidence still needed. Record any objection that would make the release migration less safe first.</p>
-<a class="back" href="#contents">Back to contents ↑</a></section><section id="acceptance"><div class="eyebrow">Astrid / Six examples</div><h1>Six examples that make the proposal testable</h1>
+<p>Start with the existing studio. Record the work to keep, the first missing test, its existing owner, and the condition that would make the switch unsafe. For A–D, the default is <strong>defer</strong>. If one must come earlier, identify the actual dependency and the smallest useful result.</p>
+<a class="back" href="#contents">Back to contents ↑</a></section><section id="acceptance"><div class="eyebrow">Astrid / Six examples</div><h1>Six additional acceptance examples</h1>
+<p>Run the <a href="#studio">current studio comparison</a> first. Use the first two examples below to extend the existing compatibility checks. Use the later examples for the tools and products they name.</p>
 <p>These are proposed checks using generated material. The <a href="#sources">source inventory</a> identifies current tests. The examples below define what a future implementation should demonstrate. A run records the exact client, dependency pins, fixture revision, access scope, environment, request, observed result and remaining exclusions. Keep credentials and creator files out of evidence.</p>
 <h2>1. A clip moves once</h2>
-<p><strong>Applies to Plan 100, then 102, 130, 103 and project C.</strong> Start from the <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_timeline_commit_integration.py#L475-L509" rel="noopener noreferrer">existing disjoint-move example</a>. Use a disposable populated film with two parent audio clips, called <code>music-bed</code> and <code>music-other</code>. The test harness owns setup. A separately built TypeScript application receives an authorized session and resource identity through the supported path.</p>
+<p><strong>Applies to Plan 100, then 102, 130, 103 and project C.</strong> Start from the <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_timeline_commit_integration.py#L475-L509" rel="noopener noreferrer">existing disjoint-move example</a>. Use a disposable populated film with two parent audio clips, called <code>music-bed</code> and <code>music-other</code>. The test harness owns setup. A minimal TypeScript test client built separately from the studio receives an authorized session and resource identity through the supported path.</p>
 <ol type="1">
 <li>Read the timeline head and identify the first clip. Request a move to one second with the exact base revision and publication through <code>commitTimeline</code>. Drop the reply after acceptance.</li>
 <li>Repeat that request with the same idempotency key. Read history and the exact accepted revision through public calls. Expect one logical change and the original receipt. Repeat with a different body under the same key. Expect refusal and the same history.</li>
@@ -471,6 +543,7 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 </tr>
 </tbody>
 </table>
+<p>The <a href="https://github.com/banodoco/astrid-dev/compare/fbcc94b7e7f8fd8df452d401282cddfe81daba65...e70991294e17f00bee1f09dbef121f902b042f44" rel="noopener noreferrer">Dev changes through e7099129</a> leave the reviewed engine and release sequence unchanged. Product sources are pinned above. Recheck the latest personal workspace plan if considering that optional work.</p>
 <h2>Direct observations and their design implications</h2>
 <table>
 <thead>
@@ -482,76 +555,91 @@ table.tasks th:nth-child(2),table.tasks th:nth-child(6){white-space:nowrap}table
 </thead>
 <tbody>
 <tr class="odd">
-<td data-key="Area">App startup</td>
-<td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/app/routes.tsx" rel="noopener noreferrer">Primary route imports</a> record an earlier Safari blank screen on lazy loading. <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/examples/embed-demo/vite.config.ts#L5-L18" rel="noopener noreferrer">The embed demo</a> resolves App source and root dependencies.</td>
-<td data-key="Consequence for the review">Build a genuinely small entry point. Test a cold first visit. Avoid changing every route to lazy loading in one pass.</td>
+<td data-key="Area">Current studio</td>
+<td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/direct-journey.spec.ts#L437-L469" rel="noopener noreferrer">Installed route and save journey</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1600-L1703" rel="noopener noreferrer">drag and retry</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L4011-L4040" rel="noopener noreferrer">workflow with Python</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L3962-L4001" rel="noopener noreferrer">render comparison</a>.</td>
+<td data-key="Consequence for the review">Preserve the existing UI as the first consumer. The source defines these tests. A candidate still needs to run them.</td>
 </tr>
 <tr class="even">
+<td data-key="Area">Pending saves</td>
+<td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/timelineLocalSaveHandoff.ts#L1159-L1203" rel="noopener noreferrer">Capture</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/commands/localSaveSession.ts#L319-L381" rel="noopener noreferrer">stored retry</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useTimelinePersistence.ts#L515-L541" rel="noopener noreferrer">provider selection</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useTimelinePersistence.ts#L739-L776" rel="noopener noreferrer">ambiguous acknowledgement</a>.</td>
+<td data-key="Consequence for the review">Preserve the saved request and its original key where available. Equal contents alone cannot prove authorship. Keep unresolved local work.</td>
+</tr>
+<tr class="odd">
+<td data-key="Area">Timing and identity</td>
+<td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1379-L1396" rel="noopener noreferrer">Field reads for a move</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1704-L1726" rel="noopener noreferrer">agent placement metadata</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/parent-trim-command.spec.ts#L137-L188" rel="noopener noreferrer">ordinary parent trim</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L407-L453" rel="noopener noreferrer">queued seeking</a>.</td>
+<td data-key="Consequence for the review">Compare exact authored fields, accepted publications and visible results. A parent trim does not prove a trim of just one repeated occurrence.</td>
+</tr>
+<tr class="even">
+<td data-key="Area">App startup</td>
+<td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/app/routes.tsx" rel="noopener noreferrer">Primary route imports</a> record an earlier Safari blank screen on lazy loading. <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/examples/embed-demo/vite.config.ts#L5-L18" rel="noopener noreferrer">The embed demo</a> resolves App source and root dependencies.</td>
+<td data-key="Consequence for the review">Test a cold first visit with the existing entry point. Keep any later standalone package separate. Avoid changing every route to lazy loading in one pass.</td>
+</tr>
+<tr class="odd">
 <td data-key="Area">Editor UI</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/hooks/useClipDrag.ts" rel="noopener noreferrer">Drag handling</a> owns gesture state. <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/lib/timeline-mutation-engine.ts" rel="noopener noreferrer">The mutation module</a> creates local results. <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/tasks.md#L11-L24" rel="noopener noreferrer">Plan 102</a> stages replacement.</td>
 <td data-key="Consequence for the review">Keep interaction feedback local and share the rule for the actual change. Do not lose uploading clips or local UI state when retiring old code.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Playback</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/RemotionPreview.tsx#L36-L52" rel="noopener noreferrer">Preview controls</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewRevision.ts" rel="noopener noreferrer">revision state</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/useVideoEditorPreviewSurface.tsx#L153-L191" rel="noopener noreferrer">actual mount</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewTwoPlayerFocusRouting.test.tsx" rel="noopener noreferrer">two-player focus</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/tools/video-editor/components/PreviewPanel/previewPlayerSurfaceOwnership.test.tsx" rel="noopener noreferrer">surface ownership</a>.</td>
 <td data-key="Consequence for the review">Reuse the current controls and lifecycle. Report which content was displayed in addition to the requested position.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Area">Film assembly</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/packs/rendering/rendering/renderers/clip_runner.py#L36-L55" rel="noopener noreferrer">Clip preparation and cache</a>, <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/packs/rendering/ui/threejs-live-editor/SceneSurface.tsx#L148-L183" rel="noopener noreferrer">scene surface</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/remotion/src/LiveSceneClip.tsx#L1-L17" rel="noopener noreferrer">Remotion wrapper</a>. <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/tests/sdk/test_aot5d_renderer_bridge.py" rel="noopener noreferrer">130 AOT-5d</a> is a test of snapshot admission.</td>
 <td data-key="Consequence for the review">Use the same time and revision decisions. The test alone does not establish a reusable real-time viewer.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Gallery</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/shared/components/MediaGallery/components/MediaGalleryGrid.tsx" rel="noopener noreferrer">Grid and preloading</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/integrations/runtime/generationAccess.ts" rel="noopener noreferrer">selected-generation projection</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/integrations/runtime/generationAccess.test.ts" rel="noopener noreferrer">mismatch tests</a>.</td>
 <td data-key="Consequence for the review">Use the selected primary object. Never serve a previous take’s image after a variant switch. Check paging and selection independently.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Area">Media reuse</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/contract/openapi/workspace-v1.yaml#L724-L739" rel="noopener noreferrer">Thumbnail routes</a>, <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_source_frame_thumbnails.py" rel="noopener noreferrer">tests</a>, <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/sdk/media_handles.py" rel="noopener noreferrer">Agent file handles</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/tests/sdk/test_media_handles.py" rel="noopener noreferrer">ordinal-output tests</a>.</td>
 <td data-key="Consequence for the review">Reuse existing identifiers for inputs and source frames. Mark a composite or proxy separately, with the revision and dependencies that determine it.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Many items</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/timeline/data-lane-viewport.spec.ts" rel="noopener noreferrer">Data lane browser test</a> uses a dense 500-interval fixture and checks the 128-item bound. <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/docs/extensions/performance-visual-budgets.md" rel="noopener noreferrer">Extension budgets</a> describe broader cases.</td>
 <td data-key="Consequence for the review">Reuse the idea of proving an upper bound. A time axis with data intervals does not prove a two-dimensional view of mixed media.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Area">Transcript</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/examples/transcript-panel-example.ts" rel="noopener noreferrer">Transcript panel example</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/sdk/examples-governance.test.ts" rel="noopener noreferrer">public SDK example checks</a>. Related <a href="https://github.com/banodoco/astrid-dev/issues/4868" rel="noopener noreferrer">transcript clock issue</a>.</td>
 <td data-key="Consequence for the review">First small control for the review app. Require the exact occurrence and clock. Do not infer word time from a label or display frame.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Public editing</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/packages/typescript/package.json#L1-L19" rel="noopener noreferrer">TypeScript package</a>, <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/packages/typescript/src/generated.ts#L230-L264" rel="noopener noreferrer">client methods</a>, <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/conformance/fake-second-product.ts#L44-L57" rel="noopener noreferrer">current actor</a>, <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_second_client_e2e.py#L55-L87" rel="noopener noreferrer">daemon test</a> and <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/tests/test_timeline_commit_integration.py#L475-L509" rel="noopener noreferrer">real commit tests</a>.</td>
 <td data-key="Consequence for the review">The actor’s step mentions update but stops at catalog operations. The independent program still needs a real move and readback. A catalog rename cannot satisfy that test.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Area">Compatibility</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-2.md#L218-L243" rel="noopener noreferrer">Reference specification</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-2.md#L249-L272" rel="noopener noreferrer">negative cases</a> and <a href="https://github.com/banodoco/astrid-dev/blob/6a63a82d8e1ec82ffbeae80cd494dfe913f5fd2f/plans/102-one-timeline-engine/evidence/te-2.md#L249-L257" rel="noopener noreferrer">handoff notes</a>. The <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/tests/sdk/test_timeline_reader_roundtrip.py#L437-L472" rel="noopener noreferrer">reader test</a> uses a patch. The <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/sdk/timeline/commit.py#L1549-L1574" rel="noopener noreferrer">writer</a> has distinct duplicate-source logic.</td>
 <td data-key="Consequence for the review">Execute the missing cases before removing old paths. Preserve field-level merge behavior when a change is compatible.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Worker boundary</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/100-language-independent-foundation/evidence/nf-3.md#L258-L280" rel="noopener noreferrer">NF-3 review table</a> says the isolated host is import-free. <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/core/execution/generic_host.py#L49-L61" rel="noopener noreferrer">Module imports</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/astrid/core/execution/generic_host.py#L424-L487" rel="noopener noreferrer">grant helpers</a> demonstrate a mismatch on the release branch.</td>
 <td data-key="Consequence for the review">Correct the inventory with the owners of process control, pack staging and host modularity. Do not hide private authority in a renamed client library.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Area">State and permissions</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/shared/settings/settingsStore.ts" rel="noopener noreferrer">App settings</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/35-one-home-for-user-state/plan.md" rel="noopener noreferrer">state placement</a>, <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/contract/openapi/workspace-v1.yaml#L137-L169" rel="noopener noreferrer">current Runtime grants</a>, <a href="https://github.com/banodoco/astrid-runtime/blob/0ba56ac989dba31c8d731a980f5e59f0e87708be/packages/typescript/src/operation-handle.ts" rel="noopener noreferrer">session lifetime</a> and <a href="https://github.com/banodoco/astrid-agent/blob/4688eb0999fbb744a7692492faac47130e22b862/docs/packs/data-storage.md" rel="noopener noreferrer">pack data</a>.</td>
 <td data-key="Consequence for the review">App defaults, project work and personal authorization have distinct lifetimes. Current grants are evidence for their named targets only. A remote single-film policy needs proof.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Sharing and cloud</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/137-predictable-timeline-archives/plan.md" rel="noopener noreferrer">Archive selection</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/148-personal-cloud-workspaces/tasks.md" rel="noopener noreferrer">personal cloud tasks</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/148-personal-cloud-workspaces/evidence/pc-2-proof.md" rel="noopener noreferrer">isolated PC-2 evidence</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/105-one-local-cloud-runtime/plan.md" rel="noopener noreferrer">local-cloud architecture</a>.</td>
 <td data-key="Consequence for the review">The archive project is marked done. The personal branch has preparatory work. Neither demonstrates a live shared phone session.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td data-key="Area">Developer ecosystem</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/docs/extensions/trust-and-security.md" rel="noopener noreferrer">Trusted loader model</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/41-agent-managed-tools/plan.md#L72-L73" rel="noopener noreferrer">agent tool evidence</a>, <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/41-agent-managed-tools/tasks.md#L23-L24" rel="noopener noreferrer">open update limits</a> and <a href="https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/142-pack-relationships/tasks.md" rel="noopener noreferrer">public operation work</a>.</td>
 <td data-key="Consequence for the review">Start with reviewed dependencies and a clean example. Keep installation, discovery, execution and live replacement independently testable.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td data-key="Area">Phone</td>
 <td data-key="Evidence"><a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/timeline/phone-gestures.spec.ts" rel="noopener noreferrer">Touch tests</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/timeline/shell-responsive-overflow.spec.ts" rel="noopener noreferrer">responsive shell</a>, <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/src/app/onboarding/WelcomeFlow.tsx" rel="noopener noreferrer">welcome flow</a> and <a href="https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/config/vite/pairedRelay.ts" rel="noopener noreferrer">development relay</a>.</td>
 <td data-key="Consequence for the review">Touch UI exists. A device, supported media path and revocable connection remain to be demonstrated together.</td>
