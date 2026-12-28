@@ -4861,7 +4861,12 @@ def _dev_remote_tip(repository, branch):
     return tip
 
 
-_DEV_COMMIT_MISSING = re.compile(r"\bhttp=(?:404|422)\b")
+# GitHub answers a commit it does not hold with 404 (and 422 for an
+# unprocessable reference). The typed status is the production signal
+# (`otto.effects._ApiStatus`); the text covers a transport that reports the same
+# refusal as a bare message — `gh api` writes "Not Found (HTTP 404)", and the
+# local test transport writes "commit unavailable".
+_DEV_COMMIT_MISSING = re.compile(r"\b(?:404|422)\b|\bcommit unavailable\b", re.I)
 
 
 def _dev_commit_missing(exc):
