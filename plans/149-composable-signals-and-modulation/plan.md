@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** The owner's 22 December 2026 rulings D1–D3 are recorded in [the evidence](inputs.md#owner-decisions) and six Wave 1 investigation lanes are authorized. The converged pre-RS1 host-neutral resource contract (below) is folded in and needs no new owner budget. Implementation still waits on the 149-RS1 review budget, a real Dial loader with an approved asset, and a separate GPU budget.
+**Waiting on:** `149-RS1` is complete (`rounds used: 1 of 1`, verdict [#5816/8011489070](https://github.com/banodoco/astrid-dev/issues/5816#issuecomment-8011489070)) and the host-neutral resource contract is frozen; the remaining rows (`MOD-7`, `MOD-9a`, `MOD-9b`, `MOD-11a`, `MOD-11b`) wait on a real Dial loader with an approved asset (SM-17 installed-loader proof) and a separate owner GPU budget ([#5140/8138796855](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8138796855)).
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Evidence and decisions](inputs.md) · [Tasks](tasks.md)
 

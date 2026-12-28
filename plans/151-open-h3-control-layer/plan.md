@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** The owner's 22 December 2026 rulings D1–D4 in [the evidence](inputs.md#owner-decisions), and a sense-check of this draft by GPT-6.3 Astra before the plan PR is opened against `banodoco/astrid-dev`. Implementation waits on the post-R18 foundation landing, a real loader with an approved asset, a strict attention-broker VRAM and latency budget set before the broker is written, and a separate GPU budget.
+**Waiting on:** `151-RS1` is complete (`rounds used: 1 of 1`, verdict [#5817/8025608222](https://github.com/banodoco/astrid-dev/issues/5817#issuecomment-8025608222)) and Probe 2 met both frozen D5 ceilings (ruling `R19-OPENH3-PROBE2-FUSED-D5-CLEARED`); `OH3-6` is dependency-ready but waits on the owner's live-loader pins and a live GPU budget, and `OH3-3`/`OH3-4` wait on the owner's GPU-budget ruling ([#5140/8138796855](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8138796855)).
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Evidence and decisions](inputs.md) · [Tasks](tasks.md)
 
