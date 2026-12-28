@@ -1029,13 +1029,21 @@ RELAY_PLACES = ("prompt", "worktree", "holder", "final")
 
 def author_command(author, *, prompt, worktree, holder, final):
     """The author argv with the handoff's places filled: `{prompt}` (its instructions), `{worktree}`
-    (where it edits), `{holder}` and `{final}` (where it writes its final message)."""
+    (where it edits), `{holder}` and `{final}` (where it writes its final message).
+
+    The author itself runs with `cwd={worktree}`, but a relative argument naming a file of *this*
+    checkout is resolved against it first: the documented `python3 scripts/glm_runner.py run ...`
+    names the controller's script, not a product file, and nothing else would find it in the
+    worktree (#6491). Absolute arguments, flags and a relative path this checkout does not hold —
+    a worktree path the author reads there — are passed through byte-identical."""
     values = dict(prompt=str(prompt), worktree=str(worktree), holder=holder, final=str(final))
     try:
-        return [piece.format(**values) for piece in author]
+        argv = [piece.format(**values) for piece in author]
     except KeyError as exc:
         raise ValueError(f"unknown place {{{exc.args[0]}}} in --author; use "
                          f"{', '.join('{%s}' % p for p in RELAY_PLACES)}") from None
+    return [str(ROOT / piece) if not piece.startswith(("-", "/", "~")) and (ROOT / piece).is_file()
+            else piece for piece in argv]
 
 
 def relay_native(state_dir, holder, agent, author, *, ledger=None):
@@ -1415,12 +1423,27 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                 dispatch = False
             elif dispatch:
                 persist("DISPATCHING", attempt=uuid.uuid4().hex, proof_event="workflow_dispatch")
+                pushed = False
                 try:
                     run_id = runner.dispatch_focus(spec.repo, branch, row["selectors"], time.monotonic() + 30)
+                except runner.ProofRefused as refused:
+                    # A `task/**` push already requests focused-proof.yml on the repositories that
+                    # dispatch automatically, so a host that cannot POST a manual dispatch at all
+                    # (`GH_TOKEN` unset: `gh` exit 4) still has the proof this card waits on. Wait on
+                    # the run that push queued; reconcile only when the pushed head has none (#6492).
+                    try:
+                        run_id = runner.push_focus(spec.repo, branch, head, row["selectors"],
+                                                   time.monotonic() + 30, wait=False)
+                    except (runner.ProofError, OSError):
+                        run_id = None
+                    if run_id is None:
+                        return reconcile("dispatch outcome unknown: " + reason(refused))
+                    pushed = True
                 except Exception as exc:
                     return reconcile("dispatch outcome unknown: " + reason(exc))
                 row.pop("worktree", None)
-                persist("PROOF_PENDING", run_id=run_id, run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}")
+                persist("PROOF_PENDING", run_id=run_id, run_url=f"https://github.com/{spec.repo}/actions/runs/{run_id}",
+                        **({"proof_event": "push", "proof_state": "active"} if pushed else {}))
                 dispatch = False
 
             failure = ""

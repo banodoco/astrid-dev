@@ -1328,6 +1328,31 @@ class TaskDispatchTests(unittest.TestCase):
             d.author_command(["echo", "{wrong}"], prompt=Path("/p"), worktree=Path("/w"),
                              holder="h", final=Path("/f"))
 
+    def test_author_command_resolves_a_controller_relative_path_from_its_checkout(self):
+        """The author runs with `cwd={worktree}`, so the documented relative command is resolved
+        against the controller checkout that holds it — while an absolute command and a relative
+        path this checkout does not hold (the author's own worktree file) are passed through (#6491)."""
+        self.assertEqual(
+            d.author_command([sys.executable, "scripts/glm_runner.py", "run", "--worktree", "{worktree}",
+                              "src/editor.test.tsx", "--prompt-file", "{prompt}", "{final}"],
+                             prompt=Path("/p"), worktree=Path("/w"), holder="h", final=Path("/f")),
+            [sys.executable, str(d.ROOT / "scripts/glm_runner.py"), "run", "--worktree", "/w",
+             "src/editor.test.tsx", "--prompt-file", "/p", "/f"])
+        absolute = [str(d.ROOT / "scripts/glm_runner.py"), "run", "/usr/bin/python3", str(d.ROOT)]
+        self.assertEqual(d.author_command(absolute, prompt=Path("/p"), worktree=Path("/w"), holder="h",
+                                          final=Path("/f")), absolute)
+
+    def test_relay_native_runs_a_relative_author_command_from_the_controller_root(self):
+        """The documented relative author command works: its own argument names a file of the
+        controller checkout, so it is found even though the author's cwd is the worktree (#6491)."""
+        job, prompt = self.native_job()
+        author = [sys.executable, "-c",
+                  "import pathlib,sys;pathlib.Path(sys.argv[1]).read_text();"
+                  "print('COMMIT docs/a\\nProof: test_a.py')", "docs/task-dispatch.md"]
+        report = d.relay_native(self.args.state_dir, job.holder, "worker", author)
+        self.assertEqual(report["exit"], 0)
+        self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
+
     def test_relay_native_command_runs_the_author_and_relays_its_stdout(self):
         job, prompt = self.native_job()
         author = shlex.join([sys.executable, "-c", "print('COMMIT docs/a\\nProof: test_a.py')"])
