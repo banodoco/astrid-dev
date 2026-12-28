@@ -1,0 +1,255 @@
+{
+  "expectations": {
+    "b_only_digests_reach_remote_a1": false,
+    "device_machine_secrets_in_envelope": false,
+    "envelope_refusals": [],
+    "sibling_b_untouched": true
+  },
+  "films": {
+    "a0": {
+      "project_id": "prj_a0",
+      "timeline": {
+        "head_revision": "rev-004",
+        "nested_edits": [
+          {
+            "depth": 0,
+            "edit_id": "ed_a0_1",
+            "op": "insert",
+            "parent_edit_id": null
+          },
+          {
+            "depth": 1,
+            "edit_id": "ed_a0_2",
+            "op": "split",
+            "parent_edit_id": "ed_a0_1"
+          },
+          {
+            "depth": 2,
+            "edit_id": "ed_a0_3",
+            "op": "trim",
+            "parent_edit_id": "ed_a0_2"
+          }
+        ],
+        "project_id": "prj_a0",
+        "revisions": [
+          "rev-001",
+          "rev-002",
+          "rev-003",
+          "rev-004"
+        ],
+        "selected_take": {
+          "generation_id": "gen_a0_1",
+          "object_id": "obj_a0_take_sel",
+          "selected": true,
+          "take_id": "take_a0_sel",
+          "variant_id": "var_a0_1a"
+        },
+        "timeline_id": "tl_a0",
+        "unselected_takes": [
+          {
+            "generation_id": "gen_a0_2",
+            "object_id": "obj_a0_take_unsel",
+            "selected": false,
+            "take_id": "take_a0_unsel",
+            "variant_id": "var_a0_2b"
+          }
+        ]
+      }
+    },
+    "b": {
+      "project_id": "prj_b",
+      "timeline": {
+        "head_revision": "rev-002",
+        "nested_edits": [
+          {
+            "depth": 0,
+            "edit_id": "ed_b_1",
+            "op": "insert",
+            "parent_edit_id": null
+          },
+          {
+            "depth": 1,
+            "edit_id": "ed_b_2",
+            "op": "move",
+            "parent_edit_id": "ed_b_1"
+          }
+        ],
+        "project_id": "prj_b",
+        "revisions": [
+          "rev-001",
+          "rev-002"
+        ],
+        "selected_take": {
+          "generation_id": "gen_b_1",
+          "object_id": "obj_b_only_interior",
+          "selected": true,
+          "take_id": "take_b_sel",
+          "variant_id": "var_b_1a"
+        },
+        "timeline_id": "tl_b",
+        "unselected_takes": []
+      }
+    }
+  },
+  "fixture": "positive_workspace_a0_b",
+  "fixture_kind": "positive",
+  "generated_at": "2026-12-27T00:00:00Z",
+  "managed_cas": {
+    "a0_only_object_ids": [
+      "obj_a0_only_sky",
+      "obj_a0_take_sel",
+      "obj_a0_take_unsel"
+    ],
+    "b_only_object_ids": [
+      "obj_b_only_interior"
+    ],
+    "closure": [
+      {
+        "media_type": "video/mp4",
+        "object_id": "obj_shared_plate",
+        "referenced_by": [
+          "prj_a0",
+          "prj_b"
+        ],
+        "relation": "managed",
+        "sha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "size": 1048576
+      },
+      {
+        "media_type": "image/png",
+        "object_id": "obj_a0_only_sky",
+        "referenced_by": [
+          "prj_a0"
+        ],
+        "relation": "managed",
+        "sha256": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "size": 262144
+      },
+      {
+        "media_type": "video/mp4",
+        "object_id": "obj_a0_take_sel",
+        "referenced_by": [
+          "prj_a0"
+        ],
+        "relation": "managed",
+        "sha256": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "size": 524288
+      },
+      {
+        "media_type": "video/mp4",
+        "object_id": "obj_a0_take_unsel",
+        "referenced_by": [
+          "prj_a0"
+        ],
+        "relation": "managed",
+        "sha256": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+        "size": 524288
+      },
+      {
+        "media_type": "video/mp4",
+        "object_id": "obj_b_only_interior",
+        "referenced_by": [
+          "prj_b"
+        ],
+        "relation": "managed",
+        "sha256": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "size": 2097152
+      }
+    ],
+    "policy": "plan-80-managed-only",
+    "shared_object_ids": [
+      "obj_shared_plate"
+    ]
+  },
+  "remote_fork": {
+    "excludes_projects": [
+      "prj_b"
+    ],
+    "fork_id": "fork_a1_remote",
+    "includes_projects": [
+      "prj_a0"
+    ],
+    "object_ids": [
+      "obj_shared_plate",
+      "obj_a0_only_sky",
+      "obj_a0_take_sel",
+      "obj_a0_take_unsel"
+    ],
+    "object_ids_must_never_reach": [
+      "obj_b_only_interior"
+    ],
+    "parent_revision": "rev-004",
+    "realm_id": "realm_remote_a1"
+  },
+  "revision": "rev-004",
+  "state_classes": {
+    "device": {
+      "carrier": "App client storage, not the realm database (astrid-app src/shared/settings/settingsStore.ts)",
+      "examples": [
+        "window_geometry",
+        "browser_workspace_layout",
+        "local_microphone_id"
+      ],
+      "excluded_from_portable_export": true,
+      "portable": false
+    },
+    "machine": {
+      "carrier": "deployment pins, not the realm database (astrid-agent runtime.lock.json source_commit)",
+      "examples": [
+        "runtime_pin_source_commit",
+        "host_service_unit_revision",
+        "tunnel_port"
+      ],
+      "excluded_from_portable_export": true,
+      "portable": false
+    },
+    "project": {
+      "carrier": "Runtime realm SQLite (canonical_schema.py:64-69 projects, 155-163 timelines, 168-173 project_documents)",
+      "portable": true,
+      "tables": [
+        "projects",
+        "timelines",
+        "project_documents",
+        "project_objects"
+      ]
+    },
+    "secrets": {
+      "carrier": "Runtime auth store / OS keychain, never the realm database",
+      "examples": [
+        "actor_bearer_token",
+        "sse_kms_data_key",
+        "backup_hmac_key"
+      ],
+      "excluded_from_portable_export": true,
+      "portable": false
+    },
+    "user": {
+      "carrier": "Runtime realm SQLite (canonical_schema.py:174-180 project_document_owners carries actor_id; 181-185 user_preferences PK actor_id; 186-192 user_app_state PK (actor_id,key); 297-301 project_selections PK (actor_id,scope))",
+      "keyed_by": "actor_id",
+      "portable": true,
+      "rebindable": true,
+      "tables": [
+        "user_preferences",
+        "user_app_state",
+        "project_document_owners",
+        "project_selections"
+      ]
+    }
+  },
+  "workspace": {
+    "actor_id": "act_creator_1",
+    "local_realm_id": "realm_local_a0",
+    "projects": [
+      {
+        "name": "Film A",
+        "project_id": "prj_a0",
+        "role": "origin"
+      },
+      {
+        "name": "Film B",
+        "project_id": "prj_b",
+        "role": "sibling"
+      }
+    ]
+  }
+}
