@@ -1344,8 +1344,8 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
         f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
-        f"{trailer} a trailer line, `Proof: <selectors>` "
-        f"(space-separated pytest node ids or Vitest files).\n"
+        f"{trailer} a trailer line, `Proof: <selectors>`: the selectors above, echoed, or pytest "
+        f"node ids inside those same files (every one of them, and nothing else).\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
         f"posts READY-PROOF or BLOCKED when you finish, "
@@ -1428,6 +1428,24 @@ def _selector_matches_expected(actual: str, expected: str, *, repo: str = "", sc
     return True
 
 
+def _node_ids_inside(actual_tokens: list[str], expected_tokens: list[str], *, repo: str = "",
+                     scope: str = "", worktree: Path | None = None) -> bool:
+    """Whether every declared selector is covered by node ids inside it and nothing else is named."""
+    if len(set(actual_tokens)) != len(actual_tokens):
+        return False
+    covered = set()
+    for actual in actual_tokens:
+        file, _, node = actual.partition("::")
+        index = next((i for i, expected in enumerate(expected_tokens)
+                      if (node and file == expected)
+                      or _selector_matches_expected(file, expected, repo=repo, scope=scope,
+                                                    worktree=worktree)), None)
+        if index is None:
+            return False
+        covered.add(index)
+    return len(covered) == len(expected_tokens)
+
+
 def proof_selectors_match(actual: str, expected: str, *, repo: str = "", scope: str = "",
                           worktree: Path | None = None) -> bool:
     """Whether a commit's `Proof:` selectors match the card's expected selectors.
@@ -1438,15 +1456,22 @@ def proof_selectors_match(actual: str, expected: str, *, repo: str = "", scope: 
     subpack-relative selector (`tests/test_omni_blend.py`) when `<prefix>` is a valid subpack
     root (or named in the card's Scope) and, when a worktree is available, the unprefixed path
     does not exist while the repo-rooted path does.
+
+    A pytest node-id list inside the card's own selectors also matches, which is what the
+    generated worker prompt asks an author for (#6437 item 2): every declared selector must be
+    covered by at least one node id in its own file, and no node id may name a file the card did
+    not declare. A list that misses a declared selector, or adds one, is still refused.
     """
     actual_tokens = actual.split()
     expected_tokens = expected.split()
     if not actual_tokens or not expected_tokens:
         return False
-    if len(actual_tokens) != len(expected_tokens) or len(set(actual_tokens)) != len(actual_tokens):
-        return False
     if set(actual_tokens) == set(expected_tokens):
         return True
+    if _node_ids_inside(actual_tokens, expected_tokens, repo=repo, scope=scope, worktree=worktree):
+        return True
+    if len(actual_tokens) != len(expected_tokens) or len(set(actual_tokens)) != len(actual_tokens):
+        return False
     if repo == "banodoco/astrid-app":
         return False
     expected_set = set(expected_tokens)
@@ -2040,7 +2065,8 @@ def run_card(
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
                        "one COMMIT <repo-relative file> line per changed file, then a single "
-                       "Proof: <selectors> line, and nothing else. Do not list directories.\n")
+                       "Proof: <selectors> line naming the card's focused tests, echoed, or pytest "
+                       "node ids inside those same files, and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
         stage = f"{provider} exec"
         if provider == "deepseek-flash":
