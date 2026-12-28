@@ -1,0 +1,19 @@
+{
+  "name": "le4-small1",
+  "timeline": "small1",
+  "clips": 40,
+  "shots": 3,
+  "duration_seconds": 149.8,
+  "media": "synthetic (no owner media)",
+  "seed": {
+    "receipt": "txn-1957160531d742acafeaf7b76ea1ccc1",
+    "clips": 4,
+    "duration_seconds": 0.768,
+    "reads": "5 of 5 PASS (0.705 to 1.048 s)"
+  },
+  "motion_clips_in_order": 7,
+  "title_window": {
+    "NEW TITLE 1": { "start_seconds": 10, "hold_seconds": 1.5 },
+    "sample_seconds": 11.0
+  }
+}

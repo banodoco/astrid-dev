@@ -1,0 +1,5 @@
+In the moderate project, make editable copies of the installed AM Type and AM Footage motion elements. Call the copies LE4 Gold and LE4 Cyan, respectively. Give LE4 Gold a gold look (#FFD34E), and give LE4 Cyan a cyan background (#42D9FF).
+
+Use the two copies for the seven existing motion clips in timeline order, alternating Gold, Cyan, Gold, Cyan, Gold, Cyan, Gold. For the Gold clips, set the words to REHEARSAL 1, 3, 5, and 7 respectively, the text size to 120, and the text color to gold (#FFD34E). For the Cyan clips, show the placeholder card with labels REHEARSAL 2, 4, and 6 respectively, and a cyan background (#42D9FF).
+
+In the first shot, add six text titles reading NEW TITLE 1 through NEW TITLE 6. Start them at 10, 12, 14, 16, 18, and 20 seconds within that shot, each lasting 1.5 seconds. Please make all these changes together as one edit, so they appear as one new history entry.
