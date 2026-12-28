@@ -10,7 +10,7 @@
 
 **Estimate:** about 5–6
 
-**Waiting on:** the owner's go to queue it (ready, held by the owner on 9 Nov); scope agreement; owner decisions D1–D9; advisor critique; Plan 32 R18-2 (G1–G3 can start now)
+**Waiting on:** —
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
