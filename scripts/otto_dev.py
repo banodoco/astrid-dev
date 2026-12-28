@@ -4863,6 +4863,30 @@ def _dev_remote_tip(repository, branch):
     return tip
 
 
+# GitHub answers a commit it does not hold with 404 (and 422 for an
+# unprocessable reference). The typed status is the production signal
+# (`otto.effects._ApiStatus`); the text covers a transport that reports the same
+# refusal as a bare message — `gh api` writes "Not Found (HTTP 404)", and the
+# local test transport writes "commit unavailable".
+_DEV_COMMIT_MISSING = re.compile(r"\b(?:404|422)\b|\bcommit unavailable\b", re.I)
+
+
+def _dev_commit_missing(exc):
+    """True only when GitHub itself said this commit is not in this repository.
+
+    Every other `_dev_api` failure — a 5xx, a timeout, or `gh_cache` exhausting
+    its retry against a broker blip — is a transport failure. Reading one as a
+    missing commit refused every Plan 142 card with a false
+    `merge <sha> is not a commit in the plan's recorded repositories`
+    (`CHECK [142] R1.x: unmerged dependencies`), nearly writing that to
+    `tasks.md` (#5476, RM#22/8137747536).
+    """
+    status = getattr(exc, "status", None)
+    if isinstance(status, int) and not isinstance(status, bool):
+        return status in (404, 422)
+    return bool(_DEV_COMMIT_MISSING.search(str(exc)))
+
+
 def _dev_merge_repository(ctx, merge, run=None, row=None):
     """The recorded plan repository holding `merge`, and its recorded plan branch.
 
@@ -4880,7 +4904,9 @@ def _dev_merge_repository(ctx, merge, run=None, row=None):
     for repository in candidates:
         try:
             commit = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
-        except ValueError:
+        except ValueError as exc:
+            if not _dev_commit_missing(exc):
+                raise
             continue
         if isinstance(commit, dict) and commit.get("sha") == merge:
             found.append(repository)
