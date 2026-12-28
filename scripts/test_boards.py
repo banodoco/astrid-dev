@@ -434,6 +434,38 @@ class ScheduledReportTest(unittest.TestCase):
             self.assertFalse(post.call_args.kwargs.get("reconcile", False))
             post.return_value.apply.assert_called_once()
 
+    def test_unknown_report_checks_the_same_attempt_once_and_never_resends(self):
+        from otto.send import SendError
+
+        with mock.patch("otto.boards.read_messages", return_value=[]), \
+                mock.patch("otto.boards.post_message") as post:
+            initial, recovery = mock.Mock(), mock.Mock()
+            initial.apply.side_effect = SendError("unknown")
+            recovery.apply.side_effect = SendError("unknown")
+            post.side_effect = [initial, recovery]
+            self.assertIn("unknown", self.invoke(self.args, self.text, 1))
+            self.assertEqual(post.call_count, 2)
+            first, second = post.call_args_list
+            self.assertFalse(first.kwargs.get("reconcile", False))
+            self.assertEqual(second.args, first.args)
+            self.assertEqual(second.kwargs, dict(first.kwargs, reconcile=True))
+            initial.apply.assert_called_once()
+            recovery.needed.assert_called_once()
+            recovery.apply.assert_called_once()
+
+    def test_report_does_not_retry_other_errors_or_unverified_results(self):
+        from otto.send import SendError
+
+        for error in ("authorization", "custody", "confirmation", "store", None):
+            with self.subTest(error=error), mock.patch("otto.boards.read_messages", return_value=[]), \
+                    mock.patch("otto.boards.post_message") as post:
+                if error:
+                    post.return_value.apply.side_effect = SendError(error)
+                post.return_value.confirmed_result.return_value = None
+                self.assertIn(error or "unverified", self.invoke(self.args, self.text, 1))
+                post.assert_called_once()
+                post.return_value.apply.assert_called_once()
+
     def test_native_first_writes_two_roles_and_replay(self):
         """Real routing, send store and readback. Only GitHub is simulated."""
         from otto import boards as native
@@ -452,6 +484,8 @@ class ScheduledReportTest(unittest.TestCase):
                 items.append(dict(id=n, user=author, body=json.loads(payload)["body"],
                                   issue_url="https://api.github.com" + issue, html_url=f"{url}#issuecomment-{n}",
                                   created_at="2026-12-26T14:00:00Z", updated_at="2026-12-26T14:00:00Z"))
+                if n == 2:
+                    raise TimeoutError("provider accepted the second post but lost the acknowledgment")
                 return items[-1]
             self.assertEqual(method, "GET")
             if path == "/user":
@@ -476,6 +510,7 @@ class ScheduledReportTest(unittest.TestCase):
             self.assertIn("already posted", self.invoke(self.review, self.deep))
             boards.save_identity(dict(IDENTITY, name="release-18-lead", board=6098, run="r18"))
             self.assertIn(url + "#issuecomment-2", self.invoke(self.review, self.deep))
+            self.assertIn("already posted", self.invoke(self.review, self.deep))
             self.assertEqual(len(items), 2)
 
     def test_silent_fast_pulse_and_fixed_cadence(self):
