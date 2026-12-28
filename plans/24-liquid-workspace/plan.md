@@ -12,7 +12,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** a start (it is queued) and the App's existing editor seams; **not** the Release 20 engine or any contract freeze — this plan is App UI over the real `PreviewPanel`.
+**Waiting on:** —
 
 **Start here:** [Astrid development skill](../../agent/start.md), [shared run contract](../../agent/shared/run-contract.md), [tasks](tasks.md), [inputs](inputs.md). Status and priority live in the [catalog](../index.md).
 
