@@ -7936,6 +7936,74 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
 
+    def test_release_frees_a_holder_whose_envelope_is_loosely_spaced(self):
+        """#6493: a hand or brokered post may space its envelope loosely (`type:  STATUS `). The
+        dispatcher's own reader holds such a card and reports `HELD … state: unstarted`, and the
+        release path's own effects read it (`_dev_holder_reservations`), so `task release` must
+        free the holder that post records instead of reporting no holder at all."""
+        from types import SimpleNamespace
+        from otto_dev import _dev_task_ready_lines
+
+        self.define()
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        card = (self.plan, "D-1")
+        before = self.tasks.read_text(encoding="utf-8")
+        identity = self.state()["next_comment"]
+        self.append_receipt(
+            f"run: r18-agent-green\nmessage_id: ag-orch-reserved-{identity}\nfrom: manager\n"
+            f"from_session: {self.DISPATCHER}\nto: all\nto_session: all\ntype:  STATUS \n"
+            f"reply_to: none\n\nRESERVATION D-1 holder: {self.WORKER}\n\n"
+            f"<!-- otto:plan:{int(self.plan)}:task:D-1:holder:{self.WORKER} -->")
+        held = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", held=True))
+        self.assertTrue(held[0].startswith(f"HELD [{self.plan}] D-1 by {self.WORKER} "), held)
+        self.assertIn("state: unstarted", held[0], held)
+        release = (*card, "--session", self.DISPATCHER, "--reason", "chat never started")
+        result = self.invoke("task-release", *release, "--expected-holder", self.WORKER)
+        self.assertTrue(result.ok, result.render())
+        # The record on main holds no holder to clear; the RELEASE alone answers the RESERVATION.
+        self.assertEqual(self.tasks.read_text(encoding="utf-8"), before)
+        posted = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"RELEASE D-1 holder: {self.WORKER}\nreason: chat never started", posted)
+        self.assertTrue(self.invoke("task-claim", *card, "--session", self.DISPATCHER,
+                                    "--holder", "worker-b").ok)
+
+    def test_a_batched_reservation_post_holds_every_card_it_names(self):
+        """A dispatcher's batched RESERVATION post carries one marker per card. Reading only the
+        first leaves the rest of the batch looking free to the lane reader while `task release`,
+        `task claim` and `task_dispatch` still hold them (astrid-dev#6493)."""
+        from types import SimpleNamespace
+        from otto_dev import _dev_task_ready_lines
+
+        self.define(two_tasks=True)
+        self.lane(plans=f"{self.plan}. At most 3 open writers and 1 new starts per tick")
+        self.accepted("plan-claim", self.plan, "--session", self.ORCHESTRATOR)
+        self.board = self.state()["issues"][0]["number"]
+        identity = self.state()["next_comment"]
+        markers = "".join(
+            f"\n\nRESERVATION {card} holder: {holder}\n\n"
+            f"<!-- otto:plan:{int(self.plan)}:task:{card}:holder:{holder} -->"
+            for card, holder in (("D-1", self.WORKER), ("D-2", "worker-b")))
+        self.append_receipt(
+            f"run: r18-agent-green\nmessage_id: ag-orch-batch-{identity}\nfrom: manager\n"
+            f"from_session: {self.DISPATCHER}\nto: all\nto_session: all\ntype: STATUS\n"
+            f"reply_to: none{markers}")
+        held = [line for line in _dev_task_ready_lines(
+            self.workspace, SimpleNamespace(lane="dp", held=True)) if line.startswith("HELD")]
+        self.assertEqual([line.split(" by ")[0] for line in held],
+                         [f"HELD [{self.plan}] D-1", f"HELD [{self.plan}] D-2"], held)
+        self.assertIn(f"by {self.WORKER} ", held[0], held)
+        self.assertIn("by worker-b ", held[1], held)
+        # Each held card is its own release, and the batch's tail is not refused as unheld.
+        released = self.invoke("task-release", self.plan, "D-2", "--session", self.DISPATCHER,
+                               "--expected-holder", "worker-b", "--reason", "never started")
+        self.assertTrue(released.ok, released.render())
+        remaining = [line for line in _dev_task_ready_lines(
+            self.workspace, SimpleNamespace(lane="dp", held=True)) if line.startswith("HELD")]
+        self.assertEqual([line.split(" by ")[0] for line in remaining],
+                         [f"HELD [{self.plan}] D-1"], remaining)
+
     def test_release_of_a_reservation_only_stale_hold_unblocks_accept(self):
         from types import SimpleNamespace
         from otto_dev import _dev_task_ready_lines

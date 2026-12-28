@@ -3306,19 +3306,18 @@ def _dev_open_reservation(ctx, board, card):
     holder = None
     for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
-        header = body.split("\n\n", 1)[0]
         reservation = marker.search(body)
-        if reservation and re.search(r"(?m)^type: STATUS$", header):
+        kind = _dev_post_fields(body).get("type")
+        if reservation and kind == "STATUS":
             # One open RESERVATION per card: a claim while another holder's is open is refused, so
             # its post must not re-point the card and strand the holder still working on it
             # (Plan 17 38-L6, #2686 7606334471).
             if holder is None or holder == reservation[1]:
                 holder = reservation[1]
             continue
-        if holder and re.search(r"(?m)^type: (?:RELEASE|MERGED)$", header) and answer.search(body):
+        if holder and kind in ("RELEASE", "MERGED") and answer.search(body):
             # Only the holder the RELEASE frees loses its hold: a RELEASE naming another holder
             # answers that holder's claim, and a MERGED or hand-written RELEASE names none.
-            kind = re.search(r"(?m)^type: (RELEASE|MERGED)$", header)[1]
             named = _dev_release_holder(kind, card, body)
             if named is None or named == holder:
                 holder = None
@@ -3334,7 +3333,7 @@ def _dev_holder_chain(ctx, board, card):
     for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
         reservation = marker.search(body)
-        if reservation and re.search(r"(?m)^type: STATUS$", body.split("\n\n", 1)[0]):
+        if reservation and _dev_post_fields(body).get("type") == "STATUS":
             chain.append((reservation[1], item.get("id") or 0))
     return chain
 
@@ -3626,13 +3625,20 @@ def _dev_unbranched_repositories(ctx, row):
     return sorted(name for name in _dev_card_repositories(row) if name.casefold() not in recorded)
 
 
+def _dev_post_fields(body):
+    """A post's envelope fields, read from its header paragraph: one home for what a post says it
+    is. A hand or brokered post may space its header line loosely (`type:  STATUS `), and a reader
+    matching that line literally sees no post where this reader sees a STATUS — reporting no holder
+    for a card the board (and the dispatcher's own reader) still holds (astrid-dev#6493)."""
+    return dict(_DEV_HEADER_FIELD.findall(body.split("\n\n", 1)[0]))
+
+
 def _dev_board_posts(comments):
     """Mailbox posts on a plan board, oldest first: id, time, header fields, body."""
     posts = []
     for item in sorted(comments, key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
-        header = body.split("\n\n", 1)[0]
-        fields = dict(_DEV_HEADER_FIELD.findall(header))
+        fields = _dev_post_fields(body)
         if "type" not in fields:
             continue
         created = item.get("created_at")
@@ -4058,17 +4064,25 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
         body, kind = post["body"], post["kind"]
         if kind == "BLOCKED":
             seen_blocks.update(_dev_post_ids(post))
-        found = marker.search(body)
-        if found and kind == "STATUS":
-            # One open RESERVATION per card: a claim while another holder's is open is refused
+        found = list(marker.finditer(body)) if kind == "STATUS" else []
+        if found:
+            # Every marker holds its own card: a dispatcher's batched RESERVATION post carries one
+            # per card, and reading only the first leaves the rest of the batch looking free while
+            # `task release` still reads them held (astrid-dev#6493). One open RESERVATION per
+            # card: a claim while another holder's is open is refused
             # (`_dev_reservation_problems`), so a duplicate RESERVATION post must not re-point the
             # card and strand the holder still working on it (Plan 17 38-L6, #2686 7606334471).
-            if found[1] in held and (held[found[1]]["holder"] != found[2] or held[found[1]]["retained"]):
-                continue
-            held[found[1]] = {"card": found[1], "holder": found[2], "reservation": post["id"],
-                              "reservation_ids": _dev_post_ids(post), "chat": None,
-                              "base": None, "stop": None, "retained": False, "ref": post["id"], "resume": None,
-                              "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(), "answer": None}
+            for found_card in found:
+                if (found_card[1] in held
+                        and (held[found_card[1]]["holder"] != found_card[2]
+                             or held[found_card[1]]["retained"])):
+                    continue
+                held[found_card[1]] = {
+                    "card": found_card[1], "holder": found_card[2], "reservation": post["id"],
+                    "reservation_ids": _dev_post_ids(post), "chat": None,
+                    "base": None, "stop": None, "retained": False, "ref": post["id"], "resume": None,
+                    "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(),
+                    "answer": None}
             continue
         if kind in ("RELEASE", "MERGED"):
             for card, entry in list(held.items()):
@@ -5870,7 +5884,7 @@ def _dev_reservation_comment(workspace, ctx, board, card):
     for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
         hit = marker.search(body)
-        if not hit or not re.search(r"(?m)^type: STATUS$", body.split("\n\n", 1)[0]):
+        if not hit or _dev_post_fields(body).get("type") != "STATUS":
             continue
         try:
             found = (hit[1], _dev_parse_message(workspace, body).message_id)
@@ -6732,11 +6746,11 @@ def _dev_released_holder(ctx, board, card):
     holder, released = None, False
     for item in sorted(_dev_comments(ctx, board), key=lambda found: found.get("id") or 0):
         body = item.get("body") or ""
-        header = body.split("\n\n", 1)[0]
+        kind = _dev_post_fields(body).get("type")
         reservation = marker.search(body)
-        if reservation and re.search(r"(?m)^type: STATUS$", header):
+        if reservation and kind == "STATUS":
             holder, released = reservation[1], False
-        elif holder and re.search(r"(?m)^type: RELEASE$", header) and answer.search(body):
+        elif holder and kind == "RELEASE" and answer.search(body):
             released = True
     return holder if released else None
 
