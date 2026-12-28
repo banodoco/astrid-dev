@@ -434,13 +434,22 @@ def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
             and proof_workflow == DEFAULT_PROOF_WORKFLOW)
 
 
+def _proof_difference(expected: str, values: list[str]) -> str:
+    """Keep author input bounded and redacted in durable refusal records."""
+    def display(value: str) -> str:
+        return _cut(redact(" ".join(value.split())), 400) or "<missing>"
+
+    return f"expected {display(expected)}, received {display(' | '.join(values))}"
+
+
 def check_push_trailer(message, selectors, *, repo=None):
     """Match the stock Agent and App workflows' git trailer parser, without a card fallback."""
     parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
     values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
     if (parsed.returncode or not selectors or values != [selectors]
             or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
-        raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+        raise ProofError("expected exactly one matching Proof trailer on the pushed commit. "
+                         + _proof_difference(selectors, values))
     if repo == "banodoco/astrid-app" and not all(_APP_SELECTOR_RE.fullmatch(word) for word in selectors.split()):
         raise ProofError("expected App focused proof Vitest file selectors")
 
@@ -1324,6 +1333,22 @@ FARM_OUT_NOTE = (
     "write yourself only what needs your judgment, and name each helper call in your reply.\n")
 
 
+def _proof_instruction(spec: CardSpec, *, native: bool) -> str:
+    """Use the same selectors the runner will check, separate from the local command."""
+    selectors = extract_proof_selectors("", spec.proof, spec.repo)
+    action = "Return" if native else "Put on your last commit"
+    instruction = (
+        f"{action} exactly one trailer line, `Proof: {selectors or '<selectors>'}`. "
+        "Include all and only the declared test files, separated by spaces. "
+        "Never include the command, options or prose in the trailer.")
+    if not selectors:
+        instruction += " Replace <selectors> with the focused test paths."
+    if spec.repo != "banodoco/astrid-app":
+        instruction += (" You may use pytest node IDs within those same files, covering every file. "
+                        "Use repo-rooted paths for tests run from inside a subpack.")
+    return instruction
+
+
 def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_branch: str,
                              plan_folder: str, *, provider: str = "muse",
                              start_ref: str | None = None, native: bool = False) -> str:
@@ -1331,7 +1356,6 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
               "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
                    if native else f"Commit on {task_branch}, cut from that SHA.")
-    trailer = "Return" if native else "Put them on your last commit as"
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
         f"created by dispatcher {spec.lane}-deployer-manager. "
@@ -1344,8 +1368,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
         f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
-        f"{trailer} a trailer line, `Proof: <selectors>`: the selectors above, echoed, or pytest "
-        f"node ids inside those same files (every one of them, and nothing else).\n"
+        f"{_proof_instruction(spec, native=native)}\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
         f"posts READY-PROOF or BLOCKED when you finish, "
@@ -2064,9 +2087,8 @@ def run_card(
         if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
-                       "one COMMIT <repo-relative file> line per changed file, then a single "
-                       "Proof: <selectors> line naming the card's focused tests, echoed, or pytest "
-                       "node ids inside those same files, and nothing else. Do not list directories.\n")
+                       "one COMMIT <repo-relative file> line per changed file, then the single "
+                       "proof trailer specified above and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
         stage = f"{provider} exec"
         if provider == "deepseek-flash":
@@ -2180,10 +2202,12 @@ def run_card(
 
         def verify_selectors():
             expected = extract_proof_selectors("", spec.proof, spec.repo)
-            if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
+            trailers = _PROOF_TRAILER_RE.findall(commit_msg)
+            if (not selectors or len(trailers) > 1
                     or (expected and not proof_selectors_match(
                         selectors, expected, repo=spec.repo, scope=spec.scope, worktree=worktree_path))):
-                raise ProofError("missing focused selectors or Proof trailer differs from the card")
+                raise ProofError("missing focused selectors or Proof trailer differs from the card. "
+                                 + _proof_difference(expected, trailers))
             if event == "push":
                 check_push_trailer(commit_msg, selectors, repo=spec.repo)
 
