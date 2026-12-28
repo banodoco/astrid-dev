@@ -977,7 +977,7 @@ def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None):
                 with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
                     f.write(str(Path(ledger).resolve()))
                 os.link(f.name, prompt.with_name(NATIVE_LEDGER))
-        record_take(prompt, agent=agent, identity=modal.runner_identity(), model=model,
+        record_take(prompt, native_agent=agent, identity=modal.runner_identity(), model=model,
                     taken_at=datetime.now(timezone.utc).isoformat())
         refresh_consumer(state_dir, agent, holder=holder)
         return dict(row, native_agent=agent, instructions=prompt.read_text())
@@ -1296,7 +1296,7 @@ def native_handoff(row, *, now=None):
     claimed = row.get("model")
     if row.get("managed_profile"):
         claimed = f"{claimed} (requested)"
-    agent = row.get("native_agent") or journal.get("agent")
+    agent = row.get("native_agent") or journal.get("native_agent")
     replied = bool(answer is not None and answer.exists())
     first_output = journal.get("first_output") or row.get("first_output_at")
     checkpoint = journal.get("checkpoint") or row.get("checkpoint")

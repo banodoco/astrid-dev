@@ -1396,7 +1396,7 @@ class TaskDispatchTests(unittest.TestCase):
         prompt.with_name("author.txt").write_text("author", encoding="utf-8")
         prompt.with_name("author.log").write_text("COMMIT docs/a\n", encoding="utf-8")
         prompt.with_name("relay.json").write_text(json.dumps(dict(
-            agent="author", model="example-parent-model", identity=d.modal.runner_identity(),
+            native_agent="author", model="example-parent-model", identity=d.modal.runner_identity(),
             taken_at="2026-12-28T13:04:00+00:00", started_at="2026-12-28T13:04:01+00:00")), encoding="utf-8")
         taken = d.native_handoff(row, now=self.NOW)
         self.assertEqual((taken["state"], taken["agent"], taken["observed_model"]),
@@ -1429,7 +1429,7 @@ class TaskDispatchTests(unittest.TestCase):
                                    native_agent="codex-r19-motion", taken_at="2026-12-28T13:25:28.154000+00:00",
                                    model="gpt-6.3-astra", observed_model="aws/us.anthropic.claude-sonnet-5-5")
         prompt.with_name("author.txt").write_text("codex-r19-motion", encoding="utf-8")
-        self.save_handoff(row, prompt, agent="codex-r19-motion", exit=-15, model="aws/us.anthropic.claude-sonnet-5-5",
+        self.save_handoff(row, prompt, native_agent="codex-r19-motion", exit=-15, model="aws/us.anthropic.claude-sonnet-5-5",
                           identity=d.modal.process_identity(2 ** 22 + 7),
                           taken_at="2026-12-28T13:25:28.154000+00:00")
         handoff = d.native_handoff(row, now=datetime(2026, 12, 28, 13, 40, tzinfo=timezone.utc))
@@ -1450,7 +1450,7 @@ class TaskDispatchTests(unittest.TestCase):
                                    native_agent="glm-runner", taken_at="2026-12-28T13:45:50+00:00")
         prompt.with_name("author.txt").write_text("glm-runner", encoding="utf-8")
         prompt.with_name("author.log").write_text("35 successes\n", encoding="utf-8")
-        self.save_handoff(row, prompt, agent="glm-runner", identity=d.modal.runner_identity(),
+        self.save_handoff(row, prompt, native_agent="glm-runner", identity=d.modal.runner_identity(),
                           taken_at="2026-12-28T13:45:50+00:00", started_at="2026-12-28T13:45:51+00:00",
                           first_output="2026-12-28T13:46:05+00:00", checkpoint="35 successes by 13:51:41")
         handoff = d.native_handoff(row, now=datetime(2026, 12, 28, 14, 20, tzinfo=timezone.utc))
@@ -1465,7 +1465,7 @@ class TaskDispatchTests(unittest.TestCase):
         """#6472 item 2: the permit names a requested model and the taker reports the one it ran;
         both are kept, because a requested model is not evidence of the one that ran."""
         row, prompt = self.handoff(model="gpt-6.3-astra", managed_profile="modal-v1")
-        self.save_handoff(row, prompt, agent="author", model="aws/us.anthropic.claude-sonnet-5-5")
+        self.save_handoff(row, prompt, native_agent="author", model="aws/us.anthropic.claude-sonnet-5-5")
         handoff = d.native_handoff(row, now=self.NOW)
         self.assertEqual(handoff["claimed_model"], "gpt-6.3-astra (requested)")
         self.assertEqual(handoff["observed_model"], "aws/us.anthropic.claude-sonnet-5-5")
