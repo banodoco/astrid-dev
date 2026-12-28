@@ -19,8 +19,13 @@ REVISION = "0000000000000000000000000000000000000000"
 def _copy_tree(destination: Path) -> None:
     # Generated skill packages are disposable, and their repo links can cycle
     # back into this checkout; never include them in golden fixtures.
-    ignored = shutil.ignore_patterns(".git", ".otto", ".generated", "__pycache__", "fixtures")
+    ignored = shutil.ignore_patterns(".git", ".otto", ".generated", "__pycache__")
     shutil.copytree(ROOT, destination, ignore=ignored, dirs_exist_ok=True, symlinks=True)
+    # Ignore patterns match by name at any depth, so "fixtures" would also drop
+    # every committed fixtures/ tree elsewhere (agent-tests, plans/*/evidence,
+    # releases/*/evidence) that the checked trees link into. Exclude golden's own
+    # inputs by path instead, leaving those other trees intact in the copy.
+    shutil.rmtree(destination / "scripts" / "fixtures", ignore_errors=True)
 
 
 def _errors(root: Path) -> list[str]:

@@ -62,6 +62,26 @@ class GoldenTests(unittest.TestCase):
             self.assertTrue((target / "skills/legacy.md").is_symlink())
             self.assertFalse((target / ".generated").exists())
 
+    def test_golden_copy_keeps_committed_fixtures_but_excludes_golden_inputs(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory(prefix="golden-fixtures-scope-") as tmp:
+            root = Path(tmp)
+            source = root / "source"
+            (source / "scripts/fixtures").mkdir(parents=True)
+            (source / "scripts/fixtures/keep.txt").write_text("input\n", encoding="utf-8")
+            (source / "plans/1-x/evidence/fixtures").mkdir(parents=True)
+            (source / "plans/1-x/evidence/fixtures/README.md").write_text("spec\n", encoding="utf-8")
+            (source / "plans/1-x/evidence/README.md").write_text(
+                "[`fixtures/`](fixtures/README.md)\n", encoding="utf-8")
+            target = root / "copy"
+            with patch.object(golden, "ROOT", source):
+                golden._copy_tree(target)
+            # A committed fixtures/ tree outside scripts/ survives, link and all.
+            self.assertTrue((target / "plans/1-x/evidence/fixtures/README.md").is_file())
+            self.assertTrue((target / "plans/1-x/evidence/README.md").is_file())
+            # Golden's own inputs stay out of the copy.
+            self.assertFalse((target / "scripts/fixtures").exists())
+
     def test_deleting_a_status_field_in_a_scratch_copy_fails_the_oracle(self):
         with tempfile.TemporaryDirectory(prefix="astrid-golden-negative-") as directory:
             root = Path(directory) / "repo"
