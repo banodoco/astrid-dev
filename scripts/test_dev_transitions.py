@@ -11374,6 +11374,63 @@ class DevApiCredentialFallbackTests(unittest.TestCase):
                     "POST", "/repos/o/r/issues/1/comments", {"body": "x"})
 
 
+class DevApiPayloadEncodingTests(unittest.TestCase):
+    """A Dev REST write hands Otto's transport a serialized JSON body (#5476).
+
+    `otto.effects.github_api` passes its `payload` straight to `http.client`,
+    which accepts only bytes or text, so a mapping body makes every
+    `task close`/`plan complete` PATCH die as "GitHub board request could not
+    be verified" (Otto catches the TypeError). Dev must encode like Otto's own
+    board effects do.
+    """
+
+    ENDPOINT = "/repos/banodoco/astrid-dev/issues/comments/8052108311"
+
+    def _send(self, payload):
+        from unittest import mock
+
+        import otto_dev
+
+        sent = []
+
+        def transport(method, endpoint, body=None, *, credentials=None):
+            # http.client refuses a mapping; only bytes or text reach the wire.
+            if not isinstance(body, (bytes, str)):
+                raise TypeError("can't concat str to bytes")
+            sent.append((method, endpoint, body))
+            return {"id": 8052108311,
+                    "html_url": "https://github.com/banodoco/astrid-dev/issues/5476"
+                                "#issuecomment-8052108311"}
+
+        with mock.patch("otto.effects.github_api", side_effect=transport), \
+                mock.patch.object(otto_dev, "_dev_api_credentials", return_value=object()):
+            result = otto_dev._dev_api_send("PATCH", self.ENDPOINT, payload)
+        return result, sent
+
+    def test_a_write_reaches_the_transport_as_json_bytes(self):
+        import json
+
+        result, sent = self._send({"body": "line one"})
+        method, endpoint, body = sent[0]
+        self.assertEqual((method, endpoint), ("PATCH", self.ENDPOINT))
+        self.assertIsInstance(body, bytes)
+        self.assertEqual(json.loads(body), {"body": "line one"})
+        self.assertEqual(result["id"], 8052108311)
+
+    def test_a_non_ascii_body_is_encoded_as_ascii_bytes(self):
+        import json
+
+        _result, sent = self._send({"body": "café — ünïcode"})
+        body = sent[0][2]
+        body.decode("ascii")  # never a latin-1 mangling of the declared UTF-8 JSON
+        self.assertEqual(json.loads(body), {"body": "café — ünïcode"})
+
+
+class AstridDevCleanMainStagingTests(unittest.TestCase):
+    """Running `astrid_dev.py task accept|close|claim|release` on a clean `main` checkout
+    stages the `tasks.md` edit onto a local `records/...` branch via a temporary worktree
+    so `scripts/task_dispatch.py:current()` never sees a dirty controller tree."""
+
 class AstridDevTransitionInPlaceTests(unittest.TestCase):
     """Running `astrid_dev.py task accept|close|claim|release` runs the transition in the checkout it
     was given and writes only the record it names: `task close` and `task accept` post the close on
