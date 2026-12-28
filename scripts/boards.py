@@ -425,6 +425,7 @@ def post_report(args, identity, board, text):
                              post_message, read_messages)
     from otto.comms import plan_checkin, plan_dive_record, reconcile_posted, require_log_home
     from otto.checkin import parse_checkin
+    from otto.send import SendError
     from board_progress import check_continuity, commitments
 
     config = get_workspace().config
@@ -488,10 +489,19 @@ def post_report(args, identity, board, text):
                 return 0
     # A new slot requires an initial send. Otto's reconcile-only mode
     # rejects absent operations as pending, even on a pristine log.
-    effect = post_message(repo, board, message, run=run, actor=role, actor_session=session,
-                          extra_types=extra)
+    options = dict(run=run, actor=role, actor_session=session, extra_types=extra)
+    effect = post_message(repo, board, message, **options)
     effect.needed()
-    effect.apply()
+    try:
+        effect.apply()
+    except SendError as exc:
+        if exc.code != "unknown":
+            raise
+        # A lost acknowledgment can leave a delivered report marked attempted.
+        # Verify that exact attempt once. Reconcile-only refuses a new send.
+        effect = post_message(repo, board, message, **options, reconcile=True)
+        effect.needed()
+        effect.apply()
     result = effect.confirmed_result()
     if not result:
         raise ValueError(f"unverified {message_id}, reconcile before retry")
