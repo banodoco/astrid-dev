@@ -123,6 +123,23 @@ class DeliveryCompositionTests(unittest.TestCase):
         # In this model, no assessment or completion action is implied.
         self.assertFalse(hasattr(graph, "close_gap"))
 
+    def test_a_lane_spanning_releases_places_no_project_in_a_release_it_left_out(self):
+        self.write("releases/16.md", "# Release 16 — Next\n\n**Release:** 16\n**State:** Draft\n\n"
+                   "## Included plans\nNone yet\n")
+        self.write("releases/15/briefs/demo.md",
+                   "# Lane brief — Demo\n\n**Lane:** demo\n**Releases:** 15, continuing in 16\n\n"
+                   "## Plans and order\n\n| Plan | Release | Starts when | Branches |\n"
+                   "| --- | --- | --- | --- |\n"
+                   "| [72](../../../plans/72-demo/plan.md) | 15 | now | main |\n")
+        graph = load_delivery(self.root)
+        lane = RecordRef("lane", "demo")
+        self.assertEqual(sorted(edge.source.id for edge in graph.incoming(lane, "has-lane")),
+                         ["15", "16"])
+        self.assertEqual([edge.target.id for edge in graph.outgoing(lane, "includes-project")],
+                         ["72"])
+        goal = RecordRef("goal", "pillar:shared/finish-work")
+        self.assertEqual([path.release.id for path in deliveries_for_goal(graph, goal)], ["15"])
+
     def test_frozen_issue_route_is_a_different_composition(self):
         graph = load_delivery(self.root)
         self.assertEqual(

@@ -32,7 +32,8 @@ from project_contract import (
     GAP_LINK, PLAN_FOLDER, VISION_GAPS, VISION_ROLE, plan_gap_links, project_number,
 )
 from records import (GAP_ID, GAPS, PROJECTS, RELEASES, VISION, RELEASE_ID,
-                     RELEASE_PLAN_LINE, RELEASE_TITLE, issue_row_pattern, release_brief)
+                     LANE_PLAN_FILE, RELEASE_PLAN_LINE, RELEASE_TITLE, is_lane_brief,
+                     issue_row_pattern, lane_brief, release_brief)
 from workspace import CheckedPattern, get_workspace
 from relationships import RecordRef, Relationship, RelationshipError, _SCHEMA
 from vision_subject import CHARACTERISTIC, SECTION, parse_subject
@@ -254,9 +255,13 @@ def _collect_delivery(root: Path) -> tuple[
                 f"Release {path.stem} from the filename")
         # The strict reader accepted one matching release title and field.
         heading = RELEASE_TITLE.search(text)
+        # Otto's delivery guards read an opened Draft release as the current one.
+        state = brief["state"]
+        if state == "Draft" and re.match(r"\d", brief["opened"] or ""):
+            state = "Active"
         records.append(Record(
             release, SourceLocation(provenance, _line(text, heading.start())),
-            title=brief["title"], status=brief["state"]))
+            title=brief["title"], status=state))
         membership_lines = _section_lines(text, "Included plans", RELEASE_PLAN_LINE)
         for membership, line in zip(brief["plans"], membership_lines, strict=True):
             number, folder = membership["number"], membership["folder"]
@@ -275,6 +280,45 @@ def _collect_delivery(root: Path) -> tuple[
                     seen_issues.add(issue)
                 links.append(Relationship(
                     issue, "listed-in", release, "frozen", provenance, line))
+
+    # A lane is one lane brief: its **Releases:** header places it in releases
+    # and its Plans and order table names its projects. The lane-briefs check
+    # owns the brief's shape, so a brief naming no known release or plan is left out.
+    release_states = {record.ref: record.status for record in records if record.ref.kind == "release"}
+    numbers = {folder: number for number, folder in project_folders.items()}
+    for path in sorted((root / RELEASES).glob("*/briefs/*.md")):
+        require_authored_source(path)
+        text = path.read_text(encoding="utf-8")
+        if not is_lane_brief(text):
+            continue
+        provenance = path.relative_to(root).as_posix()
+        brief = lane_brief(text, provenance)
+        releases = [ref for number in dict.fromkeys(brief["releases"])
+                    if (ref := RecordRef("release", str(number))) in release_states]
+        folders = dict.fromkeys(
+            matched.group(1) for row in brief["plans"]
+            if row["path"] and (matched := LANE_PLAN_FILE.fullmatch(row["path"]))
+            and matched.group(1) in numbers)
+        if not brief["lane"] or not releases or not folders:
+            continue
+        lane = RecordRef("lane", brief["lane"])
+        # The brief's State holds while one of its releases is open. Once all have
+        # shipped the lane is history; before any has opened it is only queued.
+        # The lane-briefs check already proves a done lane's plans are finished.
+        states = {release_states[ref] for ref in releases}
+        status = ("closed" if brief["state"] == "done" else brief["state"] if "Active" in states
+                  else "historical" if states == {"Released"} else "queued")
+        records.append(Record(lane, SourceLocation(
+            provenance, _line(text, text.index("**Lane:**"))), status=status))
+        releases_line = _line(text, text.index("**Releases:**"))
+        links.extend(Relationship(release, "has-lane", lane, "delivery",
+                                  provenance, releases_line) for release in releases)
+        for folder in folders:
+            row_line = _section_lines(text, "Plans and order", re.compile(
+                r".*" + re.escape(f"{folder}/plan.md") + r".*"))[0]
+            links.append(Relationship(
+                lane, "includes-project", RecordRef("project", numbers[folder]),
+                "included", provenance, row_line))
 
     return tuple(records), tuple(links), tuple(enablers)
 
