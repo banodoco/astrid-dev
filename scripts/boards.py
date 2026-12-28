@@ -526,6 +526,24 @@ def run_post(args) -> int:
     return 0
 
 
+
+def run_reset_reserved(args) -> int:
+    """Clear one orphaned pre-attempt `reserved` row in the shared board send store.
+
+    A send interrupted between reserving and posting leaves a row no later attempt may take. Otto
+    owns the fail-closed custody check; this is the Astrid Dev front door to it, so recovery is a
+    `boards.py` command rather than manual SQLite access (#5476).
+    """
+    from otto.boards import reset_board_reserved
+    result = reset_board_reserved(args.operation_id, args.attempt_id,
+                                  evidence=args.evidence, dry_run=args.dry_run)
+    if args.json:
+        print(json.dumps(result, sort_keys=True))
+    else:
+        print(f"{result['status']}: {result['operation_id']} attempt={result['attempt_id']}")
+    return 0
+
+
 def run_inbox(args) -> int:
     identity = load_identity()
     require_identity(identity, ("name", "session"))
@@ -596,6 +614,15 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--all", action="store_true", help="every post, not only those addressed to this session")
     i.add_argument("--peek", action="store_true", help="do not advance the saved read position")
     i.add_argument("--json", action="store_true")
+    rs = sub.add_parser(
+        "reset-reserved",
+        help="Clear one orphaned pre-attempt reserved row in the shared board send store "
+             "(Otto's `board reset-reserved`; requires OTTO_BOARD_SEND_STORE and OTTO_BOARD_POSTER)")
+    rs.add_argument("--operation-id", required=True, help="exact operation_id of the orphaned reserved row")
+    rs.add_argument("--attempt-id", required=True, help="exact attempt_id recorded on the reserved row")
+    rs.add_argument("--evidence", required=True, help="operator evidence explaining why the reservation is orphaned")
+    rs.add_argument("--dry-run", action="store_true", help="verify custody preconditions without modifying SQLite")
+    rs.add_argument("--json", action="store_true")
     for command in (w, po, i):
         command.add_argument("--as", dest="as_name", metavar="NAME",
                              help="your mailbox name: selects ~/.config/astrid/identities/NAME.json")
@@ -604,6 +631,12 @@ def main(argv: list[str] | None = None) -> int:
         import board_progress
         try:
             return board_progress.preflight(args.plan, args.cards, args.checkout)
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if args.command == "reset-reserved":
+        try:
+            return run_reset_reserved(args)
         except (ValueError, OSError) as exc:
             print(exc, file=sys.stderr)
             return 1

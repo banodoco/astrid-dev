@@ -561,5 +561,55 @@ class ScheduledReportTest(unittest.TestCase):
         self.assertEqual(git("rev-parse", "HEAD"), sha)
 
 
+class ResetReservedTest(unittest.TestCase):
+    """`reset-reserved` clears exactly the orphan a send left between reserve and attempt (#5476)."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.store = str(Path(self.dir.name) / "sends.sqlite3")
+        self.poster = "astrid-worker-c954b8f9"
+        patcher = mock.patch.dict("os.environ", {
+            "OTTO_BOARD_SEND_STORE": self.store, "OTTO_BOARD_POSTER": self.poster})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def seed_reserved(self):
+        from otto.send import Destination, SQLiteStore, SendSpec
+        sqlite = SQLiteStore(self.store)
+        spec = SendSpec(operation_id="op-1", workspace="astrid-dev", record="record-1",
+                        destination=Destination("github", "banodoco/astrid-dev", self.poster, self.poster),
+                        content_digest="a" * 64, approval_id="approval-1")
+        self.assertTrue(sqlite.claim(spec, "at-1"))
+        return sqlite
+
+    def run_main(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = boards.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_reports_without_clearing_and_the_real_call_clears_one_row(self):
+        sqlite = self.seed_reserved()
+        code, out, err = self.run_main("reset-reserved", "--operation-id", "op-1", "--attempt-id", "at-1",
+                                       "--evidence", "interrupted before send", "--dry-run")
+        self.assertEqual(code, 0, err)
+        self.assertIn("would-reset: op-1 attempt=at-1", out)
+        self.assertEqual(sqlite.read("op-1").state, "reserved")
+        code, out, err = self.run_main("reset-reserved", "--operation-id", "op-1", "--attempt-id", "at-1",
+                                       "--evidence", "interrupted before send")
+        self.assertEqual(code, 0, err)
+        self.assertIn("reset: op-1 attempt=at-1", out)
+        self.assertIsNone(sqlite.read("op-1"))
+
+    def test_a_mismatched_attempt_is_refused_and_leaves_the_fence(self):
+        sqlite = self.seed_reserved()
+        code, _, err = self.run_main("reset-reserved", "--operation-id", "op-1", "--attempt-id", "other",
+                                     "--evidence", "guess")
+        self.assertEqual(code, 1)
+        self.assertTrue(err)
+        self.assertEqual(sqlite.read("op-1").state, "reserved")
+
+
 if __name__ == "__main__":
     unittest.main()
