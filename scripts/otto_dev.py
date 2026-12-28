@@ -3036,8 +3036,10 @@ def _dev_task_claim_guard(workspace, args):
         closures = _dev_plan_closures(ctx)
         closure = closures.get(row.task_id)
         if closure:
+            # The board is where the close is read (`task ready`, `plan complete`, `release status`
+            # all take it from there); main's row catches up in the next records PR that touches it.
             return [f"{row.task_id}: closed on the plan board ({closure['url'] or 'comment ' + closure['id']}); "
-                    "its tick is not on main yet: land the progress PR instead of claiming it again"]
+                    "nothing to claim"]
         # A holder the board released no longer holds the card, though main still names it.
         if _dev_names_releasable_holder(ctx, row):
             row = _dev_admission_row(ctx, row, _dev_plan_posts(ctx))
@@ -3234,12 +3236,11 @@ def _dev_task_ready_run(workspace, args):
         # A routed ([~]) or declined row is resolved elsewhere: not a card to claim.
         if _dev_resolved_elsewhere(row, ctx):
             return None
-        closure = closures.get(row.task_id)
-        if closure:
-            # Closed by task close or accept, whose tick is still only in a progress checkout:
-            # not a card to offer or hold, and the debt stays visible until the progress PR lands.
-            return "CHECK", (f"{row.task_id}: closed on the board ({closure['url'] or 'comment ' + closure['id']}); "
-                             "its tick is not on main yet — land the progress PR")
+        if row.task_id in closures:
+            # `task close` and `task accept` record the close on the plan board, which is where
+            # every reader takes it; a row whose tick has not reached this checkout yet owes
+            # nothing and is no card to offer or hold (`_dev_board_closed_row` rebuilds the tick).
+            return None
         try:
             # A holder released on the board holds nothing, though main's Progress still names it.
             row = _dev_admission_row(ctx, row, posts)
@@ -8014,7 +8015,12 @@ def _dev_complete_verify(workspace, args):
         return bool(found and int(found[1]) > int(ctx.release)
                     and (_DEV_CARRIED_OPEN.fullmatch(row.progress) or _DEV_CARRIED_NOTE.fullmatch(row.progress)))
 
-    open_rows = [row.task_id for row in ctx.rows if not _dev_closed(row, ctx) and not carried(row)]
+    # A card the plan's own board shows closed is closed, whether or not its tick has reached this
+    # checkout's tasks.md: `task close` and `task accept` record the close on the board, and the
+    # records PR that ticks the row lands whenever it lands.
+    closures = _dev_plan_closures(ctx)
+    open_rows = [row.task_id for row in ctx.rows
+                 if not _dev_closed(row, ctx) and not carried(row) and row.task_id not in closures]
     if not ctx.rows or open_rows:
         raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
     board = _dev_board(ctx, allow_closed=True)
@@ -8042,6 +8048,7 @@ def _dev_complete_verify(workspace, args):
         merge_lookup[row.task_id] = outcome
 
     for row in ctx.rows:
+        row = _dev_board_closed_row(ctx, row, closures) or row
         if not _DEV_REVIEW.fullmatch(row.task_id):
             if _dev_is_38_continuation(ctx, row):
                 _dev_dependency_merge(ctx, row, board, _dev_board_run(workspace, board))

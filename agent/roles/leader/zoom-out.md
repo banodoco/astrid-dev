@@ -22,7 +22,7 @@ Run it at once, whatever the cadence, in these cases:
 - the freeze is 24 hours away;
 - the owner has stepped in;
 - any unit has not moved for 6 hours;
-- an active plan has ticked no row in 24 hours (`no-output` in the health command);
+- an active plan has ticked no row and closed no card on its board in 24 hours (`no-output` in the health command);
 - three or more sessions were silent at the same moment (`silence`, its "at once" line).
 
 The cadence and its end condition sit in the release page's Check-ins table. Scheduling follows [check-in](../../shared/workstreams/check-in.md#schedule-and-resume). The zoom-out has its own scheduled pointer. A clause about it inside the hourly prompt is not a schedule: in Release 17 that ran 2 of about 10 zoom-outs, and the core lane's day without output went unseen (5 Dec 2026).
@@ -33,8 +33,8 @@ One `ZOOM` post on the Lead board that opens with the count of cards done, names
 
 ## Inputs
 
-- `python3 scripts/boards.py health <N> --hours 6`, on a freshly pulled `main`. Its `output` signal lists the cards ticked done in the window per active plan and the total; `no-output` and `silence` give each plan's 24-hour stall and every silence gap.
-- `python3 scripts/astrid_dev.py release status <N> --check`.
+- `python3 scripts/boards.py health <N> --hours 6`, on a freshly pulled `main`. Its `output` signal lists the cards ticked done in the window per active plan and the total, counting a card the plan's board closed in that window whether or not its tick has reached `main`; `no-output` and `silence` give each plan's 24-hour stall and every silence gap.
+- `python3 scripts/astrid_dev.py release status <N> --cards` (a Draft page holds no plan status snapshot).
 - The release page.
 - Each lane board since the last zoom-out.
 - CI runs, their real durations and their logs.

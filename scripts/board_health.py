@@ -703,11 +703,39 @@ def _done(progress: str) -> bool:
     return bool(DONE.match(progress))
 
 
+def _settled_on_board(ctx: Context, folder: str, cutoff) -> tuple[frozenset, frozenset]:
+    """(cards the plan's board closed in the window, cards it closed at all) for one plan.
+
+    `task close` and `task accept` record a close on the plan board, which is where every reader
+    takes it from: the row's tick reaches `tasks.md` with whatever records PR touches it next, so a
+    plan's output cannot wait for the tick. A plan whose records name no board link settles nothing
+    here and sends no request; a board that cannot be read settles nothing, as before."""
+    import otto_dev as dev
+    from otto.config import load_workspace
+    from types import SimpleNamespace
+
+    try:
+        plan = dev._dev_context(load_workspace(ctx.root, validate_registrations=False),
+                                SimpleNamespace(plan=folder))
+        if dev._dev_board_reference(plan) is None:
+            return frozenset(), frozenset()
+        posts = dev._dev_plan_posts(plan)
+        closures = dev._dev_board_closures(posts, plan.number)
+        closing_post = {closure["id"]: card for card, closure in closures.items()}
+        recent = frozenset(card for post in posts if post.get("at") and post["at"] >= cutoff
+                           and (card := closing_post.get(post["id"])))
+        return recent, frozenset(closures)
+    except (ValueError, OSError, RuntimeError):
+        return frozenset(), frozenset()
+
+
 def _ticked(ctx: Context, hours: float) -> list[tuple[str, str, list[str], list[str]]] | None:
     """For every active included plan: (folder, tasks.md path, IDs ticked done in the last `hours`, IDs still
-    open for this release), read from git on the local checkout (pull main first). None when history is too short."""
+    open for this release), read from git on the local checkout (pull main first), plus the cards the plan's
+    board closed in the same window. None when history is too short."""
     import subprocess
-    since = (ctx.now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cutoff = ctx.now - timedelta(hours=hours)
+    since = cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")
     git = ["git", "-C", str(ctx.root)]
     old_rev = subprocess.run(git + ["rev-list", "-1", f"--before={since}", "HEAD"], capture_output=True, text=True).stdout.strip()
     if not old_rev:
@@ -723,9 +751,12 @@ def _ticked(ctx: Context, hours: float) -> list[tuple[str, str, list[str], list[
         shown = subprocess.run(git + ["show", f"{old_rev}:{rel}"], capture_output=True, text=True)
         before = plan_rows_text(shown.stdout) if shown.returncode == 0 else {}
         done_before = {i for i, (_, prog) in before.items() if _done(prog)}
-        ticked = [i for i, (_, prog) in rows.items() if _done(prog) and i not in done_before]
+        recent, closed = _settled_on_board(ctx, path.parent.name, cutoff)
+        ticked = sorted({i for i, (_, prog) in rows.items() if _done(prog) and i not in done_before}
+                        | {card for card in recent if card not in done_before})
         later = {i for i, (_, prog) in rows.items() if (m := MOVED.match(prog)) and int(m.group(1)) > int(ctx.release)}
-        open_rows = [i for i, (_, prog) in rows.items() if not _done(prog) and i not in later]
+        open_rows = [i for i, (_, prog) in rows.items()
+                     if not _done(prog) and i not in later and i not in closed]
         out.append((path.parent.name, rel, ticked, open_rows))
     return out
 
@@ -745,7 +776,8 @@ def output(ctx: Context) -> list[Finding]:
 
 def no_output(ctx: Context) -> list[Finding]:
     """An active included plan with open rows that ticked none done in the last 24 hours, read from git on
-    the local checkout (pull main first). Posts, proofs and holds on its board are activity, not output."""
+    the local checkout (pull main first), and a card its board closed in that window is output too. Other
+    posts, proofs and holds on its board are activity, not output."""
     return [Finding("no-output", name, f"no row ticked done in {OUTPUT_HOURS:.0f} h; {len(open_rows)} open", [rel])
             for name, rel, ticked, open_rows in _ticked(ctx, OUTPUT_HOURS) or [] if open_rows and not ticked]
 

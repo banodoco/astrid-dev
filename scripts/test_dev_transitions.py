@@ -1248,6 +1248,11 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
                 base = comparison[1] if contained else "9" * 40
                 return {"status": "ahead" if contained else "diverged",
                         "base_commit": {"sha": base}, "merge_base_commit": {"sha": base}}
+            comments = re.fullmatch(r"/repos/[^/]+/[^/]+/issues/\d+/comments\?per_page=100&page=1", path)
+            if comments:
+                # The plan's own board is readable and carries no MERGED post, so it closes
+                # nothing: `plan complete` reads it for a close whose tick is not on main yet.
+                return []
             raise AssertionError(f"unexpected API read {method} {path}")
 
         ctx = SimpleNamespace(
@@ -1432,6 +1437,11 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
                 base = comparison[1] if contained else "9" * 40
                 return {"status": "ahead" if contained else "diverged",
                         "base_commit": {"sha": base}, "merge_base_commit": {"sha": base}}
+            comments = re.fullmatch(r"/repos/[^/]+/[^/]+/issues/\d+/comments\?per_page=100&page=1", path)
+            if comments:
+                # The plan's own board is readable and carries no MERGED post, so it closes
+                # nothing: `plan complete` reads it for a close whose tick is not on main yet.
+                return []
             raise AssertionError(f"unexpected API read {method} {path}")
 
         ctx = SimpleNamespace(
@@ -1577,6 +1587,11 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
             if comparison:
                 return {"status": "ahead", "base_commit": {"sha": comparison[1]},
                         "merge_base_commit": {"sha": comparison[1]}}
+            comments = re.fullmatch(r"/repos/[^/]+/[^/]+/issues/\d+/comments\?per_page=100&page=1", path)
+            if comments:
+                # The plan's own board is readable and carries no MERGED post, so it closes
+                # nothing: `plan complete` reads it for a close whose tick is not on main yet.
+                return []
             raise AssertionError(f"unexpected API read {method} {path}")
 
         ctx = SimpleNamespace(
@@ -1679,6 +1694,11 @@ class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
             if comparison:
                 return {"status": "ahead", "base_commit": {"sha": comparison[1]},
                         "merge_base_commit": {"sha": comparison[1]}}
+            comments = re.fullmatch(r"/repos/[^/]+/[^/]+/issues/\d+/comments\?per_page=100&page=1", path)
+            if comments:
+                # The plan's own board is readable and carries no MERGED post, so it closes
+                # nothing: `plan complete` reads it for a close whose tick is not on main yet.
+                return []
             raise AssertionError(f"unexpected API read {method} {path}")
 
         ctx = SimpleNamespace(
@@ -4058,21 +4078,21 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             handle.write("| D-2 After review | N | R | demo.py | python3 -m unittest test_demo | [ ] |\n")
         self.reserve("D-2", "worker-2")
 
-    def test_task_ready_counts_a_closed_card_whose_tick_is_not_on_main(self):
+    def test_task_ready_settles_a_closed_card_whose_tick_is_not_on_main(self):
         from otto_dev import _dev_task_ready_lines
 
         head, merge, ready = self.closable(two_tasks=True)
         main = self.tasks.read_text(encoding="utf-8")
         proof = self.append_receipt(f"PROOF {merge}: python3 -m unittest test_demo: 1 passed, exit 0")
         self.accepted("task-close", *self.close_args("D-1", ready, merge, proof))
-        closed = self.state()["comments"][str(self.board)][-1]["html_url"]
         self.tasks.write_text(main, encoding="utf-8")
-        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)), [
-            f"CHECK D-1: closed on the board ({closed}); its tick is not on main yet — land the progress PR",
-            "READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
+        # The MERGED post is the close every reader takes, so the unticked row is no card at all:
+        # no CHECK, no records PR, and D-1's dependents are free on the board's close alone.
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         ["READY D-2", "1 ready, 0 held, 0 waiting, 0 to check"])
         self.accepted("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
 
-    def test_task_ready_counts_a_proof_only_card_closed_on_the_board(self):
+    def test_task_ready_settles_a_proof_only_card_closed_on_the_board(self):
         from otto_dev import _dev_task_ready_lines
 
         self.define(two_tasks=True)
@@ -4084,9 +4104,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         receipt = self.append_receipt("Accepted rehearsal receipt: nothing was pushed.")
         self.accepted("task-close", self.plan, "D-1", "--receipt", receipt, "--claims-left", "none")
         self.tasks.write_text(main, encoding="utf-8")
-        lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan))
-        self.assertTrue(lines[0].startswith("CHECK D-1: closed on the board ("), lines)
-        self.assertEqual(lines[1:], ["READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
+        self.assertEqual(_dev_task_ready_lines(self.workspace, SimpleNamespace(plan=self.plan)),
+                         ["READY D-2", "1 ready, 0 held, 0 waiting, 0 to check"])
 
     def test_a_merge_still_needs_a_run(self):
         head, merge, ready = self.closable()
@@ -7509,7 +7528,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                              "--holder", "worker-two", dry_run=True)
         self.assertEqual(result.status, "dry-run", result.render())
 
-    def test_task_ready_counts_an_accepted_card_closed_before_its_tick_reaches_main(self):
+    def test_task_ready_settles_an_accepted_card_closed_before_its_tick_reaches_main(self):
         # Plan 38's 38-09: task accept closed it on board #2693, its tick never reached main, and
         # `task ready 38` still showed it HELD and its dependents WAITING on it.
         from otto_dev import _dev_task_ready_lines
@@ -7528,10 +7547,8 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # The progress PR never lands: main's row is still the claim's `[ ] holder:`.
         self.tasks.write_text(main, encoding="utf-8")
         before = self.snapshot()
-        self.assertEqual(_dev_task_ready_lines(self.workspace, args), [
-            f"CHECK D-1: closed on the board ({merged['html_url']}); "
-            "its tick is not on main yet — land the progress PR",
-            "READY D-2", "1 ready, 0 held, 0 waiting, 1 to check"])
+        self.assertEqual(_dev_task_ready_lines(self.workspace, args),
+                         ["READY D-2", "1 ready, 0 held, 0 waiting, 0 to check"])
         self.assertEqual(self.snapshot(), before)
         # Claim agrees: D-2 is free, and the closed card is not offered again.
         result = self.invoke("task-claim", self.plan, "D-2", "--session", self.DISPATCHER,
@@ -11357,10 +11374,12 @@ class DevApiCredentialFallbackTests(unittest.TestCase):
                     "POST", "/repos/o/r/issues/1/comments", {"body": "x"})
 
 
-class AstridDevCleanMainStagingTests(unittest.TestCase):
-    """Running `astrid_dev.py task accept|close|claim|release` on a clean `main` checkout
-    stages the `tasks.md` edit onto a local `records/...` branch via a temporary worktree
-    so `scripts/task_dispatch.py:current()` never sees a dirty controller tree."""
+class AstridDevTransitionInPlaceTests(unittest.TestCase):
+    """Running `astrid_dev.py task accept|close|claim|release` runs the transition in the checkout it
+    was given and writes only the record it names: `task close` and `task accept` post the close on
+    the plan board, the row's tick travels with the next record that touches the file, and there is
+    no records branch, temporary worktree or staging line to land a tick on its own. A checkout on
+    `main`, dirty or clean, is not a reason to stage the edit somewhere else."""
 
     TASKS_BEFORE = (
         "# Tasks\n\n"
@@ -11396,13 +11415,11 @@ class AstridDevCleanMainStagingTests(unittest.TestCase):
 
         return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
 
-    def test_task_accept_on_clean_main_stages_records_branch_and_keeps_controller_clean(self):
+    def test_task_accept_writes_the_tick_in_the_checkout_and_creates_no_branch(self):
         import contextlib
         import io
-        import os
         from unittest import mock
         import astrid_dev
-        import task_dispatch as d
         from otto.transitions import Receipt
 
         root, tasks = self._init_repo("main")
@@ -11427,34 +11444,17 @@ class AstridDevCleanMainStagingTests(unittest.TestCase):
             )
 
         self.assertEqual(code, 0)
-        self.assertEqual(len(seen_roots), 1)
-        self.assertNotEqual(seen_roots[0], root.resolve())
-        # Controller checkout on `main` stayed completely clean and unmoved.
-        self.assertEqual(self._git(root, "symbolic-ref", "HEAD"), "refs/heads/main")
+        # The transition ran in the checkout it was given, and its edit is that checkout's change.
+        self.assertEqual(seen_roots, [root.resolve()])
+        self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_AFTER)
         self.assertEqual(self._git(root, "rev-parse", "HEAD"), head_before)
-        self.assertEqual(self._git(root, "status", "--porcelain"), "")
-        self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_BEFORE)
+        self.assertIn("plans/141-steerable-motion-external-h3-upgrade/tasks.md",
+                      self._git(root, "status", "--porcelain"))
+        self.assertEqual(self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
         self.assertEqual(len(self._git(root, "worktree", "list", "--porcelain").split("\n\n")), 1)
-        # The tick was committed cleanly on `records/141-EX-4-accept`.
-        self.assertEqual(self._git(root, "rev-parse", "records/141-EX-4-accept^"), head_before)
-        self.assertEqual(
-            self._git(root, "show", "records/141-EX-4-accept:plans/141-steerable-motion-external-h3-upgrade/tasks.md"),
-            self.TASKS_AFTER.rstrip("\n"),
-        )
-        self.assertEqual(
-            self._git(root, "log", "-1", "--pretty=%s", "records/141-EX-4-accept"),
-            "records(141): tick EX-4 [x] (task accept)",
-        )
-        self.assertIn("records branch: records/141-EX-4-accept (", out.getvalue())
-        self.assertIn("main checkout left clean", out.getvalue())
-        # Immediately afterward, `task_dispatch.current()` accepts the controller checkout.
-        with mock.patch.object(d, "ROOT", root), \
-             mock.patch.dict(os.environ, {}, clear=False), \
-             mock.patch.object(d.dev, "_dev_remote_tip", return_value=head_before):
-            os.environ.pop(d.REPOSITORY_ENV, None)
-            d.current()
+        self.assertNotIn("records branch:", out.getvalue())
 
-    def test_existing_records_branch_name_gets_unique_suffix(self):
+    def test_a_dirty_main_checkout_still_runs_the_transition_in_place(self):
         import contextlib
         import io
         from unittest import mock
@@ -11462,9 +11462,11 @@ class AstridDevCleanMainStagingTests(unittest.TestCase):
         from otto.transitions import Receipt
 
         root, _tasks = self._init_repo("main")
-        self._git(root, "branch", "records/141-EX-4-accept")
+        (root / "notes.md").write_text("uncommitted scratch\n", encoding="utf-8")
+        seen_roots = []
 
         def fake_invoke(workspace, name, argv):
+            seen_roots.append(workspace.root.resolve())
             target = workspace.root / "plans" / "141-steerable-motion-external-h3-upgrade" / "tasks.md"
             target.write_text(self.TASKS_AFTER, encoding="utf-8")
             return Receipt(transition=name, changed=(str(target),))
@@ -11476,15 +11478,11 @@ class AstridDevCleanMainStagingTests(unittest.TestCase):
             code = astrid_dev.main(["task", "accept", "141", "EX-4"], root=root)
 
         self.assertEqual(code, 0)
-        branches = self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/").splitlines()
-        self.assertEqual(len(branches), 2)
-        self.assertIn("records/141-EX-4-accept", branches)
-        suffixed = next(b for b in branches if b != "records/141-EX-4-accept")
-        self.assertTrue(suffixed.startswith("records/141-EX-4-accept-"))
-        self.assertIn(f"records branch: {suffixed} (", out.getvalue())
-        self.assertEqual(self._git(root, "status", "--porcelain"), "")
+        self.assertEqual(seen_roots, [root.resolve()])
+        self.assertEqual(self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
+        self.assertNotIn("records branch:", out.getvalue())
 
-    def test_refused_or_noop_transition_creates_no_branch_and_cleans_worktree(self):
+    def test_refused_or_noop_transition_leaves_the_checkout_unmoved(self):
         import contextlib
         import io
         from unittest import mock
@@ -11508,46 +11506,30 @@ class AstridDevCleanMainStagingTests(unittest.TestCase):
                 self.assertEqual(len(self._git(root, "worktree", "list", "--porcelain").split("\n\n")), 1)
                 self.assertNotIn("records branch:", out.getvalue())
 
-    def test_non_main_branch_and_dry_run_execute_in_place(self):
+    def test_dry_run_writes_nothing(self):
         import contextlib
         import io
         from unittest import mock
         import astrid_dev
         from otto.transitions import Receipt
 
-        # Non-main branch writes in place.
-        root, tasks = self._init_repo("records/manual")
-
-        def fake_invoke(workspace, name, argv):
-            self.assertEqual(workspace.root.resolve(), root.resolve())
-            target = workspace.root / "plans" / "141-steerable-motion-external-h3-upgrade" / "tasks.md"
-            target.write_text(self.TASKS_AFTER, encoding="utf-8")
-            return Receipt(transition=name, changed=(str(target),))
-
-        out = io.StringIO()
-        with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
-             mock.patch("otto.transitions.invoke", side_effect=fake_invoke), \
-             contextlib.redirect_stdout(out):
-            code = astrid_dev.main(["task", "accept", "141", "EX-4"], root=root)
-        self.assertEqual(code, 0)
-        self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_AFTER)
-        self.assertNotIn("records branch:", out.getvalue())
-
-        # --dry-run on clean main runs directly against root without creating a worktree or branch.
-        main_root, main_tasks = self._init_repo("main")
+        root, tasks = self._init_repo("main")
+        seen_roots = []
 
         def dry_invoke(workspace, name, argv):
-            self.assertEqual(workspace.root.resolve(), main_root.resolve())
+            seen_roots.append(workspace.root.resolve())
             return Receipt(transition=name, dry_run=True, checked=("accept-checks",))
 
         out = io.StringIO()
         with mock.patch("otto.config.load_workspace", side_effect=lambda p, **kw: SimpleNamespace(root=Path(p))), \
              mock.patch("otto.transitions.invoke", side_effect=dry_invoke), \
              contextlib.redirect_stdout(out):
-            code = astrid_dev.main(["task", "accept", "141", "EX-4", "--dry-run"], root=main_root)
+            code = astrid_dev.main(["task", "accept", "141", "EX-4", "--dry-run"], root=root)
         self.assertEqual(code, 0)
-        self.assertEqual(main_tasks.read_text(encoding="utf-8"), self.TASKS_BEFORE)
-        self.assertEqual(self._git(main_root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
+        self.assertEqual(seen_roots, [root.resolve()])
+        self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_BEFORE)
+        self.assertEqual(self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
+        self.assertEqual(self._git(root, "status", "--porcelain"), "")
 
 if __name__ == "__main__":
     unittest.main()

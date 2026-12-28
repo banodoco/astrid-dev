@@ -114,7 +114,7 @@ Check in every 30 minutes at your slot, 5 minutes before your dispatcher's ([lan
    - a hold.
 
    Fix the rows by progress PR. Split, unblock or record the wait. Cards are ready by default.
-5. **Land the ticks.** `task ready` prints `CHECK <card>: closed on the board …; land the progress PR` for a card that is closed but not yet ticked on main. Merge or open that progress PR, so its dependents unblock.
+5. **Let closes count.** A card `task close` or `task accept` closed on the plan board is closed for `task ready`, `plan complete`, `boards.py health` and `release status`, whether or not its tick has reached main, so its dependents unblock with no records PR. Never open one for a tick alone: carry the row in the next record that touches the file.
 6. **Deal with silent chats.** For a `SILENT CHATS` card, have the dispatcher nudge it. On the evidence of a dead chat, release it with `task release`. The dispatcher restarts the card once on its branch head. A second death of the same card is yours to decide: a smaller card, another route, Release 18, or the owner.
 7. **Escalate** under [Supervise the lane](#supervise-the-lane). Never edit a record by hand to get past a tool.
 8. **Report** using the [hourly lane report](#hourly-lane-report) when due.

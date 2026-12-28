@@ -8,7 +8,7 @@
 **Freeze:** not set yet
 **Cut:** not set yet
 
-Start with [Taking this role](../../agent/roles/leader.md#taking-this-role). A first Lead [prepares the release](../../agent/shared/workstreams/scope-release.md#procedure). A successor [takes over](../../agent/roles/leader/take-over-as-lead.md) and checks [moved work](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release). For a new session [choose the first message](../../agent/shared/workstreams/start-session.md#choose-the-first-message).
+Start with [Taking this role](../../agent/roles/leader.md#taking-this-role). A first Lead [prepares the release](../../agent/shared/workstreams/scope-release.md#procedure). A successor [takes over](../../agent/roles/leader/take-over-as-lead.md) and checks [moved work](../../agent/shared/workstreams/move-to-release.md#pick-up-work-in-the-next-release). For a new session [choose the first message](../../agent/shared/workstreams/start-session.md#choose-the-first-message). A Draft page records no plan status snapshot: `python3 scripts/astrid_dev.py release status <N> --cards` reads live plan and card state, and `release status <N> --refresh` writes the one snapshot the record keeps, as this page goes Final ([reconcile plan status](../../agent/shared/workstreams/release.md#reconcile-plan-status)).
 
 <!-- Keep hand-written prose within 1,500 words. Link procedures. History lives in git and on the boards. -->
 
@@ -83,12 +83,6 @@ One release branch per repository the release changes, `release/<N>/main`, which
 | Repository | Branch | Role | Cut at | State |
 | --- | --- | --- | --- | --- |
 | astrid-agent | `release/<N>/main` | release | not yet cut | open |
-
-## Plan status snapshot
-
-<!-- release-status:start -->
-<!-- Run `python3 scripts/astrid_dev.py release status <N> --refresh` once the brief is created, at Lead check-ins and before publication; run it with `--check` to verify the snapshot. This section is generated from included plan records, not edited by hand. The Final brief retains the last snapshot. See [release reconciliation](../../agent/shared/workstreams/release.md#reconcile-plan-status). -->
-<!-- release-status:end -->
 
 ## Included pull requests
 
