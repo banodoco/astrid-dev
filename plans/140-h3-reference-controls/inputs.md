@@ -58,7 +58,7 @@ R18-0 reconciliation (16 December 2026) locks the donor. The Lead froze the H3 d
 
 | Repository | Pin |
 | --- | --- |
-| Steerable-Motion | `37b5900e1c5b6bd00e9bcd08dc9cd6c77f7f4058` |
+| Steerable-Motion | `6e772d0a70afca70b4ac31a6c3e67760042a012d` |
 | poms_packs | `d6bf19b4e14c3dc86c5a15d795a520d2456b7d29` |
 
 **Distribution.** [Current release validation](https://github.com/banodoco/astrid-agent/blob/cc6087efb49bfa600beeaaff7907ee87570df1bf/astrid/core/pack/release_manifest.py#L211-L223) requires one repository and commit across the default group. Generate byte-verifiable flat snapshots for `steerable_motion/`, `nkd/`, `ramp/`, `dials/` and `context_smashing/` in [poms_packs](https://github.com/banodoco/poms_packs) from the reviewed Steerable-Motion tree. Preserve Astrid Motion. Keep separate origin subpaths and projected digests. Record origin, source and distributed tree digests, node pin and license. Never maintain a second editable copy. Publish the dedicated H3 worker node revision first. Then pin that immutable revision in the RAMP companion in a later commit so the manifest never needs to predict its own commit hash. If the integrated installer supports equivalent atomic independent pins, use that instead. Release preparation and consent freeze the full bundle. On interrupted staging keep the prior bundle, retry by digest and respect removal. The separate node install uses ordinary workflow setup only on selection.
