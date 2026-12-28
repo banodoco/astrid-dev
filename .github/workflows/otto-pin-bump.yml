@@ -1,0 +1,46 @@
+name: Otto pin bump
+
+# Move this repository's [otto] pin to the newest green Otto on `main` through one
+# rolling pull request on `chore/otto-pin-bump`, merged only once both required
+# checks pass on that exact head. The work lives in banodoco/otto:
+#   https://github.com/banodoco/otto/blob/main/.github/workflows/otto-pin-bump.yml
+# The planning auto-merge App commits and merges, so its pull request and merge
+# trigger docs.yml natively (no dispatch) and it needs no protection bypass.
+# The bump merges itself: auto-merge is never enabled on it.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Blank: next green Otto. latest: resume. SHA: pin here and hold."
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+
+concurrency:
+  group: otto-pin-bump
+  cancel-in-progress: false
+
+jobs:
+  pin-bump:
+    uses: banodoco/otto/.github/workflows/otto-pin-bump.yml@main
+    with:
+      commit: ${{ inputs.commit }}
+      # sync carries the views a new pin changes (role indexes, mask digests)
+      # in the bump itself.
+      prove: >-
+        python3 scripts/astrid_dev.py skills build &&
+        python3 scripts/astrid_dev.py sync &&
+        otto check &&
+        python3 scripts/astrid_dev.py check
+      checks: '["documentation", "vision-consumer-contract"]'
+      app_id: ${{ vars.AUTO_MERGE_APP_ID }}
+      bot_login: astrid-dev-planning-automerge[bot]
+    secrets:
+      app_private_key: ${{ secrets.AUTO_MERGE_PRIVATE_KEY }}
