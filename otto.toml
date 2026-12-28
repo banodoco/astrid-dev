@@ -7,6 +7,26 @@ commit = "e4fecbbcac311320e16bed252ddc35b10f399214"
 name = "astrid-dev"
 skill_namespace = "astrid-dev-"
 
+# UP-5: declare the fleet's pull-request roles once, so `otto pulse` reads
+# product progress from the deliverable repositories and never counts this
+# repository's own reviews, plans and records as output. astrid-dev carries the
+# control traffic; the four product repositories carry the deliverable lifecycle.
+[[repos]]
+ref = "banodoco/astrid-dev"
+role = "control"
+
+[[repos]]
+ref = "banodoco/astrid-runtime"
+
+[[repos]]
+ref = "banodoco/astrid-agent"
+
+[[repos]]
+ref = "banodoco/astrid-app"
+
+[[repos]]
+ref = "banodoco/VibeComfy"
+
 [guidance.replacements]
 "otto:roles/leader" = "workspace:astrid-dev:roles/leader"
 "otto:roles/manager" = "workspace:astrid-dev:roles/manager"
