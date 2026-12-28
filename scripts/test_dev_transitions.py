@@ -1,4 +1,5 @@
 """Focused WF-3 transition tests; authored records in a disposable tree."""
+import contextlib
 from pathlib import Path
 import re
 import shutil
@@ -2128,6 +2129,130 @@ class DevManagedBoardWriterTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": "",
                                               "OTTO_BOARD_POSTER": "otto-dev"}):
                 self.assertFalse(self.dev._dev_managed_board(self.ctx, self.board))
+
+
+class DevStaleSendRecoveryTests(unittest.TestCase):
+    """`_dev_comment` recovers a stale, unconfirmed board send (#6515) but never
+    a confirmed store row or a live differing marker."""
+
+    DOCUMENT = ("run: plan-run\n"
+                "message_id: msg-1\n"
+                "from: orchestrator\n"
+                "from_session: o-1\n"
+                "to: lead\n"
+                "to_session: lead-1\n"
+                "type: STATUS\n\n"
+                "STATUS: the tick\n\n"
+                "<!-- otto:message:msg-1 -->")
+
+    def setUp(self):
+        import otto_dev
+
+        self.dev = otto_dev
+        self.ctx = SimpleNamespace(repository="banodoco/astrid-dev")
+        self.board = {"number": 4092}
+        self.marker = "<!-- otto:message:msg-1 -->"
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.store = Path(self.folder.name) / "send.db"
+
+    def store_row(self, state, confirmation):
+        import sqlite3
+
+        with sqlite3.connect(self.store) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS sends (operation_id TEXT PRIMARY KEY, "
+                       "binding TEXT NOT NULL, state TEXT NOT NULL, attempt_id TEXT, "
+                       "confirmation TEXT, evidence TEXT)")
+            db.execute("DELETE FROM sends WHERE operation_id=?", (self.marker,))
+            db.execute("INSERT INTO sends VALUES (?,?,?,?,?,NULL)",
+                       (self.marker, "{}", state, "attempt-1", confirmation))
+
+    def inner(self, *, needed_error=None, apply_error=None):
+        from otto.send import SendError
+
+        def needed():
+            if needed_error is not None:
+                raise SendError(needed_error)
+            return True
+
+        def apply():
+            if apply_error is not None:
+                raise SendError(apply_error)
+            return None
+
+        return SimpleNamespace(name="post", needed=needed, apply=apply)
+
+    @contextlib.contextmanager
+    def comment_for(self, inner, comments=(), *, store_state=("attempted", None)):
+        """`_dev_comment`'s effect, over a real temp store and a fixed board scan.
+
+        The environment, the board scan and `_dev_api` stay mocked for the whole
+        `with` body, so `needed()`/`apply()` read the same store the test seeded.
+        """
+        import os
+        from unittest import mock
+
+        if store_state is not None:
+            self.store_row(*store_state)
+        posted = []
+
+        def api(method, endpoint, payload=None):
+            posted.append((method, endpoint, payload))
+            return dict(payload, id=77, html_url="https://github.com/banodoco/astrid-dev"
+                                                 "/issues/4092#issuecomment-77")
+
+        with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": str(self.store),
+                                          "OTTO_BOARD_POSTER": "otto-dev"}), \
+             mock.patch.object(self.dev, "_dev_comments", return_value=list(comments)), \
+             mock.patch.object(self.dev, "_dev_managed_board", return_value=False), \
+             mock.patch("otto.effects.comment_issue", return_value=inner), \
+             mock.patch.object(self.dev, "_dev_api", api):
+            yield self.dev._dev_comment(self.ctx, self.board, self.DOCUMENT, self.marker), posted
+
+    def test_a_stale_unconfirmed_row_recovers_from_an_operation_collision(self):
+        collision = self.inner(needed_error="operation-collision",
+                               apply_error="operation-collision")
+        with self.comment_for(collision) as (effect, posted):
+            self.assertTrue(effect.needed())
+            self.assertEqual(effect.apply(), "https://github.com/banodoco/astrid-dev"
+                                             "/issues/4092#issuecomment-77")
+            self.assertEqual([method for method, _, _ in posted], ["POST"])
+
+    def test_a_stale_unconfirmed_row_recovers_from_a_missing_confirmation(self):
+        with self.comment_for(self.inner(apply_error="confirmation")) as (effect, posted):
+            self.assertTrue(effect.needed())
+            self.assertEqual(effect.apply(), "https://github.com/banodoco/astrid-dev"
+                                             "/issues/4092#issuecomment-77")
+            self.assertEqual([method for method, _, _ in posted], ["POST"])
+
+    def test_a_confirmed_store_row_still_refuses(self):
+        from otto.send import SendError
+
+        with self.comment_for(self.inner(needed_error="operation-collision"),
+                              store_state=("confirmed", '{"provider_id": "1"}')) as (effect, posted):
+            with self.assertRaises(SendError):
+                effect.needed()
+            self.assertEqual(posted, [])
+
+    def test_a_live_marker_with_different_content_still_refuses(self):
+        other = dict(id=55, html_url="https://github.com/banodoco/astrid-dev"
+                                     "/issues/4092#issuecomment-55",
+                     body=f"RELEASE D-1 holder: x\nreason: y\n\n{self.marker}")
+        with self.assertRaisesRegex(ValueError, "marker already exists with different content"):
+            with self.comment_for(self.inner(needed_error="operation-collision"),
+                                  comments=[other]) as (effect, posted):
+                effect.needed()
+
+    def test_an_unconfigured_store_leaves_recovery_available(self):
+        import os
+        from unittest import mock
+
+        with self.comment_for(self.inner(needed_error="operation-collision"),
+                              store_state=None) as (effect, posted):
+            with mock.patch.dict(os.environ, {"OTTO_BOARD_SEND_STORE": "",
+                                              "OTTO_BOARD_POSTER": "otto-dev"}):
+                self.assertTrue(effect.needed())
+            self.assertEqual(posted, [])
 
 
 class DevLabelledBoardTests(unittest.TestCase):
@@ -7935,6 +8060,137 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("no holder is recorded", "task-release", *release, "--expected-holder", self.WORKER)
         claim = self.invoke("task-claim", *card, "--session", self.DISPATCHER, "--holder", "worker-b")
         self.assertTrue(claim.ok, claim.render())
+
+    # --- A stale, unconfirmed board send (#6515) -------------------------------
+    # An earlier `task release` bound the RELEASE marker in the shared store and
+    # its comment never reached the board (`state='attempted'`,
+    # `confirmation IS NULL`). Otto's custody layer re-raises on the retry — with
+    # `operation-collision` when the reason/head changed, else `unknown` /
+    # `confirmation` — so `_dev_comment` must recover while a fresh scan still
+    # shows no marker, and keep refusing a confirmed row or a live marker.
+
+    def stale_release_post(self, card, holder, reason):
+        """One release whose store row is bound but whose comment never posts.
+
+        The provider POST dies (`SendError("unknown")`) and its Dev recovery
+        repost dies too, leaving the operation `attempted` with `confirmation IS
+        NULL` and no marker on the board — the durable state #6515 describes. The
+        store outlives the checkout that wrote it, and the retry in the incident
+        died while *preparing* the effect, so it never reached the commit ledger;
+        drop this attempt's ledger entry to reproduce a retry that gets that far.
+        """
+        import shutil
+        import otto.effects
+        import otto_dev
+        from unittest import mock
+
+        release = (self.plan, card, "--session", self.DISPATCHER,
+                   "--expected-holder", holder, "--reason", reason)
+        provider = otto.effects.github_api
+        dev = otto_dev._dev_api
+        seen = {"posted": False}
+
+        def api(method, endpoint, payload=None, *, credentials=None):
+            if method == "POST":
+                seen["posted"] = True
+                raise ValueError("simulated provider outage before the comment posted")
+            return provider(method, endpoint, payload, credentials=credentials)
+
+        def dev_api(method, endpoint, payload=None):
+            if method == "POST":
+                raise ValueError("simulated Dev repost outage")
+            return dev(method, endpoint, payload)
+
+        with mock.patch.object(otto.effects, "github_api", api), \
+             mock.patch.object(otto_dev, "_dev_api", dev_api):
+            receipt = self.invoke("task-release", *release)
+        self.assertFalse(receipt.ok, receipt.render())
+        self.assertTrue(seen["posted"], "the release never reached its provider POST")
+        shutil.rmtree(self.root / ".otto", ignore_errors=True)
+        return release
+
+    def release_rows(self):
+        """The RELEASE store rows: (operation_id, state, confirmation)."""
+        import os
+        import sqlite3
+
+        with sqlite3.connect(os.environ["OTTO_BOARD_SEND_STORE"]) as db:
+            return db.execute(
+                "SELECT operation_id, state, confirmation FROM sends "
+                "WHERE operation_id LIKE '%:release:%'").fetchall()
+
+    def release_posts(self, card, holder, reason):
+        needle = f"RELEASE {card} holder: {holder}\nreason: {reason}"
+        return [item for item in self.state()["comments"][str(self.board)]
+                if needle in item["body"]]
+
+    def reservation_only_card(self):
+        """Hold D-1 on the board alone: the release's POST is its only effect."""
+        self.lane_plan()
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-claim", self.plan, "D-1", "--session", self.DISPATCHER,
+                      "--holder", self.WORKER)
+        # The claim's progress PR has not reached main: the record shows no
+        # holder, the board does (`test_release_frees_a_card_held_only_by_...`).
+        self.tasks.write_text(before, encoding="utf-8")
+
+    def test_release_recovers_a_stale_unconfirmed_attempt_when_the_reason_changed(self):
+        self.reservation_only_card()
+        self.stale_release_post("D-1", self.WORKER, "chat did not open")
+        self.assertEqual([(state, confirmation) for _, state, confirmation in self.release_rows()],
+                         [("attempted", None)], self.release_rows())
+        self.assertEqual(self.release_posts("D-1", self.WORKER, "chat did not open"), [])
+        # The changed reason re-binds different content: the retry must recover
+        # instead of dying as `operation-collision`.
+        retry = self.invoke("task-release", self.plan, "D-1", "--session", self.DISPATCHER,
+                            "--expected-holder", self.WORKER, "--reason", "dead chat")
+        self.assertTrue(retry.ok, retry.render())
+        self.assertEqual(len(self.release_posts("D-1", self.WORKER, "dead chat")), 1)
+
+    def test_release_recovers_a_stale_unconfirmed_attempt_when_the_reason_matched(self):
+        self.reservation_only_card()
+        release = self.stale_release_post("D-1", self.WORKER, "chat did not open")
+        # An identical reason makes Otto's lookup miss its own attempted row: the
+        # retry must recover and post the RELEASE rather than refuse.
+        retry = self.invoke("task-release", *release)
+        self.assertTrue(retry.ok, retry.render())
+        self.assertEqual(len(self.release_posts("D-1", self.WORKER, "chat did not open")), 1)
+
+    def test_release_refuses_a_live_marker_with_different_content(self):
+        self.reservation_only_card()
+        marker = f"<!-- otto:plan:{int(self.plan)}:task:D-1:release:{self.WORKER} -->"
+        self.append_receipt(f"RELEASE D-1 holder: {self.WORKER}\nreason: earlier run\n"
+                            f"branch: task/{int(self.plan)}/D-1\nhead: none\n\n{marker}")
+        result = self.invoke("task-release", self.plan, "D-1", "--session", self.DISPATCHER,
+                             "--expected-holder", self.WORKER, "--reason", "dead chat")
+        self.assertFalse(result.ok, result.render())
+        self.assertIn("marker already exists with different content", result.render())
+        self.assertEqual(self.release_posts("D-1", self.WORKER, "dead chat"), [])
+
+    def test_release_refuses_a_confirmed_store_row_with_no_live_marker(self):
+        import json
+        import os
+        import sqlite3
+
+        self.reservation_only_card()
+        self.stale_release_post("D-1", self.WORKER, "chat did not open")
+        # The exact post is durably confirmed: the retry must never duplicate it,
+        # even though no marker is visible on the board.
+        with sqlite3.connect(os.environ["OTTO_BOARD_SEND_STORE"]) as db:
+            operation_id, attempt_id = db.execute(
+                "SELECT operation_id, attempt_id FROM sends "
+                "WHERE operation_id LIKE '%:release:%'").fetchone()
+            db.execute(
+                "UPDATE sends SET state='confirmed', confirmation=? WHERE operation_id=?",
+                (json.dumps({"operation_id": operation_id, "binding_digest": "0" * 64,
+                             "attempt_id": attempt_id, "provider_id": "1",
+                             "url": "https://github.com/banodoco/astrid-dev/issues/1"
+                                    "#issuecomment-1"}), operation_id))
+        retry = self.invoke("task-release", self.plan, "D-1", "--session", self.DISPATCHER,
+                            "--expected-holder", self.WORKER, "--reason", "dead chat")
+        self.assertFalse(retry.ok, retry.render())
+        self.assertIn("operation-collision", retry.render())
+        self.assertEqual(self.release_posts("D-1", self.WORKER, "dead chat"), [])
 
     def test_release_frees_a_holder_whose_envelope_is_loosely_spaced(self):
         """#6493: a hand or brokered post may space its envelope loosely (`type:  STATUS `). The

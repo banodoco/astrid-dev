@@ -2736,6 +2736,46 @@ def _dev_managed_board(ctx, board):
         return False
 
 
+def _dev_send_unconfirmed(marker):
+    """True when the shared board store holds no *confirmed* send for `marker`.
+
+    Otto's custody record (`OTTO_BOARD_SEND_STORE`) fences a rerun whose earlier
+    `task release` wrote `state='attempted'` (`confirmation IS NULL`) before its
+    comment reached the board: a changed `--reason`/branch head then raises
+    `operation-collision`, and a lookup that finds nothing raises
+    `unknown`/`confirmation`. A fresh board scan is the authority on whether the
+    comment exists; this read is the second witness, and recovery is allowed
+    only while the local row is unconfirmed. A `confirmed` row — or a store we
+    cannot read — keeps the refusal, so custody is never weakened.
+    """
+    import os
+    import sqlite3
+    from contextlib import closing
+
+    raw = os.environ.get("OTTO_BOARD_SEND_STORE", "")
+    if not raw or not Path(raw).is_absolute():
+        # No shared store is bound here, so nothing local fences this operation.
+        return True
+    path = Path(raw)
+    if not path.exists():
+        return True
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True,
+                                     timeout=10)) as db:
+            if db.execute("SELECT name FROM sqlite_master WHERE type='table' "
+                          "AND name='sends'").fetchone() is None:
+                return True
+            row = db.execute("SELECT state, confirmation FROM sends "
+                             "WHERE operation_id=?", (marker,)).fetchone()
+    except sqlite3.Error:
+        # An unreadable store is not evidence of absence: keep the refusal.
+        return False
+    if row is None:
+        return True
+    state, confirmation = row
+    return confirmation is None and state != "confirmed"
+
+
 def _dev_comment(ctx, board, document, marker, replace=None):
     from otto.effects import comment_issue, logical_board_comment
 
@@ -2768,11 +2808,14 @@ def _dev_comment(ctx, board, document, marker, replace=None):
     else:
         inner = comment_issue(ctx.repository, board["number"], document, marker)
     if not matches:
-        # Recovery path: a rerun after the record applied but the post did
-        # not reach the board finds no marker above, while Otto's custody
-        # row already binds this operation and its lookup sees nothing. The
-        # legacy behaviour reposts the same post; do so only when a fresh
-        # scan still shows no marker, and verify the created comment.
+        # Recovery path: a rerun after an earlier attempt bound this operation
+        # in the shared store but its comment never reached the board. Otto's
+        # custody layer then re-raises instead of reposting: an `attempted` row
+        # whose `--reason`/branch head changed raises `operation-collision`, and
+        # a lookup that finds nothing raises `unknown`/`confirmation`. Repost
+        # only when a fresh scan still shows no marker *and* the local send row
+        # for this marker is unconfirmed, so a confirmed post is never
+        # duplicated and a live marker or a confirmed row keeps refusing.
         from otto.transitions import Effect
 
         def located():
@@ -2780,14 +2823,18 @@ def _dev_comment(ctx, board, document, marker, replace=None):
                     if marker in (item.get("body") or "").splitlines()]
 
         def _recoverable(exc):
-            return (getattr(exc, "code", None) == "unknown"
+            return (getattr(exc, "code", None) in ("unknown", "operation-collision",
+                                                   "confirmation")
                     or "comment unavailable" in str(exc))
+
+        def _stale_attempt():
+            return not located() and _dev_send_unconfirmed(marker)
 
         def needed():
             try:
                 return inner.needed()
             except Exception as exc:
-                if _recoverable(exc) and not located():
+                if _recoverable(exc) and _stale_attempt():
                     return True
                 raise
 
@@ -2802,6 +2849,8 @@ def _dev_comment(ctx, board, document, marker, replace=None):
                     if _dev_same_post(current[0].get("body"), expected):
                         return _dev_message_link(ctx, board, current[0])
                     raise ValueError("board post marker already exists with different content")
+                if not _dev_send_unconfirmed(marker):
+                    raise
                 endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
                 result = _dev_api("POST", endpoint, {"body": expected})
                 url = result.get("html_url") if isinstance(result, dict) else None
