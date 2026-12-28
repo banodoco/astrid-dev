@@ -76,12 +76,20 @@ class ApprovalTests(unittest.TestCase):
             value = responses[endpoint]
             self.assertEqual(kwargs, {"check": True, "capture_output": True, "text": not isinstance(value, str)})
             if isinstance(value, list):
-                self.assertEqual(command[5:], ["--paginate", "--slurp"])
+                self.assertEqual(command[5:], ["--paginate"])
             elif isinstance(value, str):
                 self.assertEqual(command[5:], ["-H", "Accept: application/vnd.github.raw+json"])
             else:
                 self.assertEqual(command[5:], [])
-            return subprocess.CompletedProcess(command, 0, value.encode("utf-8") if isinstance(value, str) else json.dumps(value))
+            # `gh api --paginate` (no `--slurp` on the fleet's gh 2.45) writes
+            # each page's JSON array back to back.
+            if isinstance(value, str):
+                rendered = value.encode("utf-8")
+            elif isinstance(value, list):
+                rendered = "".join(json.dumps(page) for page in value)
+            else:
+                rendered = json.dumps(value)
+            return subprocess.CompletedProcess(command, 0, rendered)
 
         out, err = io.StringIO(), io.StringIO()
         with (patch("release_gate.subprocess.run", side_effect=run),

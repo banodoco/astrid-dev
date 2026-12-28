@@ -17,19 +17,33 @@ class Refused(Exception):
 def api(path, *, pages=False, raw=False):
     command = ["gh", "api", "-X", "GET", path]
     if pages:
-        command += ["--paginate", "--slurp"]
+        command += ["--paginate"]
     if raw:
         command += ["-H", "Accept: application/vnd.github.raw+json"]
     # Raw record bytes must not pass through universal-newline translation.
     output = subprocess.run(command, check=True, capture_output=True, text=not raw).stdout
     if raw:
         return output
-    value = json.loads(output)
     if pages:
-        if not isinstance(value, list) or not value or not all(isinstance(p, list) for p in value):
-            raise Refused("invalid paginated API response")
-        return [item for page in value for item in page]
-    return value
+        return _flatten_pages(output)
+    return json.loads(output)
+
+
+def _flatten_pages(output):
+    # `--slurp` is absent from the fleet's gh 2.45, so `--paginate` writes one
+    # JSON array per page, concatenated; decode each array and flatten in order.
+    decoder = json.JSONDecoder()
+    pages, position = [], 0
+    while True:
+        while position < len(output) and output[position] in " \t\r\n":
+            position += 1
+        if position >= len(output):
+            break
+        page, position = decoder.raw_decode(output, position)
+        pages.append(page)
+    if not pages or not all(isinstance(page, list) for page in pages):
+        raise Refused("invalid paginated API response")
+    return [item for page in pages for item in page]
 
 
 def sha(value):
