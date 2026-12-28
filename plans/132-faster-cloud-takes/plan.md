@@ -12,7 +12,7 @@
 
 **Estimate:** About 3–4 engineering days.
 
-**Waiting on:** The generation-speed deployer's eligible cards; CT-1 and CT-9 are N (Ember), and M additionally waits for the owner's go on spend.
+**Waiting on:** the owner's go on spend for the single remaining row, the measured round `M` on a rented machine; every `$0` CPU card (`CT-1`–`CT-12`, incl. `CT-1`/`CT-9`) has landed.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it.
 
