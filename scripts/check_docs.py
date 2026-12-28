@@ -10,7 +10,7 @@ from pathlib import Path
 from otto.checks import LINK, local_links_batch as check_local_links
 
 from gap_relationships import parse_gap_relationships
-from otto import lifecycle
+from otto.packs.delivery import lifecycle
 from project_contract import PLAN_FOLDER, plan_gap_ids
 from project_delivery import GAP_FILE as GAP_NAME
 from records import (PLACEHOLDERS_ACTIVE_OWNER, release_brief, release_branch_errors,

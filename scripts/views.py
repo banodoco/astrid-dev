@@ -81,7 +81,7 @@ def _catalog(root: Path) -> str:
 
 
 def _status_definitions(root: Path) -> str:
-    from otto.lifecycle import definitions
+    from otto.packs.delivery.lifecycle import definitions
     path = root / f"{PROJECTS}/index.md"
     text = path.read_text(encoding="utf-8")
     start, end = "<!-- status-definitions:start -->", "<!-- status-definitions:end -->"
