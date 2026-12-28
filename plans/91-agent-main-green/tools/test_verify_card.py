@@ -133,17 +133,18 @@ class Card(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def commit(self, changes, msg="head"):
+    def commit(self, changes, msg="head", repo=None):
+        repo = repo or self.repo
         for path, text in changes.items():
-            p = self.repo / path
+            p = repo / path
             if text is None:
                 p.unlink()
             else:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text(text)
-        sh("git", "add", "-A", cwd=self.repo)
-        sh("git", "commit", "-q", "--allow-empty", "-m", msg, cwd=self.repo)
-        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, capture_output=True, text=True,
+        sh("git", "add", "-A", cwd=repo)
+        sh("git", "commit", "-q", "--allow-empty", "-m", msg, cwd=repo)
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True,
                               check=True).stdout.strip()
 
     def verify(self, head, ids, kind, scope, citations=None, repeat=None, attempt=None, extra=()):
@@ -395,6 +396,36 @@ class Card(unittest.TestCase):
             self.assertEqual(c[2][c[2].index("integration and not opt_in and not app_checkout") - 1], "-m")
         # test_add carries no integration marker, so the filter deselects it: not red on base, never a pass
         self.assertNotEqual(out["verdict"], "PASS")
+
+    # ---- #6495: the base clone itself is a partial clone (`git clone --filter=blob:none`, no blobs on disk),
+    # as ~/ember/base/astrid-agent is: it holds the commits and trees only and lazily fetches a blob from its
+    # remote the first time it reads one.
+
+    def _partial_base(self, head_changes):
+        """Replace self.repo with a partial (promisor) clone of an upstream holding BASE plus `head_changes`,
+        and return the head sha the verifier should check."""
+        up = self.tmp / "upstream"
+        up.mkdir()
+        sh("git", "init", "-q", "-b", "main", cwd=up)
+        sh("git", "config", "user.email", "t@example.invalid", cwd=up)
+        sh("git", "config", "user.name", "t", cwd=up)
+        sh("git", "config", "uploadpack.allowFilter", "true", cwd=up)  # else the filter is ignored, not applied
+        self.base = self.commit(BASE, "base", repo=up)
+        head = self.commit(head_changes, "head", repo=up)
+        repo = self.tmp / "partial"
+        sh("git", "clone", "-q", "--filter=blob:none", "--no-checkout", f"file://{up}", str(repo), cwd=self.tmp)
+        missing = subprocess.run(["git", "-C", str(repo), "rev-list", "--objects", "--all", "--missing=print"],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertTrue([ln for ln in missing.splitlines() if ln.startswith("?")],
+                        f"fixture clone keeps every blob, so it would prove nothing: {missing[:200]}")
+        self.repo = repo
+        return head
+
+    def test_side_from_a_partial_base_clone_still_verifies(self):
+        head = self._partial_base({"pkg/calc.py": FIXED_CALC})
+        out = self.verify(head, self.ADD, "product-bug", ["pkg/calc.py"])
+        self.assertVerdict(out, "PASS", "accept")
+        self.assertEqual(out["details"]["ids"][self.ADD[0]]["class"], "FIXED")
 
     # ---- subtest ids (SUBFAILED rows from the sealed ceiling)
 

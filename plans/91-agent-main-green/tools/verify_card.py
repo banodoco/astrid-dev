@@ -53,6 +53,7 @@ _REPO_BD = Path(__file__).resolve().parents[3] / "env" / "baseline-diff.py"  # a
 DEFAULT_BD = str(_REPO_BD if _REPO_BD.is_file() else Path("/home/user/banodoco/astrid-dev/env/baseline-diff.py"))
 DEFAULT_REPO = str(Path.home() / "ember" / "base" / "astrid-agent")
 CACHE_DIR = Path(os.environ.get("AG_CACHE_DIR") or Path.home() / "ember" / "cache")
+UPSTREAM_REMOTE = "upstream"  # on a side: the base clone's own remote, the one place its missing blobs live
 LANES_MARKER = "integration and not opt_in and not app_checkout"
 DEFAULT_CEILING = ("ci/agent-ceiling.tsv",)
 HARNESS_FILES = ("tests/lanes.py", "tests/test_skip_policy.py", "tests/test_skip_guard.py",
@@ -117,6 +118,30 @@ def show(repo, sha, path):
     if b"\0" in r.stdout[:8192]:
         return b"<binary>"
     return r.stdout.decode("utf-8", errors="replace")
+
+
+def config(repo, *args):
+    """`git config --local <args>` output, or "" when the key is unset."""
+    r = subprocess.run(["git", "-C", str(repo), "config", "--local", *args], capture_output=True)
+    return r.stdout.decode("utf-8", errors="replace").strip() if r.returncode == 0 else ""
+
+
+def partial_clone_source(repo):
+    """(url, filter) of the remote a partial clone lazily fetches from; (None, "") for a complete clone.
+
+    `git clone --filter=blob:none` (how a host base clone is often made) stores no blobs: it holds the commits
+    and trees and downloads a blob the first time it reads one.
+    """
+    name = config(repo, "--get", "extensions.partialClone")
+    if not name:  # before the extension existed, the promisor remote was named by this flag
+        for line in config(repo, "--bool", "--get-regexp", r"^remote\..*\.promisor$").splitlines():
+            key, _, value = line.partition(" ")
+            if value == "true":
+                name = key[len("remote."):-len(".promisor")]
+                break
+    if not name:
+        return None, ""
+    return config(repo, "--get", f"remote.{name}.url") or None, config(repo, "--get", f"remote.{name}.partialclonefilter")
 
 
 def changed_files(repo, base, head):
@@ -929,6 +954,7 @@ class Runner:
             self.sides.append(d)
             subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(self.a.repo), str(d)],
                            check=True, capture_output=True)
+            self.share_base_remote(d)
             r = subprocess.run(["git", "-C", str(d), "-c", "advice.detachedHead=false", "checkout", "--quiet", sha],
                                capture_output=True)
             if r.returncode:
@@ -940,6 +966,30 @@ class Runner:
                     tail = (r.stdout + r.stderr).decode(errors="replace")[-1500:]
                     raise VerifierError(f"setup on {label} failed (exit {r.returncode}): {tail}")
         return d
+
+    def share_base_remote(self, d):
+        """Let a side cloned --shared from a partial base clone fetch the blobs the base lacks (#6495).
+
+        A partial base clone holds no blobs, and its own upload-pack refuses to lazily fetch them for a client
+        ("lazy fetching disabled"), so `git clone --shared`/`--no-local` from it dies or checks out an empty
+        tree and the card cannot be verified. Those blobs live on the remote the base clone itself fetches
+        from, so the side gets that remote as its own promisor remote and lazily fetches exactly the objects it
+        needs. A complete base clone has no promisor remote, so nothing changes for it.
+        """
+        url, filter_ = partial_clone_source(self.a.repo)
+        if not url:
+            return
+        # the side's origin is the base path, which cannot serve promisor objects: a promisor flag on it (a
+        # newer git copies one onto a --shared clone) would fail the checkout before the remote below is tried
+        subprocess.run(["git", "-C", str(d), "config", "--local", "--unset-all", "remote.origin.promisor"],
+                       capture_output=True)
+        settings = [(f"remote.{UPSTREAM_REMOTE}.url", url),
+                    (f"remote.{UPSTREAM_REMOTE}.fetch", f"+refs/heads/*:refs/remotes/{UPSTREAM_REMOTE}/*"),
+                    (f"remote.{UPSTREAM_REMOTE}.promisor", "true")]
+        if filter_:
+            settings.append((f"remote.{UPSTREAM_REMOTE}.partialclonefilter", filter_))
+        for key, value in settings:
+            subprocess.run(["git", "-C", str(d), "config", "--local", key, value], check=True, capture_output=True)
 
     def cleanup(self):
         """Remove the side checkouts and their <checkout>.env dirs (the logs are copied out first)."""
