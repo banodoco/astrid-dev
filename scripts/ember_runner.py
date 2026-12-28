@@ -605,17 +605,25 @@ def _focused_selectors(log, part=None):
     line after the step's `##[endgroup]` is `Running <the same selectors>`. A step that breaks one
     of these is refused here.
 
+    The stock workflow (`astrid-runtime`, `astrid-app`, astrid-dev#6494) declares neither
+    `PROOF_DESELECT` nor `FOCUSED_AGENT_SHA`: such a step records no deselect and no head and is read
+    as it is. A step that declares `PROOF_DESELECT` still records exactly one, empty, entry; a step
+    that declares only `FOCUSED_AGENT_SHA` is refused, so the bound Agent shape keeps its contract
+    and nothing can deselect unseen.
+
     A part's job (`part`, Agent PR #792) records the run's whole selector list the same way but
     runs only its own share: its `env:` names that part, and it prints `Running <selector>` as each
     of its selectors starts, or that it has nothing to run. Those lines, each one of the recorded
     list and none twice, are what the step proves it ran.
 
-    Returns `(proven, agent_shas, inputs)`: `proven` is the selectors each step proves it ran, or
-    None when no step records selectors; `agent_shas` holds each step's `FOCUSED_AGENT_SHA` (None
-    when it records none); `inputs` holds what each step's `env:` recorded."""
+    Returns `(proven, agent_shas, inputs, deselects)`: `proven` is the selectors each step proves it
+    ran, or None when no step records selectors; `agent_shas` holds each step's `FOCUSED_AGENT_SHA`
+    (None when it records none); `inputs` holds what each step's `env:` recorded; `deselects` holds
+    each step's declared `PROOF_DESELECT` (None for the stock workflow, which declares none)."""
     proven = []
     agent_shas = []
     inputs = []
+    deselects = []
     lines = _log_lines(log)
     for n, line in enumerate(lines):
         if not line.startswith("##[group]Run ") or "focused-proof.py" not in line:
@@ -633,15 +641,21 @@ def _focused_selectors(log, part=None):
             raise ProofError("the focused-proof step's env names PROOF_SELECTORS more than once")
         wanted, = recorded
         deselect = [value.strip() for name, value in entries if name == "PROOF_DESELECT"]
-        if len(deselect) != 1:
+        head = {value.strip() for name, value in entries
+                if name == "FOCUSED_AGENT_SHA" and value.strip()}
+        # The stock workflow declares neither (astrid-dev#6494); any other shape must record exactly
+        # one, empty, PROOF_DESELECT, so a deselection can never hide from the proof.
+        stock = not deselect and not head
+        if len(deselect) > 1:
+            raise ProofError("the focused-proof step's env names PROOF_DESELECT more than once")
+        if not stock and len(deselect) != 1:
             raise ProofError("the focused-proof step's env does not record one PROOF_DESELECT")
-        if deselect[0]:
+        if deselect and deselect[0]:
             raise ProofError(f"the focused-proof step deselected {deselect[0]}: "
                              f"{' '.join(wanted)} was not proven as a whole")
-        recorded_sha = {value.strip() for name, value in entries
-                        if name == "FOCUSED_AGENT_SHA" and value.strip()}
-        if len(recorded_sha) > 1:
+        if len(head) > 1:
             raise ProofError("the focused-proof step's env names conflicting FOCUSED_AGENT_SHA values")
+        recorded_sha = head
         shown = lines[end + 1] if end + 1 < len(lines) else "nothing"
         if part is None:
             if shown != "Running " + " ".join(wanted):
@@ -673,13 +687,14 @@ def _focused_selectors(log, part=None):
                                  f"not its own share of {' '.join(wanted)}")
             proven.append(ran)
         agent_shas.append(recorded_sha.pop() if recorded_sha else None)
+        deselects.append(deselect[0] if deselect else None)
         inputs.append(wanted)
-    return (proven or None), agent_shas, inputs
+    return (proven or None), agent_shas, inputs, deselects
 
 
 def focused_selectors(log):
     """`_focused_selectors(log)` without the inputs: `(proven, agent_shas)`."""
-    proven, agent_shas, _ = _focused_selectors(log)
+    proven, agent_shas, _, _ = _focused_selectors(log)
     return proven, agent_shas
 
 
@@ -704,7 +719,7 @@ def _job_results(repo, run_id, deadline, job, name, artifacts, detail, *, part=N
     passed = _PASSED_LINE.findall(log)
     summaries = _SUMMARY_LINE.findall(log)
     if detail is not None or part is not None:
-        focused, focused_agent_shas, inputs = _focused_selectors(log, part)
+        focused, focused_agent_shas, inputs, focused_deselect = _focused_selectors(log, part)
         if part is not None:
             # A part that records no focused-proof step (or more than one) proves nothing on its
             # own; the other part covering the trailer does not rescue it. The single shape keeps
@@ -719,6 +734,7 @@ def _job_results(repo, run_id, deadline, job, name, artifacts, detail, *, part=N
         detail.update(cases=[(case.get("classname"), case.get("name")) for case in cases],
                       source_binding=source_binding, commands=pytest_selectors(log),
                       focused=focused, focused_agent_shas=focused_agent_shas,
+                      focused_deselect=focused_deselect,
                       focused_input=inputs[0] if inputs else None)
     return dict(cases=len(cases),
                 unpassed=sum(any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))
@@ -848,6 +864,19 @@ def _focused_steps(detail):
     return selector_lists, step_shas
 
 
+def _stock_focused_step(detail):
+    """Whether every proven `focused-proof.py` step a detail dict records is the stock shape
+    (`astrid-runtime`, `astrid-app`, astrid-dev#6494): it declared no `PROOF_DESELECT`, so it also
+    declared no `FOCUSED_AGENT_SHA` (a step that declared only the latter is refused in
+    `_focused_selectors`). Such a proof records no agent head of its own, so the caller's head — the
+    run object's, matched before the proof is read — is the only head. A hand-built detail that
+    records no `focused_deselect` is not this shape and keeps the head requirement."""
+    steps = detail.get("focused_deselect")
+    focused = detail.get("focused") or []
+    return bool(focused) and steps is not None and len(steps) == len(focused) and all(
+        step is None for step in steps)
+
+
 def proven_selectors(detail, head):
     """The selectors a proof run itself recorded, as the card's own whitespace-joined string. Each
     source records them on its own: the artifact's `source-binding.json` when it names exactly
@@ -855,7 +884,10 @@ def proven_selectors(detail, head):
     None when no source records anything; sources that disagree are refused. The proof must also
     record the agent head it tested: either its `source-binding.json` names exactly `head`, or
     every proven focused-proof step's `FOCUSED_AGENT_SHA` is `head`. A step recording any other
-    head, or a proof recording no head at all (pytest commands alone prove no head), is refused.
+    head, or a proof recording no head at all (pytest commands alone prove no head), is refused —
+    except the stock workflow (`astrid-runtime`, `astrid-app`, astrid-dev#6494), whose steps declare
+    neither `PROOF_DESELECT` nor `FOCUSED_AGENT_SHA` and so record no head of their own; the run
+    object's already-matched head is then the only head (see `_stock_focused_step`).
 
     A two-part proof (`parts`, Agent PR #792) proves each part this way on its own; the parts,
     none running a selector twice, together are the proof, in the order the run recorded them."""
@@ -885,7 +917,8 @@ def proven_selectors(detail, head):
     if len(recorded) > 1:
         raise ProofError(f"the proof's source-binding, focused-proof step and pytest commands disagree: "
                          f"{sorted(' '.join(s) for s in recorded)}")
-    if named != {head} and not (focused_shas and all(sha == head for sha in focused_shas)):
+    if (not _stock_focused_step(detail) and named != {head}
+            and not (focused_shas and all(sha == head for sha in focused_shas))):
         raise ProofError(f"the proof records no agent head {head}: neither its source-binding.json "
                          f"nor a focused-proof step's FOCUSED_AGENT_SHA names it")
     return " ".join(recorded.pop()) if recorded else None

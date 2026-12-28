@@ -48,6 +48,35 @@ RUN_INFO = dict(id=RUN, path=".github/workflows/focused-proof.yml", event="workf
 OWN_FILE = "tests/integrations/test_remote_machine_cpu.py"
 PARTED_JOBS = ("proof (main)", "proof (remote)")
 
+# astrid-runtime and astrid-app ship the stock `focused-proof.yml` (astrid-dev#6494): its proof step
+# declares `PROOF_SELECTORS` and `REPORT_DIR` alone — no `PROOF_DESELECT`, no `FOCUSED_AGENT_SHA` —
+# and its artifact holds `*.xml` only, so the run records no agent head of its own and the run
+# object's own, already-matched head is the only head.
+STOCK_SELECTORS = "tests/test_element_preview_tasks.py"
+STOCK_NODES = ("tests/test_element_preview_tasks.py::test_alpha",
+               "tests/test_element_preview_tasks.py::test_beta")
+
+
+def stock_step(selectors):
+    """The stock workflow's `focused-proof.py` step, as its `env:` records it: `PROOF_SELECTORS` and
+    `REPORT_DIR`, with the runner's own PATH variables, and nothing else."""
+    return (f"{STAMP}##[group]Run python3 .github/focused-proof.py\n"
+            f"{STAMP}python3 .github/focused-proof.py\n"
+            f"{STAMP}shell: /usr/bin/bash -e {{0}}\n"
+            f"{STAMP}env:\n"
+            f"{STAMP}  ASTRID_CHECKOUT: /home/runner/work/astrid-runtime/astrid-runtime/../astrid-agent\n"
+            f"{STAMP}  PROOF_SELECTORS: {selectors}\n"
+            f"{STAMP}  REPORT_DIR: /home/runner/work/_temp/focused-proof\n"
+            f"{STAMP}##[endgroup]\n")
+
+
+def stock_log(selectors, nodes):
+    """The stock proof job log: its step, the `Running <selector>` line, one PASSED line per node,
+    then pytest's final counts — what astrid-runtime run 52304849041 recorded."""
+    return (stock_step(selectors) + f"{STAMP}Running {selectors}\n"
+            + "".join(f"{STAMP}PASSED {node}\n" for node in nodes)
+            + f"{STAMP}========== {len(nodes)} passed in 5.07s ==========\n")
+
 
 def junit(nodes):
     cases = "".join(f'<testcase classname="{node.split("::")[0][:-3].replace("/", ".")}" '
@@ -694,6 +723,55 @@ class BindProofTests(unittest.TestCase):
         self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
         self.assertEqual(self.record()["selectors"], HOSTED_SELECTORS)
 
+    def stock_runtime_run(self, repo="banodoco/astrid-runtime", selectors=STOCK_SELECTORS, nodes=STOCK_NODES):
+        """Rebind this attempt's receipt to `repo`'s stock `focused-proof.yml` run of `selectors`
+        (astrid-dev#6494): the proof step declares `PROOF_SELECTORS` and `REPORT_DIR` alone, the
+        artifact holds `*.xml` only, and the run names no agent head of its own."""
+        self.spec = replace(self.spec, repo=repo, proof=selectors)
+        d.runner.load_card_spec.return_value = self.spec
+        self.grant = dict(repo=repo, paths=["src"], claims_left="none")
+        self.permit["cards"] = {self.key: self.grant}
+        self.permit_file.write_text(json.dumps(self.permit))
+        job = d.Job(self.spec, self.holder, "muse", d.runner.DEFAULT_MODEL, None, ("src",))
+        d.record(self.args.state_dir, job, "RECONCILE", reason="Proof trailer differs from the card",
+                 base_sha=self.base, head_sha=self.head,
+                 worktree=str(self.args.base_dir / "worktrees" / self.holder))
+        self.original, self.row = self.receipt.read_bytes(), json.loads(self.receipt.read_bytes())
+        self.run = dict(RUN_INFO, repository={"full_name": repo})
+        self.run.pop("inputs", None)
+        self.artifacts, self.source_binding = [dict(ARTIFACT)], None
+        self.xml, self.log = junit(list(nodes)), stock_log(selectors, nodes)
+        self.message = f"Update\n\nProof: {' '.join(nodes)}\n"
+
+    def test_stock_runtime_proof_without_a_deselect_or_head_record_binds(self):
+        """The stock workflow records no `PROOF_DESELECT` and no `FOCUSED_AGENT_SHA`
+        (astrid-dev#6494); the proof still binds, on the run object's own head and the selectors it
+        proved, so every astrid-runtime card can bind again with zero workflow edits."""
+        self.stock_runtime_run()
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.assertEqual((self.record()["repo"], self.record()["selectors"], self.record()["tests"]),
+                         ("banodoco/astrid-runtime", STOCK_SELECTORS, len(STOCK_NODES)))
+        self.post.assert_called_once()
+
+    def test_stock_runtime_proof_still_refuses_a_deselection_duplicate_or_other_selector(self):
+        for mutate, message in (
+                # A stock run that starts deselecting is not tolerated: the empty-deselect rule holds.
+                (lambda log: log.replace("  REPORT_DIR:", "  PROOF_DESELECT: -k not_slow\n  REPORT_DIR:"),
+                 "deselected"),
+                (lambda log: log.replace(f"  PROOF_SELECTORS: {STOCK_SELECTORS}",
+                                         f"  PROOF_SELECTORS: tests/test_other.py\n"
+                                         f"  PROOF_SELECTORS: {STOCK_SELECTORS}"),
+                 "more than once"),
+                (lambda log: log.replace(f"Running {STOCK_SELECTORS}", "Running tests/test_other.py"),
+                 f"not 'Running {STOCK_SELECTORS}'"),
+        ):
+            with self.subTest(message=message):
+                self.stock_runtime_run()
+                self.log = mutate(self.log)
+                self.refused(message)
+        self.assertFalse(self.binding.exists())
+        self.post.assert_not_called()
+
     def test_summaries_may_count_warnings_and_a_clock_but_nothing_else(self):
         self.log = LOG.replace("2 passed in 0.10s", "2 passed, 2 warnings in 135.66s (0:02:15)")
         self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
@@ -1015,3 +1093,27 @@ class ProofResultsTests(unittest.TestCase):
         with self.assertRaisesRegex(ember_runner.ProofError, "the proof records no agent head"):
             ember_runner.proven_selectors(dict(detail, source_binding=None, focused_agent_shas=[None]),
                                           HOSTED_HEAD)
+
+    def test_stock_focused_proof_step_records_no_deselect_and_no_head(self):
+        """astrid-runtime and astrid-app keep the stock `focused-proof.yml` (astrid-dev#6494): the
+        step declares `PROOF_SELECTORS` and `REPORT_DIR` alone, so it records no deselect and no
+        head, and the run object's own head is the proof's. The bound Agent shape keeps its rule."""
+        import ember_runner
+        head = "b" * 40
+        log = stock_step(STOCK_SELECTORS) + f"{STAMP}Running {STOCK_SELECTORS}\n"
+        self.assertEqual(ember_runner.focused_selectors(log), ([[STOCK_SELECTORS]], [None]))
+        detail = dict(commands=[], focused=[[STOCK_SELECTORS]], focused_agent_shas=[None],
+                      focused_deselect=[None], source_binding=None)
+        self.assertEqual(ember_runner.proven_selectors(detail, head), STOCK_SELECTORS)
+        # The stock step cannot hide a deselection: a non-empty PROOF_DESELECT is still refused.
+        with self.assertRaisesRegex(ember_runner.ProofError, "deselected"):
+            ember_runner.focused_selectors(stock_step(STOCK_SELECTORS).replace(
+                "  REPORT_DIR:", "  PROOF_DESELECT: -k not_slow\n  REPORT_DIR:"))
+        # A step that declares FOCUSED_AGENT_SHA but no PROOF_DESELECT is the bound shape missing
+        # its deselect, refused; and a pre-#6494 detail (no `focused_deselect`) keeps the head rule.
+        with self.assertRaisesRegex(ember_runner.ProofError, "one PROOF_DESELECT"):
+            ember_runner.focused_selectors(stock_step(STOCK_SELECTORS).replace(
+                "  REPORT_DIR:", f"  FOCUSED_AGENT_SHA: {head}\n  REPORT_DIR:"))
+        with self.assertRaisesRegex(ember_runner.ProofError, "the proof records no agent head"):
+            ember_runner.proven_selectors(dict(commands=[], focused=[[STOCK_SELECTORS]],
+                                               focused_agent_shas=[None]), head)
