@@ -41,10 +41,8 @@ def deliveries_for_goal(
 ) -> tuple[DeliveryPath, ...]:
     """Prove authored goal → gap → project → release links, not gap closure.
 
-    DT-7 migration: the vision segment walks the retained measures and
-    addresses relations; the release segment walks the package's canonical
-    path (includes-project lane ← has-lane release), with the direct
-    authored includes edge still accepted where a project has no lane.
+    The release segment is the release page's own Included plans edge. A lane
+    spans releases, so its membership proves no release for a project.
     """
     if goal.kind != "goal":
         raise RelationshipError(f"expected goal, got {goal}")
@@ -53,13 +51,8 @@ def deliveries_for_goal(
         gap = measures.source
         for addresses in graph.incoming(gap, "addresses"):
             project = addresses.source
-            releases = set()
-            for included in graph.incoming(project, "includes-project"):
-                for has_lane in graph.incoming(included.source, "has-lane"):
-                    releases.add(has_lane.source)
             for included in graph.incoming(project, "includes"):
-                releases.add(included.source)
-            for release in releases:
+                release = included.source
                 key = (gap.id, project.id, release.id, measures.role, addresses.role)
                 found[key] = DeliveryPath(goal, gap, project, release,
                                           measures.role, addresses.role)

@@ -678,7 +678,7 @@ def priority_order(text: str | None) -> list[str]:
 
 
 def projects(root: Path, revision: str | None = None) -> list[list[str]]:
-    from otto import lifecycle
+    from otto.packs.delivery import lifecycle
     from project_contract import PLAN_FOLDER, project_number
     if revision is None:
         paths = sorted((root / PROJECTS).glob("*/plan.md"))

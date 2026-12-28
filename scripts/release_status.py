@@ -6,7 +6,7 @@ import posixpath
 import re
 from types import SimpleNamespace
 
-from otto.lifecycle import names
+from otto.packs.delivery.lifecycle import names
 from workspace import get_workspace
 from records import is_lane_brief, lane_brief, lane_direct_mode, lane_dispatcher, project_fields, release_brief
 from otto.markdown import section_by_heading as section, split_table_row
