@@ -120,29 +120,27 @@ class ReleaseStatusTests(unittest.TestCase):
         self.assertIn("review whole-plan versus release-slice", body)
         self.assertNotIn("| done |", body)
 
-    def test_read_only_refresh_check_and_drift(self):
+    def test_no_snapshot_while_draft_and_one_write_at_final(self):
         self.assertEqual(self.invoke(), 0)
         self.assertEqual(self.path.read_text(), BRIEF)
-        self.assertEqual(self.invoke(check=True), 1)
-        self.assertEqual(self.invoke(refresh=True), 0)
-        first = self.path.read_text()
         self.assertEqual(self.invoke(check=True), 0)
+        with self.assertRaisesRegex(ValueError, "Draft"):
+            self.invoke(refresh=True)
+        self.assertEqual(self.path.read_text(), BRIEF)
+        # The one write happens as the page goes Final, and the record is historical after.
+        self.path.write_text(BRIEF.replace("**State:** Draft", "**State:** Final"), encoding="utf-8")
         self.assertEqual(self.invoke(refresh=True), 0)
-        self.assertEqual(first, self.path.read_text())
-        self.assertEqual(first.replace("## Plan status snapshot\n\n<!-- release-status:start -->\n" + snapshot(first) + "<!-- release-status:end -->\n\n", ""), BRIEF)
-        (self.plan / "plan.md").write_text(PLAN.replace("queued", "active").replace("Unassigned", "Manager"))
-        self.assertEqual(self.invoke(check=True), 1)
-        self.assertEqual(self.invoke(refresh=True), 0)
-        self.assertEqual(self.invoke(check=True), 0)
-
-    def test_final_never_reads_current_plan_or_refreshes(self):
-        self.invoke(refresh=True)
-        final = self.path.read_text().replace("**State:** Draft", "**State:** Final")
-        self.path.write_text(final)
-        (self.plan / "plan.md").unlink()
-        self.assertEqual(self.invoke(), 0)
+        final = self.path.read_text()
+        self.assertIn("## Plan status snapshot", final)
+        self.assertEqual(final.replace("## Plan status snapshot\n\n<!-- release-status:start -->\n"
+                                       + snapshot(final) + "<!-- release-status:end -->\n\n", ""),
+                         BRIEF.replace("**State:** Draft", "**State:** Final"))
         with self.assertRaisesRegex(ValueError, "historical"):
             self.invoke(refresh=True)
+        with self.assertRaisesRegex(ValueError, "historical"):
+            self.invoke(check=True)
+        (self.plan / "plan.md").write_text(PLAN.replace("queued", "active").replace("Unassigned", "Manager"))
+        self.assertEqual(self.invoke(), 0)  # read-only: the plan records moved, the page did not
         self.assertEqual(self.path.read_text(), final)
 
     def test_bad_markers_and_membership(self):
@@ -152,23 +150,24 @@ class ReleaseStatusTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             report(self.root, 15, BRIEF.replace("Plan 40", "Plan 41"))
 
-    def test_pr_gate_checks_changed_snapshot_and_final_transition(self):
+    def test_pr_gate_allows_only_the_final_snapshot(self):
         self.assertEqual(validate_change(self.root, 15, BRIEF, BRIEF), [])
+        # Going Final without the snapshot is refused; a Draft page carrying one is refused too.
         self.assertTrue(validate_change(self.root, 15, BRIEF, BRIEF.replace("Draft", "Final")))
+        final_page = BRIEF.replace("**State:** Draft", "**State:** Final")
+        self.path.write_text(final_page, encoding="utf-8")
         self.invoke(refresh=True)
-        current = self.path.read_text()
-        self.assertEqual(validate_change(self.root, 15, BRIEF, current), [])
-        tampered = current.replace("| queued |", "| done |")
-        self.assertTrue(validate_change(self.root, 15, current, tampered))
+        final = self.path.read_text()
+        self.assertEqual(validate_change(self.root, 15, BRIEF, final), [])
+        self.assertTrue(validate_change(self.root, 15, final, final.replace("| queued |", "| done |")))
+        as_draft = final.replace("**State:** Final", "**State:** Draft")
+        self.assertTrue(any("Draft" in error for error in validate_change(self.root, 15, BRIEF, as_draft)))
+        self.assertTrue(any("Draft" in error for error in validate_change(self.root, 15, as_draft, as_draft)))
+        # A Final snapshot is historical: later plan records may not rewrite it.
         (self.plan / "plan.md").write_text(PLAN.replace("queued", "active").replace("Unassigned", "Manager"))
-        self.assertEqual(validate_change(self.root, 15, current, current), [])
-        self.assertTrue(validate_change(self.root, 15, current, current.replace("Draft", "Final")))
-        self.invoke(refresh=True)
-        fresh = self.path.read_text()
-        final = fresh.replace("Draft", "Final")
-        self.assertEqual(validate_change(self.root, 15, current, final), [])
-        self.assertTrue(validate_change(self.root, 15, final, final.replace("| active |", "| done |")))
-        self.assertTrue(validate_change(self.root, 15, fresh, BRIEF))
+        self.assertEqual(validate_change(self.root, 15, final, final), [])
+        self.assertTrue(validate_change(self.root, 15, final, final.replace(snapshot(final),
+                                                                          report(self.root, 15, final_page))))
 
     def test_legacy_final_backfill_without_snapshot(self):
         old = BRIEF.replace("Release 15", "Release 14").replace("**Release:** 15", "**Release:** 14")
@@ -366,7 +365,8 @@ class ReleaseCardsTests(unittest.TestCase):
                 path = self.root / "plans" / folder
                 self.contexts[folder] = SimpleNamespace(
                     workspace=workspace, path=path, number=int(folder.split("-")[0]), release=15,
-                    repository="example/demo", rows=read_task_rows((path / "tasks.md").read_text(encoding="utf-8"), _DEV_TASK_HEADER))
+                    repository="example/demo", lane=None, inputs="", run_start="",
+                    rows=read_task_rows((path / "tasks.md").read_text(encoding="utf-8"), _DEV_TASK_HEADER))
             return self.contexts[folder]
 
         def board(ctx):
@@ -469,6 +469,31 @@ class ReleaseCardsTests(unittest.TestCase):
         self.assertIn("| (no lane) | 1 | 0 | 3 | 0% |", body)
         self.assertIn("| Release 15 | 3 | 1 | 10 | 9% |", body)
         self.assertIn("| Plan 41 | alpha | queued | 0 | 3 |", body)
+
+    def test_a_card_the_plan_board_closed_counts_done_and_is_never_unlisted(self):
+        import otto_dev
+        from unittest import mock
+
+        # Plan 42's cards are listed by no verdict here, so they read as unlisted. Closing C-1 on
+        # the plan board settles it: counted done, and no longer a card of the queue.
+        marker = "<!-- otto:plan:42:task:C-1:merge:proof-only -->"
+        post = {"id": "9", "at": None, "kind": "MERGED", "sender": "", "from": "", "to": set(),
+                "reply_to": "", "message_id": "", "url": "u",
+                "body": f"MERGED C-1 proof-only\n\n{marker}"}
+
+        def board(ctx):
+            return [post] if ctx.number == 42 else []
+
+        with mock.patch.object(otto_dev, "_dev_board_reference", lambda ctx: ctx.number), \
+                mock.patch.object(self.rs, "_board_posts", board), \
+                mock.patch.object(self.rs, "_verdicts", lambda workspace, args: self.VERDICTS):
+            data = self.rs.cards_data(self.workspace, self.root, 15, self.brief)
+        plan = {entry["number"]: entry for entry in data["plans"]}
+        self.assertEqual((plan[42]["done"], plan[42]["not_done"]), (1, 2))
+        self.assertNotIn("C-1", plan[42]["unlisted"])
+        self.assertIn("C-2", plan[42]["unlisted"])
+        # Another plan's board closes nothing here: its own counts are the records' counts.
+        self.assertEqual((plan[40]["done"], plan[40]["not_done"]), (1, 4))
 
     def test_command_prints_cards_and_json_and_refuses_final(self):
         import json

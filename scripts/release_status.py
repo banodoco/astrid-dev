@@ -44,6 +44,23 @@ def _board_posts(ctx):
     return dev._dev_board_posts(dev._dev_comments(ctx, dev._dev_board(ctx)))
 
 
+def _board_closed(workspace, folder):
+    """The cards this plan's board shows closed by `task close` or `task accept`.
+
+    Those commands record the close on the plan board (a MERGED post carrying the tool's marker),
+    which is where every reader takes it from: the row's tick reaches `tasks.md` with whatever
+    records PR touches it next, and no session is asked to open one for it. A plan whose records
+    name no board link closes nothing here and sends no request; a board that cannot be read reads
+    as nothing closed, exactly as the page count reads today."""
+    try:
+        ctx = _context(workspace, folder)
+        if dev._dev_board_reference(ctx) is None:
+            return frozenset()
+        return frozenset(dev._dev_board_closures(_board_posts(ctx), ctx.number))
+    except (ValueError, OSError, RuntimeError):
+        return frozenset()
+
+
 def _verdicts(workspace, args):
     return dev._dev_task_ready_run(workspace, args)
 
@@ -52,11 +69,13 @@ def _dependencies(ctx, row, ignored=None, *, cross_plan=None):
     return dev._dev_dependencies(ctx, row, ignored, cross_plan=cross_plan)
 
 
-def progress(text):
+def progress(text, closed=frozenset()):
     """Count only rows in task tables with a final Progress column.
 
     A tick is a recorded tick, not proof. Preserve unfamiliar dispositions.
     Task IDs need not be unique across sections, so counts are rows, not tasks.
+    `closed` names the cards the plan's board shows closed (`_board_closed`): they count as done
+    whether or not their tick has reached this text yet.
     """
     counts = {"ticked": 0, "open": 0, "other": 0}
     pending = []
@@ -83,7 +102,9 @@ def progress(text):
             # Legacy task tables can contain literal/escaped pipes in prose
             # or commands. Keep the final-cell counting rule for those rows.
             state = row.progress if row.well_formed else cells[-1]
-            if re.match(r"^\[[xX]\](?:\s|$)", state):
+            if task in closed:
+                counts["ticked"] += 1
+            elif re.match(r"^\[[xX]\](?:\s|$)", state):
                 counts["ticked"] += 1
             elif re.match(r"^\[ \](?:\s|$)", state):
                 counts["open"] += 1
@@ -375,14 +396,18 @@ def _decision_gate(ctx, row, open_ids):
     return "; ".join(gates) or None
 
 
-def _active_cards(workspace, ctx, entry, open_ids):
-    """Otto's verdict and reason for each card it lists, with the flags; UNKNOWN on any failure."""
+def _active_cards(workspace, ctx, entry, open_ids, closed=frozenset()):
+    """Otto's verdict and reason for each card it lists, with the flags; UNKNOWN on any failure.
+
+    `closed` are the cards this plan's board shows closed: they are not cards of the queue, so they
+    are listed nowhere, not even as unlisted."""
     try:
         posts = _board_posts(ctx)
         lines = _verdicts(workspace, SimpleNamespace(plan=entry["folder"], posts=posts))
         entry["cards"], listed = _verdict_cards(ctx, lines, open_ids)
         entry["unlisted"] = [row.task_id for row in ctx.rows
-                             if row.task_id not in listed and not dev._dev_closed(row, ctx)
+                             if row.task_id not in listed and row.task_id not in closed
+                             and not dev._dev_closed(row, ctx)
                              and not dev._DEV_REVIEW.fullmatch(row.task_id)
                              and not row.progress.startswith(("[~]", "declined: "))
                              and not re.match(r"(?:moved|deferred) to\b", row.progress, re.I)
@@ -462,7 +487,7 @@ def cards_data(workspace, root, number, text):
     lanes = lane_records(root, number)
     settings = get_workspace()
     project_root = settings.relative_path("projects")
-    order, plans, contexts = [], [], {}
+    order, plans, contexts, pending_rows = [], [], {}, {}
     for plan in brief["plans"]:
         folder, n = plan["folder"], plan["number"]
         if folder.split("-", 1)[0] != n or any(item["folder"] == folder for item in plans):
@@ -476,7 +501,8 @@ def cards_data(workspace, root, number, text):
         if status not in names():
             raise ValueError(f"Plan {n}: invalid status {status!r}")
         tasks = path / "tasks.md"
-        counts, _ = progress(tasks.read_text(encoding="utf-8")) if tasks.is_file() else (None, [])
+        counts, pending = progress(tasks.read_text(encoding="utf-8")) if tasks.is_file() else (None, [])
+        pending_rows[folder] = pending
         entry = {"number": int(n), "folder": folder, "lane": members[0] if members else "", "status": status,
                  "done": counts["ticked"] if counts else 0,
                  "not_done": counts["open"] + counts["other"] if counts else 0,
@@ -486,11 +512,25 @@ def cards_data(workspace, root, number, text):
             contexts[folder] = _context(workspace, folder)
         except (ValueError, OSError, RuntimeError) as exc:
             entry["error"] = f"UNKNOWN: {type(exc).__name__}: {exc}"
+    # A card the plan's board shows closed is done, whether or not its tick has reached tasks.md:
+    # `task close` and `task accept` record the close on the board, and the records PR that ticks
+    # the row lands whenever it lands. Each plan's board is read once, with the pages below.
+    closures = {}
+    with dev._dev_reads_once():
+        for entry in plans:
+            folder = entry["folder"]
+            if folder not in contexts:
+                continue
+            closures[folder] = _board_closed(workspace, folder)
+            settled = [card for card in pending_rows.get(folder, ()) if card in closures[folder]]
+            entry["done"] += len(settled)
+            entry["not_done"] -= len(settled)
     # Every card id of the release, and whether a row of that id is still open.
     open_ids = {}
-    for ctx in contexts.values():
+    for folder, ctx in contexts.items():
         for row in ctx.rows:
-            open_ids[row.task_id] = open_ids.get(row.task_id, False) or not dev._dev_closed(row, ctx)
+            settled = dev._dev_closed(row, ctx) or row.task_id in closures.get(folder, ())
+            open_ids[row.task_id] = open_ids.get(row.task_id, False) or not settled
     edges, done, active = [], set(), []
     for entry in plans:
         ctx = contexts.get(entry["folder"])
@@ -509,7 +549,8 @@ def cards_data(workspace, root, number, text):
     # Each plan's board and cards are read together; an identical GET is sent once per run.
     with dev._dev_reads_once():
         for outcome in dev._dev_concurrently(
-                lambda entry: _active_cards(workspace, contexts[entry["folder"]], entry, open_ids), active):
+                lambda entry: _active_cards(workspace, contexts[entry["folder"]], entry, open_ids,
+                                            closures.get(entry["folder"], frozenset())), active):
             outcome.result()
     ranking, cycles = chokepoints(edges, done)
     return {"release": number, "title": brief["title"],
@@ -640,10 +681,13 @@ def refreshed(text, body):
 
 
 def validate_change(root: Path, number: int, before: str | None, after: str):
-    """Check changed snapshots and the Draft-to-Final gate, not unrelated drift.
+    """Check the one snapshot write, as the page goes Final, and never a rewrite of a Final page.
 
-    Historical Final snapshots may never be rewritten from later plan records.
-    Legacy releases before the feature are not retroactively given a snapshot.
+    A Draft release records no plan status snapshot: its plan state is in the plan records and on
+    the boards, and a snapshot refreshed at every check-in is why a page that should change only
+    when work moves was rewritten far more often than the work did. The snapshot is written once,
+    by `release status <N> --refresh` in the PR that sets State Final, and is historical after.
+    Legacy releases before the feature are not retroactively given one.
     """
     try:
         previous = snapshot(before or "")
@@ -654,15 +698,18 @@ def validate_change(root: Path, number: int, before: str | None, after: str):
             if previous != current:
                 return ["Final plan status snapshot is historical; restore it"]
             return []
-        finalizing = new_state in ("Final", "Released")
-        if current is None:
-            if previous is not None or (finalizing and number >= SNAPSHOT_FIRST_RELEASE):
-                return ["plan status snapshot required; refresh and check it while Draft"]
+        if new_state not in ("Final", "Released"):
+            if current is not None:
+                return ["a Draft release records no plan status snapshot; it is written once, as the "
+                        "page goes Final (release status <N> --refresh)"]
             return []
-        if current == previous and not finalizing:
+        if current is None:
+            if number >= SNAPSHOT_FIRST_RELEASE:
+                return ["plan status snapshot required at Final; run release status <N> --refresh in "
+                        "this PR"]
             return []
         if current != report(root, number, after):
-            return ["plan status snapshot is stale or edited; regenerate with release status --refresh while Draft"]
+            return ["plan status snapshot is stale or edited; regenerate with release status --refresh"]
     except (ValueError, OSError) as exc:
         return [str(exc)]
     return []
@@ -678,29 +725,35 @@ def run(root: Path, number: int, *, refresh=False, check=False, cards=False, as_
     if brief["number"] != str(number):
         raise ValueError("release number does not match brief")
     if brief["state"] in ("Final", "Released"):
-        if refresh or check or cards or as_json:
+        if cards or as_json or check:
             raise ValueError("Final release is historical; do not refresh or compare with live plan state")
-        print(snapshot(text) or "No recorded plan status snapshot for this historical release.")
+        if not refresh:
+            print(snapshot(text) or "No recorded plan status snapshot for this historical release.")
+            return 0
+        # The one write: the snapshot is recorded as the page goes Final, and never rewritten after.
+        if snapshot(text) is not None:
+            raise ValueError("Final release is historical; its plan status snapshot is recorded")
+        if path.is_symlink() or path.parent.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError("unsafe release snapshot target")
+        path.write_text(refreshed(text, report(root, number, text)), encoding="utf-8")
+        print(f"Release {number}: recorded the plan status snapshot at Final")
         return 0
     if cards or as_json:
         return print_cards(root, number, text, brief, as_json=as_json)
-    body = report(root, number, text)
-    if check:
-        if snapshot(text) != body:
-            print(f"Release {number}: snapshot missing or stale; run release status {number} --refresh")
-            return 1
-        print(f"Release {number}: recorded snapshot is current (not a qualification verdict)")
-    elif refresh:
-        if path.is_symlink() or path.parent.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-            raise ValueError("unsafe release snapshot target")
-        updated = refreshed(text, body)
-        if updated != text:
-            path.write_text(updated, encoding="utf-8")
-        print(f"Release {number}: refreshed plan status snapshot")
-    else:
-        print(f"# Release {number} — {brief['title']}\n\n" + body, end="")
-        project_root = settings.relative_path("projects")
-        section = expired_holds_section(root, [root / project_root / plan["folder"] for plan in brief["plans"]])
-        if section:
-            print(section, end="")
+    if refresh or check:
+        # Nothing to write or compare while Draft: the section is created at Finalization.
+        if snapshot(text) is not None:
+            raise ValueError("a Draft release records no plan status snapshot; it is written once, as "
+                             "the page goes Final")
+        if refresh:
+            raise ValueError(f"release {number} is Draft; its plan status snapshot is written once, as "
+                             "the page goes Final: set State Final and run release status <N> --refresh "
+                             "in the same reviewed PR")
+        print(f"Release {number}: no plan status snapshot while Draft, as declared")
+        return 0
+    print(f"# Release {number} — {brief['title']}\n\n" + report(root, number, text), end="")
+    project_root = settings.relative_path("projects")
+    section = expired_holds_section(root, [root / project_root / plan["folder"] for plan in brief["plans"]])
+    if section:
+        print(section, end="")
     return 0

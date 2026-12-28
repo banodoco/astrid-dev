@@ -147,7 +147,7 @@ class FinalRecordTests(unittest.TestCase):
         actual = (rr.ROOT / "releases/15.md").read_text(encoding="utf-8")
         self.assertEqual(validate_change(rr.ROOT, 15, actual, actual), [])
         final = actual.replace("**State:** Draft", "**State:** Final", 1)
-        self.assertIn("plan status snapshot is stale or edited; regenerate with release status --refresh while Draft",
+        self.assertIn("plan status snapshot required at Final; run release status <N> --refresh in this PR",
                       validate_change(rr.ROOT, 15, actual, final))
         self.assertIn("releases/15.md: Final Issues block must be frozen",
                       release_errors("15.md", final, root=rr.ROOT))

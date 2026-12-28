@@ -48,7 +48,7 @@ This page is the one home for closing a task. The [pipeline](../pipeline.md#bran
      task close <plan> <card> --merge <sha> --run <url> [--ready-proof <url>] [--claims-left <text>] [--session <name>]
      ```
 
-     `--run` is the Actions run on the merge, or, where the repository has no Actions, a receipt comment on astrid-dev that contains the full merge SHA. The command writes the tick and `claims left:` into the Progress cell and posts MERGED with the `closed:` line (see [workflow commands](../../../docs/workflow-transitions.md)). Put that row and any kept review findings in the next progress PR.
+     `--run` is the Actions run on the merge, or, where the repository has no Actions, a receipt comment on astrid-dev that contains the full merge SHA. The command writes the tick and `claims left:` into the Progress cell and posts MERGED with the `closed:` line (see [workflow commands](../../../docs/workflow-transitions.md)). The MERGED post is the close every reader takes (`task ready`, `plan complete`, `boards.py health`, `release status`): commit the row it wrote with the keeps and findings you already have open, and open no PR for the tick alone.
    - It refuses unless all of these hold:
      - the plan is active, and the card is one open non-review row;
      - the merge is a commit in the plan's recorded repository (from its branch record, not a local checkout) and on its recorded plan branch;

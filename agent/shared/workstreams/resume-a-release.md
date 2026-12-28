@@ -49,7 +49,7 @@ The owner says to resume a release, or part of one, that was paused with [pause 
    A card whose proof changed under the new base goes back to review before acceptance.
 5. **Verify recovery (orchestrator).** Restore still-relevant reminders and report the evidence and next card on the lane board. Verify the actual wake when due.
 6. **Re-dispatch (orchestrator).** Dispatch from the inventory: parked cards first, then cards that were ready but not started, then the normal queue. Restart paid or live rows only after the lane posts its STATUS and the Lead confirms the cap in the RESUME post.
-7. **Update the master document (Lead).** Confirm the pause header matches the verified scope, restore the lane table and Check-ins, and add a Resume ruling under the Pause ruling. Refresh the plan status snapshot.
+7. **Update the master document (Lead).** Confirm the pause header matches the verified scope, restore the lane table and Check-ins, and add a Resume ruling under the Pause ruling. A resumed page is still Draft, so it records no plan status snapshot: read the [plan and card state](release.md#reconcile-plan-status) live with `release status <N> --cards`.
 8. **Verify (Lead).** Within the first check-in after the resume, confirm:
    - every lane in scope posted its STATUS;
    - every parked card is either re-proved or dispatched;
