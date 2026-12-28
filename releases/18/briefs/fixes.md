@@ -84,7 +84,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan board, Plan 87:** https://github.com/banodoco/astrid-dev/issues/5181
 - **Plan board, Plan 147:** https://github.com/banodoco/astrid-dev/issues/5960
 - **Plan boards:** task claims, reservations, receipts and MERGED markers go on each plan's board above; lane status stays on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
-- **Dispatcher:** `fixes-orchestrator`. Plans: 30, 35, 09, 38, 63, 31, 127 and 87. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026).
+- **Dispatcher:** `fixes-orchestrator`. Plans: 30, 35, 09, 38, 63, 31, 127 and 87. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026). **Two-repository cards this lane admits by name** (the dispatcher's two-repository guard in `scripts/otto_dev.py`; owner, 16 Dec 2026): `LA-7` (30, astrid-app + astrid-runtime) and `UR-16a` (30, astrid-runtime + astrid-agent).
 - **Programmatic dispatch:** on
 - **Ember:** on
 - **Workers:** one per card on its route (Routes): Ember for `N`, GLM-5.4 for `X`, an Opus subagent for `S`.
