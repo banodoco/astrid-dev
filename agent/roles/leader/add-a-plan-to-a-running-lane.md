@@ -33,7 +33,7 @@ The orchestrator's claim records the plan board on main before the Dispatcher li
    Leave the Dispatcher line's Plans list alone. Merge the PR once its checks pass.
 6. **Hand the claim to the orchestrator.** Post a DECISION on the lane board asking it to run `python3 scripts/astrid_dev.py plan claim <N> --session <its session> --as orchestrator`. Its dry run should be clean before you post.
 7. **After the claim is on main,** the orchestrator adds `<N>` to the Dispatcher line's Plans list.
-8. **Verify, then tell the dispatcher.** On pulled main, run `task ready --lane <brief> --free <n>` and `task pulse --lane <brief> --hours 1` for every lane, not only this one: the account count reads them all. Then post the plan's first `ADMIT` lines on the dispatcher board.
+8. **Verify, then tell the dispatcher.** On pulled main, run `otto pulse release:<N> --for <name>` ([act on what it shows](../../shared/workstreams/check-in.md#act-on-what-the-pulse-shows)) and `task ready --lane <brief> --free <n>`; `task pulse --lane <brief> --hours 1` for every lane, not only this one, still reads the account count. Then post the plan's first `ADMIT` lines on the dispatcher board.
 
 ## Completion
 

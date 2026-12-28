@@ -43,7 +43,7 @@ Use the [scheduled evidence and review procedure](../../shared/workstreams/check
 
 ## Measure progress
 
-Run `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3`. Compare [flow, holders and receipts](../../shared/workstreams/check-in.md#choose-the-evidence). Count each in-scope lane once. Add direct and manager-led results separately. Count acceptance at `task accept`. A submitted proof or merged PR alone does not establish acceptance. Keep unavailable counts unknown.
+Start with the pulse: `otto pulse release:<N> --for <name>` — the release-wide read at all five zooms ([act on what it shows](../../shared/workstreams/check-in.md#act-on-what-the-pulse-shows)). Then run `python3 scripts/astrid_dev.py task pulse --release <N> --hours 1` and repeat with `--hours 3` for the lane-by-lane card detail. Compare [flow, holders and receipts](../../shared/workstreams/check-in.md#choose-the-evidence). Count each in-scope lane once. Add direct and manager-led results separately. Count acceptance at `task accept`. A submitted proof or merged PR alone does not establish acceptance. Keep unavailable counts unknown.
 
 Use the release’s approved fact-finding routes. Where authorized and available, use one DeepSeek Flash helper to collect both windows and draft PROGRESS, and N readers to identify cross-lane file or function conflicts. Keep the Lead responsible for verifying card IDs, ruling on conflicts, posting and unblocking. If a helper is unavailable, use the permitted tools directly and flag the gap. Respect route and spending limits.
 

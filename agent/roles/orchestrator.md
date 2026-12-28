@@ -51,7 +51,7 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 When moving your lane to another machine, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) before resuming judgment. When the Lead posts a PAUSE, run your part of [pause a release](../shared/workstreams/pause-a-release.md) (steps 3 to 5), and on a RESUME your part of [resume a release](../shared/workstreams/resume-a-release.md) (steps 4 to 6).
 
-**At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
+**Start with the pulse.** Run `otto pulse lane:<id> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). **At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
 
 **First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane admits no workers. Continue authorized supervision.
 
@@ -223,20 +223,26 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Full GPU validation](../shared/workstreams/gpu-validate.md)
 - [Get to green](../shared/workstreams/green.md) (masks [otto:workstreams/green](otto:workstreams/green) at 015055bfbb315802b473ca9b9c193db2c33c8c0bcc16c7b56d63a59472eeff49)
 - [Improve astrid-dev](../shared/workstreams/improve.md) (masks [otto:workstreams/improve](otto:workstreams/improve) at 19659321d95b1bfaa460570082f46f7c535eb9712e10323faaac16fc8196d1e6)
+  - [Adapt a pack](otto:workstreams/adapt-pack)
+  - [Author a pack](otto:workstreams/author-pack)
   - [Build on Otto](otto:workstreams/building-on-otto)
-- [Iterate on one Astrid change](../shared/workstreams/iterate.md) (masks [otto:workstreams/iterate](otto:workstreams/iterate) at 09752bdcef8a1a6f6f4b7ed32f77d63d178b4bcc162b2656dcba66da073fb32f)
+  - [Manage packs](otto:workstreams/manage-packs)
+  - [Rebase a pack](otto:workstreams/rebase-pack)
+- [Iterate on one Astrid change](../shared/workstreams/iterate.md) (masks [otto:workstreams/iterate](otto:workstreams/iterate) at d77606561aab34dc0ca123c97d03a7fc1c9415f4052d0313668dfb21f7502819)
 - [Land a change in astrid-dev](../shared/workstreams/land.md)
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
 - [Review and merge a pull request](../shared/workstreams/merge.md) (masks [otto:workstreams/merge](otto:workstreams/merge) at 0b11282566c02c55d2f87cf46ede12901cd71e79dec60655de2139048f45ba0e)
   - [Sweep the contribution queue](otto:workstreams/queue-sweep)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
-- [Plan a new Astrid project](../shared/workstreams/plan.md) (masks [otto:workstreams/plan](otto:workstreams/plan) at e901be5812ef6be0015cbc83803e12bbbaaf6bc01b60d108525c28ef454d1de3)
+- [Plan a new Astrid project](../shared/workstreams/plan.md) (masks [otto:workstreams/plan](otto:workstreams/plan) at 89e2ca3e9f41debf67bce8f6db971200a6ec62d15fb482133ada3ea0d66a2fa7)
   - [Assess task difficulty](../shared/workstreams/assess-task-difficulty.md)
   - [Amend an existing plan](otto:workstreams/amend-plan)
+  - [Battle-test a flagship abstraction](otto:workstreams/battle-test)
+  - [Contribute dated work](otto:workstreams/dated-work)
   - [Sense-check a proposal](otto:workstreams/sense-check)
 - [Prepare a development environment](../shared/workstreams/prepare-a-development-environment.md)
 - [Contribute work to a release (miscellaneous release contribution)](../shared/workstreams/release-contribution.md)
-- [Release qualification](../shared/workstreams/release-qualification.md) (masks [otto:workstreams/release-qualification](otto:workstreams/release-qualification) at 7b5f9bdd00332111f3089dbfea0e3731a4798cfe6fdd996f1cdd5ab36f8700c8)
+- [Release qualification](../shared/workstreams/release-qualification.md) (masks [otto:workstreams/release-qualification](otto:workstreams/release-qualification) at 81a30b5dbfc52dc0f13340f6b64973a6641e00dcdf1e31dbb617abce57c8f8c8)
 - [Astrid development release](../shared/workstreams/release.md)
 - [Run a role and its workers in a Claude Code cloud session](../shared/workstreams/run-in-claude-code-cloud.md)
 - [Sense check a proposal](../shared/workstreams/sense-check.md)
@@ -248,10 +254,10 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at 3a7d4e953ba432c42d697a4fd6597e1c9b00f0544250e56c561d20897823789e)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at 32c8dfec7b7631acdc91a8b444bced24498a6b6c6bce110c77c28aa32952cb0f)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
   - [Hand over work](../shared/workstreams/hand-over.md) (masks [otto:workstreams/hand-over](otto:workstreams/hand-over) at 9abe434cf003da250e8dc2af9afeec749c40838eca8fb432567dd24a07d15e71)
-  - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 035ac3ceaba0610b5fdc547aa4748dc35c88d39e78b9a529721ffb4f69af95b4)
+  - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
@@ -260,6 +266,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
   - [Switch a model route](otto:workstreams/switching-models)
 - [Declare a command](otto:workstreams/declare-a-command)
 - [Find a workstream](otto:workstreams/find-workstream)
+- [Run a live loop](otto:workstreams/live-loop)
 - [Dispatch and execute bounded packets](otto:workstreams/packet-dispatch)
 - [Programme triage](otto:workstreams/programme-triage)
 - [Release and lane delivery](otto:workstreams/release-lane-delivery)
@@ -269,6 +276,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
   - [Prepare a new release](../shared/workstreams/scope-release.md)
   - [Farm worker tasks](otto:workstreams/farm-worker-tasks)
 - [Review an exact candidate](otto:workstreams/review)
+- [Supply the lead with approved work](otto:workstreams/supply-the-lead)
 - [Sync guidance into a workspace](otto:workstreams/sync-guidance)
 - [Author the technical philosophy](otto:workstreams/technical-philosophy)
 - [Set up a workspace](otto:workstreams/workspace-setup)
