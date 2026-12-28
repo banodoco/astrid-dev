@@ -54,6 +54,32 @@ def api(path: str):
     return json.loads(result.stdout)
 
 
+def _walk_pages(path: str, read):
+    """Every page of `path`, oldest first, through `read`: `read` answers one page at a time."""
+    out, page = [], 1
+    while True:
+        chunk = read(f"{path}{'&' if '?' in path else '?'}page={page}")
+        if not isinstance(chunk, list):
+            raise ValueError(f"expected a page of JSON objects from {path}")
+        out += chunk
+        if len(chunk) < 100:
+            return out
+        page += 1
+
+
+def api_pages(path: str):
+    """Every page of a list REST path, in one `gh api --paginate` call where `gh` is the reader.
+
+    N pages cost N `gh` processes before this (6.9-15.2 s each on the AWS fleet, and a
+    `task_dispatch.py` controller fast-forward restarted the walk at page 1: #6437 item 1).
+    The credentialed and no-cache readers have no `--paginate`, so they walk a page at a time."""
+    if os.environ.get("GH_TOKEN") or not shutil.which("gh"):
+        return _walk_pages(path, lambda page: request("GET", page))
+    if gh_cache.enabled():
+        return gh_cache.get_pages(path)
+    return _walk_pages(path, api)
+
+
 def lane_names(release: str, root: Path = ROOT) -> list[str]:
     """Lanes whose lane brief lists `release` in its Releases header (contract §1, §3)."""
     settings = get_workspace()
@@ -112,13 +138,7 @@ def find_boards(release: str, root: Path = ROOT) -> list[dict]:
 
 def comments(number: int, *, root: Path = ROOT) -> list[dict]:
     repository = planning_repository(root)
-    out, page = [], 1
-    while True:
-        chunk = api(f"/repos/{repository}/issues/{number}/comments?per_page=100&page={page}")
-        out += chunk
-        if len(chunk) < 100:
-            return out
-        page += 1
+    return api_pages(f"/repos/{repository}/issues/{number}/comments?per_page=100")
 
 
 def parse_table(body: str) -> dict[str, str | None]:

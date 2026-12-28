@@ -255,17 +255,16 @@ class SignalTest(unittest.TestCase):
         boards.assert_called_with("99")
         self.assertIn("no boards found for release 99; nothing was checked", out.getvalue())
 
-    def test_health_discovers_once_and_propagates_missing_page(self):
+    def test_health_discovers_once_and_propagates_a_failed_walk(self):
         from types import SimpleNamespace
         args = SimpleNamespace(release="17", only="load", flags_since=None, hours=2.0, json=False)
-        page = [c(i, 1, "STATUS") for i in range(100)]
         with patch.object(bh, "health_boards", return_value=[{"number": 2822}]) as discover, \
                 patch("boards.planning_repository", return_value="example/repo"), \
-                patch("boards.api", side_effect=[page, page, ValueError("page unavailable")]) as api, \
-                patch.object(bh, "run") as run, self.assertRaisesRegex(ValueError, "page unavailable"):
+                patch("boards.api_pages", side_effect=ValueError("walk unavailable")) as walk, \
+                patch.object(bh, "run") as run, self.assertRaisesRegex(ValueError, "walk unavailable"):
             bh.main(args)
         discover.assert_called_once_with("17")
-        self.assertEqual([call.args[0].split("&page=")[1] for call in api.call_args_list], ["1", "2", "3"])
+        self.assertIn("/issues/2822/comments?since=", walk.call_args_list[0].args[0])
         run.assert_not_called()
 
     def test_load_counts_asks_per_sender_hour(self):
@@ -678,13 +677,13 @@ class AnswerSignalTest(unittest.TestCase):
         def search(title, pattern, *, root=None):
             return [{"number": n, "title": name} for n, (name, _) in boards.items() if pattern.match(name)]
 
-        def api(path):
+        def api_pages(path):
             return boards[int(re.search(r"/issues/(\d+)/comments", path)[1])][1]
 
         with patch("boards.find_boards", return_value=[{"number": 2821, "title": "board: lane h3 plan 66"}]), \
                 patch("boards.lane_names", return_value=["h3"]), patch("boards.search_boards", side_effect=search), \
                 patch("boards.planning_repository", return_value="banodoco/astrid-dev"), \
-                patch("boards.api", side_effect=api):
+                patch("boards.api_pages", side_effect=api_pages):
             self.assertEqual([b["number"] for b in bh.health_boards("16", self.root)], [2821, 3149])
             posts = bh.collect("16", self.root)
         self.assertEqual([(p.board, p.type) for p in posts], [(2821, "ACK"), (3149, "STATUS")])
@@ -782,7 +781,7 @@ class UntriagedTest(unittest.TestCase):
         from contextlib import redirect_stdout
         from types import SimpleNamespace
         with patch("boards.planning_repository", return_value="example/repo"), \
-                patch("boards.api", side_effect=OSError("broker 502")):
+                patch("boards.api_pages", side_effect=OSError("broker 502")):
             found = bh.untriaged(ctx([]))
         self.assertEqual([(f.signal, f.subject) for f in found], [("untriaged", "unknown")])
         self.assertIn("broker 502", found[0].detail)
@@ -791,23 +790,24 @@ class UntriagedTest(unittest.TestCase):
                                hours=2.0, json=False)
         out = io.StringIO()
         with patch("boards.planning_repository", return_value="example/repo"), \
-                patch("boards.api", side_effect=ValueError("rate limited")), \
+                patch("boards.api_pages", side_effect=ValueError("rate limited")), \
                 redirect_stdout(out):
             self.assertEqual(bh.main(args), 1)
         self.assertIn("unknown: failed to read open issues: rate limited", out.getvalue())
 
-    def test_open_issues_paginates_and_filters_prs_and_boards(self):
+    def test_open_issues_filters_prs_and_boards_in_one_read(self):
         page1 = [self._issue(i, 48, ["bug"]) for i in range(1, 99)] + [
             self._issue(99, 48, [], title="board: release 18 lead"),
             self._issue(100, 48, ["bug"], pull_request={"url": "x"}),
         ]
         page2 = [self._issue(101, 48, ["idea"])]
         with patch("boards.planning_repository", return_value="example/repo"), \
-                patch("boards.api", side_effect=[page1, page2]) as api:
+                patch("boards.api_pages", side_effect=[page1 + page2]) as walk:
             got = bh.open_issues(Path("."))
         self.assertEqual(len(got), 99)
         self.assertEqual(got[-1]["number"], 101)
-        self.assertIn("page=2", api.call_args_list[1].args[0])
+        self.assertEqual(walk.call_count, 1)
+        self.assertIn("/issues?state=open&per_page=100", walk.call_args.args[0])
 
     def test_initiative_health_boards_and_lead_names(self):
         init_board = {"number": 5476, "title": "board: initiative lead — Astrid Programme & Cross-Release Intake"}

@@ -142,6 +142,7 @@ if os.environ.get("ASTRID_GH_CACHE_STATS") == "1":
 
 
 _RATE_LIMIT_MAX_WAIT = 10
+_PAGES_TIMEOUT = 300  # a whole walk, not one page: eight pages of a busy board fit inside it.
 
 
 def public_read(endpoint: str):
@@ -164,6 +165,99 @@ def public_read(endpoint: str):
         raise ValueError(f"gh api GET {target} failed without credentials http={exc.code}") from None
     except OSError:  # URLError and a timeout: the read did not complete.
         raise ValueError(f"gh api GET {target} failed without credentials: could not complete") from None
+
+
+def canonical_pages_endpoint(endpoint: str) -> str:
+    """The identity of a whole walk of `endpoint`: its `page=` removed, `per_page=100` kept."""
+    path, _, query = endpoint.partition("?")
+    kept = [pair for pair in query.split("&") if pair and not pair.startswith("page=")]
+    if not any(pair.split("=", 1)[0] == "per_page" for pair in kept):
+        kept.append("per_page=100")
+    return path + "?" + "&".join(kept)
+
+
+def decode_pages(output: str):
+    """Every page of a `gh api --paginate` walk, in order.
+
+    The fleet's gh 2.45 has no `--slurp`, so `--paginate` writes one JSON array per page,
+    back to back: `json.loads` refuses that, and `raw_decode` reads one page at a time
+    (the parse #6354 gave `release_gate.py`)."""
+    decoder, items, position = json.JSONDecoder(), [], 0
+    while True:
+        while position < len(output) and output[position] in " \t\r\n":
+            position += 1
+        if position >= len(output):
+            return items
+        page, position = decoder.raw_decode(output, position)
+        if not isinstance(page, list):
+            raise ValueError("a page is not a JSON list")
+        items += page
+
+
+def _public_pages(endpoint: str):
+    """Every page of `endpoint` through the credential-less reader: `--paginate` needs a login."""
+    items, page = [], 1
+    while True:
+        chunk = public_read(f"{endpoint}&page={page}")
+        if not isinstance(chunk, list):
+            raise ValueError(f"gh api GET {_target(endpoint)} page={page} is not a JSON list")
+        items += chunk
+        if len(chunk) < 100:
+            return items
+        page += 1
+
+
+def get_pages(endpoint: str):
+    """Every page of a list endpoint, in one `gh api --paginate` process.
+
+    One page per `gh` process cost 6.9-15.2 s a page on the AWS fleet, and a
+    `task_dispatch.py` controller fast-forward restarted the walk from page 1 (#6437 item 1).
+    A walk read in one process is restart-safe: a fast-forward re-pays one call, never N,
+    and the per-page ETag entries this module keeps for single-page reads are untouched."""
+    endpoint = canonical_pages_endpoint(endpoint)
+    if _not_logged_in:  # gh refused for want of a login earlier in this process.
+        return _public_pages(endpoint)
+    command = ["gh", "api", "--hostname", "github.com", "--paginate", endpoint]
+    target = _target(endpoint)
+    for attempt in (1, 2):
+        start = time.monotonic()
+        delay = None
+        try:
+            result = subprocess.run(command, capture_output=True, encoding="utf-8",
+                                    timeout=_PAGES_TIMEOUT, check=False)
+        except subprocess.TimeoutExpired:
+            reason, delay = "timeout", 1
+        except (OSError, UnicodeError):
+            reason = "could not complete"
+        else:
+            if not result.returncode:
+                break
+            if result.returncode == AUTH_EXIT:
+                return _public_pages(endpoint)
+            reason = f"exit={result.returncode}"
+            limited = re.search(r"(?:API|secondary) rate limit", result.stderr or "", re.I)
+            if limited:
+                reason += " rate limited"
+                delay = 1
+            elif re.search(r"connection reset by peer|i/o timeout|TLS handshake timeout|unexpected EOF|"
+                           r"context deadline exceeded|temporary failure in name resolution",
+                           result.stderr or "", re.I):
+                reason += " transport"
+                delay = 1
+        detail = f"gh api GET {target} failed {reason} attempt={attempt} elapsed={time.monotonic() - start:.2f}s"
+        if attempt == 2 or delay is None or delay > _RATE_LIMIT_MAX_WAIT:
+            raise ValueError(detail)
+        print(f"{detail} retrying in {delay}s", file=sys.stderr)
+        time.sleep(delay)
+    elapsed = time.monotonic() - start
+    try:
+        items = decode_pages(result.stdout or "")
+    except ValueError as exc:
+        raise ValueError(f"gh api GET {target} invalid paginated response ({exc}) attempt={attempt}") from None
+    STATS["200"] += 1
+    if elapsed >= 5:
+        print(f"gh api GET {target} walked pages slow exit=0 elapsed={elapsed:.2f}s", file=sys.stderr)
+    return items
 
 
 def get(endpoint: str):

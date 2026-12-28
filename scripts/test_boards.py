@@ -97,9 +97,9 @@ class BoardsTest(unittest.TestCase):
             with mock.patch.object(boards, "api", return_value={"items": []}) as api:
                 self.assertEqual(boards.find_boards("15"), [])
                 self.assertIn("repo:other-owner%2Fworkspace-dev", api.call_args[0][0])
-            with mock.patch.object(boards, "api", return_value=[]) as api:
+            with mock.patch.object(boards, "api_pages", return_value=[]) as pages:
                 self.assertEqual(boards.comments(5), [])
-                self.assertIn("/repos/other-owner/workspace-dev/issues/5/comments", api.call_args[0][0])
+                self.assertIn("/repos/other-owner/workspace-dev/issues/5/comments", pages.call_args[0][0])
 
     def test_api_without_the_cache_reads_public_rest_where_gh_is_not_logged_in(self):
         path = "/repos/banodoco/astrid-dev/issues/5/comments"
@@ -115,11 +115,19 @@ class BoardsTest(unittest.TestCase):
                 self.assertEqual(boards.api(path), [])
             public.assert_called_once_with(path)
 
-    def test_comments_pages_until_short_page(self):
+    def test_a_list_read_is_one_paginated_call(self):
+        """A board walk is one `gh api --paginate` process, not one per page (#6437 item 1)."""
+        with mock.patch.object(boards.gh_cache, "get_pages", return_value=[{"n": 1}]) as walk:
+            self.assertEqual(boards.api_pages("/repos/o/r/issues/5/comments?per_page=100"), [{"n": 1}])
+        walk.assert_called_once_with("/repos/o/r/issues/5/comments?per_page=100")
+
+    def test_a_list_read_walks_pages_where_the_cache_is_off(self):
         pages = [[{"n": i} for i in range(100)], [{"n": 100}]]
-        with mock.patch.object(boards, "api", side_effect=pages) as m:
-            self.assertEqual(len(boards.comments(5)), 101)
-        self.assertIn("page=2", m.call_args[0][0])
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0", "GH_TOKEN": ""}), \
+                mock.patch.object(boards.shutil, "which", return_value="/usr/bin/gh"), \
+                mock.patch.object(boards, "api", side_effect=pages) as api:
+            self.assertEqual(len(boards.api_pages("/repos/o/r/issues/5/comments?per_page=100")), 101)
+        self.assertIn("comments?per_page=100&page=2", api.call_args[0][0])
 
 
     def test_board_cutover_excludes_the_still_open_archive(self):
