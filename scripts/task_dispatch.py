@@ -862,7 +862,11 @@ def record(state_dir, job, status, *, child=None, **fields):
     previous = json.loads(target.read_text()) if target.exists() else {}
     spec = (child or job).spec
     prior = previous if child is None else (previous.get("also") or {}).get(spec.repo, {})
-    for key in ("progress", "base_sha", "native_agent"):
+    # The handoff's own durable fields survive each later write of the same receipt: without them a
+    # receipt that took the card would forget where its prompt is, when it was due and who is waiting
+    # (#6472). A reservation, a take and a reply each prove a different thing.
+    for key in ("progress", "base_sha", "native_agent", "prompt", "waiting_since", "take_deadline",
+                "take_until_monotonic", "native_deadline_monotonic", "dispatcher_pid", "taken_at"):
         if key in prior:
             fields.setdefault(key, prior[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
@@ -943,11 +947,13 @@ def reason(exc):
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
 
 
-def relay(state_dir, holder, agent, message=None, ledger=None):
+def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None):
     """Take a prompt once, then return that named agent's final answer once. `ledger` names the
     spend ledger a GLM runner takes the prompt under: it is kept beside the prompt, so a later pass
     can tell that runner from a dead one once the pass that waited for it is gone. It is kept as an
-    absolute path, since a later pass may run from any directory."""
+    absolute path, since a later pass may run from any directory. `model` is the model the taker
+    reports it runs, kept beside the handoff so a later reader sees the model that ran beside the one
+    the card requested (#6472)."""
     matches = [r for row in receipts(state_dir) for r in attempt_rows(row)
                if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
@@ -971,12 +977,16 @@ def relay(state_dir, holder, agent, message=None, ledger=None):
                 with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
                     f.write(str(Path(ledger).resolve()))
                 os.link(f.name, prompt.with_name(NATIVE_LEDGER))
-            return dict(row, native_agent=agent, instructions=prompt.read_text())
+        record_take(prompt, agent=agent, identity=modal.runner_identity(), model=model,
+                    taken_at=datetime.now(timezone.utc).isoformat())
+        refresh_consumer(state_dir, agent, holder=holder)
+        return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
     with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
         f.write(message)
     os.link(f.name, prompt.with_name("answer.txt"))
+    refresh_consumer(state_dir, agent, holder=None)
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
@@ -997,7 +1007,11 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
            dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
+           # The take deadline as both clocks read it: the monotonic one bounds this wait, the wall
+           # one is what a later pass and an operator can compare (#6472).
            take_until_monotonic=take_until,
+           take_deadline=(datetime.now(timezone.utc)
+                          + timedelta(seconds=max(take_until - entered, 0.0))).isoformat(),
            # The latest this wait may legitimately run, on this host's monotonic clock: the pre-take
            # grace plus the author's whole budget. A reaper reads it so a live external author — which
            # runs in another session, so the waiting pass has no child of its own — is never killed
@@ -1038,7 +1052,7 @@ def author_command(author, *, prompt, worktree, holder, final):
                          f"{', '.join('{%s}' % p for p in RELAY_PLACES)}") from None
 
 
-def relay_native(state_dir, holder, agent, author, *, ledger=None):
+def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
     """One durable process owns a native handoff's whole relay: take the prompt, run the author
     command, and post the author's final message when it exits.
 
@@ -1050,7 +1064,7 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None):
     none; an author that produces neither is reported, never relayed as an empty reply, so its pass
     still reconciles it.
     """
-    handoff = relay(state_dir, holder, agent, None, ledger=ledger)
+    handoff = relay(state_dir, holder, agent, None, ledger=ledger, model=model)
     prompt, worktree = Path(handoff["prompt"]), Path(handoff["worktree"])
     # Mark the receipt taken, so `--status` and a preview stop offering a handoff this relay now runs
     # even when the pass that created it is gone.
@@ -1060,17 +1074,278 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None):
         save(state_dir / (holder + ".json"), taken)
     final = prompt.with_name("final.txt")
     final.unlink(missing_ok=True)
+    log, errs = prompt.with_name("author.log"), prompt.with_name("author.err")
+    log.unlink(missing_ok=True)
+    errs.unlink(missing_ok=True)
     argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final)
-    completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
-                               capture_output=True, text=True)
-    if completed.stderr:
-        print(completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n")
-    message = final.read_text() if final.exists() else completed.stdout or ""
+    # The author writes straight into its own output file, so a reader can see it working while it
+    # runs rather than inferring progress from elapsed time, or from a process table (#6472).
+    record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
+    with open(log, "w", encoding="utf-8") as out, open(errs, "w", encoding="utf-8") as err:
+        completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
+                                   stdout=out, stderr=err, text=True)
+    produced = log.read_text()
+    if (complained := errs.read_text()):
+        print(complained, file=sys.stderr, end="" if complained.endswith("\n") else "\n")
+    record_take(prompt, exit=completed.returncode,
+                checkpoint=f"author exited {completed.returncode} after {len(produced)} bytes of output")
+    message = final.read_text() if final.exists() else produced or ""
     if not message.strip():
         raise ValueError(f"the author wrote no final message (exit {completed.returncode}); "
                          "the handoff stays open for its pass to reconcile")
     relay(state_dir, holder, agent, message)
     return dict(holder=holder, native_agent=agent, exit=completed.returncode, submitted=True)
+
+
+# One supervising consumer's record, beside the receipts in the state directory: the pass or relay
+# that will take a native handoff. Written under its own record lock, so overlapping supervisor
+# wakes on one state directory keep each other's entries (#6472).
+NATIVE_CONSUMERS = "native-consumers.json"
+# A consumer announcing `*` runs whatever model its lane's bindings name: a supervising parent takes
+# the handoff with the model the card binds. Any other value is the one model it may service.
+ANY_MODEL = "*"
+
+
+def consumers_path(folder):
+    """Where one state directory records its native consumers: beside the receipts, and not a receipt
+    itself (`receipts` skips a JSON object that names no holder and status)."""
+    return Path(folder) / NATIVE_CONSUMERS
+
+
+def _moment(value):
+    """`value` as an aware instant, or None for anything this platform does not read as one."""
+    try:
+        return datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _wake(value, now=None):
+    """`value` as an aware instant: an ISO timestamp, minutes from `now`, or None."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return (now or datetime.now(timezone.utc)) + timedelta(minutes=value)
+    return _moment(value)
+
+
+def announce_consumer(folder, agent, *, lane, model, holder=None, next_wake=None, now=None):
+    """Record `agent` as a fresh, eligible consumer of `lane` for `model`, so a producer can check
+    readiness before it reserves a native card (#6472). A supervising session announces itself and
+    refreshes the entry on each wake; a taker refreshes it while it works. Nothing else writes here,
+    so the entry a dead session left stays visible until it is overwritten."""
+    folder = Path(folder)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    moment = now or datetime.now(timezone.utc)
+    entry = dict(identity=modal.runner_identity(), lane=lane,
+                 model=list(model) if isinstance(model, (list, tuple)) else model,
+                 announced=moment.isoformat())
+    if holder is not None:
+        entry["holder"] = holder
+    if (wake := _wake(next_wake, moment)) is not None:
+        entry["next_wake"] = wake.isoformat()
+    target = consumers_path(folder)
+    with record_lock(target):
+        try:
+            data = json.loads(target.read_text())
+        except (OSError, ValueError):
+            data = None
+        data = data if isinstance(data, dict) else {}
+        data[agent] = entry
+        save(target, data)
+    return entry
+
+
+def native_consumers(folder, *, now=None):
+    """Each native consumer a state directory has announced, keyed by agent, with its entry and the
+    liveness of the process that announced it (`alive`, `gone` or `unknown`). A missing, unreadable
+    or malformed file is no consumers."""
+    try:
+        data = json.loads(consumers_path(folder).read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {agent: dict(entry, agent=agent, state=modal.liveness(entry.get("identity")))
+            for agent, entry in data.items()
+            if isinstance(agent, str) and isinstance(entry, dict) and isinstance(entry.get("lane"), str)}
+
+
+def refresh_consumer(state_dir, agent, *, holder):
+    """Keep the entry a taker announced for itself fresh while it works: `holder` names the handoff it
+    is busy with, or None once it has replied. Its announced wake cadence is carried over, so a take
+    does not erase a supervisor's next wake. A taker that never announced writes nothing."""
+    entry = native_consumers(state_dir).get(agent)
+    if entry is None:
+        return None
+    return announce_consumer(state_dir, agent, lane=entry["lane"], model=entry.get("model"), holder=holder,
+                             next_wake=entry.get("next_wake"))
+
+
+def serviced(model, announced):
+    """Whether a consumer announcing `announced` may service the permitted `model`: the one model it
+    names, `*` for whatever the lane binds, or any model it lists."""
+    if announced == ANY_MODEL:
+        return True
+    return model in announced if isinstance(announced, list) else announced == model
+
+
+def native_readiness(folder, *, lane, model, now=None, grace=NATIVE_TAKE_GRACE):
+    """Whether a fresh, eligible consumer can take a native card for `lane` inside `grace` and service
+    `model`, before this pass reserves it (#6472).
+
+    A consumer is eligible when its process still runs, it serves this lane, it services the
+    permitted model, it is not already busy with another holder, and its next wake falls inside the
+    take window — a supervisor that wakes only after the deadline cannot take the card, whatever its
+    cadence. The first failure names the reason and the next responsible actor, so the producer
+    refuses the card without a new claim instead of publishing work nobody can pick up."""
+    now = now or datetime.now(timezone.utc)
+    deadline = now + timedelta(seconds=grace)
+    window = f"{grace // 60}-minute take window"
+    announced = native_consumers(folder, now=now)
+    if not announced:
+        return dict(ready=False, consumer=None, next_actor=(
+            f"start the supervising session for lane {lane} and announce it "
+            f"(task_dispatch.py --supervise MODEL --lane {lane}) before reserving"), reason=(
+            f"no native consumer announced for {lane}: a handoff would be published with no supervisor "
+            "to take it"))
+    on_lane = {agent: c for agent, c in announced.items() if c["lane"] == lane}
+    if not on_lane:
+        return dict(ready=False, consumer=None, next_actor=(
+            f"announce a consumer for lane {lane} before reserving"), reason=(
+            f"no announced native consumer serves lane {lane} (announced: "
+            + ", ".join(sorted({str(c["lane"]) for c in announced.values()})) + ")"))
+    fresh = {agent: c for agent, c in on_lane.items() if c["state"] == modal.ALIVE}
+    if not fresh:
+        return dict(ready=False, consumer=None, next_actor=(
+            f"restart the supervising session for lane {lane} and announce it before reserving"), reason=(
+            f"every native consumer for {lane} is gone ({', '.join(sorted(on_lane))}): the supervisor "
+            "died or restarted"))
+    matching = {agent: c for agent, c in fresh.items() if serviced(model, c.get("model"))}
+    if not matching:
+        runs = ", ".join(sorted(str(c.get("model")) for c in fresh.values()))
+        return dict(ready=False, consumer=None, next_actor=(
+            f"announce a consumer for {lane} that runs {model}, or hold the card"), reason=(
+            f"no fresh native consumer for {lane} services the permitted model {model} (announced: {runs})"))
+    free = {agent: c for agent, c in matching.items() if not c.get("holder")}
+    if not free:
+        busy = ", ".join(sorted(str(c.get("holder")) for c in matching.values() if c.get("holder")))
+        return dict(ready=False, consumer=None, next_actor=(
+            f"wait for the busy consumer to finish {busy} before reserving another native card"), reason=(
+            f"every native consumer for {lane} on {model} is busy ({busy}): a second handoff would be a "
+            "second writer"))
+    for agent, c in sorted(free.items()):
+        wake = _moment(c.get("next_wake"))
+        if wake is not None and wake > deadline:
+            continue
+        return dict(ready=True, consumer=dict(c, agent=agent),
+                    next_actor=f"take the handoff as {agent} inside the {window}", reason=None)
+    wakes = ", ".join(sorted(f"{agent} at {c.get('next_wake')}" for agent, c in free.items()))
+    return dict(ready=False, consumer=None, next_actor=(
+        f"reserve only while a consumer for {lane} is awake and can take the card inside the {window}"),
+        reason=f"no native consumer for {lane} wakes inside the {window} ({wakes})")
+
+
+def handoff_journal(prompt):
+    """The take journal beside a handoff's prompt: what its taker recorded as it worked, kept apart
+    from the receipt the producer owns (#6472)."""
+    return Path(prompt).with_name("relay.json")
+
+
+def record_take(prompt, **fields):
+    """Merge `fields` into a handoff's take journal under its own lock, so a reader sees the taker it
+    has and the output it produced without the producer's receipt being rewritten."""
+    target = handoff_journal(prompt)
+    with record_lock(target):
+        try:
+            journal = json.loads(target.read_text())
+        except (OSError, ValueError):
+            journal = None
+        save(target, dict(journal if isinstance(journal, dict) else {}, **fields))
+
+
+def _journal(prompt):
+    """A handoff's take journal as a mapping, or {} when its taker kept none."""
+    try:
+        data = json.loads(handoff_journal(prompt).read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def native_handoff(row, *, now=None):
+    """One native handoff receipt as the durable handoff it is (#6472): the existing holder, the time
+    waited, the actual take deadline, when it was taken, the claimed and observed models, the first
+    real output, the latest checkpoint and the terminal response — kept apart, because a reservation,
+    an ACK and a wake each prove different things and none proves the model that ran.
+
+    `state` is one of `waiting`, `taken`, `replied`, `timed-out` or `unverified`, judged from
+    recorded evidence alone: a handoff whose take deadline passed with no take is `timed-out`; one
+    taken with no reply and no output is `unverified`, never reassigned. A reservation, an ACK and a
+    wake each prove different things, and none proves the model that ran. `reason` and `next_actor`
+    name what is missing and who owns it."""
+    now = now or datetime.now(timezone.utc)
+    prompt = row.get("prompt")
+    answer = Path(prompt).with_name("answer.txt") if prompt else None
+    log = Path(prompt).with_name("author.log") if prompt else None
+    journal = _journal(prompt) if prompt else {}
+    since = _moment(row.get("waiting_since") or row.get("updated"))
+    waited = None if since is None else max(0, int((now - since).total_seconds() // 60))
+    deadline = _moment(row.get("take_deadline"))
+    taken_at = _moment(row.get("taken_at")) or _moment(journal.get("taken_at"))
+    claimed = row.get("model")
+    if row.get("managed_profile"):
+        claimed = f"{claimed} (requested)"
+    agent = row.get("native_agent") or journal.get("agent")
+    replied = bool(answer is not None and answer.exists())
+    first_output = journal.get("first_output") or row.get("first_output_at")
+    checkpoint = journal.get("checkpoint") or row.get("checkpoint")
+    if log is not None and log.exists() and log.stat().st_size:
+        stat = log.stat()
+        first_output = first_output or datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+        checkpoint = checkpoint or f"{stat.st_size} bytes of author output"
+    entry = dict(holder=row.get("holder"), plan=row.get("plan"), card=row.get("card"), agent=agent,
+                 waited_minutes=waited, take_deadline=row.get("take_deadline"),
+                 taken_at=row.get("taken_at") or journal.get("taken_at"), claimed_model=claimed,
+                 observed_model=row.get("observed_model") or journal.get("model"), first_output=first_output,
+                 checkpoint=checkpoint, terminal_response="delivered" if replied else "none recorded")
+    if replied:
+        return dict(entry, state="replied", reason=f"{agent} delivered its final reply",
+                    next_actor=f"{row.get('holder')} waits on its proof")
+    if agent:
+        if journal.get("exit") is not None:
+            return dict(entry, state="unverified", reason=(
+                f"{agent} took the handoff and its author exited (code {journal['exit']}) with no reply"),
+                next_actor="check the retained workspace and any late reply before another writer")
+        # Output the taker itself recorded is what tells a live author from a dead one; a quiet
+        # parent, a futex and absent child processes prove nothing (#6472).
+        if first_output:
+            return dict(entry, state="taken", reason=f"{agent} is working; first output at {first_output}",
+                        next_actor=f"leave {row.get('holder')} with {agent} until its reply or deadline")
+        # A take whose own freshness is all it has is still in progress; a stale one with no output
+        # is unverified, never reassigned.
+        if taken_at is not None and (now - taken_at).total_seconds() <= NATIVE_TAKE_GRACE:
+            return dict(entry, state="taken", reason=f"{agent} took the handoff {waited} min ago",
+                        next_actor=f"leave {row.get('holder')} with {agent} until its reply or deadline")
+        return dict(entry, state="unverified", reason=(
+            f"{agent} took the handoff and left no reply, no output and no live taker"),
+            next_actor="check the retained workspace and any late reply before another writer")
+    if deadline is not None and now >= deadline:
+        return dict(entry, state="timed-out", reason=(
+            f"published {waited} min ago and its take deadline passed with no take"),
+            next_actor="the supervisor missed the wake: re-notify it, then reserve or release")
+    if deadline is None and waited is not None and waited * 60 > NATIVE_TAKE_GRACE:
+        return dict(entry, state="timed-out", reason=(
+            f"waited {waited} min with no dated take deadline and no take"),
+            next_actor="reconcile the undated handoff, then reserve or release")
+    return dict(entry, state="waiting", reason=f"published {waited} min ago, inside its take window",
+                next_actor="take it as the supervisor inside the window")
+
+
+def native_handoffs(rows, *, now=None):
+    """Every native handoff a set of receipts holds, each as `native_handoff` reads it."""
+    return [native_handoff(r, now=now) for row in rows for r in attempt_rows(row)
+            if r.get("status") == "RUNNING" and r.get("transport") == "native" and r.get("prompt")]
 
 
 # A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
@@ -1114,12 +1389,30 @@ def check_permit(args, permit):
         raise ValueError("permission changed or expired")
 
 
+def permit_changes(permit, report):
+    """Each field of the permit that no longer matches the lane being dispatched, named for the
+    authorized owner. A stale grant stopped two scheduled routes with no word of what moved
+    (#4080/8151128687), so the check names it instead of failing opaquely (#6472 item 3)."""
+    changes = []
+    if permit.get("session") != report.get("session"):
+        changes.append(f"session {permit.get('session')!r} is not the dispatcher's {report.get('session')!r}")
+    if permit.get("brief_sha256") != report.get("brief_sha256"):
+        changes.append(f"brief digest {str(permit.get('brief_sha256'))[:12]} is not the lane's "
+                       f"{str(report.get('brief_sha256'))[:12]}")
+    if not permit.get("activation"):
+        changes.append("no activation reference")
+    if permit_expired(permit):
+        changes.append(f"expired at {permit.get('expires')}")
+    return changes
+
+
 def validate_permit(permit, report):
-    """Session, brief, activation and expiry must match the lane being dispatched."""
-    expired = permit_expired(permit)
-    if (permit.get("session") != report.get("session")
-            or permit.get("brief_sha256") != report.get("brief_sha256")
-            or not permit.get("activation") or expired):
+    """Session, brief, activation and expiry must match the lane being dispatched. The refusal names
+    every field that moved for the authorized owner (stderr, and the pass's own error) and never
+    rewrites the grant on disk to match (#6472 item 3)."""
+    if changes := permit_changes(permit, report):
+        print(f"{report.get('session')}: the permit no longer matches this lane: "
+              + "; ".join(changes) + "; re-grant before dispatch", file=sys.stderr, flush=True)
         raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
     permit_cards(permit)
 
@@ -4196,6 +4489,14 @@ def tick(args):
                 key = plan + "/" + card
                 try:
                     job = prepare(key, target, permit, args)
+                    if job.native:
+                        # A native card is reserved only while a fresh, eligible consumer can take it
+                        # inside the take window (#6472). Otherwise the pass would publish work no
+                        # supervisor can pick up and a later pass would defer behind it. Refuse the
+                        # card here, before any claim.
+                        ready = native_readiness(folder, lane=report["lane"], model=job.model)
+                        if not ready["ready"]:
+                            raise Refused(ready["reason"], ready["next_actor"])
                     if not job.reserved and (folder / (job.holder + ".json")).exists():
                         raise ValueError("prior receipt exists, reconcile before retry")
                     if job.reserved:
@@ -4367,7 +4668,13 @@ def main():
     scope_args.add_argument("--relay-native", metavar="HOLDER",
                             help="take one waiting prompt, run --author for it and relay its final message, "
                                  "so no orchestrator turn is on the handoff's critical path")
-    parser.add_argument("--agent", help="fresh native subagent name for take/reply")
+    parser.add_argument("--agent", help="fresh native subagent name for take/reply, or the consumer name for --supervise")
+    parser.add_argument("--next-wake", type=_positive_int, metavar="MINUTES",
+                        help="with --supervise: minutes from now until this consumer next wakes, so a "
+                             "producer can tell whether it can take a card inside the take window")
+    parser.add_argument("--native-model", metavar="MODEL",
+                        help="with --take-native, --reply-native or --relay-native: the model the taker "
+                             "reports it runs, kept beside the claimed model for a later reader")
     parser.add_argument("--author", metavar="CMD",
                         help="with --relay-native: the author command to run, with {prompt}, {worktree}, "
                              "{holder} and {final} filled from the handoff")
@@ -4378,6 +4685,9 @@ def main():
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
+    mode.add_argument("--supervise", metavar="MODEL",
+                      help="announce --agent as this lane's native consumer for MODEL, so a producer may "
+                           "reserve native cards for it; refresh the announcement on each wake")
     parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
                         help="new starts this pass; omitted dispatches every eligible card "
                              "(timer pass), use --limit 1 for a supervised first pass")
@@ -4410,8 +4720,18 @@ def main():
     if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
                      or args.native_parent):
         parser.error("take/reply cannot launch a pass")
-    if relaying != bool(args.agent):
-        parser.error("use --agent with --take-native, --reply-native or --relay-native")
+    if args.supervise is not None and not args.lane:
+        parser.error("--supervise announces a lane's consumer: pass --lane")
+    if args.supervise is not None and (args.execute or args.preflight or args.inspect or relaying):
+        parser.error("--supervise is its own command, never combined with a pass or a take")
+    if (relaying or args.supervise is not None) != bool(args.agent):
+        parser.error("use --agent with --take-native, --reply-native, --relay-native or --supervise")
+    if args.supervise is not None and not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", args.agent):
+        parser.error("--supervise needs a short --agent name")
+    if args.next_wake is not None and args.supervise is None:
+        parser.error("--next-wake belongs to --supervise")
+    if args.native_model is not None and not relaying:
+        parser.error("--native-model belongs to --take-native, --reply-native or --relay-native")
     if args.relay_native is not None and not args.author:
         parser.error("--relay-native needs --author")
     if args.author and args.relay_native is None:
@@ -4439,10 +4759,15 @@ def main():
                 if args.detach and not args.detached:
                     return detach_relay(args)
                 report = relay_native(args.state_dir, args.relay_native, args.agent,
-                                      shlex.split(args.author), ledger=args.native_ledger)
+                                      shlex.split(args.author), ledger=args.native_ledger,
+                                      model=args.native_model)
             else:
                 report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
-                               None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger)
+                               None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger,
+                               model=args.native_model)
+        elif args.supervise is not None:
+            report = announce_consumer(args.state_dir, args.agent, lane=args.lane, model=args.supervise,
+                                       next_wake=args.next_wake)
         elif args.status:
             rows = receipts(args.state_dir)
             for row in rows:
@@ -4453,6 +4778,8 @@ def main():
                 if row["status"] == "RUNNING" and (state := runner_state(row)) != "alive":
                     row["runner"] = state
             report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows),
+                      "native": {"consumers": list(native_consumers(args.state_dir).values()),
+                                 "handoffs": native_handoffs(rows)},
                       "detached": detached_passes(passes)}
         elif args.inspect:
             report = inspect_scope(args)
