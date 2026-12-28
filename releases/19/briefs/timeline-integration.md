@@ -75,7 +75,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 ## Roles
 
 - **Orchestrator:** accountable for 106, 100, 75, 130, 102 and 86 plus the gated intake of 126 and 138 (76 deferred to Release 20), signs as above. One shared session handles the lane's plans using the separate plan identities. After activation it owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
-- **Deployer:** `timeline-integration-deployer-manager`. Plans: 106, 100, 75, 130, 102, 86. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-integration deployer` once opened. No plan managers.
+- **Deployer:** `timeline-integration-deployer-manager`. Plans: 100, 75, 130, 102, 86. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-integration deployer` once opened. No plan managers.
 - **Programmatic dispatch:** on
 - **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
