@@ -6,7 +6,7 @@
 
 **Goal:** Anyone can add a renderer to Astrid in a pack; a film mixing clips from several renderers renders in one command, each clip drawn by its own renderer and assembled by FFmpeg with a proper audio mix; and any one clip can be rendered on its own, by an agent or from the editor, and then shows in the editor.
 
-**Status:** active
+**Status:** done
 
 **Owner:** `dependable-orchestrator` (no-manager fallback; Lead replacement ruling, 10 Dec 2026)
 
@@ -159,3 +159,5 @@ Negative cases:
 - A failed clip render leaves the export result and the last good copy untouched, and the clip shows the error.
 
 Limits: Linux and macOS workers, trusted local packs only, software GL timing. The joined proof runs on Linux; macOS is the release's qualification row.
+
+**Completion evidence:** https://github.com/banodoco/astrid-agent/pull/1105; https://github.com/banodoco/astrid-app/pull/567; https://github.com/banodoco/astrid-runtime/pull/198
