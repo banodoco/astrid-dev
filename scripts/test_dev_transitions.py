@@ -11403,7 +11403,8 @@ class DevCarriedRecordsCloseTests(unittest.TestCase):
         self.assertIn("prior landing release/17/main", closed)
 
 class DevApiCredentialFallbackTests(unittest.TestCase):
-    """A Dev REST read never fails for want of a token; a write still does (#5476 item 4)."""
+    """With no mintable token a read falls back to the brokered reader and a write to the
+    broker-served `gh`, or refuses when no equivalent subcommand exists (#5476)."""
 
     def test_a_read_without_credentials_uses_the_brokered_reader(self):
         import os
@@ -11422,7 +11423,7 @@ class DevApiCredentialFallbackTests(unittest.TestCase):
             self.assertIs(otto_dev._dev_api_send("GET", "/repos/o/r"), sentinel)
         self.assertEqual(seen, ["/repos/o/r"])
 
-    def test_a_write_without_credentials_still_raises(self):
+    def test_a_write_without_credentials_still_raises_without_a_gh_equivalent(self):
         import os
         from unittest import mock
 
@@ -11431,9 +11432,31 @@ class DevApiCredentialFallbackTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
                 mock.patch.object(otto_dev, "_dev_api_credentials",
                                   side_effect=ValueError("no token")):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "Dev API writes"):
                 otto_dev._dev_api_send(
                     "POST", "/repos/o/r/issues/1/comments", {"body": "x"})
+
+    def test_a_close_without_credentials_uses_the_brokered_issue_command(self):
+        import os
+        from unittest import mock
+
+        import otto_dev
+
+        endpoint = "/repos/banodoco/astrid-dev/issues/5205"
+        calls = []
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")), \
+                mock.patch.object(otto_dev, "_dev_api",
+                                  side_effect=lambda method, path, payload=None: {"state": "closed"}) as api, \
+                mock.patch("subprocess.run",
+                           side_effect=lambda command, **kw: calls.append(command) or mock.Mock()):
+            result = otto_dev._dev_api_send(
+                "PATCH", endpoint, {"state": "closed", "state_reason": "completed"})
+        self.assertEqual(result, {"state": "closed"})
+        self.assertEqual(calls, [["gh", "issue", "close", "5205", "--repo", "banodoco/astrid-dev",
+                                  "--reason", "completed"]])
+        api.assert_called_once_with("GET", endpoint)
 
 
 class DevApiPayloadEncodingTests(unittest.TestCase):

@@ -2322,13 +2322,43 @@ def _dev_api_send(method, endpoint, payload=None):
         credentials = _dev_api_credentials(endpoint)
     except ValueError:
         if not read:
-            raise
+            return _dev_broker_write(method, endpoint, payload)
         # A read never needs a token. With the ETag cache off, resolving
         # credentials above is the only thing standing between a GET and the
         # brokered `gh api` reader, which answers an unauthenticated read (or
         # reports GitHub's own refusal) instead of failing for want of a login.
         return gh_cache.get(endpoint)
     return _api(method, endpoint, payload, credentials=credentials)
+
+
+_DEV_ISSUE_ENDPOINT = re.compile(r"/repos/([^/]+/[^/]+)/issues/(\d+)\Z")
+
+
+def _dev_broker_write(method, endpoint, payload):
+    """A Dev API write on a host that can mint no token, through the broker-served `gh`.
+
+    On a broker-only host `gh auth token` exits 4 and `gh api` refuses every write, but the
+    host's `gh` overlay does serve `gh issue ...` under a broker-minted, repository-scoped
+    token. Only the write shapes with a faithful `gh issue` equivalent take this path; anything
+    else still refuses, so a write is never silently dropped or half-applied (#5476).
+    """
+    import json
+    import subprocess
+
+    if isinstance(payload, (bytes, bytearray)):
+        payload = json.loads(payload)
+    match = _DEV_ISSUE_ENDPOINT.fullmatch(endpoint)
+    if method == "PATCH" and match and isinstance(payload, dict) and payload.get("state"):
+        verb = {"closed": "close", "open": "reopen"}.get(payload["state"])
+        if verb is not None:
+            command = ["gh", "issue", verb, match[2], "--repo", match[1]]
+            if verb == "close" and payload.get("state_reason") == "completed":
+                command += ["--reason", "completed"]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            return _dev_api("GET", endpoint)
+    raise ValueError(
+        "GitHub credentials unavailable for Dev API writes; configure GH_TOKEN/GITHUB_TOKEN, "
+        "or run the write on a host whose `gh` overlay serves an equivalent subcommand")
 
 
 # Read-only commands (`task ready`, `--held`, `--lane`, `--free`) make hundreds of GitHub reads,
