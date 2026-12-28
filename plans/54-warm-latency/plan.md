@@ -12,7 +12,7 @@
 
 **Estimate:** 3–5
 
-**Waiting on:** [Release 13](../../releases/13.md) publishing with the first tier of fixes, and the owner's go
+**Waiting on:** the owner's venue decision for `SP-21`'s rented round and live measurement ([#5142/8163542002](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8163542002)); the `$0` CPU cards are unblocked.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

@@ -5,7 +5,7 @@
 **Status:** done
 **Owner:** generation-speed-orchestrator
 **Estimate:** 4
-**Waiting on:** Release 19 launch and Plan 133 `M7a` + `M9`, [astrid-agent#830](https://github.com/banodoco/astrid-agent/pull/830), and [VibeComfy#241](https://github.com/banodoco/VibeComfy/pull/241) landed on the Release 19 base.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Inputs](inputs.md) · [Tasks](tasks.md) · [Dogfooding evidence #5082](https://github.com/banodoco/astrid-dev/issues/5082)
 
