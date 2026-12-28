@@ -1,0 +1,8 @@
+╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+│ /tmp/probe2/probe2.py:251 in <module>                                        │
+│                                                                              │
+│   250                                                                        │
+│ ❱ 251 @app.function(                                                         │
+│   252 │   gpu="L40S", cpu=8, memory=65536, timeout=600, retries=0,           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+NameError: name 'app' is not defined
