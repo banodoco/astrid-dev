@@ -10,7 +10,7 @@
 
 **Estimate:** 4–6 engineering days, one phase.
 
-**Waiting on:** Release 15 Agent/App landings published. Reconcile LE-2, LE-4, R and RF.1 against the actual shipped tuple and the live-edit evidence; the fresh-install motion-pack issue [#1525](https://github.com/banodoco/astrid-dev/issues/1525) is separately recorded. Publication alone does not prove the release-freeze live-edit test ran.
+**Waiting on:** Release 19 freeze. Execute `RF.1` (release-freeze live proof) and `D2` on the pinned Release 19 tuple, reconciling `LE-2`, `LE-4` and `R` against the actual shipped tuple and the live-edit evidence; the `RF.1` harness and fixtures are prepared ([run-sheet](../../releases/19/evidence/molten-witness-run-sheet.md), [#6464](https://github.com/banodoco/astrid-dev/pull/6464)). The fresh-install motion-pack issue [#1525](https://github.com/banodoco/astrid-dev/issues/1525) is separately recorded. Publication alone does not prove the release-freeze live-edit test ran.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md).
 
