@@ -12,7 +12,7 @@
 
 **Estimate:** 8–12 engineering days, provisional; formerly included in Plan 100's estimate, not additional to the programme.
 
-**Waiting on:** an accountable investigator, the exact shipped/candidate source baseline, and independent scope and review agreement. Reading and tracing product source is this plan's normal work and needs **no authorization step**; only a disposable product probe or any write does.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define this project's catalog record; [priority](../priority.md) and release decisions remain separate.
 
