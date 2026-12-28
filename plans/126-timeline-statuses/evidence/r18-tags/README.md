@@ -24,3 +24,14 @@ Verification run by `timeline-integration-orchestrator` under the Release 19 Lea
   by tag" stays unmet until the owner's data write converts the plans to the new `inputs` list and tags them.
 
 Reproduce: `python3 fill-by-tag-verification.py` from an astrid-agent checkout at `0c00e8ff`.
+
+## Conversion rehearsal (the missing half)
+
+[`REHEARSAL.md`](REHEARSAL.md) rehearses the owner-gated data write itself, on **disposable copies**
+(`conversion-rehearsal.json`, `conversion-rehearsal.py`). It converts the 24 real Minkhole shot plans to
+the TS-20 input list, fills every recipe each shot names by tag, and lists the entries whose tag is a
+semantic choice for the owner. Result: 45 fill calls — **25 filled / 20 refused** (each naming tag + hole);
+**44 of 48 entries are ambiguous** and need the owner's editorial decision; **24** files carry `plan.inputs`.
+No git remote was written and the source tree is byte-identical. See the
+[orchestrator's handoff](https://github.com/banodoco/astrid-dev/issues/4076) for the Motion response and the
+outstanding owner approval.

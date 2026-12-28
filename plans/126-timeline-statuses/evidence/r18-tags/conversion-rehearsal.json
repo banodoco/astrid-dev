@@ -1,0 +1,3146 @@
+{
+ "meta": {
+  "engine": "banodoco/astrid-agent@0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64:astrid/core/generation/templates.py",
+  "recipes_agent": "banodoco/astrid-agent@0c00e8ff032e8d27a4cc3ba5706c5203e1f31e64:astrid/packs/h3_av/docs/recipes/*.json (21)",
+  "recipes_sm": "banodoco/Steerable-Motion@acdfd980d150f6fe7499df2cfdd1026b68209256:docs/recipes/*.json (21, incl. legacy references.json)",
+  "donor": "banodoco/astrid-marketing@05977c50e5e1b52f98688f04c5cd28ae77934778:projects/into-the-minkhole/shots/",
+  "donor_shot_files": 24,
+  "recipe_tags": {
+   "h3:bridge": [
+    "source"
+   ],
+   "h3:character-swap": [
+    "character",
+    "look",
+    "source",
+    "voice"
+   ],
+   "h3:continuation": [
+    "source"
+   ],
+   "h3:continuation-guide": [
+    "keyframe",
+    "source"
+   ],
+   "h3:edit-combined": [
+    "look",
+    "mask",
+    "source",
+    "voice"
+   ],
+   "h3:edit-lens-reference": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "h3:edit-mouth-replacement-audio": [
+    "mask",
+    "source",
+    "voice"
+   ],
+   "h3:exact-first-last": [
+    "end",
+    "start"
+   ],
+   "h3:exact-mid-shot-still": [
+    "keyframe"
+   ],
+   "h3:first-frame-via-still": [
+    "start"
+   ],
+   "h3:fixed-audio-redub": [
+    "mask",
+    "source",
+    "voice"
+   ],
+   "h3:guided-end": [
+    "end"
+   ],
+   "h3:insert": [
+    "source"
+   ],
+   "h3:mouth-mask-speaker": [
+    "mask",
+    "source",
+    "voice"
+   ],
+   "h3:references": [
+    "character",
+    "end",
+    "keyframe",
+    "layout",
+    "look",
+    "motion",
+    "source",
+    "start",
+    "voice"
+   ],
+   "h3:regional-mask": [
+    "mask",
+    "source"
+   ],
+   "h3:shot-fixed-audio-redub": [
+    "mask",
+    "voice"
+   ],
+   "h3:soft-keyframe": [
+    "keyframe"
+   ],
+   "h3:source-free": [],
+   "h3:start-still-speaker": [
+    "start",
+    "voice"
+   ],
+   "h3:temporal-edit": [
+    "source"
+   ]
+  },
+  "required_tags_by_method": {
+   "K": [],
+   "V": [
+    "voice"
+   ],
+   "LC": [
+    "source"
+   ],
+   "LM": [
+    "source",
+    "mask",
+    "voice"
+   ],
+   "R": [
+    "source",
+    "mask",
+    "look"
+   ],
+   "M": [
+    "start"
+   ],
+   "E": [
+    "source"
+   ]
+  },
+  "tag_request_fields": {
+   "start": {
+    "role": "timeline",
+    "at": {
+     "frame": 0
+    },
+    "asset": "media"
+   },
+   "end": {
+    "role": "timeline",
+    "at": {
+     "frame": -1
+    },
+    "modality": "image",
+    "asset": "media"
+   },
+   "keyframe": {
+    "roles": [
+     "timeline",
+     "guide"
+    ],
+    "at": "at",
+    "asset": "media"
+   },
+   "character": {
+    "role": "reference",
+    "asset": "media",
+    "for": "for"
+   },
+   "look": {
+    "role": "reference",
+    "asset": "media",
+    "for": "for"
+   },
+   "motion": {
+    "roles": [
+     "control",
+     "guide"
+    ],
+    "modality": "video",
+    "asset": "media"
+   },
+   "source": {
+    "role": "timeline",
+    "asset": "media",
+    "range": "range"
+   },
+   "mask": {
+    "field": "media[].edit[].mask.asset",
+    "asset": "media"
+   },
+   "voice": {
+    "role": "reference",
+    "modality": "audio",
+    "asset": "media",
+    "range": "range"
+   },
+   "layout": {
+    "role": "guide",
+    "asset": "media",
+    "at": "at"
+   }
+  }
+ },
+ "conversion": {
+  "files_converted": 24,
+  "total_inputs": 48,
+  "product_convert": {
+   "s01b-a-hands-closed": {
+    "result": "REFUSED",
+    "message": "plan.takes[0].clip must be a non-empty string"
+   },
+   "s01b-b-pill-hand": {
+    "result": "CONVERTED",
+    "n_inputs": 0
+   },
+   "s01b-c-old-man": {
+    "result": "CONVERTED",
+    "n_inputs": 0
+   },
+   "s01b-d-lens-closeup": {
+    "result": "REFUSED",
+    "message": "plan.takes[0].clip must be a non-empty string"
+   },
+   "s01b-e-old-man": {
+    "result": "CONVERTED",
+    "n_inputs": 0
+   },
+   "s02-mink-in-palm": {
+    "result": "CONVERTED",
+    "n_inputs": 3
+   },
+   "s03-mink-in-glasses": {
+    "result": "CONVERTED",
+    "n_inputs": 3
+   },
+   "s04-unimpressed": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s05-by-the-way": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s06a-guilt-up": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s06b-guilt-down": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s07-what-the-hell": {
+    "result": "CONVERTED",
+    "n_inputs": 0
+   },
+   "s08-reach-to-land": {
+    "result": "CONVERTED",
+    "n_inputs": 6
+   },
+   "s08e-zoom-in": {
+    "result": "CONVERTED",
+    "n_inputs": 3
+   },
+   "s12m-mink-closeup": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s13-annoyed": {
+    "result": "CONVERTED",
+    "n_inputs": 1
+   },
+   "s14-get-out": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s15-jump": {
+    "result": "CONVERTED",
+    "n_inputs": 4
+   },
+   "s16-watercolour": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s17-yarn": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s18-paint": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s19-pixel": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s20-orb": {
+    "result": "CONVERTED",
+    "n_inputs": 2
+   },
+   "s22-wordmark": {
+    "result": "CONVERTED",
+    "n_inputs": 1
+   }
+  },
+  "ambiguous_entries": 44,
+  "per_shot": {
+   "s01b-a-hands-closed": {
+    "file": "projects/into-the-minkhole/shots/s01b-a-hands-closed.json",
+    "method": [
+     "R"
+    ],
+    "status": "take_ready",
+    "jobs": [],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "look",
+     "mask",
+     "source"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:cd1ebad287350cd2a6ce90cefbcd0a797e0c58fb2bb3dffd612c4877b9ef07be",
+      "note": "The old man as he reads in a lens reflection, jacket buttoned"
+     },
+     {
+      "media": "sha256:aee7b889f9b52f172c9cd539fee8482ff7c52bbd38fc16d62cc9bc959f0f6c34",
+      "use": "mask",
+      "note": "Mask over the mink (left lens) and the pill hand (right lens) on frame 1"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s01b-b-pill-hand": {
+    "file": "projects/into-the-minkhole/shots/s01b-b-pill-hand.json",
+    "method": [
+     "K"
+    ],
+    "status": "approved",
+    "jobs": [],
+    "non_h3_jobs": [],
+    "declared_tags": [],
+    "determinate_reference_tag": null,
+    "inputs": [],
+    "n_inputs": 0
+   },
+   "s01b-c-old-man": {
+    "file": "projects/into-the-minkhole/shots/s01b-c-old-man.json",
+    "method": [
+     "K"
+    ],
+    "status": "approved",
+    "jobs": [],
+    "non_h3_jobs": [],
+    "declared_tags": [],
+    "determinate_reference_tag": null,
+    "inputs": [],
+    "n_inputs": 0
+   },
+   "s01b-d-lens-closeup": {
+    "file": "projects/into-the-minkhole/shots/s01b-d-lens-closeup.json",
+    "method": [
+     "R"
+    ],
+    "status": "take_ready",
+    "jobs": [],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "look",
+     "mask",
+     "source"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:cd1ebad287350cd2a6ce90cefbcd0a797e0c58fb2bb3dffd612c4877b9ef07be",
+      "note": "The old man as he reads in a lens reflection, jacket buttoned"
+     },
+     {
+      "media": "sha256:055e4ef30248f9df5071c2cc58da3c6236009dd4f276aa8894433d5874c1cf79",
+      "note": "The film's own blue-pill hand in the right lens"
+     },
+     {
+      "media": "sha256:fb9e36c5317481b3aed0495af3a45be365e7f7fcef1d0e465e0ebdc0603bab33",
+      "use": "mask",
+      "note": "Both lenses on the first frame"
+     }
+    ],
+    "n_inputs": 3
+   },
+   "s01b-e-old-man": {
+    "file": "projects/into-the-minkhole/shots/s01b-e-old-man.json",
+    "method": [
+     "K"
+    ],
+    "status": "approved",
+    "jobs": [],
+    "non_h3_jobs": [],
+    "declared_tags": [],
+    "determinate_reference_tag": null,
+    "inputs": [],
+    "n_inputs": 0
+   },
+   "s02-mink-in-palm": {
+    "file": "projects/into-the-minkhole/shots/s02-mink-in-palm.json",
+    "method": [
+     "R"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:regional-mask"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "look",
+     "mask",
+     "source"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:db641c945ac6656ed3a6246dfabdb5f6599afd4898b0a548d6c08ba82c3c6863",
+      "note": "Still showing where the mink stands on the palm"
+     },
+     {
+      "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+      "note": "Mink, happy, standing side view (expression sheet)"
+     },
+     {
+      "media": "sha256:8f1ed646b7f0aaaa87f43449ff66665ac049c9f8284afdd235d96d34b65fe665",
+      "note": "Mink character guide (owner supplied)"
+     }
+    ],
+    "n_inputs": 3
+   },
+   "s03-mink-in-glasses": {
+    "file": "projects/into-the-minkhole/shots/s03-mink-in-glasses.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:f572134babfe742a0a283d99e3c66c7fd529d9004a40a5075f5c1f688c841a4a",
+      "note": "Anchor (approved): the mink seen from behind in the left lens"
+     },
+     {
+      "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+      "note": "Mink, happy, standing side view (expression sheet)"
+     },
+     {
+      "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+      "note": "The old man, his approved look (cap, beard, dark jacket)"
+     }
+    ],
+    "n_inputs": 3
+   },
+   "s04-unimpressed": {
+    "file": "projects/into-the-minkhole/shots/s04-unimpressed.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+      "note": "Anchor: the old man, unimpressed"
+     },
+     {
+      "media": "sha256:18e930db008cc70d3f8ec52ef3af5cd7679d682d0b7163529c931a2b893ec5dc",
+      "note": "The old man, annoyed close-up (approved)"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s05-by-the-way": {
+    "file": "projects/into-the-minkhole/shots/s05-by-the-way.json",
+    "method": [
+     "R",
+     "V"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:regional-mask"
+    ],
+    "non_h3_jobs": [
+     "tracked composite"
+    ],
+    "declared_tags": [
+     "look",
+     "mask",
+     "source",
+     "voice"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:56b13d9f33e87ef808ce8e6540d0e72ab1c34842d7e422ee24da06953cb50d46",
+      "note": "Reflection state 1: no hand of his"
+     },
+     {
+      "media": "sha256:25bfb3e3e80ea8801b886f6f5783c48183b5574a9d64b477fb98ebe39a33f38f",
+      "note": "Reflection state 2: his hand reaching for the blue pill (approved)"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s06a-guilt-up": {
+    "file": "projects/into-the-minkhole/shots/s06a-guilt-up.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:d50776e310b8daab8682bd19c033cd9a31df2cd477e1b733e16c02fb2e0b9076",
+      "note": "Mink, guilty: backward glance, paw easing down"
+     },
+     {
+      "media": "sha256:f4db331069e7ecedef09f61553a6620ea89f31a2444de638993f59c0ce7af47a",
+      "note": "Current macro still of the mink on the palm (framing and palm)"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s06b-guilt-down": {
+    "file": "projects/into-the-minkhole/shots/s06b-guilt-down.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:d43fb31caa4cc948514b42c2f66af32745ab71a53b785256bf07097a1da758f1",
+      "note": "Mink, sad: low eye, dipped muzzle, tail down"
+     },
+     {
+      "media": "sha256:f4db331069e7ecedef09f61553a6620ea89f31a2444de638993f59c0ce7af47a",
+      "note": "Current macro still of the mink on the palm (framing and palm)"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s07-what-the-hell": {
+    "file": "projects/into-the-minkhole/shots/s07-what-the-hell.json",
+    "method": [
+     "LM"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:shot-fixed-audio-redub"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "mask",
+     "source",
+     "voice"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [],
+    "n_inputs": 0
+   },
+   "s08-reach-to-land": {
+    "file": "projects/into-the-minkhole/shots/s08-reach-to-land.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:bridge",
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "source",
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:dae8beea9a5b6d7f60433775b4ae24203b75f3328c74048e726abc4a62609f15",
+      "note": "Anchor A: his hand over the palm, the mink looking up"
+     },
+     {
+      "media": "sha256:3c91965822a25dbe9894f06705ec7213f2b07663170d3d94b303d09f6c3668e6",
+      "note": "The touch (reference for the bridge)"
+     },
+     {
+      "media": "sha256:3668ff1a27f8843bd229a4046928d5ca935f7a5833ba72ad13f1b0ffbc5a5a67",
+      "note": "Anchor B: both on the palm, the mink delighted with its paw raised"
+     },
+     {
+      "media": "sha256:22f9e19ef422f116eaaad127fc462d5395a7786072adecacd917f6a428362f4c",
+      "note": "Mink, curious: reaching forward"
+     },
+     {
+      "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+      "note": "The old man, his approved look (cap, beard, dark jacket)"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 6
+   },
+   "s08e-zoom-in": {
+    "file": "projects/into-the-minkhole/shots/s08e-zoom-in.json",
+    "method": [
+     "M",
+     "V"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start",
+     "voice"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:3668ff1a27f8843bd229a4046928d5ca935f7a5833ba72ad13f1b0ffbc5a5a67",
+      "note": "Anchor B: both on the palm, the mink delighted with its paw raised"
+     },
+     {
+      "media": "sha256:8a424df9ed46bea397c079f72bc96b42c9b938bfbcd3ddfada0414c7c44ceb5e",
+      "note": "Mink, delighted presenting pose, paw raised"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 3
+   },
+   "s12m-mink-closeup": {
+    "file": "projects/into-the-minkhole/shots/s12m-mink-closeup.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:6e9c72e315a12fe5d726724d8083eeeaed529734f88958947ad7713ff758d17c",
+      "note": "Mink, delighted head: lid arched shut, mouth closed"
+     },
+     {
+      "media": "sha256:b847c3d9cac1925f84b4a77da2cf35a0f2a7cdd624fcd6558bf4809e9cac9f3f",
+      "note": "Mink, delighted, both front paws down"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s13-annoyed": {
+    "file": "projects/into-the-minkhole/shots/s13-annoyed.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": "start",
+    "inputs": [
+     {
+      "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+      "note": "The old man, his approved look (cap, beard, dark jacket)",
+      "use": "start"
+     }
+    ],
+    "n_inputs": 1
+   },
+   "s14-get-out": {
+    "file": "projects/into-the-minkhole/shots/s14-get-out.json",
+    "method": [
+     "LM",
+     "R"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:shot-fixed-audio-redub"
+    ],
+    "non_h3_jobs": [
+     "tracked composite"
+    ],
+    "declared_tags": [
+     "look",
+     "mask",
+     "source",
+     "voice"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:460135efb00da73b93e1d96a2bbec2762e568261ee6311262967497502dae13d",
+      "note": "Lens reflections (owner order: pill left, mink right)"
+     },
+     {
+      "media": "sha256:b201fa97a42207424409aa8ad737b62138c140d7b2f9a4d898b0b124c30315c2",
+      "use": "mask",
+      "note": "Both lenses on the reference frame"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s15-jump": {
+    "file": "projects/into-the-minkhole/shots/s15-jump.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:continuation",
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "source",
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:6ef44393e55f4b5232efb22c400c296c373ee1bf39e6ce04307752a1615c5c23",
+      "note": "The fall into the glowing hole beside the rug (reference for the continuation)"
+     },
+     {
+      "media": "sha256:c230a2e9a96ac03888a5eeb385baa1a9df2cf08ee303c1efb77ab2adaf1224f3",
+      "note": "Previs frame at world time 13.98"
+     },
+     {
+      "media": "sha256:d59703f30c909a7e517ca6b222e39928aebce00e84c8d85789725f73267c5b71",
+      "note": "Mink, determined: eye forward, far paw braced"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 4
+   },
+   "s16-watercolour": {
+    "file": "projects/into-the-minkhole/shots/s16-watercolour.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+      "note": "Mink, happy, standing side view (expression sheet)"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s17-yarn": {
+    "file": "projects/into-the-minkhole/shots/s17-yarn.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+      "note": "Mink, happy, standing side view (expression sheet)"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s18-paint": {
+    "file": "projects/into-the-minkhole/shots/s18-paint.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+      "note": "Mink, happy, standing side view (expression sheet)"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s19-pixel": {
+    "file": "projects/into-the-minkhole/shots/s19-pixel.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+      "note": "Mink, happy, standing side view (expression sheet)"
+     },
+     {
+      "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+      "note": "Pixel sprite of the shrunken old man"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s20-orb": {
+    "file": "projects/into-the-minkhole/shots/s20-orb.json",
+    "method": [
+     "M"
+    ],
+    "status": "planned",
+    "jobs": [
+     "h3:continuation",
+     "h3:first-frame-via-still"
+    ],
+    "non_h3_jobs": [],
+    "declared_tags": [
+     "source",
+     "start"
+    ],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:d59703f30c909a7e517ca6b222e39928aebce00e84c8d85789725f73267c5b71",
+      "note": "Mink, determined: eye forward, far paw braced"
+     },
+     {
+      "media": "sha256:8a424df9ed46bea397c079f72bc96b42c9b938bfbcd3ddfada0414c7c44ceb5e",
+      "note": "Mink, delighted presenting pose, paw raised"
+     }
+    ],
+    "n_inputs": 2
+   },
+   "s22-wordmark": {
+    "file": "projects/into-the-minkhole/shots/s22-wordmark.json",
+    "method": [],
+    "status": "planned",
+    "jobs": [],
+    "non_h3_jobs": [],
+    "declared_tags": [],
+    "determinate_reference_tag": null,
+    "inputs": [
+     {
+      "media": "sha256:b3844f9d9f5a2f85be5264aec301e6bde1ce3ab058d527fddc121dc4e11b8e85",
+      "note": "Ident frame: mink on the wordmark"
+     }
+    ],
+    "n_inputs": 1
+   }
+  }
+ },
+ "fill": {
+  "total_calls": 45,
+  "filled": 25,
+  "refused": 20,
+  "rows": [
+   {
+    "shot": "s01b-a-hands-closed",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s01b-b-pill-hand",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s01b-c-old-man",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s01b-d-lens-closeup",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s01b-e-old-man",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s02-mink-in-palm",
+    "recipe": "h3:regional-mask",
+    "result": "REFUSED",
+    "message": "shot 's02-mink-in-palm', tag 'source', hole 'source': missing tagged input"
+   },
+   {
+    "shot": "s02-mink-in-palm",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s03-mink-in-glasses",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's03-mink-in-glasses', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s03-mink-in-glasses",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s04-unimpressed",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's04-unimpressed', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s04-unimpressed",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s05-by-the-way",
+    "recipe": "h3:regional-mask",
+    "result": "REFUSED",
+    "message": "shot 's05-by-the-way', tag 'source', hole 'source': missing tagged input"
+   },
+   {
+    "shot": "s05-by-the-way",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s06a-guilt-up",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's06a-guilt-up', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s06a-guilt-up",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s06b-guilt-down",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's06b-guilt-down', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s06b-guilt-down",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s07-what-the-hell",
+    "recipe": "h3:shot-fixed-audio-redub",
+    "result": "REFUSED",
+    "message": "shot 's07-what-the-hell', tag 'mask', hole 'mask': missing tagged input"
+   },
+   {
+    "shot": "s07-what-the-hell",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s08-reach-to-land",
+    "recipe": "h3:bridge",
+    "result": "REFUSED",
+    "message": "shot 's08-reach-to-land', tag 'source', hole 'left': missing tagged input"
+   },
+   {
+    "shot": "s08-reach-to-land",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's08-reach-to-land', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s08-reach-to-land",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s08e-zoom-in",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's08e-zoom-in', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s08e-zoom-in",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s12m-mink-closeup",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's12m-mink-closeup', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s12m-mink-closeup",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s13-annoyed",
+    "recipe": "h3:first-frame-via-still",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s13-annoyed",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s14-get-out",
+    "recipe": "h3:shot-fixed-audio-redub",
+    "result": "REFUSED",
+    "message": "shot 's14-get-out', tag 'voice', hole 'voice': missing tagged input"
+   },
+   {
+    "shot": "s14-get-out",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s15-jump",
+    "recipe": "h3:continuation",
+    "result": "REFUSED",
+    "message": "shot 's15-jump', tag 'source', hole 'source': missing tagged input"
+   },
+   {
+    "shot": "s15-jump",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's15-jump', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s15-jump",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s16-watercolour",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's16-watercolour', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s16-watercolour",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s17-yarn",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's17-yarn', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s17-yarn",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s18-paint",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's18-paint', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s18-paint",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s19-pixel",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's19-pixel', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s19-pixel",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s20-orb",
+    "recipe": "h3:continuation",
+    "result": "REFUSED",
+    "message": "shot 's20-orb', tag 'source', hole 'source': missing tagged input"
+   },
+   {
+    "shot": "s20-orb",
+    "recipe": "h3:first-frame-via-still",
+    "result": "REFUSED",
+    "message": "shot 's20-orb', tag 'start', hole 'start': missing tagged input"
+   },
+   {
+    "shot": "s20-orb",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   },
+   {
+    "shot": "s22-wordmark",
+    "recipe": "h3:source-free",
+    "result": "FILLED",
+    "message": null
+   }
+  ]
+ },
+ "ambiguous": [
+  {
+   "shot": "s01b-a-hands-closed",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:cd1ebad287350cd2a6ce90cefbcd0a797e0c58fb2bb3dffd612c4877b9ef07be",
+    "note": "The old man as he reads in a lens reflection, jacket buttoned"
+   },
+   "asset": "oldman_in_lens",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "R"
+   ],
+   "reason": "the shot declares 3 tags (look, mask, source); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s01b-d-lens-closeup",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:cd1ebad287350cd2a6ce90cefbcd0a797e0c58fb2bb3dffd612c4877b9ef07be",
+    "note": "The old man as he reads in a lens reflection, jacket buttoned"
+   },
+   "asset": "oldman_in_lens",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "R"
+   ],
+   "reason": "the shot declares 3 tags (look, mask, source); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s01b-d-lens-closeup",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:055e4ef30248f9df5071c2cc58da3c6236009dd4f276aa8894433d5874c1cf79",
+    "note": "The film's own blue-pill hand in the right lens"
+   },
+   "asset": "pill_hand",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "R"
+   ],
+   "reason": "the shot declares 3 tags (look, mask, source); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s02-mink-in-palm",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:db641c945ac6656ed3a6246dfabdb5f6599afd4898b0a548d6c08ba82c3c6863",
+    "note": "Still showing where the mink stands on the palm"
+   },
+   "asset": "placement",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "candidate_uses": [
+    "look"
+   ],
+   "method": [
+    "R"
+   ],
+   "reason": "the shot declares 3 tags (look, mask, source); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s02-mink-in-palm",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+    "note": "Mink, happy, standing side view (expression sheet)"
+   },
+   "asset": "happy_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "candidate_uses": [
+    "look"
+   ],
+   "method": [
+    "R"
+   ],
+   "reason": "the shot declares 3 tags (look, mask, source); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s02-mink-in-palm",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:8f1ed646b7f0aaaa87f43449ff66665ac049c9f8284afdd235d96d34b65fe665",
+    "note": "Mink character guide (owner supplied)"
+   },
+   "asset": "mink_guide",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "look",
+    "mask",
+    "source"
+   ],
+   "candidate_uses": [
+    "look"
+   ],
+   "method": [
+    "R"
+   ],
+   "reason": "the shot declares 3 tags (look, mask, source); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s03-mink-in-glasses",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:f572134babfe742a0a283d99e3c66c7fd529d9004a40a5075f5c1f688c841a4a",
+    "note": "Anchor (approved): the mink seen from behind in the left lens"
+   },
+   "asset": "anchor",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 3 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s03-mink-in-glasses",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+    "note": "Mink, happy, standing side view (expression sheet)"
+   },
+   "asset": "happy_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 3 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s03-mink-in-glasses",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+    "note": "The old man, his approved look (cap, beard, dark jacket)"
+   },
+   "asset": "oldman_face",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 3 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s04-unimpressed",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+    "note": "Anchor: the old man, unimpressed"
+   },
+   "asset": "anchor",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s04-unimpressed",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:18e930db008cc70d3f8ec52ef3af5cd7679d682d0b7163529c931a2b893ec5dc",
+    "note": "The old man, annoyed close-up (approved)"
+   },
+   "asset": "oldman_annoyed",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s05-by-the-way",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:56b13d9f33e87ef808ce8e6540d0e72ab1c34842d7e422ee24da06953cb50d46",
+    "note": "Reflection state 1: no hand of his"
+   },
+   "asset": "no_hand",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "look",
+    "mask",
+    "source",
+    "voice"
+   ],
+   "candidate_uses": [
+    "look",
+    "voice"
+   ],
+   "method": [
+    "R",
+    "V"
+   ],
+   "reason": "the shot declares 4 tags (look, mask, source, voice); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s05-by-the-way",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:25bfb3e3e80ea8801b886f6f5783c48183b5574a9d64b477fb98ebe39a33f38f",
+    "note": "Reflection state 2: his hand reaching for the blue pill (approved)"
+   },
+   "asset": "reaching",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "look",
+    "mask",
+    "source",
+    "voice"
+   ],
+   "candidate_uses": [
+    "look",
+    "voice"
+   ],
+   "method": [
+    "R",
+    "V"
+   ],
+   "reason": "the shot declares 4 tags (look, mask, source, voice); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s06a-guilt-up",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:d50776e310b8daab8682bd19c033cd9a31df2cd477e1b733e16c02fb2e0b9076",
+    "note": "Mink, guilty: backward glance, paw easing down"
+   },
+   "asset": "guilty_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s06a-guilt-up",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:f4db331069e7ecedef09f61553a6620ea89f31a2444de638993f59c0ce7af47a",
+    "note": "Current macro still of the mink on the palm (framing and palm)"
+   },
+   "asset": "palm_plate",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s06b-guilt-down",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:d43fb31caa4cc948514b42c2f66af32745ab71a53b785256bf07097a1da758f1",
+    "note": "Mink, sad: low eye, dipped muzzle, tail down"
+   },
+   "asset": "sad_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s06b-guilt-down",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:f4db331069e7ecedef09f61553a6620ea89f31a2444de638993f59c0ce7af47a",
+    "note": "Current macro still of the mink on the palm (framing and palm)"
+   },
+   "asset": "palm_plate",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s08-reach-to-land",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:dae8beea9a5b6d7f60433775b4ae24203b75f3328c74048e726abc4a62609f15",
+    "note": "Anchor A: his hand over the palm, the mink looking up"
+   },
+   "asset": "anchor_reach",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08-reach-to-land",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:3c91965822a25dbe9894f06705ec7213f2b07663170d3d94b303d09f6c3668e6",
+    "note": "The touch (reference for the bridge)"
+   },
+   "asset": "touch",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08-reach-to-land",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:3668ff1a27f8843bd229a4046928d5ca935f7a5833ba72ad13f1b0ffbc5a5a67",
+    "note": "Anchor B: both on the palm, the mink delighted with its paw raised"
+   },
+   "asset": "anchor_land",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08-reach-to-land",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:22f9e19ef422f116eaaad127fc462d5395a7786072adecacd917f6a428362f4c",
+    "note": "Mink, curious: reaching forward"
+   },
+   "asset": "curious_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08-reach-to-land",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+    "note": "The old man, his approved look (cap, beard, dark jacket)"
+   },
+   "asset": "oldman_face",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08-reach-to-land",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08e-zoom-in",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:3668ff1a27f8843bd229a4046928d5ca935f7a5833ba72ad13f1b0ffbc5a5a67",
+    "note": "Anchor B: both on the palm, the mink delighted with its paw raised"
+   },
+   "asset": "anchor_land",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "start",
+    "voice"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M",
+    "V"
+   ],
+   "reason": "the shot declares 2 tags (start, voice); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08e-zoom-in",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:8a424df9ed46bea397c079f72bc96b42c9b938bfbcd3ddfada0414c7c44ceb5e",
+    "note": "Mink, delighted presenting pose, paw raised"
+   },
+   "asset": "delighted_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start",
+    "voice"
+   ],
+   "candidate_uses": [
+    "voice"
+   ],
+   "method": [
+    "M",
+    "V"
+   ],
+   "reason": "the shot declares 2 tags (start, voice); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s08e-zoom-in",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start",
+    "voice"
+   ],
+   "candidate_uses": [
+    "voice"
+   ],
+   "method": [
+    "M",
+    "V"
+   ],
+   "reason": "the shot declares 2 tags (start, voice); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s12m-mink-closeup",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:6e9c72e315a12fe5d726724d8083eeeaed529734f88958947ad7713ff758d17c",
+    "note": "Mink, delighted head: lid arched shut, mouth closed"
+   },
+   "asset": "delighted_head",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s12m-mink-closeup",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:b847c3d9cac1925f84b4a77da2cf35a0f2a7cdd624fcd6558bf4809e9cac9f3f",
+    "note": "Mink, delighted, both front paws down"
+   },
+   "asset": "delighted_pawdown_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s14-get-out",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:460135efb00da73b93e1d96a2bbec2762e568261ee6311262967497502dae13d",
+    "note": "Lens reflections (owner order: pill left, mink right)"
+   },
+   "asset": "lens_ref",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "look",
+    "mask",
+    "source",
+    "voice"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "LM",
+    "R"
+   ],
+   "reason": "the shot declares 4 tags (look, mask, source, voice); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s15-jump",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:6ef44393e55f4b5232efb22c400c296c373ee1bf39e6ce04307752a1615c5c23",
+    "note": "The fall into the glowing hole beside the rug (reference for the continuation)"
+   },
+   "asset": "fall",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s15-jump",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:c230a2e9a96ac03888a5eeb385baa1a9df2cf08ee303c1efb77ab2adaf1224f3",
+    "note": "Previs frame at world time 13.98"
+   },
+   "asset": "previs",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s15-jump",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:d59703f30c909a7e517ca6b222e39928aebce00e84c8d85789725f73267c5b71",
+    "note": "Mink, determined: eye forward, far paw braced"
+   },
+   "asset": "determined_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s15-jump",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s16-watercolour",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+    "note": "Mink, happy, standing side view (expression sheet)"
+   },
+   "asset": "happy_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s16-watercolour",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s17-yarn",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+    "note": "Mink, happy, standing side view (expression sheet)"
+   },
+   "asset": "happy_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s17-yarn",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s18-paint",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+    "note": "Mink, happy, standing side view (expression sheet)"
+   },
+   "asset": "happy_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s18-paint",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s19-pixel",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+    "note": "Mink, happy, standing side view (expression sheet)"
+   },
+   "asset": "happy_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s19-pixel",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+    "note": "Pixel sprite of the shrunken old man"
+   },
+   "asset": "tiny_man_sprite",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares the single tag 'start', but carries 2 references; which one carries it is a semantic choice"
+  },
+  {
+   "shot": "s20-orb",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:d59703f30c909a7e517ca6b222e39928aebce00e84c8d85789725f73267c5b71",
+    "note": "Mink, determined: eye forward, far paw braced"
+   },
+   "asset": "determined_body",
+   "job_role": "reference",
+   "job_modality": "image",
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s20-orb",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:8a424df9ed46bea397c079f72bc96b42c9b938bfbcd3ddfada0414c7c44ceb5e",
+    "note": "Mink, delighted presenting pose, paw raised"
+   },
+   "asset": "delighted_body",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [
+    "source",
+    "start"
+   ],
+   "candidate_uses": [],
+   "method": [
+    "M"
+   ],
+   "reason": "the shot declares 2 tags (source, start); the reference's role is a semantic choice among them"
+  },
+  {
+   "shot": "s22-wordmark",
+   "kind": "reference",
+   "entry": {
+    "media": "sha256:b3844f9d9f5a2f85be5264aec301e6bde1ce3ab058d527fddc121dc4e11b8e85",
+    "note": "Ident frame: mink on the wordmark"
+   },
+   "asset": "ident",
+   "job_role": null,
+   "job_modality": null,
+   "declared_tags": [],
+   "candidate_uses": [],
+   "method": [],
+   "reason": "shot names no h3 recipe and no method code; no declared tag"
+  }
+ ],
+ "previews": {
+  "s13-annoyed": {
+   "file": "projects/into-the-minkhole/shots/s13-annoyed.json",
+   "before": {
+    "plan": {
+     "inputs": {
+      "references": [
+       "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487"
+      ]
+     }
+    }
+   },
+   "after": {
+    "plan": {
+     "inputs": [
+      {
+       "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+       "note": "The old man, his approved look (cap, beard, dark jacket)",
+       "use": "start"
+      }
+     ]
+    }
+   }
+  },
+  "s02-mink-in-palm": {
+   "file": "projects/into-the-minkhole/shots/s02-mink-in-palm.json",
+   "before": {
+    "plan": {
+     "inputs": {
+      "references": [
+       "sha256:db641c945ac6656ed3a6246dfabdb5f6599afd4898b0a548d6c08ba82c3c6863",
+       "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+       "sha256:8f1ed646b7f0aaaa87f43449ff66665ac049c9f8284afdd235d96d34b65fe665"
+      ]
+     }
+    }
+   },
+   "after": {
+    "plan": {
+     "inputs": [
+      {
+       "media": "sha256:db641c945ac6656ed3a6246dfabdb5f6599afd4898b0a548d6c08ba82c3c6863",
+       "note": "Still showing where the mink stands on the palm"
+      },
+      {
+       "media": "sha256:fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+       "note": "Mink, happy, standing side view (expression sheet)"
+      },
+      {
+       "media": "sha256:8f1ed646b7f0aaaa87f43449ff66665ac049c9f8284afdd235d96d34b65fe665",
+       "note": "Mink character guide (owner supplied)"
+      }
+     ]
+    }
+   }
+  },
+  "s08-reach-to-land": {
+   "file": "projects/into-the-minkhole/shots/s08-reach-to-land.json",
+   "before": {
+    "plan": {
+     "inputs": {
+      "references": [
+       "sha256:dae8beea9a5b6d7f60433775b4ae24203b75f3328c74048e726abc4a62609f15",
+       "sha256:3c91965822a25dbe9894f06705ec7213f2b07663170d3d94b303d09f6c3668e6",
+       "sha256:3668ff1a27f8843bd229a4046928d5ca935f7a5833ba72ad13f1b0ffbc5a5a67",
+       "sha256:22f9e19ef422f116eaaad127fc462d5395a7786072adecacd917f6a428362f4c",
+       "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+       "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423"
+      ]
+     }
+    }
+   },
+   "after": {
+    "plan": {
+     "inputs": [
+      {
+       "media": "sha256:dae8beea9a5b6d7f60433775b4ae24203b75f3328c74048e726abc4a62609f15",
+       "note": "Anchor A: his hand over the palm, the mink looking up"
+      },
+      {
+       "media": "sha256:3c91965822a25dbe9894f06705ec7213f2b07663170d3d94b303d09f6c3668e6",
+       "note": "The touch (reference for the bridge)"
+      },
+      {
+       "media": "sha256:3668ff1a27f8843bd229a4046928d5ca935f7a5833ba72ad13f1b0ffbc5a5a67",
+       "note": "Anchor B: both on the palm, the mink delighted with its paw raised"
+      },
+      {
+       "media": "sha256:22f9e19ef422f116eaaad127fc462d5395a7786072adecacd917f6a428362f4c",
+       "note": "Mink, curious: reaching forward"
+      },
+      {
+       "media": "sha256:70bf6514912398cd1d48ee1f845b5d1d1000f04af7070749ea2bb9ec74183487",
+       "note": "The old man, his approved look (cap, beard, dark jacket)"
+      },
+      {
+       "media": "sha256:0f568278e3dab0dd3edfb90a3421aa0c9076ab53fff0f4d4959d31b96d5ec423",
+       "note": "Pixel sprite of the shrunken old man"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "rollback": {
+  "donor": "/tmp/r18tags-rehearsal/marketing",
+  "files": 471,
+  "before": {
+   ".github/workflows/minkhole-v13-render.yml": "a3225824be76f93576982aae760449a7eae7c931df4ff5989cba3a5c5ccb1fab",
+   ".github/workflows/otto-check.yml": "c4cbe4e98681943b6c126e731893cb73a3aed9c9b6246a54c325cbb353903608",
+   ".gitignore": "350a7d8e6a928b136a8e2af2b1e49b8705bdb4ddf92c93226cbd3135381533ad",
+   "README.md": "2f7fc09f82fc4011d4a6476b2999e8f37f67d85b498c124cb22e4b67f84dd831",
+   "agent/roles/artist.md": "4c81bfc3c60e7153500dfd3141d76e5d434acc8a2836ed28934ab1eb3e6a5714",
+   "agent/roles/artist/execute-creative-assignment.md": "1ec46b64e085de33ac1392385b986ca2df5304a5a24ada2471c2eec06718399f",
+   "agent/roles/artist/work-in-comfyui.md": "03b06db64ddcbacd62694e394077cc99b218a4fbb85d9a7ef326c87febf13348",
+   "agent/roles/producer.md": "e37647aafc7fa54c9ae301f3b578d2fa6a4fc7972ef9b1276d0f7c66ef083e96",
+   "agent/roles/producer/review-content.md": "1fa0b09b1de28d8da1581e559efab94bb3b95c944a9e655405145208749ba8a1",
+   "agent/roles/producer/run-production.md": "d1ce6aa7ed07bc34faf4e07cd4e74139be89449ab09f275dca42c6b014f95578",
+   "agent/roles/studio-lead.md": "a622a8c829baa96de5858568073d78c4ac34c3c3738490435e78a2bb7894c9e4",
+   "agent/roles/studio-lead/commission-producers.md": "7ec510c7badae924d61fa25e72e16fef91f09311c425b3aa069eb631d157041f",
+   "agent/roles/studio-lead/shape-strategy.md": "878a1639ae7e21550bcab3f850c8fbd3c60d16ea12e9e3d2bfbaa3fb658964e0",
+   "agent/shared/workstreams/creative-sense-check.md": "7646a3589edc09115853c756695fbbb4e53d109cddee28859c5c6870bb1ade1a",
+   "agent/shared/workstreams/develop-voice.md": "ee7a25b1a7c521eab9c42b92de5ba380c9e5e3d898b4e78ea5f52f58fb2f84df",
+   "agent/stand-up.md": "b785090102262bc83e8f07a09f7cbe43882f0b99f2823b1e5f59b8fb2b771f6a",
+   "agent/start.md": "ff0a5de2ed7726d100c9761e9fb91e225e57463196d4b1a575255a2a909b06df",
+   "agent/studio.md": "b160040d365dbfcc10b236219c72390619707346500e468dc3b4d84af14ee672",
+   "campaigns/README.md": "7cfd91732184ec63ce38f616caa98779236ab0681bf52d5bcb1567db2c974c9e",
+   "campaigns/creators-share-samples.md": "c5d4c59b8248826860765c6345ee00939807260b855b8eb424de74e42fdd7eca",
+   "campaigns/the-sound-of-the-tires-in-the-snow.md": "34bdeb2b38bec3a307d4d2de74b0e169f3b2df00a5518c5a17862bd4443ce7f8",
+   "channels/README.md": "0da05b5122760e5b7f0a4f08394444b297c3c3360b4d9d360281ff6de2f2dd55",
+   "channels/astrid-instagram.md": "3df3b330741e9a282d5c701e1d0e535f86e8a12d28d50073b97f686f651c8fdd",
+   "channels/astrid-reddit.md": "9ac9be301506d550a9d78de818029716f151d928a61617fb2bc157459991209e",
+   "channels/astrid-x.md": "e9f43843981c4498b534239aff69b0527148e2eb05208c7dc497bab1a53d9033",
+   "channels/astrid-youtube.md": "595e5e2e95365887bb9d6d1b9a6128a9d6967449324f51a9f585a1ac3112b67f",
+   "channels/pom-instagram.md": "8092ef47ca05c76ce000ccbcae8c51cd7a0e9fa1961222f118f2be00c86aca84",
+   "channels/pom-reddit.md": "0f8c1091ab6f9c7d642902f634ab20e44bbc566a139ae633cd7fe792aed55ad9",
+   "channels/pom-x.md": "47c8034fdf0ddaa90aa5afa902d1b68972ef480d66f549495fef03e735d456b2",
+   "channels/pom-youtube.md": "f01ee166b68935864c88e0d8985e5941a1217db18eeb3fbdf43dff0361be4f50",
+   "otto.toml": "ad7e49c43c8a8f4de886c2dc6aa29564d8f4f67b3b7a9b4e49a7d3fb929e5039",
+   "pipelines/campaigns.toml": "2ddcfdbf1c296196be025753d2d1c973d7b76ed17d88ba975e2a825648bdf43c",
+   "pipelines/production.toml": "2f1ccfa80900d0064dbbabb8e2e510159ae92a26f92b5dbb279b86bf2022f647",
+   "projects/README.md": "d04faef06643850969f0f02799b08cd9ef37f3b28df530d18b188dc43f48abb0",
+   "projects/astrid-app-introduction/README.md": "100045d384411145567d050a000e80c13809da08dea4019da1d1b78ecaae321d",
+   "projects/astrid-app-introduction/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "projects/astrid-app-introduction/direction.md": "725e1fd736112565fb04b9819541b66ec45ba448a33ca5327e9ff1f734008c8c",
+   "projects/astrid-app-introduction/script.md": "e02b9707b530f97236ba5e01299ad548bf9c4ef6b7fd1145bba0c71ebd13345e",
+   "projects/astrid-extension-showcase/README.md": "8754ee2ccf654b419a2d47db8c13a1ff17b00610774ed2ae02aa6b8e83ed6f1e",
+   "projects/astrid-extension-showcase/evidence/prototype-summary.json": "0adc943d7f0ecbd5157ed138b48ae58d27e65d7b473aaa5912c70e164da0ebbd",
+   "projects/astrid-extension-showcase/importable/README.md": "c0f71a0e4aeefbba83a7e76103c2cdbe2dd3f3dc3d48cadd5f24ce8f5a5cbd2d",
+   "projects/astrid-extension-showcase/importable/demos/lantern-valley/capture.mjs": "b10e1d266c5fe7eb3c39c3099b70ec7b8aae6c60bb7aea53ce598745a2caaab6",
+   "projects/astrid-extension-showcase/importable/demos/lantern-valley/definition.ts": "b2ac66377f47d1044bea4acbbaf0e9fc0d8041e69d514fa187ab9dae270f96fd",
+   "projects/astrid-extension-showcase/importable/demos/lantern-valley/effects.tsx": "921b542cc38f3e368fa3c16489426e5c7eb1c788d0b712c44c6cefc46d4c3a44",
+   "projects/astrid-extension-showcase/importable/demos/passing-shapes/definition.ts": "db85e4e0915bd14da1c539a9bbe3ff04e04049b6fa6ddc5523f39657cff5dae0",
+   "projects/astrid-extension-showcase/importable/local.sh": "f336ec2ba3fea061e0d2153babc0529ec52635bc3a481400ec542a998eca6d25",
+   "projects/astrid-extension-showcase/package.json": "3b8dc6691ae6489093ec7b96e9fae587386a267b33fec4d093f22cb7bedeb41e",
+   "projects/astrid-extension-showcase/project.json": "1dd6921984203925b14d054ea660eeacffba008a3d39ec35cde1be0b1aadc424",
+   "projects/astrid-extension-showcase/src/director.js": "a6ef5396d743c3660a06966262e9d030c802cf290f64611035b5b7ccb439ebec",
+   "projects/astrid-extension-showcase/src/shared/scene/primitives.js": "f90656708e19dc5e40a39b46b584cd09f78b0c644b8289e2911794d4caa97c7b",
+   "projects/astrid-extension-showcase/tests/director.test.js": "bab62457aa1a9f10daf0ee38b7d521172a12946b7e04a81208d35dfe22719a31",
+   "projects/into-the-minkhole/README.md": "ace16b31e535c9e8bf85bee531dd6d8d3c41e3b858512b3d4708b24227fdf9a0",
+   "projects/into-the-minkhole/assets/README.md": "6e26e3bd1baa143a5bbccebedbd5dc37447d080959f7229df2e7db1eb42c9171",
+   "projects/into-the-minkhole/assets/mink-expressions/expression-sheet.png": "b4dff689ce989f1de098a51c6237369895293f4d828d7e6fc549627bb77e5a4b",
+   "projects/into-the-minkhole/assets/mink-expressions/expressions.md": "9474a69ee4a752f8aa9b2cb79ff87cbf97a793e7e4ded8f32479b565bc20e52e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/annoyed-body.png": "b60c49e39b539115cdb1d9bf8a57ada604b7dfaed154166087737776b65b18fb",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/annoyed-head.png": "a2cd940b790886e609f21d0ed8647b1683fb113f4973cf362a7917a6cd28c677",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/content-body.png": "bf2963eaf6710bece9e3ac20e13725de9223fe848bfb7ddd1cb72950b09de11b",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/content-head.png": "c3b15c70af5ab6886e60be974a9088d98adf1ae3ab85b84ac7b4d2a4669ad657",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/curious-body.png": "22f9e19ef422f116eaaad127fc462d5395a7786072adecacd917f6a428362f4c",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/curious-head.png": "09f15ff20943b112a57d64018134a7fed77a35113aea1272e43b9c7c7ef6eb14",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/delighted-body.png": "8a424df9ed46bea397c079f72bc96b42c9b938bfbcd3ddfada0414c7c44ceb5e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/delighted-head.png": "6e9c72e315a12fe5d726724d8083eeeaed529734f88958947ad7713ff758d17c",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/delighted-pawdown-body.png": "b847c3d9cac1925f84b4a77da2cf35a0f2a7cdd624fcd6558bf4809e9cac9f3f",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/determined-body.png": "d59703f30c909a7e517ca6b222e39928aebce00e84c8d85789725f73267c5b71",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/determined-head.png": "903dc7dcd871b4fb44e1b38e4c564a3a270af48cb764eaeaecfef709bf31bde4",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/guilty-body.png": "d50776e310b8daab8682bd19c033cd9a31df2cd477e1b733e16c02fb2e0b9076",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/guilty-head.png": "329eb211b488d4544fc6c6bf389a8eed9b58a5684cceab4176fa1d21928cecd7",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/happy-body.png": "fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/happy-head.png": "44d9ac90be5ac089902e2e1a0a7cbd17c1f6469dba97b7e363b9f929d0030951",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/sad-body.png": "d43fb31caa4cc948514b42c2f66af32745ab71a53b785256bf07097a1da758f1",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/sad-head.png": "9e7b6a801c09a4618aef28be490b224fe114eeac509e7316e2daa6de4c484df3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/surprised-body.png": "d9fab8f4687b6c7171ca6f59c7e7bba049573b1acac746400f582a35c60cf63c",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/surprised-head.png": "90ae5e575bb3420979185c55b75da36285c24f95525b7b968d055de1af660f38",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/worried-body.png": "b1680dc8676005f1abdece0713401cf3a74e111f6905befe336254bf0b4a95c3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/worried-head.png": "5549c75b1b01fb352431cf8648404ff0a08d04b2dba3ef33eccea71b2ee28a55",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/annoyed-body.png": "1ab6ec6be7a2ee9db431c73b140cce4f9de9140daad5969ca078316af5865f4e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/annoyed-head.png": "da7aa52bd422d3f57a094a8b6e523819f5337b8006c896e9cd51cfb62a6bae97",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/content-body.png": "69e0a50ed5763580ba11887f1f7d7e20c941843487853a4672ebbd3d81229386",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/content-head.png": "96c0d6820d1db0330b4fdd58d35849e0ce1557268ba485b0c6ed5eed4bfc3156",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/curious-body.png": "525c5c6880e4648068495f7134acc6a4514030131dc77b6b684f5304e288857f",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/curious-head.png": "fc2d9257719d5092fb798b04f0328c91fd27682898e4c193c1c5139f41770365",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/delighted-body.png": "9d6e080172ededd5de99daa0da581b0650031201d473937dad0e2b2430d619e3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/delighted-head.png": "85bfb4d228056a0c950613c56d361530cd710dac69938a97631e71d39b6e1677",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/delighted-pawdown-body.png": "3250cf49adf4b288788654e9e30df99c0c4b91cfc1e2f5ea4bffdb9a00c108ce",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/determined-body.png": "e7ceb8fbb21d71716428420cd49acfb5791d1911296fd20dcb3456dc97f8a600",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/determined-head.png": "31e3c302c5554ecdf014bc4c1f752934e46d3788ba5c3a26e50167f56fa76211",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/guilty-body.png": "d5c48c644493a2fb71ad6925597124008f8935341036a4a42cf1294129d49b46",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/guilty-head.png": "9f771e11b89df7a646b7d55c0fb006e07fb8719a55c93fa616e06644a4eddc92",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/happy-body.png": "2b1e25b14c258c595ba9af89819cfeb1d1fcbfb6c62a12c98170787a52fc160b",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/happy-head.png": "3a02e7b21a350a40c90fae50d2c37b95e51e102d64b53041c92d9a551ab2a3cd",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/sad-body.png": "7e3d1f8bf13a9fbdfc281f0e95ea3e01a477b5359a01d5e33308d502c407d40e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/sad-head.png": "f3d5ba1eab9869b241b008e11c1e19e4bc226c2869bbd29c86a387ceb6bdced3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/surprised-body.png": "a5847b2bd4833de1988ba2df13c045b5540f46b4a6045119bf5e9d88dd91374d",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/surprised-head.png": "6d1400815cc8143e5b8b0054fdf0ccb4403a3216391c302bc1d5b11ecac3ff83",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/worried-body.png": "44145bf44b4705cdb02aea7d80fc10a680c57fdb62f8d30129a4363f14542281",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/worried-head.png": "bc3b0464612030f08524d06e830df7a0e55d03fbeb1fe9460d4ed14683c34c7d",
+   "projects/into-the-minkhole/direction.md": "946c92c2f93db7a8ed9ae4ececd5c09027b4436b5acdf6cc13b2187ea82ceebd",
+   "projects/into-the-minkhole/script.md": "7abd0cdc3bf6f2e6936ecc14a50b7f66bf663cbe10cf13545707f664398518f7",
+   "projects/into-the-minkhole/shots/README.md": "4cad121804742f1ce72c4149666236c5791dbbdb8ca3742f55278816bbaea2a9",
+   "projects/into-the-minkhole/shots/s01b-a-hands-closed.json": "8655e27d7bf6b38c74f929d82d2861e45666a1d212bbd0cd37ed3935de1bf633",
+   "projects/into-the-minkhole/shots/s01b-b-pill-hand.json": "e38857ca147b4d789d7c6371afcd83a1308a3dd528b6fd2b2ade2abaaa1a4e68",
+   "projects/into-the-minkhole/shots/s01b-c-old-man.json": "ad809f3e0411729cf51cd3bab06415c3a9f31b3ac89e0ae4124a052b30d609ea",
+   "projects/into-the-minkhole/shots/s01b-d-lens-closeup.json": "5ceac77589ea8de17bdeb3405eb14e538fd66b6a651aa278b1a281cb4c2ec5f7",
+   "projects/into-the-minkhole/shots/s01b-e-old-man.json": "d40b4c8a38e4bf26964931ddff618ce02ae36864f6789b02ba92e9b0d0c048c1",
+   "projects/into-the-minkhole/shots/s02-mink-in-palm.json": "f114011998176a9c3b669aaccb76ddbc4afcddb953feb05e965ffc6a40e34428",
+   "projects/into-the-minkhole/shots/s03-mink-in-glasses.json": "87dcc2ac1ee59dc8cf0fba8e1ee17c6a22143ede99b3870815a1f36413902ff6",
+   "projects/into-the-minkhole/shots/s04-unimpressed.json": "39aed08b5454601abfdbd553a5dfc4c3749f5e4a03adb7ae55c8483c906968ac",
+   "projects/into-the-minkhole/shots/s05-by-the-way.json": "1d8970423021c50272d5adac3d8647aa28bbeb2e9883e9e7c61b5a31d598b607",
+   "projects/into-the-minkhole/shots/s06a-guilt-up.json": "7111a2673320bbaa7143f07e3ecbda80f3663b8abb6bff28e32e769929c57c27",
+   "projects/into-the-minkhole/shots/s06b-guilt-down.json": "f9a0092a78754bd92d801a49cce97a39df7f0a05454e1eb11c0c31cf0dc88283",
+   "projects/into-the-minkhole/shots/s07-what-the-hell.json": "c7d34fd8d417e824c65bc0607d9e862b8327dd9b4adc4f4845e7f13040fa5223",
+   "projects/into-the-minkhole/shots/s08-reach-to-land.json": "fb3bc05b64742eb09380520cea2e13f49907b8a43e1b60586d7926ac34b08f2b",
+   "projects/into-the-minkhole/shots/s08e-zoom-in.json": "80e3e84ce23aaf677a79984cf9204f12140d4959359a298e407b6d556f3cfea1",
+   "projects/into-the-minkhole/shots/s12m-mink-closeup.json": "df35ce8ee5e2f9a1fbaf7b18fcbaf3f8819c4d9d3a4155f989cd123fae4a9ca4",
+   "projects/into-the-minkhole/shots/s13-annoyed.json": "6df1659862a09800299e1788110f0733c8bb650d4bf1846b33cc3ce9191344f3",
+   "projects/into-the-minkhole/shots/s14-get-out.json": "f3df4e3f8dc92742aaf48116787c34ed27022ffcc3148a6ea4805780147216dc",
+   "projects/into-the-minkhole/shots/s15-jump.json": "38f22d434a8b182b4b80d6834741b72da5a090f3044d2c2d270ad74575c85fc7",
+   "projects/into-the-minkhole/shots/s16-watercolour.json": "c19a3e153780fa8e5b176f6bdb3edebdc30359c4ca094a4d85ff779c2b6ae6b1",
+   "projects/into-the-minkhole/shots/s17-yarn.json": "d92a5122bb5ef513d15a60c706d10d30174eb2829d676b5fdbf96b14ad760b7d",
+   "projects/into-the-minkhole/shots/s18-paint.json": "ea82d096474069c80dd9bbf63f028500e5eba0b5964ef77db1ba47c6a5de4a5c",
+   "projects/into-the-minkhole/shots/s19-pixel.json": "1934f3811c6d16b277208ba73a2b6efb81d5fe1312357e244be6d49d77dc9627",
+   "projects/into-the-minkhole/shots/s20-orb.json": "d1ae061d86e2333605338dd1df9189f2f5221f8123dad6be1e98e909f2b7b20d",
+   "projects/into-the-minkhole/shots/s22-wordmark.json": "944e55b2b1434e37cadc7b9b93e16c0762721e3a51513cfd0c4f01560195087b",
+   "projects/into-the-minkhole/shots/voice-guide.json": "ece849c523495a8888517549d12bdfaba32d8908905f5f43b3de4821e4e3bdac",
+   "projects/into-the-minkhole/shots/voice-oldman.json": "e6da53c23313ec7f81bfc6713ba319b29433b10982008fb3cadb24c3e3a35290",
+   "projects/into-the-minkhole/v05/Opening-v05.md": "18f2a2c9c8a0c0281ceacecf649999876ed0fbed56b5e7974401d7619f9c3566",
+   "projects/into-the-minkhole/v05/README.md": "bfbca94ec9f3857132c3a0f61ded7fd79a6bfb4578d1b4532266acdae849ef65",
+   "projects/into-the-minkhole/v05/build_sample.py": "36016cef122322c5a89357355d00290e7d3a730b5056e074cb81ba4608fde239",
+   "projects/into-the-minkhole/v05/output-v05/opening.cues.json": "ca80e3c47464651c9f67369b0b74bb89cde3251a2b5f0db3a48be4e7f053ca83",
+   "projects/into-the-minkhole/v05/resources.sha256": "592c18900be25d1b32cda548100f38669e786b10d078a831088c527573314080",
+   "projects/into-the-minkhole/v05/specs-v05/voice-cues.json": "712697abbcac2978a47f6e5176ff6675e2bc4420143aabd261511de7ea7b5021",
+   "projects/into-the-minkhole/v10/PACK.md": "ec643cb2f74cf0ed100702c4d67a59c7a05a26eaa5e10fbc1f6205939965d811",
+   "projects/into-the-minkhole/v10/README.md": "7e1b5200434f2b730918f5041b9c16e6186e3d307eab6b48371fd56491f5d92d",
+   "projects/into-the-minkhole/v10/Script-v10.md": "b596a21745c4324ca21e2baab3be177fa60862c25150a5071327d8ea82c2183e",
+   "projects/into-the-minkhole/v10/assets/guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v10/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v10/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v10/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v10/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v10/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v10/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v10/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v10/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v10/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v10/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v10/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v10/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v10/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v10/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v10/build_v10.py": "4d685c5aeaa58f9eeb8a31be05238d0a2718b095ec841a12f1978976411db76e",
+   "projects/into-the-minkhole/v10/narration.py": "1ca4d8cbe9ddb3e5a85e44556bb9a354f6089d2dcaa4b4832bd09c6772f3b819",
+   "projects/into-the-minkhole/v10/output/beats.json": "387f43b9343bb9843cc0c631466cbfc10237b921761bc96099eae23f685d06fe",
+   "projects/into-the-minkhole/v10/output/sound-cues.json": "365209a1358ef03cba6dc12a96e6cfccabc452140a032f335199c0cd3ca50230",
+   "projects/into-the-minkhole/v10/output/validation-v10.txt": "1d1ad42e80daae22d1b667befd152474d1ef3397a6f0305ec4719083c87bf3ef",
+   "projects/into-the-minkhole/v10/specs/01-promise-and-complexity.json": "9ac2844597a59df0492c218b2c0a7d055c6a9a2e84b9b4a46c05e8bd78e07f0f",
+   "projects/into-the-minkhole/v10/specs/02-agent-rough.json": "bbf20b894aebc103da7eaea37dc7d79c1894ff07efd6c3a99ea76b6a73482b00",
+   "projects/into-the-minkhole/v10/specs/03-chat-handoff.json": "3cef2d018caa7a1536b2c7237b1e7d446d91ccd939bc9208fba313f2ec522eff",
+   "projects/into-the-minkhole/v10/specs/04-map-and-dispatch.json": "bfe2951b14e8df9d2a20f96fa5b8cbbd924a581e71d47ab4e8e505f9a7fa822a",
+   "projects/into-the-minkhole/v10/specs/05-first-edit.json": "c8338a02fa548c8947929e087be419cfcbcfbf1c99aec062631fe752333f23f5",
+   "projects/into-the-minkhole/v10/specs/05-timeline-revision.json": "74e11340dca4fa26a8e66bfb4340f875aa773e24bec868267ef584967faf0a94",
+   "projects/into-the-minkhole/v10/specs/06-feedback-edit.json": "b0349223e9d386a34e90f888853b86857a0c1d8cd7e6adca902f7d41c14cf59d",
+   "projects/into-the-minkhole/v10/specs/07-payoff-bridge.json": "e40d297f6442f1fa426181412a5d5713f3085bcba1f610cc976ad1b7db1f965b",
+   "projects/into-the-minkhole/v10/specs/08-platform.json": "a4bf2402dc924e7c492f29939b10299d12fff756d72cbd7d0db92de23ac1613f",
+   "projects/into-the-minkhole/v10/specs/09-editor-and-cta.json": "47617ea7a8071475f16f83217810a137adb4dd9a755b310d5bd46bc11f0bce71",
+   "projects/into-the-minkhole/v10/specs/after-line.json": "6e772458e5b430e226f62d0341d9187ad786cedfe52f0f78e015ed4659adbbbd",
+   "projects/into-the-minkhole/v10/specs/film-gap.json": "3c2fa3f1bd24fe684aa7800079dc90913e098927fdc75a46f38e19aef47efb35",
+   "projects/into-the-minkhole/v10/specs/first-line.json": "0903ed0e77f450666c05ec0c3b9b944254d2cba2f6de7a14860ac696bfc6eff5",
+   "projects/into-the-minkhole/v10/specs/production.json": "3775ce9fe820463c126575965bc1216d71a1bf9886140b93dd9893a58a9eed43",
+   "projects/into-the-minkhole/v12/PACK.md": "2359701d67d52f82807c0e9ef09dcd9511bbfcc2f999a07eac60e86a96ea04a0",
+   "projects/into-the-minkhole/v12/README.md": "95a866d2f833f1a2bb9f482148ab0ee9fa5644d906d6b09875aa952f49223c1d",
+   "projects/into-the-minkhole/v12/Script-v12.md": "a0c090690d7ee39fa397ab3365e9b8dafc0054e58618dc55236c610c1b1269cc",
+   "projects/into-the-minkhole/v12/assets/astrid-icon.png": "3300af61e39905998284d05864cba1c1978b2878b71bfb6e4c863182ce55b58a",
+   "projects/into-the-minkhole/v12/assets/chat-question.png": "cd831b94e093cc25d7d221a56b0b79b5b1b54c4247e8948e86a5a8359cf0298d",
+   "projects/into-the-minkhole/v12/assets/guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v12/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v12/assets/reply-answer.png": "f77543ddf58f8da3ead89d9445ad1e69ca841e0b989aef5c8df8de388eb36d36",
+   "projects/into-the-minkhole/v12/assets/reply-detail-0.png": "50ece9f0ee4703c6c33f53ea0bbfd6168de71a1b75d5da273a43f99f86a5b290",
+   "projects/into-the-minkhole/v12/assets/reply-detail-1.png": "0e16f2836a25fcae095b1f5f2bdd3d7e8c2d926bde1835ac350b7ea666211717",
+   "projects/into-the-minkhole/v12/assets/reply-detail-2.png": "6ba7502c16d91811c3792ae0a729a6d7ef21ad147a8b66e41f085a16bb29ed04",
+   "projects/into-the-minkhole/v12/assets/reply-dots-0.png": "545c6e614ef70fcbef7dacbf2e3c5af2d7785262f4f52a0feda2e4a6cd06d34c",
+   "projects/into-the-minkhole/v12/assets/reply-dots-1.png": "b1c843d055958b41d9942ff8a46bebed4dd64e1885f9db33484bba1e3f87cda6",
+   "projects/into-the-minkhole/v12/assets/reply-dots-2.png": "7cabf637c2068b237ae9575fbc646a4e15e12a65f3be021e8a572a688ef820c7",
+   "projects/into-the-minkhole/v12/assets/reply-identity.png": "ec8e12decf7c25dbd75cb18647fe098dfb3bc6d23ac5c9bc03676675804c243b",
+   "projects/into-the-minkhole/v12/assets/reply-model.png": "6afc351fee221dad97c7d985a19c5f2b5626ca671d499d457db527f654f0247a",
+   "projects/into-the-minkhole/v12/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v12/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v12/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v12/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v12/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v12/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v12/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v12/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v12/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v12/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v12/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v12/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v12/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v12/build_v12.py": "31920b7205aedc90e1b272400c5b2f0a39bf8b81ceec68efe01298671c8e7884",
+   "projects/into-the-minkhole/v12/narration.py": "0164fb519c225d7412a94dd9372718148d489c8a23e4b071bfc013b9053f0d8b",
+   "projects/into-the-minkhole/v12/output/beats.json": "ac4b1577923e07aa676dcfa882c7a9e376ccb756b4385a7d1228e736c7bb2184",
+   "projects/into-the-minkhole/v12/output/build-v12.log": "ce14fabecc9fd8d7aaa16d5934312e2eebdd8e3fccd17589b0e9a1c41ed64a48",
+   "projects/into-the-minkhole/v12/output/sound-cues.json": "25c4b4524bcacb7ba889a7b63b81860a7d2fde21ed24548f5200194502871095",
+   "projects/into-the-minkhole/v12/output/validation-v12.txt": "7b6a384943c66d3b9637cf1dfb0bd7de67d88bde90e0f9810ec24e3162ee9cf7",
+   "projects/into-the-minkhole/v12/prepare_pack.py": "623bc93384875826a609b1ec597cd08be4efcf11424c0aff3c7b37fa7566dce5",
+   "projects/into-the-minkhole/v12/render-receipt.json": "674cd5b2fa0df766366ce8640dcb3d35c47979a5d6a7d63243030b850837b3d9",
+   "projects/into-the-minkhole/v12/render_changed_island.py": "227a79acd2db59dca2122b2bf1af990f40ae65d9596bcf51bb0b2fa4049c291d",
+   "projects/into-the-minkhole/v12/specs/01-promise-and-complexity.json": "e16138ba13fdd7d9c3f3c886133a4e67dce723187862e260b32fe23c3835acf4",
+   "projects/into-the-minkhole/v12/specs/02-agent-reply.json": "070740917ccaf56334c60fff6cccda0958c129d23e2bde8878f0dd7bc3cb42b1",
+   "projects/into-the-minkhole/v12/specs/02-agent-rough.json": "13ed44ec459567e25b5915954ba7a681030312b479fa5de2a879e4c7d6d2ebe2",
+   "projects/into-the-minkhole/v12/specs/03-chat-handoff.json": "c2e0a0611d2b148c0908bab92b6c36bb9b2692bcd6ecdc14359b49b58dbe8bbc",
+   "projects/into-the-minkhole/v12/specs/04-map-and-dispatch.json": "bfe2951b14e8df9d2a20f96fa5b8cbbd924a581e71d47ab4e8e505f9a7fa822a",
+   "projects/into-the-minkhole/v12/specs/05-first-edit.json": "c8338a02fa548c8947929e087be419cfcbcfbf1c99aec062631fe752333f23f5",
+   "projects/into-the-minkhole/v12/specs/05-timeline-revision.json": "74e11340dca4fa26a8e66bfb4340f875aa773e24bec868267ef584967faf0a94",
+   "projects/into-the-minkhole/v12/specs/06-feedback-edit.json": "b0349223e9d386a34e90f888853b86857a0c1d8cd7e6adca902f7d41c14cf59d",
+   "projects/into-the-minkhole/v12/specs/07-payoff-bridge.json": "e40d297f6442f1fa426181412a5d5713f3085bcba1f610cc976ad1b7db1f965b",
+   "projects/into-the-minkhole/v12/specs/08-platform.json": "a4bf2402dc924e7c492f29939b10299d12fff756d72cbd7d0db92de23ac1613f",
+   "projects/into-the-minkhole/v12/specs/09-editor-and-cta.json": "47617ea7a8071475f16f83217810a137adb4dd9a755b310d5bd46bc11f0bce71",
+   "projects/into-the-minkhole/v12/specs/after-line.json": "6e772458e5b430e226f62d0341d9187ad786cedfe52f0f78e015ed4659adbbbd",
+   "projects/into-the-minkhole/v12/specs/film-gap.json": "3c2fa3f1bd24fe684aa7800079dc90913e098927fdc75a46f38e19aef47efb35",
+   "projects/into-the-minkhole/v12/specs/first-line.json": "0903ed0e77f450666c05ec0c3b9b944254d2cba2f6de7a14860ac696bfc6eff5",
+   "projects/into-the-minkhole/v12/specs/production.json": "b86e19bef4648550ab8f6f26ebf43efd5a1d6e88a0fbbd95290617a785a8a091",
+   "projects/into-the-minkhole/v12/specs/reply-author.json": "d14beca676ac1537a75b6b4cbe9bf351687a6767b5c38686fbc09e40ac0e92fe",
+   "projects/into-the-minkhole/v13/PACK.md": "16ae12f725724c5a15a20c48dccfb45598b79bada332215b267f0233a483e2c0",
+   "projects/into-the-minkhole/v13/README.md": "f0cbd1acd1cead470fa1873aeae68df7fdc6d4b9c845c5886ab96dae142d6139",
+   "projects/into-the-minkhole/v13/Script-v13.md": "fe3d6f675e746991bfdbc4e6ef9c30bd4a1bde5c1f9f37883e0f7debe090950b",
+   "projects/into-the-minkhole/v13/assets/astrid-icon.png": "3300af61e39905998284d05864cba1c1978b2878b71bfb6e4c863182ce55b58a",
+   "projects/into-the-minkhole/v13/assets/chat-question.png": "cd831b94e093cc25d7d221a56b0b79b5b1b54c4247e8948e86a5a8359cf0298d",
+   "projects/into-the-minkhole/v13/assets/guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v13/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v13/assets/reply-answer.png": "f77543ddf58f8da3ead89d9445ad1e69ca841e0b989aef5c8df8de388eb36d36",
+   "projects/into-the-minkhole/v13/assets/reply-detail-0.png": "50ece9f0ee4703c6c33f53ea0bbfd6168de71a1b75d5da273a43f99f86a5b290",
+   "projects/into-the-minkhole/v13/assets/reply-detail-1.png": "0e16f2836a25fcae095b1f5f2bdd3d7e8c2d926bde1835ac350b7ea666211717",
+   "projects/into-the-minkhole/v13/assets/reply-detail-2.png": "6ba7502c16d91811c3792ae0a729a6d7ef21ad147a8b66e41f085a16bb29ed04",
+   "projects/into-the-minkhole/v13/assets/reply-dots-0.png": "545c6e614ef70fcbef7dacbf2e3c5af2d7785262f4f52a0feda2e4a6cd06d34c",
+   "projects/into-the-minkhole/v13/assets/reply-dots-1.png": "b1c843d055958b41d9942ff8a46bebed4dd64e1885f9db33484bba1e3f87cda6",
+   "projects/into-the-minkhole/v13/assets/reply-dots-2.png": "7cabf637c2068b237ae9575fbc646a4e15e12a65f3be021e8a572a688ef820c7",
+   "projects/into-the-minkhole/v13/assets/reply-identity.png": "ec8e12decf7c25dbd75cb18647fe098dfb3bc6d23ac5c9bc03676675804c243b",
+   "projects/into-the-minkhole/v13/assets/reply-model.png": "6afc351fee221dad97c7d985a19c5f2b5626ca671d499d457db527f654f0247a",
+   "projects/into-the-minkhole/v13/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v13/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v13/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v13/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v13/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v13/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v13/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v13/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v13/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v13/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v13/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v13/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v13/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v13/build_v13.py": "e4968b1411ff787103030f9b946fcd647c75ce25541993315ea6f6aa2ac779ea",
+   "projects/into-the-minkhole/v13/narration.py": "782fb68bf66ca6ca436df4a4c3979377d43bc9244259295eddb23244010fa1d7",
+   "projects/into-the-minkhole/v13/prepare_pack.py": "ff0499a4a93dcc8240df1bd4d3301e9fca5cc9a6ff92d752984693149be733d2",
+   "projects/into-the-minkhole/v13/reference-beats-v12.json": "ac4b1577923e07aa676dcfa882c7a9e376ccb756b4385a7d1228e736c7bb2184",
+   "projects/into-the-minkhole/v17/DRIFT-AND-OPENING.md": "c1fbf8ec29abee77586f32e3b11cd16873bf98fa4e7454580a9732e18c543f2a",
+   "projects/into-the-minkhole/v17/PACK-V26.sha": "2f28fb7cbde1c1368b436f18c39265e545291dc406a03329e37158152b5e2cc9",
+   "projects/into-the-minkhole/v17/PACK-V31.sha": "4de61c6a259c3fe535fda67632ae86f92fb77ef62d9bd40c7122b8d426ce39df",
+   "projects/into-the-minkhole/v17/PACK-V32.sha": "4de61c6a259c3fe535fda67632ae86f92fb77ef62d9bd40c7122b8d426ce39df",
+   "projects/into-the-minkhole/v17/PACK-V33.sha": "4de61c6a259c3fe535fda67632ae86f92fb77ef62d9bd40c7122b8d426ce39df",
+   "projects/into-the-minkhole/v17/PACK-V34.sha": "2cf6154af58a1b1b13b827b1beb7df5f4a272c1071736c7c69641bd6d4a605e5",
+   "projects/into-the-minkhole/v17/PACK-V35.sha": "2cb7cbae499fed4a8b25a6a59e435f9fffcd99fce2fc0fc684859471ac53d133",
+   "projects/into-the-minkhole/v17/PACK-V36.sha": "e58cf73abb03bc96c5e78a74343323de8b4a05e37b488b5c5721dce82de0854e",
+   "projects/into-the-minkhole/v17/PACK-V37.sha": "00c9857830bdd6eae05387f368511a87b4555d94108b07894ab0274c25778884",
+   "projects/into-the-minkhole/v17/PACK.md": "d373e7e3472b13757085c6aaa39c5a3c5e3b941fab0f720033559b862e318e8b",
+   "projects/into-the-minkhole/v17/PINS-v38.json": "e3b004b775018cc90c72c3917322a7a5e8b6ba306aea7c2410d47a6194d387eb",
+   "projects/into-the-minkhole/v17/README.md": "53c162888b99069acf527dd18ba20fdaf4ea5db84ca2df3639379ed2270d1dd7",
+   "projects/into-the-minkhole/v17/V26-CONTINUATION.md": "5ebd64f9d971c1800f88144a5d938444f3b2f8e053db2da035cec2b8cedfdd29",
+   "projects/into-the-minkhole/v17/V31-CONTINUATION.md": "09554c75c6d5376c22d4a80926cd6f66efae506858aef4cdb5e8e409b89b7c83",
+   "projects/into-the-minkhole/v17/V32-CONTINUATION.md": "4e9535296ee158ed96d92f326791f13d463d11cb974eac797d4be9fc6e7a8e6e",
+   "projects/into-the-minkhole/v17/V33-CONTINUATION.md": "7d7a268ff926da3732f9763e76bf7118ebd5152b7ed33a3c2e41983efb5e3cc1",
+   "projects/into-the-minkhole/v17/V34-CONTINUATION.md": "697133ca956433db0f1b4b3784b04563bd10cbc1f134d2d707501b4aa87590bc",
+   "projects/into-the-minkhole/v17/V35-CONTINUATION.md": "804dd9336936c9598969ef9e44ad47110c68e3de0bd1567a1ad882fcfa229008",
+   "projects/into-the-minkhole/v17/V36-CONTINUATION.md": "f6947ac099d2fd340d8b9e6a5e79ddbc946119f8ef40c13e59ec93efb7b98479",
+   "projects/into-the-minkhole/v17/V37-CONTINUATION.md": "9015a2d3674ed1ff4346a1a468e58af207afed059f3768ff047c86f4d539a647",
+   "projects/into-the-minkhole/v17/V38-CONTINUATION.md": "74f5f2ca948dea018fb91d7e29b810f5f503b411d8e240157247bfc818ef34a9",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/00.png": "41df2a1ff7da525b9be2b79a05519ad8ac96777afc4d51a549193ca230bc141f",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/01.png": "2e98e97af591d821a6960da0ab14dceadd7f4aa401b7db157bd23946b9e08b5c",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/02.png": "3a4ea16ffa34690051295dc0e27a3a3561c0516b9755d8ab32e696fb0cb64b0a",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/03.png": "5e98a4d2b4b2149af27be893cb5146101c3835d6a084f3df74d4d55fca8a3e2d",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/04.png": "c1969b5667e14ca792221712fb6d5816d247a9ed6c5383bc024db3d64e319033",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/05.png": "de4b0327541cdbf9f47aaf7883d30749c13f1c777f5aa6fa0dc0845833156f9b",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/06.png": "d06cbe63f44df377a85f58205987966f070c8a4d43d69c49c4d5e1afbc39da87",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/07.png": "b81de8867764f8f21164c6b8caeba014db67847a227ebcfb74cc2eeb20acafd7",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/08.png": "8fa680df677463d4d765a69a138d6e0d42d54f72b42961159ffe108afd9e928f",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/09.png": "0899719c9fc9d4135776c0610f2407d84ffc88732479f30476ab0d9d0319b013",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/10.png": "34cc38cf291dd3e71d3e141cb61d047ed02f00c40fe25c06e0f953d02b704c9f",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/11.png": "af9719257634ef80dfc3e5b641127a118308d03b720f5f15eb9615ecc921c24c",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/12.png": "204b382eafd66b238845ef91894ace0bbd9b42f7be1938d8e70c45207a6a2280",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/13.png": "79ec3b593f54fbf42b066a73a4ab0a79180bf526aa9fd5d81e0be250f1c14b3a",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/14.png": "68f70cd56871154322b40da8b736d97d67a0b55188b0987191dc254c8552a334",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/15.png": "427347d3332cecdb1f9d957eb36158c5a1c490dff4d3ce4a0731231d700bfc64",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/16.png": "47668929368343bc9a6464bd027cd7a188ee94855baf58d146a6592458de79b5",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/17.png": "4ea1713f825332f9fa9819385e8671ee98aa92ca3b319f4d3f6af1d113d6b8d7",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/provenance.json": "0dcf3fe965e41ee5c3f6be06fb5093561a12350e50867cf4e4d911f8fce3e5ad",
+   "projects/into-the-minkhole/v17/assets/active-0.png": "08021896c962223bef6d3f52e58c8b47fb8d3490303a0079cb4895031a447698",
+   "projects/into-the-minkhole/v17/assets/active-1.png": "54964d7948feec4299c1d9e17c3450846a2642b71e8e43030df2cf21492f4764",
+   "projects/into-the-minkhole/v17/assets/active-2.png": "056b49f4f2a0283985c32c5c90dd11b61b5f5472790d6a0446494aa1c0a6a9ac",
+   "projects/into-the-minkhole/v17/assets/active-3.png": "009c636dc413065972aae9747069aadb5483118732c7507b8b46400286ac4a3a",
+   "projects/into-the-minkhole/v17/assets/active-4.png": "ca1ee9be0637e82cc90abdc295360514ee2d8711cbeb5182109efa70bf3d40fc",
+   "projects/into-the-minkhole/v17/assets/after-guide.png": "e0506baffca8ea3172e9925e42a5eae626e742d3781078de96dd37a4679d8d3f",
+   "projects/into-the-minkhole/v17/assets/astrid-icon.png": "3300af61e39905998284d05864cba1c1978b2878b71bfb6e4c863182ce55b58a",
+   "projects/into-the-minkhole/v17/assets/dialogue-card.png": "97b14f839af6edd5933e563b0cbfeadc41f16cb5161bcf8163bf82daca3d70d1",
+   "projects/into-the-minkhole/v17/assets/feedback-request.png": "a20724f880f2be1cb68826b0db43784702a960313ebce228f7fbad057df7e29b",
+   "projects/into-the-minkhole/v17/assets/film-gap.png": "1fbcf3fa8e3981797d76221f3cd932057e326584e5769565be4b6b33789fa891",
+   "projects/into-the-minkhole/v17/assets/first-guide.png": "df5b59739d4436f491a3c272741cc0e977dd5f252ea2e1659d705414b1bf2cab",
+   "projects/into-the-minkhole/v17/assets/first-preview.mp4": "c8c47180b5a9c7ab4be9b27d7f0fd8be501545b2ae273decef312526d97eae19",
+   "projects/into-the-minkhole/v17/assets/guide-caption.png": "083e005a151371efd16f1947b6ce9431567ba8f8be9cd28e0e004583fc2a258d",
+   "projects/into-the-minkhole/v17/assets/input-0.png": "da896167c94919470b5cedea142b7fbe8fb78912b9eb76ffb77ed6c638b59597",
+   "projects/into-the-minkhole/v17/assets/input-1.png": "08f7a7fbb9c6fdb68f5eaccb2fc16bcc50b401c3cb771a7964e870c1b3fa8fe3",
+   "projects/into-the-minkhole/v17/assets/input-2.png": "fcc2b597763baec1eb8e2c919bf332eea354c8b24bb684c173c56d5323083d60",
+   "projects/into-the-minkhole/v17/assets/input-3.png": "5d1e448205fc104c4c9a699c318077b3751ac53d7c181d18dc3053ff4acee26b",
+   "projects/into-the-minkhole/v17/assets/input-4.png": "c44a4b2688be747cdf30e6aaf6af3ce6765639b2f53314fdfbf63e09fc0fe80a",
+   "projects/into-the-minkhole/v17/assets/intro-guide.png": "235b78a7f0943cbb425a146782552da20e58035c295641bde01aad9252edef7a",
+   "projects/into-the-minkhole/v17/assets/method-0.png": "976be2067c69dd63b6d1339a83f49407e8b07ea6418920221874df05242d8d57",
+   "projects/into-the-minkhole/v17/assets/method-1.png": "b31dd563bbc74ee5129e282438499d05722f33e881d9ccb2d1c7fb6601a76b25",
+   "projects/into-the-minkhole/v17/assets/method-2.png": "e93dbef56b05482e637484512c60944c8fc3a7224bebe7a2a37baf1b9e4f5244",
+   "projects/into-the-minkhole/v17/assets/method-3.png": "c8e58a9588d527c9aa705d53d453637c4088b576bd79e45b6a941b97eb226335",
+   "projects/into-the-minkhole/v17/assets/method-4.png": "91fe564e74b73774f026ce9b80c434ae1030e9cebd45617a00b25f21397945a9",
+   "projects/into-the-minkhole/v17/assets/new-sound.png": "b776d153a69c2e7bd1f196cb0f560afab04be026056e1818024936ec241cd34e",
+   "projects/into-the-minkhole/v17/assets/new-voice.png": "f0ae7d32494227020baac459c8d8a3b5e399b76a762b52b8b2a001a71d7fbce3",
+   "projects/into-the-minkhole/v17/assets/pack-other1.png": "4622fe1bb814e5078b3fe873abd4fad804e99b2e48419b81635a1dbe338f019f",
+   "projects/into-the-minkhole/v17/assets/pack-other2.png": "ca1a88edd87ef18746520cc8a498f5e95d2480bcb6e039f28102b4a1f3ed9773",
+   "projects/into-the-minkhole/v17/assets/pack-other3.png": "245ad04301db6c1647462562843fa4df5824ea5ab0f327763ac0adf35d83b3a9",
+   "projects/into-the-minkhole/v17/assets/pack-retake.png": "27936bf9bbae1328b4ec5fed59762b0ef15e9f94384fd6e651913702aaed573f",
+   "projects/into-the-minkhole/v17/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v17/assets/revised-preview.mp4": "4eea5a1862976f4ae4e0e972220a14a2b23ad568a7159256beffefbf1fba218a",
+   "projects/into-the-minkhole/v17/assets/rough-guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v17/assets/rough-preview.mp4": "6b3a402d24cb029693ae69b1cae6cd1fe93188dbb38d941e08f73804accdc3f9",
+   "projects/into-the-minkhole/v17/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v17/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v17/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v17/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v17/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v17/assets/sound-card.png": "c7721dd383d8b802381e9ec4743e4cc5e03de232ece6eea25516fbb057747079",
+   "projects/into-the-minkhole/v17/assets/sound-stage.png": "0107356f93f94944223a6080bce61efc83868f1bc56776f675513548e3a6271b",
+   "projects/into-the-minkhole/v17/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v17/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v17/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v17/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v17/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v17/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v17/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v17/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v17/astrid-r16/FABLE-DESIGN.md": "50c5d82182753a7ced7a3f2b5c2bb49c246abe01281a95b311fe4f1202d0ef61",
+   "projects/into-the-minkhole/v17/astrid-r16/FRICTIONS.md": "24544e5df0c3c2261b8ae2b19932355aefd0295e94d861affb1b2064992da174",
+   "projects/into-the-minkhole/v17/astrid-r16/README.md": "8ff2526c95b7ddba13227c290eaf2afcfb3e3037f48f54bca923ce16dc06fa7b",
+   "projects/into-the-minkhole/v17/astrid-r16/TRIAGE-A.md": "c3f3075df199b8ff97190e152f1c09d69d7157b69ebb68aa1e59cdf60ad30da9",
+   "projects/into-the-minkhole/v17/astrid-r16/TRIAGE-B.md": "584d5fa43cf7b84f828c8a9f04e9acbba3d124196ee8901de03c72332e3a5156",
+   "projects/into-the-minkhole/v17/astrid-r16/add_clips.py": "4898c78a0f8d855eb7f01f72ecf9da6eaa27edcdd529f8df56f341966cdeaa06",
+   "projects/into-the-minkhole/v17/astrid-r16/editor-3.png": "4a05b6a49b1c9b165af8255f8ca8b6ab840e7c826cbc5a39d6258013e7655154",
+   "projects/into-the-minkhole/v17/astrid-r16/env.sh": "73bcc9444dc159f62410f92b5f0311b6b0d76ee4c43157efae72b111e2be1d3b",
+   "projects/into-the-minkhole/v17/astrid-r16/overview.png": "6f2c16ba7e21cddf76cb702822db130a4869a23f12dcfe939c47996d95475efb",
+   "projects/into-the-minkhole/v17/audio/brand-v35.flac": "eebe33344006cf1f1b4642726f99ea18b7acc77a51f5199d7e70fc3f06c89925",
+   "projects/into-the-minkhole/v17/audio/mix.flac": "271fe4e4d45f815f682a27d2c9bfcdb5ace66530143d4c611007c462dd4fc759",
+   "projects/into-the-minkhole/v17/history/build-v26-original.py": "25af1171915561c6175b5a1b6b2d44aa5ccd47d64a3c967f6ba7f1174bc906cf",
+   "projects/into-the-minkhole/v17/history/v36-agents/luna-brief.md": "6913b9b3e0cab604d2f700c4502e452c1e6f6783add4e8ad5a5992f250d39f0a",
+   "projects/into-the-minkhole/v17/history/v36-agents/luna-report.md": "88970c1322ca59f7a8336de97bace0d00d416409ae22e2406a755ecf1d556c67",
+   "projects/into-the-minkhole/v17/history/v36-agents/terra-brief.md": "75aa725c1099972a8a2cf55a6d31b8fea925dea28adb553b1de1cb534682fbde",
+   "projects/into-the-minkhole/v17/history/v36-agents/terra-report.md": "22fa6a3d52aff4d6dfa7b35ef67a8c0c39eaf881067b8457fa03ab6003b04419",
+   "projects/into-the-minkhole/v17/input-media.json": "29b07ac44d62520412cae13224f800fc9b4400e17c82fe8fe0830763e656ceb3",
+   "projects/into-the-minkhole/v17/output/beats.json": "f5f58f2897d81077d73bc496ef0866ff3160d5eefcc1a8ffd2b12f31e261f352",
+   "projects/into-the-minkhole/v17/output/word-timings.json": "db9c9cba130872ba065cd305b4dbc7eb9d9aa9dfb25c994926b677cdbc61f4d6",
+   "projects/into-the-minkhole/v17/render-receipt-classic.json": "e9d08caf9f770ed0d58c6dcb8f82e2b7b1533d9dde4cd8c8cfdcba7ebbb46c59",
+   "projects/into-the-minkhole/v17/render-receipt-independent-drift.json": "a2735ba7a834ea1b8b4c7443dc5a9b782eee09bd777e6b5b50099dfed9a7c7cf",
+   "projects/into-the-minkhole/v17/render-receipt-v23.json": "5621f702213763c909c5eab47908d45bd7f9f44f28b89abd534cab6366da095f",
+   "projects/into-the-minkhole/v17/render-receipt-v26-historical.json": "e9c9ca9a4cb3eb1dd3d36e09d3332e9e9eb2d2f6eb5cb3e1e53d62e23a0ef571",
+   "projects/into-the-minkhole/v17/render-receipt-v31.json": "a38d8b61f5d5f39d8c3a47506070fa426d5ac35fe9ff1adb2d3cb11df34f9b74",
+   "projects/into-the-minkhole/v17/render-receipt-v32.json": "87d3649c70c0b0ef7ea8d954f39d630bb976d53df5e69400a750fdafc524bd8a",
+   "projects/into-the-minkhole/v17/render-receipt-v33.json": "02143b7df5269de96e0470c0ea9c4dffaae5bda56781669f90527ecd8ed8a509",
+   "projects/into-the-minkhole/v17/render-receipt-v34.json": "2cc5e8b251aa6bd5f01566e88a2ef8ac5555236cfa22a48720f0a421ed874053",
+   "projects/into-the-minkhole/v17/render-receipt-v35.json": "e7b967e181a68583f241d2410bda7602b8c4da6846811205340edc7561c6be9f",
+   "projects/into-the-minkhole/v17/render-receipt-v36.json": "b65f42792ca1b8581c97035d0d43d91d50d4ca1de602f9e9cccb962b50a65bbf",
+   "projects/into-the-minkhole/v17/render-receipt-v37.json": "efb13eb03177dec15bcab651b0c55e127fd03806df4d4f02af549409c91058ff",
+   "projects/into-the-minkhole/v17/render-receipt-v38.json": "b25b34f332db3eb7f6c529ecb063576f268ec36207e687de898b4bb29b621606",
+   "projects/into-the-minkhole/v17/render_handoff_v31.py": "6106503a37b0b4a6957cd9ef0674ce14f84acde928e0b5a3212f97e060d08189",
+   "projects/into-the-minkhole/v17/render_handoff_v32.py": "252633acb5679caa1e6330bef93f06c179f7f43117bc63c7ebc9434ad7d8dd77",
+   "projects/into-the-minkhole/v17/render_handoff_v33.py": "78c9cea4b9d7f954dc18ca1ce0a329ac7c36c32162a60c98a7084663f4a1e144",
+   "projects/into-the-minkhole/v17/render_handoff_v34.py": "098a466099e89ee681fdb5885e6dc2bf722199a98d3fc0bf87218f7aa3872189",
+   "projects/into-the-minkhole/v17/render_handoff_v35.py": "62a5fd5cce25be7e6131a930dc56cb901ba61e4e0b265185d28f6d1fcbdb8085",
+   "projects/into-the-minkhole/v17/render_handoff_v36.py": "3ab049009014c17e1dd483616bf3f53fbd6cfe5f1daf6786173f8e66593f6908",
+   "projects/into-the-minkhole/v17/render_handoff_v37.py": "6dbea21aa72e22091d12e115f8cc57404a8ce784fcb01a0f8faf2922912de4eb",
+   "projects/into-the-minkhole/v17/render_handoff_v38.py": "51a3edb9d219dfb53e55861a1688d8668695550216f151501c35f8130fa5e213",
+   "projects/into-the-minkhole/v17/render_opening_v35.py": "a204eaa5bdc9a1a704b94c43eb2c7638fdbbbf5c427e025ba63f743fa0bce8c9",
+   "projects/into-the-minkhole/v17/render_opening_v36.py": "2e090b4d060b3f9b55a99789f6182605c7c2dfa03ffcb8ca203fdb003e52d6e2",
+   "projects/into-the-minkhole/v17/render_opening_v37.py": "25e2d4c0e181c697a7e941976a4e24e11e2f65bc6ce7c60c8500827625d70f6b",
+   "projects/into-the-minkhole/v17/render_opening_v38.py": "70763d5ec70f95d557a46669978ee12058754693d1f0ba416b032db549a49755",
+   "projects/into-the-minkhole/v17/reproduce.py": "78c4e312d5e4249ea226c78fa1496b2ffc2ff6fa3259ad10f339f4cea2f87e44",
+   "projects/into-the-minkhole/v17/reproduce_v26.py": "b0fdc6f33a474609a34167747940dcf8be8bf6e937a5eea36496ba4d999f4d5f",
+   "projects/into-the-minkhole/v17/reproduce_v31.py": "903f78799a6983c2c385ebeac9dd6bd181a001a7c8161d6f8a47a363de730b57",
+   "projects/into-the-minkhole/v17/reproduce_v32.py": "beba816dfb790690a02150e13e5607d6fa1c603c35a865cd25dc1b216ec18a8e",
+   "projects/into-the-minkhole/v17/reproduce_v33.py": "e8304dad1e62ca65a4b1bffc90259e184674514e2a7b3aa864c6cd71b79e32c5",
+   "projects/into-the-minkhole/v17/reproduce_v34.py": "9f5610e3e9e8fb6fcc05ade9e8c7ceda0f296b3699f150a2c4d67b552aa136c4",
+   "projects/into-the-minkhole/v17/reproduce_v35.py": "ea1f13e0a56b4f68d098be61eb965603cb2cafd0c8758b5b049130a842f32fcb",
+   "projects/into-the-minkhole/v17/reproduce_v36.py": "59b2393cca782b9907e3991951cc7ca426bd43fd36029406fc18c89006b5c8e5",
+   "projects/into-the-minkhole/v17/reproduce_v37.py": "efb23a4d6cd02411769bab09cc38e7731cdf045f9cd8a27bdf7b76f926366e79",
+   "projects/into-the-minkhole/v17/reproduce_v38.py": "3dcf6e46b847643a49a815b5113eb8a324cdb26e35e272d96a0aebe19b1b3625",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity-v23.json": "541c4fa9ca7aa9bdcc6dccaffb7c05d455feec43c972637268b88320f7daa925",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity-v26-continuation.json": "2633b61865fd584d3807ec4ac0f1af3563fdbe42d210798c475d5751b6810c4c",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity-v26-historical.json": "f93c2520a009d177b6fc2f885ee30ff689eb3b450f0e5801da139f69f02e95ec",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity.json": "e16138ba13fdd7d9c3f3c886133a4e67dce723187862e260b32fe23c3835acf4",
+   "projects/into-the-minkhole/v17/specs/02-agent-rough.json": "13ed44ec459567e25b5915954ba7a681030312b479fa5de2a879e4c7d6d2ebe2",
+   "projects/into-the-minkhole/v17/specs/03-chat-handoff.json": "8b889da3c171b49a7a9163d10b7f99a083e85ec18795a20f5891841c995b25b2",
+   "projects/into-the-minkhole/v17/specs/04-map-and-dispatch-v38.json": "8640e0cbbd48a60f624f540a072594f5bcc32f1f48b376a1a17182b90926b3d0",
+   "projects/into-the-minkhole/v17/specs/04-map-and-dispatch.json": "813c9480e70b42576ad1699eb2fb0e1df124e346084cea886aa9f6bccb46b761",
+   "projects/into-the-minkhole/v17/specs/05-first-edit.json": "c8338a02fa548c8947929e087be419cfcbcfbf1c99aec062631fe752333f23f5",
+   "projects/into-the-minkhole/v17/specs/05-timeline-revision.json": "74e11340dca4fa26a8e66bfb4340f875aa773e24bec868267ef584967faf0a94",
+   "projects/into-the-minkhole/v17/specs/06-feedback-edit.json": "b0349223e9d386a34e90f888853b86857a0c1d8cd7e6adca902f7d41c14cf59d",
+   "projects/into-the-minkhole/v17/specs/07-payoff-bridge.json": "e40d297f6442f1fa426181412a5d5713f3085bcba1f610cc976ad1b7db1f965b",
+   "projects/into-the-minkhole/v17/specs/08-platform-v23.json": "daa3ee0553456e26a1cc648a4cdfeeb1db7cce5c317be9490f84440e752ec87e",
+   "projects/into-the-minkhole/v17/specs/08-platform.json": "a4bf2402dc924e7c492f29939b10299d12fff756d72cbd7d0db92de23ac1613f",
+   "projects/into-the-minkhole/v17/specs/09-editor-and-cta.json": "47617ea7a8071475f16f83217810a137adb4dd9a755b310d5bd46bc11f0bce71",
+   "projects/into-the-minkhole/v17/specs/after-line.json": "6e772458e5b430e226f62d0341d9187ad786cedfe52f0f78e015ed4659adbbbd",
+   "projects/into-the-minkhole/v17/specs/agent-reply.json": "6d099c60e66f2f2aca4c8f71e3866c340b41ccd8fb57ddd2055099c85aef1f89",
+   "projects/into-the-minkhole/v17/specs/chat-v31.json": "eee8ae5c0ede6c380fdd253c7311fcc51d2675cbc2177726b465eea5760df8db",
+   "projects/into-the-minkhole/v17/specs/chat-v32.json": "eee8ae5c0ede6c380fdd253c7311fcc51d2675cbc2177726b465eea5760df8db",
+   "projects/into-the-minkhole/v17/specs/film-gap.json": "3c2fa3f1bd24fe684aa7800079dc90913e098927fdc75a46f38e19aef47efb35",
+   "projects/into-the-minkhole/v17/specs/first-line.json": "0903ed0e77f450666c05ec0c3b9b944254d2cba2f6de7a14860ac696bfc6eff5",
+   "projects/into-the-minkhole/v17/specs/handoff-v31.json": "0d65fca01daa03838993180b4a8adc07c8a1fc46cccbd3e9c606e68387494c30",
+   "projects/into-the-minkhole/v17/specs/handoff-v32.json": "201a7ddfa95e4f67f103bba3a8fb02f0f9aa1324c2167f3c11fbe4a554c11b22",
+   "projects/into-the-minkhole/v17/specs/opening-v31.json": "33c15a02af144462fb676064eda0c4d572bb84f20caa81c5159b5794f8a266cd",
+   "projects/into-the-minkhole/v17/specs/opening-v32.json": "8aebe9b8d0bf784b1f5b3f82e8ed8bb1e7db0eedd08611c3774595d08b6841c2",
+   "projects/into-the-minkhole/v17/specs/opening-v36.json": "c4696a68f3d3bec6bf62b7da678360474096e48756f92f24b70cb24efbc76c13",
+   "projects/into-the-minkhole/v17/specs/production-independent-drift.json": "f1d7719d6a152e2573827bc1b7484adf3f2a688b350c7fd651d50a0d9a54fa3e",
+   "projects/into-the-minkhole/v17/specs/production-mink-opening-candidate.json": "e9fd8670420efad15c53fdebef87d7dafe309d560f138c2dc14f01f2bd23f8e9",
+   "projects/into-the-minkhole/v17/specs/production-selective-drift.json": "e731a276d07e1bc06799d514f493535b913187138b6e9cf5d8805dd09aa9af72",
+   "projects/into-the-minkhole/v17/specs/production-v23.json": "70517c4cde693c80f4b266cf3e92290dc0eb95147dda6a23740e3fd74cd7da2e",
+   "projects/into-the-minkhole/v17/specs/production-v26-continuation.json": "508ec4110f602ca7e903a02fe9d3a532023f6119334eb3320850e8203c29c6a6",
+   "projects/into-the-minkhole/v17/specs/production-v38.json": "5371513ffe184d8779fe41ac28fd2d0214803ca1a947cf3f00135b357c1c3b1a",
+   "projects/into-the-minkhole/v17/specs/production.json": "9f2f64d0c6d7b0c3e2da57b7087e28375b66569f6679523c07277c68a85968e2",
+   "projects/into-the-minkhole/v17/specs/reply-v31.json": "a6d35784a49fa500f0d09cd87b6188ced40f9a7e7b174bbe7c97c1fb61faad24",
+   "projects/into-the-minkhole/v17/specs/reply-v32.json": "2335084d3f0ecc4ec340abf933bcb3097dfd58461472be7c27e29c1f7b36fa0d",
+   "projects/into-the-minkhole/v17/validation-classic.txt": "d56abfac5b07681a1ed73c7b5df14a0b1c7b30d8ce552e0fbd73d9611737948b",
+   "projects/tires-01-world-build/README.md": "a4f37a4add82b8466e2529fd7fa6c33007b16ca94fbdb8535cffa2d3f156ea61",
+   "projects/tires-01-world-build/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "projects/tires-01-world-build/direction.md": "bb696c79ac591a6c6c5c1cc000259de79f56cb2cf3d2f2f6ef7c45c22e5223ca",
+   "projects/tires-01-world-build/script.md": "1a60c474cd0d788bcaef5839865b38b1f80c8411b91e4c23e7664776e2df55d9",
+   "resources/README.md": "52e12226cf2f1710819b637081f91359a014d2c2351ec57664a64dc59f6a91eb",
+   "resources/astrid-ident/README.md": "03edf3feffc743ec0073332815a7af6c14cf784c7c320e2c527abaf7d329d49f",
+   "resources/astrid-ident/ident-1.png": "15413691337e0b9405eb11ef12930f1acd6c576c8632af0216973e4301a0aeaf",
+   "resources/astrid-ident/ident-2.png": "e4a3fbcaeacfbced68070b718b3ee1721ecdc26f0a56c7e5df04fad06d4a953c",
+   "resources/astrid-ident/ident-3.png": "b3844f9d9f5a2f85be5264aec301e6bde1ce3ab058d527fddc121dc4e11b8e85",
+   "resources/astrid-ident/ident-4.png": "afaa7c0c362ce16638b51c7c6a5892e47ed2a35bd422832b493e765b7c221ead",
+   "resources/mink/README.md": "fe39c3b00a35d0ff85b8a7cebce15c2e32c1b94efacaa84953865685eee381dd",
+   "resources/tires-in-the-snow/README.md": "2d4c8f86517e651b4c267478232498981678bfcd3c81a52a3482d1fb82e445a2",
+   "resources/tires-in-the-snow/world-base.md": "55ddbe1ebe1dce4945c323387adfc40f015542921d9e46505b180aa4e8337a41",
+   "scripts/workspace.py": "625d8b0da8ada0118bd9ced39dd4d682759b96958d0d4b327dcf62a780178df6",
+   "series/README.md": "39c58d28b316597d83c17d88b141fbcf3b1c25f3f978696d834ca8681606d02b",
+   "series/astrid-explainers/README.md": "5bdd9513f4bedf99a81fe3c485cac214272ea336e6e9fe59d7f355e12dd0b326",
+   "series/creative-journey/README.md": "28680536d5ae2ab5afc06598cc274efe587fbd2458ba2d080caa1d06c668cecb",
+   "series/creative-walkthroughs/README.md": "f6e1557d214aa486002258d1b2ad2e14819263b55c493ede8865544cdc298a60",
+   "series/vision-perspectives/README.md": "d297b276de23d799f89e363ba5fd26f3e8a991c7c779655eb78878361369c573",
+   "strategy.md": "7936be104c9aafddf3feff9d07fe29a6121746bead950a3f3623ba1d7e320b8d",
+   "templates/README.md": "fd47c139b51045e15b2757eaa156deddf7d9ebc29b95fcdde53390f0d1dc6f6c",
+   "templates/creative-journey/README.md": "757828f9bf2f915f6bc3801e13d64a406c4376463cab78305217d895744853db",
+   "templates/creative-journey/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "templates/creative-journey/direction.md": "b8a09b73040903464d7a81079d234695cf7c712abe69d831d5e0d7f1b962bf07",
+   "templates/creative-journey/script.md": "724388b091153c95efc363518470752abf3bf2619adc1eec82b3eea19bfd23ac",
+   "templates/loop/inputs.md": "6aadcf525b7d84b4ff0f501fd8d56a4d73cb27fe5d7439c8e18a981544828c98",
+   "templates/loop/plan.md": "5645b59efaec1843c6df9d0a9133458509a000712c51dabfb7f757a2e7754280",
+   "templates/loop/rounds.md": "ff5938c0dd2e079ee17095a4c805eeceec89e41b3ab5d78e54eae18f8c322ee7",
+   "templates/loop/tasks.md": "3fdb23ea0c93643ec398517dd4ca2ea233e0817090f3d8b37a4bbec1e4de5a69",
+   "templates/piece/README.md": "1038f8511af20c601553f856dfb71553d8d238deba98eebcd265a7d5994a2c24",
+   "templates/piece/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "templates/piece/direction.md": "7d8e30c446fe1b1d67bde1aef364410435a5db832c2f4678270110a1588b2a97",
+   "templates/piece/script.md": "c159f333210a7b24ad35174ba00a370faf2a04f13e82c24534333fff1cbaf90e",
+   "templates/resource.md": "3bbb05c50f543aa554439efffb16c2e5ef4a81285d61d57ff1007d49246db47a",
+   "templates/video-production/README.md": "a52e3a5d6f34e90ee5ff7711c8e5c3a3a731f16cc2a3d8390ce6277656f83930",
+   "tests/test_creative_journey_posts.py": "fd2024933b580d11ecd0bbfc450628d00e3866a3c8b685aec5ee918b08d47ac9",
+   "views/calendar.md": "ba44fc66f3c0fc5dda4213e5674a588172d3e1f0c2cfaf29fd87d501d8822ada"
+  },
+  "after": {
+   ".github/workflows/minkhole-v13-render.yml": "a3225824be76f93576982aae760449a7eae7c931df4ff5989cba3a5c5ccb1fab",
+   ".github/workflows/otto-check.yml": "c4cbe4e98681943b6c126e731893cb73a3aed9c9b6246a54c325cbb353903608",
+   ".gitignore": "350a7d8e6a928b136a8e2af2b1e49b8705bdb4ddf92c93226cbd3135381533ad",
+   "README.md": "2f7fc09f82fc4011d4a6476b2999e8f37f67d85b498c124cb22e4b67f84dd831",
+   "agent/roles/artist.md": "4c81bfc3c60e7153500dfd3141d76e5d434acc8a2836ed28934ab1eb3e6a5714",
+   "agent/roles/artist/execute-creative-assignment.md": "1ec46b64e085de33ac1392385b986ca2df5304a5a24ada2471c2eec06718399f",
+   "agent/roles/artist/work-in-comfyui.md": "03b06db64ddcbacd62694e394077cc99b218a4fbb85d9a7ef326c87febf13348",
+   "agent/roles/producer.md": "e37647aafc7fa54c9ae301f3b578d2fa6a4fc7972ef9b1276d0f7c66ef083e96",
+   "agent/roles/producer/review-content.md": "1fa0b09b1de28d8da1581e559efab94bb3b95c944a9e655405145208749ba8a1",
+   "agent/roles/producer/run-production.md": "d1ce6aa7ed07bc34faf4e07cd4e74139be89449ab09f275dca42c6b014f95578",
+   "agent/roles/studio-lead.md": "a622a8c829baa96de5858568073d78c4ac34c3c3738490435e78a2bb7894c9e4",
+   "agent/roles/studio-lead/commission-producers.md": "7ec510c7badae924d61fa25e72e16fef91f09311c425b3aa069eb631d157041f",
+   "agent/roles/studio-lead/shape-strategy.md": "878a1639ae7e21550bcab3f850c8fbd3c60d16ea12e9e3d2bfbaa3fb658964e0",
+   "agent/shared/workstreams/creative-sense-check.md": "7646a3589edc09115853c756695fbbb4e53d109cddee28859c5c6870bb1ade1a",
+   "agent/shared/workstreams/develop-voice.md": "ee7a25b1a7c521eab9c42b92de5ba380c9e5e3d898b4e78ea5f52f58fb2f84df",
+   "agent/stand-up.md": "b785090102262bc83e8f07a09f7cbe43882f0b99f2823b1e5f59b8fb2b771f6a",
+   "agent/start.md": "ff0a5de2ed7726d100c9761e9fb91e225e57463196d4b1a575255a2a909b06df",
+   "agent/studio.md": "b160040d365dbfcc10b236219c72390619707346500e468dc3b4d84af14ee672",
+   "campaigns/README.md": "7cfd91732184ec63ce38f616caa98779236ab0681bf52d5bcb1567db2c974c9e",
+   "campaigns/creators-share-samples.md": "c5d4c59b8248826860765c6345ee00939807260b855b8eb424de74e42fdd7eca",
+   "campaigns/the-sound-of-the-tires-in-the-snow.md": "34bdeb2b38bec3a307d4d2de74b0e169f3b2df00a5518c5a17862bd4443ce7f8",
+   "channels/README.md": "0da05b5122760e5b7f0a4f08394444b297c3c3360b4d9d360281ff6de2f2dd55",
+   "channels/astrid-instagram.md": "3df3b330741e9a282d5c701e1d0e535f86e8a12d28d50073b97f686f651c8fdd",
+   "channels/astrid-reddit.md": "9ac9be301506d550a9d78de818029716f151d928a61617fb2bc157459991209e",
+   "channels/astrid-x.md": "e9f43843981c4498b534239aff69b0527148e2eb05208c7dc497bab1a53d9033",
+   "channels/astrid-youtube.md": "595e5e2e95365887bb9d6d1b9a6128a9d6967449324f51a9f585a1ac3112b67f",
+   "channels/pom-instagram.md": "8092ef47ca05c76ce000ccbcae8c51cd7a0e9fa1961222f118f2be00c86aca84",
+   "channels/pom-reddit.md": "0f8c1091ab6f9c7d642902f634ab20e44bbc566a139ae633cd7fe792aed55ad9",
+   "channels/pom-x.md": "47c8034fdf0ddaa90aa5afa902d1b68972ef480d66f549495fef03e735d456b2",
+   "channels/pom-youtube.md": "f01ee166b68935864c88e0d8985e5941a1217db18eeb3fbdf43dff0361be4f50",
+   "otto.toml": "ad7e49c43c8a8f4de886c2dc6aa29564d8f4f67b3b7a9b4e49a7d3fb929e5039",
+   "pipelines/campaigns.toml": "2ddcfdbf1c296196be025753d2d1c973d7b76ed17d88ba975e2a825648bdf43c",
+   "pipelines/production.toml": "2f1ccfa80900d0064dbbabb8e2e510159ae92a26f92b5dbb279b86bf2022f647",
+   "projects/README.md": "d04faef06643850969f0f02799b08cd9ef37f3b28df530d18b188dc43f48abb0",
+   "projects/astrid-app-introduction/README.md": "100045d384411145567d050a000e80c13809da08dea4019da1d1b78ecaae321d",
+   "projects/astrid-app-introduction/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "projects/astrid-app-introduction/direction.md": "725e1fd736112565fb04b9819541b66ec45ba448a33ca5327e9ff1f734008c8c",
+   "projects/astrid-app-introduction/script.md": "e02b9707b530f97236ba5e01299ad548bf9c4ef6b7fd1145bba0c71ebd13345e",
+   "projects/astrid-extension-showcase/README.md": "8754ee2ccf654b419a2d47db8c13a1ff17b00610774ed2ae02aa6b8e83ed6f1e",
+   "projects/astrid-extension-showcase/evidence/prototype-summary.json": "0adc943d7f0ecbd5157ed138b48ae58d27e65d7b473aaa5912c70e164da0ebbd",
+   "projects/astrid-extension-showcase/importable/README.md": "c0f71a0e4aeefbba83a7e76103c2cdbe2dd3f3dc3d48cadd5f24ce8f5a5cbd2d",
+   "projects/astrid-extension-showcase/importable/demos/lantern-valley/capture.mjs": "b10e1d266c5fe7eb3c39c3099b70ec7b8aae6c60bb7aea53ce598745a2caaab6",
+   "projects/astrid-extension-showcase/importable/demos/lantern-valley/definition.ts": "b2ac66377f47d1044bea4acbbaf0e9fc0d8041e69d514fa187ab9dae270f96fd",
+   "projects/astrid-extension-showcase/importable/demos/lantern-valley/effects.tsx": "921b542cc38f3e368fa3c16489426e5c7eb1c788d0b712c44c6cefc46d4c3a44",
+   "projects/astrid-extension-showcase/importable/demos/passing-shapes/definition.ts": "db85e4e0915bd14da1c539a9bbe3ff04e04049b6fa6ddc5523f39657cff5dae0",
+   "projects/astrid-extension-showcase/importable/local.sh": "f336ec2ba3fea061e0d2153babc0529ec52635bc3a481400ec542a998eca6d25",
+   "projects/astrid-extension-showcase/package.json": "3b8dc6691ae6489093ec7b96e9fae587386a267b33fec4d093f22cb7bedeb41e",
+   "projects/astrid-extension-showcase/project.json": "1dd6921984203925b14d054ea660eeacffba008a3d39ec35cde1be0b1aadc424",
+   "projects/astrid-extension-showcase/src/director.js": "a6ef5396d743c3660a06966262e9d030c802cf290f64611035b5b7ccb439ebec",
+   "projects/astrid-extension-showcase/src/shared/scene/primitives.js": "f90656708e19dc5e40a39b46b584cd09f78b0c644b8289e2911794d4caa97c7b",
+   "projects/astrid-extension-showcase/tests/director.test.js": "bab62457aa1a9f10daf0ee38b7d521172a12946b7e04a81208d35dfe22719a31",
+   "projects/into-the-minkhole/README.md": "ace16b31e535c9e8bf85bee531dd6d8d3c41e3b858512b3d4708b24227fdf9a0",
+   "projects/into-the-minkhole/assets/README.md": "6e26e3bd1baa143a5bbccebedbd5dc37447d080959f7229df2e7db1eb42c9171",
+   "projects/into-the-minkhole/assets/mink-expressions/expression-sheet.png": "b4dff689ce989f1de098a51c6237369895293f4d828d7e6fc549627bb77e5a4b",
+   "projects/into-the-minkhole/assets/mink-expressions/expressions.md": "9474a69ee4a752f8aa9b2cb79ff87cbf97a793e7e4ded8f32479b565bc20e52e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/annoyed-body.png": "b60c49e39b539115cdb1d9bf8a57ada604b7dfaed154166087737776b65b18fb",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/annoyed-head.png": "a2cd940b790886e609f21d0ed8647b1683fb113f4973cf362a7917a6cd28c677",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/content-body.png": "bf2963eaf6710bece9e3ac20e13725de9223fe848bfb7ddd1cb72950b09de11b",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/content-head.png": "c3b15c70af5ab6886e60be974a9088d98adf1ae3ab85b84ac7b4d2a4669ad657",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/curious-body.png": "22f9e19ef422f116eaaad127fc462d5395a7786072adecacd917f6a428362f4c",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/curious-head.png": "09f15ff20943b112a57d64018134a7fed77a35113aea1272e43b9c7c7ef6eb14",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/delighted-body.png": "8a424df9ed46bea397c079f72bc96b42c9b938bfbcd3ddfada0414c7c44ceb5e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/delighted-head.png": "6e9c72e315a12fe5d726724d8083eeeaed529734f88958947ad7713ff758d17c",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/delighted-pawdown-body.png": "b847c3d9cac1925f84b4a77da2cf35a0f2a7cdd624fcd6558bf4809e9cac9f3f",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/determined-body.png": "d59703f30c909a7e517ca6b222e39928aebce00e84c8d85789725f73267c5b71",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/determined-head.png": "903dc7dcd871b4fb44e1b38e4c564a3a270af48cb764eaeaecfef709bf31bde4",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/guilty-body.png": "d50776e310b8daab8682bd19c033cd9a31df2cd477e1b733e16c02fb2e0b9076",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/guilty-head.png": "329eb211b488d4544fc6c6bf389a8eed9b58a5684cceab4176fa1d21928cecd7",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/happy-body.png": "fbd22a81512c0b48904d828edac24e0d487834158d9d252213a9d5e7c42b9f18",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/happy-head.png": "44d9ac90be5ac089902e2e1a0a7cbd17c1f6469dba97b7e363b9f929d0030951",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/sad-body.png": "d43fb31caa4cc948514b42c2f66af32745ab71a53b785256bf07097a1da758f1",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/sad-head.png": "9e7b6a801c09a4618aef28be490b224fe114eeac509e7316e2daa6de4c484df3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/surprised-body.png": "d9fab8f4687b6c7171ca6f59c7e7bba049573b1acac746400f582a35c60cf63c",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/surprised-head.png": "90ae5e575bb3420979185c55b75da36285c24f95525b7b968d055de1af660f38",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/worried-body.png": "b1680dc8676005f1abdece0713401cf3a74e111f6905befe336254bf0b4a95c3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/8x/worried-head.png": "5549c75b1b01fb352431cf8648404ff0a08d04b2dba3ef33eccea71b2ee28a55",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/annoyed-body.png": "1ab6ec6be7a2ee9db431c73b140cce4f9de9140daad5969ca078316af5865f4e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/annoyed-head.png": "da7aa52bd422d3f57a094a8b6e523819f5337b8006c896e9cd51cfb62a6bae97",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/content-body.png": "69e0a50ed5763580ba11887f1f7d7e20c941843487853a4672ebbd3d81229386",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/content-head.png": "96c0d6820d1db0330b4fdd58d35849e0ce1557268ba485b0c6ed5eed4bfc3156",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/curious-body.png": "525c5c6880e4648068495f7134acc6a4514030131dc77b6b684f5304e288857f",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/curious-head.png": "fc2d9257719d5092fb798b04f0328c91fd27682898e4c193c1c5139f41770365",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/delighted-body.png": "9d6e080172ededd5de99daa0da581b0650031201d473937dad0e2b2430d619e3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/delighted-head.png": "85bfb4d228056a0c950613c56d361530cd710dac69938a97631e71d39b6e1677",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/delighted-pawdown-body.png": "3250cf49adf4b288788654e9e30df99c0c4b91cfc1e2f5ea4bffdb9a00c108ce",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/determined-body.png": "e7ceb8fbb21d71716428420cd49acfb5791d1911296fd20dcb3456dc97f8a600",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/determined-head.png": "31e3c302c5554ecdf014bc4c1f752934e46d3788ba5c3a26e50167f56fa76211",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/guilty-body.png": "d5c48c644493a2fb71ad6925597124008f8935341036a4a42cf1294129d49b46",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/guilty-head.png": "9f771e11b89df7a646b7d55c0fb006e07fb8719a55c93fa616e06644a4eddc92",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/happy-body.png": "2b1e25b14c258c595ba9af89819cfeb1d1fcbfb6c62a12c98170787a52fc160b",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/happy-head.png": "3a02e7b21a350a40c90fae50d2c37b95e51e102d64b53041c92d9a551ab2a3cd",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/sad-body.png": "7e3d1f8bf13a9fbdfc281f0e95ea3e01a477b5359a01d5e33308d502c407d40e",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/sad-head.png": "f3d5ba1eab9869b241b008e11c1e19e4bc226c2869bbd29c86a387ceb6bdced3",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/surprised-body.png": "a5847b2bd4833de1988ba2df13c045b5540f46b4a6045119bf5e9d88dd91374d",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/surprised-head.png": "6d1400815cc8143e5b8b0054fdf0ccb4403a3216391c302bc1d5b11ecac3ff83",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/worried-body.png": "44145bf44b4705cdb02aea7d80fc10a680c57fdb62f8d30129a4363f14542281",
+   "projects/into-the-minkhole/assets/mink-expressions/sprites/worried-head.png": "bc3b0464612030f08524d06e830df7a0e55d03fbeb1fe9460d4ed14683c34c7d",
+   "projects/into-the-minkhole/direction.md": "946c92c2f93db7a8ed9ae4ececd5c09027b4436b5acdf6cc13b2187ea82ceebd",
+   "projects/into-the-minkhole/script.md": "7abd0cdc3bf6f2e6936ecc14a50b7f66bf663cbe10cf13545707f664398518f7",
+   "projects/into-the-minkhole/shots/README.md": "4cad121804742f1ce72c4149666236c5791dbbdb8ca3742f55278816bbaea2a9",
+   "projects/into-the-minkhole/shots/s01b-a-hands-closed.json": "8655e27d7bf6b38c74f929d82d2861e45666a1d212bbd0cd37ed3935de1bf633",
+   "projects/into-the-minkhole/shots/s01b-b-pill-hand.json": "e38857ca147b4d789d7c6371afcd83a1308a3dd528b6fd2b2ade2abaaa1a4e68",
+   "projects/into-the-minkhole/shots/s01b-c-old-man.json": "ad809f3e0411729cf51cd3bab06415c3a9f31b3ac89e0ae4124a052b30d609ea",
+   "projects/into-the-minkhole/shots/s01b-d-lens-closeup.json": "5ceac77589ea8de17bdeb3405eb14e538fd66b6a651aa278b1a281cb4c2ec5f7",
+   "projects/into-the-minkhole/shots/s01b-e-old-man.json": "d40b4c8a38e4bf26964931ddff618ce02ae36864f6789b02ba92e9b0d0c048c1",
+   "projects/into-the-minkhole/shots/s02-mink-in-palm.json": "f114011998176a9c3b669aaccb76ddbc4afcddb953feb05e965ffc6a40e34428",
+   "projects/into-the-minkhole/shots/s03-mink-in-glasses.json": "87dcc2ac1ee59dc8cf0fba8e1ee17c6a22143ede99b3870815a1f36413902ff6",
+   "projects/into-the-minkhole/shots/s04-unimpressed.json": "39aed08b5454601abfdbd553a5dfc4c3749f5e4a03adb7ae55c8483c906968ac",
+   "projects/into-the-minkhole/shots/s05-by-the-way.json": "1d8970423021c50272d5adac3d8647aa28bbeb2e9883e9e7c61b5a31d598b607",
+   "projects/into-the-minkhole/shots/s06a-guilt-up.json": "7111a2673320bbaa7143f07e3ecbda80f3663b8abb6bff28e32e769929c57c27",
+   "projects/into-the-minkhole/shots/s06b-guilt-down.json": "f9a0092a78754bd92d801a49cce97a39df7f0a05454e1eb11c0c31cf0dc88283",
+   "projects/into-the-minkhole/shots/s07-what-the-hell.json": "c7d34fd8d417e824c65bc0607d9e862b8327dd9b4adc4f4845e7f13040fa5223",
+   "projects/into-the-minkhole/shots/s08-reach-to-land.json": "fb3bc05b64742eb09380520cea2e13f49907b8a43e1b60586d7926ac34b08f2b",
+   "projects/into-the-minkhole/shots/s08e-zoom-in.json": "80e3e84ce23aaf677a79984cf9204f12140d4959359a298e407b6d556f3cfea1",
+   "projects/into-the-minkhole/shots/s12m-mink-closeup.json": "df35ce8ee5e2f9a1fbaf7b18fcbaf3f8819c4d9d3a4155f989cd123fae4a9ca4",
+   "projects/into-the-minkhole/shots/s13-annoyed.json": "6df1659862a09800299e1788110f0733c8bb650d4bf1846b33cc3ce9191344f3",
+   "projects/into-the-minkhole/shots/s14-get-out.json": "f3df4e3f8dc92742aaf48116787c34ed27022ffcc3148a6ea4805780147216dc",
+   "projects/into-the-minkhole/shots/s15-jump.json": "38f22d434a8b182b4b80d6834741b72da5a090f3044d2c2d270ad74575c85fc7",
+   "projects/into-the-minkhole/shots/s16-watercolour.json": "c19a3e153780fa8e5b176f6bdb3edebdc30359c4ca094a4d85ff779c2b6ae6b1",
+   "projects/into-the-minkhole/shots/s17-yarn.json": "d92a5122bb5ef513d15a60c706d10d30174eb2829d676b5fdbf96b14ad760b7d",
+   "projects/into-the-minkhole/shots/s18-paint.json": "ea82d096474069c80dd9bbf63f028500e5eba0b5964ef77db1ba47c6a5de4a5c",
+   "projects/into-the-minkhole/shots/s19-pixel.json": "1934f3811c6d16b277208ba73a2b6efb81d5fe1312357e244be6d49d77dc9627",
+   "projects/into-the-minkhole/shots/s20-orb.json": "d1ae061d86e2333605338dd1df9189f2f5221f8123dad6be1e98e909f2b7b20d",
+   "projects/into-the-minkhole/shots/s22-wordmark.json": "944e55b2b1434e37cadc7b9b93e16c0762721e3a51513cfd0c4f01560195087b",
+   "projects/into-the-minkhole/shots/voice-guide.json": "ece849c523495a8888517549d12bdfaba32d8908905f5f43b3de4821e4e3bdac",
+   "projects/into-the-minkhole/shots/voice-oldman.json": "e6da53c23313ec7f81bfc6713ba319b29433b10982008fb3cadb24c3e3a35290",
+   "projects/into-the-minkhole/v05/Opening-v05.md": "18f2a2c9c8a0c0281ceacecf649999876ed0fbed56b5e7974401d7619f9c3566",
+   "projects/into-the-minkhole/v05/README.md": "bfbca94ec9f3857132c3a0f61ded7fd79a6bfb4578d1b4532266acdae849ef65",
+   "projects/into-the-minkhole/v05/build_sample.py": "36016cef122322c5a89357355d00290e7d3a730b5056e074cb81ba4608fde239",
+   "projects/into-the-minkhole/v05/output-v05/opening.cues.json": "ca80e3c47464651c9f67369b0b74bb89cde3251a2b5f0db3a48be4e7f053ca83",
+   "projects/into-the-minkhole/v05/resources.sha256": "592c18900be25d1b32cda548100f38669e786b10d078a831088c527573314080",
+   "projects/into-the-minkhole/v05/specs-v05/voice-cues.json": "712697abbcac2978a47f6e5176ff6675e2bc4420143aabd261511de7ea7b5021",
+   "projects/into-the-minkhole/v10/PACK.md": "ec643cb2f74cf0ed100702c4d67a59c7a05a26eaa5e10fbc1f6205939965d811",
+   "projects/into-the-minkhole/v10/README.md": "7e1b5200434f2b730918f5041b9c16e6186e3d307eab6b48371fd56491f5d92d",
+   "projects/into-the-minkhole/v10/Script-v10.md": "b596a21745c4324ca21e2baab3be177fa60862c25150a5071327d8ea82c2183e",
+   "projects/into-the-minkhole/v10/assets/guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v10/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v10/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v10/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v10/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v10/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v10/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v10/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v10/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v10/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v10/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v10/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v10/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v10/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v10/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v10/build_v10.py": "4d685c5aeaa58f9eeb8a31be05238d0a2718b095ec841a12f1978976411db76e",
+   "projects/into-the-minkhole/v10/narration.py": "1ca4d8cbe9ddb3e5a85e44556bb9a354f6089d2dcaa4b4832bd09c6772f3b819",
+   "projects/into-the-minkhole/v10/output/beats.json": "387f43b9343bb9843cc0c631466cbfc10237b921761bc96099eae23f685d06fe",
+   "projects/into-the-minkhole/v10/output/sound-cues.json": "365209a1358ef03cba6dc12a96e6cfccabc452140a032f335199c0cd3ca50230",
+   "projects/into-the-minkhole/v10/output/validation-v10.txt": "1d1ad42e80daae22d1b667befd152474d1ef3397a6f0305ec4719083c87bf3ef",
+   "projects/into-the-minkhole/v10/specs/01-promise-and-complexity.json": "9ac2844597a59df0492c218b2c0a7d055c6a9a2e84b9b4a46c05e8bd78e07f0f",
+   "projects/into-the-minkhole/v10/specs/02-agent-rough.json": "bbf20b894aebc103da7eaea37dc7d79c1894ff07efd6c3a99ea76b6a73482b00",
+   "projects/into-the-minkhole/v10/specs/03-chat-handoff.json": "3cef2d018caa7a1536b2c7237b1e7d446d91ccd939bc9208fba313f2ec522eff",
+   "projects/into-the-minkhole/v10/specs/04-map-and-dispatch.json": "bfe2951b14e8df9d2a20f96fa5b8cbbd924a581e71d47ab4e8e505f9a7fa822a",
+   "projects/into-the-minkhole/v10/specs/05-first-edit.json": "c8338a02fa548c8947929e087be419cfcbcfbf1c99aec062631fe752333f23f5",
+   "projects/into-the-minkhole/v10/specs/05-timeline-revision.json": "74e11340dca4fa26a8e66bfb4340f875aa773e24bec868267ef584967faf0a94",
+   "projects/into-the-minkhole/v10/specs/06-feedback-edit.json": "b0349223e9d386a34e90f888853b86857a0c1d8cd7e6adca902f7d41c14cf59d",
+   "projects/into-the-minkhole/v10/specs/07-payoff-bridge.json": "e40d297f6442f1fa426181412a5d5713f3085bcba1f610cc976ad1b7db1f965b",
+   "projects/into-the-minkhole/v10/specs/08-platform.json": "a4bf2402dc924e7c492f29939b10299d12fff756d72cbd7d0db92de23ac1613f",
+   "projects/into-the-minkhole/v10/specs/09-editor-and-cta.json": "47617ea7a8071475f16f83217810a137adb4dd9a755b310d5bd46bc11f0bce71",
+   "projects/into-the-minkhole/v10/specs/after-line.json": "6e772458e5b430e226f62d0341d9187ad786cedfe52f0f78e015ed4659adbbbd",
+   "projects/into-the-minkhole/v10/specs/film-gap.json": "3c2fa3f1bd24fe684aa7800079dc90913e098927fdc75a46f38e19aef47efb35",
+   "projects/into-the-minkhole/v10/specs/first-line.json": "0903ed0e77f450666c05ec0c3b9b944254d2cba2f6de7a14860ac696bfc6eff5",
+   "projects/into-the-minkhole/v10/specs/production.json": "3775ce9fe820463c126575965bc1216d71a1bf9886140b93dd9893a58a9eed43",
+   "projects/into-the-minkhole/v12/PACK.md": "2359701d67d52f82807c0e9ef09dcd9511bbfcc2f999a07eac60e86a96ea04a0",
+   "projects/into-the-minkhole/v12/README.md": "95a866d2f833f1a2bb9f482148ab0ee9fa5644d906d6b09875aa952f49223c1d",
+   "projects/into-the-minkhole/v12/Script-v12.md": "a0c090690d7ee39fa397ab3365e9b8dafc0054e58618dc55236c610c1b1269cc",
+   "projects/into-the-minkhole/v12/assets/astrid-icon.png": "3300af61e39905998284d05864cba1c1978b2878b71bfb6e4c863182ce55b58a",
+   "projects/into-the-minkhole/v12/assets/chat-question.png": "cd831b94e093cc25d7d221a56b0b79b5b1b54c4247e8948e86a5a8359cf0298d",
+   "projects/into-the-minkhole/v12/assets/guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v12/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v12/assets/reply-answer.png": "f77543ddf58f8da3ead89d9445ad1e69ca841e0b989aef5c8df8de388eb36d36",
+   "projects/into-the-minkhole/v12/assets/reply-detail-0.png": "50ece9f0ee4703c6c33f53ea0bbfd6168de71a1b75d5da273a43f99f86a5b290",
+   "projects/into-the-minkhole/v12/assets/reply-detail-1.png": "0e16f2836a25fcae095b1f5f2bdd3d7e8c2d926bde1835ac350b7ea666211717",
+   "projects/into-the-minkhole/v12/assets/reply-detail-2.png": "6ba7502c16d91811c3792ae0a729a6d7ef21ad147a8b66e41f085a16bb29ed04",
+   "projects/into-the-minkhole/v12/assets/reply-dots-0.png": "545c6e614ef70fcbef7dacbf2e3c5af2d7785262f4f52a0feda2e4a6cd06d34c",
+   "projects/into-the-minkhole/v12/assets/reply-dots-1.png": "b1c843d055958b41d9942ff8a46bebed4dd64e1885f9db33484bba1e3f87cda6",
+   "projects/into-the-minkhole/v12/assets/reply-dots-2.png": "7cabf637c2068b237ae9575fbc646a4e15e12a65f3be021e8a572a688ef820c7",
+   "projects/into-the-minkhole/v12/assets/reply-identity.png": "ec8e12decf7c25dbd75cb18647fe098dfb3bc6d23ac5c9bc03676675804c243b",
+   "projects/into-the-minkhole/v12/assets/reply-model.png": "6afc351fee221dad97c7d985a19c5f2b5626ca671d499d457db527f654f0247a",
+   "projects/into-the-minkhole/v12/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v12/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v12/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v12/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v12/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v12/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v12/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v12/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v12/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v12/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v12/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v12/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v12/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v12/build_v12.py": "31920b7205aedc90e1b272400c5b2f0a39bf8b81ceec68efe01298671c8e7884",
+   "projects/into-the-minkhole/v12/narration.py": "0164fb519c225d7412a94dd9372718148d489c8a23e4b071bfc013b9053f0d8b",
+   "projects/into-the-minkhole/v12/output/beats.json": "ac4b1577923e07aa676dcfa882c7a9e376ccb756b4385a7d1228e736c7bb2184",
+   "projects/into-the-minkhole/v12/output/build-v12.log": "ce14fabecc9fd8d7aaa16d5934312e2eebdd8e3fccd17589b0e9a1c41ed64a48",
+   "projects/into-the-minkhole/v12/output/sound-cues.json": "25c4b4524bcacb7ba889a7b63b81860a7d2fde21ed24548f5200194502871095",
+   "projects/into-the-minkhole/v12/output/validation-v12.txt": "7b6a384943c66d3b9637cf1dfb0bd7de67d88bde90e0f9810ec24e3162ee9cf7",
+   "projects/into-the-minkhole/v12/prepare_pack.py": "623bc93384875826a609b1ec597cd08be4efcf11424c0aff3c7b37fa7566dce5",
+   "projects/into-the-minkhole/v12/render-receipt.json": "674cd5b2fa0df766366ce8640dcb3d35c47979a5d6a7d63243030b850837b3d9",
+   "projects/into-the-minkhole/v12/render_changed_island.py": "227a79acd2db59dca2122b2bf1af990f40ae65d9596bcf51bb0b2fa4049c291d",
+   "projects/into-the-minkhole/v12/specs/01-promise-and-complexity.json": "e16138ba13fdd7d9c3f3c886133a4e67dce723187862e260b32fe23c3835acf4",
+   "projects/into-the-minkhole/v12/specs/02-agent-reply.json": "070740917ccaf56334c60fff6cccda0958c129d23e2bde8878f0dd7bc3cb42b1",
+   "projects/into-the-minkhole/v12/specs/02-agent-rough.json": "13ed44ec459567e25b5915954ba7a681030312b479fa5de2a879e4c7d6d2ebe2",
+   "projects/into-the-minkhole/v12/specs/03-chat-handoff.json": "c2e0a0611d2b148c0908bab92b6c36bb9b2692bcd6ecdc14359b49b58dbe8bbc",
+   "projects/into-the-minkhole/v12/specs/04-map-and-dispatch.json": "bfe2951b14e8df9d2a20f96fa5b8cbbd924a581e71d47ab4e8e505f9a7fa822a",
+   "projects/into-the-minkhole/v12/specs/05-first-edit.json": "c8338a02fa548c8947929e087be419cfcbcfbf1c99aec062631fe752333f23f5",
+   "projects/into-the-minkhole/v12/specs/05-timeline-revision.json": "74e11340dca4fa26a8e66bfb4340f875aa773e24bec868267ef584967faf0a94",
+   "projects/into-the-minkhole/v12/specs/06-feedback-edit.json": "b0349223e9d386a34e90f888853b86857a0c1d8cd7e6adca902f7d41c14cf59d",
+   "projects/into-the-minkhole/v12/specs/07-payoff-bridge.json": "e40d297f6442f1fa426181412a5d5713f3085bcba1f610cc976ad1b7db1f965b",
+   "projects/into-the-minkhole/v12/specs/08-platform.json": "a4bf2402dc924e7c492f29939b10299d12fff756d72cbd7d0db92de23ac1613f",
+   "projects/into-the-minkhole/v12/specs/09-editor-and-cta.json": "47617ea7a8071475f16f83217810a137adb4dd9a755b310d5bd46bc11f0bce71",
+   "projects/into-the-minkhole/v12/specs/after-line.json": "6e772458e5b430e226f62d0341d9187ad786cedfe52f0f78e015ed4659adbbbd",
+   "projects/into-the-minkhole/v12/specs/film-gap.json": "3c2fa3f1bd24fe684aa7800079dc90913e098927fdc75a46f38e19aef47efb35",
+   "projects/into-the-minkhole/v12/specs/first-line.json": "0903ed0e77f450666c05ec0c3b9b944254d2cba2f6de7a14860ac696bfc6eff5",
+   "projects/into-the-minkhole/v12/specs/production.json": "b86e19bef4648550ab8f6f26ebf43efd5a1d6e88a0fbbd95290617a785a8a091",
+   "projects/into-the-minkhole/v12/specs/reply-author.json": "d14beca676ac1537a75b6b4cbe9bf351687a6767b5c38686fbc09e40ac0e92fe",
+   "projects/into-the-minkhole/v13/PACK.md": "16ae12f725724c5a15a20c48dccfb45598b79bada332215b267f0233a483e2c0",
+   "projects/into-the-minkhole/v13/README.md": "f0cbd1acd1cead470fa1873aeae68df7fdc6d4b9c845c5886ab96dae142d6139",
+   "projects/into-the-minkhole/v13/Script-v13.md": "fe3d6f675e746991bfdbc4e6ef9c30bd4a1bde5c1f9f37883e0f7debe090950b",
+   "projects/into-the-minkhole/v13/assets/astrid-icon.png": "3300af61e39905998284d05864cba1c1978b2878b71bfb6e4c863182ce55b58a",
+   "projects/into-the-minkhole/v13/assets/chat-question.png": "cd831b94e093cc25d7d221a56b0b79b5b1b54c4247e8948e86a5a8359cf0298d",
+   "projects/into-the-minkhole/v13/assets/guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v13/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v13/assets/reply-answer.png": "f77543ddf58f8da3ead89d9445ad1e69ca841e0b989aef5c8df8de388eb36d36",
+   "projects/into-the-minkhole/v13/assets/reply-detail-0.png": "50ece9f0ee4703c6c33f53ea0bbfd6168de71a1b75d5da273a43f99f86a5b290",
+   "projects/into-the-minkhole/v13/assets/reply-detail-1.png": "0e16f2836a25fcae095b1f5f2bdd3d7e8c2d926bde1835ac350b7ea666211717",
+   "projects/into-the-minkhole/v13/assets/reply-detail-2.png": "6ba7502c16d91811c3792ae0a729a6d7ef21ad147a8b66e41f085a16bb29ed04",
+   "projects/into-the-minkhole/v13/assets/reply-dots-0.png": "545c6e614ef70fcbef7dacbf2e3c5af2d7785262f4f52a0feda2e4a6cd06d34c",
+   "projects/into-the-minkhole/v13/assets/reply-dots-1.png": "b1c843d055958b41d9942ff8a46bebed4dd64e1885f9db33484bba1e3f87cda6",
+   "projects/into-the-minkhole/v13/assets/reply-dots-2.png": "7cabf637c2068b237ae9575fbc646a4e15e12a65f3be021e8a572a688ef820c7",
+   "projects/into-the-minkhole/v13/assets/reply-identity.png": "ec8e12decf7c25dbd75cb18647fe098dfb3bc6d23ac5c9bc03676675804c243b",
+   "projects/into-the-minkhole/v13/assets/reply-model.png": "6afc351fee221dad97c7d985a19c5f2b5626ca671d499d457db527f654f0247a",
+   "projects/into-the-minkhole/v13/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v13/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v13/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v13/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v13/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v13/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v13/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v13/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v13/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v13/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v13/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v13/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v13/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v13/build_v13.py": "e4968b1411ff787103030f9b946fcd647c75ce25541993315ea6f6aa2ac779ea",
+   "projects/into-the-minkhole/v13/narration.py": "782fb68bf66ca6ca436df4a4c3979377d43bc9244259295eddb23244010fa1d7",
+   "projects/into-the-minkhole/v13/prepare_pack.py": "ff0499a4a93dcc8240df1bd4d3301e9fca5cc9a6ff92d752984693149be733d2",
+   "projects/into-the-minkhole/v13/reference-beats-v12.json": "ac4b1577923e07aa676dcfa882c7a9e376ccb756b4385a7d1228e736c7bb2184",
+   "projects/into-the-minkhole/v17/DRIFT-AND-OPENING.md": "c1fbf8ec29abee77586f32e3b11cd16873bf98fa4e7454580a9732e18c543f2a",
+   "projects/into-the-minkhole/v17/PACK-V26.sha": "2f28fb7cbde1c1368b436f18c39265e545291dc406a03329e37158152b5e2cc9",
+   "projects/into-the-minkhole/v17/PACK-V31.sha": "4de61c6a259c3fe535fda67632ae86f92fb77ef62d9bd40c7122b8d426ce39df",
+   "projects/into-the-minkhole/v17/PACK-V32.sha": "4de61c6a259c3fe535fda67632ae86f92fb77ef62d9bd40c7122b8d426ce39df",
+   "projects/into-the-minkhole/v17/PACK-V33.sha": "4de61c6a259c3fe535fda67632ae86f92fb77ef62d9bd40c7122b8d426ce39df",
+   "projects/into-the-minkhole/v17/PACK-V34.sha": "2cf6154af58a1b1b13b827b1beb7df5f4a272c1071736c7c69641bd6d4a605e5",
+   "projects/into-the-minkhole/v17/PACK-V35.sha": "2cb7cbae499fed4a8b25a6a59e435f9fffcd99fce2fc0fc684859471ac53d133",
+   "projects/into-the-minkhole/v17/PACK-V36.sha": "e58cf73abb03bc96c5e78a74343323de8b4a05e37b488b5c5721dce82de0854e",
+   "projects/into-the-minkhole/v17/PACK-V37.sha": "00c9857830bdd6eae05387f368511a87b4555d94108b07894ab0274c25778884",
+   "projects/into-the-minkhole/v17/PACK.md": "d373e7e3472b13757085c6aaa39c5a3c5e3b941fab0f720033559b862e318e8b",
+   "projects/into-the-minkhole/v17/PINS-v38.json": "e3b004b775018cc90c72c3917322a7a5e8b6ba306aea7c2410d47a6194d387eb",
+   "projects/into-the-minkhole/v17/README.md": "53c162888b99069acf527dd18ba20fdaf4ea5db84ca2df3639379ed2270d1dd7",
+   "projects/into-the-minkhole/v17/V26-CONTINUATION.md": "5ebd64f9d971c1800f88144a5d938444f3b2f8e053db2da035cec2b8cedfdd29",
+   "projects/into-the-minkhole/v17/V31-CONTINUATION.md": "09554c75c6d5376c22d4a80926cd6f66efae506858aef4cdb5e8e409b89b7c83",
+   "projects/into-the-minkhole/v17/V32-CONTINUATION.md": "4e9535296ee158ed96d92f326791f13d463d11cb974eac797d4be9fc6e7a8e6e",
+   "projects/into-the-minkhole/v17/V33-CONTINUATION.md": "7d7a268ff926da3732f9763e76bf7118ebd5152b7ed33a3c2e41983efb5e3cc1",
+   "projects/into-the-minkhole/v17/V34-CONTINUATION.md": "697133ca956433db0f1b4b3784b04563bd10cbc1f134d2d707501b4aa87590bc",
+   "projects/into-the-minkhole/v17/V35-CONTINUATION.md": "804dd9336936c9598969ef9e44ad47110c68e3de0bd1567a1ad882fcfa229008",
+   "projects/into-the-minkhole/v17/V36-CONTINUATION.md": "f6947ac099d2fd340d8b9e6a5e79ddbc946119f8ef40c13e59ec93efb7b98479",
+   "projects/into-the-minkhole/v17/V37-CONTINUATION.md": "9015a2d3674ed1ff4346a1a468e58af207afed059f3768ff047c86f4d539a647",
+   "projects/into-the-minkhole/v17/V38-CONTINUATION.md": "74f5f2ca948dea018fb91d7e29b810f5f503b411d8e240157247bfc818ef34a9",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/00.png": "41df2a1ff7da525b9be2b79a05519ad8ac96777afc4d51a549193ca230bc141f",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/01.png": "2e98e97af591d821a6960da0ab14dceadd7f4aa401b7db157bd23946b9e08b5c",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/02.png": "3a4ea16ffa34690051295dc0e27a3a3561c0516b9755d8ab32e696fb0cb64b0a",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/03.png": "5e98a4d2b4b2149af27be893cb5146101c3835d6a084f3df74d4d55fca8a3e2d",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/04.png": "c1969b5667e14ca792221712fb6d5816d247a9ed6c5383bc024db3d64e319033",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/05.png": "de4b0327541cdbf9f47aaf7883d30749c13f1c777f5aa6fa0dc0845833156f9b",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/06.png": "d06cbe63f44df377a85f58205987966f070c8a4d43d69c49c4d5e1afbc39da87",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/07.png": "b81de8867764f8f21164c6b8caeba014db67847a227ebcfb74cc2eeb20acafd7",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/08.png": "8fa680df677463d4d765a69a138d6e0d42d54f72b42961159ffe108afd9e928f",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/09.png": "0899719c9fc9d4135776c0610f2407d84ffc88732479f30476ab0d9d0319b013",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/10.png": "34cc38cf291dd3e71d3e141cb61d047ed02f00c40fe25c06e0f953d02b704c9f",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/11.png": "af9719257634ef80dfc3e5b641127a118308d03b720f5f15eb9615ecc921c24c",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/12.png": "204b382eafd66b238845ef91894ace0bbd9b42f7be1938d8e70c45207a6a2280",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/13.png": "79ec3b593f54fbf42b066a73a4ab0a79180bf526aa9fd5d81e0be250f1c14b3a",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/14.png": "68f70cd56871154322b40da8b736d97d67a0b55188b0987191dc254c8552a334",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/15.png": "427347d3332cecdb1f9d957eb36158c5a1c490dff4d3ce4a0731231d700bfc64",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/16.png": "47668929368343bc9a6464bd027cd7a188ee94855baf58d146a6592458de79b5",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/17.png": "4ea1713f825332f9fa9819385e8671ee98aa92ca3b319f4d3f6af1d113d6b8d7",
+   "projects/into-the-minkhole/v17/assets-v35/workflows/provenance.json": "0dcf3fe965e41ee5c3f6be06fb5093561a12350e50867cf4e4d911f8fce3e5ad",
+   "projects/into-the-minkhole/v17/assets/active-0.png": "08021896c962223bef6d3f52e58c8b47fb8d3490303a0079cb4895031a447698",
+   "projects/into-the-minkhole/v17/assets/active-1.png": "54964d7948feec4299c1d9e17c3450846a2642b71e8e43030df2cf21492f4764",
+   "projects/into-the-minkhole/v17/assets/active-2.png": "056b49f4f2a0283985c32c5c90dd11b61b5f5472790d6a0446494aa1c0a6a9ac",
+   "projects/into-the-minkhole/v17/assets/active-3.png": "009c636dc413065972aae9747069aadb5483118732c7507b8b46400286ac4a3a",
+   "projects/into-the-minkhole/v17/assets/active-4.png": "ca1ee9be0637e82cc90abdc295360514ee2d8711cbeb5182109efa70bf3d40fc",
+   "projects/into-the-minkhole/v17/assets/after-guide.png": "e0506baffca8ea3172e9925e42a5eae626e742d3781078de96dd37a4679d8d3f",
+   "projects/into-the-minkhole/v17/assets/astrid-icon.png": "3300af61e39905998284d05864cba1c1978b2878b71bfb6e4c863182ce55b58a",
+   "projects/into-the-minkhole/v17/assets/dialogue-card.png": "97b14f839af6edd5933e563b0cbfeadc41f16cb5161bcf8163bf82daca3d70d1",
+   "projects/into-the-minkhole/v17/assets/feedback-request.png": "a20724f880f2be1cb68826b0db43784702a960313ebce228f7fbad057df7e29b",
+   "projects/into-the-minkhole/v17/assets/film-gap.png": "1fbcf3fa8e3981797d76221f3cd932057e326584e5769565be4b6b33789fa891",
+   "projects/into-the-minkhole/v17/assets/first-guide.png": "df5b59739d4436f491a3c272741cc0e977dd5f252ea2e1659d705414b1bf2cab",
+   "projects/into-the-minkhole/v17/assets/first-preview.mp4": "c8c47180b5a9c7ab4be9b27d7f0fd8be501545b2ae273decef312526d97eae19",
+   "projects/into-the-minkhole/v17/assets/guide-caption.png": "083e005a151371efd16f1947b6ce9431567ba8f8be9cd28e0e004583fc2a258d",
+   "projects/into-the-minkhole/v17/assets/input-0.png": "da896167c94919470b5cedea142b7fbe8fb78912b9eb76ffb77ed6c638b59597",
+   "projects/into-the-minkhole/v17/assets/input-1.png": "08f7a7fbb9c6fdb68f5eaccb2fc16bcc50b401c3cb771a7964e870c1b3fa8fe3",
+   "projects/into-the-minkhole/v17/assets/input-2.png": "fcc2b597763baec1eb8e2c919bf332eea354c8b24bb684c173c56d5323083d60",
+   "projects/into-the-minkhole/v17/assets/input-3.png": "5d1e448205fc104c4c9a699c318077b3751ac53d7c181d18dc3053ff4acee26b",
+   "projects/into-the-minkhole/v17/assets/input-4.png": "c44a4b2688be747cdf30e6aaf6af3ce6765639b2f53314fdfbf63e09fc0fe80a",
+   "projects/into-the-minkhole/v17/assets/intro-guide.png": "235b78a7f0943cbb425a146782552da20e58035c295641bde01aad9252edef7a",
+   "projects/into-the-minkhole/v17/assets/method-0.png": "976be2067c69dd63b6d1339a83f49407e8b07ea6418920221874df05242d8d57",
+   "projects/into-the-minkhole/v17/assets/method-1.png": "b31dd563bbc74ee5129e282438499d05722f33e881d9ccb2d1c7fb6601a76b25",
+   "projects/into-the-minkhole/v17/assets/method-2.png": "e93dbef56b05482e637484512c60944c8fc3a7224bebe7a2a37baf1b9e4f5244",
+   "projects/into-the-minkhole/v17/assets/method-3.png": "c8e58a9588d527c9aa705d53d453637c4088b576bd79e45b6a941b97eb226335",
+   "projects/into-the-minkhole/v17/assets/method-4.png": "91fe564e74b73774f026ce9b80c434ae1030e9cebd45617a00b25f21397945a9",
+   "projects/into-the-minkhole/v17/assets/new-sound.png": "b776d153a69c2e7bd1f196cb0f560afab04be026056e1818024936ec241cd34e",
+   "projects/into-the-minkhole/v17/assets/new-voice.png": "f0ae7d32494227020baac459c8d8a3b5e399b76a762b52b8b2a001a71d7fbce3",
+   "projects/into-the-minkhole/v17/assets/pack-other1.png": "4622fe1bb814e5078b3fe873abd4fad804e99b2e48419b81635a1dbe338f019f",
+   "projects/into-the-minkhole/v17/assets/pack-other2.png": "ca1a88edd87ef18746520cc8a498f5e95d2480bcb6e039f28102b4a1f3ed9773",
+   "projects/into-the-minkhole/v17/assets/pack-other3.png": "245ad04301db6c1647462562843fa4df5824ea5ab0f327763ac0adf35d83b3a9",
+   "projects/into-the-minkhole/v17/assets/pack-retake.png": "27936bf9bbae1328b4ec5fed59762b0ef15e9f94384fd6e651913702aaed573f",
+   "projects/into-the-minkhole/v17/assets/reaction.png": "aca711bf0afc52b894d3380de05d631760bf29e267bb8c6dca1dc0fd354203a8",
+   "projects/into-the-minkhole/v17/assets/revised-preview.mp4": "4eea5a1862976f4ae4e0e972220a14a2b23ad568a7159256beffefbf1fba218a",
+   "projects/into-the-minkhole/v17/assets/rough-guide.png": "33e86de98cdfb854ea09429c4291ec00ba4a388a556c3d503bc28791ac3ded8a",
+   "projects/into-the-minkhole/v17/assets/rough-preview.mp4": "6b3a402d24cb029693ae69b1cae6cd1fe93188dbb38d941e08f73804accdc3f9",
+   "projects/into-the-minkhole/v17/assets/scene-1.png": "f47addd8a6b0cbdf9f2f8cb45a78256cc4cd118aabd3ccf1bfce48557931f1f6",
+   "projects/into-the-minkhole/v17/assets/scene-2.png": "4ccba23484c48540a78d28e5d6cf5e9b7e6fc7a3aabb5e0f8d51c416d0ff9f21",
+   "projects/into-the-minkhole/v17/assets/scene-3.png": "cb8e75fe7221531a3943264960f3649d3efad6b4ec75a74d703ec6c4641f0f94",
+   "projects/into-the-minkhole/v17/assets/scene-4.png": "7d6943541aabd6ca7336baa84ad65d43e290c73ff4eb99e76b07437b7ac4ba28",
+   "projects/into-the-minkhole/v17/assets/scene-5.png": "2bba6c59fd42d6f03bd0a52de156da8e76b16d6ae5b370cfb5280f1e3805acbf",
+   "projects/into-the-minkhole/v17/assets/sound-card.png": "c7721dd383d8b802381e9ec4743e4cc5e03de232ece6eea25516fbb057747079",
+   "projects/into-the-minkhole/v17/assets/sound-stage.png": "0107356f93f94944223a6080bce61efc83868f1bc56776f675513548e3a6271b",
+   "projects/into-the-minkhole/v17/assets/source.png": "2e87a869cd9785202c677a87f3edcf6bbba0c916a303308706214834cf9d7de2",
+   "projects/into-the-minkhole/v17/assets/v05-edit-head.png": "ef0263f3dd891135e3ade75de515517035f0e52e038b66923c74a2e18a8e5a96",
+   "projects/into-the-minkhole/v17/assets/v05-family-0.png": "5efcf05ed063c3cf057f7ed373533832b1197526f166e0a27c42cdba5911cfc8",
+   "projects/into-the-minkhole/v17/assets/v05-family-1.png": "37150fc6993ca58e79d62d240f7f619ec9ebf2f774d3928b0c5ed28cb6a30641",
+   "projects/into-the-minkhole/v17/assets/v05-family-2.png": "2b63c97d1068161d719f4dd1a6664fab479245f96da837f0080e74eec4d6c46c",
+   "projects/into-the-minkhole/v17/assets/v05-family-3.png": "0942f8382f6550e9a53323eea9017a7280d477f2b1331974cf1431db313a1577",
+   "projects/into-the-minkhole/v17/assets/v05-variants.png": "30b4cc07b3cfb0e15bb36a16a714232cfd2d078ad676536300c7cd1f11c92fc2",
+   "projects/into-the-minkhole/v17/assets/v05-work-head.png": "b1c6d15bf92d1609f8f47c4b301e021bb6c0c9bb2af52307457762775878a565",
+   "projects/into-the-minkhole/v17/astrid-r16/FABLE-DESIGN.md": "50c5d82182753a7ced7a3f2b5c2bb49c246abe01281a95b311fe4f1202d0ef61",
+   "projects/into-the-minkhole/v17/astrid-r16/FRICTIONS.md": "24544e5df0c3c2261b8ae2b19932355aefd0295e94d861affb1b2064992da174",
+   "projects/into-the-minkhole/v17/astrid-r16/README.md": "8ff2526c95b7ddba13227c290eaf2afcfb3e3037f48f54bca923ce16dc06fa7b",
+   "projects/into-the-minkhole/v17/astrid-r16/TRIAGE-A.md": "c3f3075df199b8ff97190e152f1c09d69d7157b69ebb68aa1e59cdf60ad30da9",
+   "projects/into-the-minkhole/v17/astrid-r16/TRIAGE-B.md": "584d5fa43cf7b84f828c8a9f04e9acbba3d124196ee8901de03c72332e3a5156",
+   "projects/into-the-minkhole/v17/astrid-r16/add_clips.py": "4898c78a0f8d855eb7f01f72ecf9da6eaa27edcdd529f8df56f341966cdeaa06",
+   "projects/into-the-minkhole/v17/astrid-r16/editor-3.png": "4a05b6a49b1c9b165af8255f8ca8b6ab840e7c826cbc5a39d6258013e7655154",
+   "projects/into-the-minkhole/v17/astrid-r16/env.sh": "73bcc9444dc159f62410f92b5f0311b6b0d76ee4c43157efae72b111e2be1d3b",
+   "projects/into-the-minkhole/v17/astrid-r16/overview.png": "6f2c16ba7e21cddf76cb702822db130a4869a23f12dcfe939c47996d95475efb",
+   "projects/into-the-minkhole/v17/audio/brand-v35.flac": "eebe33344006cf1f1b4642726f99ea18b7acc77a51f5199d7e70fc3f06c89925",
+   "projects/into-the-minkhole/v17/audio/mix.flac": "271fe4e4d45f815f682a27d2c9bfcdb5ace66530143d4c611007c462dd4fc759",
+   "projects/into-the-minkhole/v17/history/build-v26-original.py": "25af1171915561c6175b5a1b6b2d44aa5ccd47d64a3c967f6ba7f1174bc906cf",
+   "projects/into-the-minkhole/v17/history/v36-agents/luna-brief.md": "6913b9b3e0cab604d2f700c4502e452c1e6f6783add4e8ad5a5992f250d39f0a",
+   "projects/into-the-minkhole/v17/history/v36-agents/luna-report.md": "88970c1322ca59f7a8336de97bace0d00d416409ae22e2406a755ecf1d556c67",
+   "projects/into-the-minkhole/v17/history/v36-agents/terra-brief.md": "75aa725c1099972a8a2cf55a6d31b8fea925dea28adb553b1de1cb534682fbde",
+   "projects/into-the-minkhole/v17/history/v36-agents/terra-report.md": "22fa6a3d52aff4d6dfa7b35ef67a8c0c39eaf881067b8457fa03ab6003b04419",
+   "projects/into-the-minkhole/v17/input-media.json": "29b07ac44d62520412cae13224f800fc9b4400e17c82fe8fe0830763e656ceb3",
+   "projects/into-the-minkhole/v17/output/beats.json": "f5f58f2897d81077d73bc496ef0866ff3160d5eefcc1a8ffd2b12f31e261f352",
+   "projects/into-the-minkhole/v17/output/word-timings.json": "db9c9cba130872ba065cd305b4dbc7eb9d9aa9dfb25c994926b677cdbc61f4d6",
+   "projects/into-the-minkhole/v17/render-receipt-classic.json": "e9d08caf9f770ed0d58c6dcb8f82e2b7b1533d9dde4cd8c8cfdcba7ebbb46c59",
+   "projects/into-the-minkhole/v17/render-receipt-independent-drift.json": "a2735ba7a834ea1b8b4c7443dc5a9b782eee09bd777e6b5b50099dfed9a7c7cf",
+   "projects/into-the-minkhole/v17/render-receipt-v23.json": "5621f702213763c909c5eab47908d45bd7f9f44f28b89abd534cab6366da095f",
+   "projects/into-the-minkhole/v17/render-receipt-v26-historical.json": "e9c9ca9a4cb3eb1dd3d36e09d3332e9e9eb2d2f6eb5cb3e1e53d62e23a0ef571",
+   "projects/into-the-minkhole/v17/render-receipt-v31.json": "a38d8b61f5d5f39d8c3a47506070fa426d5ac35fe9ff1adb2d3cb11df34f9b74",
+   "projects/into-the-minkhole/v17/render-receipt-v32.json": "87d3649c70c0b0ef7ea8d954f39d630bb976d53df5e69400a750fdafc524bd8a",
+   "projects/into-the-minkhole/v17/render-receipt-v33.json": "02143b7df5269de96e0470c0ea9c4dffaae5bda56781669f90527ecd8ed8a509",
+   "projects/into-the-minkhole/v17/render-receipt-v34.json": "2cc5e8b251aa6bd5f01566e88a2ef8ac5555236cfa22a48720f0a421ed874053",
+   "projects/into-the-minkhole/v17/render-receipt-v35.json": "e7b967e181a68583f241d2410bda7602b8c4da6846811205340edc7561c6be9f",
+   "projects/into-the-minkhole/v17/render-receipt-v36.json": "b65f42792ca1b8581c97035d0d43d91d50d4ca1de602f9e9cccb962b50a65bbf",
+   "projects/into-the-minkhole/v17/render-receipt-v37.json": "efb13eb03177dec15bcab651b0c55e127fd03806df4d4f02af549409c91058ff",
+   "projects/into-the-minkhole/v17/render-receipt-v38.json": "b25b34f332db3eb7f6c529ecb063576f268ec36207e687de898b4bb29b621606",
+   "projects/into-the-minkhole/v17/render_handoff_v31.py": "6106503a37b0b4a6957cd9ef0674ce14f84acde928e0b5a3212f97e060d08189",
+   "projects/into-the-minkhole/v17/render_handoff_v32.py": "252633acb5679caa1e6330bef93f06c179f7f43117bc63c7ebc9434ad7d8dd77",
+   "projects/into-the-minkhole/v17/render_handoff_v33.py": "78c9cea4b9d7f954dc18ca1ce0a329ac7c36c32162a60c98a7084663f4a1e144",
+   "projects/into-the-minkhole/v17/render_handoff_v34.py": "098a466099e89ee681fdb5885e6dc2bf722199a98d3fc0bf87218f7aa3872189",
+   "projects/into-the-minkhole/v17/render_handoff_v35.py": "62a5fd5cce25be7e6131a930dc56cb901ba61e4e0b265185d28f6d1fcbdb8085",
+   "projects/into-the-minkhole/v17/render_handoff_v36.py": "3ab049009014c17e1dd483616bf3f53fbd6cfe5f1daf6786173f8e66593f6908",
+   "projects/into-the-minkhole/v17/render_handoff_v37.py": "6dbea21aa72e22091d12e115f8cc57404a8ce784fcb01a0f8faf2922912de4eb",
+   "projects/into-the-minkhole/v17/render_handoff_v38.py": "51a3edb9d219dfb53e55861a1688d8668695550216f151501c35f8130fa5e213",
+   "projects/into-the-minkhole/v17/render_opening_v35.py": "a204eaa5bdc9a1a704b94c43eb2c7638fdbbbf5c427e025ba63f743fa0bce8c9",
+   "projects/into-the-minkhole/v17/render_opening_v36.py": "2e090b4d060b3f9b55a99789f6182605c7c2dfa03ffcb8ca203fdb003e52d6e2",
+   "projects/into-the-minkhole/v17/render_opening_v37.py": "25e2d4c0e181c697a7e941976a4e24e11e2f65bc6ce7c60c8500827625d70f6b",
+   "projects/into-the-minkhole/v17/render_opening_v38.py": "70763d5ec70f95d557a46669978ee12058754693d1f0ba416b032db549a49755",
+   "projects/into-the-minkhole/v17/reproduce.py": "78c4e312d5e4249ea226c78fa1496b2ffc2ff6fa3259ad10f339f4cea2f87e44",
+   "projects/into-the-minkhole/v17/reproduce_v26.py": "b0fdc6f33a474609a34167747940dcf8be8bf6e937a5eea36496ba4d999f4d5f",
+   "projects/into-the-minkhole/v17/reproduce_v31.py": "903f78799a6983c2c385ebeac9dd6bd181a001a7c8161d6f8a47a363de730b57",
+   "projects/into-the-minkhole/v17/reproduce_v32.py": "beba816dfb790690a02150e13e5607d6fa1c603c35a865cd25dc1b216ec18a8e",
+   "projects/into-the-minkhole/v17/reproduce_v33.py": "e8304dad1e62ca65a4b1bffc90259e184674514e2a7b3aa864c6cd71b79e32c5",
+   "projects/into-the-minkhole/v17/reproduce_v34.py": "9f5610e3e9e8fb6fcc05ade9e8c7ceda0f296b3699f150a2c4d67b552aa136c4",
+   "projects/into-the-minkhole/v17/reproduce_v35.py": "ea1f13e0a56b4f68d098be61eb965603cb2cafd0c8758b5b049130a842f32fcb",
+   "projects/into-the-minkhole/v17/reproduce_v36.py": "59b2393cca782b9907e3991951cc7ca426bd43fd36029406fc18c89006b5c8e5",
+   "projects/into-the-minkhole/v17/reproduce_v37.py": "efb23a4d6cd02411769bab09cc38e7731cdf045f9cd8a27bdf7b76f926366e79",
+   "projects/into-the-minkhole/v17/reproduce_v38.py": "3dcf6e46b847643a49a815b5113eb8a324cdb26e35e272d96a0aebe19b1b3625",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity-v23.json": "541c4fa9ca7aa9bdcc6dccaffb7c05d455feec43c972637268b88320f7daa925",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity-v26-continuation.json": "2633b61865fd584d3807ec4ac0f1af3563fdbe42d210798c475d5751b6810c4c",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity-v26-historical.json": "f93c2520a009d177b6fc2f885ee30ff689eb3b450f0e5801da139f69f02e95ec",
+   "projects/into-the-minkhole/v17/specs/01-promise-and-complexity.json": "e16138ba13fdd7d9c3f3c886133a4e67dce723187862e260b32fe23c3835acf4",
+   "projects/into-the-minkhole/v17/specs/02-agent-rough.json": "13ed44ec459567e25b5915954ba7a681030312b479fa5de2a879e4c7d6d2ebe2",
+   "projects/into-the-minkhole/v17/specs/03-chat-handoff.json": "8b889da3c171b49a7a9163d10b7f99a083e85ec18795a20f5891841c995b25b2",
+   "projects/into-the-minkhole/v17/specs/04-map-and-dispatch-v38.json": "8640e0cbbd48a60f624f540a072594f5bcc32f1f48b376a1a17182b90926b3d0",
+   "projects/into-the-minkhole/v17/specs/04-map-and-dispatch.json": "813c9480e70b42576ad1699eb2fb0e1df124e346084cea886aa9f6bccb46b761",
+   "projects/into-the-minkhole/v17/specs/05-first-edit.json": "c8338a02fa548c8947929e087be419cfcbcfbf1c99aec062631fe752333f23f5",
+   "projects/into-the-minkhole/v17/specs/05-timeline-revision.json": "74e11340dca4fa26a8e66bfb4340f875aa773e24bec868267ef584967faf0a94",
+   "projects/into-the-minkhole/v17/specs/06-feedback-edit.json": "b0349223e9d386a34e90f888853b86857a0c1d8cd7e6adca902f7d41c14cf59d",
+   "projects/into-the-minkhole/v17/specs/07-payoff-bridge.json": "e40d297f6442f1fa426181412a5d5713f3085bcba1f610cc976ad1b7db1f965b",
+   "projects/into-the-minkhole/v17/specs/08-platform-v23.json": "daa3ee0553456e26a1cc648a4cdfeeb1db7cce5c317be9490f84440e752ec87e",
+   "projects/into-the-minkhole/v17/specs/08-platform.json": "a4bf2402dc924e7c492f29939b10299d12fff756d72cbd7d0db92de23ac1613f",
+   "projects/into-the-minkhole/v17/specs/09-editor-and-cta.json": "47617ea7a8071475f16f83217810a137adb4dd9a755b310d5bd46bc11f0bce71",
+   "projects/into-the-minkhole/v17/specs/after-line.json": "6e772458e5b430e226f62d0341d9187ad786cedfe52f0f78e015ed4659adbbbd",
+   "projects/into-the-minkhole/v17/specs/agent-reply.json": "6d099c60e66f2f2aca4c8f71e3866c340b41ccd8fb57ddd2055099c85aef1f89",
+   "projects/into-the-minkhole/v17/specs/chat-v31.json": "eee8ae5c0ede6c380fdd253c7311fcc51d2675cbc2177726b465eea5760df8db",
+   "projects/into-the-minkhole/v17/specs/chat-v32.json": "eee8ae5c0ede6c380fdd253c7311fcc51d2675cbc2177726b465eea5760df8db",
+   "projects/into-the-minkhole/v17/specs/film-gap.json": "3c2fa3f1bd24fe684aa7800079dc90913e098927fdc75a46f38e19aef47efb35",
+   "projects/into-the-minkhole/v17/specs/first-line.json": "0903ed0e77f450666c05ec0c3b9b944254d2cba2f6de7a14860ac696bfc6eff5",
+   "projects/into-the-minkhole/v17/specs/handoff-v31.json": "0d65fca01daa03838993180b4a8adc07c8a1fc46cccbd3e9c606e68387494c30",
+   "projects/into-the-minkhole/v17/specs/handoff-v32.json": "201a7ddfa95e4f67f103bba3a8fb02f0f9aa1324c2167f3c11fbe4a554c11b22",
+   "projects/into-the-minkhole/v17/specs/opening-v31.json": "33c15a02af144462fb676064eda0c4d572bb84f20caa81c5159b5794f8a266cd",
+   "projects/into-the-minkhole/v17/specs/opening-v32.json": "8aebe9b8d0bf784b1f5b3f82e8ed8bb1e7db0eedd08611c3774595d08b6841c2",
+   "projects/into-the-minkhole/v17/specs/opening-v36.json": "c4696a68f3d3bec6bf62b7da678360474096e48756f92f24b70cb24efbc76c13",
+   "projects/into-the-minkhole/v17/specs/production-independent-drift.json": "f1d7719d6a152e2573827bc1b7484adf3f2a688b350c7fd651d50a0d9a54fa3e",
+   "projects/into-the-minkhole/v17/specs/production-mink-opening-candidate.json": "e9fd8670420efad15c53fdebef87d7dafe309d560f138c2dc14f01f2bd23f8e9",
+   "projects/into-the-minkhole/v17/specs/production-selective-drift.json": "e731a276d07e1bc06799d514f493535b913187138b6e9cf5d8805dd09aa9af72",
+   "projects/into-the-minkhole/v17/specs/production-v23.json": "70517c4cde693c80f4b266cf3e92290dc0eb95147dda6a23740e3fd74cd7da2e",
+   "projects/into-the-minkhole/v17/specs/production-v26-continuation.json": "508ec4110f602ca7e903a02fe9d3a532023f6119334eb3320850e8203c29c6a6",
+   "projects/into-the-minkhole/v17/specs/production-v38.json": "5371513ffe184d8779fe41ac28fd2d0214803ca1a947cf3f00135b357c1c3b1a",
+   "projects/into-the-minkhole/v17/specs/production.json": "9f2f64d0c6d7b0c3e2da57b7087e28375b66569f6679523c07277c68a85968e2",
+   "projects/into-the-minkhole/v17/specs/reply-v31.json": "a6d35784a49fa500f0d09cd87b6188ced40f9a7e7b174bbe7c97c1fb61faad24",
+   "projects/into-the-minkhole/v17/specs/reply-v32.json": "2335084d3f0ecc4ec340abf933bcb3097dfd58461472be7c27e29c1f7b36fa0d",
+   "projects/into-the-minkhole/v17/validation-classic.txt": "d56abfac5b07681a1ed73c7b5df14a0b1c7b30d8ce552e0fbd73d9611737948b",
+   "projects/tires-01-world-build/README.md": "a4f37a4add82b8466e2529fd7fa6c33007b16ca94fbdb8535cffa2d3f156ea61",
+   "projects/tires-01-world-build/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "projects/tires-01-world-build/direction.md": "bb696c79ac591a6c6c5c1cc000259de79f56cb2cf3d2f2f6ef7c45c22e5223ca",
+   "projects/tires-01-world-build/script.md": "1a60c474cd0d788bcaef5839865b38b1f80c8411b91e4c23e7664776e2df55d9",
+   "resources/README.md": "52e12226cf2f1710819b637081f91359a014d2c2351ec57664a64dc59f6a91eb",
+   "resources/astrid-ident/README.md": "03edf3feffc743ec0073332815a7af6c14cf784c7c320e2c527abaf7d329d49f",
+   "resources/astrid-ident/ident-1.png": "15413691337e0b9405eb11ef12930f1acd6c576c8632af0216973e4301a0aeaf",
+   "resources/astrid-ident/ident-2.png": "e4a3fbcaeacfbced68070b718b3ee1721ecdc26f0a56c7e5df04fad06d4a953c",
+   "resources/astrid-ident/ident-3.png": "b3844f9d9f5a2f85be5264aec301e6bde1ce3ab058d527fddc121dc4e11b8e85",
+   "resources/astrid-ident/ident-4.png": "afaa7c0c362ce16638b51c7c6a5892e47ed2a35bd422832b493e765b7c221ead",
+   "resources/mink/README.md": "fe39c3b00a35d0ff85b8a7cebce15c2e32c1b94efacaa84953865685eee381dd",
+   "resources/tires-in-the-snow/README.md": "2d4c8f86517e651b4c267478232498981678bfcd3c81a52a3482d1fb82e445a2",
+   "resources/tires-in-the-snow/world-base.md": "55ddbe1ebe1dce4945c323387adfc40f015542921d9e46505b180aa4e8337a41",
+   "scripts/workspace.py": "625d8b0da8ada0118bd9ced39dd4d682759b96958d0d4b327dcf62a780178df6",
+   "series/README.md": "39c58d28b316597d83c17d88b141fbcf3b1c25f3f978696d834ca8681606d02b",
+   "series/astrid-explainers/README.md": "5bdd9513f4bedf99a81fe3c485cac214272ea336e6e9fe59d7f355e12dd0b326",
+   "series/creative-journey/README.md": "28680536d5ae2ab5afc06598cc274efe587fbd2458ba2d080caa1d06c668cecb",
+   "series/creative-walkthroughs/README.md": "f6e1557d214aa486002258d1b2ad2e14819263b55c493ede8865544cdc298a60",
+   "series/vision-perspectives/README.md": "d297b276de23d799f89e363ba5fd26f3e8a991c7c779655eb78878361369c573",
+   "strategy.md": "7936be104c9aafddf3feff9d07fe29a6121746bead950a3f3623ba1d7e320b8d",
+   "templates/README.md": "fd47c139b51045e15b2757eaa156deddf7d9ebc29b95fcdde53390f0d1dc6f6c",
+   "templates/creative-journey/README.md": "757828f9bf2f915f6bc3801e13d64a406c4376463cab78305217d895744853db",
+   "templates/creative-journey/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "templates/creative-journey/direction.md": "b8a09b73040903464d7a81079d234695cf7c712abe69d831d5e0d7f1b962bf07",
+   "templates/creative-journey/script.md": "724388b091153c95efc363518470752abf3bf2619adc1eec82b3eea19bfd23ac",
+   "templates/loop/inputs.md": "6aadcf525b7d84b4ff0f501fd8d56a4d73cb27fe5d7439c8e18a981544828c98",
+   "templates/loop/plan.md": "5645b59efaec1843c6df9d0a9133458509a000712c51dabfb7f757a2e7754280",
+   "templates/loop/rounds.md": "ff5938c0dd2e079ee17095a4c805eeceec89e41b3ab5d78e54eae18f8c322ee7",
+   "templates/loop/tasks.md": "3fdb23ea0c93643ec398517dd4ca2ea233e0817090f3d8b37a4bbec1e4de5a69",
+   "templates/piece/README.md": "1038f8511af20c601553f856dfb71553d8d238deba98eebcd265a7d5994a2c24",
+   "templates/piece/assets/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "templates/piece/direction.md": "7d8e30c446fe1b1d67bde1aef364410435a5db832c2f4678270110a1588b2a97",
+   "templates/piece/script.md": "c159f333210a7b24ad35174ba00a370faf2a04f13e82c24534333fff1cbaf90e",
+   "templates/resource.md": "3bbb05c50f543aa554439efffb16c2e5ef4a81285d61d57ff1007d49246db47a",
+   "templates/video-production/README.md": "a52e3a5d6f34e90ee5ff7711c8e5c3a3a731f16cc2a3d8390ce6277656f83930",
+   "tests/test_creative_journey_posts.py": "fd2024933b580d11ecd0bbfc450628d00e3866a3c8b685aec5ee918b08d47ac9",
+   "views/calendar.md": "ba44fc66f3c0fc5dda4213e5674a588172d3e1f0c2cfaf29fd87d501d8822ada"
+  },
+  "byte_identical": true
+ }
+}
