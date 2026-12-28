@@ -3,7 +3,7 @@
 [Task index](../tasks.md) · [Plan](../plan.md) · [Inputs](../inputs.md) · [Plan 100 architecture](../../100-language-independent-foundation/architecture.md) · [Plan 100 NF-3](../../100-language-independent-foundation/evidence/nf-3.md) · [Release 20](../../../releases/20.md) · [Lane brief](../../../releases/20/briefs/rust-timeline-cutover.md)
 
 > **UNMERGED PRE-STAGE DRAFT — RELEASE READINESS UNCHANGED.**
-> Authored at `$0` existing seat capacity by `release-20-lead` (`i-018c5d1b1bf64e3c0`) strictly under the owner's narrow written pre-stage exception ([`#5819/8107945316`](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8107945316) and [`#5819/8115889513`](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8115889513), 27 Dec 2026).
+> Authored at `$0` existing seat capacity by `release-20-lead` (`i-018c5d1b1bf64e3c0`) strictly under the owner's narrow written pre-stage exception ([`#5819/8107945316`](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8107945316), [`#5819/8115889513`](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8115889513), and written challenge handoff [`#5819/8144937795`](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8144937795), 27–28 Dec 2026).
 > - **Authorized here:** read-only source inventory of installation, update and OS ownership paths across App, Agent, Runtime, Pinokio and prior plans.
 > - **Explicitly NOT authorized:** zero product code, zero fixture edits, zero release-branch writes, zero merge, zero added capacity, zero change to Gate 0, `releases/20.md` Draft status, or `plans/101-native-astrid-application/tasks.md` (`NA-1` stays `[ ]` until Release 20 opens and normal acceptance runs).
 
@@ -11,22 +11,47 @@
 
 ---
 
-## 0. Verified source tuple (read-only GitHub API inspection, 2026-12-27)
+## 0. Verified source tuple & protected-file comparison (read-only GitHub API inspection, 2026-12-27 / refreshed 2026-12-28)
 
-All paths, sizes and blob SHAs below were inspected read-only via `gh api` against live `banodoco/*` refs on 2026-12-27. No product checkout was modified and no product test was executed.
+All paths, sizes and blob SHAs below were inspected read-only via `gh api` against live `banodoco/*` refs. No product checkout was modified and no product test was executed.
+
+### 0.1 Published Release 18 trio (`releases/18.md:523-536`)
+
+Release 18 (`version: "0.1.2"`, `kind: "patch"`, `required.release: 15`) is **already published** with the following pinned product trio and schema digest:
+
+| Component | Published Release 18 pin (`releases/18.md:523-536`) |
+| --- | --- |
+| `banodoco/astrid-app` | `787d6f0ca109762384a478ea66fac0c8ac219dfb` |
+| `banodoco/astrid-agent` | `3e5ee204d16b82057cf71b2476a3193448f96b43` |
+| `banodoco/astrid-runtime` | `319f9492eb8ce8237cd335e706cad25509489fe3` |
+| `runtime_schema_digest` | `sha256:d21fd2df12ae5dfee1c53095c22f882e51594ed2dc8720aac6b2df55d8c5f520` |
+
+### 0.2 Three protected files across published R18, public App, R19 `main`, and App PRs `#568` / `#589` (verified 2026-12-28)
+
+Of the three protected files (`public/install`, `public/install-manifest.json`, `scripts/dev-local-workspace.mjs`), **only `public/install-manifest.json` differs** across all five refs. Both the POSIX installer (`public/install`, blob `ea31b6ddce7b`) and local workspace launcher (`scripts/dev-local-workspace.mjs`, blob `5289febde8d2`) match **byte-for-byte** across all five refs (and `public/install.ps1` `60f63e0a55` likewise matches between R18 and R19):
+
+| Ref (`banodoco/astrid-app`) | Commit SHA | `public/install` | `scripts/dev-local-workspace.mjs` | `public/install-manifest.json` | Manifest `version` / `release` & pinned `(app, agent, runtime, vibecomfy, schema_digest)` |
+| --- | --- | --- | --- | --- | --- |
+| **Published R18** (`releases/18.md`) | `787d6f0ca109` | `ea31b6ddce7b` | `5289febde8d2` | `9bc92e7f6021` | `0.1.2` / `18` · `app=b46360c73323`, `agent=3e5ee204d16b`, `runtime=319f9492eb8c`, `vibecomfy=d9cdf4dd753d`, `digest=sha256:d21fd2df…` |
+| **Public App (`main`)** | `fcbaec4fff91` | `ea31b6ddce7b` | `5289febde8d2` | `466e8c29e59c` | `0.1.2` / `18` · `app=787d6f0ca109`, `agent=3e5ee204d16b`, `runtime=319f9492eb8c`, `vibecomfy=d9cdf4dd753d`, `digest=sha256:d21fd2df…` |
+| **R19 `main`** (`release/19/main`) | `9b8e50b79cd6` | `ea31b6ddce7b` | `5289febde8d2` | `55be79938922` | `0.1.1` / `17` · `app=b46360c73323`, `agent=cf76129ef64b`, `runtime=e0213fc22c65`, `vibecomfy=d9cdf4dd753d`, `digest=sha256:86801699…` |
+| **App PR `#568`** (`fixes`) | `e3d76b3e83b5` | `ea31b6ddce7b` | `5289febde8d2` | `e119d51d8117` | `0.1.1` / `17` · `app=b46360c73323`, `agent=9d44f3f96651`, `runtime=603972c9bdbd`, `vibecomfy=5a6885d49600`, `digest=sha256:3b296494…` |
+| **App PR `#589`** (`timeline-integration`) | `9a70c67b026d` | `ea31b6ddce7b` | `5289febde8d2` | `6e27a9e6ca4b` | `0.1.1` / `17` · `app=b46360c73323`, `agent=cf76129ef64b`, `runtime=7bc42ec217d4`, `vibecomfy=d9cdf4dd753d`, `digest=sha256:3b296494…` |
+
+**Manifest divergence recorded (`#5140#issuecomment-8144799262` & R19 Lead ruling `#5140#issuecomment-8145274881`):**
+- Public App `main` (`fcbaec4fff91`) updates `app.sha` to the published R18 App commit (`787d6f0ca109`) on top of the published R18 trio (`agent=3e5ee204d16b`, `runtime=319f9492eb8c`, `digest=sha256:d21fd2df…`), whereas `release/19/main` (`9b8e50b79cd6`) still carries the R17 `0.1.1` manifest (`digest=sha256:86801699…`).
+- Open App PRs **`#568`** (`e3d76b3e83b5`) and **`#589`** (`9a70c67b026d`) **share the exact same `runtime.schema_digest` (`sha256:3b29649468d8f7efb220b45bf43798e0cfe39caa1f6eacd458a20fda3981a5f2`) while pinning different `(agent, runtime, vibecomfy)` product tuples** (`#568`: `agent=9d44f3f96651`, `runtime=603972c9bdbd`, `vibecomfy=5a6885d49600`; `#589`: `agent=cf76129ef64b`, `runtime=7bc42ec217d4`, `vibecomfy=d9cdf4dd753d`). R19 keeps one integrated pin owner (`timeline-integration-orchestrator`, `#5140#issuecomment-8145274881`), and `NA-2`/`NA-3` stay off `public/install-manifest.json` until Release 19 reconciles and publishes its integrated manifest.
+
+### 0.3 Additional repositories inspected (2026-12-27 baseline)
 
 | Repository | Ref inspected | Commit SHA | Notable finding |
 | --- | --- | --- | --- |
-| `banodoco/astrid-app` | `release/18/main` | `0e1c9370721f1e6af183d425b7bd72c14b44e0b8` | `public/install-manifest.json` (`3eae7cf053`, 6,315 B) pins `release=18`, `version="0.1.2"`, `agent=db6f9b35`, `runtime=ee56b544` (`schema_digest=sha256:d21fd2df…`). |
-| `banodoco/astrid-app` | `release/19/main` | `b7fa213cb64d38eb43a1f31ccff4374ebee96806` | `public/install-manifest.json` (`55be799389`, 6,296 B) still pins `release=17`, `version="0.1.1"`, `agent=cf76129e`, `runtime=e0213fc2` (`schema_digest=sha256:86801699…`). `public/install` (`ea31b6ddce`) and `public/install.ps1` (`60f63e0a55`) match R18 byte-for-byte. |
 | `banodoco/astrid-agent` | `release/18/main` | `db6f9b3532d120a35468609df3f115cf074de4bb` | Full `astrid/installer/` directory (34 modules + `_tls_truststore/` + `omp/`). |
 | `banodoco/astrid-agent` | `release/19/main` | `320ae643afb172ee8527bf2c3005d544dedea810` | `astrid/installer/` is **byte-identical** to `release/18/main` (0 blob diffs). |
 | `banodoco/astrid-runtime` | `release/18/main` | `ee56b544d1cee829fd08758c72971372826c29fa` | Runtime bootstrap, custody broker, workspace lifecycle and portability layer. |
 | `banodoco/astrid-runtime` | `release/19/main` | `ed90b107f197e0e9757413ea7167524d1b852e4e` | `astrid_runtime/{bootstrap,cli,custody_broker,operator_upgrade,runtime_boundary,update,workspace,workspace_adopt,workspace_copy}.py` + `docs/profile-services.md` (`8c67b4029c`) + `docs/runtime-portability-testing.md` (`7312b9ed7f`). |
 | `banodoco/astrid-pinokio` | `main` | `1e4c1e77f0d2b1ed322d0112d5f40103c998c5eb` | `pinokio.js` (`b661bff8eb`, v8.0.0) + 16 scripts under `pinokio/` + `pinokio/platforms/`. |
 | `banodoco/astrid-dev` | `main` | `cd122efe` | Records base for this unmerged draft. |
-
-**Live drift caught in `public/install-manifest.json`:** `release/18/main` already advances `public/install-manifest.json` to Release 18 (`0.1.2`, Runtime `schema_digest=sha256:d21fd2df…`), whereas `release/19/main` still carries the Release 17 manifest (`0.1.1`, `sha256:86801699…`). This confirms the existing Release 20 lane-brief hold: `NA-2`/`NA-3` cannot touch `public/install`, `public/install-manifest.json` or `scripts/dev-local-workspace.mjs` until Release 18 `fixes` publishes and Release 19 reconciles the served manifest.
 
 ---
 
@@ -118,10 +143,18 @@ Plan 101's core invariant is **one canonical owner per resource**: delegate init
 
 ---
 
-## 5. Remaining dependencies and unavailable inputs
+## 5. Sequence mismatch flag, remaining dependencies, and unavailable inputs
 
-1. **Gate 0 — Release 19 publication (hard gate, unchanged):** No Release 20 branch, implementation or task acceptance starts before Release 19 publishes (`100 NF-1..3`, `130 AOT-1..5`, `102 TE-1`).
-2. **Release 18 `fixes` publication of installation files (blocks `NA-2`/`NA-3`):** `public/install`, `public/install-manifest.json` (currently diverged: R18 `0.1.2` vs R19 `0.1.1`), and `scripts/dev-local-workspace.mjs` remain owned by Release 18 `fixes` until published and reconciled into the R20 base.
-3. **Plan 100 lifecycle boundary (`NF-4`/`NF-5`, blocks `RS1`/`NA-4`):** Decoupling private `runtime_protocol` imports and finalizing the lifecycle/custody contract (`NF-3` RS1.10).
-4. **Unavailable hardware/OS inputs on this Linux EC2 host (`i-018c5d1b1bf64e3c0`):** Real macOS (launchd + kernel audit-token custody) and Windows 11 (PowerShell 5.1 DACL/reparse bootstrap, Task Scheduler admission/identity, Win32 handle/Job Object custody, ComfyUI Desktop) hosts were **not** contacted and remain unverified live; `NF-3` RS1.6 likewise marks macOS/Windows custody cells unverified on Linux.
-5. **Open owner decisions (`plans/101-native-astrid-application/inputs.md`):** D1 (OS/architecture matrix, channels, signing/notarization), D2 (desktop shell choice after `NA-3` media/webview + Plan 80 dropped-path spike), D3 (installation custody/adoption boundary and rollback eligibility), plus independent scope review and Release 20 launch go.
+1. **Flagged mismatch — `releases/20.md:63` vs `plans/101-native-astrid-application/tasks.md:11-17` (review placement):**
+   - [`releases/20.md:63`](../../../releases/20.md#timeline) currently says: *"`NA-4`/`NA-5` follow `101 R` and are candidates for Release 21 if they slip."*
+   - [`plans/101-native-astrid-application/tasks.md:7,11-17`](../tasks.md) instead defines the critical path as **`NA-1 → NA-2/NA-3 → RS1 → NA-4 → NA-5 → R`**:
+     - **`RS1`** (intermediate contract/ownership review stop, proposed 1 round) depends on `NA-2, NA-3; Plan 100 lifecycle design` — **before `NA-4`**;
+     - **`NA-4`** depends on `NA-2, Plan 100 lifecycle seam, RS1`;
+     - **`NA-5`** depends on `NA-3, NA-4`;
+     - **`R`** (final review rounds, proposed at most 3) depends on **`all other tasks`** — **after `NA-5`**.
+   - **Recommendation (to reconcile in `releases/20.md` at Release 20 open; not edited under draft-only scope):** Keep **intermediate review (`RS1`) before `NA-4`** and **final review (`R`) after `NA-5`**, updating `releases/20.md:63` from `101 R` to `101 RS1` (with `101 R` following `NA-5`).
+2. **Gate 0 — Release 19 publication (hard gate, unchanged):** No Release 20 branch, implementation or task acceptance starts before Release 19 publishes (`100 NF-1..3`, `130 AOT-1..5`, `102 TE-1`).
+3. **Manifest reconciliation across R18 published and R19 PRs `#568`/`#589` (blocks `NA-2`/`NA-3`):** Release 18 (`0.1.2`) is already published (§0.1) and both `public/install` (`ea31b6ddce7b`) and `scripts/dev-local-workspace.mjs` (`5289febde8d2`) already match across all five refs (§0.2), so **only `public/install-manifest.json`** remains diverged (`R18`/`App main` vs `R19 main` vs PRs `#568`/`#589`). `NA-2`/`NA-3` must wait until R19's single integrated pin owner reconciles and publishes `public/install-manifest.json` into the R20 base (also refresh the stale "until Release 18 `fixes` publishes" phrasing in `releases/20.md` at R20 open).
+4. **Plan 100 lifecycle boundary & `NF-2` execution-baseline gate (`NF-2` RS1.1 → `NF-4`/`NF-5`, blocks `RS1`/`NA-4`):** Decoupling private `runtime_protocol` imports and finalizing the lifecycle/custody contract (`NF-3` RS1.10) depends on `NF-4`, which itself is gated by `NF-2`'s outstanding executed reference baseline (`nf-2.md:220-291`: specification only, missing independent-commit and duplicate-source-readability fixtures — tracked separately in `TE-2` §7).
+5. **Unavailable hardware/OS inputs on this Linux EC2 host (`i-018c5d1b1bf64e3c0`):** Real macOS (launchd + kernel audit-token custody) and Windows 11 (PowerShell 5.1 DACL/reparse bootstrap, Task Scheduler admission/identity, Win32 handle/Job Object custody, ComfyUI Desktop) hosts were **not** contacted and remain unverified live; `NF-3` RS1.6 likewise marks macOS/Windows custody cells unverified on Linux.
+6. **Open owner decisions (`plans/101-native-astrid-application/inputs.md`):** D1 (OS/architecture matrix, channels, signing/notarization), D2 (desktop shell choice after `NA-3` media/webview + Plan 80 dropped-path spike), D3 (installation custody/adoption boundary and rollback eligibility), plus independent scope review and Release 20 launch go.
