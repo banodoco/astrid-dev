@@ -1316,6 +1316,38 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertFalse(ember_runner.proof_selectors_match(
                 actual_rs14, expected_rs14, repo="banodoco/steerable-motion", scope=scope, worktree=wt))
 
+    def test_proof_selectors_match_accepts_node_ids_inside_the_declared_selector(self):
+        """#6437 item 2: the generated prompt asks for a `Proof:` trailer; an author that gave node
+        ids inside the card's own selector was refused with RECONCILE and lost the run."""
+        declared = "tests/core/pack/test_public_capabilities.py"
+        node_ids = " ".join(f"{declared}::TestCapabilities::test_{n}" for n in range(1, 6))
+        self.assertTrue(ember_runner.proof_selectors_match(node_ids, declared, repo="banodoco/astrid-agent"))
+        # One declared file as several node ids, the other echoed on its own.
+        two = "tests/test_a.py tests/test_b.py"
+        self.assertTrue(ember_runner.proof_selectors_match(
+            "tests/test_a.py::TestA::test_one tests/test_a.py::TestA::test_two tests/test_b.py", two,
+            repo="banodoco/astrid-agent"))
+        # A node id inside a declared file that is spelled repo-rooted on the card.
+        self.assertTrue(ember_runner.proof_selectors_match(
+            "subpacks/context_smashing/tests/test_omni_blend.py::test_mid", "tests/test_omni_blend.py",
+            repo="banodoco/steerable-motion", scope="`subpacks/context_smashing` fixtures."))
+
+    def test_proof_selectors_match_refuses_node_ids_that_leave_the_declared_selectors(self):
+        declared = "tests/core/pack/test_public_capabilities.py"
+        for actual, expected, repo, scope in (
+            (f"tests/core/pack/test_other.py::TestCapabilities::test_one", declared,
+             "banodoco/astrid-agent", ""),
+            (f"{declared}::TestCapabilities::test_one {declared}::TestCapabilities::test_one", declared,
+             "banodoco/astrid-agent", ""),
+            ("", declared, "banodoco/astrid-agent", ""),
+            ("tests/test_a.py::TestA::test_one", "tests/test_a.py tests/test_b.py", "banodoco/astrid-agent", ""),
+            ("evil/tests/test_omni_blend.py::test_mid", "tests/test_omni_blend.py",
+             "banodoco/steerable-motion", "`subpacks/context_smashing` fixtures."),
+        ):
+            with self.subTest(actual=actual, expected=expected):
+                self.assertFalse(ember_runner.proof_selectors_match(actual, expected, repo=repo, scope=scope))
+
+
     def test_pack_pr_native_handoff_accepts_repo_rooted_subpack_proof_trailer(self):
         import dataclasses
 

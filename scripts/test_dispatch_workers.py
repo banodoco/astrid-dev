@@ -508,12 +508,14 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(bad["status"], "BLOCKED")
         self.assertIn("no new commit", bad["reason"])
 
-        # A task_tip retry with a wrong Proof trailer still blocks.
+        # A task_tip retry with a Proof trailer outside the card's selectors still blocks. A node
+        # id inside the declared file is no longer "wrong": #6437 item 2 accepts it (see
+        # `test_ember_runner.py`), so this case names another file.
         wrong = runner.run_card(
             **self.options, spec=replace(self.spec, route="X", proof="Run `test_check_docs.py`."),
             provider=runner.PARENT_PROVIDER, model="example-parent-model", effort="default",
             task_tip=preserved_tip,
-            native_handoff=lambda p, w, d: "COMMIT inputs.md\nProof: test_check_docs.py::only_one\n",
+            native_handoff=lambda p, w, d: "COMMIT inputs.md\nProof: other_test_check.py::only_one\n",
         )
         self.assertEqual(wrong["status"], "BLOCKED")
 
