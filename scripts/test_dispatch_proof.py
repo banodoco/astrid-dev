@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+from urllib.parse import urlencode
 
 import task_dispatch as d
 import test_ember_runner
@@ -204,6 +205,54 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(len(self.dispatches), 1)
         self.assertEqual(self.listings, 0)
         self.post.assert_called_once()
+
+    def refused_post(self, listed):
+        """`_proof_api` as a host that cannot POST a dispatch answers it (`GH_TOKEN` unset, `gh`
+        exit 4), and returns `listed` for the automatic-proof lookup that follows."""
+        calls = []
+
+        def api(repo, endpoint, deadline, *, payload=None):
+            calls.append(endpoint)
+            if endpoint.endswith("/dispatches"):
+                raise d.runner.ProofRefused(
+                    f"gh exited 4 for repos/{repo}/actions/workflows/focused-proof.yml/dispatches")
+            self.assertIn("/runs?", endpoint)
+            return listed
+        self.api.side_effect = api
+        return calls
+
+    def test_a_refused_dispatch_waits_on_the_push_run_the_push_queued(self):
+        """A refused manual POST need not reconcile the card: the `task/**` push has already queued
+        focused-proof.yml for this exact head, so the receipt waits on that run (#6492)."""
+        self.use_product_route("banodoco/astrid-runtime", "tests/test_element_preview_tasks.py")
+        self.run.update(event="push", head_commit=dict(id=self.head, message=f"Update\n\nProof: {self.spec.proof}"))
+        calls = self.refused_post({"total_count": 1, "workflow_runs": [self.run]})
+        # The deployed dispatcher POSTed for this repository (its automatic-proof set lagged the
+        # workflow's push trigger); the run the lookup finds is a genuine automatic push proof, so
+        # only the manual POST is refused here.
+        automatic = self.stub(d.runner, "automatic_focus", side_effect=[False] + [True] * 8)
+        self.stub(d.runner, "focus_green", True)
+        result, = d.tick(self.args)["results"]
+        self.assertEqual((result["status"], result["run_id"], result["proof_event"]),
+                         ("READY-PROOF", self.run["id"], "push"))
+        self.assertNotIn("reason", result)
+        self.assertEqual([e.split("?")[0] for e in calls],
+                         ["actions/workflows/focused-proof.yml/dispatches",
+                          "actions/workflows/focused-proof.yml/runs"])
+        self.assertIn(urlencode({"event": "push", "branch": f"task/{self.key}", "head_sha": self.head}), calls[1])
+        self.assertEqual(automatic.call_count, 2)
+
+    def test_a_refused_dispatch_without_a_push_run_reconciles_as_before(self):
+        """Nothing was dispatched and the pushed head has no automatic proof run: the receipt
+        reconciles, exactly as before the fix (#6492)."""
+        self.use_product_route()
+        calls = self.refused_post({"total_count": 0, "workflow_runs": []})
+        result, = d.tick(self.args)["results"]
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("dispatch outcome unknown", result["reason"])
+        self.assertIn("gh exited 4", result["reason"])
+        self.assertEqual(len(calls), 2)
+        self.assertIsNone(self.receipt().get("run_id"))
 
     def test_manual_product_keeps_one_dispatch_and_polls_its_receipt(self):
         self.use_product_route()
