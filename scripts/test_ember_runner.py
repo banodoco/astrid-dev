@@ -77,7 +77,7 @@ class EmberRunnerTests(unittest.TestCase):
                 card="TS-2",
                 outcome="Status registry",
                 scope="`astrid/core/timeline/status_vocabulary.py`",
-                proof="Unit tests",
+                proof="Run `python -m pytest -q tests/test_ts2.py`.",
                 route="N",
                 repo="banodoco/astrid-agent",
                 plan_branch="release/17/plan-126",
@@ -107,8 +107,9 @@ class EmberRunnerTests(unittest.TestCase):
                     subprocess.run(["git", "-C", str(wt), "config", "user.name", "Worker"], check=True)
                     (wt / "status.py").write_text("x = 1\n", encoding="utf-8")
                     subprocess.run(["git", "-C", str(wt), "add", "status.py"], check=True)
+                    trailer = seen["prompt"].split("`Proof: ", 1)[1].split("`", 1)[0]
                     subprocess.run(
-                        ["git", "-C", str(wt), "commit", "-m", "TS-2: registry\n\nProof: tests/test_ts2.py"],
+                        ["git", "-C", str(wt), "commit", "-m", f"TS-2: registry\n\nProof: {trailer}"],
                         check=True,
                         capture_output=True,
                     )
@@ -400,6 +401,45 @@ class EmberRunnerTests(unittest.TestCase):
         self.assertIn("`Proof: <selectors>`", prompt)
         self.assertNotIn("echoed", prompt)
 
+    def test_prompt_preserves_an_already_focused_selector(self):
+        for selector in ("tests/test_a.py", "tests/test_a.py::TestA::test_one"):
+            prompt = ember_runner.build_task_start_message(
+                self._cc_spec(selector), "holder", "abc", "task/1/A", "1-x")
+            self.assertIn(f"`Proof: {selector}`", prompt)
+
+    def test_native_command_in_trailer_reports_a_safe_actionable_mismatch(self):
+        import dataclasses
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._seed_remote(root, "astrid-runtime")
+            for name, value in (("user.email", "t@example.com"), ("user.name", "Test")):
+                subprocess.run(["git", "-C", str(root / "base/astrid-runtime"), "config", name, value],
+                               check=True)
+            path = "tests/test_element_preview_tasks.py"
+            command = f"python -m pytest -p no:cacheprovider -q {path}"
+            spec = dataclasses.replace(
+                self._spec(repo="banodoco/astrid-runtime", card="R1.6", proof=command), route="X")
+
+            def reply(prompt_file, worktree_path, _deadline):
+                self.assertIn(f"`Proof: {path}`", Path(prompt_file).read_text(encoding="utf-8"))
+                (worktree_path / "inputs.md").write_text("edit\n", encoding="utf-8")
+                return f"COMMIT inputs.md\nProof: {command} --token private-value {'x' * 750}\n"
+
+            with mock.patch.object(ember_runner, "load_card_spec", return_value=spec):
+                result = ember_runner.run_card(
+                    root=SCRIPTS_DIR.parent, plan=spec.plan, card=spec.card, holder="test-125-R1.6-1",
+                    max_steps=40, provider=ember_runner.PARENT_PROVIDER, model="claude-sonnet-5-5",
+                    effort="high", allowed_paths=("inputs.md",), native_handoff=reply,
+                    focused_handoff=mock.Mock(side_effect=AssertionError("invalid proof handed off")),
+                    base_dir=root / "base", worktree_dir=root / "worktrees", cache_dir=root / "cache",
+                    poll_interval=0)
+            self.assertEqual(result["status"], "RECONCILE", result)
+            self.assertIn(f"expected {path}", result["reason"])
+            self.assertIn(f"received {command}", result["reason"])
+            self.assertNotIn("private-value", result["reason"])
+            self.assertLess(len(result["reason"]), 600)
+
     def test_native_start_message_farms_work_out_and_the_plain_one_does_not(self):
         """Only a native author, the judge and not the typist, is told to call the unit helper."""
         plain = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
@@ -684,6 +724,10 @@ class EmberRunnerTests(unittest.TestCase):
         selectors = "tests/test_a.py tests/test_b.py::test_two"
         trailer = f"Proof: {selectors}"
         ember_runner.check_push_trailer("Update\n\n" + trailer, selectors)
+        with self.assertRaises(ember_runner.ProofError) as missing:
+            ember_runner.check_push_trailer("Update", selectors)
+        self.assertIn(f"expected {selectors}", str(missing.exception))
+        self.assertIn("received <missing>", str(missing.exception))
         for suffix in ("", "Proof:", "Proof: tests/test_a.py", trailer + "\nproof: x", trailer + "\n\nbody",
                        trailer + "\n extra.py", trailer + "\n\n" + trailer):
             with self.subTest(suffix=suffix), self.assertRaises(ember_runner.ProofError):

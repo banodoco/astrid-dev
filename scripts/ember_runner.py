@@ -434,13 +434,22 @@ def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
             and proof_workflow == DEFAULT_PROOF_WORKFLOW)
 
 
+def _proof_difference(expected: str, values: list[str]) -> str:
+    """Keep author input bounded and redacted in durable refusal records."""
+    def display(value: str) -> str:
+        return _cut(redact(" ".join(value.split())), 400) or "<missing>"
+
+    return f"expected {display(expected)}, received {display(' | '.join(values))}"
+
+
 def check_push_trailer(message, selectors, *, repo=None):
     """Match the stock Agent and App workflows' git trailer parser, without a card fallback."""
     parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
     values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
     if (parsed.returncode or not selectors or values != [selectors]
             or len(re.findall(r"^Proof[ \t]*:", message, re.I | re.M)) != 1):
-        raise ProofError("expected exactly one matching Proof trailer on the pushed commit")
+        raise ProofError("expected exactly one matching Proof trailer on the pushed commit. "
+                         + _proof_difference(selectors, values))
     if repo == "banodoco/astrid-app" and not all(_APP_SELECTOR_RE.fullmatch(word) for word in selectors.split()):
         raise ProofError("expected App focused proof Vitest file selectors")
 
@@ -2193,10 +2202,12 @@ def run_card(
 
         def verify_selectors():
             expected = extract_proof_selectors("", spec.proof, spec.repo)
-            if (not selectors or len(_PROOF_TRAILER_RE.findall(commit_msg)) > 1
+            trailers = _PROOF_TRAILER_RE.findall(commit_msg)
+            if (not selectors or len(trailers) > 1
                     or (expected and not proof_selectors_match(
                         selectors, expected, repo=spec.repo, scope=spec.scope, worktree=worktree_path))):
-                raise ProofError("missing focused selectors or Proof trailer differs from the card")
+                raise ProofError("missing focused selectors or Proof trailer differs from the card. "
+                                 + _proof_difference(expected, trailers))
             if event == "push":
                 check_push_trailer(commit_msg, selectors, repo=spec.repo)
 
