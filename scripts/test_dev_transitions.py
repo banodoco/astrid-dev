@@ -921,11 +921,73 @@ class DevPackVenuePairsTests(unittest.TestCase):
             # The merge exists only in the pack repository, as it does on GitHub.
             if path == f"/repos/banodoco/poms_packs/commits/{self.MERGE}":
                 return {"sha": self.MERGE}
-            raise ValueError(f"not a recorded repository: {path}")
+            raise ValueError(f"gh api GET {path} failed without credentials http=404")
 
         with mock.patch.object(dev, "_dev_api", side_effect=fake_api):
             repository, branch = dev._dev_merge_repository(ctx, self.MERGE, None, row)
         self.assertEqual((repository, branch), ("banodoco/poms_packs", "main"))
+
+
+class DevMergeRepositoryTransientErrorTests(unittest.TestCase):
+    """A transient Dev API failure is never reported as a missing commit (#5476, RM#22/8137747536).
+
+    `_dev_merge_repository` searched the plan's recorded repositories and swallowed every
+    `ValueError`, so one broker blip refused all seven Plan 142 `R1.x` cards with
+    `CHECK [142] R1.x: unmerged dependencies … merge <sha> is not a commit in the plan's
+    recorded repositories`, nearly writing that verdict into `tasks.md` (`#4869/8137630724`).
+    """
+
+    MERGE = "a" * 40
+
+    def _ctx(self):
+        return SimpleNamespace(repository="banodoco/astrid-agent", number=142)
+
+    def test_a_genuine_404_still_continues_to_the_next_recorded_repository(self):
+        import otto_dev
+        from unittest import mock
+
+        pairs = {"banodoco/astrid-agent": "release/19/plan-142",
+                 "banodoco/astrid-app": "release/19/plan-142"}
+
+        def api(method, path):
+            if path == f"/repos/banodoco/astrid-app/commits/{self.MERGE}":
+                return {"sha": self.MERGE}
+            raise ValueError(f"gh api GET {path} failed without credentials http=404")
+
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value=pairs), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            self.assertEqual(otto_dev._dev_merge_repository(self._ctx(), self.MERGE),
+                             ("banodoco/astrid-app", "release/19/plan-142"))
+
+    def test_a_transport_failure_propagates_instead_of_reading_as_a_missing_commit(self):
+        import otto_dev
+        from unittest import mock
+
+        pairs = {"banodoco/astrid-agent": "release/19/plan-142"}
+
+        def api(method, path):
+            raise ValueError(f"gh api GET {path} failed http=503 attempt=2 elapsed=1.00s")
+
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value=pairs), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            with self.assertRaises(ValueError) as caught:
+                otto_dev._dev_merge_repository(self._ctx(), self.MERGE)
+        self.assertIn("http=503", str(caught.exception))
+        self.assertNotIn("is not a commit", str(caught.exception))
+
+    def test_a_404_when_no_recorded_repository_holds_the_merge_is_still_refused(self):
+        import otto_dev
+        from unittest import mock
+
+        pairs = {"banodoco/astrid-agent": "release/19/plan-142"}
+
+        def api(method, path):
+            raise ValueError(f"gh api GET {path} failed without credentials http=404")
+
+        with mock.patch.object(otto_dev, "_dev_branch_pairs", return_value=pairs), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            with self.assertRaisesRegex(ValueError, "is not a commit in the plan's recorded"):
+                otto_dev._dev_merge_repository(self._ctx(), self.MERGE)
 
 
 class DevPackVenueReviewRangesTests(unittest.TestCase):

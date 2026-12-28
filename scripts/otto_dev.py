@@ -4861,6 +4861,25 @@ def _dev_remote_tip(repository, branch):
     return tip
 
 
+_DEV_COMMIT_MISSING = re.compile(r"\bhttp=(?:404|422)\b")
+
+
+def _dev_commit_missing(exc):
+    """True only when GitHub itself said this commit is not in this repository.
+
+    Every other `_dev_api` failure — a 5xx, a timeout, or `gh_cache` exhausting
+    its retry against a broker blip — is a transport failure. Reading one as a
+    missing commit refused every Plan 142 card with a false
+    `merge <sha> is not a commit in the plan's recorded repositories`
+    (`CHECK [142] R1.x: unmerged dependencies`), nearly writing that to
+    `tasks.md` (#5476, RM#22/8137747536).
+    """
+    status = getattr(exc, "status", None)
+    if isinstance(status, int) and not isinstance(status, bool):
+        return status in (404, 422)
+    return bool(_DEV_COMMIT_MISSING.search(str(exc)))
+
+
 def _dev_merge_repository(ctx, merge, run=None, row=None):
     """The recorded plan repository holding `merge`, and its recorded plan branch.
 
@@ -4878,7 +4897,9 @@ def _dev_merge_repository(ctx, merge, run=None, row=None):
     for repository in candidates:
         try:
             commit = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
-        except ValueError:
+        except ValueError as exc:
+            if not _dev_commit_missing(exc):
+                raise
             continue
         if isinstance(commit, dict) and commit.get("sha") == merge:
             found.append(repository)
