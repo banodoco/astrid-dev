@@ -57,6 +57,79 @@ def _section_lines(text: str, name: str, pattern: re.Pattern) -> list[int]:
             if pattern.fullmatch(line)]
 
 
+#: The bold header fields each record's authoritative Markdown writes. A kind
+#: exposes exactly the fields its own header authors, so `otto pulse` reads the
+#: board, status, owner and wait from the authored record and never a guess.
+_PROJECT_FIELDS = ("Project", "Goal", "Status", "Owner", "Estimate", "Waiting on")
+_RELEASE_FIELDS = ("Release", "State", "Kind", "Release lead", "Opened")
+_LANE_FIELDS = ("Lane", "Releases", "State", "Go", "Orchestrator", "Reviewer", "Board")
+#: The first backticked role or login a header names, so a prose lead line still
+#: yields one addressable owner (`release-19-lead`) rather than a paragraph.
+_ROLE_TOKEN = re.compile(r"`([\w.-]+)`")
+
+
+def _header_region(text: str) -> str:
+    """The record's header block: everything before the first level-2 heading."""
+    return re.split(r"^## ", text, maxsplit=1, flags=re.M)[0]
+
+
+def _header_fields(text: str, names: tuple[str, ...], provenance: str
+                   ) -> tuple[dict[str, str], dict[str, SourceLocation]]:
+    """The bold header fields ``names`` writes, with their authored line numbers.
+
+    A field the header does not write is left out, so a partial record stays
+    loadable and the domain checks keep owning its missing-field diagnostic. A
+    duplicated field keeps its first occurrence, as the canonical readers do.
+    """
+    fields: dict[str, str] = {}
+    locations: dict[str, SourceLocation] = {}
+    for index, line in enumerate(_header_region(text).splitlines(), 1):
+        match = re.fullmatch(r"\*\*(.+?):\*\*[ \t]*(.*)", line)
+        if match is None or match.group(1) not in names or match.group(1) in fields:
+            continue
+        fields[match.group(1)] = match.group(2).strip()
+        locations[match.group(1)] = SourceLocation(provenance, index)
+    return fields, locations
+
+
+def _responsible(value: str | None) -> str | None:
+    """The role or login a header names, else its whole prose value."""
+    if not value:
+        return value
+    match = _ROLE_TOKEN.search(value)
+    return match.group(1) if match else value
+
+
+def _release_lead_board(text: str, provenance: str
+                        ) -> tuple[str | None, SourceLocation | None]:
+    """A release brief's own Lead board, from the ``## Lanes`` table's Lead row.
+
+    The release Lead row is the one authored place that names the board its Lead
+    keeps, so the record carries that release's board alone; a row that has not
+    opened one (`not opened`) names none, and a release with no ``## Lanes``
+    table declares no board at all.
+    """
+    heading = re.search(r"^## Lanes\s*$", text, re.M)
+    if heading is None:
+        return None, None
+    raw = section_after_match(text, heading, boundary=r"^## ", flags=re.M)
+    first = _line(text, heading.end() + len(raw) - len(raw.lstrip()))
+    header: list[str] = []
+    for offset, line in enumerate(raw.strip().splitlines()):
+        if not line.strip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not header:
+            header = cells
+            continue
+        if len(cells) != len(header) or all(re.fullmatch(r"[-: ]*", cell) for cell in cells):
+            continue
+        row = dict(zip(header, cells))
+        if row.get("Lane") == "Lead" and re.search(r"#\d+", row.get("Board", "")):
+            return row["Board"], SourceLocation(provenance, first + offset)
+    return None, None
+
+
 def _goal_locations(text: str, provenance: str, items: list[dict]) -> list[SourceLocation]:
     # parse_subject has already validated this section and the ordered items.
     # Use its own heading patterns, including its whitespace trimming, solely
@@ -202,8 +275,12 @@ def _collect_delivery(root: Path) -> tuple[
         # that has no title. Prefer the actual H1 when one is present.
         declaration = (VISION_GAPS if declared_links else VISION_ROLE).search(plan_text)
         heading = re.search(r"^# .+$", plan_text, re.M)
+        # Expose the plan's own header fields so `otto pulse` reads its status,
+        # owner and wait from the authored record, never a guess.
+        fields, field_locations = _header_fields(plan_text, _PROJECT_FIELDS, provenance)
         records.append(Record(project, SourceLocation(
-            provenance, _line(plan_text, (heading or declaration).start()))))
+            provenance, _line(plan_text, (heading or declaration).start())),
+            fields=fields, field_locations=field_locations))
         if not declared_links:
             enablers.append(project)
         else:
@@ -259,9 +336,21 @@ def _collect_delivery(root: Path) -> tuple[
         state = brief["state"]
         if state == "Draft" and re.match(r"\d", brief["opened"] or ""):
             state = "Active"
+        # The release's own header (Owner, Status) plus its ## Lanes Lead row
+        # name the state and board `otto pulse` reads, so only a release that
+        # opened a board declares one.
+        fields, field_locations = _header_fields(text, _RELEASE_FIELDS, provenance)
+        if (lead := _responsible(fields.get("Release lead"))):
+            fields["Owner"], field_locations["Owner"] = lead, field_locations["Release lead"]
+        heading_location = SourceLocation(provenance, _line(text, heading.start()))
+        fields["Status"] = state
+        field_locations["Status"] = field_locations.get("State", heading_location)
+        board, board_location = _release_lead_board(text, provenance)
+        if board:
+            fields["Board"], field_locations["Board"] = board, board_location
         records.append(Record(
             release, SourceLocation(provenance, _line(text, heading.start())),
-            title=brief["title"], status=state))
+            title=brief["title"], status=state, fields=fields, field_locations=field_locations))
         membership_lines = _section_lines(text, "Included plans", RELEASE_PLAN_LINE)
         for membership, line in zip(brief["plans"], membership_lines, strict=True):
             number, folder = membership["number"], membership["folder"]
@@ -308,8 +397,15 @@ def _collect_delivery(root: Path) -> tuple[
         states = {release_states[ref] for ref in releases}
         status = ("closed" if brief["state"] == "done" else brief["state"] if "Active" in states
                   else "historical" if states == {"Released"} else "queued")
-        records.append(Record(lane, SourceLocation(
-            provenance, _line(text, text.index("**Lane:**"))), status=status))
+        # The lane brief's own header names its board, orchestrator and status;
+        # exposing them lets `otto pulse` read the lane's coordination surface.
+        fields, field_locations = _header_fields(text, _LANE_FIELDS, provenance)
+        if (orchestrator := _responsible(fields.get("Orchestrator"))):
+            fields["Owner"], field_locations["Owner"] = orchestrator, field_locations["Orchestrator"]
+        lane_location = SourceLocation(provenance, _line(text, text.index("**Lane:**")))
+        fields["Status"], field_locations["Status"] = status, field_locations.get("State", lane_location)
+        records.append(Record(lane, lane_location, status=status, fields=fields,
+                              field_locations=field_locations))
         releases_line = _line(text, text.index("**Releases:**"))
         links.extend(Relationship(release, "has-lane", lane, "delivery",
                                   provenance, releases_line) for release in releases)

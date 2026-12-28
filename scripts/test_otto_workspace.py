@@ -235,5 +235,62 @@ assert changed_projects(base, root) == {'115-new'}
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+class AdapterDeclaresBoardStatusOwnerAndWaitTests(unittest.TestCase):
+    """The records `otto pulse` reads a board, status, owner and wait from.
+
+    A release or lane that names no board must declare none, every declared
+    field must carry its authored location (`otto records` refuses one that does
+    not), and a project's `Status` is exposed as the word its plan authors.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from otto.records import load_records
+        cls.batch = load_records(load_workspace(Path(__file__).resolve().parent.parent))
+        cls.records = {str(record.ref): record for record in cls.batch.records}
+
+    def record(self, ref):
+        self.assertIn(ref, self.records)
+        return self.records[ref]
+
+    def test_active_release_declares_its_own_lead_board(self):
+        fields = self.record("release:19").fields
+        self.assertIn("#5140", fields["Board"])
+        self.assertEqual(fields["Status"], "Active")
+        self.assertEqual(fields["Owner"], "release-19-lead")
+
+    def test_every_open_release_lane_declares_its_board(self):
+        boards = {"timeline-integration": "#4076", "molten-workspace": "#5141",
+                  "generation-speed": "#5142", "open-h3": "#5678"}
+        for lane, board in boards.items():
+            fields = self.record(f"lane:{lane}").fields
+            self.assertIn(board, fields["Board"], lane)
+            self.assertEqual(fields["Status"], "running", lane)
+
+    def test_lane_names_its_orchestrator_as_its_owner(self):
+        fields = self.record("lane:generation-speed").fields
+        self.assertEqual(fields["Owner"], "generation-speed-orchestrator")
+        self.assertIn("generation-speed-orchestrator", fields["Orchestrator"])
+
+    def test_a_release_that_has_not_opened_a_board_declares_none(self):
+        # Releases 12-15 keep no ## Lanes table and 20-22 name "not opened", so
+        # no retired or unopened release board can be read as active work.
+        for ref in ("release:12", "release:13", "release:14", "release:15",
+                    "release:20", "release:21", "release:22"):
+            self.assertNotIn("Board", self.record(ref).fields, ref)
+
+    def test_project_declares_status_owner_and_wait(self):
+        fields = self.record("project:39").fields
+        self.assertEqual(fields["Status"], "queued")
+        self.assertEqual(fields["Owner"], "Unassigned")
+        self.assertIn("D14", fields["Waiting on"])
+        self.assertEqual(self.record("project:148").fields["Status"], "active")
+
+    def test_every_declared_field_carries_its_authored_location(self):
+        for record in self.batch.records:
+            self.assertEqual(set(record.fields) - set(record.field_locations), set(),
+                             f"{record.ref} declares a field with no location")
+
+
 if __name__ == "__main__":
     unittest.main()
