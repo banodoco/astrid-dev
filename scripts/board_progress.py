@@ -35,7 +35,7 @@ RESOLUTION = re.compile(rf"^resolved: (\S+) ({URL})$")
 # may resolve its own loop. A comment or review anchor is a downstream
 # artifact, so citing it again unchanged stays a self-echo.
 SUBJECT = re.compile(r"\Ahttps://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/[1-9][0-9]*\Z")
-STAGES = {"diagnosed", "ready", "started", "implemented", "tested", "accepted", "integrated", "shipped"}
+STAGES = {"diagnosed", "ready", "started", "implemented", "tested", "accepted", "integrated", "closed", "shipped"}
 
 
 def closes_subject(url):
