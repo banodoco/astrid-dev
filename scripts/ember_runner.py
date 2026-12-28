@@ -430,8 +430,38 @@ def dispatch_focus(repo, task_branch, selectors, deadline, proof_workflow=DEFAUL
 
 
 def automatic_focus(repo, task_branch, proof_workflow=DEFAULT_PROOF_WORKFLOW):
-    return (repo in {"banodoco/astrid-agent", "banodoco/astrid-app"} and task_branch.startswith("task/")
+    return (repo in {"banodoco/astrid-agent", "banodoco/astrid-app", "banodoco/astrid-runtime"}
+            and task_branch.startswith("task/")
             and proof_workflow == DEFAULT_PROOF_WORKFLOW)
+
+
+def _check_runtime_push(git, base_sha):
+    """Check Runtime's stock trigger at the actual starting commit, including retries.
+
+    The default branch's workflow can differ from a plan branch. Only recognize
+    the known task-only push stanza, without path filters or an implicit fallback
+    to workflow_dispatch on a host that may lack permission.
+    """
+    path = f".github/workflows/{DEFAULT_PROOF_WORKFLOW}"
+    result = _run([*git, "show", f"{base_sha}:{path}"], check=False)
+    in_events = in_push = False
+    filters = []
+    for raw in result.stdout.splitlines():
+        line = raw.partition("#")[0].rstrip()
+        if not line:
+            continue
+        if not line.startswith(" "):
+            in_events = line in ("on:", "'on':", '"on":')
+            in_push = False
+        elif in_events and not line.startswith("   "):
+            in_push = line == "  push:"
+        elif in_push:
+            filters.append(line.strip())
+    trigger = "\n".join(filters)
+    if result.returncode or not re.fullmatch(
+            r"""branches: *(?:\[ *(["']?)task/\*\*\1 *\]|\n- (["']?)task/\*\*\2)""", trigger):
+        raise _WorkerBlocked(f"cannot verify {path} push trigger for task/** at {base_sha}. "
+                             "Check the Runtime workflow before starting an author")
 
 
 def _proof_difference(expected: str, values: list[str]) -> str:
@@ -443,7 +473,7 @@ def _proof_difference(expected: str, values: list[str]) -> str:
 
 
 def check_push_trailer(message, selectors, *, repo=None):
-    """Match the stock Agent and App workflows' git trailer parser, without a card fallback."""
+    """Match the stock Agent, App and Runtime workflows' Git trailer parser without a card fallback."""
     parsed = _run(["git", "interpret-trailers", "--parse"], input_text=message, check=False)
     values = [line[6:].strip() for line in parsed.stdout.splitlines() if line.lower().startswith("proof:")]
     if (parsed.returncode or not selectors or values != [selectors]
@@ -2066,6 +2096,8 @@ def run_card(
               str(worktree_path), start_ref])
         created = True
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
+        if spec.repo == "banodoco/astrid-runtime" and automatic_focus(spec.repo, task_branch, proof_workflow):
+            _check_runtime_push(git, base_sha)
 
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
                                           provider="codex-bound" if codex_binding else provider,

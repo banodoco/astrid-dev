@@ -412,7 +412,7 @@ class EmberRunnerTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._seed_remote(root, "astrid-runtime")
+            self._seed_remote(root, "astrid-runtime", workflow='on:\n  push:\n    branches: ["task/**"]\n')
             for name, value in (("user.email", "t@example.com"), ("user.name", "Test")):
                 subprocess.run(["git", "-C", str(root / "base/astrid-runtime"), "config", name, value],
                                check=True)
@@ -516,7 +516,7 @@ class EmberRunnerTests(unittest.TestCase):
             ember_runner.load_card_spec(Path("/nonexistent"), "141", "EX-2",
                                         repo_override="banodoco/astrid-app")
 
-    def _seed_remote(self, tmp_path, repo_short="astrid-dev"):
+    def _seed_remote(self, tmp_path, repo_short="astrid-dev", *, workflow=None):
         """A bare remote carrying the plan branch, plus the base clone the runner reads."""
         remote_repo = tmp_path / "remote" / f"{repo_short}.git"
         remote_repo.parent.mkdir(parents=True, exist_ok=True)
@@ -532,6 +532,11 @@ class EmberRunnerTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(seed), "checkout", "-b", "release/17/plan-125"], check=True,
                        capture_output=True)
         (seed / "plan.md").write_text("plan\n", encoding="utf-8")
+        if workflow is not None:
+            path = seed / ".github/workflows/focused-proof.yml"
+            path.parent.mkdir(parents=True)
+            path.write_text(workflow, encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", str(path)], check=True)
         subprocess.run(["git", "-C", str(seed), "add", "plan.md"], check=True)
         subprocess.run(["git", "-C", str(seed), "commit", "-m", "plan record"], check=True,
                        capture_output=True)
@@ -624,14 +629,14 @@ class EmberRunnerTests(unittest.TestCase):
         """A card in a repository without focused-proof.yml posts BLOCKED instead of crashing."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            remote_repo, _ = self._seed_remote(tmp_path, repo_short="astrid-runtime")
-            spec = self._spec(repo="banodoco/astrid-runtime")
+            remote_repo, _ = self._seed_remote(tmp_path, repo_short="manual-product")
+            spec = self._spec(repo="banodoco/manual-product")
             seen = {"gh_calls": []}
             fake = self._gh_stub(seen, pulls=[], runs=[], api_404=True)
             result = self._run_card(spec, tmp_path, fake)
 
             self.assertEqual(result["status"], "BLOCKED")
-            self.assertIn("banodoco/astrid-runtime has no focused-proof.yml to dispatch", result["reason"])
+            self.assertIn("banodoco/manual-product has no focused-proof.yml to dispatch", result["reason"])
             self.assertIn("BLOCKED RS1.18", result["post"])
             self.assertIn("task/125/RS1.18", result["post"])
             self.assertNotIn("secret-test-key", result["post"])
@@ -775,8 +780,24 @@ class EmberRunnerTests(unittest.TestCase):
                 with self.subTest(invalid=invalid), self.assertRaises(ember_runner.ProofError):
                     ember_runner.focus_green(repo, branch, head, invalid, run["id"], 100, run["path"], event="push")
 
+    def test_runtime_checks_the_actual_task_trigger_before_starting_an_author(self):
+        for workflow in (None, "on:\n  workflow_dispatch:\n", 'on:\n  push:\n    branches: ["main"]\n',
+                         'on:\n  push:\n    branches: ["task/**"]\n    paths: ["docs/**"]\n'):
+            with self.subTest(workflow=workflow), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._seed_remote(root, "astrid-runtime", workflow=workflow)
+                seen = {"gh_calls": []}
+                spec = self._spec(repo="banodoco/astrid-runtime", proof="tests/test_element_preview_tasks.py")
+                result = self._run_card(spec, root, self._gh_stub(seen, pulls=[], runs=[]))
+                self.assertEqual(result["status"], "BLOCKED")
+                self.assertIn("task/**", result["reason"])
+                self.assertNotIn("head", seen)
+                self.assertFalse(any(cmd[2].endswith("/dispatches") for cmd, _ in seen["gh_calls"]))
+
     def test_manual_proof_routes_keep_the_dispatch_receipt(self):
-        for repo, branch, workflow in (("banodoco/astrid-runtime", "task/126/TS-2", "focused-proof.yml"),
+        for repo, branch, workflow in (("banodoco/manual-product", "task/126/TS-2", "focused-proof.yml"),
+                                       ("banodoco/astrid-runtime", "main", "focused-proof.yml"),
+                                       ("banodoco/astrid-runtime", "task/126/TS-2", "custom.yml"),
                                        ("banodoco/astrid-app", "other", "focused-proof.yml"),
                                        ("banodoco/astrid-app", "task/126/TS-2", "custom.yml"),
                                        ("banodoco/astrid-agent", "other", "focused-proof.yml"),
@@ -796,7 +817,7 @@ class EmberRunnerTests(unittest.TestCase):
                         {"conclusion": "failure"}, {"status": "in_progress"}]:
             with self.subTest(changed=changed), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                self._seed_remote(root, "astrid-runtime")
+                self._seed_remote(root, "manual-product")
                 seen = {"gh_calls": []}
                 fake = self._gh_stub(seen, pulls=[], runs=[])
 
@@ -807,7 +828,7 @@ class EmberRunnerTests(unittest.TestCase):
                     return dict(self._product_run(seen["head"], repository={"full_name": repo}), **changed)
 
                 with mock.patch.object(ember_runner, "_proof_api", side_effect=api):
-                    result = self._run_card(self._spec(repo="banodoco/astrid-runtime", proof="Unit tests"),
+                    result = self._run_card(self._spec(repo="banodoco/manual-product", proof="Unit tests"),
                                             root, fake, timeout_seconds=1)
                 self.assertEqual(result["status"], "BLOCKED")
                 self.assertTrue(result["reason"])
@@ -817,7 +838,7 @@ class EmberRunnerTests(unittest.TestCase):
     def test_product_rejects_trailer_substitution_before_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._seed_remote(root, "astrid-runtime")
+            self._seed_remote(root, "astrid-runtime", workflow='on:\n  push:\n    branches: ["task/**"]\n')
             seen = {"gh_calls": []}
             spec = self._spec(repo="banodoco/astrid-runtime", proof="tests/test_required.py::test_case")
             result = self._run_card(spec, root, self._gh_stub(seen, pulls=[], runs=[]))

@@ -170,13 +170,40 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.listings, 0)
         self.post.assert_called_once()
 
-    def use_product_route(self, repo="banodoco/astrid-runtime", proof="tests/test_inputs.py"):
+    def use_product_route(self, repo="banodoco/manual-product", proof="tests/test_inputs.py"):
         spec = self.spec = replace(self.spec, repo=repo, proof=proof)
         self.load.return_value = spec
         self.permit["cards"][self.key]["repo"] = spec.repo
         self.args.execute.write_text(json.dumps(self.permit))
         self.job = replace(self.job, spec=spec, authority=d.proof_authority(self.permit, spec))
         self.run.update(repository={"full_name": spec.repo}, event="workflow_dispatch")
+
+    def test_runtime_task_waits_for_exact_push_and_resumes_without_dispatch(self):
+        self.use_product_route("banodoco/astrid-runtime", "tests/test_element_preview_tasks.py")
+        self.run.update(event="push", head_commit=dict(id=self.head, message=f"Update\n\nProof: {self.spec.proof}"))
+        self.api.side_effect = [{"total_count": 0, "workflow_runs": []}]
+        initial = self.start()
+        self.assertEqual((initial["proof_event"], initial["proof_state"]), ("push", "listing"))
+        self.api.side_effect = self.hosted
+        d.tick(self.args)
+        row = self.receipt()
+        self.assertEqual((row["status"], row["run_id"], row["attempt"]),
+                         ("READY-PROOF", self.run["id"], initial["attempt"]))
+        self.assertEqual(self.dispatches, [])
+        self.worker.assert_called_once()
+        self.post.assert_called_once()
+
+    def test_runtime_keeps_the_event_of_an_existing_manual_run(self):
+        self.use_product_route("banodoco/astrid-runtime")
+        with patch.object(d.runner, "automatic_focus", return_value=False):
+            initial = self.start()
+        d.tick(self.args)
+        row = self.receipt()
+        self.assertEqual((row["status"], row["run_id"], row["proof_event"]),
+                         ("READY-PROOF", initial["run_id"], "workflow_dispatch"))
+        self.assertEqual(len(self.dispatches), 1)
+        self.assertEqual(self.listings, 0)
+        self.post.assert_called_once()
 
     def test_manual_product_keeps_one_dispatch_and_polls_its_receipt(self):
         self.use_product_route()
