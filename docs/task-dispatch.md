@@ -69,13 +69,23 @@ python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --prefli
 python3 scripts/task_dispatch.py --lane "$LANE" --native-astra "$MODEL" --execute "$PERMIT" --limit 1 --detach
 ```
 
+**Announce the consumer before reserving.** A native card is reserved only while a fresh, eligible consumer can take it inside the take window. Announce the supervising session once with `--supervise`, and refresh it on each wake:
+
+```sh
+python3 scripts/task_dispatch.py --lane "$LANE" --supervise "$MODEL" --agent "$NAME" --next-wake "$MINUTES" --state-dir "$STATE"
+```
+
+A consumer is eligible when its process is still running, it serves this lane, it runs the permitted model (or `*` for a supervising parent that runs whatever the lane's bindings name), it is not already busy with another holder, and its next wake falls inside the window. With none eligible the pass refuses the card with the reason and the next responsible actor — `REFUSED <plan>/<card>: ... Fix: ...` — and claims nothing. A pass never starts a competing scheduler: it waits for a consumer to announce itself.
+
 Started with `--detach`, the second process outlives your turn and waits through the handoff. Take each waiting handoff as soon as `--status` lists it: in this turn, or at the next wake after a turn ends. Use its `--state-dir` in a second terminal on that host. Act immediately on a RUNNING receipt with a prompt. The default 45 minutes covers the author and local tests. [Hosted product proof](#follow-hosted-product-proof) has its own clock.
 
 ```sh
 python3 scripts/task_dispatch.py --status
-python3 scripts/task_dispatch.py --take-native "$HOLDER" --agent "$NAME"
-python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"
+python3 scripts/task_dispatch.py --take-native "$HOLDER" --agent "$NAME" --native-model "$MODEL"
+python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" --native-model "$MODEL" < "$FINAL_MESSAGE"
 ```
+
+`--status` reports each native handoff under `native.handoffs` with what its own evidence proves, kept apart: the existing holder, the minutes waited, the actual take deadline, when it was taken, the claimed model, the observed model (`--native-model`), the first real output, the latest checkpoint and the terminal response. Its `state` is `waiting` (published, no take, inside the deadline), `taken` (a named author has it and has shown output), `replied` (the author delivered its final message), `timed-out` (the deadline passed with no take — re-notify the supervisor) or `unverified` (taken, with no reply and no output: check the retained workspace and any late reply before another writer). A reservation, an ACK and a wake each prove different things, and none proves the model that ran; a quiet parent, a futex or absent child processes never turns elapsed time into permission to reassign.
 
 1. Choose a fresh short agent name. Take the prompt once. If already taken, check the existing agent with the original parent.
 2. Between take and reply, use the parent’s native subagent tool with a fresh context, that name, the returned model and effort. Send the exact instructions and absolute worktree path. Confirm the base. The agent edits only permitted files, runs the checks and leaves Git metadata alone.
@@ -84,8 +94,10 @@ python3 scripts/task_dispatch.py --reply-native "$HOLDER" --agent "$NAME" < "$FI
 **A relay for a process-run author.** When the author is one the host can run itself (a `glm_runner.py` attempt, an `omp` worker), use `--relay-native` with `--detach` instead of a take turn and a reply turn. It takes the handoff, runs `--author` with `{prompt}`, `{worktree}`, `{holder}` and `{final}` filled from it, and posts the author's final message — its `{final}` file, or its stdout — as the reply when it exits. One detached process then owns take, author and reply, so a turn that ends before the author returns cannot strand a finished result (`#6437` item 3; TOOL-FAULT `RM#22/8140468166`). Its `--status` entry stops reading as waiting as soon as the relay takes it. The author runs in the worktree, so a relative argument that names a file of the astrid-dev checkout — the `scripts/glm_runner.py` above — is resolved against that checkout; an absolute command and a relative path only the worktree holds are passed through unchanged.
 
 ```sh
-python3 scripts/task_dispatch.py --relay-native "$HOLDER" --agent "$NAME" --detach --author "python3 scripts/glm_runner.py run --worktree {worktree} --prompt-file {prompt} --output {final} --ledger $LEDGER --ceiling $CEILING --label $HOLDER"
+python3 scripts/task_dispatch.py --relay-native "$HOLDER" --agent "$NAME" --native-model "$MODEL" --detach --author "python3 scripts/glm_runner.py run --worktree {worktree} --prompt-file {prompt} --output {final} --ledger $LEDGER --ceiling $CEILING --label $HOLDER"
 ```
+
+The relay keeps the author's own output beside the prompt as it runs, so a later reader sees it working rather than inferring progress from elapsed time or from a process table.
 
 For **reviews**, follow [the review workstream](../agent/roles/manager/review.md). Start an eligible round against exact ranges, then launch a fresh read-only Astra that authored none of the work. Relay its verdict through the authorized review transition once. Never send a reviewer through the author handoff. If capacity runs out, keep the review stop and let independent work proceed.
 
@@ -103,6 +115,8 @@ Use the [supervised first pass](#prepare-a-supervised-first-pass) with the follo
 | review | `aws/us.openai.gpt-6.3-astra` on `aws`, `high` | `native` via the supervising parent |
 
 Preflight the ordinary pass for N and the `--native-parent` pass for X and S using the same permit and state. N requires the [Modal setup and ledger](glm-runner.md) even during a free Ember window. Verify the deployment accepts the exact versioned ID. Missing or conflicting OMP model evidence blocks the result. A preflight, ACK or waiting handoff records a request. None proves a provider ran.
+
+Announce the supervising parent as the lane's consumer (`--supervise "*"`) before the pass reserves any X, S or review card, and refresh it on each wake. The parent runs whatever model the lane's bindings name, so `*` is the honest announcement; a named model refuses any card bound to another.
 
 For X, take the handoff and have the supervising parent run the author on the bound `aws/us.anthropic.claude-sonnet-5-5` at its recorded effort through OMP. For S, take the handoff and start a fresh native `gcp/google/gemini-4-neon` author. Verify the returned model and identity before relaying the final reply. Hold any mismatch.
 

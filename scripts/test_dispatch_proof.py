@@ -140,6 +140,27 @@ class HostedProofTests(unittest.TestCase):
         for action in (self.worker, self.claim, self.ack, self.post):
             action.assert_called_once()
 
+    def test_a_native_card_is_refused_before_proof_dispatch_without_a_consumer(self):
+        """#6472 item 1: a native card is never reserved, claimed or pushed for proof while no fresh,
+        eligible consumer can take it; announcing one admits the same card on the next pass."""
+        self.job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model",
+                           effort="max")
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(
+            self.report, holds=[], skipped=[], candidates=([] if self.claim.called else
+                                                          [(self.spec.plan, self.spec.card, "EMBER")])))
+        refused = d.tick(self.args)
+        self.assertIsNone(refused.get("results"))
+        self.assertEqual([entry["task"] for entry in refused["skipped"]], [self.key])
+        self.assertIn("no native consumer announced", refused["skipped"][0]["reason"])
+        for action in (self.worker, self.claim, self.ack, self.post):
+            action.assert_not_called()
+        self.assertEqual(self.dispatches, [])
+        d.announce_consumer(self.args.state_dir, "supervisor", lane=self.spec.lane,
+                            model="example-parent-model")
+        result, = d.tick(self.args)["results"]
+        self.assertEqual(result["status"], "PROOF_PENDING")
+        self.claim.assert_called_once()
+
     def use_app_route(self):
         self.use_product_route("banodoco/astrid-app", "src/editor.test.tsx src/save.test.ts")
         self.run.update(event="push", head_commit=dict(id=self.head, message=f"Update\n\nProof: {self.spec.proof}"))

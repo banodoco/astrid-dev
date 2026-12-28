@@ -1374,6 +1374,286 @@ class TaskDispatchTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     d.main()
 
+    # --- the durable native handoff and its consumer (#6472) --------------------------------
+    #
+    # Two live counterexamples bind this behaviour (banodoco/astrid-dev#5141 comment 8152528983):
+    # (a) Portable Generation R1.14 took a native card at 13:25:28 and its worker and short-session
+    # parent were SIGTERM'd at 13:39:56; the dispatcher kept waiting and later passes deferred
+    # behind its lock. (b) Motion R1.7 took its card at 13:45:50, had a first tool result at
+    # 13:46:05 and 35 successes by 13:51:41. A quiet parent, a futex and absent child processes
+    # cannot tell them apart; only the handoff's own output can.
+
+    NOW = datetime(2026, 12, 28, 13, 5, tzinfo=timezone.utc)
+
+    def handoff(self, holder="native-125-RS1.18-e1", **fields):
+        """One native handoff receipt as a producer writes it, with the prompt directory beside it."""
+        prompt = self.args.state_dir / "prompts" / f"{holder}.txt"
+        prompt.parent.mkdir(parents=True, exist_ok=True)
+        prompt.write_text("instructions", encoding="utf-8")
+        row = dict(plan="125", card="RS1.18", lane="test", holder=holder, repo="banodoco/astrid-dev",
+                   status="RUNNING", transport="native", provider="parent", model="example-parent-model",
+                   prompt=str(prompt), dispatcher_pid=os.getpid(),
+                   waiting_since="2026-12-28T13:00:00+00:00",
+                   take_deadline="2026-12-28T13:10:00+00:00")
+        row.update(fields)
+        return row, prompt
+
+    def save_handoff(self, row, prompt, **journal):
+        """The on-disk receipt and take journal of one handoff, so `relay` sees what a reader does."""
+        (self.args.state_dir / (row["holder"] + ".json")).write_text(json.dumps(row), encoding="utf-8")
+        if journal:
+            prompt.with_name("relay.json").write_text(json.dumps(journal), encoding="utf-8")
+        return row
+
+    def test_a_native_handoff_separates_its_reservation_its_take_and_its_reply(self):
+        """#6472 item 2: a reservation, a wake, a take and a reply prove different things, so the
+        durable handoff keeps the holder, the wait, the deadline, the claimed and observed models,
+        the first output, the checkpoint and the terminal response apart instead of collapsing them
+        into one RUNNING state."""
+        row, prompt = self.handoff()
+        waiting = d.native_handoff(row, now=self.NOW)
+        self.assertEqual((waiting["state"], waiting["agent"], waiting["first_output"]), ("waiting", None, None))
+        self.assertEqual((waiting["holder"], waiting["waited_minutes"], waiting["take_deadline"]),
+                         (row["holder"], 5, "2026-12-28T13:10:00+00:00"))
+        self.assertEqual((waiting["claimed_model"], waiting["observed_model"], waiting["terminal_response"]),
+                         ("example-parent-model", None, "none recorded"))
+        # A take records its own evidence: the named agent, the model it reports and its output.
+        prompt.with_name("author.txt").write_text("author", encoding="utf-8")
+        prompt.with_name("author.log").write_text("COMMIT docs/a\n", encoding="utf-8")
+        prompt.with_name("relay.json").write_text(json.dumps(dict(
+            native_agent="author", model="example-parent-model", identity=d.modal.runner_identity(),
+            taken_at="2026-12-28T13:04:00+00:00", started_at="2026-12-28T13:04:01+00:00")), encoding="utf-8")
+        taken = d.native_handoff(row, now=self.NOW)
+        self.assertEqual((taken["state"], taken["agent"], taken["observed_model"]),
+                         ("taken", "author", "example-parent-model"))
+        self.assertTrue(taken["first_output"])
+        self.assertIn("bytes of author output", taken["checkpoint"])
+        # The reply is the only proof of delivery.
+        prompt.with_name("answer.txt").write_text("COMMIT docs/a\nProof: test_a.py", encoding="utf-8")
+        replied = d.native_handoff(row, now=self.NOW)
+        self.assertEqual((replied["state"], replied["terminal_response"]), ("replied", "delivered"))
+
+    def test_a_lost_notification_leaves_its_native_handoff_timed_out(self):
+        """#6472 item 3: a wake that never reached the supervisor must read as timed-out with the
+        next actor named, not as a handoff still waiting, and re-notifying it revives the window."""
+        row, _ = self.handoff()
+        late = datetime(2026, 12, 28, 13, 11, tzinfo=timezone.utc)
+        timed_out = d.native_handoff(row, now=late)
+        self.assertEqual(timed_out["state"], "timed-out")
+        self.assertIn("take deadline passed with no take", timed_out["reason"])
+        self.assertIn("supervisor missed the wake", timed_out["next_actor"])
+        row["take_deadline"] = "2026-12-28T13:20:00+00:00"
+        self.assertEqual(d.native_handoff(row, now=late)["state"], "waiting")
+
+    def test_a_native_take_whose_taker_died_between_take_and_reply_is_unverified(self):
+        """Portable Generation R1.14 (#6472): a card taken at 13:25:28 whose worker and short-session
+        parent were SIGTERM'd at 13:39:56 left a RUNNING receipt later passes deferred behind. It is
+        unverified — not waiting, not timed-out — and no second take replaces its one writer."""
+        row, prompt = self.handoff(waiting_since="2026-12-28T13:25:00+00:00",
+                                   take_deadline="2026-12-28T13:35:00+00:00",
+                                   native_agent="codex-r19-motion", taken_at="2026-12-28T13:25:28.154000+00:00",
+                                   model="gpt-6.3-astra", observed_model="aws/us.anthropic.claude-sonnet-5-5")
+        prompt.with_name("author.txt").write_text("codex-r19-motion", encoding="utf-8")
+        self.save_handoff(row, prompt, native_agent="codex-r19-motion", exit=-15, model="aws/us.anthropic.claude-sonnet-5-5",
+                          identity=d.modal.process_identity(2 ** 22 + 7),
+                          taken_at="2026-12-28T13:25:28.154000+00:00")
+        handoff = d.native_handoff(row, now=datetime(2026, 12, 28, 13, 40, tzinfo=timezone.utc))
+        self.assertEqual(handoff["state"], "unverified")
+        self.assertIn("exited (code -15)", handoff["reason"])
+        self.assertEqual((handoff["claimed_model"], handoff["observed_model"]),
+                         ("gpt-6.3-astra", "aws/us.anthropic.claude-sonnet-5-5"))
+        self.assertEqual(handoff["terminal_response"], "none recorded")
+        with self.assertRaises(FileExistsError):
+            d.relay(self.args.state_dir, row["holder"], "second")
+
+    def test_a_live_native_take_is_named_by_its_output_not_its_elapsed_time(self):
+        """Motion R1.7 (#6472): a confirmed 13:45:50 take with a first tool result at 13:46:05 and 35
+        successes by 13:51:41 is working, however quiet the parent and however long the wait — its own
+        output is the evidence, and elapsed time past the take grace is no licence to reassign it."""
+        row, prompt = self.handoff(waiting_since="2026-12-28T13:45:00+00:00",
+                                   take_deadline="2026-12-28T13:55:00+00:00",
+                                   native_agent="glm-runner", taken_at="2026-12-28T13:45:50+00:00")
+        prompt.with_name("author.txt").write_text("glm-runner", encoding="utf-8")
+        prompt.with_name("author.log").write_text("35 successes\n", encoding="utf-8")
+        self.save_handoff(row, prompt, native_agent="glm-runner", identity=d.modal.runner_identity(),
+                          taken_at="2026-12-28T13:45:50+00:00", started_at="2026-12-28T13:45:51+00:00",
+                          first_output="2026-12-28T13:46:05+00:00", checkpoint="35 successes by 13:51:41")
+        handoff = d.native_handoff(row, now=datetime(2026, 12, 28, 14, 20, tzinfo=timezone.utc))
+        self.assertEqual(handoff["state"], "taken")
+        self.assertEqual((handoff["first_output"], handoff["checkpoint"]),
+                         ("2026-12-28T13:46:05+00:00", "35 successes by 13:51:41"))
+        # 35 quiet minutes past the take grace it is still one writer: no second take may replace it.
+        with self.assertRaises(FileExistsError):
+            d.relay(self.args.state_dir, row["holder"], "second")
+
+    def test_a_native_handoff_shows_the_model_that_ran_beside_the_one_requested(self):
+        """#6472 item 2: the permit names a requested model and the taker reports the one it ran;
+        both are kept, because a requested model is not evidence of the one that ran."""
+        row, prompt = self.handoff(model="gpt-6.3-astra", managed_profile="modal-v1")
+        self.save_handoff(row, prompt, native_agent="author", model="aws/us.anthropic.claude-sonnet-5-5")
+        handoff = d.native_handoff(row, now=self.NOW)
+        self.assertEqual(handoff["claimed_model"], "gpt-6.3-astra (requested)")
+        self.assertEqual(handoff["observed_model"], "aws/us.anthropic.claude-sonnet-5-5")
+
+    def test_a_native_card_is_refused_before_any_claim_without_a_consumer(self):
+        """#6472 item 1: with no fresh, eligible consumer the pass refuses the card, names the next
+        actor and claims nothing — it never publishes work nobody can take."""
+        self.args.state_dir.mkdir(parents=True, exist_ok=True)
+        ready = d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")
+        self.assertFalse(ready["ready"])
+        self.assertIn("no native consumer announced", ready["reason"])
+        self.assertIn("--supervise", ready["next_actor"])
+        self.stub(d, "current")
+        self.report["candidates"] = [("125", "RS1.18", "START")]
+        self.stub(d, "queue", self.report)
+        claim = self.stub(d, "claim", "progress-url")
+        worker = self.stub(d, "run_one")
+        job = replace(self.job, native=True, provider=d.PARENT, model="example-parent-model", effort="max")
+        with patch.object(d, "prepare", return_value=job):
+            report = d.tick(self.args)
+        claim.assert_not_called()
+        worker.assert_not_called()
+        self.assertIsNone(report.get("results"))
+        refused, = report["skipped"]
+        self.assertEqual(refused["task"], "125/RS1.18")
+        self.assertIn("no native consumer announced", refused["reason"])
+        self.assertIn("--supervise", refused["fix"])
+        # A fresh, eligible consumer announced first admits the same card.
+        d.announce_consumer(self.args.state_dir, "supervisor", lane="test", model="example-parent-model")
+        self.assertTrue(d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")["ready"])
+
+    def test_a_stale_native_consumer_is_refused_and_names_the_restart(self):
+        """#6472 item 1: a consumer whose process is gone cannot take the card — a restart between
+        take and reply leaves a stale identity, and reserving behind it would publish orphaned work."""
+        self.args.state_dir.mkdir(parents=True, exist_ok=True)
+        with patch.object(d.modal, "runner_identity",
+                          return_value=dict(pid=2 ** 22 + 7, started="0:1", host=d.modal._host())):
+            d.announce_consumer(self.args.state_dir, "supervisor", lane="test", model="example-parent-model")
+        ready = d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")
+        self.assertFalse(ready["ready"])
+        self.assertIn("is gone", ready["reason"])
+        self.assertIn("restart the supervising session", ready["next_actor"])
+
+    def test_a_native_consumer_busy_with_another_holder_is_refused(self):
+        """#6472 item 1: a consumer already running another handoff is occupied; reserving a second
+        card behind it would make a second writer."""
+        self.args.state_dir.mkdir(parents=True, exist_ok=True)
+        d.announce_consumer(self.args.state_dir, "supervisor", lane="test", model="example-parent-model",
+                            holder="test-125-RS1.17-e1")
+        ready = d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")
+        self.assertFalse(ready["ready"])
+        self.assertIn("is busy (test-125-RS1.17-e1)", ready["reason"])
+        self.assertIn("second writer", ready["reason"])
+        self.assertIn("wait for the busy consumer", ready["next_actor"])
+
+    def test_a_native_consumer_of_another_model_is_refused(self):
+        """#6472 item 1: a consumer that services another model is not eligible; the pass refuses the
+        card rather than reserve a handoff the consumer cannot run."""
+        self.args.state_dir.mkdir(parents=True, exist_ok=True)
+        d.announce_consumer(self.args.state_dir, "supervisor", lane="test", model="gpt-6.3-astra")
+        ready = d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")
+        self.assertFalse(ready["ready"])
+        self.assertIn("services the permitted model example-parent-model", ready["reason"])
+        self.assertIn("gpt-6.3-astra", ready["reason"])
+        # `*` is the supervising parent: it runs whatever model its lane's bindings name.
+        d.announce_consumer(self.args.state_dir, "parent", lane="test", model=d.ANY_MODEL)
+        self.assertTrue(d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")["ready"])
+
+    def test_a_consumer_that_wakes_past_the_take_deadline_is_refused(self):
+        """#6472 item 1/3: a 60-minute wake cadence cannot take a card the 10-minute take window
+        bounds — the pass refuses it, and a consumer that wakes inside the window is admitted."""
+        self.args.state_dir.mkdir(parents=True, exist_ok=True)
+        d.announce_consumer(self.args.state_dir, "hourly", lane="test", model="example-parent-model",
+                            next_wake=60)
+        ready = d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")
+        self.assertFalse(ready["ready"])
+        self.assertIn("wakes inside the 10-minute take window", ready["reason"])
+        d.announce_consumer(self.args.state_dir, "prompt", lane="test", model="example-parent-model",
+                            next_wake=2)
+        ready = d.native_readiness(self.args.state_dir, lane="test", model="example-parent-model")
+        self.assertTrue(ready["ready"])
+        self.assertEqual(ready["consumer"]["agent"], "prompt")
+
+    def test_overlapping_native_wakes_leave_one_writer_and_one_delivery(self):
+        """#6472 item 3: eight supervisors waking on one handoff take it once — `relay` links the
+        author name into place atomically — and deliver once."""
+        import threading
+
+        job, _ = self.native_job()
+        message = "COMMIT docs/a\nProof: test_a.py"
+        d.announce_consumer(self.args.state_dir, "author", lane=self.spec.lane, model=job.model,
+                            next_wake=30)
+        writers, refused = [], []
+        def take():
+            try:
+                writers.append(d.relay(self.args.state_dir, job.holder, "author"))
+            except FileExistsError as exc:  # the loser of the atomic link
+                refused.append(exc)
+        threads = [threading.Thread(target=take) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual((len(writers), len(refused)), (1, 7))
+        # While it works the consumer is busy with the card, so the next pass refuses a second one.
+        busy = d.native_consumers(self.args.state_dir)["author"]
+        self.assertEqual((busy["holder"], busy["next_wake"] is not None), (job.holder, True))
+        d.relay(self.args.state_dir, job.holder, "author", message)
+        self.assertNotIn("holder", d.native_consumers(self.args.state_dir)["author"])
+        with self.assertRaises(FileExistsError):
+            d.relay(self.args.state_dir, job.holder, "author", message)
+        handoff, = d.native_handoffs(d.receipts(self.args.state_dir))
+        self.assertEqual((handoff["state"], handoff["agent"]), ("replied", "author"))
+        self.assertEqual(handoff["terminal_response"], "delivered")
+
+    def test_a_take_that_wins_the_last_poll_before_the_deadline_is_honoured_once(self):
+        """#6472 item 3: a take that wins just as the pre-take window closes is observed, not
+        discarded — the wait re-reads the handoff under the take lock — and the handoff reads replied."""
+        job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")
+        state = self.args.state_dir
+        prompt = state.parent / "late-take.txt"
+        prompt.write_text("test prompt", encoding="utf-8")
+        message = "COMMIT docs/a\nProof: test_a.py"
+        def take_late(_):
+            d.relay(state, job.holder, "author")
+            d.relay(state, job.holder, "author", message)
+        with patch.object(d.time, "sleep", side_effect=take_late):
+            result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30, worker_budget=0)
+        self.assertEqual(result, message)
+        handoff, = d.native_handoffs(d.receipts(state))
+        self.assertEqual((handoff["state"], handoff["agent"]), ("replied", "author"))
+        with self.assertRaises(FileExistsError):
+            d.relay(state, job.holder, "author", message)
+
+    def test_supervise_announces_the_lane_consumer_and_refreshes_it_on_the_next_wake(self):
+        """#6472 item 1: the command a supervising session runs to announce itself, so a producer can
+        see a fresh, eligible consumer instead of guessing from elapsed time."""
+        argv = ["task_dispatch.py", "--lane", "test", "--supervise", "example-parent-model",
+                "--agent", "supervisor", "--next-wake", "5", "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            self.assertEqual(d.main(), 0)
+        entry = json.loads(out.getvalue())
+        self.assertEqual((entry["lane"], entry["model"]), ("test", "example-parent-model"))
+        self.assertTrue(entry["next_wake"])
+        self.assertEqual(sorted(d.native_consumers(self.args.state_dir)), ["supervisor"])
+
+    def test_a_moved_brief_digest_is_named_for_its_owner_without_rewriting_the_grant(self):
+        """#6472 item 3: a stale grant must not stop a route silently. The failed check names what
+        moved for the authorized owner, and the grant on disk is never rewritten to match."""
+        permit = json.loads(json.dumps(self.permit))
+        before = json.dumps(permit, sort_keys=True)
+        report = dict(self.report, session="another-session", brief_sha256="moved")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaisesRegex(ValueError, "need current dispatcher, brief, activation"):
+                d.validate_permit(permit, report)
+        said = err.getvalue()
+        self.assertIn("session 'deploy' is not the dispatcher's 'another-session'", said)
+        self.assertIn("brief digest hash", said)
+        self.assertIn("re-grant", said)
+        self.assertEqual(json.dumps(permit, sort_keys=True), before)
+
     def test_ledger_beside_receipts_is_not_an_attempt(self):
         """A lane's GLM ledger sits in the state root beside the receipts, whatever its file name."""
         job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")

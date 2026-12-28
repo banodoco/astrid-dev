@@ -138,6 +138,7 @@ class DispatchLoadTests(unittest.TestCase):
                              ("C-0", "deepseek-ai/DeepSeek-V4.1-1216", "deepseek-flash", "cli"))
             (args.state_dir / d.DEEPSEEK_LEDGER).write_text('{"attempts": {}}')
             args.native_parent = True
+            d.announce_consumer(self.state, "supervisor", lane="managed", model=d.ANY_MODEL)
             parent = d.tick(args)
             self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"])
                               for r in parent["results"]],
@@ -159,6 +160,7 @@ class DispatchLoadTests(unittest.TestCase):
         self.assertIn("native handoff requires an approved matching Astra model and transport", [s["reason"] for s in refused])
         self.assertEqual(len(self.boards[101]), 1)
         args.native_astra = permit["astra"]
+        d.announce_consumer(self.state, "supervisor", lane="mixed", model=d.ANY_MODEL)
         native = d.tick(args)
         self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in native["results"]],
                          [("C-1", "high", "native"), ("C-2", "xhigh", "native")])
@@ -185,6 +187,7 @@ class DispatchLoadTests(unittest.TestCase):
         self.assertEqual(d.tick(args)["candidates"], [])
         del args.native_astra
         args.native_parent = True
+        d.announce_consumer(self.state, "supervisor", lane="cloud", model=d.ANY_MODEL)
         parent = d.tick(args)
         self.assertEqual([(r["card"], r["model"], r["effort"], r["transport"], r["provider"])
                           for r in parent["results"]], [("C-2", "example-s-model", "max", "native", "parent")])
@@ -198,6 +201,7 @@ class DispatchLoadTests(unittest.TestCase):
         normal = d.tick(args)
         self.assertEqual([(r["card"], r["transport"]) for r in normal["results"]], [("C-0", "cli"), ("C-1", "cli")])
         args.native_astra = permit["astra"]
+        d.announce_consumer(self.state, "supervisor", lane="split", model=d.ANY_MODEL)
         self.assertEqual([(r["card"], r["effort"], r["transport"]) for r in d.tick(args)["results"]],
                          [("C-2", "xhigh", "native")])
 
