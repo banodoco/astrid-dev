@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -996,7 +997,12 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
            dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
-           take_until_monotonic=take_until)
+           take_until_monotonic=take_until,
+           # The latest this wait may legitimately run, on this host's monotonic clock: the pre-take
+           # grace plus the author's whole budget. A reaper reads it so a live external author — which
+           # runs in another session, so the waiting pass has no child of its own — is never killed
+           # (#6479).
+           native_deadline_monotonic=entered + NATIVE_TAKE_GRACE + budget)
     while not owner.exists() and time.monotonic() < take_until:
         time.sleep(1)
     # A take may have won just before the last poll. Observe its complete
@@ -2750,6 +2756,72 @@ def fast_forward(permit_digest):
               dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_PERMIT_ENV: permit_digest}))
 
 
+# One command may fast-forward its own checkout REFRESH_LIMIT times and rerun. Its next pass starts
+# counting again, so a main that keeps moving made every pass defer and nothing start (issue #6467:
+# three refreshes, zero starts). After DEFER_LIMIT passes in a row have deferred on one scope, the next
+# one admits on the checkout it has — its last-good base — instead of deferring again.
+DEFER_LIMIT = 3
+
+
+def deferrals_path(target):
+    """Where one scope counts the passes that have deferred in a row: beside its pass record, and not a
+    `*.json` file in the passes folder, so no reader of pass records, detached passes or receipts sees it."""
+    return target.with_suffix(".deferred")
+
+
+def deferrals(target):
+    """How many passes in a row have deferred on this scope. None (0) when no pass ever has: a count that
+    is missing, unreadable or not a whole number is none, and a pass that runs clears it again."""
+    try:
+        return int(json.loads(deferrals_path(target).read_text())["deferred"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+
+
+def clear_deferrals(target):
+    """Forget a run of deferrals: the pass that calls this ran on its checkout, current or last-good, so
+    the next run of passes counts from zero. A scope that has deferred nothing has no count to clear."""
+    path = deferrals_path(target)
+    if path.exists():
+        with record_lock(target):
+            path.unlink(missing_ok=True)
+
+
+def defer_or_admit(args, reason):
+    """Count this pass's deferral on its scope and decide it (#6467). While fewer than `DEFER_LIMIT`
+    passes have deferred in a row, the pass defers as it always has. At the limit the run of deferrals is
+    cleared and the pass admits on the checkout it has, naming it: every permit, brief, lane, review, cost
+    and one-writer check is unchanged, and only the checkout read here is stale. Returns the reason it
+    admitted, or None while its caller must defer."""
+    target = pass_record(args)
+    with record_lock(target):
+        count = deferrals(target) + 1
+        if count < DEFER_LIMIT:
+            save(deferrals_path(target), dict(deferred=count, reason=reason,
+                                              since=datetime.now(timezone.utc).isoformat()))
+            return None
+        deferrals_path(target).unlink(missing_ok=True)
+    return f"admitted on {command('git', 'rev-parse', 'HEAD')[:12]} after {count} deferred passes: {reason}"
+
+
+def admit_or_defer(args, raw):
+    """`current_or_refresh`, bounded across passes (#6467). A clean dedicated `main` strictly behind
+    origin/main is fast-forwarded and the same command reruns, at most `REFRESH_LIMIT` times per command.
+    A main that outruns those refreshes had every pass defer and nothing start, so after `DEFER_LIMIT`
+    deferred passes this one admits on its last-good base instead and names it in the pass's report.
+    Returns that reason, or None for a checkout that is current (or was just replaced by its rerun)."""
+    try:
+        current_or_refresh(raw)
+    except RefreshDeferred as exc:
+        admitted = defer_or_admit(args, str(exc))
+        if admitted is None:
+            raise
+        print(f"STALE {pass_record(args).stem}: {admitted}", file=sys.stderr, flush=True)
+        return admitted
+    clear_deferrals(pass_record(args))
+    return None
+
+
 @contextlib.contextmanager
 def records_checkout():
     """A throwaway local clone of ROOT to run one transition in, named by its path. Whatever the
@@ -3313,6 +3385,154 @@ def kept(entries, own=None, final=False):
             if entry != own and not (final and modal.liveness(entry) == modal.GONE)]
 
 
+# One pass runs for one cadence of the scheduler that starts it (`docs/task-dispatch.md`: "Parent check
+# every 30 minutes"). A pass that outlives a whole number of its own cadences, supervising no worker, is
+# wedged: the next tick reaps it (#6467: 82 minutes in `futex_do_wait`, no exit, no lock). A pass doing the
+# work it was admitted for keeps its workers, and the ceiling is therefore only a bound on a pass with none.
+PASS_CADENCE_MINUTES = 30
+PASS_CEILING_CADENCES = 2
+PASS_CEILING_ENV = "ASTRID_DISPATCH_PASS_CEILING"  # Whole minutes, for a lane whose brief runs another.
+PROCESS_START = re.compile(r"^[0-9a-fA-F-]{36}:(\d+)$")  # `glm_runner.process_state`: `<boot id>:<ticks>`.
+BOOT_CLOCK = getattr(time, "CLOCK_BOOTTIME", None)  # What a process's recorded start tick counts from.
+
+
+def pass_ceiling():
+    """The wall-clock ceiling one pass may run for, in seconds: the scheduler's cadence times
+    `PASS_CEILING_CADENCES`. The dispatcher cannot read a lane brief's cadence, so the default is the
+    documented 30-minute check-in, and `PASS_CEILING_ENV` sets the ceiling in whole minutes for a brief
+    that runs another. A value that is not a positive number of minutes counts as the default, named on
+    stderr rather than obeyed."""
+    default = PASS_CADENCE_MINUTES * PASS_CEILING_CADENCES * 60
+    minutes = os.environ.get(PASS_CEILING_ENV, "").strip()
+    if not minutes:
+        return default
+    counted = int(minutes) if minutes.isdigit() else 0
+    if counted < 1:
+        print(f"{PASS_CEILING_ENV}={minutes!r} is not a number of minutes, using "
+              f"{PASS_CADENCE_MINUTES * PASS_CEILING_CADENCES}", file=sys.stderr, flush=True)
+        return default
+    return counted * 60
+
+
+def pass_age(entry):
+    """How long the pass a record's `detached` entry names has run, in seconds, or None when this host
+    cannot tell: another host or PID namespace, no such process, or a start this platform does not record
+    against its own boot clock. Nothing is ever killed on a guess."""
+    if modal.liveness(entry) != modal.ALIVE or BOOT_CLOCK is None:
+        return None
+    start = PROCESS_START.fullmatch(str(entry.get("started") or ""))
+    return None if start is None else time.clock_gettime(BOOT_CLOCK) - int(start.group(1)) / os.sysconf("SC_CLK_TCK")
+
+
+def pass_children(pid):
+    """The live processes `pid` runs, read from every one of its threads' `/proc/<pid>/task/<tid>/children`:
+    a worker is started from a pool thread, not from the thread group's leader. A child that has exited is
+    not running. None when this host cannot read that table, so a pass it cannot judge is never killed."""
+    try:
+        threads = os.listdir(f"/proc/{pid}/task")
+    except OSError:
+        return None
+    live = set()
+    for tid in threads:
+        try:
+            children = Path(f"/proc/{pid}/task/{tid}/children").read_text().split()
+        except OSError:
+            return None
+        for child in children:
+            try:
+                state = modal.process_state(int(child))[1]
+            except (OSError, ValueError):
+                return None
+            if state and state not in ("Z", "X"):
+                live.add(int(child))
+    return sorted(live)
+
+
+def kill_pass(pid):
+    """Kill one wedged pass, with the workers of the session it leads: a pass started with `--detach` leads
+    its own, and one that does not is killed alone rather than taking its caller's session with it. It is
+    already past its ceiling, so nothing waits for a graceful exit. A pass that has meanwhile exited is
+    nothing to kill: its name leaves the record all the same."""
+    try:
+        leader = os.getpgid(pid) == pid
+    except ProcessLookupError:
+        return
+    (os.killpg if leader else os.kill)(pid, signal.SIGKILL)
+
+
+# A native wait polls a file for an author that runs in another session, so the pass that owns it has no
+# child of its own and may legitimately outlive its own ceiling: `R19-SM-X-NATIVE-BUDGET` grants 90–120
+# minutes. Slack added to the wait's own deadline before a reaper may judge it done, covering the poll
+# interval and a slow clock read (#6479).
+REAP_NATIVE_SLACK = 5 * 60
+
+
+def native_waits(folder, pid):
+    """The RUNNING native handoffs one pass is still waiting on, read across every repository row a
+    multi-repository holder keeps under `also`; `None` when this host cannot read the receipts, so a pass
+    it cannot judge is never reaped. A receipt whose `dispatcher_pid` is missing is uncertain and matches,
+    since its pass cannot be told from another (#6479)."""
+    try:
+        rows = [row for receipt in receipts(folder) for row in attempt_rows(receipt)]
+    except (OSError, ValueError):
+        return None
+    return [row for row in rows
+            if row.get("status") == "RUNNING" and row.get("transport") == "native" and row.get("prompt")
+            and row.get("dispatcher_pid") in (pid, None)]
+
+
+def native_wait_live(row):
+    """Whether a native wait is still inside its granted budget. A wait this platform cannot date — no
+    recorded deadline, or one it does not read as a number — is uncertain, and an uncertain waiter is
+    never killed: its author may run in another session with no child on this host (#6479)."""
+    deadline = row.get("native_deadline_monotonic")
+    return True if not isinstance(deadline, (int, float)) else time.monotonic() < deadline + REAP_NATIVE_SLACK
+
+
+def reap_passes(args):
+    """Reap every pass this scope's record still names that has run past its ceiling with no worker of its
+    own still running (`pass_age`, `pass_children`), so the tick after it starts the work it was admitted
+    for (#6467). Each reaped pass is killed and its name leaves the record's `detached` list; the receipts
+    it wrote reconcile on this same pass, since its runner is then verified gone (`recover_runners`).
+    Returns one row per reaped pass, naming its PID and the minutes it ran and was allowed."""
+    target = pass_record(args)
+    if not target.exists():
+        return []
+    ceiling = pass_ceiling()
+    with record_lock(target):
+        record = json.loads(target.read_text())
+        entries = record.get("detached") or []
+        reaped, running = [], []
+        for entry in entries:
+            age = pass_age(entry) if isinstance(entry, dict) else None
+            # A pass this host cannot judge, one inside its ceiling, and one still running its workers
+            # are each left exactly where they are.
+            if age is None or age <= ceiling or pass_children(entry["pid"]) != []:
+                running.append(entry)
+                continue
+            # A native wait is a pass waiting on an author that runs in another session, so it has no
+            # child of its own and outlives the ceiling by design. Only a wait this host can prove is
+            # past its own deadline is reaped; an in-budget or uncertain waiter keeps its pass, named
+            # here so it stays visible for reconciliation (#6479).
+            waits = native_waits(args.state_dir, entry["pid"])
+            if waits is None or any(native_wait_live(row) for row in waits):
+                running.append(entry)
+                if waits:
+                    print(f"KEPT {target.stem} pid {entry['pid']}: waiting on {len(waits)} native "
+                          "handoff(s) inside their own budget; the wait's deadline bounds it, not the "
+                          "pass ceiling", file=sys.stderr, flush=True)
+                continue
+            kill_pass(entry["pid"])
+            reaped.append(dict(entry, ran_minutes=round(age / 60), ceiling_minutes=ceiling // 60))
+        if reaped:
+            save(target, naming(record, running))
+    for row in reaped:
+        print(f"REAPED {target.stem} pid {row['pid']}: ran {row['ran_minutes']} min past its "
+              f"{row['ceiling_minutes']}-minute ceiling with no worker running; its receipts reconcile here",
+              file=sys.stderr, flush=True)
+    return reaped
+
+
 def binding_path(folder, holder):
     return folder / (holder + ".binding.json")
 
@@ -3855,6 +4075,23 @@ def tick(args):
         return queue(args)
     folder = args.state_dir
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+    # Reaping is destructive, so only a pass that will execute runs a reap — never a read-only
+    # `--preflight` — and only once its permit is checked against the file on disk: an expired or
+    # replaced permit must not kill a running pass before admission validates it (#6479). A permit this
+    # host cannot read reaps nothing and is left to the ordinary path below.
+    reaped = []
+    if args.execute:
+        try:
+            # `check_permit` compares this permit with `--permit` when one is given, so a file that no
+            # longer matches the pass's own permit reaps nothing.
+            check_permit(args, json.loads(args.execute.read_bytes()))
+        except (OSError, ValueError):
+            pass
+        else:
+            # A pass that hung on this scope is still named in its record. Reap it before taking the
+            # admission lock it may still hold, so this tick starts the work that pass was admitted for
+            # (#6467).
+            reaped = reap_passes(args)
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if getattr(args, "detached", False):
@@ -3867,7 +4104,9 @@ def tick(args):
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
-        current_or_refresh(raw)  # Nothing has been claimed, posted or launched yet.
+        # Nothing has been claimed, posted or launched yet. A pass that has deferred `DEFER_LIMIT` times
+        # in a row admits on its last-good base here rather than deferring again (#6467).
+        stale = admit_or_defer(args, raw)
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
         # pass reads any holder, so its paths are free and its holder may recover.
         recovered = recover_runners(folder, args.base_dir)
@@ -3881,6 +4120,10 @@ def tick(args):
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
         report["recovered"] = recovered
+        if stale:
+            report["stale_controller"] = stale
+        if reaped:
+            report["reaped"] = reaped
         cards = permit_cards(permit)
         accepting = any("accept_sha" in g for g in cards.values())
         pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
@@ -3997,8 +4240,12 @@ def tick(args):
             except ValueError as exc:
                 report["holds"].append(f"new admissions wait for the next pass: {reason(exc)}")
                 return report
-        else:
-            current_or_refresh(raw)
+        elif stale is None:
+            # This pass admitted on a current checkout before the queue. Read again, since preparing
+            # jobs and reading boards takes time; a pass that already admitted on its last-good base
+            # is not deferred over the same read a second time (#6467).
+            if (admitted := admit_or_defer(args, raw)):
+                report["stale_controller"] = admitted
         check_permit(args, permit)
         outcome = {"tracked": False, "touched": []}
         try:
@@ -4256,7 +4503,8 @@ def main():
             save(target, naming(
                 dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                      **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
-                                               "integrations", "auto_granted", "recovered", "controller")
+                                               "integrations", "auto_granted", "recovered", "reaped",
+                                               "stale_controller", "controller")
                         if k in report}),
                 kept(previous.get("detached") or [], own, final=True)))
     print(json.dumps(report, indent=2))

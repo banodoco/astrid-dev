@@ -1009,6 +1009,225 @@ class TaskDispatchTests(unittest.TestCase):
         record = json.loads((self.args.state_dir / "passes" / "plan-125.json").read_text())
         self.assertEqual((record["exit"], "detached" in record), (0, False))
 
+    # Gap: a detached pass that hangs in `futex_do_wait` never exits and never writes a result (#6467).
+
+    def wedged(self, **identity):
+        """A pass as its record names it (`glm_runner.process_state`'s `<boot id>:<start ticks>`), with the
+        identity of the pass a test can judge here unless it says otherwise."""
+        return dict(d.modal.runner_identity(), started="0" * 36 + ":1", **identity)
+
+    def pass_record(self, detached):
+        """`plan-125`'s record naming the detached passes `detached`, and the path of that record."""
+        record = self.args.state_dir / "passes" / "plan-125.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps(dict(scope="plan-125", finished="2026-12-16T19:16:00+00:00", exit=0,
+                                          detached=detached)))
+        return record
+
+    def test_the_pass_ceiling_is_derived_from_the_cadence_and_an_operator_can_override_it(self):
+        """The ceiling is the scheduler's cadence times the passes a pass may outlive it (#6467). No
+        cadence reaches this script, so the default is the documented 30-minute check-in and
+        `PASS_CEILING_ENV` sets it in whole minutes; anything else counts as the default, said plainly."""
+        default = d.PASS_CADENCE_MINUTES * d.PASS_CEILING_CADENCES * 60
+        with patch.dict(d.os.environ):
+            d.os.environ.pop(d.PASS_CEILING_ENV, None)
+            self.assertEqual(d.pass_ceiling(), default)
+            d.os.environ[d.PASS_CEILING_ENV] = "90"
+            self.assertEqual(d.pass_ceiling(), 90 * 60)
+            err = io.StringIO()
+            for bad in ("soon", "0", "-5", "1.5"):
+                d.os.environ[d.PASS_CEILING_ENV] = bad
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(d.pass_ceiling(), default)
+            self.assertEqual(err.getvalue().count("is not a number of minutes"),
+                             len(err.getvalue().splitlines()))
+
+    def test_a_pass_age_is_its_boot_clock_minus_its_recorded_start_and_is_never_guessed(self):
+        """The age comes from the process's own start tick against this host's boot clock, so a pass on
+        another host, a process that is gone and a start this platform does not record are all unjudged
+        (`None`): nothing is ever killed on a guess (#6467)."""
+        mine = d.modal.runner_identity()
+        age = d.pass_age(mine)
+        self.assertIsNotNone(age)
+        self.assertGreaterEqual(age, 0)  # Read from the live process, and never negative.
+        self.assertIsNone(d.pass_age(dict(mine, host="elsewhere")))  # Another host's process.
+        self.assertIsNone(d.pass_age(dict(mine, pid=2 ** 22 + 11)))  # No such process.
+        # For a process this host judges live (`liveness`), the recorded start decides: the age is the
+        # boot clock minus that tick, and a token this platform does not write is refused, not guessed.
+        self.stub(d.modal, "liveness", d.modal.ALIVE)
+        self.assertIsNone(d.pass_age(dict(mine, started="Sat Dec 27 19:16:00 2026")))
+        self.assertIsNone(d.pass_age(dict(mine, started="")))
+        with patch.object(d.time, "clock_gettime", return_value=5000.0):
+            self.assertEqual(d.pass_age(dict(mine, started=f"{'0' * 36}:{int(250 * os.sysconf('SC_CLK_TCK'))}")),
+                             4750.0)
+
+    def test_the_live_children_of_a_pass_are_read_from_this_host(self):
+        """A worker is started from a pool thread, so `pass_children` reads every thread's children. A
+        process whose table this host cannot read is unjudged (`None`), and the reap never guesses."""
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.wait_until(lambda: child.pid in (d.pass_children(os.getpid()) or []))
+        self.assertIsNone(d.pass_children(2 ** 22 + 11))  # No such process, so no table to read.
+
+    def test_a_pass_past_its_ceiling_is_reaped_and_leaves_the_pass_active_set(self):
+        """#6467: a detached pass running past its ceiling with no worker of its own is killed, its name
+        leaves the record's `detached` list, and `--status` no longer lists it. A later pass reconciles
+        the receipts it wrote, since its runner is then verified gone."""
+        wedged, early = self.wedged(pid=3982331), self.wedged(pid=1138754)
+        record = self.pass_record([wedged, early])
+        ages = {wedged["pid"]: 82 * 60, early["pid"]: 12 * 60}
+        self.stub(d, "pass_age", None, side_effect=lambda entry: ages[entry["pid"]])
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            reaped = d.reap_passes(self.args)
+        self.assertEqual([row["pid"] for row in reaped], [wedged["pid"]])
+        self.assertEqual((reaped[0]["ran_minutes"], reaped[0]["ceiling_minutes"]), (82, 60))
+        killed.assert_called_once_with(wedged["pid"])
+        self.assertEqual(json.loads(record.read_text())["detached"], [early])
+        self.assertNotIn(wedged["pid"], [row["pid"] for row in d.detached_passes(record.parent)])
+        self.assertEqual(err.getvalue().splitlines(), [
+            "REAPED plan-125 pid 3982331: ran 82 min past its 60-minute ceiling with no worker running; "
+            "its receipts reconcile here"])
+        # A scope whose record names nothing reaps nothing, and writes nothing.
+        record.unlink()
+        self.assertEqual(d.reap_passes(self.args), [])
+
+    def test_a_pass_inside_its_ceiling_or_still_running_a_worker_is_left_alone(self):
+        """A pass inside its ceiling is untouched, and so is one past it that still runs the workers it was
+        admitted for: the hang this bounds waited with none (#6467). A pass this host cannot judge — on
+        another host, or with a start it cannot read — is never killed either."""
+        inside, worker, unjudged = self.wedged(pid=1), self.wedged(pid=2), self.wedged(pid=3, host="elsewhere")
+        record = self.pass_record([inside, worker, unjudged])
+        ages = {1: 30 * 60, 2: 400 * 60, 3: None}
+        self.stub(d, "pass_age", None, side_effect=lambda entry: ages[entry["pid"]])
+        self.stub(d, "pass_children", None, side_effect=lambda pid: [4242] if pid == 2 else [])
+        killed = self.stub(d, "kill_pass")
+        self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+        self.assertEqual(json.loads(record.read_text())["detached"], [inside, worker, unjudged])
+        # The pass supervising no worker at all is what the ceiling bounds: with none, it is reaped.
+        self.stub(d, "pass_children", [])
+        self.assertEqual([row["pid"] for row in d.reap_passes(self.args)], [2])
+        self.assertEqual(killed.call_args_list, [call(2)])
+
+    def native_receipt(self, holder, pid, *, deadline=None, **extra):
+        """A receipt for a running native handoff, as `native_reply` writes one: the pass that owns the
+        wait is its `dispatcher_pid`, and it records the wait's own outer deadline while it polls."""
+        row = dict(holder=holder, status="RUNNING", transport="native", prompt=f"/tmp/{holder}.prompt",
+                   dispatcher_pid=pid, **extra)
+        if deadline is not None:
+            row["native_deadline_monotonic"] = deadline
+        (self.args.state_dir / (holder + ".json")).write_text(json.dumps(row))
+        return row
+
+    def test_a_waiting_native_handoff_keeps_its_pass_alive_past_the_ceiling(self):
+        """#6479: a native wait polls a file for an author that runs in another session, so the pass that
+        owns it has no child of its own and may outlive the ceiling by design (`R19-SM-X-NATIVE-BUDGET`
+        grants 90–120 minutes). A wait inside its own deadline — or one this host cannot date — keeps the
+        pass, named for reconciliation; only a wait provably past its deadline is reaped."""
+        wedged = self.wedged(pid=4242)
+        record = self.pass_record([wedged])
+        self.stub(d, "pass_age", 61 * 60)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        # (a) An in-budget wait keeps the pass, and the reap says why it was left alone.
+        self.native_receipt("sm-140", wedged["pid"], deadline=time.monotonic() + 30 * 60)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+        self.assertEqual(json.loads(record.read_text())["detached"], [wedged])
+        self.assertEqual(err.getvalue().splitlines(),
+                         ["KEPT plan-125 pid 4242: waiting on 1 native handoff(s) inside their own "
+                          "budget; the wait's deadline bounds it, not the pass ceiling"])
+        # (b) A wait this platform cannot date is uncertain, so its pass is kept too.
+        self.native_receipt("sm-140", wedged["pid"])
+        self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+        # (c) The wait's own deadline has passed: the pass is provably done and is reaped.
+        self.native_receipt("sm-140", wedged["pid"], deadline=time.monotonic() - 30 * 60)
+        self.assertEqual([row["pid"] for row in d.reap_passes(self.args)], [4242])
+        killed.assert_called_once_with(4242)
+
+    def test_a_native_wait_kept_under_another_repository_row_still_guards_the_pass(self):
+        """A holder writing several repositories keeps each other repository's row under `also`; a wait
+        there still keeps its pass, and its own deadline still bounds it (#6479)."""
+        wedged = self.wedged(pid=4444)
+        self.pass_record([wedged])
+        self.stub(d, "pass_age", 61 * 60 + 5)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        # The top row's own wait has expired, but the `also` row's wait is still inside its budget.
+        self.native_receipt("mw", wedged["pid"], deadline=time.monotonic() - 120,
+                            also={"astrid-app": dict(holder="mw", status="RUNNING", transport="native",
+                                                     prompt="/tmp/other.prompt",
+                                                     dispatcher_pid=wedged["pid"],
+                                                     native_deadline_monotonic=time.monotonic() + 600)})
+        self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+
+    def test_a_preflight_or_expired_permit_never_reaps_a_running_pass(self):
+        """#6479: reaping is destructive, so a read-only `--preflight` and an expired permit both leave a
+        running pass untouched before admission validates them; only an executing pass with a current
+        permit reaps one."""
+        wedged = self.wedged(pid=1138754)
+        record = self.pass_record([wedged])
+        self.stub(d, "pass_age", 82 * 60)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        self.stub(d, "admit_or_defer", None)
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        preflight = SimpleNamespace(**vars(self.args))
+        preflight.preflight, preflight.execute = self.args.execute, None
+        d.tick(preflight)
+        self.args.execute.write_text(json.dumps(dict(self.permit, expires="2000-01-01T00:00:00Z")))
+        d.tick(self.args)
+        killed.assert_not_called()
+        # A `--permit` file that no longer matches the pass's own permit reaps nothing either.
+        self.args.execute.write_text(json.dumps(self.permit))
+        other = self.args.base_dir / "other-permit"
+        other.write_text(json.dumps(dict(self.permit, activation="replaced")))
+        self.args.permit = other
+        d.tick(self.args)
+        killed.assert_not_called()
+        del self.args.permit
+        self.assertEqual(json.loads(record.read_text())["detached"], [wedged])
+        # A current permit reaps it: the guard is the preflight/expiry/override, not the pass judged.
+        self.args.execute.write_text(json.dumps(self.permit))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            d.tick(self.args)
+        killed.assert_called_once_with(1138754)
+        self.assertEqual(json.loads(record.read_text()).get("detached"), None)
+        self.assertEqual(err.getvalue().splitlines(),
+                         ["REAPED plan-125 pid 1138754: ran 82 min past its 60-minute ceiling with no "
+                          "worker running; its receipts reconcile here"])
+
+    def test_a_tick_reaps_a_wedged_pass_before_it_admits_and_names_what_it_reaped(self):
+        """#6467: the reap runs before the admission lock, so a pass wedged while holding it does not stop
+        the tick that follows. The pass that runs carries what it reaped in its result."""
+        wedged = self.wedged(pid=1138754)
+        record = self.pass_record([wedged])
+        self.stub(d, "pass_age", 82 * 60)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        self.stub(d, "current")
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            report = d.tick(self.args)
+        self.assertEqual([row["pid"] for row in report["reaped"]], [1138754])
+        killed.assert_called_once_with(1138754)
+        self.assertEqual(json.loads(record.read_text()).get("detached"), None)
+        self.assertEqual(err.getvalue().splitlines(), [
+            "REAPED plan-125 pid 1138754: ran 82 min past its 60-minute ceiling with no worker running; "
+            "its receipts reconcile here"])
+
     def status(self):
         """What `--status` prints for the state directory, as one object."""
         out = io.StringIO()
@@ -1756,6 +1975,64 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(json.loads(receipt.read_text()), last)
         self.assertEqual(d.detached_passes(receipt.parent), [dict(elsewhere, scope="lane-tf", state="unknown")])
         self.assertEqual(c.head(), before)
+
+    def test_a_main_that_keeps_moving_defers_three_times_then_admits_on_the_last_good_base(self):
+        """#6467: a command that spent its three refreshes defers. Its next pass starts counting again, so a
+        main that outran every pass had nothing start for as long as it moved. Three passes may defer; the
+        fourth admits on the checkout it has, naming that last-good base, and the run of deferrals starts
+        over — so deferring is bounded and never unbounded."""
+        c = self.controller()
+        moved, before = c.land("first landing"), c.head()
+        self.assertNotEqual(before, moved)  # The checkout the pass reads is behind main.
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        target = d.pass_record(self.args)
+        for count in (1, 2):
+            with self.assertRaises(d.RefreshDeferred):
+                d.admit_or_defer(self.args, b"{}")
+            self.assertEqual(d.deferrals(target), count)
+            self.assertIn("kept moving across 3 controller refreshes", json.loads(
+                d.deferrals_path(target).read_text())["reason"])
+        self.assertEqual(d.admit_or_defer(self.args, b"{}"),
+                         f"admitted on {before[:12]} after 3 deferred passes: "
+                         "main kept moving across 3 controller refreshes, retry next pass")
+        self.assertEqual((d.deferrals(target), c.head(), c.execs.call_count), (0, before, 0))
+        # The scheduler's own pull makes the checkout current, and a pass that runs clears the count.
+        c.run("fetch", "-q", "origin", cwd=c.ctl)
+        c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
+        d.os.environ.pop(d.REFRESH_ENV)
+        d.save(d.deferrals_path(target), dict(deferred=2, reason="", since=""))
+        self.assertIsNone(d.admit_or_defer(self.args, b"{}"))
+        self.assertEqual(d.deferrals(target), 0)
+
+    def test_a_pass_that_has_deferred_three_times_admits_and_names_its_last_good_base(self):
+        """The pass itself admits once its scope has deferred `DEFER_LIMIT` times (#6467): it runs on the
+        checkout it has and reports that base as `stale_controller`, in its result and its record. Every
+        permit, brief, lane, review, cost and one-writer check is unchanged."""
+        c = self.controller()
+        moved, before = c.land("first landing"), c.head()
+        self.assertNotEqual(before, moved)  # The checkout the pass runs on is behind main.
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        d.os.environ[d.REFRESH_PERMIT_ENV] = d.permit_identity_digest(
+            d.permit_identity(json.loads(self.args.execute.read_bytes())))
+        target = d.pass_record(self.args)
+        d.save(d.deferrals_path(target), dict(deferred=2, reason="main kept moving", since="2026-12-27T00:00:00Z"))
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute), "--state-dir",
+                str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+        out, err = io.StringIO(), io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = d.main()
+        report = json.loads(out.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(report["stale_controller"],
+                         f"admitted on {before[:12]} after 3 deferred passes: "
+                         "main kept moving across 3 controller refreshes, retry next pass")
+        self.assertEqual(json.loads(target.read_text())["stale_controller"], report["stale_controller"])
+        self.assertEqual(d.deferrals(target), 0)
+        self.assertEqual(err.getvalue().splitlines()[0],
+                         f"STALE plan-125: {report['stale_controller']}")
+        self.assertEqual((c.head(), c.execs.call_count), (before, 0))
 
     def test_a_pass_that_writes_its_result_keeps_the_detached_passes_that_do_not_read_gone(self):
         """A result replaces a pass record's result and keeps naming each detached pass that still runs or
