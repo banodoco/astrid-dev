@@ -2810,22 +2810,39 @@ def _dev_comment(ctx, board, document, marker, replace=None):
     if not matches:
         # Recovery path: a rerun after an earlier attempt bound this operation
         # in the shared store but its comment never reached the board. Otto's
-        # custody layer then re-raises instead of reposting: an `attempted` row
-        # whose `--reason`/branch head changed raises `operation-collision`, and
-        # a lookup that finds nothing raises `unknown`/`confirmation`. Repost
-        # only when a fresh scan still shows no marker *and* the local send row
-        # for this marker is unconfirmed, so a confirmed post is never
-        # duplicated and a live marker or a confirmed row keeps refusing.
+        # custody layer re-raises instead of reposting, in two flavours: a
+        # readback that cannot reach the provider (`unknown`, or the transport's
+        # `comment unavailable`), and a custody refusal that binds different
+        # content (`operation-collision`) or a mismatched provider identity
+        # (`confirmation`). Repost only when a fresh scan still shows no marker,
+        # and — for a custody refusal — only while the earlier attempt never
+        # confirmed (`state='attempted'`, `confirmation IS NULL`), so a live
+        # marker, a competing writer, or a confirmed post is never duplicated.
         from otto.transitions import Effect
 
         def located():
             return [item for item in _dev_comments(ctx, board)
                     if marker in (item.get("body") or "").splitlines()]
 
-        def _recoverable(exc):
-            return (getattr(exc, "code", None) in ("unknown", "operation-collision",
-                                                   "confirmation")
+        def _missing_evidence(exc):
+            # The post's readback cannot reach the provider: the comment was
+            # never created or has since vanished. Reposting the exact content is
+            # the documented recovery, and a confirmed row still binds this same
+            # operation, so this branch is not gated on the store witness.
+            return (getattr(exc, "code", None) == "unknown"
                     or "comment unavailable" in str(exc))
+
+        def _custody_refusal(exc):
+            # Otto refuses a rerun that binds this marker to different content
+            # (`operation-collision`) or whose recorded provider identity no
+            # longer matches lookup (`confirmation`). #6515: when the earlier
+            # attempt never confirmed, that is a dead attempt, not a competing
+            # writer, so it is safe to repost while the board still shows no
+            # marker. A confirmed row keeps the refusal.
+            return getattr(exc, "code", None) in ("operation-collision", "confirmation")
+
+        def _recoverable(exc):
+            return _missing_evidence(exc) or _custody_refusal(exc)
 
         def _stale_attempt():
             return not located() and _dev_send_unconfirmed(marker)
@@ -2834,7 +2851,9 @@ def _dev_comment(ctx, board, document, marker, replace=None):
             try:
                 return inner.needed()
             except Exception as exc:
-                if _recoverable(exc) and _stale_attempt():
+                if _missing_evidence(exc) and not located():
+                    return True
+                if _custody_refusal(exc) and _stale_attempt():
                     return True
                 raise
 
@@ -2849,7 +2868,7 @@ def _dev_comment(ctx, board, document, marker, replace=None):
                     if _dev_same_post(current[0].get("body"), expected):
                         return _dev_message_link(ctx, board, current[0])
                     raise ValueError("board post marker already exists with different content")
-                if not _dev_send_unconfirmed(marker):
+                if _custody_refusal(exc) and not _dev_send_unconfirmed(marker):
                     raise
                 endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
                 result = _dev_api("POST", endpoint, {"body": expected})
