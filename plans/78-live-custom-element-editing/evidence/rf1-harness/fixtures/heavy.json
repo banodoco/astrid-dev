@@ -1,0 +1,14 @@
+{
+  "name": "le4-heavy",
+  "clips": 136,
+  "shots": 8,
+  "duration_seconds": 479.8,
+  "media": "synthetic (no owner media)",
+  "used_for": "A.3 heavy fixture run; timing exploration (R1.8 'heavy fixture first')",
+  "throttle": {
+    "titles": 136,
+    "ms": 20.675,
+    "rediscoveries": 0,
+    "stat_per_root": 1
+  }
+}
