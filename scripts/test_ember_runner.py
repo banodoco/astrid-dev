@@ -373,6 +373,33 @@ class EmberRunnerTests(unittest.TestCase):
         short = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
         self.assertNotIn("--collect-only", short)
 
+    def test_prompt_separates_local_commands_from_the_proof_trailer(self):
+        for repo, files in (
+                ("astrid-runtime", "tests/test_element_preview_tasks.py"),
+                ("astrid-agent", "tests/core/pack/test_pack_management.py "
+                                 "tests/integrations/test_pack_relationships.py")):
+            command = f"python -m pytest -p no:cacheprovider -q {files}"
+            spec = self._spec(repo=f"banodoco/{repo}", proof=f"Run `{command}`. Check {files} again.")
+            for native in (False, True):
+                with self.subTest(repo=repo, native=native):
+                    prompt = ember_runner.build_task_start_message(
+                        spec, "holder", "abc", "task/125/R1.6", "125-x", native=native)
+                    self.assertIn(command, prompt)
+                    self.assertIn(f"`Proof: {files}`", prompt)
+                    self.assertEqual(prompt.count("Proof:"), 1)
+                    self.assertNotIn("echoed", prompt)
+                    self.assertIn("pytest node", prompt)
+
+    def test_prompt_distinguishes_app_files_and_missing_selectors(self):
+        app = self._spec(repo="banodoco/astrid-app", proof="Run `npx vitest run src/preview.test.tsx`.")
+        prompt = ember_runner.build_task_start_message(app, "holder", "abc", "task/1/A", "1-x")
+        self.assertIn("`Proof: src/preview.test.tsx`", prompt)
+        self.assertNotIn("pytest node", prompt)
+        unknown = self._cc_spec("Run the focused tests.")
+        prompt = ember_runner.build_task_start_message(unknown, "holder", "abc", "task/1/B", "1-x")
+        self.assertIn("`Proof: <selectors>`", prompt)
+        self.assertNotIn("echoed", prompt)
+
     def test_native_start_message_farms_work_out_and_the_plain_one_does_not(self):
         """Only a native author, the judge and not the typist, is told to call the unit helper."""
         plain = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
@@ -1390,6 +1417,12 @@ class EmberRunnerTests(unittest.TestCase):
             handed = {}
 
             def native_reply(_prompt_file, worktree_path, _deadline):
+                prompt = Path(_prompt_file).read_text(encoding="utf-8")
+                self.assertIn("`Proof: tests/packs/steerable_motion/test_reference_contract.py "
+                              "tests/test_omni_blend.py`", prompt)
+                self.assertIn("repo-rooted", prompt)
+                self.assertNotIn("echoed", prompt)
+                self.assertEqual(prompt.count("Proof:"), 1)
                 target = worktree_path / "subpacks/context_smashing/tests/test_omni_blend.py"
                 target.write_text("def test_blend(): assert True\n", encoding="utf-8")
                 return f"COMMIT subpacks/context_smashing/tests/test_omni_blend.py\nProof: {trailer}\n"
