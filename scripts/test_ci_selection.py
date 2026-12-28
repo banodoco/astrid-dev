@@ -921,7 +921,8 @@ class DevViewAdapterTests(unittest.TestCase):
         def fail_render(root):
             raise ValueError("fixture render failure")
 
-        unowned = replace(builtin, name="workstream-index-not-declared", render=fail_render)
+        builtin = replace(builtin, render=fail_render)  # Loading must not render.
+        unowned = replace(builtin, name="workstream-index-not-declared")
         preflight = ["original Dev preflight error"]
         variants = (
             ("equivalent", builtin, None),
@@ -929,8 +930,6 @@ class DevViewAdapterTests(unittest.TestCase):
             ("sources", replace(builtin, sources=("other.md",)), "sources"),
             ("region", replace(builtin, region="other"), "region"),
             ("marker", replace(builtin, marker_prefix="<!-- Other: "), "marker"),
-            ("rendered output", replace(builtin, render=lambda root: "different"), "rendered output"),
-            ("render failure", replace(builtin, render=fail_render), "fixture render failure"),
         )
         with patch.object(otto_views, "workstream_index_views",
                           return_value=((builtin,), [])) as registry:
