@@ -193,6 +193,7 @@ class ContinuationClaimTests(unittest.TestCase):
                 verify.assert_called_once()
             with patch.object(dev, "_dev_context", return_value=self.ctx), \
                  patch.object(dev, "_dev_board", return_value={}), \
+                 patch.object(dev, "_dev_plan_closures", return_value={}), \
                  patch.object(dev, "_dev_branch_pairs", return_value={}), \
                  patch.object(dev, "_dev_board_run", return_value="run"), \
                  patch.object(dev, "_dev_dependency_merge", side_effect=ValueError("unverified close")) as verify:
