@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "0daa5e6db8a685f17fa47507b8c5388d6ff06f24"
+commit = "0d0e91d8e9623a60b314e45e1380e77a30d40f92"
 
 [workspace]
 name = "astrid-dev"
@@ -25,6 +25,15 @@ ref = "banodoco/astrid-app"
 
 [[repos]]
 ref = "banodoco/VibeComfy"
+
+# The workspace owner, trusted by login. Identity is a host fact bound at the
+# assignment, not a second procedure: the owner declares no comms lines.
+[role.owner]
+lines = []
+
+[bindings.owner]
+role = "owner"
+trusted = ["peteromallet"]
 
 [guidance.replacements]
 "otto:roles/leader" = "workspace:astrid-dev:roles/leader"
