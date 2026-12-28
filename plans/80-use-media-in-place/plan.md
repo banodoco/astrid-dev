@@ -10,7 +10,7 @@
 
 **Estimate:** Must work about 4–5 engineering days; timeline folder drops add 0.5–1 day; phase 2 clone about 4–5 days plus a Mac session and pin move.
 
-**Waiting on:** Plan 63 DS-6 for timeline folder drops; Agent #720 merged #718 at `ee2d63f6`; use an R16 base containing it. Phase 2 pin follows RS1 and Plan 79 and Plan 38 pin alignment. The must work can start now.
+**Waiting on:** The plan's own last two units: `IP-6` needs owner/orchestrator hardware (a Mac for the clone, a Linux ext4 host for the fallback) and is not schedulable on this `$0` CPU-only lane; `R` runs at the end. `IP-1`–`IP-5` and `RS1` (incl. `RS1.1`–`RS1.4`) have landed on `release/19/plan-80`; the R16 base and Plan 63 `DS-6` no longer gate it (`IP-4`'s card dependency is Plan 79 `LM-4`/`LM-8a`/`LM-8b`, checked by hand 20 Dec 2026).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -22,9 +22,9 @@ Point Astrid at a file or folder through the CLI, a path in the creator’s chat
 
 **Must:** IP-1 validates and imports media with content-derived keys, returns placeable ids, skips hidden and non-media files with reasons, continues after failures and strips Windows copy-path quotes; preserve `import_file` and single-file result fields. IP-5 imports paths only from the creator’s own message. IP-4a handles folder drops in the chat composer. Prove the outcome on a real Linux stack. No Runtime change or pin move is required for must work.
 
-**Should:** IP-4b handles folder drops on the timeline after Plan 63 DS-6.
+**Should:** IP-4b handles folder drops on the timeline — landed inside `IP-4` on `release/19/plan-80` (`astrid-app#544`, 23 Dec 2026), no longer gated by Plan 63 `DS-6`.
 
-**Phase 2 in Release 17, cut first if time runs short:** IP-2 clone route, RS1, IP-3 clone-first Agent and real Mac proof. The Agent Runtime pin is a separate commit after RS1 and Plan 79 and Plan 38 pin alignment. Same-volume macOS clones avoid a second full copy; typed refusals fall back to streaming. The Runtime retains its size limit and per-file refusals are reported. Linux cloning, desktop-shell dropped paths, true links and content-derived editor drop keys are later work; Plan 63 DS-6 owns the latter. D3 and D5 remain: only creator-named or dropped paths, no Runtime-served file browser.
+**Phase 2 (carried from Release 17 into Release 19, cut first if time runs short):** IP-2 clone route, RS1, IP-3 clone-first Agent and real Mac proof — all landed on `release/19/plan-80`. The Agent Runtime pin is a separate commit after RS1 and Plan 79 and Plan 38 pin alignment. Same-volume macOS clones avoid a second full copy; typed refusals fall back to streaming. The Runtime retains its size limit and per-file refusals are reported. Linux cloning, desktop-shell dropped paths, true links and content-derived editor drop keys are later work; Plan 63 DS-6 owns the latter. D3 and D5 remain: only creator-named or dropped paths, no Runtime-served file browser.
 
 ## Sequence and proof
 
