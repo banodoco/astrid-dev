@@ -45,15 +45,75 @@ An exchange between reports needs only the directed comment. Do not send an extr
 
 Act when you see a message. The hourly report catches missed work. GitHub does not guarantee a wake. If the deadline precedes the next wake, use the [urgent route](../run-contract.md#coordination-boards-and-check-ins) with the comment link and arrange a timely check. Respect pauses, slot limits and spending authority.
 
+### Read the facts, never re-derive them
+
+Every depth reads its facts from the same one command, at the depth's own scope, **for the role that is reading it**: `otto pulse [scope] --for <name> [--window <duration | d,d,d>] [--full] [--json]`, over output, flow, cause and effort at all five zooms — initiative, release, lane, project and card. `--for` names the viewer — `owner`, `chairman`, an initiative, release or lane lead, a project manager or `@login` — so the read is personal: a row whose open ask is the viewer's reads **`NEEDS YOU`** and every other row reads **`WAITING ON`** its own owner. `--window` takes one duration or a comma-separated list and defaults to `1h,3h,24h`, `--full` keeps every row the compact layout folds away, and `--json` emits the same document (`otto.pulse/2`) a parser reads. Each role page carries its own exact command.
+
+A scope that could not be read shows `UNKNOWN`, and `GAPS` names what is missing. Report a gap once, to whoever can repair it, and again only when it changes. Never fill one with an estimate or paste the board instead. Full command reference: [Read the pulse](https://github.com/banodoco/otto/blob/main/docs/pulse.md).
+
+### Act on what the pulse shows
+
+This is the only home of these rules. They apply to Leads, orchestrators, managers and the Chairman. Bounded workers — a ChatGPT task chat included — do not read the pulse or post an `INTERVENTION`.
+
+Keep the default windows: a narrower `--window` also hides older asks and interventions. For each line, use the first row that fits.
+
+| The pulse shows | Do this |
+| --- | --- |
+| `NEEDS YOU` with an ask | Do it or answer it first. |
+| `UNKNOWN`, `unread` or `acting: unknown`, or the command fails | Treat it as neither stalled nor healthy. Repair the read, or report it once as a `TOOL-FAULT`, and continue from your board. |
+| An action that is still `due` | Someone is on it. Leave it alone. |
+| `SILENT`, `DARK`, `JAMMED` or an open block, with `NO RECORDED ACTION` | If it is yours, fix it now and post nothing. If the fix will outlast this pass, launch it, then post one `INTERVENTION`. |
+| `LATE`, or `fix landed … still …`, for the first time | If it is yours, change what is being done or who does it, then replace the record. |
+| The same after a replacement | Escalate one level. |
+| `STALE WAIT` | Correct the record it names. |
+| `MOVING`, `IDLE`, `QUIET`, `GATED`, `DRY` or `WORKED` | Post no `INTERVENTION`. Dispatch ready work as usual. |
+
+**Whose stall it is.** A jammed or blocked scope belongs to its own holder. A silent or dark one belongs to the level above, because its holder is not there to act. The level above also takes a stall its holder has left unrecorded or late for a full check-in cycle. Anyone further up leaves it alone.
+
+**Post** only after the action is launched. Name what you did in `do:`, the pull request or card that will prove it in `expect:`, and a `deadline:` within 12 hours. If another role must act, send the `REQUEST` first and put its id in `request:`. Address the record `to: all`, on the stalled scope's own board. If no pull request or card can prove it, post no `INTERVENTION`; carry a `LOOP:` line instead. [Format and command](https://github.com/banodoco/otto/blob/main/docs/pulse.md#stalls-and-what-is-being-done-about-them).
+
+**Replace** a record on the same board with the same `run:`, the first attempt's URL in `origin:`, and a different `do:` or `owner:`. Never edit one: an edited record reads as unknown.
+
+**Escalate** with one `REQUEST` that links the record, sent one level up, or to the Chairman for machinery. Add a `LOOP:` line with `owner=` that role. The `LOOP:` line is what puts it under their `NEEDS YOU`; a `REQUEST` alone does not. They take over by replacing the record.
+
+Never post another `INTERVENTION` to say one is still running or has worked. The pulse shows both.
+
+### Closed-loop carry-over
+
+Every unblock you launched is **your loop to carry until an artifact proves it closed** — the carry-over is the closed-loop record, and `LAST` is where it lives. Replace the bare `moved` / `flat` / `worse` verdict with one `LOOP:` line per open loop, under the same stable key [Show what moved](#show-what-moved) uses. If the loop has an `INTERVENTION`, add the second line:
+
+```text
+LOOP: <repo#N> | VERIFIED_MOVING|PENDING|RE_STALLED | owner=<role> | receipt=<url> | expect=<artifact>@<UTC>
+intervention: <full comment URL of the newest attempt>
+```
+
+Start each on its own line, with no bullet or label before it, or the pulse cannot read it. The `intervention:` line keeps a record older than 24 hours in view, so never repost one to keep it visible.
+
+- **`<repo#N>`** — the card, pull request or blocker the loop was opened against.
+- **state** — `VERIFIED_MOVING` (a raw artifact shows real movement), `PENDING` (launched, `expect` not yet due) or `RE_STALLED` (an `expect` was missed).
+- **`owner`** — the role that must act, even when it is not you.
+- **`receipt`** — the artifact that proves the current state, never a nudge.
+- **`expect`** — the **one artifact** whose existence closes the loop, and the UTC time it is due.
+
+**The four closed-loop rules.**
+
+1. **The launcher carries the loop.** The role that launched the unblock carries it **even when someone else must act** — a loop is never handed off by naming a different holder in `owner`.
+2. **Only the `expect` artifact closes it.** Partial movement stays `PENDING` with a **new** `expect`; a nudge, a re-ping or a promise is **never** a receipt and never closes a loop.
+3. **First missed `expect` → change holder or mechanism. Second missed `expect` → escalate one level.** A third nudge on the same loop is never the answer; the state becomes `RE_STALLED` and the change or the escalation is recorded in the same line.
+4. **Omitting an open loop counts as `DROPPED`.** A loop you opened and did not carry is read as abandoned, not as closed — an unreported loop is a finding against you, and the reader counts loops from the lines, never from the prose.
+
+**Spam control.** While **one or more** loops are open, post **one comment per hour** — the carry-over is the pulse, so an open loop exempts you from "unchanged posts nothing". With **zero** open loops **and** nothing changed, post nothing.
+
 ### Choose the evidence
 
 Read the governing release and brief before acting. Run from astrid-dev main with the pinned Otto environment. In this table, prefix `task` and `release` with `python3 scripts/astrid_dev.py`. Use the actual release number and the root-relative brief path. `task --help` and `release --help` list the commands.
 
 | Question | What to read | What to do with it |
 | --- | --- | --- |
+| What is moving, gated and why? | `otto pulse [scope] --for <name>` at your own zoom ([read the facts](#read-the-facts-never-re-derive-them)) | The first read of every check-in: [act on what it shows](#act-on-what-the-pulse-shows) before anything else, then fold it into your report. Default windows `1h,3h,24h`; `--full` keeps every folded row, `--json` the machine document. |
 | Who owns this work? | `python3 scripts/boards.py roster <N>` and the current brief | Verify assignments, host and dispatcher board against Roles. |
 | What did they actually say? | `python3 agent/shared/run-contract/inbox.py banodoco/astrid-dev <issue> --after <comment-id>` per board | Full comments, including task posts. Start with the complete previous cursor line. Replace only IDs that advanced. Keep unchanged boards, including the Lead board, even on an empty read. Record `cursor: #9200=90 #4341=80` with actual IDs. |
-| What moved? | `task pulse --release <N> --hours 1` for dispatcher lanes, adding `--lane <brief>` to narrow it | Report each lane’s distinct cards. Window totals count events. The default window is three hours. A single-lane view cannot establish release totals. |
+| Which cards moved in my lane? | `task pulse --release <N> --hours 1` for dispatcher lanes, adding `--lane <brief>` to narrow it | Report each lane’s distinct cards. Window totals count events. The default window is three hours. A single-lane view cannot establish release totals. |
 | Is the queue moving now? | `task flow --release <N> --lane <brief>` | Inspect live holders, READY depth, spare capacity, last start and acceptance. Timing statistics default to 24 h. Omit the lane for account context. Verify the brief belongs to this release. |
 | Which card needs me? | `task ready <plan>` and `task ready <plan> --held` for an active plan | Check dependencies, review rows, holders and the exact post requiring a response. Reconcile with actual receipts before changing custody. |
 | No dispatcher? | [Manager supervision](../../roles/orchestrator/supervise-check-in.md), plan boards, task rows, PRs and CI | Account for manager-led plans separately. They do not appear in release pulse. Count verified starts and acceptances on their boards. Report missing evidence as unknown. |
@@ -82,6 +142,7 @@ LAST: 8098232335 | flat | The records merge alone left the start unresolved.
 did-ref: 55/LS-16 diagnosed https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8098232335
 ask: Generation Speed to verify permitted paths
 LOOP: 55/LS-16 | PENDING | owner=generation-speed-orchestrator | receipt=https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8098232335 | expect=worker pickup on approved base@2026-12-26T17:26Z
+intervention: https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8098232335
 ```
 
 `python3 scripts/boards.py post --as <mailbox> --board <own-issue> --to <recipient> --type STATUS --slot <role@scheduled-UTC> --state blocked --next <UTC> --ack <comment-id> --file <body> --dry-run`
@@ -89,7 +150,7 @@ LOOP: 55/LS-16 | PENDING | owner=generation-speed-orchestrator | receipt=https:/
 Use `ok`, `blocked`, `failed` or `idle`. Give a real next UTC instant, or `none` at the end. Use comma-separated numeric acknowledgements or omit `--ack`. Include the actual `subagents` count and each delegated result when applicable. Retain the lane's `acted on:`, `flags:` and full `cursor:` lines. For a brief requiring silent Fast Pulses add `--pulse`. An unchanged pulse returns the line for its usual relay without a board post. Keep mandatory reports on their existing schedule.
 
 1. Supply a `did-ref: <task> <stage> <https-url>` for each new result. The writer derives `did`. A diagnosis (`diagnosed`) or admission check (`ready`) has its own stage. Use `started` for worker pickup, `implemented` for changed code, `tested` for the required proof on that commit, `accepted` for the authoritative verdict, `integrated` for landing on the intended target and `shipped` for a served build with the required user journey. Check for later failures. Count starts and acceptances separately. A link makes a claim inspectable. Open it before relying on it.
-2. Use one `gate: owner/repo#number` per blocking PR or `ask: <condition>` for another blocker. Carry each intervention under a stable `LOOP:` key. Use `PENDING`, `VERIFIED_MOVING` with fresh downstream proof or `RE_STALLED`. When changing a deadline, carry `revised: <key> <first-UTC-deadline> <reason>` on every subsequent open report. At closure replace the loop with `resolved: <key> <https-url>` and the matching new `did-ref` for that key. A first actionable miss changes the method or holder within authority. A second goes up one level with a decision the recipient can make. Keep following the result. Escalate immediate machinery failures through the existing route.
+2. Use one `gate: owner/repo#number` per blocking PR or `ask: <condition>` for another blocker. Carry each intervention under a stable `LOOP:` key. Use `PENDING`, `VERIFIED_MOVING` with fresh downstream proof or `RE_STALLED`. When changing a deadline, carry `revised: <key> <first-UTC-deadline> <reason>` on every subsequent open report. At closure replace the loop with `resolved: <key> <https-url>` and the matching new `did-ref` for that key. Add the `intervention: <comment URL>` line below a loop that has one, so a record older than the read stays in view ([closed-loop carry-over](#closed-loop-carry-over)). A first actionable miss changes the method or holder within authority. A second goes up one level with a decision the recipient can make. Keep following the result. Escalate immediate machinery failures through the existing route.
 3. Preview checks format locally. For a carried issue verify that your saved run matches the issue's original header even after a release move. Preserve that header. Remove `--dry-run` to check history and send once through the configured Otto board poster and shared operation store. Verify the returned URL and the reader's parsed line, including numeric counts and minute-precision `next`. Reuse the scheduled slot across retries and handovers. Reconcile a conflict or uncertain send before retrying. Report missing custody to the operator. Keep worker milestones and urgent messages on their ordinary routes.
 
 ### Verify the level below
