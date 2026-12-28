@@ -26,7 +26,7 @@ source does not make it observed on the freeze-day tuple.
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runner; invocation `PIN AT FREEZE` (run9 `w1-online.sh`) |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
-| A.1/A.3 fixtures | [`fixtures/`](fixtures/README.md) | 4-clip seed + 40-clip moderate + 136-clip heavy specs |
+| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) | 4-clip seed + 40-clip moderate + 136-clip heavy specs |
 
 ## Pins to set at freeze
 
