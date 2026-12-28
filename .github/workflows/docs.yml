@@ -12,10 +12,12 @@ on:
 permissions:
   contents: read
 
-# Replace older PR runs and superseded main-push runs so burst merges never starve org CI runners.
+# Replace older PR runs so burst merges never starve org CI runners. A push to
+# main is never cancelled: its 24 shards are the only full census of that
+# commit, so a superseded run must finish instead of reporting "cancelled".
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('ref-{0}', github.ref) }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   workspace-validation:
