@@ -1,0 +1,388 @@
+# The integration bases `otto pulse` accepts, matching the Branches tables in
+# releases/<N>.md and agent/shared/pipeline.md#branches-and-pull-requests.
+# astrid-dev lands by pull request to the trunk. Product repositories merge tasks
+# into release/<N>/plan-<PP>, then the plan into release/<N>/main, then the
+# release into main.
+#
+# Add a [projects.<PP>] entry when a release first cuts a branch for Plan <PP>;
+# pulse reports merges into an undeclared base until then.
+schema = 1
+trunk = "main"
+
+# Plans without a branch of their own: the shared release branch.
+[default]
+kind = "release-train"
+pattern = "release/*/main"
+
+[projects.09]
+kind = "release-train"
+pattern = "release/*/plan-09"
+
+[projects.12]
+kind = "release-train"
+pattern = "release/*/plan-12"
+
+[projects.13]
+kind = "release-train"
+pattern = "release/*/plan-13"
+
+[projects.17]
+kind = "release-train"
+pattern = "release/*/plan-17"
+
+[projects.18]
+kind = "release-train"
+pattern = "release/*/plan-18"
+
+[projects.24]
+kind = "release-train"
+pattern = "release/*/plan-24"
+
+[projects.25]
+kind = "release-train"
+pattern = "release/*/plan-25"
+
+[projects.26]
+kind = "release-train"
+pattern = "release/*/plan-26"
+
+[projects.29]
+kind = "release-train"
+pattern = "release/*/plan-29"
+
+[projects.30]
+kind = "release-train"
+pattern = "release/*/plan-30"
+
+[projects.31]
+kind = "release-train"
+pattern = "release/*/plan-31"
+
+[projects.32]
+kind = "release-train"
+pattern = "release/*/plan-32"
+
+[projects.34]
+kind = "release-train"
+pattern = "release/*/plan-34"
+
+# Also plan-35-land, the recorded base of card S35-LAND-R19 (no plan is 350+).
+[projects.35]
+kind = "release-train"
+pattern = "release/*/plan-35*"
+
+[projects.37]
+kind = "release-train"
+pattern = "release/*/plan-37"
+
+[projects.38]
+kind = "release-train"
+pattern = "release/*/plan-38"
+
+[projects.39]
+kind = "release-train"
+pattern = "release/*/plan-39"
+
+[projects.40]
+kind = "release-train"
+pattern = "release/*/plan-40"
+
+[projects.41]
+kind = "release-train"
+pattern = "release/*/plan-41"
+
+[projects.47]
+kind = "release-train"
+pattern = "release/*/plan-47"
+
+[projects.52]
+kind = "release-train"
+pattern = "release/*/plan-52"
+
+[projects.53]
+kind = "release-train"
+pattern = "release/*/plan-53"
+
+[projects.54]
+kind = "release-train"
+pattern = "release/*/plan-54"
+
+[projects.55]
+kind = "release-train"
+pattern = "release/*/plan-55"
+
+[projects.56]
+kind = "release-train"
+pattern = "release/*/plan-56"
+
+[projects.59]
+kind = "release-train"
+pattern = "release/*/plan-59"
+
+[projects.61]
+kind = "release-train"
+pattern = "release/*/plan-61"
+
+[projects.63]
+kind = "release-train"
+pattern = "release/*/plan-63"
+
+[projects.64]
+kind = "release-train"
+pattern = "release/*/plan-64"
+
+[projects.65]
+kind = "release-train"
+pattern = "release/*/plan-65"
+
+[projects.66]
+kind = "release-train"
+pattern = "release/*/plan-66"
+
+[projects.67]
+kind = "release-train"
+pattern = "release/*/plan-67"
+
+[projects.68]
+kind = "release-train"
+pattern = "release/*/plan-68"
+
+[projects.69]
+kind = "release-train"
+pattern = "release/*/plan-69"
+
+[projects.70]
+kind = "release-train"
+pattern = "release/*/plan-70"
+
+[projects.75]
+kind = "release-train"
+pattern = "release/*/plan-75"
+
+[projects.76]
+kind = "release-train"
+pattern = "release/*/plan-76"
+
+[projects.77]
+kind = "release-train"
+pattern = "release/*/plan-77"
+
+[projects.78]
+kind = "release-train"
+pattern = "release/*/plan-78"
+
+[projects.79]
+kind = "release-train"
+pattern = "release/*/plan-79"
+
+[projects.80]
+kind = "release-train"
+pattern = "release/*/plan-80"
+
+[projects.81]
+kind = "release-train"
+pattern = "release/*/plan-81"
+
+[projects.82]
+kind = "release-train"
+pattern = "release/*/plan-82"
+
+[projects.84]
+kind = "release-train"
+pattern = "release/*/plan-84"
+
+[projects.86]
+kind = "release-train"
+pattern = "release/*/plan-86"
+
+[projects.87]
+kind = "release-train"
+pattern = "release/*/plan-87"
+
+[projects.88]
+kind = "release-train"
+pattern = "release/*/plan-88"
+
+[projects.89]
+kind = "release-train"
+pattern = "release/*/plan-89"
+
+[projects.90]
+kind = "release-train"
+pattern = "release/*/plan-90"
+
+[projects.91]
+kind = "release-train"
+pattern = "release/*/plan-91"
+
+[projects.93]
+kind = "release-train"
+pattern = "release/*/plan-93"
+
+[projects.94]
+kind = "release-train"
+pattern = "release/*/plan-94"
+
+[projects.100]
+kind = "release-train"
+pattern = "release/*/plan-100"
+
+[projects.101]
+kind = "release-train"
+pattern = "release/*/plan-101"
+
+[projects.102]
+kind = "release-train"
+pattern = "release/*/plan-102"
+
+[projects.103]
+kind = "release-train"
+pattern = "release/*/plan-103"
+
+[projects.104]
+kind = "release-train"
+pattern = "release/*/plan-104"
+
+[projects.105]
+kind = "release-train"
+pattern = "release/*/plan-105"
+
+[projects.106]
+kind = "release-train"
+pattern = "release/*/plan-106"
+
+[projects.107]
+kind = "release-train"
+pattern = "release/*/plan-107"
+
+[projects.110]
+kind = "release-train"
+pattern = "release/*/plan-110"
+
+[projects.112]
+kind = "release-train"
+pattern = "release/*/plan-112"
+
+[projects.113]
+kind = "release-train"
+pattern = "release/*/plan-113"
+
+[projects.114]
+kind = "release-train"
+pattern = "release/*/plan-114"
+
+[projects.115]
+kind = "release-train"
+pattern = "release/*/plan-115"
+
+[projects.116]
+kind = "release-train"
+pattern = "release/*/plan-116"
+
+[projects.117]
+kind = "release-train"
+pattern = "release/*/plan-117"
+
+[projects.118]
+kind = "release-train"
+pattern = "release/*/plan-118"
+
+[projects.121]
+kind = "release-train"
+pattern = "release/*/plan-121"
+
+[projects.122]
+kind = "release-train"
+pattern = "release/*/plan-122"
+
+[projects.124]
+kind = "release-train"
+pattern = "release/*/plan-124"
+
+[projects.125]
+kind = "release-train"
+pattern = "release/*/plan-125"
+
+[projects.126]
+kind = "release-train"
+pattern = "release/*/plan-126"
+
+[projects.127]
+kind = "release-train"
+pattern = "release/*/plan-127"
+
+[projects.128]
+kind = "release-train"
+pattern = "release/*/plan-128"
+
+[projects.129]
+kind = "release-train"
+pattern = "release/*/plan-129"
+
+[projects.130]
+kind = "release-train"
+pattern = "release/*/plan-130"
+
+[projects.132]
+kind = "release-train"
+pattern = "release/*/plan-132"
+
+[projects.133]
+kind = "release-train"
+pattern = "release/*/plan-133"
+
+[projects.135]
+kind = "release-train"
+pattern = "release/*/plan-135"
+
+[projects.136]
+kind = "release-train"
+pattern = "release/*/plan-136"
+
+[projects.137]
+kind = "release-train"
+pattern = "release/*/plan-137"
+
+[projects.138]
+kind = "release-train"
+pattern = "release/*/plan-138"
+
+[projects.140]
+kind = "release-train"
+pattern = "release/*/plan-140"
+
+[projects.141]
+kind = "release-train"
+pattern = "release/*/plan-141"
+
+[projects.142]
+kind = "release-train"
+pattern = "release/*/plan-142"
+
+[projects.143]
+kind = "release-train"
+pattern = "release/*/plan-143"
+
+[projects.145]
+kind = "release-train"
+pattern = "release/*/plan-145"
+
+[projects.146]
+kind = "release-train"
+pattern = "release/*/plan-146"
+
+[projects.147]
+kind = "release-train"
+pattern = "release/*/plan-147"
+
+[projects.148]
+kind = "release-train"
+pattern = "release/*/plan-148"
+
+[projects.149]
+kind = "release-train"
+pattern = "release/*/plan-149"
+
+[projects.151]
+kind = "release-train"
+pattern = "release/*/plan-151"

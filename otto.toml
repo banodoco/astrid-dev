@@ -1,11 +1,30 @@
 version = 1
 
 [otto]
-commit = "e4fecbbcac311320e16bed252ddc35b10f399214"
+commit = "eff6cda04f154461f6fd5b2c01abdcd47e2e6128"
 
 [workspace]
 name = "astrid-dev"
 skill_namespace = "astrid-dev-"
+
+# The fleet's pull-request roles, so `otto pulse` reads product progress from the
+# deliverable repositories and never counts this repository's reviews, plans and
+# records as output. Their integration bases are in .otto/branch-policy.toml.
+[[repos]]
+ref = "banodoco/astrid-dev"
+role = "control"
+
+[[repos]]
+ref = "banodoco/astrid-runtime"
+
+[[repos]]
+ref = "banodoco/astrid-agent"
+
+[[repos]]
+ref = "banodoco/astrid-app"
+
+[[repos]]
+ref = "banodoco/VibeComfy"
 
 [guidance.replacements]
 "otto:roles/leader" = "workspace:astrid-dev:roles/leader"
