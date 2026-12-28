@@ -973,6 +973,16 @@ class ProgressTest(unittest.TestCase):
         self.assertEqual(bh.handoffs(ctx(events + [
             c(7, 1, mailbox("manager", "all", "MERGED", "MERGED A " + "a" * 40, "m7"))], hours=0)), [])
 
+    def test_closed_stage_is_distinct_from_integrated(self):
+        from board_progress import receipts
+        subject = "https://github.com/x/y/pull/9"
+        self.assertEqual(receipts(f"did-ref: dev#1:test closed {subject}"),
+                         {("dev#1:test", "closed", subject)})
+        self.assertEqual(receipts(f"did-ref: dev#1:test integrated {subject}"),
+                         {("dev#1:test", "integrated", subject)})
+        with self.assertRaisesRegex(ValueError, "expected did-ref"):
+            receipts(f"did-ref: dev#1:test merged {subject}")
+
 
 class IntakeTest(unittest.TestCase):
     def setUp(self):
