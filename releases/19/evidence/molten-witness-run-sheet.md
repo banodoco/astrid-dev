@@ -18,7 +18,7 @@ Evidence base read for this sheet: [Plan 78 live proof](../../../plans/78-live-c
 
 ## A. Plan 78 RF.1 — release-freeze live proof
 
-Row `RF.1` defines five sub-checks: (1) live online outcome checks; (2) all LE-4 negatives; (3) the heavy 136-clip fixture run; (4) the 11.0 s still; (5) the chat-agent step, recorded `re-run when Codex returns` and **not substituted**. All five run on the pinned tuple above. Machine-local proof scripts (`/root/codex/le4/…`) are named but are not in the repo; re-create them at freeze from the run report.
+Row `RF.1` defines five sub-checks: (1) live online outcome checks; (2) all LE-4 negatives; (3) the heavy 136-clip fixture run; (4) the 11.0 s still; (5) the chat-agent step, recorded `re-run when Codex returns` and **not substituted**. All five run on the pinned tuple above. Machine-local proof scripts (`/root/codex/le4/…`) are named but are not in the repo; re-create them at freeze from the run report. Repo-resident re-creations of those commands are in [`plans/78-live-custom-element-editing/evidence/rf1-harness/`](../../../plans/78-live-custom-element-editing/evidence/rf1-harness/README.md) (harness prep, `PIN AT FREEZE` placeholders); each A row below names its artifact.
 
 ### A.0 Shared setup (all of A)
 
@@ -105,3 +105,4 @@ Source: [live-proof.md](../../../plans/78-live-custom-element-editing/live-proof
 - **Pinned R19 tuple table (before A.0a)** — re-pin `astrid-app`, `astrid-agent` and `astrid-runtime` in the table above to the exact freeze-day `release/19/main` heads (including R18-published forward-merged content) before executing step A.0a (`#5141/8136739362`).
 - **A.0a/A.0b install & pack-add args**, **A.1/A.2 chat + page-controller invocation**, **A.3 heavy-fixture generator**, **A.4 11.0 s capture route**, **A.5 chat run** — machine-local (`/root/codex/le4/…`), not in the repo; re-create from [report-small.md](../../../plans/78-live-custom-element-editing/evidence/live-proof-final/report-small.md) and [live-proof.md](../../../plans/78-live-custom-element-editing/live-proof.md).
 - **B.1–B.4** — the R19 qualifier's installed-candidate browser journey command is not yet written down; pin from the qualification record before freeze.
+- **A.0–A.5 artifacts (repo-resident)** — the machine-local commands above are re-created as runnable artifacts in [`plans/78-live-custom-element-editing/evidence/rf1-harness/`](../../../plans/78-live-custom-element-editing/evidence/rf1-harness/README.md) (owner `molten-workspace-orchestrator`, `R19-MW-RF1-HARNESS-OWNER`); pin every `PIN AT FREEZE` value on freeze day before any row runs.
