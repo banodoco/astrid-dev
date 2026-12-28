@@ -434,29 +434,32 @@ class ScheduledReportTest(unittest.TestCase):
             self.assertFalse(post.call_args.kwargs.get("reconcile", False))
             post.return_value.apply.assert_called_once()
 
-    def test_unknown_report_checks_the_same_attempt_once_and_never_resends(self):
+    def test_unconfirmed_report_checks_the_same_attempt_once_and_never_resends(self):
+        """Both an unknown ack and a missing/unsafe provider confirmation verify, not resend."""
         from otto.send import SendError
 
-        with mock.patch("otto.boards.read_messages", return_value=[]), \
-                mock.patch("otto.boards.post_message") as post:
-            initial, recovery = mock.Mock(), mock.Mock()
-            initial.apply.side_effect = SendError("unknown")
-            recovery.apply.side_effect = SendError("unknown")
-            post.side_effect = [initial, recovery]
-            self.assertIn("unknown", self.invoke(self.args, self.text, 1))
-            self.assertEqual(post.call_count, 2)
-            first, second = post.call_args_list
-            self.assertFalse(first.kwargs.get("reconcile", False))
-            self.assertEqual(second.args, first.args)
-            self.assertEqual(second.kwargs, dict(first.kwargs, reconcile=True))
-            initial.apply.assert_called_once()
-            recovery.needed.assert_called_once()
-            recovery.apply.assert_called_once()
+        for code in ("unknown", "confirmation"):
+            with self.subTest(code=code), \
+                    mock.patch("otto.boards.read_messages", return_value=[]), \
+                    mock.patch("otto.boards.post_message") as post:
+                initial, recovery = mock.Mock(), mock.Mock()
+                initial.apply.side_effect = SendError(code)
+                recovery.apply.side_effect = SendError(code)
+                post.side_effect = [initial, recovery]
+                self.assertIn(code, self.invoke(self.args, self.text, 1))
+                self.assertEqual(post.call_count, 2)
+                first, second = post.call_args_list
+                self.assertFalse(first.kwargs.get("reconcile", False))
+                self.assertEqual(second.args, first.args)
+                self.assertEqual(second.kwargs, dict(first.kwargs, reconcile=True))
+                initial.apply.assert_called_once()
+                recovery.needed.assert_called_once()
+                recovery.apply.assert_called_once()
 
     def test_report_does_not_retry_other_errors_or_unverified_results(self):
         from otto.send import SendError
 
-        for error in ("authorization", "custody", "confirmation", "store", None):
+        for error in ("authorization", "custody", "store", None):
             with self.subTest(error=error), mock.patch("otto.boards.read_messages", return_value=[]), \
                     mock.patch("otto.boards.post_message") as post:
                 if error:

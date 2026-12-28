@@ -495,10 +495,12 @@ def post_report(args, identity, board, text):
     try:
         effect.apply()
     except SendError as exc:
-        if exc.code != "unknown":
+        # A lost acknowledgment ("unknown") and a provider write whose confirmation came
+        # back missing or unsafe ("confirmation") are the same delivered-but-unacknowledged
+        # case: the post may already be live, so verify that exact attempt once instead of
+        # failing the tick. Reconcile-only refuses a new send.
+        if exc.code not in ("unknown", "confirmation"):
             raise
-        # A lost acknowledgment can leave a delivered report marked attempted.
-        # Verify that exact attempt once. Reconcile-only refuses a new send.
         effect = post_message(repo, board, message, **options, reconcile=True)
         effect.needed()
         effect.apply()
