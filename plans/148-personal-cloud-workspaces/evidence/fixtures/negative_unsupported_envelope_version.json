@@ -1,0 +1,170 @@
+{
+  "envelope": {
+    "archive": {
+      "actor_state": {
+        "actor_id": "act_creator_1",
+        "project_document_owners": [
+          {
+            "actor_id": "act_creator_1",
+            "document_id": "doc_a0_timeline",
+            "project_id": "prj_a0",
+            "realm_id": "realm_local_a0"
+          }
+        ],
+        "project_selections": [
+          {
+            "actor_id": "act_creator_1",
+            "project_id": "prj_a0",
+            "scope": "workspace",
+            "updated_at": "2026-12-27T00:00:00Z"
+          }
+        ],
+        "user_app_state": [
+          {
+            "content_json": "{\"sidebar\":\"open\"}",
+            "key": "browser_workspace",
+            "version": 2
+          }
+        ],
+        "user_preferences": {
+          "content": "{\"autosave_seconds\":15,\"theme\":\"dark\"}",
+          "version": 3
+        }
+      },
+      "effects": [
+        {
+          "effect_id": "fx_core_fade",
+          "pack": "core",
+          "portable": true
+        },
+        {
+          "effect_id": "fx_pack_portable_wobble",
+          "pack": "project_pack",
+          "portable": true
+        }
+      ],
+      "objects": [
+        {
+          "media_type": "video/mp4",
+          "object_id": "obj_shared_plate",
+          "relation": "managed",
+          "sha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "size": 1048576
+        },
+        {
+          "media_type": "image/png",
+          "object_id": "obj_a0_only_sky",
+          "relation": "managed",
+          "sha256": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "size": 262144
+        },
+        {
+          "media_type": "video/mp4",
+          "object_id": "obj_a0_take_sel",
+          "relation": "managed",
+          "sha256": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "size": 524288
+        },
+        {
+          "media_type": "video/mp4",
+          "object_id": "obj_a0_take_unsel",
+          "relation": "managed",
+          "sha256": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+          "size": 524288
+        }
+      ],
+      "projects": [
+        {
+          "name": "Film A",
+          "objects": [
+            "obj_shared_plate",
+            "obj_a0_only_sky",
+            "obj_a0_take_sel",
+            "obj_a0_take_unsel"
+          ],
+          "project_id": "prj_a0",
+          "timelines": [
+            "tl_a0"
+          ]
+        }
+      ],
+      "timelines": [
+        {
+          "head_revision": "rev-004",
+          "nested_edits": [
+            {
+              "depth": 0,
+              "edit_id": "ed_a0_1",
+              "op": "insert",
+              "parent_edit_id": null
+            },
+            {
+              "depth": 1,
+              "edit_id": "ed_a0_2",
+              "op": "split",
+              "parent_edit_id": "ed_a0_1"
+            },
+            {
+              "depth": 2,
+              "edit_id": "ed_a0_3",
+              "op": "trim",
+              "parent_edit_id": "ed_a0_2"
+            }
+          ],
+          "project_id": "prj_a0",
+          "revisions": [
+            "rev-001",
+            "rev-002",
+            "rev-003",
+            "rev-004"
+          ],
+          "selected_take": {
+            "generation_id": "gen_a0_1",
+            "object_id": "obj_a0_take_sel",
+            "selected": true,
+            "take_id": "take_a0_sel",
+            "variant_id": "var_a0_1a"
+          },
+          "timeline_id": "tl_a0",
+          "unselected_takes": [
+            {
+              "generation_id": "gen_a0_2",
+              "object_id": "obj_a0_take_unsel",
+              "selected": false,
+              "take_id": "take_a0_unsel",
+              "variant_id": "var_a0_2b"
+            }
+          ]
+        }
+      ]
+    },
+    "archive_version": "astrid.archive.transport.v1",
+    "digest_coverage": {
+      "archive_sha256": "sha256:0e9e45027ee761f044545a8082458eca9db7c8bf26a813061e703f109e41fe01",
+      "live_head": "rev-004",
+      "media_digests": {
+        "obj_a0_only_sky": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "obj_a0_take_sel": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "obj_a0_take_unsel": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+        "obj_shared_plate": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "snapshot_head": "rev-004",
+      "timeline_sha256": "sha256:e01451a3d66e8c76411022564fe04fd5e69391a720196c7401cf08495d520215"
+    },
+    "encryption": {
+      "client_side_encryption_required": true,
+      "key_custody": "external_non_colocated",
+      "sse_kms_required": true,
+      "trust_boundary": "cloud_operators_outside"
+    },
+    "envelope_version": "148a.draft.v999",
+    "fork_id": "fork_a1_remote",
+    "parent_revision": "rev-004",
+    "source_project_id": "prj_a0",
+    "source_timeline_id": "tl_a0",
+    "timeline_version": "open-timeline.v1"
+  },
+  "expected_refusal": "unsupported_envelope_version",
+  "fixture_kind": "negative",
+  "invariant": "An unrecognised draft envelope version must fail closed; no forward or capability negotiation is attempted."
+}

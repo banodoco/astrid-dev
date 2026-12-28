@@ -1,0 +1,549 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/banodoco/astrid-dev/plans/148-personal-cloud-workspaces/evidence/envelope-v1.schema.json",
+  "title": "Astrid personal cloud workspace draft envelope (148a.draft.v1)",
+  "description": "Draft-envelope metadata for the Plan 148a personal cloud workspace track, aligned to the Plan 130 AOT-FC simplified envelope metadata (Owner ruling #5476/7950495359 item 1) and to Pass-2 findings V2-2/V2-4/V2-7/V2-8. FAIL CLOSED: additionalProperties is false at every fixed-shape object level, envelope_version is a const, and the client-side-encryption obligation is expressed as a conditional schema rule. Identity and version metadata appear ONLY at the envelope root (zero duplicate metadata); there is no capability-negotiation block and no Python CAS store layout. The archive closure is embedded so fixtures are self-contained; on the frozen contract the archive bytes are .astrid transport and digest_coverage names the authenticated bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "envelope_version",
+    "archive_version",
+    "timeline_version",
+    "source_project_id",
+    "source_timeline_id",
+    "fork_id",
+    "parent_revision",
+    "digest_coverage",
+    "encryption",
+    "archive"
+  ],
+  "properties": {
+    "envelope_version": {
+      "description": "Distinct envelope format version. Any other value (including a newer draft) FAILS CLOSED as unsupported_envelope_version.",
+      "type": "string",
+      "const": "148a.draft.v1"
+    },
+    "archive_version": {
+      "description": "Distinct .astrid archive transport format version. MUST differ from envelope_version and timeline_version; pairwise distinctness is enforced by the consumer because JSON Schema has no cross-field inequality keyword.",
+      "$ref": "#/$defs/formatVersion"
+    },
+    "timeline_version": {
+      "description": "Distinct Open Timeline document format version. MUST differ from envelope_version and archive_version.",
+      "$ref": "#/$defs/formatVersion"
+    },
+    "source_project_id": {
+      "description": "Stable identity of the project this fork descends from. Never a local path and never machine-specific.",
+      "$ref": "#/$defs/identifier"
+    },
+    "source_timeline_id": {
+      "description": "Stable identity of the source timeline within source_project_id.",
+      "$ref": "#/$defs/identifier"
+    },
+    "fork_id": {
+      "description": "Stable identity of this fork. Exactly one fork id; no second lineage field is permitted.",
+      "$ref": "#/$defs/identifier"
+    },
+    "parent_revision": {
+      "description": "Revision of the source timeline this fork descends from.",
+      "$ref": "#/$defs/revision"
+    },
+    "digest_coverage": {
+      "description": "Exact digest coverage naming the authenticated bytes. No digest is restated elsewhere in the envelope.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "archive_sha256",
+        "timeline_sha256",
+        "media_digests",
+        "snapshot_head",
+        "live_head"
+      ],
+      "properties": {
+        "archive_sha256": {
+          "description": "SHA-256 over the canonical archive closure bytes.",
+          "$ref": "#/$defs/sha256Digest"
+        },
+        "timeline_sha256": {
+          "description": "SHA-256 over the canonical Open Timeline document bytes.",
+          "$ref": "#/$defs/sha256Digest"
+        },
+        "media_digests": {
+          "description": "Managed CAS media referenced by the closure, keyed by object id. On the live Runtime the object identity IS the content digest (canonical_schema.py:70-73 objects.digest is the primary key); this map is the fixture-readable projection of the same closure. Every value MUST be present in archive.objects or the envelope is refused as missing_object.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/objectId"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/sha256Digest"
+          }
+        },
+        "snapshot_head": {
+          "description": "Timeline revision captured by the durably uploaded bundle.",
+          "$ref": "#/$defs/revision"
+        },
+        "live_head": {
+          "description": "Runtime head observed at the terminate gate. Termination is refused unless snapshot_head equals live_head (Pass-2 V2-4 stale-but-valid checkpoint counterexample). This is a local shutdown invariant, never a cross-host fence.",
+          "$ref": "#/$defs/revision"
+        }
+      }
+    },
+    "encryption": {
+      "description": "Explicit encryption and trust metadata fixed before any real film is admitted. Client-side encryption is conditionally mandatory and no capability negotiation is offered.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trust_boundary",
+        "sse_kms_required",
+        "client_side_encryption_required",
+        "key_custody"
+      ],
+      "properties": {
+        "trust_boundary": {
+          "description": "Recorded trust boundary. cloud_operators_outside is the adopted case and forces client_side_encryption_required.",
+          "type": "string",
+          "enum": [
+            "cloud_operators_inside",
+            "cloud_operators_outside"
+          ]
+        },
+        "sse_kms_required": {
+          "description": "SSE-KMS is mandatory at minimum (Owner ruling D4).",
+          "const": true
+        },
+        "client_side_encryption_required": {
+          "description": "Client-side wrapper obligation over the SSE-KMS object. Must be true whenever trust_boundary is cloud_operators_outside (Pass-2 V2-2).",
+          "type": "boolean"
+        },
+        "key_custody": {
+          "description": "Keys are held externally and never colocated with snapshots.",
+          "const": "external_non_colocated"
+        }
+      }
+    },
+    "archive": {
+      "description": "The archive closure the envelope authenticates: the exact project/timeline/object inventory covered by digest_coverage. Machine-local device settings, deployment pins and bearer credentials MUST NOT appear here; additionalProperties:false makes their presence a schema failure.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projects",
+        "timelines",
+        "objects",
+        "effects",
+        "actor_state"
+      ],
+      "properties": {
+        "projects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/project"
+          }
+        },
+        "timelines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/timeline"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/archiveObject"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/effect"
+          }
+        },
+        "actor_state": {
+          "$ref": "#/$defs/actorState"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "Pass-2 V2-2: outside the trust boundary, client-side encryption is mandatory.",
+      "if": {
+        "required": [
+          "encryption"
+        ],
+        "properties": {
+          "encryption": {
+            "required": [
+              "trust_boundary"
+            ],
+            "properties": {
+              "trust_boundary": {
+                "const": "cloud_operators_outside"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "encryption": {
+            "required": [
+              "client_side_encryption_required"
+            ],
+            "properties": {
+              "client_side_encryption_required": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^rev-[0-9]{3,12}$"
+    },
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "objectId": {
+      "type": "string",
+      "pattern": "^obj_[A-Za-z0-9_]{1,64}$"
+    },
+    "formatVersion": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "not": {
+        "const": "148a.draft.v1"
+      }
+    },
+    "nestedEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edit_id",
+        "parent_edit_id",
+        "depth",
+        "op"
+      ],
+      "properties": {
+        "edit_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "parent_edit_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "insert",
+            "split",
+            "trim",
+            "move"
+          ]
+        }
+      }
+    },
+    "take": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "take_id",
+        "generation_id",
+        "variant_id",
+        "object_id",
+        "selected"
+      ],
+      "properties": {
+        "take_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "generation_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "variant_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "object_id": {
+          "$ref": "#/$defs/objectId"
+        },
+        "selected": {
+          "type": "boolean"
+        }
+      }
+    },
+    "timeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timeline_id",
+        "project_id",
+        "head_revision",
+        "revisions",
+        "nested_edits",
+        "selected_take",
+        "unselected_takes"
+      ],
+      "properties": {
+        "timeline_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "project_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "head_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "revisions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/revision"
+          }
+        },
+        "nested_edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nestedEdit"
+          }
+        },
+        "selected_take": {
+          "$ref": "#/$defs/take"
+        },
+        "unselected_takes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/take"
+          }
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "name",
+        "timelines",
+        "objects"
+      ],
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timelines": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/objectId"
+          }
+        }
+      }
+    },
+    "archiveObject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "object_id",
+        "sha256",
+        "size",
+        "media_type",
+        "relation"
+      ],
+      "properties": {
+        "object_id": {
+          "$ref": "#/$defs/objectId"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256Digest"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "media_type": {
+          "type": "string",
+          "pattern": "^[a-z]+/[A-Za-z0-9.+-]+$"
+        },
+        "relation": {
+          "description": "Plan 80 keeps all media in managed CAS; no external-link relation is permitted.",
+          "const": "managed"
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effect_id",
+        "pack",
+        "portable"
+      ],
+      "properties": {
+        "effect_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "pack": {
+          "type": "string",
+          "enum": [
+            "core",
+            "project_pack"
+          ]
+        },
+        "portable": {
+          "description": "False marks a project-pack custom effect outside the portable closure; such an effect is refused as nonportable_project_pack_effect.",
+          "type": "boolean"
+        }
+      }
+    },
+    "actorState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actor_id",
+        "user_preferences",
+        "user_app_state",
+        "project_document_owners",
+        "project_selections"
+      ],
+      "properties": {
+        "actor_id": {
+          "description": "Runtime actor identity the rebindable user state belongs to (canonical_schema.py:181-185,186-192,297-301).",
+          "$ref": "#/$defs/identifier"
+        },
+        "user_preferences": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "content",
+            "version"
+          ],
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "user_app_state": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "content_json",
+              "version"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/identifier"
+              },
+              "content_json": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "project_document_owners": {
+          "description": "canonical_schema.py:174-180 is document_id-keyed and merely carries a NOT NULL actor_id; it is NOT actor_id-keyed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "document_id",
+              "project_id",
+              "realm_id",
+              "actor_id"
+            ],
+            "properties": {
+              "document_id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "project_id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "realm_id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "actor_id": {
+                "$ref": "#/$defs/identifier"
+              }
+            }
+          }
+        },
+        "project_selections": {
+          "description": "canonical_schema.py:297-301 is keyed by (actor_id, scope).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "actor_id",
+              "scope",
+              "project_id",
+              "updated_at"
+            ],
+            "properties": {
+              "actor_id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "workspace",
+                  "user"
+                ]
+              },
+              "project_id": {
+                "$ref": "#/$defs/identifier"
+              },
+              "updated_at": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "archive_version": "astrid.archive.transport.v1",
+  "envelope_version": "148a.draft.v1",
+  "fixtures": [
+    {
+      "expected_refusal": "missing_required_client_encryption",
+      "file": "negative_missing_client_encryption.json",
+      "kind": "negative",
+      "sha256": "569c8c367b776191d0bb6826990520568d4349605153f1b6dfdc772e97f97d23"
+    },
+    {
+      "expected_refusal": "missing_object",
+      "file": "negative_missing_object.json",
+      "kind": "negative",
+      "sha256": "186c5534fbb170845f8cbfbac33502cf25dbfe77db9c807f58127f7b76de4818"
+    },
+    {
+      "expected_refusal": "nonportable_project_pack_effect",
+      "file": "negative_nonportable_custom_effect.json",
+      "kind": "negative",
+      "sha256": "1ff72abcaf479e346712a1890fbbd5e74130565ef5131a7c5a49921f77697555"
+    },
+    {
+      "expected_refusal": "stale_checkpoint_head",
+      "file": "negative_stale_checkpoint_head.json",
+      "kind": "negative",
+      "sha256": "e820ae85f74f2b7d0ad55d08d07511f410329208f070fa202941731fda2e389c"
+    },
+    {
+      "expected_refusal": "unsupported_envelope_version",
+      "file": "negative_unsupported_envelope_version.json",
+      "kind": "negative",
+      "sha256": "f2e086cc13bb2353b3943e11dcc4087302ddba60494f9ad5d480636dc99fa958"
+    },
+    {
+      "file": "positive_envelope_a0.json",
+      "kind": "positive",
+      "sha256": "ee8e099ae21828433b1bc0d2904f8ed97c53e584d5bba448cfbde1b8a9120fd2"
+    },
+    {
+      "file": "positive_whole_workspace_ab_backup.json",
+      "kind": "positive",
+      "sha256": "249dbb756c1ad8bdfc90ed16a8dd89d35457b6b08cd0dec151e48e413e7cea17"
+    },
+    {
+      "file": "positive_workspace_a0_b.json",
+      "kind": "positive",
+      "sha256": "a9ef3d55a3921163de3e6cd240b766d305a711293b547c55ec6c9920b4e05c8c"
+    }
+  ],
+  "generated_at": "2026-12-27T00:00:00Z",
+  "generated_by": "generate_pc1_fixtures.py",
+  "schema": "envelope-v1.schema.json",
+  "timeline_version": "open-timeline.v1"
+}
