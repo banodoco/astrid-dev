@@ -29,7 +29,18 @@ LOOP = re.compile(
 # explanation across board rollover or a lookback shorter than the commitment.
 REVISION = re.compile(rf"^revised: (\S+) ({UTC}) (\S.*)$")
 RESOLUTION = re.compile(rf"^resolved: (\S+) ({URL})$")
+# A loop receipt is the *initiating* subject when it names an issue or pull
+# request itself, not a comment or review on one. GitHub gives a subject closed
+# without a merge or comment no artifact distinct from that URL, so the subject
+# may resolve its own loop. A comment or review anchor is a downstream
+# artifact, so citing it again unchanged stays a self-echo.
+SUBJECT = re.compile(r"\Ahttps://github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/[1-9][0-9]*\Z")
 STAGES = {"diagnosed", "ready", "started", "implemented", "tested", "accepted", "integrated", "shipped"}
+
+
+def closes_subject(url):
+    """Whether `url` is the initiating issue or pull request a loop is about."""
+    return bool(SUBJECT.match(url))
 
 
 def instant(value):
@@ -197,8 +208,10 @@ def audit(reports, now):
             issues["invalid"] = (f"{len(errors)} unreadable commitment(s). {errors[0]}", [post.id])
         for key, url in resolved.items():
             previous = history.get(key)
-            if (key in loops or not any(ref[0] == key and ref[2] == url for ref in refs)
-                    or (previous and previous[0].receipt == url)):
+            # The subject's own URL closes its loop only at subject granularity;
+            # any other receipt re-cited unchanged keeps the self-echo refusal.
+            self_echo = previous is not None and previous[0].receipt == url and not closes_subject(url)
+            if (key in loops or not any(ref[0] == key and ref[2] == url for ref in refs) or self_echo):
                 issues[key] = (f"{key} resolution lacks new downstream evidence", [post.id])
                 continue
             history.pop(key, None)
@@ -492,7 +505,7 @@ def check_continuity(records, role, text):
         if loops[key].state == "VERIFIED_MOVING" and before[key].receipt == loops[key].receipt:
             raise ValueError(f"{key} needs a new movement receipt or an honest pending/stalled state")
     for key in before.keys() & resolved.keys():
-        if before[key].receipt == resolved[key]:
+        if before[key].receipt == resolved[key] and not closes_subject(before[key].receipt):
             raise ValueError(f"{key} needs the downstream result to close")
 
 

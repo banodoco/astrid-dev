@@ -852,8 +852,13 @@ class ProgressTest(unittest.TestCase):
                                  "did-ref: dev#1:test started https://github.com/x/y/pull/2")
         done["body"] = done["body"].replace("did=0", "did=1")
         self.assertEqual(bh.progress(ctx([a, b, done])), [])
-        done["body"] = done["body"].replace("/pull/2", "/pull/1")
-        self.assertIn("lacks new", bh.render(bh.progress(ctx([a, done]))))
+        # A comment anchor is a downstream artifact, not the initiating subject,
+        # so citing it again unchanged is still a self-echo.
+        anchor = "https://github.com/x/y/pull/1#issuecomment-7"
+        loop = self.report(5, 30, self.promise("16:30").replace("/pull/1", "/pull/1#issuecomment-7"))
+        echo = self.report(6, 20, f"resolved: dev#1:test {anchor}\ndid-ref: dev#1:test started {anchor}")
+        echo["body"] = echo["body"].replace("did=0", "did=1")
+        self.assertIn("lacks new", bh.render(bh.progress(ctx([loop, echo]))))
 
     def test_carry_survives_session_change(self):
         from board_progress import check_continuity
@@ -871,6 +876,37 @@ class ProgressTest(unittest.TestCase):
         check_continuity(records, "other", "")
         with self.assertRaisesRegex(ValueError, "movement receipt"):
             check_continuity(records, "lead", self.promise("16:15", state="VERIFIED_MOVING"))
+
+    def test_closed_subject_resolves_its_own_receipt(self):
+        from board_progress import check_continuity
+        from types import SimpleNamespace
+        # A subject closed without a merge or comment has no artifact distinct
+        # from its own URL, so the receipt is the closure.
+        subject = "https://github.com/x/y/pull/1"
+        prior = self.report(1, 45, f"LOOP: dev#1:test | PENDING | owner=lane | receipt={subject} "
+                                   f"| expect=worker start@2026-11-29T16:30Z")
+        closed = self.report(2, 10, f"resolved: dev#1:test {subject}\n"
+                                    f"did-ref: dev#1:test shipped {subject}")
+        closed["body"] = closed["body"].replace("did=0", "did=1")
+        self.assertEqual(bh.progress(ctx([prior, closed])), [])
+        old = SimpleNamespace(message_id="checkin:dev:lead:1", body=prior["body"],
+                              from_role="release-19-lead", message_type="STATUS")
+        check_continuity([(old, NOW)], "release-19-lead", closed["body"])
+
+    def test_unchanged_artifact_receipt_still_needs_downstream_evidence(self):
+        from board_progress import check_continuity
+        from types import SimpleNamespace
+        anchor = "https://github.com/x/y/pull/1#issuecomment-7"
+        prior = self.report(1, 45, f"LOOP: dev#1:test | PENDING | owner=lane | receipt={anchor} "
+                                   f"| expect=worker start@2026-11-29T16:30Z")
+        same = self.report(2, 10, f"resolved: dev#1:test {anchor}\n"
+                                  f"did-ref: dev#1:test started {anchor}")
+        same["body"] = same["body"].replace("did=0", "did=1")
+        self.assertIn("lacks new", bh.render(bh.progress(ctx([prior, same]))))
+        old = SimpleNamespace(message_id="checkin:dev:lead:1", body=prior["body"],
+                              from_role="release-19-lead", message_type="STATUS")
+        with self.assertRaisesRegex(ValueError, "downstream result to close"):
+            check_continuity([(old, NOW)], "release-19-lead", same["body"])
 
     def test_incomplete_coverage_never_counts_as_success(self):
         self.assertIn("no check-ins", bh.render(bh.progress(ctx([]))))
