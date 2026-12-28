@@ -1049,6 +1049,87 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             d.relay(state, job.holder, "second")
 
+    def native_job(self, **fields):
+        job = replace(self.job, native=True, provider=d.PARENT, model="modal/zai-org/GLM-5.4",
+                      effort="default", **fields)
+        prompt = self.args.state_dir / "prompts" / "start.txt"
+        prompt.parent.mkdir(parents=True, exist_ok=True)
+        prompt.write_text("test prompt")
+        d.record(self.args.state_dir, job, "RUNNING", prompt=str(prompt),
+                 worktree=str(self.args.state_dir), dispatcher_pid=os.getpid())
+        return job, prompt
+
+    def test_relay_native_takes_runs_the_author_and_posts_its_final_message(self):
+        """One process owns a handoff's whole relay: take, author, reply (#6437 item 3). The author
+        writes its final message to `{final}`, and its stdout is not the reply."""
+        job, prompt = self.native_job()
+        author = [sys.executable, "-c",
+                  "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('COMMIT docs/a\\nProof: test_a.py')",
+                  "{final}"]
+        report = d.relay_native(self.args.state_dir, job.holder, "worker", author)
+        self.assertEqual((report["submitted"], report["exit"], report["native_agent"]), (True, 0, "worker"))
+        self.assertEqual(prompt.with_name("author.txt").read_text(), "worker")
+        self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py")
+        # The take is recorded, so --status stops offering a handoff this relay now runs.
+        self.assertEqual(d.waiting_native(d.receipts(self.args.state_dir)), [])
+
+    def test_relay_native_leaves_the_handoff_open_when_the_author_writes_no_message(self):
+        """An author that produces neither `{final}` nor stdout leaves the handoff for its pass to
+        reconcile; it is never relayed as an empty reply."""
+        job, prompt = self.native_job()
+        with self.assertRaisesRegex(ValueError, "no final message"):
+            d.relay_native(self.args.state_dir, job.holder, "worker",
+                           [sys.executable, "-c", "raise SystemExit(1)"])
+        self.assertEqual(prompt.with_name("author.txt").read_text(), "worker")
+        self.assertFalse(prompt.with_name("answer.txt").exists())
+
+    def test_a_waiting_pass_is_released_by_the_relay_without_an_orchestrator_turn(self):
+        """The pass's `native_reply` wait is satisfied by the relay itself — take, author and reply
+        all happen in one process, so no orchestrator turn is on the critical path (#6437 item 3)."""
+        job, prompt = self.native_job()
+        author = [sys.executable, "-c",
+                  "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('COMMIT docs/a\\nProof: test_a.py')",
+                  "{final}"]
+        relayed = []
+
+        def relay_once(_):
+            if not relayed:
+                relayed.append(d.relay_native(self.args.state_dir, job.holder, "worker", author))
+
+        with patch.object(d.time, "sleep", side_effect=relay_once):
+            message = d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
+                                     d.time.monotonic() + 120, worker_budget=60)
+        self.assertEqual((message, relayed[0]["submitted"]), ("COMMIT docs/a\nProof: test_a.py", True))
+
+    def test_author_command_fills_its_places_and_refuses_an_unknown_one(self):
+        self.assertEqual(d.author_command(["run", "--prompt", "{prompt}", "{worktree}", "{holder}", "{final}"],
+                                          prompt=Path("/p"), worktree=Path("/w"), holder="h", final=Path("/f")),
+                         ["run", "--prompt", "/p", "/w", "h", "/f"])
+        with self.assertRaisesRegex(ValueError, "unknown place"):
+            d.author_command(["echo", "{wrong}"], prompt=Path("/p"), worktree=Path("/w"),
+                             holder="h", final=Path("/f"))
+
+    def test_relay_native_command_runs_the_author_and_relays_its_stdout(self):
+        job, prompt = self.native_job()
+        author = shlex.join([sys.executable, "-c", "print('COMMIT docs/a\\nProof: test_a.py')"])
+        argv = ["task_dispatch.py", "--relay-native", job.holder, "--agent", "worker",
+                "--author", author, "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        self.assertEqual((code, json.loads(out.getvalue())["submitted"]), (0, True))
+        # The author's stdout is relayed verbatim, so its trailing newline is kept.
+        self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
+
+    def test_relay_native_command_requires_an_agent_and_an_author(self):
+        for argv in (["task_dispatch.py", "--relay-native", "h"],
+                     ["task_dispatch.py", "--relay-native", "h", "--agent", "a"],
+                     ["task_dispatch.py", "--author", "echo", "--status"]):
+            with self.subTest(argv=argv), patch("sys.argv", argv), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    d.main()
+
     def test_ledger_beside_receipts_is_not_an_attempt(self):
         """A lane's GLM ledger sits in the state root beside the receipts, whatever its file name."""
         job = replace(self.job, native=True, provider="codex", model="gpt-6.3-astra", effort="high")

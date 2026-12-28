@@ -1016,6 +1016,57 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     raise ValueError("native handoff expired after take, check the parent and worker before recovery")
 
 
+# The places `--author` fills from the handoff it runs. A name outside this set is refused, so a
+# misspelt placeholder cannot silently become a literal path.
+RELAY_PLACES = ("prompt", "worktree", "holder", "final")
+
+
+def author_command(author, *, prompt, worktree, holder, final):
+    """The author argv with the handoff's places filled: `{prompt}` (its instructions), `{worktree}`
+    (where it edits), `{holder}` and `{final}` (where it writes its final message)."""
+    values = dict(prompt=str(prompt), worktree=str(worktree), holder=holder, final=str(final))
+    try:
+        return [piece.format(**values) for piece in author]
+    except KeyError as exc:
+        raise ValueError(f"unknown place {{{exc.args[0]}}} in --author; use "
+                         f"{', '.join('{%s}' % p for p in RELAY_PLACES)}") from None
+
+
+def relay_native(state_dir, holder, agent, author, *, ledger=None):
+    """One durable process owns a native handoff's whole relay: take the prompt, run the author
+    command, and post the author's final message when it exits.
+
+    A native handoff otherwise waits on an orchestrator turn for both `--take-native` and
+    `--reply-native`; a turn that ends before the author returns leaves a complete result unrelayed
+    and the card in RECONCILE (#6437 item 3; TOOL-FAULT RM#22/8140468166). Started with `--detach`
+    this command is the out-of-band relay the pass keeps alive, so no orchestrator turn is on the
+    critical path. The author's message is what it writes to `{final}`, or its stdout when it writes
+    none; an author that produces neither is reported, never relayed as an empty reply, so its pass
+    still reconciles it.
+    """
+    handoff = relay(state_dir, holder, agent, None, ledger=ledger)
+    prompt, worktree = Path(handoff["prompt"]), Path(handoff["worktree"])
+    # Mark the receipt taken, so `--status` and a preview stop offering a handoff this relay now runs
+    # even when the pass that created it is gone.
+    taken = {k: v for k, v in handoff.items() if k != "instructions"}
+    taken.update(native_agent=agent, taken_at=datetime.now(timezone.utc).isoformat())
+    with record_lock(state_dir / (holder + ".json")):
+        save(state_dir / (holder + ".json"), taken)
+    final = prompt.with_name("final.txt")
+    final.unlink(missing_ok=True)
+    argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final)
+    completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
+                               capture_output=True, text=True)
+    if completed.stderr:
+        print(completed.stderr, file=sys.stderr, end="" if completed.stderr.endswith("\n") else "\n")
+    message = final.read_text() if final.exists() else completed.stdout or ""
+    if not message.strip():
+        raise ValueError(f"the author wrote no final message (exit {completed.returncode}); "
+                         "the handoff stays open for its pass to reconcile")
+    relay(state_dir, holder, agent, message)
+    return dict(holder=holder, native_agent=agent, exit=completed.returncode, submitted=True)
+
+
 # A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
 # clock, not authority: `renew-permit.py` rewrites the canonical file every scheduler tick, moving
 # only the expiry instant, so a whole-file comparison kills a live pass the moment a restamp lands
@@ -3991,6 +4042,24 @@ def _positive_int(text):
     return value
 
 
+def detach_relay(args):
+    """`--relay-native --detach`: the same command again with `--detached`, in a session of its own, so
+    the relay and the author it runs outlive the turn whose tool call started them (#6437 item 3)."""
+    modal.refuse_detach_under_seccomp()
+    logs = args.state_dir / "relays"
+    logs.mkdir(mode=0o700, parents=True, exist_ok=True)
+    log = logs / f"{args.relay_native}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.log"
+    command = list(sys.argv[1:])
+    if not args.state_dir.is_absolute():
+        command += ["--state-dir", str(Path.cwd() / args.state_dir)]
+    with open(log, "a", encoding="utf-8") as output:
+        child = subprocess.Popen(modal.child_command(__file__, [*command, "--detached"]), cwd=ROOT,
+                                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+    print(json.dumps(dict(detached=True, pid=child.pid, log=str(log.resolve()))))
+    return 0
+
+
 def detach(args):
     """`--detach`: this command again with `--detached`, in a session of its own, started from ROOT with its
     output in a log under the state directory. Returns at once with one JSON line naming the pass's PID and
@@ -4048,10 +4117,16 @@ def main():
                             help="bind one RECONCILE receipt to an exact-head hosted proof run and publish it once")
     scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
     scope_args.add_argument("--reply-native", metavar="HOLDER", help="relay --agent final answer from stdin")
+    scope_args.add_argument("--relay-native", metavar="HOLDER",
+                            help="take one waiting prompt, run --author for it and relay its final message, "
+                                 "so no orchestrator turn is on the handoff's critical path")
     parser.add_argument("--agent", help="fresh native subagent name for take/reply")
+    parser.add_argument("--author", metavar="CMD",
+                        help="with --relay-native: the author command to run, with {prompt}, {worktree}, "
+                             "{holder} and {final} filled from the handoff")
     parser.add_argument("--native-ledger", type=Path, metavar="LEDGER",
-                        help="with --take-native: the spend ledger the handoff's GLM runner reserves in, "
-                             "so a later pass can tell that runner from a dead one")
+                        help="with --take-native or --relay-native: the spend ledger the handoff's GLM runner "
+                             "reserves in, so a later pass can tell that runner from a dead one")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
@@ -4071,8 +4146,9 @@ def main():
     parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
                         help="the card's original proof grant, for --bind-proof")
     parser.add_argument("--detach", action="store_true",
-                        help="with --execute: start the pass in a session of its own and return at once with one JSON "
-                             "line naming its PID and log, so its workers outlive the turn that ran this command")
+                        help="with --execute or --relay-native: start it in a session of its own and return at once "
+                             "with one JSON line naming its PID and log, so its workers outlive the turn that ran this "
+                             "command")
     parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
     if args.bind_proof:
@@ -4082,22 +4158,27 @@ def main():
             parser.error("--bind-proof is its own command, never combined with --execute or --preflight")
     elif args.run_id is not None or args.holder is not None or args.permit is not None:
         parser.error("--run-id, --holder and --permit belong to --bind-proof")
-    relaying = args.take_native is not None or args.reply_native is not None
+    relaying = (args.take_native is not None or args.reply_native is not None
+                or args.relay_native is not None)
     if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
                      or args.native_parent):
         parser.error("take/reply cannot launch a pass")
     if relaying != bool(args.agent):
-        parser.error("use --agent with --take-native or --reply-native")
-    if args.native_ledger is not None and args.take_native is None:
-        parser.error("--native-ledger belongs to --take-native")
+        parser.error("use --agent with --take-native, --reply-native or --relay-native")
+    if args.relay_native is not None and not args.author:
+        parser.error("--relay-native needs --author")
+    if args.author and args.relay_native is None:
+        parser.error("--author belongs to --relay-native")
+    if args.native_ledger is not None and args.take_native is None and args.relay_native is None:
+        parser.error("--native-ledger belongs to --take-native or --relay-native")
     if args.native_astra is not None and (not args.native_astra or args.status or args.inspect or args.bind_proof):
         parser.error("--native-astra requires a model and a lane or plan pass")
     if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
     if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
         parser.error("--native-parent requires a lane or plan pass without --native-astra")
-    if args.detach and not args.execute:
-        parser.error("--detach belongs to an execute pass")
+    if args.detach and not (args.execute or args.relay_native):
+        parser.error("--detach belongs to an execute pass or a native relay")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
@@ -4105,8 +4186,16 @@ def main():
     own = modal.runner_identity() if args.detached else None  # What a detached pass named at its admission.
     try:
         if relaying:
-            report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
-                           None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger)
+            if args.relay_native is not None:
+                # A relay started with --detached keeps --detach on its command line and is itself the
+                # detached relay: it never starts another.
+                if args.detach and not args.detached:
+                    return detach_relay(args)
+                report = relay_native(args.state_dir, args.relay_native, args.agent,
+                                      shlex.split(args.author), ledger=args.native_ledger)
+            else:
+                report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
+                               None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger)
         elif args.status:
             rows = receipts(args.state_dir)
             for row in rows:
