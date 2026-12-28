@@ -997,7 +997,12 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
            dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
-           take_until_monotonic=take_until)
+           take_until_monotonic=take_until,
+           # The latest this wait may legitimately run, on this host's monotonic clock: the pre-take
+           # grace plus the author's whole budget. A reaper reads it so a live external author — which
+           # runs in another session, so the waiting pass has no child of its own — is never killed
+           # (#6479).
+           native_deadline_monotonic=entered + NATIVE_TAKE_GRACE + budget)
     while not owner.exists() and time.monotonic() < take_until:
         time.sleep(1)
     # A take may have won just before the last poll. Observe its complete
@@ -3455,6 +3460,35 @@ def kill_pass(pid):
     (os.killpg if leader else os.kill)(pid, signal.SIGKILL)
 
 
+# A native wait polls a file for an author that runs in another session, so the pass that owns it has no
+# child of its own and may legitimately outlive its own ceiling: `R19-SM-X-NATIVE-BUDGET` grants 90–120
+# minutes. Slack added to the wait's own deadline before a reaper may judge it done, covering the poll
+# interval and a slow clock read (#6479).
+REAP_NATIVE_SLACK = 5 * 60
+
+
+def native_waits(folder, pid):
+    """The RUNNING native handoffs one pass is still waiting on, read across every repository row a
+    multi-repository holder keeps under `also`; `None` when this host cannot read the receipts, so a pass
+    it cannot judge is never reaped. A receipt whose `dispatcher_pid` is missing is uncertain and matches,
+    since its pass cannot be told from another (#6479)."""
+    try:
+        rows = [row for receipt in receipts(folder) for row in attempt_rows(receipt)]
+    except (OSError, ValueError):
+        return None
+    return [row for row in rows
+            if row.get("status") == "RUNNING" and row.get("transport") == "native" and row.get("prompt")
+            and row.get("dispatcher_pid") in (pid, None)]
+
+
+def native_wait_live(row):
+    """Whether a native wait is still inside its granted budget. A wait this platform cannot date — no
+    recorded deadline, or one it does not read as a number — is uncertain, and an uncertain waiter is
+    never killed: its author may run in another session with no child on this host (#6479)."""
+    deadline = row.get("native_deadline_monotonic")
+    return True if not isinstance(deadline, (int, float)) else time.monotonic() < deadline + REAP_NATIVE_SLACK
+
+
 def reap_passes(args):
     """Reap every pass this scope's record still names that has run past its ceiling with no worker of its
     own still running (`pass_age`, `pass_children`), so the tick after it starts the work it was admitted
@@ -3475,6 +3509,18 @@ def reap_passes(args):
             # are each left exactly where they are.
             if age is None or age <= ceiling or pass_children(entry["pid"]) != []:
                 running.append(entry)
+                continue
+            # A native wait is a pass waiting on an author that runs in another session, so it has no
+            # child of its own and outlives the ceiling by design. Only a wait this host can prove is
+            # past its own deadline is reaped; an in-budget or uncertain waiter keeps its pass, named
+            # here so it stays visible for reconciliation (#6479).
+            waits = native_waits(args.state_dir, entry["pid"])
+            if waits is None or any(native_wait_live(row) for row in waits):
+                running.append(entry)
+                if waits:
+                    print(f"KEPT {target.stem} pid {entry['pid']}: waiting on {len(waits)} native "
+                          "handoff(s) inside their own budget; the wait's deadline bounds it, not the "
+                          "pass ceiling", file=sys.stderr, flush=True)
                 continue
             kill_pass(entry["pid"])
             reaped.append(dict(entry, ran_minutes=round(age / 60), ceiling_minutes=ceiling // 60))
@@ -4029,9 +4075,23 @@ def tick(args):
         return queue(args)
     folder = args.state_dir
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
-    # A pass that hung on this scope is still named in its record. Reap it before taking the admission
-    # lock it may still hold, so this tick starts the work that pass was admitted for (#6467).
-    reaped = reap_passes(args)
+    # Reaping is destructive, so only a pass that will execute runs a reap — never a read-only
+    # `--preflight` — and only once its permit is checked against the file on disk: an expired or
+    # replaced permit must not kill a running pass before admission validates it (#6479). A permit this
+    # host cannot read reaps nothing and is left to the ordinary path below.
+    reaped = []
+    if args.execute:
+        try:
+            # `check_permit` compares this permit with `--permit` when one is given, so a file that no
+            # longer matches the pass's own permit reaps nothing.
+            check_permit(args, json.loads(args.execute.read_bytes()))
+        except (OSError, ValueError):
+            pass
+        else:
+            # A pass that hung on this scope is still named in its record. Reap it before taking the
+            # admission lock it may still hold, so this tick starts the work that pass was admitted for
+            # (#6467).
+            reaped = reap_passes(args)
     with (folder / "admission.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if getattr(args, "detached", False):

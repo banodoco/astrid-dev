@@ -1113,6 +1113,100 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual([row["pid"] for row in d.reap_passes(self.args)], [2])
         self.assertEqual(killed.call_args_list, [call(2)])
 
+    def native_receipt(self, holder, pid, *, deadline=None, **extra):
+        """A receipt for a running native handoff, as `native_reply` writes one: the pass that owns the
+        wait is its `dispatcher_pid`, and it records the wait's own outer deadline while it polls."""
+        row = dict(holder=holder, status="RUNNING", transport="native", prompt=f"/tmp/{holder}.prompt",
+                   dispatcher_pid=pid, **extra)
+        if deadline is not None:
+            row["native_deadline_monotonic"] = deadline
+        (self.args.state_dir / (holder + ".json")).write_text(json.dumps(row))
+        return row
+
+    def test_a_waiting_native_handoff_keeps_its_pass_alive_past_the_ceiling(self):
+        """#6479: a native wait polls a file for an author that runs in another session, so the pass that
+        owns it has no child of its own and may outlive the ceiling by design (`R19-SM-X-NATIVE-BUDGET`
+        grants 90–120 minutes). A wait inside its own deadline — or one this host cannot date — keeps the
+        pass, named for reconciliation; only a wait provably past its deadline is reaped."""
+        wedged = self.wedged(pid=4242)
+        record = self.pass_record([wedged])
+        self.stub(d, "pass_age", 61 * 60)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        # (a) An in-budget wait keeps the pass, and the reap says why it was left alone.
+        self.native_receipt("sm-140", wedged["pid"], deadline=time.monotonic() + 30 * 60)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+        self.assertEqual(json.loads(record.read_text())["detached"], [wedged])
+        self.assertEqual(err.getvalue().splitlines(),
+                         ["KEPT plan-125 pid 4242: waiting on 1 native handoff(s) inside their own "
+                          "budget; the wait's deadline bounds it, not the pass ceiling"])
+        # (b) A wait this platform cannot date is uncertain, so its pass is kept too.
+        self.native_receipt("sm-140", wedged["pid"])
+        self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+        # (c) The wait's own deadline has passed: the pass is provably done and is reaped.
+        self.native_receipt("sm-140", wedged["pid"], deadline=time.monotonic() - 30 * 60)
+        self.assertEqual([row["pid"] for row in d.reap_passes(self.args)], [4242])
+        killed.assert_called_once_with(4242)
+
+    def test_a_native_wait_kept_under_another_repository_row_still_guards_the_pass(self):
+        """A holder writing several repositories keeps each other repository's row under `also`; a wait
+        there still keeps its pass, and its own deadline still bounds it (#6479)."""
+        wedged = self.wedged(pid=4444)
+        self.pass_record([wedged])
+        self.stub(d, "pass_age", 61 * 60 + 5)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        # The top row's own wait has expired, but the `also` row's wait is still inside its budget.
+        self.native_receipt("mw", wedged["pid"], deadline=time.monotonic() - 120,
+                            also={"astrid-app": dict(holder="mw", status="RUNNING", transport="native",
+                                                     prompt="/tmp/other.prompt",
+                                                     dispatcher_pid=wedged["pid"],
+                                                     native_deadline_monotonic=time.monotonic() + 600)})
+        self.assertEqual(d.reap_passes(self.args), [])
+        killed.assert_not_called()
+
+    def test_a_preflight_or_expired_permit_never_reaps_a_running_pass(self):
+        """#6479: reaping is destructive, so a read-only `--preflight` and an expired permit both leave a
+        running pass untouched before admission validates them; only an executing pass with a current
+        permit reaps one."""
+        wedged = self.wedged(pid=1138754)
+        record = self.pass_record([wedged])
+        self.stub(d, "pass_age", 82 * 60)
+        self.stub(d, "pass_children", [])
+        killed = self.stub(d, "kill_pass")
+        self.stub(d, "admit_or_defer", None)
+        self.report["candidates"] = []
+        self.stub(d, "queue", self.report)
+        preflight = SimpleNamespace(**vars(self.args))
+        preflight.preflight, preflight.execute = self.args.execute, None
+        d.tick(preflight)
+        self.args.execute.write_text(json.dumps(dict(self.permit, expires="2000-01-01T00:00:00Z")))
+        d.tick(self.args)
+        killed.assert_not_called()
+        # A `--permit` file that no longer matches the pass's own permit reaps nothing either.
+        self.args.execute.write_text(json.dumps(self.permit))
+        other = self.args.base_dir / "other-permit"
+        other.write_text(json.dumps(dict(self.permit, activation="replaced")))
+        self.args.permit = other
+        d.tick(self.args)
+        killed.assert_not_called()
+        del self.args.permit
+        self.assertEqual(json.loads(record.read_text())["detached"], [wedged])
+        # A current permit reaps it: the guard is the preflight/expiry/override, not the pass judged.
+        self.args.execute.write_text(json.dumps(self.permit))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            d.tick(self.args)
+        killed.assert_called_once_with(1138754)
+        self.assertEqual(json.loads(record.read_text()).get("detached"), None)
+        self.assertEqual(err.getvalue().splitlines(),
+                         ["REAPED plan-125 pid 1138754: ran 82 min past its 60-minute ceiling with no "
+                          "worker running; its receipts reconcile here"])
+
     def test_a_tick_reaps_a_wedged_pass_before_it_admits_and_names_what_it_reaped(self):
         """#6467: the reap runs before the admission lock, so a pass wedged while holding it does not stop
         the tick that follows. The pass that runs carries what it reaped in its result."""
