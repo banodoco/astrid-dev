@@ -208,5 +208,93 @@ class GhCacheTests(unittest.TestCase):
         self.assertTrue(gh_cache.enabled())
 
 
+class GhCachePagesTests(unittest.TestCase):
+    """A walk of a list endpoint is one `gh api --paginate` process, not one per page (#6437 item 1)."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": directory.name})
+        env.start()
+        self.addCleanup(env.stop)
+        gh_cache._not_logged_in = False
+
+    @staticmethod
+    def not_logged_in():
+        return subprocess.CompletedProcess([], 4, "", "gh: set the GH_TOKEN environment variable")
+
+    @staticmethod
+    def walk(*responses):
+        with mock.patch.object(gh_cache.subprocess, "run", side_effect=list(responses)) as run:
+            return gh_cache.get_pages("/repos/banodoco/astrid-dev/issues/4932/comments?per_page=100"), run
+
+    @staticmethod
+    def pages(*counts):
+        """What `gh api --paginate` writes: one JSON array per page, back to back (no `--slurp`)."""
+        next_id, out = 1, []
+        for count in counts:
+            out.append(json.dumps([{"id": next_id + n} for n in range(count)]))
+            next_id += count
+        return "".join(out)
+
+    def test_a_walk_reads_every_page_in_one_process(self):
+        result, run = self.walk(subprocess.CompletedProcess([], 0, self.pages(100, 100, 1), ""))
+        self.assertEqual([item["id"] for item in result], list(range(1, 202)))
+        self.assertEqual(run.call_count, 1)
+        command = run.call_args.args[0]
+        self.assertEqual(command, ["gh", "api", "--hostname", "github.com", "--paginate",
+                                   "/repos/banodoco/astrid-dev/issues/4932/comments?per_page=100"])
+        self.assertNotIn("--slurp", command)  # gh 2.45 on the fleet has no `--slurp` (#6354).
+
+    def test_a_walk_names_the_whole_list_and_asks_for_a_hundred(self):
+        """A caller that starts at a page still gets one whole walk, not that page alone."""
+        with mock.patch.object(gh_cache.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], 0, "[]", "")) as run:
+            self.assertEqual(gh_cache.get_pages("/repos/o/r/issues/5/comments?per_page=100&page=3"), [])
+        self.assertEqual(run.call_args.args[0][-1], "/repos/o/r/issues/5/comments?per_page=100")
+        self.assertEqual(gh_cache.canonical_pages_endpoint("/repos/o/r/issues?state=open"),
+                         "/repos/o/r/issues?state=open&per_page=100")
+
+    def test_a_walk_restarted_after_a_controller_fast_forward_costs_one_process(self):
+        """`task_dispatch.py` fast-forwards its checkout and reruns the same pass. The walk restarts
+        and must not pay a process per page again: eight slow pages were 6.9-15.2 s each."""
+        eight_pages = self.pages(*([100] * 8), 5)
+        calls = 0
+        for _ in range(2):  # the pass, and the pass rerun on the code it just fetched.
+            _, run = self.walk(subprocess.CompletedProcess([], 0, eight_pages, ""))
+            calls += run.call_count
+        self.assertEqual(calls, 2)
+
+    def test_a_page_that_is_not_a_list_is_refused_without_a_payload(self):
+        with self.assertRaisesRegex(ValueError, r"invalid paginated response.*attempt=1") as error:
+            self.walk(subprocess.CompletedProcess([], 0, '[]{"message": "PRIVATE"}', ""))
+        self.assertNotIn("PRIVATE", str(error.exception))
+
+    def test_a_failed_walk_retries_once_and_never_exposes_a_payload(self):
+        with mock.patch.object(gh_cache.time, "sleep") as sleep, \
+                mock.patch.object(gh_cache.subprocess, "run", side_effect=[
+                    subprocess.CompletedProcess([], 1, "", "PRIVATE connection reset by peer"),
+                    subprocess.CompletedProcess([], 0, "[]", "")]) as run, \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            self.assertEqual(gh_cache.get_pages(ENDPOINT + "/comments?per_page=100"), [])
+        sleep.assert_called_once_with(1)
+        self.assertEqual(run.call_count, 2)
+        self.assertNotIn("PRIVATE", log.getvalue())
+
+    def test_a_walk_without_a_login_reads_public_rest_a_page_at_a_time(self):
+        full, tail = [{"id": n} for n in range(100)], [{"id": 100}]
+        with mock.patch("contribution_api.public_get", side_effect=[full, tail]) as public, \
+                mock.patch.object(gh_cache.subprocess, "run", side_effect=[self.not_logged_in()]), \
+                mock.patch("sys.stderr", new_callable=io.StringIO):
+            result = gh_cache.get_pages(ENDPOINT)
+        self.assertEqual(len(result), 101)
+        self.assertEqual([call.args[0] for call in public.call_args_list],
+                         [ENDPOINT + "?per_page=100&page=1", ENDPOINT + "?per_page=100&page=2"])
+
+    def test_pages_decode_across_the_whitespace_between_them(self):
+        self.assertEqual(gh_cache.decode_pages(' [{"id": 1}]\n\n  [{"id": 2}]\n'), [{"id": 1}, {"id": 2}])
+        self.assertEqual(gh_cache.decode_pages(""), [])
+
+
 if __name__ == "__main__":
     unittest.main()

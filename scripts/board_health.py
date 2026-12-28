@@ -788,26 +788,19 @@ UNTRIAGED_REF_LIMIT = 10
 
 
 def open_issues(root: Path = ROOT) -> list[dict]:
-    """All open non-PR, non-board issues in the planning repository."""
-    from boards import api, planning_repository
+    """All open non-PR, non-board issues in the planning repository, in one read where `gh` serves it."""
+    from boards import api_pages, planning_repository
     repository = planning_repository(root)
     issues: list[dict] = []
-    page = 1
-    while True:
-        chunk = api(f"/repos/{repository}/issues?state=open&per_page=100&page={page}")
-        if not isinstance(chunk, list):
-            raise ValueError(f"expected issue list on page {page}, got {type(chunk).__name__}")
-        for item in chunk:
-            if not isinstance(item, dict):
-                raise ValueError(f"expected issue object on page {page}, got {type(item).__name__}")
-            if "pull_request" in item:
-                continue
-            if str(item.get("title") or "").lower().startswith("board:"):
-                continue
-            issues.append(item)
-        if len(chunk) < 100:
-            return issues
-        page += 1
+    for item in api_pages(f"/repos/{repository}/issues?state=open&per_page=100"):
+        if not isinstance(item, dict):
+            raise ValueError(f"expected issue object, got {type(item).__name__}")
+        if "pull_request" in item:
+            continue
+        if str(item.get("title") or "").lower().startswith("board:"):
+            continue
+        issues.append(item)
+    return issues
 
 
 def _issue_labels(issue: dict) -> set[str]:
@@ -931,20 +924,15 @@ def health_boards(release: str, root: Path = ROOT) -> list[dict]:
 
 def collect(release: str, root: Path = ROOT, days: float = 1.0, *, boards: list[dict] | None = None) -> list[Post]:
     """Every post on the release's open boards and its lanes' dispatcher boards in the last `days`, oldest first."""
-    from boards import api, planning_repository
+    from boards import api_pages, planning_repository
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     posts = []
     repository = planning_repository(root)
     if boards is None:
         boards = health_boards(release, root)
     for board in boards:
-        page = 1
-        while True:
-            chunk = api(f"/repos/{repository}/issues/{board['number']}/comments?since={since}&per_page=100&page={page}")
-            posts += [parse(c, board["number"]) for c in chunk]
-            if len(chunk) < 100:
-                break
-            page += 1
+        posts += [parse(c, board["number"]) for c in
+                  api_pages(f"/repos/{repository}/issues/{board['number']}/comments?since={since}&per_page=100")]
     return sorted(posts, key=lambda p: (p.at, p.id))
 
 

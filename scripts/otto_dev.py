@@ -2231,6 +2231,11 @@ def _dev_api(method, endpoint, payload=None):
     return copy.deepcopy(_dev_read_once(reads, endpoint).result())
 
 
+# The reader `_dev_api` is at import: a caller that replaces `_dev_api` (a test's fake transport)
+# answers the walk a page at a time, so its fake stays in charge of the pages it already serves.
+_DEV_API_READER = _dev_api
+
+
 def _dev_read_once(reads, endpoint):
     """The outcome of GET `endpoint` in `reads`: the first caller sends it, concurrent and later
     callers wait for and share its result or its failure."""
@@ -2420,22 +2425,38 @@ def _dev_prefetch(endpoints):
         outcome.result()
 
 
-def _dev_pages(endpoint, *, issues=False):
-    def url(page):
-        return endpoint + "?" + ("state=all&" if issues else "") + f"per_page=100&page={page}"
+def _dev_api_pages(endpoint):
+    """Every page of a list endpoint, in one `gh api --paginate` read.
 
-    for page in range(1, 10001):
-        result = _dev_api("GET", url(page))
-        if (not isinstance(result, list) or len(result) > 100
-                or any(not isinstance(item, dict) for item in result)):
+    `_dev_api` answers one page at a time, so a walk of a busy board cost one `gh` process per
+    page — 6.9-15.2 s each on the AWS fleet — and a `task_dispatch.py` controller fast-forward
+    restarted it at page 1 (#6437 item 1). One process per walk is restart-safe: a fast-forward
+    re-pays one call, never N."""
+    import gh_cache
+    if _dev_api is not _DEV_API_READER or not gh_cache.enabled():
+        # A replaced reader, or a host that turned the cache off, walks its own pages.
+        return _dev_pages_walk(endpoint)
+    return gh_cache.get_pages(endpoint)
+
+
+def _dev_pages_walk(endpoint):
+    """A page at a time through `_dev_api`, for a caller that replaced the reader."""
+    out, page = [], 1
+    while True:
+        chunk = _dev_api("GET", f"{endpoint}&page={page}")
+        if not isinstance(chunk, list) or any(not isinstance(item, dict) for item in chunk):
             raise ValueError("GitHub REST returned a malformed evidence page")
-        yield from result
-        if len(result) < 100:
-            return
-        # A full page: inside `_dev_reads_once`, read the next few together (a page past the
-        # end is an empty list, read and never used).
-        _dev_prefetch(url(ahead) for ahead in range(page + 1, page + 5))
-    raise ValueError("GitHub REST evidence pagination did not terminate")
+        out += chunk
+        if len(chunk) < 100:
+            return out
+        page += 1
+
+
+def _dev_pages(endpoint, *, issues=False):
+    result = _dev_api_pages(endpoint + "?" + ("state=all&" if issues else "") + "per_page=100")
+    if not isinstance(result, list) or any(not isinstance(item, dict) for item in result):
+        raise ValueError("GitHub REST returned malformed evidence")
+    return result
 
 
 def _dev_board_title(ctx):
@@ -2490,11 +2511,6 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
 
 def _dev_comments(ctx, board):
     endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
-    count = board.get("comments")
-    if type(count) is int and count >= 0:
-        # The board says how many pages there are: read them together. `_dev_pages` still walks
-        # them in order and goes on past the last if comments arrived since the board was read.
-        _dev_prefetch(f"{endpoint}?per_page=100&page={page}" for page in range(1, count // 100 + 2))
     return tuple(_dev_pages(endpoint))
 
 
