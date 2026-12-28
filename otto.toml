@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "0daa5e6db8a685f17fa47507b8c5388d6ff06f24"
+commit = "304f7169e1e3121d56bad2ead61f5f10aafd55c8"
 
 [workspace]
 name = "astrid-dev"
@@ -271,3 +271,15 @@ path_based_link_ownership = true
 
 [link_anchors]
 target_pattern = '(?:agent|templates)/.+\.md|docs/[^/]+\.md'
+
+# The owner's seat is filled from this declaration, because astrid-dev carries
+# no CODEOWNERS: every login in `trusted` reads as `owner`, so a green pull
+# request waiting on a code owner is read as an owner ask and `--for
+# @peteromallet` folds into the same seat. A role with no line policy of its own
+# is declared with an empty `lines` list.
+[role.owner]
+lines = []
+
+[bindings.owner]
+role = "owner"
+trusted = ["peteromallet"]
