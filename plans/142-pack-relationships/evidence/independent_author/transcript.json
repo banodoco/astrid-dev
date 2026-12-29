@@ -1,682 +1,810 @@
 {
-  "trial": "PK-7 independent author",
-  "workspace": "<workspace>",
-  "product": "<product>",
+  "trial": "PK-7 fresh independent author",
+  "session": {
+    "agent": "fresh-author-142-R111",
+    "agent_id": "fresh-author-142-R111",
+    "session_id": "01a2c071-cbdf-7000-ba09-57fdf57d0e3c",
+    "model": "modal-deepseek-nf/deepseek-ai/DeepSeek-V4.1-1216",
+    "started_by": "steerable-motion-142-R1.11-1 (OMP task agent, no shared context)",
+    "prompt_sha256": "9920f41846f1879136defa4391080d8a47ee6d6f1f4a9feb89077f0360da0475"
+  },
   "steps": [
     {
-      "step": "setup",
-      "title": "Empty workspace, two hosts with a palette point each",
-      "workspace": "<workspace>",
-      "hosts": [
-        "caption_tool",
-        "chart_tool"
+      "step": "fresh-session",
+      "title": "A separate model session, isolated from the evidence and the product source",
+      "agent": "fresh-author-142-R111",
+      "model": "modal-deepseek-nf/deepseek-ai/DeepSeek-V4.1-1216",
+      "agent_id": "fresh-author-142-R111",
+      "started_by": "steerable-motion-142-R1.11-1 (OMP task agent, no shared context)",
+      "tool_calls": 84,
+      "commands": 59,
+      "forbidden_references": [],
+      "observer_reads": [],
+      "host_source_reads": [
+        "cd <workspace>; find host-origin -maxdepth 4 | sort | head -80",
+        "cd <workspace>; find host-origin/work -not -path '*/.git/*' | sort",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/host-origin/work;",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; for d in <workspace>/host-origin",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; rm -rf <workspace>/author/work /",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; P=<workspace>/author/work/harbou",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/host-origin/work/",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/host-origin/work/",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; CC=<workspace>/author/clashcheck",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; CC=<workspace>/author/clashcheck"
       ],
-      "points": [
-        "caption_tool.palette",
-        "chart_tool.palette"
-      ]
+      "commands_that_ran_python": [
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; rm -rf <workspace>/author/work; ",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; W=<workspace>/author/work; CC=/t",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; CC=<workspace>/author/clashcheck",
+        "cd <workspace>/author/clashcheck/harbour_dual; python3 - <<'EOF'\nfrom pathlib import Path\np=Path('pack.yaml'); ",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; CC=<workspace>/author/clashcheck",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/project; echo \"==",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/project; echo \"==",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/project; echo \"==",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/project; echo \"==",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/project; echo \"==",
+        "export HOME=<workspace>/home; A=<workspace>/bin/astrid-pack; cd <workspace>/author; $A relati"
+      ],
+      "report_path": "author/REPORT.md"
     },
     {
       "step": "discover",
-      "title": "Discover the caption host's palette point",
-      "cli": {
-        "command": "python3 -m astrid.core.pack.cli inspect caption_tool --point caption_tool.palette --pack-root <workspace>/packs",
-        "cwd": "<workspace>/packs",
-        "exit": 0,
-        "output": "caption_tool.palette \u2014 A named palette a caption host renders beside its own output.\n  owner: caption_tool   side: client   cardinality: many\n  api: 1..2   effects: none, read\n  protocol: data\n\nRead the author guide before you contribute:\n  docs/packs/workflow-authoring.md#start-here\nThen scaffold, inspect and validate:\n  python3 -m astrid.core.pack.cli new <pack_id> --point caption_tool.palette\n  python3 -m astrid.core.pack.cli inspect caption_tool --point caption_tool.palette\n  python3 -m astrid.core.pack.cli validate . --point caption_tool.palette"
+      "title": "Read both hosts' palette contracts",
+      "outputs": {
+        "caption_tool": "caption_tool.palette \u2014 A named palette a caption host renders beside its own output.\n  owner: caption_tool   side: client   cardinality: many\n  api: 1..2   effects: none, read\n  protocol: data\n\nRead the author guide before you contribute:\n  docs/packs/workflow-authoring.md#start-here\nThen scaffold, inspect and validate:\n  python3 -m astrid.core.pack.cli new <pack_id> --point caption_tool.palette\n  python3 -m astrid.core.pack.cli inspect caption_tool --point caption_tool.palette\n  python3 -m astrid.core.pack.cli validate . --point caption_tool.palette",
+        "chart_tool": "chart_tool.palette \u2014 A named palette a chart host renders beside its own output.\n  owner: chart_tool   side: client   cardinality: many\n  api: 1..2   effects: none, read\n  protocol: data\n\nRead the author guide before you contribute:\n  docs/packs/workflow-authoring.md#start-here\nThen scaffold, inspect and validate:\n  python3 -m astrid.core.pack.cli new <pack_id> --point chart_tool.palette\n  python3 -m astrid.core.pack.cli inspect chart_tool --point chart_tool.palette\n  python3 -m astrid.core.pack.cli validate . --point chart_tool.palette"
       }
-    },
-    {
-      "step": "scaffold",
-      "title": "Scaffold a novel contribution with the CLI",
-      "cli": {
-        "command": "python3 -m astrid.core.pack.cli new chroma_caption --point caption_tool.palette --key caption_palette --destination <workspace>/packs/chroma_caption",
-        "cwd": "<workspace>/packs",
-        "exit": 0,
-        "output": "created chroma_caption/pack.yaml\ncreated chroma_caption/README.md\ncreated chroma_caption/actions/echo.py\ncreated chroma_caption/docs/SKILL.md\ncreated chroma_caption/docs/references/guide.md\ncreated chroma_caption/docs/templates/input.json\ncreated chroma_caption/extensions/caption_tool.palette/README.md\ncreated chroma_caption/extensions/caption_tool.palette/caption_palette.yaml\npack 'chroma_caption' created and validated: <workspace>/packs/chroma_caption (starter=standalone, roles=action)"
-      },
-      "contribution": "packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml",
-      "contribution_text": "api: 2\nsummary: chroma_caption.caption_palette contributes to caption_tool.palette\nexample: caption_tool.palette caption_palette\neffects: none\ncolors:\n- example\n",
-      "manifest_text": "schema_version: 3\nid: chroma_caption\nname: Chroma Caption\nversion: 0.1.0\npack_api: '2.3'\ndescription: Starter pack for Chroma Caption demonstrating action declarations; replace\n  this with a summary of the pack's actual contribution.\ndomain: general\nstability: experimental\nsupport: project\ndocumentation:\n  kind: skill\n  path: docs/SKILL.md\nagent:\n  purpose: This starter demonstrates action contributions. Replace this with when\n    the completed pack is useful.\n  normal_entrypoints:\n  - chroma_caption.echo\nactions:\n  echo:\n    description: Return the supplied value.\n    invocation:\n      kind: python\n      path: actions/echo.py\n      function: run\n    inputs:\n    - name: value\n      type: string\n      required: true\n      description: Value returned unchanged by this starter action.\n    outputs:\n      type: string\nresources:\n- kind: reference\n  path: docs/references/guide.md\n- kind: template\n  path: docs/templates/input.json\ndependencies:\n  packs:\n  - caption_tool\n"
     },
     {
       "step": "author",
-      "title": "Author the novel contribution, the toolkit and the chart adapter",
-      "contribution": "api: 2\nsummary: A harbour palette that keeps captions legible over sea fog.\nexample: caption_tool.palette caption_palette\neffects: none\ncolors: [\"#0b3d91\", \"#f2c14e\", \"#e8e8e8\"]\nlabel: harbour\n",
-      "toolkit": [
-        "chroma/pack.yaml",
-        "chroma/actions/swatch.py",
-        "chroma/docs/SKILL.md"
+      "title": "What the fresh author wrote and installed",
+      "repository": "author/repo",
+      "installed_by_the_author": [
+        "harbour_caption",
+        "harbour_chart"
       ],
-      "adapter": "chroma_chart/extensions/chart_tool.palette/chart_palette.yaml"
+      "author_files": {
+        "author/REPORT.md": "cc47e01da20b920143212ecabd958d3c4515f54a72e55050bb1c308881d8deb6",
+        "author/clashcheck/harbour_dual/README.md": "0aadf3021c88eddfb17730a705e41dd9524bd4495efcfabe0a6a09e8de4a2f67",
+        "author/clashcheck/harbour_dual/docs/SKILL.md": "9a8b867d1921587df66f10f25cf9843ccd016f1b8ed55c7e09dad6163891b550",
+        "author/clashcheck/harbour_dual/extensions/caption_tool.palette/harbour.yaml": "c0b95ff3187390f36a82d7ff690f000fd98a8296a0f480aba621e839a56826c7",
+        "author/clashcheck/harbour_dual/extensions/chart_tool.palette/harbour_chart.yaml": "c0b95ff3187390f36a82d7ff690f000fd98a8296a0f480aba621e839a56826c7",
+        "author/clashcheck/harbour_dual/pack.yaml": "cd1514df949c1d34c96fcc856c62df56d96565566319a24b2a92260e0e5dd899",
+        "author/lookup/harbour_lookup/README.md": "bbb7e5ba86c14016ce7e94274265784cd5cbd2fde6eb929c7640df19b17bf972",
+        "author/lookup/harbour_lookup/actions/echo.py": "a90f078af04431623dfab6c541eab72775a9a80544db0640affa8892dc6afe2a",
+        "author/lookup/harbour_lookup/docs/SKILL.md": "edf9e00136aa76781a2f7d8abb145292aa3b3c2869c9c57d57ed5c213dc4027f",
+        "author/lookup/harbour_lookup/docs/references/guide.md": "392491a83d3a00cfd5a8c16793257f5cb93dd3ad160168b26b4abfbf0914cc5b",
+        "author/lookup/harbour_lookup/docs/templates/input.json": "70b832cbf446fd9f84060529098389c8433d67fa9a75fdd347f86b9c3c8b768a",
+        "author/lookup/harbour_lookup/pack.yaml": "b304d9199c14a69b50a1aa8c914a053492477a0dacb2421c22ee6a8ad89f9edd",
+        "author/rel-clash-fixed.json": "87ffcff15f5de53bf0d544bf3b2fb121f95616b3d70fd882d5e709c561c82dfa",
+        "author/rel-clash.json": "fe2d87565b3ba321d1ff6314f39921b0c37e0463df25f73fe424eb70e8edcc17",
+        "author/rel-installed.json": "54b7f84c10ae91ed35062c285016c00366e6a73614f8b5e2c2626a7d0cadd0be",
+        "author/repo/packs/harbour_caption/README.md": "dc919b15cde4d30584a064f9d3f2dce887515dd6bcc2f2766d15cb8086f6a9e5",
+        "author/repo/packs/harbour_caption/docs/SKILL.md": "9a8b867d1921587df66f10f25cf9843ccd016f1b8ed55c7e09dad6163891b550",
+        "author/repo/packs/harbour_caption/extensions/caption_tool.palette/harbour.yaml": "9506b602ded12009a7e40439ad1919c4943b382dee1465a410cc6857adae20b0",
+        "author/repo/packs/harbour_caption/pack.yaml": "5080298ea4015bbfa600569b18dbbe83f7fc504787720a94b328dba426eed127",
+        "author/repo/packs/harbour_chart/README.md": "353aade1d5a36795f074d9785e19f97552f646061c94359e6fa9d4d0a6513a1f",
+        "author/repo/packs/harbour_chart/docs/SKILL.md": "e5be9e8498e2bd420e957354a1dd4db7c385a3b3c9ea77ae02182dacbe99009d",
+        "author/repo/packs/harbour_chart/extensions/chart_tool.palette/harbour.yaml": "d20157a95b7054358ded534ddb2c4a04f1e1897a6d37c928edaf1c25b102b921",
+        "author/repo/packs/harbour_chart/pack.yaml": "4d91d9e4debe76ebfecef0dbad40e1fd6c6fd82d3f047ce7662edc3c05cdb219",
+        "author/source.git/HEAD": "28d25bf82af4c0e2b72f50959b2beb859e3e60b9630a5e8c603dad4ddb2b6e80",
+        "author/source.git/config": "0525f52eed0de49474177091d80e8b50eb1f4a1454c4d423937d58ad94b84b8e",
+        "author/source.git/description": "85ab6c163d43a17ea9cf7788308bca1466f1b0a8d1cc92e26e9bf63da4062aee",
+        "author/source.git/hooks/applypatch-msg.sample": "0223497a0b8b033aa58a3a521b8629869386cf7ab0e2f101963d328aa62193f7",
+        "author/source.git/hooks/commit-msg.sample": "1f74d5e9292979b573ebd59741d46cb93ff391acdd083d340b94370753d92437",
+        "author/source.git/hooks/fsmonitor-watchman.sample": "e0549964e93897b519bd8e333c037e51fff0f88ba13e086a331592bf801fa1d0",
+        "author/source.git/hooks/post-update.sample": "81765af2daef323061dcbc5e61fc16481cb74b3bac9ad8a174b186523586f6c5",
+        "author/source.git/hooks/pre-applypatch.sample": "e15c5b469ea3e0a695bea6f2c82bcf8e62821074939ddd85b77e0007ff165475",
+        "author/source.git/hooks/pre-commit.sample": "f9af7d95eb1231ecf2eba9770fedfa8d4797a12b02d7240e98d568201251244a",
+        "author/source.git/hooks/pre-merge-commit.sample": "d3825a70337940ebbd0a5c072984e13245920cdf8898bd225c8d27a6dfc9cb53",
+        "author/source.git/hooks/pre-push.sample": "ecce9c7e04d3f5dd9d8ada81753dd1d549a9634b26770042b58dda00217d086a",
+        "author/source.git/hooks/pre-rebase.sample": "4febce867790052338076f4e66cc47efb14879d18097d1d61c8261859eaaa7b3",
+        "author/source.git/hooks/pre-receive.sample": "a4c3d2b9c7bb3fd8d1441c31bd4ee71a595d66b44fcf49ddb310252320169989",
+        "author/source.git/hooks/prepare-commit-msg.sample": "e9ddcaa4189fddd25ed97fc8c789eca7b6ca16390b2392ae3276f0c8e1aa4619",
+        "author/source.git/hooks/push-to-checkout.sample": "a53d0741798b287c6dd7afa64aee473f305e65d3f49463bb9d7408ec3b12bf5f",
+        "author/source.git/hooks/sendemail-validate.sample": "44ebfc923dc5466bc009602f0ecf067b9c65459abfe8868ddc49b78e6ced7a92",
+        "author/source.git/hooks/update.sample": "8d5f2fa83e103cf08b57eaa67521df9194f45cbdbcb37da52ad586097a14d106",
+        "author/source.git/info/exclude": "6671fe83b7a07c8932ee89164d1f2793b2318058eb8b98dc5c06ee0a5a3b0ec1",
+        "author/source.git/objects/13/6acd34e793876cb1b135189558e0267795d8b1": "9e3a5fc2ff12e7cd80c5d941539f5c6011aa71a133dd9f01f0ee5164ab37f731",
+        "author/source.git/objects/2c/bb7640bef9f40e3135f847a1c21e0075651726": "6e58189a79bb65de586eda5b936f169270b5679d7b7416189acb04daea152eb1",
+        "author/source.git/objects/2d/075d6d707951d030e911d06b3a79ac870fc394": "3819b82e0359d90e8a0c87157f40389f8d35ca0dd41ccc7c15da97fc15546e28",
+        "author/source.git/objects/33/8632fbc66e0f18eb6fdc3e6504c674fbb511da": "3ee730d5c51eca578f07473ed2709c003cd1d3829fa7b1f2bc1eda6a2f140c79",
+        "author/source.git/objects/37/a072802345b0d1768456e0e9122db4fcb6f60d": "9ccd56779315341477dfd0fcb08cf87844976b9b4437c8bac1c4da0c3f5de313",
+        "author/source.git/objects/39/a06d07a1951da69301e7ea51182bb17247e928": "fbd0b3dec62fd42c3aab37629f65fe0f7cf2374982f6615103fb2f4203ba05e4",
+        "author/source.git/objects/41/232a581223a38003da97696177dedaae652c28": "b84bb75d784addca63d1dc3688216ecbb540daa407935734b4988f85d5f9561c",
+        "author/source.git/objects/46/7da3a5846a13b3b4b5692f08c6141c4dbb4c8b": "b08239471f52e2509575f44bb5d3a698b30a8b6f0cc006f1a5c2ae185a2fc1df",
+        "author/source.git/objects/47/b7b561292c3a3cc072d357ea7e80c34408562b": "aa0842f663da61ab8c2a04949f4c5864a2e8170d81f51f86a4eabf1d3f7ec7c3",
+        "author/source.git/objects/49/815bbe8cb53264e9a8ad438d3c10c3e2a352f2": "73fa22b66a99cc669bbc7c578595ac815dfa2e2fb2bd4e25cb8c4a49935a03d5",
+        "author/source.git/objects/65/814e0c101d20b715c3df0bc1f7166d19b325d6": "e60ad598bdbe5edba422c3ae4f21775edb26e18772cb6030312221f85d542281",
+        "author/source.git/objects/6e/5f7c0823f16ab6d1cd62a7aff2dc2efdb67e23": "7b67016ce9773bcc7819a7baa17740c82ff62019d689d74811de732018028bfd",
+        "author/source.git/objects/74/cec767d43db76817cae6cb25d09fa60dae1581": "b8286d87797c6ff96db621b4dacd9a2b85e770a3f30353ecae761a9c7d89eb3f",
+        "author/source.git/objects/81/cab6be0c2ca9ac3cf1f6842d8a74877cf39f32": "80ef53357e520952b1421fdc77366696944244a9329581fc7b09efb023beedc3",
+        "author/source.git/objects/97/5822cac4d7358bd5eac3eefb8ba5f01f9e639c": "902c02473d3c04e57b9fcb7e7af241695adc03f15a5303593b405cd57e5b6bbf",
+        "author/source.git/objects/9c/ef099bc76bb47460066856414cd4a5c04cf826": "85674b89003692685b230c2a4c33477b776004edf9c0cba7771ebbe12740fa87",
+        "author/source.git/objects/ab/91782f5137f724b669ad19f1a29a653f6453ab": "a40989812f1620d5f1f281f4710d3f6ef45c56acdeb2138a555d8648e32279fa",
+        "author/source.git/objects/ae/80d159ec521a912ced067d777bc1dd73de4075": "38acb2c89679db693887f8fcb57fae03a76a3661df6b9fe2217740f65d87fb0a",
+        "author/source.git/objects/bc/01c32acefb1ba04101f4e98b4297cdcfa1f658": "ed375fc9ab8ac7321f956fb6c3172bb1501ae918e0c241d4b48e98566ab1492d",
+        "author/source.git/objects/be/a08b98f46f5e4c2717a4990c874701b0fc953f": "e96391c4cd54571a5b921b101a66632b537a6bfdc030851ddb6b7053a8901e5b",
+        "author/source.git/objects/ce/f7e084444c6e0db62f55ed862ad9b8869bf664": "075d336adb114a1954be08210173aad14b27186ede7904d64becc31d1682ae0e",
+        "author/source.git/objects/cf/d9457e0737c5d9b435e925118e439ce5dd2a08": "d60e7638b1cb34cf37b8eea18a9d152ebc3e7a239ceb82b8249917d9684370d8",
+        "author/source.git/objects/d2/8c101f629930b63b0f2ec7cd24a7e15a89de12": "4ce1ccca2e0e9d1184e12132b3bf90f53489b9ff83e5d3b8b48c46bd48cb1637",
+        "author/source.git/objects/da/347d56f943f9e8b503aa2fcc0b4612c0028845": "9fb75fa59a4aee135869b234621f6b1a328d3e2d0fd42e3a2584b0ff3722e710",
+        "author/source.git/objects/da/426204e4a22cd498d4b6ce35429463090c935f": "caa2179b4f46d0f62634c214dd49b09d40061d87e8921396bb69d2e29e1fa098",
+        "author/source.git/objects/df/70a31aee936a322c14e84f7b56e1b0b386bb16": "b764a19cf3a59dd819207970026a0c9615338fc15d155c9fa86b54568895172c",
+        "author/source.git/objects/e1/6b6ccd1b4b1d2c5614696a41286c1ee32908fe": "41925b235cb48316e827af9a52d0a2be46089cc5e62af9960dce5b22a558d5d5",
+        "author/source.git/objects/f8/018012945fa7db06c0cbda4519777a8b58ef03": "0ccdde1b846bfe558eb8f0a934f66e19fe637309bc25e9fa844d91bdfd4660c0",
+        "author/source.git/packed-refs": "b0051e49d7cbf0ed55eb1259bbde5204ec0a542122cee9564f6ae7b2b42751c5",
+        "author/source.git/refs/heads/main": "bfff73c99d88071128422269a5c93f40f930669f06f395b24accc2b8d879cfed",
+        "author/work/harbour_caption/README.md": "0aadf3021c88eddfb17730a705e41dd9524bd4495efcfabe0a6a09e8de4a2f67",
+        "author/work/harbour_caption/docs/SKILL.md": "9a8b867d1921587df66f10f25cf9843ccd016f1b8ed55c7e09dad6163891b550",
+        "author/work/harbour_caption/extensions/caption_tool.palette/harbour.yaml": "c0b95ff3187390f36a82d7ff690f000fd98a8296a0f480aba621e839a56826c7",
+        "author/work/harbour_caption/pack.yaml": "b4813d4fd7ce1b501f5cd1452e5e1f0829ea7eac6dc78071acb52cd1bc084d6a",
+        "author/work/harbour_chart/README.md": "353aade1d5a36795f074d9785e19f97552f646061c94359e6fa9d4d0a6513a1f",
+        "author/work/harbour_chart/docs/SKILL.md": "e5be9e8498e2bd420e957354a1dd4db7c385a3b3c9ea77ae02182dacbe99009d",
+        "author/work/harbour_chart/extensions/chart_tool.palette/harbour.yaml": "d20157a95b7054358ded534ddb2c4a04f1e1897a6d37c928edaf1c25b102b921",
+        "author/work/harbour_chart/pack.yaml": "4d91d9e4debe76ebfecef0dbad40e1fd6c6fd82d3f047ce7662edc3c05cdb219"
+      }
     },
     {
       "step": "public-interfaces",
-      "title": "Scan the author's own code for private astrid.core imports",
+      "title": "Scan authored files, installed contribution bytes and the session's commands",
       "files_scanned": {
-        "packs/chroma/actions/swatch.py": [
-          "hashlib",
-          "json",
-          "os",
-          "pathlib",
-          "struct",
-          "zlib"
-        ]
+        "author/lookup/harbour_lookup/actions/echo.py": []
       },
-      "astrid_imports": [],
-      "violations": []
+      "violations": {},
+      "commands_importing_astrid": [],
+      "note": "host packs are the harness's and import the registry like a product host; they are not scanned as author code"
     },
     {
       "step": "bad-api",
-      "title": "Deliberate bad API version, then recovery",
+      "title": "A deliberate unsupported API version, then recovery",
       "refused": {
-        "command": "python3 -m astrid.core.pack.cli validate ./chroma_caption --point caption_tool.palette",
-        "cwd": "<workspace>/packs",
+        "n": 36,
+        "argv": [
+          "validate",
+          "<workspace>/author/work/harbour_caption",
+          "--point",
+          "caption_tool.palette"
+        ],
         "exit": 2,
-        "output": "roots: 1 (active=1, valid=1, invalid=0)\n  support: project=1\n  documentation: skill=1, agents=0, none=0, undocumented=0\n  pack chroma_caption: status=active visibility=visible support=project documentation=skill:docs/SKILL.md skill='chroma_caption' description='Contributes the harbour palette to the caption host.'\n  runtime mounts: none\n  excluded: none\n[extension] chroma_caption.caption_palette: <workspace>/packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml: api: targets caption_tool.palette api 7; this Astrid supports 1..2; fix: set api to a supported version (1..2)\nfix: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\nrecovery: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate"
+        "lines": [
+          "[extension] harbour_caption.harbour: <workspace>/author/work/harbour_caption/extensions/caption_tool.palette/harbour.yaml: api: targets caption_tool.palette api 7; this Astrid supports 1..2; fix: set api to a supported version (1..2)",
+          "fix: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate"
+        ]
       },
-      "recovered": {
-        "command": "python3 -m astrid.core.pack.cli validate ./chroma_caption --point caption_tool.palette",
-        "cwd": "<workspace>/packs",
-        "exit": 0,
-        "output": "valid: <workspace>/packs/chroma_caption (context=standalone)"
-      }
-    },
-    {
-      "step": "caller",
-      "title": "Author a public caller and an optional colour service",
-      "caller": "caption_call/pack.yaml",
-      "service": "colorsvc/pack.yaml"
-    },
-    {
-      "step": "relationships",
-      "title": "Follow the relationships in both directions",
-      "version": 1,
-      "caption_tool_extended_by": [
-        {
-          "pack_id": "caption_call",
-          "point": "caption_tool.palette",
-          "owner": "caption_tool",
-          "contribution": "caption_call.caller_palette",
-          "key": "caller_palette",
-          "state": "active"
-        },
-        {
-          "pack_id": "chroma_caption",
-          "point": "caption_tool.palette",
-          "owner": "caption_tool",
-          "contribution": "chroma_caption.caption_palette",
-          "key": "caption_palette",
-          "state": "active"
-        }
-      ],
-      "chart_tool_extended_by": [
-        {
-          "pack_id": "chroma_chart",
-          "point": "chart_tool.palette",
-          "owner": "chart_tool",
-          "contribution": "chroma_chart.chart_palette",
-          "key": "chart_palette",
-          "state": "active"
-        }
-      ],
-      "chroma_caption_extends": [
-        {
-          "pack_id": "chroma_caption",
-          "point": "caption_tool.palette",
-          "owner": "caption_tool",
-          "contribution": "chroma_caption.caption_palette",
-          "key": "caption_palette",
-          "state": "active"
-        }
-      ],
-      "caption_call_requires": [
-        "caption_tool",
-        "chroma"
-      ],
-      "caption_call_calls": [
-        {
-          "host": "chroma",
-          "entry": "swatch",
-          "operation": "palette.render",
-          "version": 1,
-          "summary": "Render the caption palette as a swatch image."
-        },
-        {
-          "host": "colorsvc",
-          "entry": "lookup",
-          "operation": "palette.lookup",
-          "version": 1,
-          "summary": "Look up an optional colour service palette."
-        }
-      ],
-      "problems": []
+      "validated_again_by_the_author": false,
+      "accepted_afterwards_by": "add",
+      "accepted_afterwards_at": 46
     },
     {
       "step": "identical-keys",
-      "title": "Diagnose one contribution key declared for two points",
-      "problems": [
-        {
-          "kind": "repeated_key",
-          "id": "chroma_caption.caption_palette",
-          "point": "chart_tool.palette",
-          "path": "<workspace>/packs/chroma_caption/extensions/chart_tool.palette/caption_palette.yaml",
-          "error": "chroma_caption.caption_palette is declared for two points: caption_tool.palette (<workspace>/packs/chroma_caption/extensions/caption_tool.palette/caption_palette.yaml) and chart_tool.palette (<workspace>/packs/chroma_caption/extensions/chart_tool.palette/caption_palette.yaml)",
-          "fix": "rename one contribution file; for example caption_tool_caption_palette"
-        },
-        {
-          "kind": "shadowed",
-          "id": "chroma_caption.caption_palette",
-          "point": "chart_tool.palette",
-          "path": "<workspace>/packs/chroma_caption/extensions/chart_tool.palette/caption_palette.yaml",
-          "error": "chroma_caption.caption_palette is shadowed by chroma_caption.caption_palette",
-          "fix": "remove the shadowed declaration or give it a distinct id",
-          "winner": "chroma_caption.caption_palette",
-          "scope": "installed"
-        }
-      ],
-      "caption_tool_extended_by": [
-        {
-          "pack_id": "caption_call",
-          "point": "caption_tool.palette",
-          "owner": "caption_tool",
-          "contribution": "caption_call.caller_palette",
-          "key": "caller_palette",
-          "state": "active"
-        },
-        {
-          "pack_id": "chroma_caption",
-          "point": "caption_tool.palette",
-          "owner": "caption_tool",
-          "contribution": "chroma_caption.caption_palette",
-          "key": "caption_palette",
-          "state": "active"
-        }
-      ],
-      "chart_tool_extended_by": [
-        {
-          "pack_id": "chroma_chart",
-          "point": "chart_tool.palette",
-          "owner": "chart_tool",
-          "contribution": "chroma_chart.chart_palette",
-          "key": "chart_palette",
-          "state": "active"
-        }
-      ]
-    },
-    {
-      "step": "swatch",
-      "title": "Run the swatch command for both hosts",
-      "outputs": {
-        "caption": {
-          "ok": true,
-          "bytes": 160,
-          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-          "receipt": {
-            "created": "2026-12-25T00:00:00Z",
-            "inputs": {
-              "colors": [
-                "#0b3d91",
-                "#f2c14e",
-                "#e8e8e8"
-              ],
-              "palette": "caption"
-            },
-            "kind": "chroma_swatch",
-            "outputs": [
-              {
-                "bytes": 160,
-                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-                "is_primary": true,
-                "media_type": "image/png",
-                "name": "image",
-                "path": "swatch.png",
-                "type": "file"
-              }
-            ],
-            "schema_version": 1,
-            "warnings": []
-          },
-          "colors": [
-            "#0b3d91",
-            "#f2c14e",
-            "#e8e8e8"
-          ]
-        },
-        "chart": {
-          "ok": true,
-          "bytes": 184,
-          "digest": "sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee",
-          "receipt": {
-            "created": "2026-12-25T00:00:00Z",
-            "inputs": {
-              "colors": [
-                "#1f77b4",
-                "#ff7f0e",
-                "#2ca02c",
-                "#d62728"
-              ],
-              "palette": "chart"
-            },
-            "kind": "chroma_swatch",
-            "outputs": [
-              {
-                "bytes": 184,
-                "content_hash": "sha256:ff4fbce0241e6f3e34e3a099f066dd43ddc8b79730a64c1b0a273e12415d8fee",
-                "is_primary": true,
-                "media_type": "image/png",
-                "name": "image",
-                "path": "swatch.png",
-                "type": "file"
-              }
-            ],
-            "schema_version": 1,
-            "warnings": []
-          },
-          "colors": [
-            "#1f77b4",
-            "#ff7f0e",
-            "#2ca02c",
-            "#d62728"
-          ]
-        }
-      }
+      "title": "One contribution key declared for two points",
+      "problem": {
+        "error": "harbour_dual.harbour is declared for two points: caption_tool.palette (<workspace>/author/clashcheck/harbour_dual/extensions/caption_tool.palette/harbour.yaml) and chart_tool.palette (<workspace>/author/clashcheck/harbour_dual/extensions/chart_tool.palette/harbour.yaml)",
+        "fix": "rename one contribution file; for example caption_tool_harbour",
+        "id": "harbour_dual.harbour",
+        "kind": "repeated_key",
+        "path": "<workspace>/author/clashcheck/harbour_dual/extensions/chart_tool.palette/harbour.yaml",
+        "point": "chart_tool.palette"
+      },
+      "clean_afterwards": 42
     },
     {
       "step": "absent-service",
-      "title": "Ask for the optional colour service with it withheld",
-      "query": {
-        "host": "colorsvc",
-        "entry": "lookup",
-        "operation": "palette.lookup",
-        "version": 1
-      },
-      "answer": {
-        "contract_version": 1,
-        "status": "unavailable",
-        "host": "colorsvc",
-        "entry": "lookup",
-        "operation": "palette.lookup",
-        "version": 1,
-        "installed": false,
-        "applicability": {
-          "applicable": false,
-          "source": "none",
-          "components": [],
-          "limits": []
-        },
-        "choices": [],
-        "limitations": [],
-        "remedies": [
-          {
-            "reason": "no admitted pack 'colorsvc'",
-            "fix": "ask for one of: caption_call, caption_tool, chart_tool, chroma_caption, chroma_chart, cloud_tools, developer, generation, h3_av, hivemind, local, rendering, runpod, setup, timeline, training, vibecomfy, wan2gp"
-          }
+      "title": "A pack that needs a service that is not installed",
+      "refused": {
+        "argv": [
+          "validate",
+          "<workspace>/author/lookup/harbour_lookup",
+          "--warnings"
         ],
-        "schema": null,
-        "selection_revision": "",
-        "shot": null
+        "cwd": "<workspace>/author",
+        "exit": 2,
+        "n": 44,
+        "output": "quarantined optional pack 'harbour_lookup': A declared pack dependency is unavailable. Missing: colorsvc. Install the dependency pack or correct dependencies.packs.; capabilities are unavailable until it is fixed (run the pack validator: python3 -m astrid.core.pack.cli validate <workspace>/author/lookup/harbour_lookup)\n  roots: 1 (active=1, valid=1, invalid=0)\n  support: project=1\n  documentation: skill=1, agents=0, none=0, undocumented=0\n  pack harbour_lookup: status=active visibility=visible support=project documentation=skill:docs/SKILL.md skill='harbour_lookup' description='Use this pack for Harbour Lookup tasks.'\n  runtime mounts: none\n  excluded: none\nA declared pack dependency is unavailable. Missing: colorsvc. Install the dependency pack or correct dependencies.packs.\nfix: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate\nrecovery: Fix the validation errors listed above and re-run: python3 -m astrid.core.pack.cli validate",
+        "project_config": null,
+        "call": 44
       },
-      "contributions_still_usable": {
-        "caption_tool.palette": [
-          "caption_call.caller_palette",
-          "chroma_caption.caption_palette"
-        ],
-        "chart_tool.palette": [
-          "chroma_chart.chart_palette"
-        ]
-      }
+      "installed_after": [
+        ".group.json",
+        "caption_tool",
+        "chart_tool",
+        "harbour_caption"
+      ]
     },
     {
-      "step": "disable",
-      "title": "Disable the optional chart adapter in the project config",
-      "config": "project/.astrid/config.toml",
-      "disabled": [
+      "step": "installed-hosts",
+      "title": "Installed host bytes against the host origin, at every transition",
+      "source_digest": {
+        "caption_tool": "c33bd0a9c7fce2804e03654e96f03a7357de0eae3c4e742ca27f36d0cf409e99",
+        "chart_tool": "3fb75f6001b160a8cad39b21f30ee4da3271e6784e1b63d74b3469ebcd3d4d73"
+      },
+      "installer_files_beside_the_source": {
+        "caption_tool": [
+          ".build/definitions.json",
+          "PIN"
+        ],
+        "chart_tool": [
+          ".build/definitions.json",
+          "PIN"
+        ]
+      },
+      "transitions": [
         {
-          "kind": "disabled",
-          "id": "chroma_chart.chart_palette",
-          "point": "chart_tool.palette",
-          "path": "<workspace>/packs/chroma_chart/extensions/chart_tool.palette/chart_palette.yaml",
-          "error": "chroma_chart.chart_palette is disabled",
-          "fix": "remove 'chroma_chart.chart_palette' from [extensions] disable in .astrid/config.toml"
-        }
-      ],
-      "caption_tool_extended_by": [
+          "n": 1,
+          "argv": [
+            "__baseline"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
+        },
         {
-          "pack_id": "chroma_caption",
-          "point": "caption_tool.palette",
-          "owner": "caption_tool",
-          "contribution": "chroma_caption.caption_palette",
-          "key": "caption_palette",
-          "state": "active"
-        }
-      ],
-      "chart_tool_extended_by": [
+          "n": 45,
+          "argv": [
+            "add"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
+        },
         {
-          "pack_id": "chroma_chart",
-          "point": "chart_tool.palette",
-          "owner": "chart_tool",
-          "contribution": "chroma_chart.chart_palette",
-          "key": "chart_palette",
-          "state": "disabled"
-        }
-      ],
-      "problems": [
+          "n": 46,
+          "argv": [
+            "add"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
+        },
         {
-          "kind": "disabled",
-          "id": "chroma_chart.chart_palette",
-          "point": "chart_tool.palette",
-          "path": "<workspace>/packs/chroma_chart/extensions/chart_tool.palette/chart_palette.yaml",
-          "error": "chroma_chart.chart_palette is disabled",
-          "fix": "remove 'chroma_chart.chart_palette' from [extensions] disable in .astrid/config.toml"
+          "n": 47,
+          "argv": [
+            "add"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
+        },
+        {
+          "n": 57,
+          "argv": [
+            "update"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
+        },
+        {
+          "n": 60,
+          "argv": [
+            "rollback"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
+        },
+        {
+          "n": 63,
+          "argv": [
+            "remove"
+          ],
+          "host_source_files_identical": {
+            "caption_tool": true,
+            "chart_tool": true
+          },
+          "installed_tree_digest": {
+            "caption_tool": "f5b3fa83152980a60bb320dd0592678a7eaf9be9e3d3856a786b6dfdd1700b9c",
+            "chart_tool": "5806325d7d4461d1676c39d5051497f4ed26f8d7972c4870f121f39b7ae7d944"
+          }
         }
       ]
     },
     {
       "step": "lifecycle",
-      "title": "Install, update, rollback and removal through the real transaction",
-      "installed": [
+      "title": "Every collection change, with the installed bytes and both hosts' rendered output",
+      "transitions": [
+        {
+          "n": 1,
+          "argv": [
+            "__baseline"
+          ],
+          "exit": null,
+          "packs": [
+            ".group.json",
+            ".install.lock",
+            "caption_tool",
+            "chart_tool"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:f197e918362fa59f8e11772b1df4bfa5d4425e4ea120896f28b1d65617a30ef8",
+              "bytes": 103,
+              "contributions": [],
+              "colors": []
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149",
+              "bytes": 85,
+              "contributions": [],
+              "colors": []
+            }
+          }
+        },
+        {
+          "n": 45,
+          "argv": [
+            "add",
+            "--pack-id",
+            "harbour_lookup",
+            "<workspace>/author/lookup/harbour_lookup",
+            "--yes"
+          ],
+          "exit": 1,
+          "packs": [
+            ".group.json",
+            ".install.lock",
+            "caption_tool",
+            "chart_tool"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:f197e918362fa59f8e11772b1df4bfa5d4425e4ea120896f28b1d65617a30ef8",
+              "bytes": 103,
+              "contributions": [],
+              "colors": []
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149",
+              "bytes": 85,
+              "contributions": [],
+              "colors": []
+            }
+          }
+        },
+        {
+          "n": 46,
+          "argv": [
+            "add",
+            "--pack-id",
+            "harbour_caption",
+            "--subpath",
+            "packs/harbour_caption",
+            "--revision",
+            "2d075d6d707951d030e911d06b3a79ac870fc394",
+            "<workspace>/author/source.git",
+            "--yes"
+          ],
+          "exit": 0,
+          "packs": [
+            ".group.json",
+            ".install.lock",
+            "caption_tool",
+            "chart_tool",
+            "harbour_caption"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
+              "bytes": 160,
+              "contributions": [
+                "harbour_caption.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df"
+              ]
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149",
+              "bytes": 85,
+              "contributions": [],
+              "colors": []
+            }
+          }
+        },
+        {
+          "n": 47,
+          "argv": [
+            "add",
+            "--pack-id",
+            "harbour_chart",
+            "--subpath",
+            "packs/harbour_chart",
+            "--revision",
+            "2d075d6d707951d030e911d06b3a79ac870fc394",
+            "<workspace>/author/source.git",
+            "--yes"
+          ],
+          "exit": 0,
+          "packs": [
+            ".group.json",
+            ".install.lock",
+            "caption_tool",
+            "chart_tool",
+            "harbour_caption",
+            "harbour_chart"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
+              "bytes": 160,
+              "contributions": [
+                "harbour_caption.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df"
+              ]
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:3ed516e8c48c09793bcad28eb232d05878b04d51a4c4d01197934fe1aacedf02",
+              "bytes": 134,
+              "contributions": [
+                "harbour_chart.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df",
+                "#a63d2f"
+              ]
+            }
+          }
+        },
+        {
+          "n": 57,
+          "argv": [
+            "update",
+            "--source",
+            "<workspace>/author/source.git",
+            "--revision",
+            "f8018012945fa7db06c0cbda4519777a8b58ef03",
+            "--pack",
+            "harbour_caption=packs/harbour_caption"
+          ],
+          "exit": 0,
+          "packs": [
+            ".group.json",
+            ".install.lock",
+            "caption_tool",
+            "chart_tool",
+            "harbour_caption",
+            "harbour_chart"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:c8180c8f7e6832bcd182876bad4d27a639c0e79bd522e1373c684bd16cc4abf0",
+              "bytes": 138,
+              "contributions": [
+                "harbour_caption.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e"
+              ]
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:3ed516e8c48c09793bcad28eb232d05878b04d51a4c4d01197934fe1aacedf02",
+              "bytes": 134,
+              "contributions": [
+                "harbour_chart.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df",
+                "#a63d2f"
+              ]
+            }
+          }
+        },
+        {
+          "n": 60,
+          "argv": [
+            "rollback",
+            "--pack",
+            "harbour_caption"
+          ],
+          "exit": 0,
+          "packs": [
+            ".group.json",
+            "caption_tool",
+            "chart_tool",
+            "harbour_caption",
+            "harbour_chart"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
+              "bytes": 160,
+              "contributions": [
+                "harbour_caption.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df"
+              ]
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:3ed516e8c48c09793bcad28eb232d05878b04d51a4c4d01197934fe1aacedf02",
+              "bytes": 134,
+              "contributions": [
+                "harbour_chart.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df",
+                "#a63d2f"
+              ]
+            }
+          }
+        },
+        {
+          "n": 63,
+          "argv": [
+            "remove",
+            "harbour_chart",
+            "--yes"
+          ],
+          "exit": 0,
+          "packs": [
+            ".group.json",
+            "caption_tool",
+            "chart_tool",
+            "harbour_caption"
+          ],
+          "renders": {
+            "caption_tool": {
+              "ok": true,
+              "digest": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
+              "bytes": 160,
+              "contributions": [
+                "harbour_caption.harbour"
+              ],
+              "colors": [
+                "#0b3d5c",
+                "#f2c14e",
+                "#e8e6df"
+              ]
+            },
+            "chart_tool": {
+              "ok": true,
+              "digest": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149",
+              "bytes": 85,
+              "contributions": [],
+              "colors": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "step": "installed-bytes",
+      "title": "Installed contribution bytes against the author's commits",
+      "checks": [
+        {
+          "n": 46,
+          "pack": "harbour_caption",
+          "commit": "2d075d6d707951d030e911d06b3a79ac870fc394",
+          "files": 4,
+          "installed_matches_commit": true
+        },
+        {
+          "n": 47,
+          "pack": "harbour_chart",
+          "commit": "2d075d6d707951d030e911d06b3a79ac870fc394",
+          "files": 4,
+          "installed_matches_commit": true
+        },
+        {
+          "n": 57,
+          "pack": "harbour_caption",
+          "commit": "f8018012945fa7db06c0cbda4519777a8b58ef03",
+          "files": 4,
+          "installed_matches_commit": true
+        }
+      ]
+    },
+    {
+      "step": "host-output",
+      "title": "What each host rendered from the installed declarations",
+      "final": {
+        "caption_tool": {
+          "colors": [
+            "#0b3d5c",
+            "#f2c14e",
+            "#e8e6df"
+          ],
+          "contributions": [
+            "harbour_caption.harbour"
+          ],
+          "labels": [
+            "harbour"
+          ],
+          "point": "caption_tool.palette"
+        },
+        "chart_tool": {
+          "colors": [],
+          "contributions": [],
+          "labels": [],
+          "point": "chart_tool.palette"
+        }
+      },
+      "digests": {
+        "caption_tool": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
+        "chart_tool": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149"
+      }
+    },
+    {
+      "step": "disable",
+      "title": "A contribution disabled in the project config, then enabled again",
+      "disabled_id": "harbour_chart.harbour",
+      "while_disabled": [
+        {
+          "n": 50,
+          "host": "caption_tool",
+          "config": "[extensions]\ndisable = [\"harbour_chart.harbour\"]\n",
+          "contributions": [
+            "harbour_caption.harbour"
+          ],
+          "digest": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f"
+        },
+        {
+          "n": 51,
+          "host": "chart_tool",
+          "config": "[extensions]\ndisable = [\"harbour_chart.harbour\"]\n",
+          "contributions": [],
+          "digest": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149"
+        }
+      ],
+      "before": [
+        {
+          "n": 49,
+          "digest": "sha256:3ed516e8c48c09793bcad28eb232d05878b04d51a4c4d01197934fe1aacedf02"
+        }
+      ],
+      "after": [
+        {
+          "n": 53,
+          "digest": "sha256:3ed516e8c48c09793bcad28eb232d05878b04d51a4c4d01197934fe1aacedf02"
+        }
+      ]
+    },
+    {
+      "step": "update-rollback-removal",
+      "title": "Changed, restored and removed host output, with installed bytes",
+      "caption": {
+        "before": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
+        "after_update": "sha256:c8180c8f7e6832bcd182876bad4d27a639c0e79bd522e1373c684bd16cc4abf0",
+        "after_rollback": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f"
+      },
+      "chart": {
+        "before": "sha256:3ed516e8c48c09793bcad28eb232d05878b04d51a4c4d01197934fe1aacedf02",
+        "after_removal": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149",
+        "contributions_after_removal": []
+      },
+      "installed_packs_after_removal": [
+        ".group.json",
         "caption_tool",
         "chart_tool",
-        "chroma",
-        "chroma_caption",
-        "chroma_chart"
+        "harbour_caption"
+      ]
+    },
+    {
+      "step": "host-draws-the-commit",
+      "title": "The caption host's drawn colours against the colours in the author's commits",
+      "comparisons": [
+        {
+          "n": 46,
+          "committed": [
+            "#0b3d5c",
+            "#f2c14e",
+            "#e8e6df"
+          ],
+          "drawn": [
+            "#0b3d5c",
+            "#f2c14e",
+            "#e8e6df"
+          ]
+        },
+        {
+          "n": 57,
+          "committed": [
+            "#0b3d5c",
+            "#f2c14e"
+          ],
+          "drawn": [
+            "#0b3d5c",
+            "#f2c14e"
+          ]
+        },
+        {
+          "n": 60,
+          "committed": [
+            "#0b3d5c",
+            "#f2c14e",
+            "#e8e6df"
+          ],
+          "drawn": [
+            "#0b3d5c",
+            "#f2c14e",
+            "#e8e6df"
+          ]
+        }
+      ]
+    },
+    {
+      "step": "independent-rerender",
+      "title": "The harness reads the final installed collection from disk and renders it itself",
+      "disk_files": 19,
+      "packs_on_disk": [
+        "caption_tool",
+        "chart_tool",
+        "harbour_caption"
       ],
-      "revision": "26e639ac7338615128b082656c69271370467eee",
-      "add": [
-        {
-          "pack": "caption_tool",
-          "exit": 0
-        },
-        {
-          "pack": "chart_tool",
-          "exit": 0
-        },
-        {
-          "pack": "chroma",
-          "exit": 0
-        },
-        {
-          "pack": "chroma_caption",
-          "exit": 0
-        },
-        {
-          "pack": "chroma_chart",
-          "exit": 0
-        }
-      ],
-      "update": {
-        "command": "python3 -m astrid.core.pack.cli update --source <workspace>/origin/source.git --revision d307d7e6bea042bbe22fb6650e89c5453fd45607 --pack chroma_caption=packs/chroma_caption --packs-root <workspace>/Astrid/packs",
-        "cwd": "<workspace>/packs",
-        "exit": 0,
-        "output": "Proposed dependency group update:\n  source: file://<workspace>/origin/source.git\n  target revision: d307d7e6bea042bbe22fb6650e89c5453fd45607\n  chroma_caption: {'commit': '26e639ac7338615128b082656c69271370467eee', 'digest': '9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1} -> {'commit': 'd307d7e6bea042bbe22fb6650e89c5453fd45607', 'digest': '5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1}\n    tree: 9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95 -> 5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486\n  preserved removals: none\nCommit this validated group update? [y/N] Updated chroma_caption in committed generation 5828df2808c2410987b530f6fe86c176."
-      },
-      "rollback": {
-        "command": "python3 -m astrid.core.pack.cli rollback --pack chroma_caption --packs-root <workspace>/Astrid/packs",
-        "cwd": "<workspace>/packs",
-        "exit": 0,
-        "output": "Proposed dependency group rollback:\n  chroma_caption: {'commit': 'd307d7e6bea042bbe22fb6650e89c5453fd45607', 'digest': '5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1} -> {'commit': '26e639ac7338615128b082656c69271370467eee', 'digest': '9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95', 'digest_rule': 'pack-tree-v1', 'origin': 'user', 'source': 'file://<workspace>/origin/source.git#packs/chroma_caption', 'version': 1}\n    tree: 5383eb24dc4527fa7a5e2c01089714870d011e09356bd4638be9557e25b20486 -> 9742cd31bbcf475dcf3ee003aeccdbf335333ace252649ee92685ed012d93b95\n  preserved removals: none\nCommit this rollback? [y/N] Rolled back chroma_caption in committed generation 7dd8bde223f246da81dedf4bac5f5bb5."
-      },
-      "remove": {
-        "command": "python3 -m astrid.core.pack.cli remove chroma_chart chart_tool --packs-root <workspace>/Astrid/packs --yes",
-        "cwd": "<workspace>/packs",
-        "exit": 0,
-        "output": "Remove packs through the dependency-group transaction: chroma_chart, chart_tool\nRemoved chroma_chart, chart_tool (transaction 4c7ea336cf694012ada5add90c2aa6e7).\nRefresh acknowledgment is pending; retry the committed transaction refresh."
-      },
-      "before": {
-        "chroma_caption.caption_palette": {
-          "pack": "chroma_caption",
-          "point": "caption_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A harbour palette that keeps captions legible over sea fog.",
-            "example": "caption_tool.palette caption_palette",
-            "effects": "none",
-            "colors": [
-              "#0b3d91",
-              "#f2c14e",
-              "#e8e8e8"
-            ],
-            "label": "harbour"
-          }
-        },
-        "chroma_chart.chart_palette": {
-          "pack": "chroma_chart",
-          "point": "chart_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A categorical palette for chart series.",
-            "example": "chart_tool.palette chart_palette",
-            "effects": "none",
-            "colors": [
-              "#1f77b4",
-              "#ff7f0e",
-              "#2ca02c",
-              "#d62728"
-            ],
-            "label": "series"
-          }
-        }
-      },
-      "after_update": {
-        "chroma_caption.caption_palette": {
-          "pack": "chroma_caption",
-          "point": "caption_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A harbour palette, second revision.",
-            "example": "caption_tool.palette caption_palette",
-            "effects": "none",
-            "colors": [
-              "#123456",
-              "#abcdef"
-            ],
-            "label": "harbour-2"
-          }
-        },
-        "chroma_chart.chart_palette": {
-          "pack": "chroma_chart",
-          "point": "chart_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A categorical palette for chart series.",
-            "example": "chart_tool.palette chart_palette",
-            "effects": "none",
-            "colors": [
-              "#1f77b4",
-              "#ff7f0e",
-              "#2ca02c",
-              "#d62728"
-            ],
-            "label": "series"
-          }
-        }
-      },
-      "after_rollback": {
-        "chroma_caption.caption_palette": {
-          "pack": "chroma_caption",
-          "point": "caption_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A harbour palette that keeps captions legible over sea fog.",
-            "example": "caption_tool.palette caption_palette",
-            "effects": "none",
-            "colors": [
-              "#0b3d91",
-              "#f2c14e",
-              "#e8e8e8"
-            ],
-            "label": "harbour"
-          }
-        },
-        "chroma_chart.chart_palette": {
-          "pack": "chroma_chart",
-          "point": "chart_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A categorical palette for chart series.",
-            "example": "chart_tool.palette chart_palette",
-            "effects": "none",
-            "colors": [
-              "#1f77b4",
-              "#ff7f0e",
-              "#2ca02c",
-              "#d62728"
-            ],
-            "label": "series"
-          }
-        }
-      },
-      "after_removal": {
-        "chroma_caption.caption_palette": {
-          "pack": "chroma_caption",
-          "point": "caption_tool.palette",
-          "declared": {
-            "api": 2,
-            "summary": "A harbour palette that keeps captions legible over sea fog.",
-            "example": "caption_tool.palette caption_palette",
-            "effects": "none",
-            "colors": [
-              "#0b3d91",
-              "#f2c14e",
-              "#e8e8e8"
-            ],
-            "label": "harbour"
-          }
-        }
-      },
-      "swatch": {
-        "before": {
-          "ok": true,
+      "rendered": {
+        "caption_tool": {
+          "digest": "sha256:95e01eaa5f38cce01e2f77d22ad65f2fd72c605154b992d11f5929403bac5a9f",
           "bytes": 160,
-          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-          "receipt": {
-            "created": "2026-12-25T00:00:00Z",
-            "inputs": {
-              "colors": [
-                "#0b3d91",
-                "#f2c14e",
-                "#e8e8e8"
-              ],
-              "palette": "caption"
-            },
-            "kind": "chroma_swatch",
-            "outputs": [
-              {
-                "bytes": 160,
-                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-                "is_primary": true,
-                "media_type": "image/png",
-                "name": "image",
-                "path": "swatch.png",
-                "type": "file"
-              }
-            ],
-            "schema_version": 1,
-            "warnings": []
-          }
+          "contributions": [
+            "harbour_caption.harbour"
+          ]
         },
-        "after_update": {
-          "ok": true,
-          "bytes": 139,
-          "digest": "sha256:406a7e8d72fdc634298e0a1dfaa1e6eb4b78cbd1f7693361fb5e41d36b32614e",
-          "receipt": {
-            "created": "2026-12-25T00:00:00Z",
-            "inputs": {
-              "colors": [
-                "#123456",
-                "#abcdef"
-              ],
-              "palette": "caption"
-            },
-            "kind": "chroma_swatch",
-            "outputs": [
-              {
-                "bytes": 139,
-                "content_hash": "sha256:406a7e8d72fdc634298e0a1dfaa1e6eb4b78cbd1f7693361fb5e41d36b32614e",
-                "is_primary": true,
-                "media_type": "image/png",
-                "name": "image",
-                "path": "swatch.png",
-                "type": "file"
-              }
-            ],
-            "schema_version": 1,
-            "warnings": []
-          }
-        },
-        "after_rollback": {
-          "ok": true,
-          "bytes": 160,
-          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-          "receipt": {
-            "created": "2026-12-25T00:00:00Z",
-            "inputs": {
-              "colors": [
-                "#0b3d91",
-                "#f2c14e",
-                "#e8e8e8"
-              ],
-              "palette": "caption"
-            },
-            "kind": "chroma_swatch",
-            "outputs": [
-              {
-                "bytes": 160,
-                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-                "is_primary": true,
-                "media_type": "image/png",
-                "name": "image",
-                "path": "swatch.png",
-                "type": "file"
-              }
-            ],
-            "schema_version": 1,
-            "warnings": []
-          }
-        },
-        "after_removal": {
-          "ok": true,
-          "bytes": 160,
-          "digest": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-          "receipt": {
-            "created": "2026-12-25T00:00:00Z",
-            "inputs": {
-              "colors": [
-                "#0b3d91",
-                "#f2c14e",
-                "#e8e8e8"
-              ],
-              "palette": "caption"
-            },
-            "kind": "chroma_swatch",
-            "outputs": [
-              {
-                "bytes": 160,
-                "content_hash": "sha256:ff14c61adc6672aa37697106ee73fd4b5b22d882388b454e4cf38572203cbb29",
-                "is_primary": true,
-                "media_type": "image/png",
-                "name": "image",
-                "path": "swatch.png",
-                "type": "file"
-              }
-            ],
-            "schema_version": 1,
-            "warnings": []
-          }
-        }
-      },
-      "host_digest": {
-        "before": {
-          "caption_tool": "46e4a93166fba04f4d8c061b2265ce16ad7cf293db0d948ffd30d2bd209c9689",
-          "chart_tool": "f1b381ec4e5ff3461fee32f2bc85770973dae50962d6546803b54993de5af27b"
-        },
-        "after_removal": {
-          "caption_tool": "46e4a93166fba04f4d8c061b2265ce16ad7cf293db0d948ffd30d2bd209c9689",
-          "chart_tool": "f1b381ec4e5ff3461fee32f2bc85770973dae50962d6546803b54993de5af27b"
+        "chart_tool": {
+          "digest": "sha256:69a8dfaafe57105403194929e721d5e81d86220a0d07862a3a72236c1b2d3149",
+          "bytes": 85,
+          "contributions": []
         }
       }
     }
   ],
-  "failures": []
+  "failures": [],
+  "session_digest": "sha256:3bbb0ccd2d6ddef003c6ac7e1350394d7dde9cf640772801bbd78c7a3f39c12b"
 }

@@ -1,0 +1,18 @@
+schema_version: 3
+id: harbour_caption
+name: Harbour Caption
+version: 1.1.0
+pack_api: '2.3'
+description: Two harbour colours the caption host draws beside its captions.
+domain: general
+stability: experimental
+support: project
+documentation:
+  kind: skill
+  path: docs/SKILL.md
+agent:
+  purpose: Offer the harbour palette to the caption host's palette point.
+  normal_entrypoints: []
+dependencies:
+  packs:
+  - caption_tool

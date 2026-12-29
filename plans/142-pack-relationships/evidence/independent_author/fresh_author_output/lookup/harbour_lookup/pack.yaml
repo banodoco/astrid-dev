@@ -1,0 +1,38 @@
+schema_version: 3
+id: harbour_lookup
+name: Harbour Lookup
+version: 0.1.0
+pack_api: '2.3'
+description: Look up harbour colour names through the optional colorsvc service.
+domain: general
+stability: experimental
+support: project
+documentation:
+  kind: skill
+  path: docs/SKILL.md
+agent:
+  purpose: Resolve harbour colour names using colorsvc when it is installed.
+  normal_entrypoints:
+  - harbour_lookup.echo
+actions:
+  echo:
+    description: Return the supplied harbour colour name.
+    invocation:
+      kind: python
+      path: actions/echo.py
+      function: run
+    inputs:
+    - name: value
+      type: string
+      required: true
+      description: Value returned unchanged by this starter action.
+    outputs:
+      type: string
+resources:
+- kind: reference
+  path: docs/references/guide.md
+- kind: template
+  path: docs/templates/input.json
+dependencies:
+  packs:
+  - colorsvc
