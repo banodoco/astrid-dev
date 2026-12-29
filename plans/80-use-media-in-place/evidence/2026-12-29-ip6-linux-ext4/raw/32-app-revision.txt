@@ -1,0 +1,2 @@
+$ git -C /home/ec2-user/astrid/app80 rev-parse HEAD
+5c7c14d30bad8fcd456144a262944c301a8f1242

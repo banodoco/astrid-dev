@@ -1,0 +1,122 @@
+.F..............................................................         [100%]
+=================================== FAILURES ===================================
+______________ test_documented_commands_are_real_gateway_commands ______________
+
+    def test_documented_commands_are_real_gateway_commands() -> None:
+        """Every documented ``astrid`` command matches the eight-family surface."""
+        errors: list[str] = []
+        count = 0
+        for path in _all_docs():
+            text = path.read_text(encoding="utf-8")
+            for tokens in _extract_commands(text):
+                count += 1
+>               errors.extend(_validate_command(tokens, f"{path.relative_to(_ROOT)}"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/v10/test_docs_cli_alignment.py:369: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/v10/test_docs_cli_alignment.py:349: in _validate_command
+    return _validate_product(tokens, where)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/v10/test_docs_cli_alignment.py:299: in _validate_product
+    parser = _family_parser(_product_parser_module(first))
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+family = 'generate'
+
+    def _product_parser_module(family: str) -> str:
+        from astrid.core.cli.domain_product import FAMILY_PARSER_MODULES
+    
+>       return FAMILY_PARSER_MODULES[family]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'generate'
+
+tests/v10/test_docs_cli_alignment.py:216: KeyError
+----------------------------- Captured stdout call -----------------------------
+usage: astrid timelines show [-h] [--native] [--project PROJECT] [--summary]
+                             [--full] [--keys K1,K2] [--page PAGE]
+                             [--page-size PAGE_SIZE] [--at AT] [--clips]
+                             [--published] [--draft NAME]
+                             [--as {cuts,script,code,sheet}]
+                             [--occurrence OCCURRENCE] [--clip CLIP]
+                             [--shot SHOT] [--track TRACK] [--asset ASSET]
+                             [--range RANGE] [--limit LIMIT] [--cursor CURSOR]
+                             [--revision-id REVISION_ID] [--detail] [--layers]
+                             [--json]
+                             [ref] [address]
+
+positional arguments:
+  ref                   Optional timeline UUID, ULID, or slug; omit to use the
+                        project's default timeline.
+  address               One thing's complete record: a layer (c41.mink), a cut
+                        (c30), a word ("Building" in v27), a time, an asset
+                        key or a layer name. Every param (long lists counted:
+                        --full prints them), moments in seconds.
+
+options:
+  -h, --help            show this help message and exit
+  --native              With --as sheet: retain a pinned editable sheet in the
+                        scoped outbox. Supports starts, parent labels, source
+                        trim/hold, explicit asset/transition clears and built-
+                        in literal params in canvas units; replaces the
+                        previous export.
+  --project PROJECT     Owning project id or immutable slug. When omitted, use
+                        the workspace runtime's current project.
+  --summary             One line per chapter (name, span, cut count, first
+                        words); with a working copy, its edits too.
+  --full                With an address: long params (a 41-item list) in full.
+  --keys K1,K2          With an address: only these params, in full.
+  --page PAGE           Cut table page N (1-based); with no --page-size, 20
+                        cuts a page.
+  --page-size PAGE_SIZE
+                        Cuts per page (default: all cuts).
+  --at AT               The one cut on screen at SECONDS or m:ss (or a word):
+                        its clips, the words around it, next cuts.
+  --clips               With --shot N: every clip in that chapter, one line
+                        each.
+  --published           Read published current explicitly (the default).
+  --draft NAME          Read this named working copy explicitly; output
+                        identifies it and its base revision.
+  --as {cuts,script,code,sheet}
+                        cuts (default): one row per cut. sheet: the cut sheet,
+                        an A/V script you can edit and `timelines apply` (with
+                        --range "word".."word" or A..B seconds or c30..c31).
+                        script: the words in time order with cuts, layer
+                        entrances and element keyframes between them. code:
+                        shots and cuts as a readable program of element calls
+                        with resolved keyframes and each element's source
+                        path.
+  --occurrence OCCURRENCE
+                        Restrict the bounded inspection projection to one
+                        exact authored occurrence id.
+  --clip CLIP           Restrict the inspection projection to one authored
+                        clip id.
+  --shot SHOT           Restrict the inspection projection to one authored
+                        shot id.
+  --track TRACK         Restrict the inspection projection to one or more
+                        tracks.
+  --asset ASSET         Restrict the inspection projection to one canonical
+                        asset key.
+  --range RANGE         START..END (seconds, cut ids c10..c12 by time, or
+                        words); with --as sheet also a list c10,c29,c33a
+                        (repeating --range adds to it).
+  --limit LIMIT         Maximum bounded inspection rows (1–100).
+  --cursor CURSOR       Continue a bounded inspection page from its cursor.
+  --revision-id REVISION_ID
+                        Inspect an exact immutable timeline revision.
+  --detail              Include full bounded text for selected clips.
+  --layers              Use the bounded per-track Runtime inspection
+                        projection.
+  --json                Print the exact SDK envelope
+                        (ok/data/error/receipt/idempotency_key).
+
+Next: use `timelines visualize` for composed pixels. For edits, use the
+timeline_editing guide. Literal numeric moves/trims use `timelines edit`. Use
+`timelines visualize --help` for the visual controls.
+
+  --timings  Print client stage timings to stderr.
+=========================== short test summary info ============================
+FAILED tests/v10/test_docs_cli_alignment.py::test_documented_commands_are_real_gateway_commands - KeyError: 'generate'
+1 failed, 63 passed in 7.11s
+EXIT=1

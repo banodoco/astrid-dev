@@ -1,0 +1,6 @@
+{
+  "clone_route": "refused",
+  "code": "clone-unsupported",
+  "message": "this host has no filesystem clone call; stream the file instead",
+  "details": {}
+}

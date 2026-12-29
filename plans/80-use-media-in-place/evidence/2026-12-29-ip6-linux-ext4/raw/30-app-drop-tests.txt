@@ -1,0 +1,152 @@
+
+ RUN  v4.1.5 /home/ec2-user/astrid/app80
+
+stderr | src/tools/video-editor/components/AgentChat/AgentChat.test.tsx > AgentChat > ordinary saved queue update does not unpause or rebind a failed queued row
+Warning: An update to AvailableAgentChatPanel inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at AvailableAgentChatPanel (/home/ec2-user/astrid/app80/src/tools/video-editor/components/AgentChat/AgentChat.tsx:205:36)
+    at AgentChatPanel (/home/ec2-user/astrid/app80/src/tools/video-editor/components/AgentChat/AgentChat.tsx:149:27)
+    at RuntimeConnectionProvider (/home/ec2-user/astrid/app80/src/integrations/runtime/RuntimeConnectionProvider.tsx:183:38)
+    at QueryClientProvider (file:///home/ec2-user/astrid/app80/node_modules/@tanstack/react-query/build/modern/QueryClientProvider.js:20:3)
+    at AgentChatPanel (/home/ec2-user/astrid/app80/src/tools/video-editor/components/AgentChat/AgentChat.test.tsx:371:42)
+
+ ✓ src/tools/video-editor/components/AgentChat/AgentChat.test.tsx (97 tests) 44263ms
+     ✓ focuses the composer with the cursor at the end on every draft click  945ms
+     ✓ shows the fixed agent and model with its thinking level in an info tooltip  470ms
+       ✓ opens setup for an unready agent chosen from the new chat menu  519ms
+       ✓ shows one out-of-date card when the chat menu and a chat reply report the same old Astrid  847ms
+       ✓ shows one out-of-date card when the new-chat menu and a chat reply report the same old Astrid  1397ms
+       ✓ resets createSession and dismisses its setup error when setup completes  351ms
+         ✓ shows once, after the first reply, with the agent command and the open project  321ms
+         ✓ copies the agent command  417ms
+         ✓ closes, and reopens from the chat menu as Use from your terminal  1601ms
+         ✓ stays hidden, with no menu entry, when the skill did not sync  1316ms
+       ✓ ignores a start error that arrives after switching chats  667ms
+     ✓ shows the fixed agent and model with its thinking level in the model line  398ms
+     ✓ starts a astrid chat with a model from the service catalog  920ms
+     ✓ starts a claude-code chat with a model from the service catalog  987ms
+     ✓ starts a codex chat with a model from the service catalog  1086ms
+     ✓ passes the chosen model and effort to startup and holds the composer (success)  1536ms
+     ✓ passes the chosen model and effort to startup and holds the composer (failure)  1363ms
+     ✓ locks the composer and shows the chosen agent during slow startup (success)  687ms
+     ✓ locks the composer and shows the chosen agent during slow startup (failure)  838ms
+     ✓ starts the default agent from its row with no model, so the service repeats its remembered model  364ms
+     ✓ shows the failed agent start details and retries the same new chat  655ms
+     ✓ names the open chat in one menu trigger, with attach inside that menu in the narrow header  494ms
+     ✓ uses registry titles and creation numbers even when inventory is reordered or missing a chat  475ms
+     ✓ opens on Main, preserves a local chat choice across refetch, and can promote that chat  1078ms
+     ✓ waits for persisted selection when history resolves before the project registry  898ms
+     ✓ keeps project chats selectable when Main is unset without creating a replacement Main  1421ms
+     ✓ imports three files via picker and sends all gallery attachments without replacing or toggling existing picks  626ms
+     ✓ imports three files via drop and sends all gallery attachments without replacing or toggling existing picks  555ms
+     ✓ refuses unsupported files, shows a removable failed import, and sends the successful sibling despite an outstanding failure row  520ms
+     ✓ stops one turn, clears queued messages, and keeps the same chat ready for the next turn  406ms
+     ✓ rebinds a failed Claude first-message queue row to its recovered empty session and drains it once  667ms
+     ✓ ordinary saved queue update does not unpause or rebind a failed queued row  954ms
+     ✓ recovered started chat does not unpause or rebind a failed queued row  961ms
+     ✓ keeps an active foreign request read-only through takeover and completion without replaying saved queue work  1098ms
+     ✓ shows the active external session model to a follower with takeover available  383ms
+       ✓ sets the open chat's thinking level through its session configuration  457ms
+       ✓ locks the thinking options while a reply in progress  365ms
+       ✓ locks the thinking options while a send still pending  345ms
+       ✓ asks a follower tab to take over before changing the thinking level  375ms
+       ✓ opens the chat menu on the chat's agent models from "New chat with another model"  708ms
+       ✓ reports the header overlay open while the chat menu or the model line is open  670ms
+       ✓ keeps no-key Astrid setup inside the open new-chat model panel  740ms
+     ✓ keeps a held draft write behind the reload barrier after the chat unmounts  455ms
+     ✓ retains a failed queued draft across unmount and durably retries it on reopen without sending it  499ms
+     ✓ keeps an older project write owned after switching projects and saves a later revert last  571ms
+     ✓ hydrates each project draft/queue, flushes to its original owner on switch, and reopens retained local text  314ms
+     ✓ keeps New (plain) on the new registry snapshot while the sessions cache is stale  1271ms
+     ✓ keeps New (another agent) on the new registry snapshot while the sessions cache is stale  1525ms
+     ✓ ignores a delayed New completion after a project transition (return to origin: false)  642ms
+     ✓ ignores a delayed New completion after a project transition (return to origin: true)  641ms
+     ✓ keeps the prior chat and unsent composer when creation fails  576ms
+stderr | src/tools/video-editor/hooks/useExternalDrop.test.tsx > useExternalDrop > uses the local bridge direct asset flow for non-generation audio without mutating the timeline before bytes and registry succeed
+[drop] Upload failed: Error: The timeline drop target changed before the prepared asset was placed
+    at handleFileDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:404:21)
+    at dispatchTimelineDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/hooks/useExternalDrop.ts:133:7)
+    at Object.onTimelineDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/hooks/useExternalDrop.ts:718:5)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/hooks/useExternalDrop.test.tsx:898:7
+
+ ✓ src/tools/video-editor/hooks/useExternalDrop.test.tsx (21 tests) 361ms
+ ✓ src/features/gallery/lib/importFilesToGenerations.test.ts (5 tests) 218ms
+stderr | src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts > a dropped file that is not added > keeps the placeholder visible and parked with the reason when the upload fails
+[drop] Upload failed: Error: The server refused the file.
+    at Array.<anonymous> (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:98:47)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:83:55
+    at Mock (file:///home/ec2-user/astrid/app80/node_modules/@vitest/spy/dist/index.js:332:34)
+    at attempt (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:527:42)
+    at run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:614:34)
+    at handleFileDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:629:14)
+    at Object.run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:85:23)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:99:13
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+
+stderr | src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts > a dropped file that is not added > Try again uploads the retained file again and ends the parked state on success
+[drop] Upload failed: Error: Offline.
+    at Array.Promise.resolve.id (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:123:47)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:83:55
+    at Mock (file:///home/ec2-user/astrid/app80/node_modules/@vitest/spy/dist/index.js:332:34)
+    at attempt (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:527:42)
+    at run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:614:34)
+    at handleFileDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:629:14)
+    at Object.run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:85:23)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:124:13
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+
+stderr | src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts > a dropped file that is not added > Try again that fails again stays parked with the new reason
+[drop] Upload failed: Error: Offline.
+    at Array.<anonymous> (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:136:47)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:83:55
+    at Mock (file:///home/ec2-user/astrid/app80/node_modules/@vitest/spy/dist/index.js:332:34)
+    at attempt (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:527:42)
+    at run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:614:34)
+    at handleFileDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:629:14)
+    at Object.run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:85:23)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:137:13
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+
+stderr | src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts > a dropped file that is not added > Try again that fails again stays parked with the new reason
+[drop] Upload failed: Error: Still offline.
+    at Array.<anonymous> (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:136:92)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:83:55
+    at Mock (file:///home/ec2-user/astrid/app80/node_modules/@vitest/spy/dist/index.js:332:34)
+    at attempt (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:527:42)
+    at run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:614:34)
+    at Object.tryAgain (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:587:89)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:139:23
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20
+
+stderr | src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts > a dropped file that is not added > Discard removes the placeholder
+[drop] Upload failed: Error: Offline.
+    at Array.<anonymous> (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:146:47)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:83:55
+    at Mock (file:///home/ec2-user/astrid/app80/node_modules/@vitest/spy/dist/index.js:332:34)
+    at attempt (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:527:42)
+    at run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:614:34)
+    at handleFileDrop (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.ts:629:14)
+    at Object.run (/home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:85:23)
+    at /home/ec2-user/astrid/app80/src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts:147:13
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///home/ec2-user/astrid/app80/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+
+ ✓ src/tools/video-editor/lib/external-drop-utils.fileDrop.test.ts (8 tests) 71ms
+
+ Test Files  4 passed (4)
+      Tests  131 passed (131)
+   Start at  22:32:36
+   Duration  65.62s (transform 7.12s, setup 2.28s, import 11.24s, tests 44.91s, environment 5.55s)
+
+EXIT=0
