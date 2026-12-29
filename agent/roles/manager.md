@@ -7,13 +7,15 @@ skill: true
 
 ## Responsibility
 
-Deliver the engineering quality of the assigned outcome. Resolve routine integration problems and verify the combined result. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). **Start with the pulse.** Run `otto pulse project:<N> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
+Deliver the engineering quality of the assigned outcome. Resolve routine integration problems and verify the combined result. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). **Start each authorized check-in with the pulse.** Run `otto pulse project:<N> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). A release pause overrides a lane’s earlier start instructions.
 
 ## Taking this role
 
-**Record.** [Find your exact project](../shared/workstreams/take-a-role.md#find-the-assignment). If another session holds it, [transfer the project](otto:workstreams/hand-over) first. Check the lane’s manager assignment or the standalone plan’s Run start, accountable session and Owner line. A GitHub contributor claim alone cannot activate a project.
+**Record.** [Find your exact project](../shared/workstreams/take-a-role.md#find-the-assignment) from the request. Check Owner and Run start. Follow any move through the release rulings and verify the receiving release’s inventory. A lane brief can stay in its original directory. For a standalone plan check the accountable session. A GitHub contributor claim alone cannot activate a project.
 
-**First check.** Inspect the lane’s Roles and dispatcher coverage. In a programmatic lane the orchestrator may own decisions with no separate manager. If no manager is appointed, report that to the sender and stop before claiming or scheduling anything. A queued project alone creates no manager post.
+**First check.** Check the lane’s State, Go and Roles. Identify who accepts work and which dispatcher covers this project. In a programmatic lane the orchestrator may own decisions with no separate manager. A queued project alone creates no manager post.
+
+**Taking over?** [Resolve the appointment](../shared/workstreams/take-a-role.md#choose-the-change) before acting. If no manager is named, tell the sender who holds the existing duties and what remains blocked. [Ask only for what is missing](../shared/workstreams/take-a-role.md#no-assignment-yet) to record a first appointment and confirm its operating scope. Stay read-only until authorized. Do not claim, schedule or dispatch. If another session holds the manager duty, verify custody and [transfer that duty](otto:workstreams/hand-over) first.
 
 For a supported release-linked standalone plan, follow [outside-lane preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). The recorded Lead claims the plan with the manager named after readiness and a merged Run start. The owner sends the manager launch. A lane orchestrator handles lane claims.
 
@@ -27,7 +29,7 @@ When [a lane changes host](../shared/workstreams/hand-over-a-lane.md), confirm r
 
 Stay inside the accepted tasks, run authority and evidence limits.
 
-In a lane, the orchestrator answers for the run; you deliver your plan for it, under the brief. The lane brief and your plan's `tasks.md` are all you read; there is no separate manager brief.
+In a lane, the orchestrator answers for the run. Once appointed, deliver your plan under the lane brief and your plan's `tasks.md`. There is no separate manager brief.
 
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
