@@ -37,11 +37,16 @@ source does not make it observed on the freeze-day tuple.
 
 ## Decisions outstanding (owner / Lead)
 
-1. **Pack-host pause window.** The run9 wrapper was denied by the permission
-   system before any window ran (report-small.md, §"Open items" item 1). The
-   window and the negatives cannot run until a permission rule is granted.
-2. **11.0 s capture route.** The controller's fixed list stops at 10.5 s; A.4
-   needs one 11.0 s sample on the same page (run-sheet A.4).
+1. **Pack-host pause window — superseded on the pinned tuple.** The run9 wrapper
+   was denied by the permission system before any window ran (report-small.md,
+   §"Open items" item 1). On the pinned R19 tuple the Runtime `fb305cc0` carries
+   the Plan 77 SV-2 `head_busy` fence, so a long read no longer needs a pack-host
+   pause: run-sheet A.2 runs the negatives **on the fixed Runtime**, not inside a
+   window. A permission rule is needed only if a freeze-day step still wants a
+   window the fixed Runtime does not cover.
+2. **11.0 s capture route — declared.** `capture-controller.mjs`
+   (`AFTER_SAMPLES_RF1`) adds the 11.0 s sample and a `/seek?t=<seconds>` route on
+   the same page; run-sheet A.4 reconciles it with the run9 controller at freeze.
 3. **Chat-agent run.** Recorded `re-run when Codex returns`, not substituted
    (run-sheet A.5).
 
