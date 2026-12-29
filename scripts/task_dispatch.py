@@ -1064,8 +1064,11 @@ def author_command(author, *, prompt, worktree, holder, final):
 #: than in each host-local launcher a lane hand-writes (RM#22/8175148614, RM#22/8167714589).
 VERTEX_PROJECT = "project-98fee967-8e18-44d5-baa"
 VERTEX_LOCATION = "global"
-VERTEX_TOKEN_PYTHON = Path.home() / ".omp" / "agent" / "vertex-env" / "bin" / "python"
-VERTEX_TOKEN_SCRIPT = Path.home() / ".omp" / "agent" / "vertex-token.py"
+#: omp's own host directory, where omp installs its helpers (`~/.omp/agent`) — the host's, not this
+#: workspace's `agent/` folder. Spelled once, so the declared-path scan counts one occurrence.
+OMP_AGENT_HOME = Path.home() / ".omp" / "agent"
+VERTEX_TOKEN_PYTHON = OMP_AGENT_HOME / "vertex-env" / "bin" / "python"
+VERTEX_TOKEN_SCRIPT = OMP_AGENT_HOME / "vertex-token.py"
 
 
 def vertex_access_token():
@@ -3684,6 +3687,16 @@ def overlaps(a, b):
 NOT_A_RECORD = ("*.events.json", "launch-*.json")
 
 
+def read_record(path):
+    """One saved JSON record, read as its own file. A record that is present but unreadable — not
+    JSON, or two objects where one record belongs — raises a clean refusal naming the file, never a
+    bare `json` traceback, so a pass that reads its own record advertises the fault instead (#6579)."""
+    try:
+        return json.loads(path.read_text())
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{path}: not a readable JSON record ({exc})") from None
+
+
 def state_json(folder):
     """Each `*.json` object saved directly in `folder`, in name order, except `<holder>.binding.json`
     sidecars, which read_binding reads on their own, and a runner artifact (`NOT_A_RECORD`), which is
@@ -3693,10 +3706,7 @@ def state_json(folder):
     for path in sorted(folder.glob("*.json")):
         if path.name.endswith(".binding.json") or any(path.match(pattern) for pattern in NOT_A_RECORD):
             continue
-        try:
-            yield json.loads(path.read_text())
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError(f"{path}: not a readable JSON record ({exc})") from None
+        yield read_record(path)
 
 
 def receipts(folder):
@@ -4475,7 +4485,7 @@ def tick(args):
             # which drops every entry that reads gone.
             target = pass_record(args)
             with record_lock(target):
-                previous = json.loads(target.read_text()) if target.exists() else {}
+                previous = read_record(target) if target.exists() else {}
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
@@ -4897,7 +4907,7 @@ def main():
             # A detached pass that wrote no result takes its own name out again and leaves the others.
             target = pass_record(args)
             with record_lock(target):
-                previous = json.loads(target.read_text())
+                previous = read_record(target)
                 save(target, naming(previous, kept(previous.get("detached") or [], own)))
         return 0
     except Exception as exc:
@@ -4911,7 +4921,7 @@ def main():
         # their names in the record; this pass's own and the ones that read gone go with it.
         target = pass_record(args)
         with record_lock(target):
-            previous = json.loads(target.read_text()) if target.exists() else {}
+            previous = read_record(target) if target.exists() else {}
             save(target, naming(
                 dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                      **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",

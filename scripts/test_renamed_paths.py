@@ -40,6 +40,7 @@ ALLOW = {
     ("check_gap_boundaries.py", "affected_gaps", "vision/gaps"): "historical Git tree path before relocation",
     ("ember_runner.py", "_source_binding_heads", "agent"): "source-binding.json checkouts field, not a folder",
     ("otto_dev.py", "_dev_release_released", "releases"): "declared path key read through _dev_relative",
+    ("task_dispatch.py", "<module>", "agent"): "omp host home segment (~/.omp/agent), not the workspace folder",
 }
 
 

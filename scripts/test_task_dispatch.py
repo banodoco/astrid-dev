@@ -5627,6 +5627,15 @@ class TaskDispatchTests(unittest.TestCase):
             d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
         reservation.assert_not_called()
 
+    def test_a_pass_record_holding_two_json_objects_refuses_naming_the_file(self):
+        """A pass reads its own record through `read_record`. Two concatenated JSON objects in one
+        `*.json` is a fault the reader names, not a bare `json.loads` "Extra data" traceback."""
+        target = self.args.state_dir / "passes" / "scope.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text('{"a": 1}{"b": 2}')
+        with self.assertRaisesRegex(ValueError, re.escape(f"{target}: not a readable JSON record")):
+            d.read_record(target)
+
 
 class DispatchScopeReaderTests(unittest.TestCase):
     """Use the real target reader, since a stub returning the requested repo hides disagreement."""
