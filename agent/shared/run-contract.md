@@ -100,7 +100,7 @@ Own the outcome. Reconcile stale records and investigate refusals. If another ro
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Supporting edits needed for the assigned outcome within repository and explicit limits that keep every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
 | The orchestrator in a lane (the manager outside one) | Whether supporting edits beyond a card's forecast serve its outcome, assessed at acceptance; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes; a `$0`, reversible operational call under its [standing permissions](#release-lead-standing-permissions) | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
@@ -117,6 +117,21 @@ A brief's Owner only line "scope changes" means plan scope, in this table's sens
 A `T` task is **editorial, not creative**: it refines an existing surface against a stated intent and never adds scope. Keep it small (one screen, one message family, one doc), and move anything structural or new into its own `N`, `X` or `S` task. The task card names the surface, its current text or a screenshot, the intent and the taste rules that apply (for example: minimal, plain words, never lies, always a next step). Its proof is the exact before and after, checked against those rules, plus the surface's own tests. Where the owner's taste decides, the owner sees that before and after. The `T` lead makes the edits itself and may delegate only mechanical checks.
 
 An `X` or `S` execution lead always delegates bounded research, reading, mechanical edits and running checks to `N` helpers, and keeps the judgment and the final change itself. A reviewer or advisor on a judgment route does the same: `N` helpers do the reading, inventories and checks, and the reviewer verifies what they report and keeps the verdict (owner, 2 Dec 2026). A plan may name route labels but must not duplicate model bindings.
+
+### Release Lead standing permissions
+
+<!-- block-source:lead-standing-permissions:start -->
+A **Release Lead** rules `$0`, reversible operational matters inside its release itself and records the call; it never hard-stops a lane or waits on the owner for these:
+
+1. **Defer or rescope** an individual card, or a non-core item, to the next release to unblock active plans.
+2. **Choose integration, merge or qualification sequencing** (Option A against Option B) within existing approved scope.
+3. **Assign work to `$0` CPU venues** — the Linux or Mac machines the fleet already has.
+4. **Approve `$0` test witness or fixture data** — no production publish.
+
+**The owner's four hard gates are unchanged; stop and wait for `@peteromallet`:** any real dollar spend (a rented GPU, new paid compute or a budget rise); publication or product `main` promotion; IAM, GitHub App permissions, secrets, rulesets or any other security-boundary change; and irreversible deletion or a change to release goals or vision. The [owner row](#who-answers-for-a-run) and the [fault-escalation table](#escalate-each-fault-to-the-role-that-owns-it) stay the authority here.
+
+**Every autonomous ruling is overridable.** Post it as a `RULING` carrying a `PASSIVE-FLAG` line — `<rule-id> <ruling> | undo=<reversal> | evidence=<link>` — so the owner can veto or change it asynchronously without freezing the release's lanes. It is in force until the owner says otherwise, and a lane never stalls for the owner on it.
+<!-- block-source:lead-standing-permissions:end -->
 
 ### Escalate each fault to the role that owns it
 
