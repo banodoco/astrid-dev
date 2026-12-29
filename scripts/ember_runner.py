@@ -1790,6 +1790,11 @@ def note_scope(result, repo, review):
     return result
 
 
+#: The one line that closes an author's reply. A native relay worker wraps its block in prose, so the
+#: `Proof:` line is found by scanning rather than by position (RM#22/8179184238).
+_PROOF_LINE = re.compile(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}")
+
+
 def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
                             allowed: tuple[str, ...] | None, *, allow_trailer_only: bool = False) -> None:
     """Codex workspace-write can edit files but may have read-only Git metadata.
@@ -1802,19 +1807,31 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     if allowed is None or not response.is_file() or response.stat().st_size > 8192:
         return
     lines = response.read_text(encoding="utf-8").strip().splitlines()
-    min_lines = 1 if allow_trailer_only else 2
-    if len(lines) < min_lines or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
+    # A native relay worker wraps its `COMMIT`/`Proof:` block in prose (a summary, "I updated the
+    # file…"); the old parse aborted on the first non-`COMMIT` line and left the work uncommitted,
+    # which the caller then reported as "worker left no new commit" (RM#22/8179184238). So the
+    # `Proof:` line is found by scanning from the end, prose around the block is skipped rather than
+    # fatal, and a reply with no usable `COMMIT` line commits nothing — the caller's
+    # `_controller_commit` fallback then stages the whole dirty tree.
+    proof = next((index for index in range(len(lines) - 1, -1, -1)
+                  if _PROOF_LINE.fullmatch(lines[index])), None)
+    min_lines = 0 if allow_trailer_only else 1
+    if proof is None or proof < min_lines:
         return
+    proof_line = lines[proof]
+    body = list(lines[:proof])
     rationale = []
-    if len(lines) >= 3 and lines[-2].startswith("WHY "):
-        why = lines.pop(-2)[4:].strip()
+    if len(body) >= 2 and body[-1].startswith("WHY "):
+        why = body.pop()[4:].strip()
         if not why or len(why) > 400:
             return
         rationale = ["-m", "Supporting edits: " + redact(why)]
     paths = []
-    for line in lines[:-1]:
+    for line in body:
         match = re.fullmatch(r"COMMIT ([\w.][\w./ @+-]*)", line)
-        if not match or any(part in {"", ".", "..", ".git"} for part in match[1].split("/")):
+        if not match:
+            continue
+        if any(part in {"", ".", "..", ".git"} for part in match[1].split("/")):
             return
         if (worktree / match[1]).is_dir():
             return
@@ -1826,11 +1843,11 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     staged_paths = [p for p in staged.stdout.split("\0") if p]
     if staged_paths:
         _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
-              *rationale, "-m", lines[-1], "--", *paths], cwd=worktree)
+              *rationale, "-m", proof_line, "--", *paths], cwd=worktree)
         return
     if not allow_trailer_only or _run(["git", "status", "--porcelain"], cwd=worktree).stdout:
         return
-    trailer_selectors = lines[-1][6:].strip()
+    trailer_selectors = proof_line[6:].strip()
     expected = extract_proof_selectors("", spec.proof, spec.repo)
     if (not trailer_selectors
             or (expected and not proof_selectors_match(
@@ -1839,7 +1856,7 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
                 and not all(_APP_SELECTOR_RE.fullmatch(w) for w in trailer_selectors.split()))):
         return
     _run(["git", "commit", "--allow-empty", "-m", f"{spec.card} ({spec.plan})",
-          "-m", lines[-1]], cwd=worktree)
+          "-m", proof_line], cwd=worktree)
 
 CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
 
@@ -2289,7 +2306,7 @@ def run_card(
                                     allow_trailer_only=bool(task_tip))
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False
-        if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
+        if (provider in {"muse", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha
                 and _run([*git, "status", "--porcelain"]).stdout
                 and _controller_commit(worktree_path, spec, allowed_paths)):
             # The worker finished cleanly (errors and timeouts raised above) but did not commit.

@@ -1222,9 +1222,15 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertIn("already exists", result["reason"])
             self.assertEqual(self._local_task_tip(base), held, "the other writer's branch was not reset")
 
-    def test_a_local_task_ref_at_the_pushed_tip_is_never_reset(self):
-        """Only a genuinely stale ref self-heals: a local task branch still at the pushed tip is what
-        a recovery keeps, so the claim refuses it as before rather than resetting it."""
+    def test_a_local_task_ref_at_the_pushed_tip_is_reused_not_refused(self):
+        """Fault 5 (`RM#22/8176722886`): once WIP-preserve has pushed the task branch, its local ref
+        equals `origin/task/…` and `git worktree add -b` died `fatal: a branch named '…' already
+        exists`, wedging the retry. Reusing that ref is safe — origin still holds the commit and no
+        worktree holds the ref — so the claim resets it to its start ref (a no-op here) and proceeds.
+
+        Before: BLOCKED at `worktree creation`, the local ref untouched. Now: READY-PROOF, the pushed
+        tip reused as the base (test changed by `fixes-orchestrator`, 29 Dec 2026, under the run
+        contract's changed-assertion rule; the old assertion pinned the fault-5 refusal)."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             self._seed_remote(tmp_path)
@@ -1237,12 +1243,11 @@ class EmberRunnerTests(unittest.TestCase):
             tip = self._local_task_tip(base)
             seen = {"gh_calls": []}
             result = self._run_card(self._spec(), tmp_path,
-                                    self._gh_stub(seen, runs=[{"id": 4932202}], jobs=self._jobs(), pulls=[{}]),
-                                    task_tip=tip, no_post=True)
+                                    self._gh_stub(seen, runs=[{"id": 4932202}], jobs=self._jobs(), pulls=[{}]))
 
-            self.assertEqual(result["status"], "BLOCKED")
-            self.assertIn("worktree creation", result["reason"])
-            self.assertEqual(self._local_task_tip(base), tip, "the pushed tip was not reset")
+            self.assertEqual(result["status"], "READY-PROOF")
+            self.assertEqual(result["base_sha"], tip, "the WIP-preserve tip was reused, not refused")
+            self.assertEqual(list((tmp_path / "worktrees").iterdir()), [])
 
     def _local_task_tip(self, base: Path) -> str:
         return subprocess.run(["git", "-C", str(base), "rev-parse", "refs/heads/task/125/RS1.18"],
@@ -1953,6 +1958,70 @@ class EmberRunnerCloudTests(unittest.TestCase):
                 self.assertEqual(ember_runner.main(["126", "TS-1", "--holder", "h3-TS-1-e1"]), code)
             if post_failed:
                 self.assertTrue(err.write.called)
+
+
+class CommitRequestedFilesTests(unittest.TestCase):
+    """A native relay worker wraps its `COMMIT`/`Proof:` block in prose; the parse must not abort on
+    that prose, and must not invent a commit when no `COMMIT` line is present (RM#22/8179184238)."""
+
+    def _worktree(self, tmp):
+        wt = Path(tmp) / "wt"
+        subprocess.run(["git", "init", "-q", str(wt)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(wt), "config", "user.email", "t@example.com"], check=True)
+        subprocess.run(["git", "-C", str(wt), "config", "user.name", "Test"], check=True)
+        (wt / "keeping.py").write_text("keep = 1\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(wt), "add", "keeping.py"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(wt), "commit", "-qm", "init"], check=True, capture_output=True)
+        return wt
+
+    def _spec(self):
+        return ember_runner.CardSpec(
+            plan="30", card="LA-7", outcome="App-half update log", scope="`changed.py`",
+            proof="npx vitest run changed.test.ts", route="N", repo="banodoco/astrid-app",
+            plan_branch="release/19/plan-30", board_number=4930,
+            board_url="https://github.com/banodoco/astrid-dev/issues/4930",
+            brief_path="releases/18/briefs/fixes.md", lane="fixes",
+            orchestrator="fixes-orchestrator", run_id="r19-p30")
+
+    def _count(self, wt):
+        return subprocess.run(["git", "-C", str(wt), "rev-list", "--count", "HEAD"],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_prose_around_the_block_is_skipped_not_fatal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = self._worktree(tmp)
+            (wt / "changed.py").write_text("x = 1\n", encoding="utf-8")
+            response = Path(tmp) / "answer.txt"
+            response.write_text("I updated the file as asked.\n\nCOMMIT changed.py\nProof: changed.test.ts\n",
+                                encoding="utf-8")
+            before = self._count(wt)
+            ember_runner._commit_requested_files(wt, response, self._spec(), ("changed.py",))
+            self.assertEqual(self._count(wt), str(int(before) + 1))
+            files = subprocess.run(["git", "-C", str(wt), "show", "--name-only", "--format=", "HEAD"],
+                                   check=True, capture_output=True, text=True).stdout.split()
+            self.assertEqual(files, ["changed.py"])
+            self.assertIn("Proof: changed.test.ts",
+                          subprocess.run(["git", "-C", str(wt), "log", "-1", "--format=%B", "HEAD"],
+                                         check=True, capture_output=True, text=True).stdout)
+
+    def test_prose_without_a_commit_line_commits_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = self._worktree(tmp)
+            (wt / "changed.py").write_text("x = 1\n", encoding="utf-8")
+            response = Path(tmp) / "answer.txt"
+            response.write_text("I could not finish this.\n\nProof: changed.test.ts\n", encoding="utf-8")
+            before = self._count(wt)
+            ember_runner._commit_requested_files(wt, response, self._spec(), ("changed.py",))
+            self.assertEqual(self._count(wt), before)  # the caller's _controller_commit owns the tree
+
+    def test_an_unsafe_path_in_the_block_still_refuses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = self._worktree(tmp)
+            response = Path(tmp) / "answer.txt"
+            response.write_text("COMMIT ../escape.py\nProof: changed.test.ts\n", encoding="utf-8")
+            before = self._count(wt)
+            ember_runner._commit_requested_files(wt, response, self._spec(), ("changed.py",))
+            self.assertEqual(self._count(wt), before)
 
 
 if __name__ == "__main__":
