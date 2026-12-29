@@ -1,5 +1,5 @@
-# Steerable Motion only. Review bindings never launch a role. On takeover,
-# rotate the verified session and increment generation before using a new slot.
+# Release 19 active lanes and supervisor. Review bindings never launch a role.
+# On takeover, rotate the verified session and increment generation before using a new slot.
 workspace = "astrid-dev"
 
 [bindings.steerable-motion-orchestrator]
@@ -17,6 +17,83 @@ worker_boards = [
     "banodoco/astrid-dev#5174",
 ]
 session = "i-0329d7a543e566939"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.portable-generation-orchestrator]
+role = "orchestrator"
+scope = "lane:portable-generation"
+run = "release-19"
+board_run = "r19-portable-generation"
+board = "banodoco/astrid-dev#4080"
+session = "i-0eb425a4bb5107795"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.timeline-integration-orchestrator]
+role = "orchestrator"
+scope = "lane:timeline-integration"
+run = "release-19"
+board_run = "r19-timeline-integration"
+board = "banodoco/astrid-dev#4076"
+session = "i-0696339a7844f2720"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.agent-green-orchestrator]
+role = "orchestrator"
+scope = "lane:agent-green"
+run = "release-19"
+board_run = "r18-agent-green"
+board = "banodoco/astrid-dev#4418"
+session = "i-0f5ba4fcf5c3b74ef"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.fixes-orchestrator]
+role = "orchestrator"
+scope = "lane:fixes"
+run = "release-19"
+board_run = "r18-fixes"
+board = "banodoco/astrid-dev#4423"
+session = "i-08f6c995931bfd254"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.open-h3-orchestrator]
+role = "orchestrator"
+scope = "lane:open-h3"
+run = "release-19"
+board_run = "r19-open-h3"
+board = "banodoco/astrid-dev#5678"
+session = "i-0f147bffe8386d24d"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.generation-speed-orchestrator]
+role = "orchestrator"
+scope = "lane:generation-speed"
+run = "release-19"
+board_run = "r19-generation-speed"
+board = "banodoco/astrid-dev#5142"
+session = "i-0627caedc828adbd0"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.molten-workspace-orchestrator]
+role = "orchestrator"
+scope = "lane:molten-workspace"
+run = "release-19"
+board_run = "r19-molten-workspace"
+board = "banodoco/astrid-dev#5141"
+session = "i-02d458b8c1d60c97f"
 generation = 1
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
