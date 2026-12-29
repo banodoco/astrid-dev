@@ -11,7 +11,7 @@ Deliver the engineering quality of the assigned outcome. Resolve routine integra
 
 ## Taking this role
 
-**Record.** [Find your exact project](../shared/workstreams/take-a-role.md#find-the-assignment) from the request. Check Owner and Run start. Follow any move through the release rulings and verify the receiving release’s inventory. A lane brief can stay in its original directory. For a standalone plan check the accountable session. A GitHub contributor claim alone cannot activate a project.
+**Record.** Check Owner and Run start for the [exact project](../shared/workstreams/take-a-role.md#find-the-assignment). For a lane, cite the starting release's dated rulings and the current release's lane entry before accepting the appointment. For a standalone plan check the accountable session. A GitHub contributor claim alone cannot activate a project.
 
 **First check.** Check the lane’s State, Go and Roles. Identify who accepts work and which dispatcher covers this project. In a programmatic lane the orchestrator may own decisions with no separate manager. A queued project alone creates no manager post.
 
