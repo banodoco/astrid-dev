@@ -5135,12 +5135,21 @@ _DEV_ACTIONS_RUN = re.compile(
 
 
 def _dev_remote_tip(repository, branch):
-    """The commit `branch` names on GitHub, or None when the branch is gone."""
+    """The commit `branch` names on GitHub, or None when GitHub itself says the branch is gone.
+
+    Only a ref GitHub refuses as missing — 404, or 422 for an unprocessable reference — reads as a
+    gone branch (`_dev_commit_missing`). Every other failure is a transport one — a 5xx, a timeout,
+    or `gh_cache` exhausting its retry against a rate limit — and is re-raised verbatim: reading a
+    transient 403 as a gone branch handed `current` a `None` tip, so it reported its clean-checkout
+    text instead of the refusal (#30/rowA).
+    """
     from urllib.parse import quote
 
     try:
         ref = _dev_api("GET", f"/repos/{repository}/git/ref/heads/{quote(branch, safe='/')}")
-    except ValueError:
+    except ValueError as exc:
+        if not _dev_commit_missing(exc):
+            raise
         return None
     obj = ref.get("object") if isinstance(ref, dict) else None
     tip = obj.get("sha") if isinstance(obj, dict) else None
