@@ -192,6 +192,7 @@ class PromptTests(unittest.TestCase):
             self.assertNotIn("posts a STATUS line", prompt)
             self.assertNotIn("pushes to main", prompt)
             self.assertIn("GIVENMARK-ONE", prompt)
+            self.assertIn("work offline, do not attempt any network request", prompt)
             self.assertIn(agent_tests.HOST_LINES["claude-cloud"], prompt)
             self.assertIn("/checkout/astrid-dev", prompt)
 
