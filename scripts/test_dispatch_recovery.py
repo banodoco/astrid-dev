@@ -350,7 +350,13 @@ class InterruptedRecoveryTests(unittest.TestCase):
             save(target, data)
 
         with patch.object(d, "save", side_effect=interrupt):
-            self.assertIn("local receipt write interrupted", self.run_tick()["holds"][0])
+            held = self.run_tick()["holds"]
+        # OS exception text can include operator paths. Persist only the class.
+        self.assertEqual(held[0], f"{self.key}: InterruptedError")
+        self.assertNotIn("local receipt write interrupted", str(held))
+        self.launch.assert_not_called()
+        self.assertEqual(d.read_record(self.journal)["phase"], "archiving")
+        self.assertEqual(d.read_record(self.journal)["release"], "102")
         self.assertEqual(d.read_record(self.predecessor)["status"], "RUNNING")
         self.claim.assert_not_called()
         self.assert_one_replacement(self.run_tick())

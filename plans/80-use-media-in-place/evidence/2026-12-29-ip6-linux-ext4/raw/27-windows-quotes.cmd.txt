@@ -1,0 +1,1 @@
+$ astrid media import '"/home/ec2-user/astrid/ip6-proof/media/b/clip.mp4"' --project 718dab1ca9274c62bb4c82aa29d47bd2 --json   (quotes are the Windows Copy-as-path pair)
