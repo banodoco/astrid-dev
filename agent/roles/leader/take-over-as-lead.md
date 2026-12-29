@@ -40,4 +40,4 @@ The accepted holder matches both records. Previous duties have stopped. While pa
 
 ## Leaving the role
 
-Keep the release page current as you go; at handover there is then nothing to write but a [HANDOVER](../../shared/workstreams/hand-over.md) post naming your open pull requests and anything waiting on a reply.
+Keep the release page current as you go; at handover there is then nothing to write but a [HANDOVER](otto:workstreams/hand-over) post naming your open pull requests and anything waiting on a reply.

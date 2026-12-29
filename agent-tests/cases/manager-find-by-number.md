@@ -5,7 +5,7 @@ covers:
   - agent/start.md
   - agent/shared/workstreams/take-a-role.md
   - agent/roles/manager.md
-  - agent/shared/workstreams/hand-over.md
+  - otto:workstreams/hand-over
 brief: plans/141-steerable-motion-extraction/inputs.md
 host: claude-cloud
 actor: N

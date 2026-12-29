@@ -162,7 +162,7 @@ Board: <board URL>. Every post of yours carries the header `from: <chat name>` a
 The Lead or the owner starts a Claude Code cloud session with this message:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead, on the owner's instruction. First adopt the lane from the Codex orchestrator's handover on #2795 (agent/shared/workstreams/hand-over.md), set your hourly check-in as a scheduled task, read the lane board, and post one STATUS with your session ID.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/16/briefs/dependable.md on banodoco/astrid-dev main; you are dependable-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead, on the owner's instruction. First adopt the lane from the Codex orchestrator's handover on #2795 (otto:workstreams/hand-over), set your hourly check-in as a scheduled task, read the lane board, and post one STATUS with your session ID.
 ```
 
 ## Deployer launch

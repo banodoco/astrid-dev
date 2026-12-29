@@ -65,6 +65,37 @@ with TemporaryDirectory() as directory:
         self.assertTrue(inherited.active and inherited.effective)
         self.assertEqual(inherited.skill_name, "otto-sync-guidance")
 
+    def test_handover_adds_astrid_receipts_to_the_effective_otto_procedure(self):
+        from otto.packs.guidance.workstreams import render_guidance
+        from otto.skills.builder import _LINK, _real_anchors
+        from otto.skills.documents import discover_documents, qualified_source_target
+        from otto.templates import compose_selections
+
+        root = Path(__file__).resolve().parent.parent
+        config = load_workspace(root).config
+        composed = compose_selections(root, config.packs)
+        inventory = discover_documents(root, config.skills, composed=composed, include_replaced=True)
+        doc = next(d for d in inventory if d.canonical_id == "otto:workstreams/hand-over")
+        self.assertTrue(doc.active and doc.effective)
+        self.assertFalse((root / config.skills.source_root / "shared/workstreams/hand-over.md").exists())
+        body = render_guidance(doc, inventory, root, config.skills, portable=True, composed=composed)
+        core, overlay = body.split("## Overlay: astrid-handover")
+        self.assertIn("Require sole custody", core)
+        for case in ("hand-over-a-lane", "manager-find-by-number"):
+            self.assertIn(f"Agent test [{case}]", core)
+        for rule in ("continue <branch> <sha>", "claims left:", "never mid-card",
+                     "Never repeat a project claim", "orchestrator decides"):
+            self.assertIn(rule, overlay)
+
+        # Otto appends fragments after rewriting links, so check their targets here.
+        for _, link in _LINK.findall(overlay):
+            with self.subTest(link=link):
+                self.assertTrue(link.startswith(("workspace:", "otto:")))
+                identity, _, anchor = link.partition("#")
+                path = qualified_source_target(inventory, identity)
+                if anchor:
+                    self.assertIn(anchor, _real_anchors(path.read_text(encoding="utf-8")))
+
     def test_software_selection_keeps_astrid_project_identity_and_writers(self):
         from otto.ids import RecordRef
         from otto.records import load_records
@@ -132,6 +163,8 @@ with patch('otto.config.read_declaration', wraps=otto.config.read_declaration) a
             checkout.mkdir()
             shutil.copytree(source / "scripts", checkout / "scripts",
                             ignore=shutil.ignore_patterns("__pycache__"))
+            from test_workspace import copy_declared_overlays
+            copy_declared_overlays(checkout)
             declaration = (source / "otto.toml").read_text(encoding="utf-8")
             replacements = {
                 "agent": ("agent", "docs-new/agents"),
