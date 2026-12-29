@@ -1,0 +1,6 @@
+{
+  "wrote": "raw/astrid-image.json",
+  "server_ready": true,
+  "astrid_returncode": 0,
+  "gpu": "Tesla T4, 15360 MiB, 620.70.10"
+}
