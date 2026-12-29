@@ -119,7 +119,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at af1390a8c436466c75d7e9fd18427fac7bed2cba5794ef2ea2327b410d6f6bc1)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at d4fa8e2e0ed9b48806446e36dd4457eb1a55cf3a4257ca5e7e52bb77dac8ec92)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
