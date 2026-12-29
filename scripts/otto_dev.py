@@ -2477,6 +2477,7 @@ def _dev_api_send(method, endpoint, payload=None):
 
 
 _DEV_ISSUE_ENDPOINT = re.compile(r"/repos/([^/]+/[^/]+)/issues/(\d+)\Z")
+_DEV_ISSUE_COMMENT_ENDPOINT = re.compile(r"/repos/([^/]+/[^/]+)/issues/(\d+)/comments\Z")
 
 
 def _dev_broker_write(method, endpoint, payload):
@@ -2486,6 +2487,11 @@ def _dev_broker_write(method, endpoint, payload):
     host's `gh` overlay does serve `gh issue ...` under a broker-minted, repository-scoped
     token. Only the write shapes with a faithful `gh issue` equivalent take this path; anything
     else still refuses, so a write is never silently dropped or half-applied (#5476).
+
+    A claim or reservation is `POST .../issues/<n>/comments` (the board post `task claim` makes
+    after `otto/effects.py` refuses the store write), and its only faithful `gh` equivalent is
+    `gh issue comment --body-file -`; without it every dispatch pass on a broker-only host died
+    at its first claim (#5476).
     """
     import json
     import subprocess
@@ -2501,6 +2507,19 @@ def _dev_broker_write(method, endpoint, payload):
                 command += ["--reason", "completed"]
             subprocess.run(command, check=True, capture_output=True, text=True)
             return _dev_api("GET", endpoint)
+    comment = _DEV_ISSUE_COMMENT_ENDPOINT.fullmatch(endpoint)
+    if (method == "POST" and comment
+            and isinstance(payload, dict) and isinstance(payload.get("body"), str)):
+        done = subprocess.run(
+            ["gh", "issue", "comment", comment[2], "--repo", comment[1], "--body-file", "-"],
+            input=payload["body"], check=True, capture_output=True, text=True)
+        lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+        url = lines[-1] if lines else ""
+        identifier = url.rsplit("-", 1)[-1] if url else ""
+        if not (url.startswith("https://github.com/") and identifier.isdigit()):
+            raise ValueError(
+                "gh issue comment returned no confirmed comment URL; inspect before retry")
+        return {"html_url": url, "body": payload["body"], "id": int(identifier)}
     raise ValueError(
         "GitHub credentials unavailable for Dev API writes; configure GH_TOKEN/GITHUB_TOKEN, "
         "or run the write on a host whose `gh` overlay serves an equivalent subcommand")
