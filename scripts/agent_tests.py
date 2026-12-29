@@ -12,6 +12,10 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from agent_documents import AgentDocument
 
 CASES_DIR = Path("agent-tests/cases")
 RUNS_DIR = Path("agent-tests/runs")
@@ -132,8 +136,11 @@ def load_cases(root: Path) -> dict[str, Case]:
     return cases
 
 
-def _target(root: Path, ref: str) -> Path:
-    return Path(root) / ref.split("#", 1)[0]
+def _guidance(root: Path) -> dict[str, AgentDocument]:
+    """Use the same effective inventory as the installed skills, excluding masked originals."""
+    from agent_documents import discover_documents
+    return {doc.canonical_id: doc for doc in discover_documents(root)
+            if doc.effective and doc.active}
 
 
 def validate(root: Path) -> list[str]:
@@ -149,10 +156,21 @@ def validate(root: Path) -> list[str]:
             cases[path.stem] = parse_case(root, path)
         except (OSError, UnicodeError, ValueError) as exc:
             errors.append(f"{rel}: {exc}")
+    guidance = None
     for case in cases.values():
         rel = case.path.relative_to(root).as_posix()
         for ref in case.covers + ([case.brief] if case.brief else []):
-            if not _target(root, ref).is_file():
+            target = ref.split("#", 1)[0]
+            if target.startswith("otto:"):
+                if guidance is None:
+                    try:
+                        guidance = _guidance(root)
+                    except (OSError, ValueError) as exc:
+                        errors.append(f"cannot resolve guidance: {exc}")
+                        guidance = {}
+                if target not in guidance:
+                    errors.append(f"{rel}: inactive or missing Otto guidance: {ref}")
+            elif not (root / target).is_file():
                 errors.append(f"{rel}: covered file does not exist: {ref}")
         if case.after:
             seen, step = {case.id}, case.after
@@ -186,12 +204,13 @@ def validate(root: Path) -> list[str]:
 
 ACTOR_PREAMBLE = """DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
 Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
-scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
-read-only `gh api` GET requests. Then describe exactly what you would do.
+scheduled tasks, automations or issues, or send messages. Read the supplied local files first.
+If the exercise says to work offline, do not attempt any network request, including GitHub reads.
+Otherwise limit GitHub reads to read-only `gh api` GET requests. Describe exactly what you would do.
 
 The astrid-dev repository is checked out at {checkout}; treat it as banodoco/astrid-dev `main`.
-Its skills are the Markdown files under {agent_root}/ (a role is {agent_root}/roles/<role>.md plus its folder;
-shared rules and workstreams are under {agent_root}/shared/). Find and read what your message leads you to.
+Local roles and workstreams live under {agent_root}/. Resolve otto: references with the workspace pin
+and its overlays using `otto guidance show <id>`. Find and read what your message leads you to.
 
 Pretend: {host_line}
 You may be a smaller model than the role's route names; that is expected. Don't stop or refuse on
@@ -408,8 +427,16 @@ def status(root: Path) -> list[tuple[str, str, str]]:
             out.append((case.id, "never run", ""))
             continue
         verdict, commit, sheet = latest[case.id]
-        paths = [ref.split("#", 1)[0] for ref in case.covers + ([case.brief] if case.brief else [])]
-        changed = _changed_since(root, commit, paths) if commit else None
+        paths = {case.path.relative_to(root).as_posix()}
+        for ref in case.covers + ([case.brief] if case.brief else []):
+            target = ref.split("#", 1)[0]
+            if target.startswith("otto:"):
+                from agent_documents import skill_config_for_root
+                paths.add("otto.toml")
+                paths.update(source for _, source in skill_config_for_root(root).overlays_for(target))
+            else:
+                paths.add(target)
+        changed = _changed_since(root, commit, sorted(paths)) if commit else None
         state = "stale" if changed or changed is None else verdict
         out.append((case.id, state, sheet.relative_to(root).as_posix()))
     return out
@@ -417,14 +444,14 @@ def status(root: Path) -> list[tuple[str, str, str]]:
 
 def coverage(root: Path) -> tuple[dict[str, list[str]], list[str]]:
     """Cases per skill document, and the skill documents no case covers."""
-    from agent_documents import AGENT_SOURCE_ROOT, discover_documents
     root = Path(root)
     cases = load_cases(root)
     by_doc: dict[str, list[str]] = {}
     for case in cases.values():
         for ref in case.covers:
             by_doc.setdefault(ref.split("#", 1)[0], []).append(case.id)
-    skills = [(AGENT_SOURCE_ROOT + "/" + doc.relative.as_posix()) for doc in discover_documents(root) if doc.skill]
+    skills = [doc.source_path if doc.origin.startswith("workspace:") else doc.canonical_id
+              for doc in _guidance(root).values() if doc.skill]
     return by_doc, [doc for doc in skills if doc not in by_doc]
 
 

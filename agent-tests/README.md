@@ -61,7 +61,7 @@ The exact first message, as the role receives it.
 | --- | --- |
 | `id` | The file name, lowercase kebab-case. |
 | `role` | Who the session is, and who started it. |
-| `covers` | The documents whose instructions the case tests. A changed covered file makes the result stale. |
+| `covers` | The documents whose instructions the case tests. Use a workspace path or an active inherited identity such as `otto:workstreams/sense-check`. A changed covered file makes the result stale. |
 | `brief` | The brief the session works under, if any (a lane brief, a plan's `tasks.md`). Also part of the result's fingerprint. |
 | `host` | `claude-cloud`, `claude-subagent`, `codex-app`, `codex-in-claude` or `chatgpt-web`. Sets the role-play line. |
 | `actor` | The role's own route: the model family that really holds it (a lane orchestrator on `S`, a plan manager on `X`). Default `N`. A case runs first on `N`, the cheapest, where a clear document passes; a case on `S`, which tests judgment, runs there directly. |
@@ -79,7 +79,7 @@ Every run gets one sheet, copied from [the template](runs/TEMPLATE.md) and fille
 5. round 2 on the changed documents;
 6. the owner's questions and answers.
 
-The sheet is the only record. `agent-test status` reads each case's latest verdict from the newest sheet that ran it, and reports `stale` when a covered file or the brief changed after that sheet's commit (`never run`, `stale`, `fail` or `pass`). The check validates a sheet's name, sections and case ids.
+The sheet is the only record. `agent-test status` reads each case's latest verdict from the newest sheet that ran it, and reports `stale` when the case, a covered file or the brief changed after that sheet's commit (`never run`, `stale`, `fail` or `pass`). For inherited guidance, changes to `otto.toml` or to an overlay on that identity also invalidate the verdict. The check validates a sheet's name, sections and case ids.
 
 The person running the tests does not fix misses one by one: they group them by cause, name the parent idea behind each group, and fix that ([synthesize, don't react](../agent/shared/workstreams/improve.md#synthesize-dont-react)). **A case passes** when its run meets every Expect and Must not line, or when every miss on the `N` run is an actor-error and one re-run on the case's `actor` route meets every line. A miss that repeats on the role's own route is a document problem, whatever the first judge called it.
 

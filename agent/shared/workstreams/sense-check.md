@@ -29,13 +29,15 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 
 ## Procedure
 
+Start with [Otto’s independent critique](otto:workstreams/sense-check#choose-the-check). Use the Astrid bindings and evidence locations below.
+
 **Who.** Whoever owns the proposal starts the check: the planner, the incoming Lead, or the triage owner. The **reviewer** is a fresh high-judgment session that wrote none of the proposal, on the `plan_judgment` binding ([run contract](../run-contract.md#routing-and-bindings)). It can be a subagent, or a [review chat](../../roles/manager/chatgpt-chats.md#research-and-review-chats). It reads; it never edits, approves or executes.
 
-**The request** names:
-- the kind of check and the question;
-- commit links to the proposal and its baseline;
-- the evidence to read;
-- the path the report lands at.
+**The request.** Make the exact draft available to the reviewer. For a plan, fill in this brief and give the reviewer read access to the source behind any summary.
+
+> Review `{question}` on `{proposal commit link}` against `{baseline commit link}`. Read `{goal and original evidence}` and inspect `{source and tests}`. Which waits are real, what can start together within available capacity, and what proves the combined result? Return one ACCEPT or HOLD report for `{path under evidence/}`. Number each finding, say whether it blocks and give the evidence, impact and smallest fix.
+
+For other kinds of check, adapt the question and keep both commit links, the evidence and the report path. The requester records what changed, what they declined and why, and what still needs the owner’s decision.
 
 **For plans**, take the original goal, clarifications and baseline before the author's recommendation. For Deep, form an independent alternative first. Follow the [chosen scope](plan.md#steps). Narrow follows one question through its consequences. Standard and Deep take these steps in order. Other proposals use the applicable questions.
 
