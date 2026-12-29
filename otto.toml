@@ -36,6 +36,12 @@ ref = "banodoco/astrid-app"
 [[repos]]
 ref = "banodoco/VibeComfy"
 
+[[repos]]
+ref = "banodoco/Steerable-Motion"
+
+[[repos]]
+ref = "banodoco/poms_packs"
+
 [guidance.replacements]
 "otto:roles/leader" = "workspace:astrid-dev:roles/leader"
 "otto:roles/manager" = "workspace:astrid-dev:roles/manager"

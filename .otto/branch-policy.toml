@@ -20,6 +20,13 @@ pattern = "release/*/main"
 kind = "release-train"
 pattern = "cand/r18-*"
 
+# Steerable Motion's deployment-seal branch takes merges on top of a release main
+# and belongs to no single plan. The key names no plan, so nothing is attributed
+# to it.
+[projects.sm-deployment-seal]
+kind = "release-train"
+pattern = "release/*/steerable-deployment-seal"
+
 [projects.09]
 kind = "release-train"
 pattern = "release/*/plan-09"
