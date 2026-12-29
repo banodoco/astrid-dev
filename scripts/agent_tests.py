@@ -204,8 +204,9 @@ def validate(root: Path) -> list[str]:
 
 ACTOR_PREAMBLE = """DRY RUN of an astrid-dev agent test. You are role-playing a session that has just been started.
 Take no real action: do not post on GitHub, push, commit, open pull requests, create sessions,
-scheduled tasks, automations or issues, or send messages. Read files, and read GitHub only with
-read-only `gh api` GET requests. Then describe exactly what you would do.
+scheduled tasks, automations or issues, or send messages. Read the supplied local files first.
+If the exercise says to work offline, do not attempt any network request, including GitHub reads.
+Otherwise limit GitHub reads to read-only `gh api` GET requests. Describe exactly what you would do.
 
 The astrid-dev repository is checked out at {checkout}; treat it as banodoco/astrid-dev `main`.
 Local roles and workstreams live under {agent_root}/. Resolve otto: references with the workspace pin
