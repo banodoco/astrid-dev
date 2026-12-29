@@ -1027,6 +1027,13 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     while not reply.exists() and time.monotonic() < finish_by:
         time.sleep(1)
     if reply.exists():
+        # An author that exited non-zero can have left unfinished edits in this worktree. The pass
+        # that consumed its reply would commit and push them (#6579), so refuse here, before either
+        # commit path, and let the caller reconcile. A manual reply records no exit and is unaffected.
+        author_exit = _journal(prompt).get("exit")
+        if isinstance(author_exit, int) and author_exit != 0:
+            raise ValueError(
+                f"native author exited {author_exit}; reconcile the worktree before recovery")
         record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
         return reply.read_text()
     raise ValueError("native handoff expired after take, check the parent and worker before recovery")

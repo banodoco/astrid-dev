@@ -1384,6 +1384,29 @@ class TaskDispatchTests(unittest.TestCase):
         # The relayed message is still the author's, so its pass reconciles a result, not a void.
         self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
+    def test_native_reply_refuses_a_failed_authors_reply_before_the_commit_path(self):
+        """A relayed author that exited non-zero may have left unfinished edits in this worktree; the
+        pass that consumed its reply would commit and push them, so `native_reply` refuses with the
+        established `ValueError` channel instead (#6579 fault 2). A manual reply records no exit and
+        a successful author records 0, so neither is affected."""
+        job, prompt = self.native_job()
+        prompt.with_name("author.txt").write_text("worker")
+        prompt.with_name("answer.txt").write_text("COMMIT docs/a\nProof: test_a.py")
+        prompt.with_name("relay.json").write_text(json.dumps({"exit": 1}))
+        with self.assertRaisesRegex(ValueError, "native author exited 1"):
+            d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
+                           d.time.monotonic() + 30)
+        for journal in (None, {"started_at": "2026-12-29T00:00:00+00:00"}, {"exit": 0}):
+            with self.subTest(journal=journal):
+                if journal is None:
+                    prompt.with_name("relay.json").unlink(missing_ok=True)
+                else:
+                    prompt.with_name("relay.json").write_text(json.dumps(journal))
+                self.assertEqual(
+                    d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
+                                   d.time.monotonic() + 30),
+                    "COMMIT docs/a\nProof: test_a.py")
+
     def test_relay_native_command_requires_an_agent_and_an_author(self):
         for argv in (["task_dispatch.py", "--relay-native", "h"],
                      ["task_dispatch.py", "--relay-native", "h", "--agent", "a"],
