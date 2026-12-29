@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "84d400e99c2f7c46d26c96437f59b8f3fb2e3a50"
+commit = "624429eedfa86fdf5cb617cdfd00fe63828a0843"
 
 [workspace]
 name = "astrid-dev"
@@ -10,7 +10,7 @@ skill_namespace = "astrid-dev-"
 [organisation]
 name = "software"
 version = "1"
-sha256 = "d116a9f548a692be84c713f3010554aa1c861e1677b1f08519814d3e5f84c85f"
+sha256 = "9a3ef9ef69ff61194eccbbf429bf1bfdc0967df08bea791285601b7420851b8b"
 
 [[packs]]
 id = "delivery"
@@ -43,13 +43,16 @@ ref = "banodoco/VibeComfy"
 "otto:roles/worker" = "workspace:astrid-dev:roles/worker"
 "otto:workstreams/check-in" = "workspace:astrid-dev:shared/workstreams/check-in"
 "otto:workstreams/green" = "workspace:astrid-dev:shared/workstreams/green"
-"otto:workstreams/hand-over" = "workspace:astrid-dev:shared/workstreams/hand-over"
 "otto:workstreams/improve" = "workspace:astrid-dev:shared/workstreams/improve"
 "otto:workstreams/iterate" = "workspace:astrid-dev:shared/workstreams/iterate"
 "otto:workstreams/merge" = "workspace:astrid-dev:shared/workstreams/merge"
 "otto:workstreams/plan" = "workspace:astrid-dev:shared/workstreams/plan"
 "otto:workstreams/release-qualification" = "workspace:astrid-dev:shared/workstreams/release-qualification"
 "otto:workstreams/start-session" = "workspace:astrid-dev:shared/workstreams/start-session"
+
+[guidance.overlays.astrid-handover]
+target = "otto:workstreams/hand-over"
+source = "overlays/hand-over.md"
 
 # Otto supplies bug, idea and question; these are Dev's additional intake forms.
 [issues.types]

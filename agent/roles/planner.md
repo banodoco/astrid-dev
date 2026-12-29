@@ -28,7 +28,7 @@ Investigate, challenge assumptions, recommend tradeoffs and maintain authorized 
 
 Give the receiving owner the accepted outcome, changed records, first useful action and proof. For each open decision, name the decision maker, recommendation and evidence that would settle it. Leave a precise pickup point if work must wait.
 
-When asked to prepare a successor, use [Start a session](../shared/workstreams/start-session.md#check-the-handoff). The current operational holder [hands over live work](../shared/workstreams/hand-over.md). Use an [agent test](../shared/workstreams/create-an-agent-test.md) to verify a changed handoff. For recurring failures, pass the session evidence to the [Optimiser](optimiser.md).
+When asked to prepare a successor, use [Start a session](../shared/workstreams/start-session.md#check-the-handoff). The current operational holder [hands over live work](otto:workstreams/hand-over). Use an [agent test](../shared/workstreams/create-an-agent-test.md) to verify a changed handoff. For recurring failures, pass the session evidence to the [Optimiser](optimiser.md).
 
 ## Workstreams
 
@@ -92,13 +92,13 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) withi
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at fd226dc842252ff09702e6a5b37df6162d3eaebd17482415f4fcd98b6caa63e7)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at af1390a8c436466c75d7e9fd18427fac7bed2cba5794ef2ea2327b410d6f6bc1)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
-  - [Hand over work](../shared/workstreams/hand-over.md) (masks [otto:workstreams/hand-over](otto:workstreams/hand-over) at 9abe434cf003da250e8dc2af9afeec749c40838eca8fb432567dd24a07d15e71)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
+  - [Hand over work](otto:workstreams/hand-over)
   - [Milestones](otto:workstreams/milestones)
   - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
   - [Switch a model route](otto:workstreams/switching-models)

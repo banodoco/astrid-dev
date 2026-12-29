@@ -10,7 +10,7 @@ This runbook adds only what the existing workstreams leave out, and cites them f
 - [move-to-release.md](../../agent/shared/workstreams/move-to-release.md): *The marker*, *Defer work out*, *Pick up work*, *Keep the next release current*, *Hand over at release close*.
 - [land.md](../../agent/shared/workstreams/land.md): *Everything else is merged deliberately*, *Record plan completion*.
 - [merge.md](../../agent/shared/workstreams/merge.md): *Where a pull request lands*.
-- [hand-over.md](../../agent/shared/workstreams/hand-over.md).
+- [Hand over work](otto:workstreams/hand-over).
 - [create-or-update-workstream.md](../../agent/shared/workstreams/create-or-update-workstream.md): governs the follow-up edits proposed in §9.
 
 Links are written relative to `releases/17/`, in case this draft is filed under `releases/17/`.
@@ -155,7 +155,7 @@ git merge-tree --write-tree origin/release/18/main origin/release/17/main   # co
 - **Delivered READY-PROOFs.**
   - If the merge is already an ancestor of the 18 plan branch, close with `task close --merge` against the 18 branch. Do not re-run the worker.
   - If it was merged only to a 17 plan branch after step 2, merge that 17 plan branch forward again (step 2's repair).
-- **No duplicate launch.** The same holder keeps the card. [hand-over.md](../../agent/shared/workstreams/hand-over.md) step 4 ("the old session stops") does not apply, because the session is not changing (§9 Gap B3).
+- **No duplicate launch.** The same holder keeps the card. [Hand over work](otto:workstreams/hand-over) requires no replacement because the session is not changing (§9 Gap B3).
 - **Evidence.** Receipts, run links and READY-PROOF comment URLs stay as they are. Rows record `continue release/18/plan-PP <SHA>` (§4.2).
 
 ## 4. Records (one astrid-dev PR by the R17 Lead, reviewed by the R18 Lead)
@@ -196,7 +196,7 @@ git merge-tree --write-tree origin/release/18/main origin/release/17/main   # co
 ### 4.4 Boards
 
 - The lane boards (#2686, #3900, #2795) stay.
-- Each orchestrator posts one HANDOVER-shaped STATUS ([hand-over.md](../../agent/shared/workstreams/hand-over.md) steps 1–3) listing heads and `continue` refs.
+- Each orchestrator posts one HANDOVER-shaped STATUS ([Hand over work](otto:workstreams/hand-over) steps 1–3) listing heads and `continue` refs.
 - R18 boards are the R18 Lead's. The R17 Lead only messages #4341. `plan move` posts there itself, so tell the R18 Lead in advance.
 
 ## 5. Tooling gaps
@@ -289,8 +289,8 @@ The workstreams assume that a freeze closes every row and that moved work is pic
   - *Edit:* add a **Carry at a cut** subsection with the five steps of §3.1 (freeze the N plan branch, cut M from its head, N Lead sends the forward-merge candidate, M Lead merges, lane merges M main into the plan branch), citing *Keep the next release current* for the rest.
 - **B2. Whole-plan moves only.** *Defer work out, step 1* gives no rule for a plan part of which ships in N.
   - *Edit:* "Move rows (marker plus `(rows from Release N: …)`) when any claim ships in N's tuple; move the whole plan otherwise."
-- **B3. Hand-over assumes a new session.** The HANDOVER step via [hand-over.md](../../agent/shared/workstreams/hand-over.md) ends with "the old session stops".
-  - *Edit:* "Under a carry the same orchestrator and holders continue; post the HANDOVER as a record and skip step 4."
+- **B3. Hand-over assumes a new session.** The HANDOVER step via [Hand over work](otto:workstreams/hand-over) requires the old session to stop on replacement.
+  - *Edit:* "Under a carry the same orchestrator and holders continue; post the HANDOVER as a record and retain sole custody."
 - **B4. Tool rules are missing.** It does not say that `plan move` needs the lane brief's Release cell set first, needs a single plan branch per repo chunk, and refuses own-release row markers.
   - *Edit:* add these as one line under step 1, or remove the need through §5 T5.
 - **B5. Leftover source branches are flagged.** Nothing says what happens to the source `release/N/plan-PP` branch, which `release_branches check` then flags.

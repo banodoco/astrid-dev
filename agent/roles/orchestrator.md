@@ -112,7 +112,7 @@ Report where managers stand and who must act next.
 
 **Your job:** get authorized work into manager sessions and keep it moving. In a lane, the lane brief is your whole job: its plans, order, authority and limits. The default is a continuing project manager; in the `chatgpt` option each plan's Codex-app manager opens a **new ChatGPT chat for each task** ([run a plan's ChatGPT chats](manager/chatgpt-chats.md)). You still answer for the lane, and the plan's manager runs its reviews ([review workstream](manager/review.md)).
 
-**Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on your board is not in force for the next session. It holds current state only, at most 2,500 words with Standing rulings at most 900. When you replace a manager, or are replaced, [hand over](../shared/workstreams/hand-over.md).
+**Your lane brief is your master document.** Read it when you start or resume, and at every check-in. Each ruling you make that covers more than one unit, and each change in a plan's state, reaches the brief's Standing rulings or its Plans table in the same PR, as current state in the [ruling format](../shared/run-contract.md#coordination-boards-and-check-ins); a ruling only on your board is not in force for the next session. It holds current state only, at most 2,500 words with Standing rulings at most 900. When you replace a manager, or are replaced, [hand over](otto:workstreams/hand-over).
 
 Your check-ins: [check-in](../shared/workstreams/check-in.md) plus your master document's Check-ins section.
 
@@ -254,13 +254,13 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at fd226dc842252ff09702e6a5b37df6162d3eaebd17482415f4fcd98b6caa63e7)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at af1390a8c436466c75d7e9fd18427fac7bed2cba5794ef2ea2327b410d6f6bc1)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
-  - [Hand over work](../shared/workstreams/hand-over.md) (masks [otto:workstreams/hand-over](otto:workstreams/hand-over) at 9abe434cf003da250e8dc2af9afeec749c40838eca8fb432567dd24a07d15e71)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
+  - [Hand over work](otto:workstreams/hand-over)
   - [Milestones](otto:workstreams/milestones)
   - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
   - [Switch a model route](otto:workstreams/switching-models)

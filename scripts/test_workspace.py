@@ -96,6 +96,13 @@ PATHS = {
 }
 
 
+def copy_declared_overlays(checkout):
+    """Scratch checkouts using the real declaration need its authored fragments."""
+    for _, _, source in workspace.get_workspace(ROOT).skill_config.overlays:
+        target = checkout / source
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / source, target)
+
 
 def assert_id_probe(test, probe):
     """Run a reader against real equivalent regex declarations in fresh processes.
@@ -109,6 +116,7 @@ def assert_id_probe(test, probe):
             checkout = Path(directory)
             shutil.copytree(ROOT / "scripts", checkout / "scripts",
                             ignore=shutil.ignore_patterns("__pycache__"))
+            copy_declared_overlays(checkout)
             settings = workspace.get_workspace(ROOT)
             for path in settings.paths.values():
                 (checkout / path.relative_to(ROOT)).mkdir(parents=True, exist_ok=True)

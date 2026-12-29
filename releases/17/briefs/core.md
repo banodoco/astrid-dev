@@ -157,7 +157,7 @@ High-stakes scope or completion changes, access, applicable real machines, crede
 
 ## Context
 
-[Release 17](../../17.md), each plan's inputs and scope review record decisions; use the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md), [hand-over](../../../agent/shared/workstreams/hand-over.md) and plan guides.
+[Release 17](../../17.md), each plan's inputs and scope review record decisions; use the [lane procedure](../../../agent/roles/orchestrator/lane-orchestrator.md), [hand-over](otto:workstreams/hand-over) and plan guides.
 
 ## Start messages
 
@@ -183,7 +183,7 @@ The plan managers have stopped (see Roles). The deployer starts every chat; the 
 Standard three-part orchestrator launch line:
 
 ```text
-Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main; you are core-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead. First adopt the lane from the Codex orchestrator's handover on #2686 (agent/shared/workstreams/hand-over.md), set your check-ins as scheduled tasks, then post one STATUS with your session ID.
+Follow the astrid-dev-orchestrator skill (install the skills from a banodoco/astrid-dev checkout: mkdir -p ~/.claude/skills && python3 scripts/astrid_dev.py skills install --destination ~/.claude/skills). Your brief is releases/17/briefs/core.md on banodoco/astrid-dev main; you are core-orchestrator, a Claude Code cloud session. Created by session session_011EzfVzwqZJRctZ5jAQnQc9, signing release-17-lead. First adopt the lane from the Codex orchestrator's handover on #2686 (otto:workstreams/hand-over), set your check-ins as scheduled tasks, then post one STATUS with your session ID.
 ```
 
 ## Deployer launch

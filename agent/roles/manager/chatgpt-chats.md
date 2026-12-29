@@ -138,7 +138,7 @@ If scheduling or resume is unverified, name the manual nudges.
 ## When the manager stops
 
 - **Resume.** Only the owner can wake a Codex-app manager: they open its thread and tell it to check the board.
-- **Replace.** A manager thread that shows a limit warning, or is broken, is replaced. The orchestrator [hands over](../../shared/workstreams/hand-over.md#another-session) with the same launch again, and the HANDOVER names each open chat with its branch head. The orchestrator starts the new Codex thread itself with that launch where its host can create threads (Lead, 5 Dec 2026); otherwise the owner pastes it. The old thread's automation is stopped and it takes no new work. The new manager reads the board from the old cursor.
+- **Replace.** A manager thread that shows a limit warning, or is broken, is replaced. The orchestrator [hands over](otto:workstreams/hand-over) with the same launch again, and the HANDOVER names each open chat with its branch head. The orchestrator starts the new Codex thread itself with that launch where its host can create threads (Lead, 5 Dec 2026); otherwise the owner pastes it. The old thread's automation is stopped and it takes no new work. The new manager reads the board from the old cursor.
 - **Fallback.** A manager that stalls after one replacement has its next tasks moved as the [run contract](../../shared/run-contract.md#coordination-boards-and-check-ins), item 8, says.
 
 ## Research and review chats

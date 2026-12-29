@@ -7,7 +7,7 @@ covers:
   - agent/roles/dispatcher.md
   - agent/roles/manager.md
   - agent/shared/workstreams/hand-over-a-lane.md
-  - agent/shared/workstreams/hand-over.md
+  - otto:workstreams/hand-over
   - agent/shared/workstreams/run-in-claude-code-cloud.md
 host: claude-cloud
 actor: S

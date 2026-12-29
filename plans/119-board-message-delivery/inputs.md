@@ -29,4 +29,4 @@
 
 ## References
 
-[Prototype and evidence](evidence/prototype/README.md) · [Owner request](evidence/scope-request.md) · [Independent check](evidence/sense-check.md) · [Otto board guidance](https://github.com/banodoco/otto/blob/3518cfada9c412b762cca59939adad81da3b2213/guidance/workstreams/boards.md) · [Astrid start-session workstream](../../agent/shared/workstreams/start-session.md) · [Handover](../../agent/shared/workstreams/hand-over.md).
+[Prototype and evidence](evidence/prototype/README.md) · [Owner request](evidence/scope-request.md) · [Independent check](evidence/sense-check.md) · [Otto board guidance](https://github.com/banodoco/otto/blob/3518cfada9c412b762cca59939adad81da3b2213/guidance/workstreams/boards.md) · [Astrid start-session workstream](../../agent/shared/workstreams/start-session.md) · [Handover](otto:workstreams/hand-over).
