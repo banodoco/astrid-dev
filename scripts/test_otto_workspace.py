@@ -1,6 +1,7 @@
 """Check that the actual repository declares a loadable Otto workspace."""
 from pathlib import Path
 import os
+import re
 import shutil
 import tempfile
 import subprocess
@@ -8,6 +9,90 @@ import sys
 import unittest
 
 from otto.config import load_workspace
+
+
+class AdapterWorkspaceInteropTests(unittest.TestCase):
+    """Importing Dev's adapter loads no config; its loader reuses Otto's workspace.
+
+    Otto resolves a workspace once and hands it to the adapter entrypoints. The
+    adapter must read the declaration lazily from that workspace and never
+    re-read ``otto.toml``, which would refuse a read-only catalogue skew Otto
+    already verified.
+    """
+
+    @property
+    def declaration(self) -> str:
+        return (Path(__file__).resolve().parents[1] / "otto.toml").read_text(encoding="utf-8")
+
+    def drifted_checkout(self, directory: Path) -> Path:
+        """A scratch checkout whose ``[organisation]`` pin is drifted from the catalogue."""
+        checkout = Path(directory)
+        shutil.copytree(Path(__file__).resolve().parent, checkout / "scripts",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        drifted = re.sub(r'sha256 = "[0-9a-f]{64}"', f'sha256 = "{"f" * 64}"', self.declaration)
+        self.assertNotEqual(drifted, self.declaration, "the fixture pin did not drift")
+        (checkout / "otto.toml").write_text(drifted, encoding="utf-8")
+        return checkout
+
+    def probe(self, checkout: Path, script: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-c", script], cwd=checkout, text=True,
+                              capture_output=True,
+                              env=dict(os.environ, ASTRID_DEV_REPOSITORY="banodoco/astrid-dev"))
+
+    def test_importing_the_adapter_performs_no_config_read(self):
+        # A drifted on-disk pin must not stop the adapter module from importing,
+        # which proves no strict config load happens at import time.
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = self.drifted_checkout(Path(directory))
+            result = self.probe(checkout, """
+import sys
+sys.path.insert(0, 'scripts')
+import workspace, records, relationships, gap_relationships, project_contract, otto_dev
+""")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_standalone_strict_loader_still_refuses_a_stale_pin(self):
+        # Without a pre-validated workspace, the loader keeps its exact strict
+        # behaviour: a drifted pin is still refused with the catalogue mismatch.
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = self.drifted_checkout(Path(directory))
+            result = self.probe(checkout, """
+import sys
+sys.path.insert(0, 'scripts')
+import workspace
+workspace.get_workspace()
+""")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("does not match the installed catalogue", result.stderr)
+
+    def test_load_dev_records_reuses_the_validated_workspace(self):
+        # A stale pin makes any strict read of otto.toml fail exactly as Otto's
+        # read-only skew verification tolerates. Importing the adapter and
+        # loading records must then perform no such read: the loader reuses the
+        # workspace Otto validated and still returns the repository's records.
+        root = Path(__file__).resolve().parents[1]
+        result = self.probe(root, """
+import sys
+sys.path.insert(0, 'scripts')
+from unittest.mock import patch
+from otto.ids import LocatedError, SourceLocation
+
+def refuse(*args, **kwargs):
+    raise LocatedError(SourceLocation("otto.toml", 13),
+                       "organisation 'software' sha256 does not match the installed catalogue")
+
+import workspace
+with patch("workspace._read_validator", side_effect=refuse):
+    import records, relationships, gap_relationships, project_contract, otto_dev
+    from otto.config import load_workspace
+    validated = load_workspace(workspace.ROOT)
+    batch = otto_dev.load_dev_records(validated)
+
+kinds = {record.ref.kind for record in batch.records}
+assert {"project", "release"} <= kinds, sorted(kinds)
+assert batch.records
+""")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class OttoWorkspaceTests(unittest.TestCase):

@@ -11,7 +11,6 @@ An unbound source copy or checkout without origin has no repository identity.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cache
 import os
 from pathlib import Path
 import re
@@ -130,7 +129,6 @@ class CheckedPattern:
                 for match in self.finditer(text)]
 
 
-@cache
 def _settings(root: Path) -> WorkspaceSettings:
     # Otto v0.1.0's public load_workspace executes adapters even with
     # validate_registrations=False, which would recurse when adapters import
@@ -141,9 +139,53 @@ def _settings(root: Path) -> WorkspaceSettings:
     return WorkspaceSettings(validator.root, config, validator.source)
 
 
+#: One snapshot per resolved root: aliases and repeated reads share it. A root
+#: is read strictly on first use unless an adapter already bound the workspace
+#: Otto validated for it.
+_SNAPSHOTS: dict[Path, WorkspaceSettings] = {}
+
+#: The declaration Otto already validated for this process, recorded by an
+#: adapter entrypoint through :func:`bind_workspace`. ``None`` keeps the lazy,
+#: strict, per-root read that standalone callers (``otto check``, a direct
+#: script invocation) still perform on first use.
+_BOUND: WorkspaceSettings | None = None
+
+
+def bind_workspace(workspace: "Workspace | WorkspaceSettings") -> WorkspaceSettings:
+    """Adopt the workspace Otto resolved, so readers reuse it instead of re-reading.
+
+    Otto resolves a workspace once and hands the result to the adapter
+    entrypoints. Recording it here keeps every Dev reader on that one validated
+    declaration (its paths, ids, kinds and relations) instead of re-reading
+    ``otto.toml``, which would refuse a read-only catalogue skew Otto already
+    verified. It tolerates nothing: an unbound caller still resolves its own
+    checkout strictly on first read, and a bound workspace is only reused for
+    its own resolved root. A snapshot already read for that root is kept, so a
+    checkout read twice in one process keeps one identity.
+    """
+    global _BOUND
+    if isinstance(workspace, WorkspaceSettings):
+        settings = workspace
+    else:
+        settings = WorkspaceSettings(Path(workspace.root).resolve(),
+                                     workspace.config, workspace.source_map)
+    _BOUND = settings
+    _SNAPSHOTS.setdefault(settings.root, settings)
+    return settings
+
+
 def get_workspace(root: Path | str = ROOT) -> WorkspaceSettings:
     """Read each checkout once per process; aliases share the same snapshot."""
-    return _settings(Path(root).resolve())
+    resolved = Path(root).resolve()
+    snapshot = _SNAPSHOTS.get(resolved)
+    if snapshot is not None:
+        return snapshot
+    if _BOUND is not None and resolved == _BOUND.root:
+        _SNAPSHOTS[resolved] = _BOUND
+        return _BOUND
+    snapshot = _settings(resolved)
+    _SNAPSHOTS[resolved] = snapshot
+    return snapshot
 
 
 def _repository_slug(value: str, label: str) -> str:

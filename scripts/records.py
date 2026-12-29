@@ -4,6 +4,7 @@ from __future__ import annotations
 import posixpath
 import re
 import subprocess  # compatibility binding for the existing records.subprocess patch target
+from functools import cache
 from pathlib import Path
 
 from workspace import CheckedPattern, WorkspaceSettings, get_workspace, repository_identity
@@ -17,28 +18,97 @@ from otto.markdown import (
 
 # Relative paths from the executing checkout's declaration. Queries over
 # partial source trees need no second declaration.
-_SETTINGS = get_workspace()
-PROJECTS = _SETTINGS.relative_path("projects").as_posix()
-RELEASES = _SETTINGS.relative_path("releases").as_posix()
-VISION = _SETTINGS.relative_path("vision").as_posix()
-GAPS = _SETTINGS.relative_path("gaps").as_posix()
-# The templates setting now names the project-template directory. Release and
-# product-PR templates are siblings in its library, not children of it.
-TEMPLATE_LIBRARY = _SETTINGS.relative_path("templates").parent.as_posix()
-PACK_TEMPLATES = _SETTINGS.relative_path("pack_templates").as_posix()
-# Also cover an independently located pack-template root without broadening
-# the template-library boundary.
-TEMPLATE_ROOTS = (TEMPLATE_LIBRARY,) + (
-    () if Path(PACK_TEMPLATES).is_relative_to(TEMPLATE_LIBRARY) else (PACK_TEMPLATES,))
-PROJECT_ID = _SETTINGS.id_pattern("project")
-RELEASE_ID = _SETTINGS.id_pattern("release")
-ISSUE_ID = _SETTINGS.id_pattern("issue")
-GAP_ID = _SETTINGS.id_pattern("gap")
-GOAL_ID = _SETTINGS.id_pattern("goal")
-# NN-slug captures the identity. Keep legacy embedding patterns non-capturing.
-PROJECT_COMPONENT = _SETTINGS.id_pattern("project", component=True)
-if _SETTINGS.ids["project"].policy == "NN-slug":
-    PROJECT_COMPONENT = PROJECT_COMPONENT.replace("(", "(?:", 1)
+def _declaration_names() -> dict:
+    """This checkout's declaration-derived names, resolved once on first use.
+
+    Importing this module performs no config load: the values resolve lazily,
+    from the workspace Otto validated and an adapter entrypoint bound (see
+    :func:`workspace.bind_workspace`), else from a strict read of this checkout.
+    Standalone callers keep the exact strict behaviour.
+    """
+    settings = get_workspace()
+    projects = settings.relative_path("projects").as_posix()
+    releases = settings.relative_path("releases").as_posix()
+    vision = settings.relative_path("vision").as_posix()
+    gaps = settings.relative_path("gaps").as_posix()
+    # The templates setting now names the project-template directory. Release and
+    # product-PR templates are siblings in its library, not children of it.
+    template_library = settings.relative_path("templates").parent.as_posix()
+    pack_templates = settings.relative_path("pack_templates").as_posix()
+    project_id = settings.id_pattern("project")
+    release_id = settings.id_pattern("release")
+    # NN-slug captures the identity. Keep legacy embedding patterns non-capturing.
+    project_component = settings.id_pattern("project", component=True)
+    if settings.ids["project"].policy == "NN-slug":
+        project_component = project_component.replace("(", "(?:", 1)
+    release_link = re.escape(posixpath.relpath(projects, releases))
+    # Parse the link/heading syntax first; each field is a complete ID or component.
+    release_syntax = rf'\[Plan ([^\]\s]+)\]\({release_link}/([^/)\s]+)/plan\.md\)'
+    release_ids = {1: project_id, 2: project_component}
+    return {
+        "PROJECTS": projects,
+        "RELEASES": releases,
+        "VISION": vision,
+        "GAPS": gaps,
+        "TEMPLATE_LIBRARY": template_library,
+        "PACK_TEMPLATES": pack_templates,
+        # Also cover an independently located pack-template root without
+        # broadening the template-library boundary.
+        "TEMPLATE_ROOTS": (template_library,) + (
+            () if Path(pack_templates).is_relative_to(template_library) else (pack_templates,)),
+        "PROJECT_ID": project_id,
+        "RELEASE_ID": release_id,
+        "ISSUE_ID": settings.id_pattern("issue"),
+        "GAP_ID": settings.id_pattern("gap"),
+        "GOAL_ID": settings.id_pattern("goal"),
+        "PROJECT_COMPONENT": project_component,
+        "RELEASE_PLAN_LINK": CheckedPattern(release_syntax, release_ids),
+        "RELEASE_PLAN_LINE": CheckedPattern(
+            rf'^- {release_syntax} [—-] (\S.*)$', release_ids),
+        "RELEASE_TITLE": CheckedPattern(r'^# Release (\S+) — (\S.+)$', {1: release_id}, re.M),
+        "LANE_RELEASES": CheckedPattern(
+            r"[^\s,]+(?:, (?:continuing in )?[^\s,]+)*",
+            check=lambda match: all(re.fullmatch(release_id, number)
+                                    for number in re.split(r", (?:continuing in )?", match[0]))),
+        "LANE_PLAN_FILE": CheckedPattern(rf"{re.escape(projects)}/([^/)\s]+)/plan\.md",
+                                         {1: project_component}),
+        "LANE_TASKS_LINK": CheckedPattern(
+            rf"\]\([^)\s]*{re.escape(projects)}/([^/)\s]+)/tasks\.md\)", {1: project_component}),
+        "LANE_BRIEF_PATH": CheckedPattern(
+            rf"{re.escape(releases)}/([^/\s]+)/briefs/[a-z0-9-]+\.md", {1: release_id}),
+    }
+
+
+@cache
+def _names() -> dict:
+    """The resolved names, computed once per process."""
+    return _declaration_names()
+
+
+class _NamesAccessor:
+    """Module-level accessor resolving each declaration-derived name on first use."""
+
+    __slots__ = ()
+
+    def __getattr__(self, name: str):
+        try:
+            return _names()[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+_D = _NamesAccessor()
+
+
+def __getattr__(name: str):
+    """Expose the declaration-derived names lazily to importers of this module.
+
+    A dunder (``__path__``, ``__all__``) is never a declaration name; refuse it
+    without resolving the declaration, so a stray import never loads config.
+    """
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    return getattr(_D, name)
 
 
 def source_repository(root: Path | None = None) -> str | None:
@@ -101,14 +171,6 @@ def project_fields(plan_text: str) -> dict[str, str]:
 
 
 
-_RELEASE_PROJECT_LINK = re.escape(posixpath.relpath(PROJECTS, RELEASES))
-# Parse the link/heading syntax first; each field is a complete ID or component.
-_RELEASE_LINK_SYNTAX = rf'\[Plan ([^\]\s]+)\]\({_RELEASE_PROJECT_LINK}/([^/)\s]+)/plan\.md\)'
-_RELEASE_LINK_IDS = {1: PROJECT_ID, 2: PROJECT_COMPONENT}
-RELEASE_PLAN_LINK = CheckedPattern(_RELEASE_LINK_SYNTAX, _RELEASE_LINK_IDS)
-RELEASE_PLAN_LINE = CheckedPattern(
-    rf'^- {_RELEASE_LINK_SYNTAX} [—-] (\S.*)$', _RELEASE_LINK_IDS)
-RELEASE_TITLE = CheckedPattern(r'^# Release (\S+) — (\S.+)$', {1: RELEASE_ID}, re.M)
 RELEASE_BRIEF_SECTIONS = ("Highlight", "Intent", "Included plans", "Publication")
 
 
@@ -244,8 +306,8 @@ def release_branch_errors(text: str, number: str, plan_numbers) -> list[str]:
         if role == "fix":
             errors.append(f"{label}: a fix branch names its issue; Role must be fix #<issue>")
             continue
-        if kind not in BRANCH_STATES or (kind == "plan" and not re.fullmatch(PROJECT_ID, role.removeprefix("plan "))) \
-                or (kind == "fix" and (not role.startswith("fix #") or not re.fullmatch(ISSUE_ID, role.removeprefix("fix #")))):
+        if kind not in BRANCH_STATES or (kind == "plan" and not re.fullmatch(_D.PROJECT_ID, role.removeprefix("plan "))) \
+                or (kind == "fix" and (not role.startswith("fix #") or not re.fullmatch(_D.ISSUE_ID, role.removeprefix("fix #")))):
             errors.append(f"{label}: Role must be release, plan <PP> or fix #<issue>")
             continue
         repeated = kind == "release" and repo in release_repos
@@ -282,7 +344,7 @@ def release_branch_errors(text: str, number: str, plan_numbers) -> list[str]:
 def active_plan_errors(active: dict[str, str], briefs) -> list[str]:
     """An active plan (folder by plan number) must be listed by a brief whose State is not Final."""
     joined = {number for brief in briefs if brief["state"] not in ("Final", "Released") for number, _ in brief["plan_links"]}
-    return [f"{PROJECTS}/{folder}/plan.md: Status is active but plan {number} is in no unpublished release brief; "
+    return [f"{_D.PROJECTS}/{folder}/plan.md: Status is active but plan {number} is in no unpublished release brief; "
             "a plan joins a release by its line under a brief's Included plans (owner's decision) and does not run until then"
             for number, folder in sorted(active.items()) if number not in joined]
 
@@ -297,7 +359,7 @@ def release_fix_issue_errors(text: str, number: str, *, root: Path | None = None
     for line in (section(text, "Branches") or "").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         match = re.fullmatch(r"fix #(\d+)", cells[2]) if line.strip().startswith("|") and len(cells) == 5 else None
-        if match and not re.fullmatch(ISSUE_ID, match[1]):
+        if match and not re.fullmatch(_D.ISSUE_ID, match[1]):
             match = None
         if match and int(match.group(1)) not in listed:
             errors.append(f"Branches row {cells[0]} {cells[1]}: issue #{match.group(1)} is not in the Issues block; "
@@ -312,21 +374,21 @@ def release_brief(text: str, *, strict: bool = True, root: Path | None = None) -
     for key, separator, value in key_value_lines(header, style="bold"):
         if separator and key in {"Release", "State", "Kind", "Release lead", "Opened"}:
             fields.setdefault(key, []).append(value)
-    title_match = RELEASE_TITLE.search(header)
+    title_match = _D.RELEASE_TITLE.search(header)
     # Duplicated release headings or membership sections are ambiguous
     # authored sources, not a reason to choose the first one silently.
     release_titles = re.findall(r"^# Release\b.*$", text, re.M)
     included_headings = re.findall(r"^## Included plans\s*$", text, re.M)
     sections = {name: section(text, name) or "" for name in RELEASE_BRIEF_SECTIONS}
     content = sections["Included plans"]
-    links = RELEASE_PLAN_LINK.findall(content)
+    links = _D.RELEASE_PLAN_LINK.findall(content)
     plans = []
     invalid_lines = []
     if content != "None yet":
         for line in content.splitlines():
             if not line.strip():
                 continue
-            match = RELEASE_PLAN_LINE.fullmatch(line)
+            match = _D.RELEASE_PLAN_LINE.fullmatch(line)
             if match:
                 number, folder, sentence = match.groups()
                 plans.append({"number": number, "folder": folder, "sentence": sentence})
@@ -383,15 +445,6 @@ LANE_SECTIONS = ("Outcome", "Plans and order", "Queue", "How it runs", "Roles", 
 LANE_PLAN_COLUMNS = ["Plan", "Release", "Starts when", "Branches"]
 LANE_LABELS = ("Start.", "Dispatch.", "Proof.", "Reviews.", "Merges.", "Check-ins.")
 LANE_PLACEHOLDER = re.compile(r"<(?!https?://)[^<>\n]+>")
-LANE_RELEASES = CheckedPattern(
-    r"[^\s,]+(?:, (?:continuing in )?[^\s,]+)*",
-    check=lambda match: all(re.fullmatch(RELEASE_ID, number)
-                            for number in re.split(r", (?:continuing in )?", match[0])))
-LANE_PLAN_FILE = CheckedPattern(rf"{re.escape(PROJECTS)}/([^/)\s]+)/plan\.md", {1: PROJECT_COMPONENT})
-LANE_TASKS_LINK = CheckedPattern(
-    rf"\]\([^)\s]*{re.escape(PROJECTS)}/([^/)\s]+)/tasks\.md\)", {1: PROJECT_COMPONENT})
-LANE_BRIEF_PATH = CheckedPattern(
-    rf"{re.escape(RELEASES)}/([^/\s]+)/briefs/[a-z0-9-]+\.md", {1: RELEASE_ID})
 MARKDOWN_TARGET = re.compile(r"\]\(([^)\s]+)\)")
 
 
@@ -442,7 +495,7 @@ def lane_brief(text: str, path: str) -> dict:
     releases_value = fields["Releases"] or ""
     if releases_value and not LANE_PLACEHOLDER.search(releases_value):
         numbers = re.split(r", (?:continuing in )?", releases_value)
-        if LANE_RELEASES.fullmatch(releases_value):
+        if _D.LANE_RELEASES.fullmatch(releases_value):
             releases = [int(number) for number in numbers]
         else:
             errors.append(f"header **Releases:** must hold release numbers only, like 16 or 16, continuing in 17; it holds {releases_value!r}")
@@ -477,7 +530,7 @@ def lane_brief(text: str, path: str) -> dict:
         targets = MARKDOWN_TARGET.findall(plan_cell)
         plan_path = (posixpath.normpath(posixpath.join(posixpath.dirname(path), targets[0].split("#")[0]))
                      if targets else None)
-        release = int(release_cell) if re.fullmatch(RELEASE_ID, release_cell) else None
+        release = int(release_cell) if re.fullmatch(_D.RELEASE_ID, release_cell) else None
         if release is None and not LANE_PLACEHOLDER.search(release_cell):
             errors.append(f"## Plans and order: row {label} has Release {release_cell!r}, not a release number")
         plans.append({"label": label, "path": plan_path, "release": release})
@@ -485,7 +538,7 @@ def lane_brief(text: str, path: str) -> dict:
         errors.append("## Plans and order lists no plan")
 
     queue = sections["Queue"]
-    if queue and not LANE_TASKS_LINK.search(queue):
+    if queue and not _D.LANE_TASKS_LINK.search(queue):
         errors.append("## Queue needs at least one link to a plan's tasks.md")
     if queue and any(line.strip().startswith("|") for line in queue.splitlines()):
         errors.append("## Queue holds a table row; link each plan's tasks.md instead of copying it")
@@ -570,8 +623,8 @@ RUN_START_FIELDS = ("Go", "Covers", "Plan SHA", "Accountable", "Workers",
 
 
 def _go_has_refusal(value: str, path: str) -> bool:
-    selected = CheckedPattern(rf"(?:^|/){re.escape(PROJECTS)}/(\d+)-",
-                              {1: PROJECT_ID}, re.I).search(path)
+    selected = CheckedPattern(rf"(?:^|/){re.escape(_D.PROJECTS)}/(\d+)-",
+                              {1: _D.PROJECT_ID}, re.I).search(path)
     selected_number = int(selected.group(1)) if selected else None
 
     def ignore_unrelated_plan_clause(match):
@@ -618,7 +671,7 @@ def run_start_errors(text: str, path: str, *, require_authorized: bool = False) 
             return ["**Run start:** malformed lane pointer; use the Lane [slug](path) form"]
         target = posixpath.normpath(posixpath.join(posixpath.dirname(path), lane.group(2).split("#")[0]))
         if (lane.group(1) != posixpath.splitext(posixpath.basename(target))[0]
-                or not LANE_BRIEF_PATH.fullmatch(target)):
+                or not _D.LANE_BRIEF_PATH.fullmatch(target)):
             return ["**Run start:** lane pointer must link its matching releases/<N>/briefs/<slug>.md"]
         return []
 
@@ -681,24 +734,24 @@ def projects(root: Path, revision: str | None = None) -> list[list[str]]:
     import lifecycle
     from project_contract import PLAN_FOLDER, project_number
     if revision is None:
-        paths = sorted((root / PROJECTS).glob("*/plan.md"))
+        paths = sorted((root / _D.PROJECTS).glob("*/plan.md"))
         entries = [(p.parent.name, p.read_text(encoding="utf-8")) for p in paths if PLAN_FOLDER.fullmatch(p.parent.name)]
-        priority = root / f"{PROJECTS}/priority.md"
+        priority = root / f"{_D.PROJECTS}/priority.md"
         order = priority_order(priority.read_text(encoding="utf-8") if priority.exists() else None)
     else:
-        paths = git_output(root, "ls-tree", "-r", "--name-only", revision, PROJECTS + "/").splitlines()
+        paths = git_output(root, "ls-tree", "-r", "--name-only", revision, _D.PROJECTS + "/").splitlines()
         entries = [(Path(p).parent.name, git_show(root, revision, p)) for p in paths
-                   if Path(p).is_relative_to(PROJECTS) and len(Path(p).relative_to(PROJECTS).parts) == 2 and Path(p).name == "plan.md" and PLAN_FOLDER.fullmatch(Path(p).parent.name)]
-        order = priority_order(git_show(root, revision, f"{PROJECTS}/priority.md", missing="none"))
+                   if Path(p).is_relative_to(_D.PROJECTS) and len(Path(p).relative_to(_D.PROJECTS).parts) == 2 and Path(p).name == "plan.md" and PLAN_FOLDER.fullmatch(Path(p).parent.name)]
+        order = priority_order(git_show(root, revision, f"{_D.PROJECTS}/priority.md", missing="none"))
     ranks = {folder: i for i, folder in reversed(list(enumerate(order)))}
     items = []
     for folder, text in entries:
         try:
             fields = project_fields(text)
         except ValueError as exc:
-            raise ValueError(f"{PROJECTS}/{folder}/plan.md: {exc}") from exc
+            raise ValueError(f"{_D.PROJECTS}/{folder}/plan.md: {exc}") from exc
         if fields["Status"] not in lifecycle.names():
-            raise ValueError(f"{PROJECTS}/{folder}/plan.md: invalid status {fields['Status']!r}; use {lifecycle.phrase()}")
+            raise ValueError(f"{_D.PROJECTS}/{folder}/plan.md: invalid status {fields['Status']!r}; use {lifecycle.phrase()}")
         row = [fields[f] for f in PROJECT_FIELDS]
         row.append(f"[Plan {project_number(Path(folder) / 'plan.md')}]({folder}/plan.md)")
         items.append((folder, row))

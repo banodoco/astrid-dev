@@ -5,6 +5,7 @@ projection so existing App builds can keep reading the public feed.
 """
 from __future__ import annotations
 
+from functools import cache
 import posixpath
 import re
 from pathlib import Path, PurePosixPath
@@ -17,14 +18,39 @@ ENTRY = re.compile(
     r"\[([^\]\n]+)\]\(((?:[^/#?():\\\s]+/)*(?:pillars|principles)/[a-z0-9-]+\.md)#([^()\s]+)\)"
     r"\s+\((primary|supporting)\)"
 )
-_SETTINGS = get_workspace()
-VISION = _SETTINGS.paths["vision"]
-# Use the executing declaration's topology even for a caller's partial data
-# tree (vision_root), which intentionally need not carry its own otto.toml.
-VISION_FROM_GAPS = PurePosixPath(posixpath.relpath(
-    _SETTINGS.relative_path("vision").as_posix(),
-    _SETTINGS.relative_path("gaps").as_posix(),
-))
+@cache
+def _vision() -> Path:
+    """The declaration's vision root, resolved once on first use.
+
+    Importing this module performs no config load: the value resolves from the
+    workspace Otto validated and an adapter entrypoint bound, else from a strict
+    read of this checkout (standalone callers).
+    """
+    return get_workspace().paths["vision"]
+
+
+@cache
+def _vision_from_gaps() -> PurePosixPath:
+    """The vision path as a gap document names it, resolved from the declaration once.
+
+    Use the executing declaration's topology even for a caller's partial data
+    tree (vision_root), which intentionally need not carry its own otto.toml.
+    """
+    settings = get_workspace()
+    return PurePosixPath(posixpath.relpath(
+        settings.relative_path("vision").as_posix(),
+        settings.relative_path("gaps").as_posix()))
+
+
+def __getattr__(name: str):
+    """Expose the vision roots lazily to importers of this module."""
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    if name == "VISION":
+        return _vision()
+    if name == "VISION_FROM_GAPS":
+        return _vision_from_gaps()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def gap_metadata(text: str) -> str:
@@ -36,8 +62,10 @@ def gap_metadata(text: str) -> str:
     return lines[0]
 
 
-def parse_gap_aspirations(metadata: str, vision_root: Path = VISION) -> tuple[list[str], str]:
+def parse_gap_aspirations(metadata: str, vision_root: Path | None = None) -> tuple[list[str], str]:
     """Return ordered aspiration refs and the primary, checking their actual headings."""
+    if vision_root is None:
+        vision_root = _vision()
     if (not metadata.startswith("**Aspiration:**") or "**Assessment:**" not in metadata
             or "\n" in metadata or "**Applies to:**" in metadata):
         raise ValueError("expected Aspiration and Assessment on the same metadata line")
@@ -56,7 +84,7 @@ def parse_gap_aspirations(metadata: str, vision_root: Path = VISION) -> tuple[li
         folder, name = relative.parent.name, relative.name
         # The link must name a direct canonical subject in the declared
         # vision root, not a same-named decoy, absolute path or traversal alias.
-        if target != (VISION_FROM_GAPS / folder / name).as_posix():
+        if target != (_vision_from_gaps() / folder / name).as_posix():
             raise ValueError(f"invalid gap aspiration or role: {token}")
         path = vision_root / folder / name
         try:
@@ -85,8 +113,10 @@ def parse_gap_aspirations(metadata: str, vision_root: Path = VISION) -> tuple[li
     return references, primary[0]
 
 
-def parse_gap_relationships(metadata: str, vision_root: Path = VISION) -> tuple[list[str], str]:
+def parse_gap_relationships(metadata: str, vision_root: Path | None = None) -> tuple[list[str], str]:
     """Keep (element refs, primary element) for the schema-v1 consumer contract."""
+    if vision_root is None:
+        vision_root = _vision()
     aspirations, primary = parse_gap_aspirations(metadata, vision_root)
     relationships = list(dict.fromkeys(ref.split("/", 1)[0] for ref in aspirations))
     return relationships, primary.split("/", 1)[0]
