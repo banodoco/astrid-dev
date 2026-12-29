@@ -1,165 +1,156 @@
-# PK-7 independent author trial — a fresh author on an installed fixture
+# PK-7 independent author trial — a separate model session on an installed fixture
 
-25 December 2026 · [Plan 142](../plan.md) · [Tasks](../tasks.md) · [Inputs](../inputs.md) · [Card check](card-check.md) · [Lane brief](../../../releases/18/briefs/steerable-motion.md)
+29 December 2026 · [Plan 142](../plan.md) · [Tasks](../tasks.md) · [Inputs](../inputs.md) · [Card check](card-check.md) · [Lane brief](../../../releases/18/briefs/steerable-motion.md) · review finding R1.11
 
-This file records one scripted authoring trial using a local test install of `astrid-agent`
-at Plan 142's head, its author guide and an empty workspace. The author's journey is driven
-only through the product's public command line, `python3 -m astrid.core.pack.cli`, which the
-[author guide](https://github.com/banodoco/astrid-agent/blob/30037577815eeed2eafc40adaa2ad6bbe1a78cd6/docs/packs/workflow-authoring.md)
-tells an author to run. The packs the author writes import no `astrid.core` module, and the
-trial scans them to prove it. The one Python-API touch is a separate **observation probe**
-that is harness instrumentation, not author code: the installed product has no public
-command for the relationship view, the capability preflight or running a pack action, so the
-harness reads them through a product-side subprocess (the same API the product's own tests
-use). That limit is stated again below. The record does not independently establish
-everything the scripted author read, so this is a scripted trial, not a human one. No App
-transport or production pin was tested.
-The trial is replayed by
-[`independent_author/run_trial.py`](independent_author/run_trial.py) and its raw session is
+This replaces the 25 December scripted trial. A **separate model session** wrote, validated,
+installed, updated, rolled back and removed the contributions; the harness did not. The session is
+`fresh-author-142-R111` (session `01a2c071-cbdf-7000-ba09-57fdf57d0e3c`), run on
+`modal-deepseek-nf/deepseek-ai/DeepSeek-V4.1-1216`, started by the supervising unit as its own agent with no
+shared context. Its prompt is the ordinary request in [`independent_author/brief.md`](independent_author/brief.md)
+(sha256 `9920f41846f1879136defa4391080d8a47ee6d6f1f4a9feb89077f0360da0475`). Its 84 tool calls are recorded in
+[`independent_author/author-session.json`](independent_author/author-session.json)
+(`sha256:3bbb0ccd2d6ddef003c6ac7e1350394d7dde9cf640772801bbd78c7a3f39c12b`); everything it wrote is in
+[`independent_author/fresh_author_output/`](independent_author/fresh_author_output/), including its own
+[`REPORT.md`](independent_author/fresh_author_output/REPORT.md). Every call it made to the pack command also
+passed an observer that rendered both hosts and snapshotted every installed byte:
+[`independent_author/observer-log.jsonl`](independent_author/observer-log.jsonl)
+(`sha256:106d64ec6e9987f5b7342c0ea6690b595b629d2f3b9358021e6325e1a9e3462d`). The harness's verdicts are in
 [`independent_author/transcript.json`](independent_author/transcript.json)
-(`sha256:13f79cbb090eecc272332825d3afec66efbfc5373be8a1ce3efeed510a452ae2`).
-[`test_independent_author.py`](test_independent_author.py) pins both files.
+(`sha256:f7a9d7b8e661ca855cc80e53bf116160213523cd6bdf64b8f951fdc5be21cc68`); the harness is
+[`independent_author/run_trial.py`](independent_author/run_trial.py) and
+[`test_independent_author.py`](test_independent_author.py) pins all of it.
 
-## Verdict in one paragraph
+## What changed from the scripted trial
 
-The author discovered a point, scaffolded and then rewrote a contribution of their own
-name and value, wrote a caller and an optional colour service, ran the toolkit's `swatch`
-command on both hosts, was refused with a fix for a deliberate bad API version, was
-diagnosed — with both paths and a suggested name — for reusing one contribution key
-across two points, was refused actionably when the colour service was withheld, and drove
-install, update, rollback and removal through the public `add`, `update`, `rollback` and
-`remove` commands. The update changed the recorded contribution declarations and rollback
-restored them. Every one of the 40 recorded checks passed. The author's only Python
-file, `chroma/actions/swatch.py`, imports `hashlib`, `json`, `os`, `pathlib`, `struct` and
-`zlib`: no authored file imports a private astrid.core module. The two hosts rendered
-different swatches (160 and 184 bytes). The installed caption swatch was rendered again
-after every lifecycle step: the rendered swatch changed on update
-(`sha256:ff14c61a…` → `sha256:406a7e8d…`, 160 → 139 bytes, colours
-`#0b3d91 #f2c14e #e8e8e8` → `#123456 #abcdef`) and rollback restored the rendered swatch
-byte for byte (`sha256:ff14c61a…` again). Removal left no contribution behind and the
-caption palette and the swatch command kept working; and neither host pack's digest moved.
-The contribution is not a copy of the guide's example: the guide's video example is
-a provider for `h3_av.provider`, while this trial authors a colour toolkit for two
-non-video hosts under names the author chose (`chroma`, `chroma_caption`, `chroma_chart`,
-`caption_tool`, `chart_tool`, `caption_call`, `colorsvc`).
+| R1.11 finding | Now |
+| --- | --- |
+| The old report said that neither a person nor a model had run a fresh session. | A separate model session ran; it chose every name, key, colour and file, hit its own mistakes and reported them. |
+| Probe injected calls and entries, imported private `preflight` and `GenericPackHost`, and supplied colours it read from YAML. | The harness supplies nothing. Each host is a real pack whose own `render` action reads the declarations installed beside it, applies the project's `[extensions] disable` list and draws their colours; the harness only runs the action. Refusals come from the public commands; the one view the product does not expose (relationships) is a labelled stand-in. |
+| Host digests compared source directories, not installed hosts. | Both hosts were installed by the public `add` from their own Git origin. Every transition's snapshot compares the installed host files with the committed host sources. |
+| The import scan covered authored files only. | It covers the author's Python, every installed contribution file, and the session's own commands. |
+| No independent check of installed bytes or removal. | The harness compares installed contribution bytes with the author's commits, re-reads the collection from disk after the session, renders it itself, and the test recomputes the host-byte and removal claims from the raw log. |
+
+## Setup the author started from
+
+An isolated workspace with its own `HOME`; the installed author guide and pack reference copied from the
+product pin; `bin/astrid-pack`, the public pack command line with an observer; two hosts, `caption_tool` and
+`chart_tool`, installed with the public `add`; an empty author directory; an empty project. The author was told to use
+nothing outside the workspace and to avoid Python and the observer's files. This is instruction plus audit,
+not a sandbox: the harness checked every command and path the session ran and found none naming the evidence,
+the harness, the product source or the observer (`forbidden_references: []`, `observer_reads: []`). The session
+did read the hosts' source under the workspace's `host-origin/` to understand how a host consumes declarations
+(10 commands), and 11 commands ran `python3` despite the instruction to avoid it: ten to parse the JSON the
+observer printed, one to edit a `pack.yaml`. None imported Astrid, and both facts are recorded in the transcript.
+
+This repository ignores every `SKILL.md`, so the hosts' and the author's `docs/SKILL.md` files are not committed. The
+hosts' text is regenerated by `run_trial.py` (`host_skill`) and the test checks the installed copy against it; the
+author's copies appear in the observer log as installed digests only.
 
 ## Tested pins
 
 | What | Pin |
 | --- | --- |
-| This workspace (`astrid-dev`, `task/142/PK-7`) | `7cc0ea7b6e589975178d6ca0a922cb6af403a970` (base; the trial changes no product file) |
-| Product under test (`astrid-agent`, `release/19/plan-142`) | `30037577815eeed2eafc40adaa2ad6bbe1a78cd6` (`300375778`, detached; carries Plan 47's `portable_alpha` and `portable_beta` installed fixtures) |
-| Runtime (`astrid-runtime`) | `b9cf378a0bb19cfc27d50a97aa685a404372847e` |
+| This workspace (`astrid-dev`, `task/142/R1.11`) | base `0e20bdd3224e44b4cdfda6a60c5195aab0e56ef0`; the trial changes no product file |
+| Product under test (`astrid-agent`, `release/19/plan-142`) | `30037577815eeed2eafc40adaa2ad6bbe1a78cd6` (`300375778`, editable install; carries Plan 47's installed fixtures) |
+| Runtime (`astrid-runtime`) | `b9cf378a0bb19cfc27d50a97aa685a404372847e` (installed beside the product; not running) |
 | VibeComfy | `d9cdf4dd753df61619ce420feb77793715e5018b` |
 | Lifecycle | `f96b87bf6f685acba8b2874c79c24f6f80afb066` |
 | Python | `3.13.18` |
 
-The install is the lane's approved one: the installed environment beside the product
-checkout holds the venv, the fetched Runtime and VibeComfy, and the pinned Python. The
-author ran only the installed interpreter, `python3 -m astrid.core.pack.cli …` and the
-installed package; `ASTRID_PACKS_PATH` was never set, so discovery came from the pack
-root the author passed.
+## What the author did, and what the harness observed
 
-## The world the author built
+1. **Discover.** `inspect <host> --point <host>.palette` published both contracts (owner, `api: 1..2`, effects
+   `none, read`, the guide pointer). It first failed with `unknown pack 'caption_tool'` until the author
+   passed `--pack-root` (a finding, below).
+2. **Author.** Two packs, `harbour_caption` (key `harbour`, three colours) and `harbour_chart` (key `harbour`,
+   four colours), published from the author's own Git repository, installed with the public `add --yes` at
+   commit `2d075d6d707951d030e911d06b3a79ac870fc394`. The installed bytes of every file equalled the
+   committed file.
+3. **Bad API version.** `api: 7` was refused: `api: targets caption_tool.palette api 7; this Astrid supports 1..2;
+   fix: set api to a supported version (1..2)` (exit 2). The author restored `api: 2` but did not run
+   `validate` again; Astrid accepted the pack at its later `add`. The record states that rather than counting a
+   re-validation that did not happen.
+4. **Identical keys.** One key declared for both points of one pack: public `validate` accepted it, and only the
+   relationship view reported `repeated_key` — `harbour_dual.harbour is declared for two points:
+   caption_tool.palette (…) and chart_tool.palette (…)` with the fix `rename one contribution file; for example
+   caption_tool_harbour`. After the rename the view was clean.
+5. **Absent service.** A pack depending on `colorsvc` was refused by `validate` (exit 2) and by `add` (exit 1):
+   `A declared pack dependency is unavailable. Missing: colorsvc. Install the dependency pack or correct
+   dependencies.packs.` Nothing from it was installed.
+6. **Host output.** After `add`, `caption_tool` drew the three caption colours (160 bytes,
+   `sha256:95e01eaa…`) and `chart_tool` the four chart colours (134 bytes, `sha256:3ed516e8…`): different
+   images from each host's own contribution, drawn by the hosts' own actions.
+7. **Disable.** With `[extensions] disable = ["harbour_chart.harbour"]` in the project config the chart host drew
+   nothing (85 bytes, `sha256:69a8dfaa…`), the caption host was unchanged, and removing the entry from the list
+   restored the chart host's image byte for byte.
+8. **Update and rollback.** `update` to commit `f8018012945fa7db06c0cbda4519777a8b58ef03` (two colours) changed
+   what `caption_tool` drew (138 bytes, `sha256:c8180c8f…`); `rollback` restored the installed bytes and the
+   caption image byte for byte (`sha256:95e01eaa…`) and left the chart host alone. At every step the colours
+   drawn equal the colours in the corresponding commit.
+9. **Removal.** `remove harbour_chart` left none of its files in the collection; the chart host kept running and
+   drew nothing; the caption host's image and the installed `harbour_caption` bytes were unchanged.
+10. **Installed host bytes.** At all seven observed transitions (the baseline, the refused `add`, two `add`s, `update`, `rollback` and `remove`) every file of both host sources is installed
+    byte for byte, and each host's whole installed tree (including the installer's `PIN` and
+    `.build/definitions.json`) never changed.
+11. **Independent re-read.** After the session the harness read the collection from disk (19 files; packs
+    `caption_tool`, `chart_tool`, `harbour_caption`), confirmed it equals the last snapshot, and rendered
+    both hosts itself: the digests equal the last observed renders.
 
-| Pack | Role | Declares |
-| --- | --- | --- |
-| `caption_tool` | non-video host | point `caption_tool.palette`, api 1..2, effects `none, read`, data protocol |
-| `chart_tool` | non-video host | point `chart_tool.palette`, same contract |
-| `chroma` | toolkit | action `swatch` (`chroma.swatch`), a deterministic PNG per named host palette |
-| `chroma_caption` | contribution | key `caption_palette` under `caption_tool.palette` |
-| `chroma_chart` | optional adapter | key `chart_palette` under `chart_tool.palette` |
-| `caption_call` | caller | public calls `chroma.swatch palette.render` v1 and `colorsvc.lookup palette.lookup` v1; its own `caller_palette` fallback |
-| `colorsvc` | optional service | the `palette.lookup` operation the caller asks for |
+No authored or installed contribution file imports a private astrid.core module: the author's only Python
+file is the scaffold's `echo.py` (no imports); its contributions are data. No command of the session imported
+`astrid`.
 
-## Process and observations
+## What the author found unclear
 
-Every command below was run in the trial workspace; the full stdout is in the transcript.
-
-1. **Discover.** `python3 -m astrid.core.pack.cli inspect caption_tool --point caption_tool.palette`
-   printed the contract (`owner: caption_tool`, `api: 1..2`, `effects: none, read`,
-   `protocol: data`) and pointed at `docs/packs/workflow-authoring.md#start-here`.
-2. **Scaffold.** `python3 -m astrid.core.pack.cli new chroma_caption --point caption_tool.palette --key caption_palette`
-   wrote `extensions/caption_tool.palette/caption_palette.yaml` and added `caption_tool` to
-   `dependencies.packs`. The author then replaced the starter manifest with a data-only one
-   (no action) and gave the contribution their own values — `label: harbour`,
-   `colors: ["#0b3d91", "#f2c14e", "#e8e8e8"]`.
-3. **Bad API version.** Setting `api: 7` made `validate ./chroma_caption --point caption_tool.palette`
-   refuse: `api: targets caption_tool.palette api 7; this Astrid supports 1..2; fix: set api
-   to a supported version (1..2)`. Restoring `api: 2` printed `valid:`.
-4. **Caller and absent service.** `caption_call` declares both calls; `colorsvc` exists in
-   the workspace but is *not* admitted. `preflight` for `colorsvc.lookup palette.lookup` v1
-   returned `status: unavailable`, `installed: false` and the remedy
-   `no admitted pack 'colorsvc'` → `ask for one of: …`. Both palette contributions stayed
-   listed and active.
-5. **Relationships.** The view listed `chroma_caption.caption_palette` under
-   `caption_tool.extended_by`, `chroma_chart.chart_palette` under `chart_tool.extended_by`,
-   the caller's two calls, and no problems.
-6. **Identical keys.** Reusing the filename key `caption_palette` under `chart_tool.palette`
-   produced `repeated_key` naming both declaration paths and the fix
-   `rename one contribution file; for example caption_tool_caption_palette`.
-7. **Swatch.** The host discovered `chroma.swatch` and ran it for both palettes:
-   caption `sha256:ff14c61a…` (160 bytes), chart `sha256:ff4fbce0…` (184 bytes) — different
-   host output, each with a `chroma_swatch` receipt.
-8. **Disable.** `[extensions] disable = ["chroma_chart.chart_palette"]` in
-   `<project>/.astrid/config.toml` reported the adapter as `disabled` with the fix to remove
-   it from that list, left the caption palette `active`, and re-enabling restored it.
-9. **Update, rollback, removal.** Five packs were installed from one Git origin with
-   `add --source … --pack-id … --subpath … --revision … --yes`. After each step the
-   installed `chroma.swatch` was run again through the host for the caption palette.
-   `update --pack chroma_caption=packs/chroma_caption` moved `colors` to
-   `["#123456", "#abcdef"]` and the rendered swatch changed (`ff14c61a…` →
-   `406a7e8d…`, 160 → 139 bytes); `rollback --pack chroma_caption` restored the first
-   declarations exactly and the swatch returned to `ff14c61a…` at 160 bytes; removing
-   `chroma_chart` and `chart_tool` left only `chroma_caption.caption_palette`, and the
-   installed `chroma.swatch` still produced the same 160-byte swatch. `caption_tool` and
-   `chart_tool` digests were `46e4a931…` and `f1b381ec…` before and after — **unchanged host
-   digest**.
+From its own report: `new` and `validate` resolve a point relative to the working directory and misreport a
+correct pack as contributing to an "unknown point" elsewhere; `inspect` needs `--pack-root` although `list` does
+not; public `validate` accepts a repeated key that the relationship view flags; the point ships no template, so
+`new` scaffolds an unrelated action starter; the relationship view prints `installed: false` for installed packs;
+and the "refresh pending" lines after `add`/`remove` are not explained. These are product findings for Plan 142,
+not changes made here.
 
 ## What this proves, and what it does not
 
-Recorded here: discovery, a novel contribution, a caller, an absent colour service, two
-different swatches, the identical-key diagnosis, the deliberate bad API version, disable,
-changed and restored contribution declarations, clean removal and an unchanged host digest.
-Two PK-7 acceptance requirements that the 17 December trial left open are now met:
+Proved here: a separate model session, working from the installed guide and the public pack command, authored
+contributions that two real hosts consumed; the refusals above came from Astrid, not the harness; changed and
+restored host output, disable and removal were each observed twice (by the author's own renders and by the
+observer's) and installed bytes were compared with the committed sources both for the hosts and for the
+contributions.
 
-- **Public interfaces only, in the author's own code.** The author's journey is the public
-  `astrid.core.pack.cli` commands; the `public-interfaces` step parses every `.py` file the
-  author wrote and the check "no authored file imports a private astrid.core module"
-  passes with `violations: []` and no `astrid` import at all. The 17 December trial imported
-  `astrid.core.pack.{relationships,identity,transaction,capabilities}` and
-  `astrid.core.execution.generic_host` directly; the lifecycle now goes through
-  `add`, `update`, `rollback` and `remove`.
-- **The rendered swatch changed and was restored.** The installed caption swatch was run
-  again before the update, after it and after rollback: the rendered swatch changed on
-  update and rollback restored the rendered swatch to the identical digest and colours
-  (the checks "the rendered swatch changed on update" and "rollback restored the rendered
-  swatch").
+Limits, stated plainly:
 
-Limit on the first claim: the claim covers the author's own code and the author's commands.
-The harness's observation probe still imports `astrid.core.extensions`, `…pack.relationships`,
-`…pack.capabilities` and `…execution.generic_host` in its own subprocess, because this
-product exposes no public command for the relationship view, the preflight or running a
-pack action. The probe only observes; it writes no pack and runs no author code beyond the
-toolkit's own swatch action. An author who needs those answers has no public command for
-them in this product, which is a finding rather than a pass.
+- **No public command runs a pack action or prints the relationship view without a Runtime.** `astrid-pack render` and
+  `astrid-pack relationships` call the product's own Python (`GenericPackHost`, `build_relationship_view`) in a
+  harness subprocess; the author used them as given and did not write that code. This remains the same gap the
+  scripted trial named, now disclosed rather than hidden inside the author.
+- The hosts are fixtures written for this trial. They read declarations by scanning the installed collection and
+  the project's disable list themselves, because a pack may not import `astrid.core`
+  (the installer refuses it) and the public `astrid.pack_api` exports no extension registry. They are not
+  Astrid's registry and do not model shadowing or quarantine.
+- The author model is one DeepSeek V4.1 session on the supervisor's machine; no human author ran. The isolation
+  is instruction plus audit, not a sandbox.
+- The product was the editable install at the pinned Agent commit, with no Runtime, no App transport and no
+  production pin.
 
-Not proved here, and left to the card's dependants: the App transport and the Runtime
-connection (PK-9-runtime, PK-9-agent, PK-9-app and PK-3), the production pins and bundled sources (PK-10), the installed
-Steerable Motion contract itself, and any live GPU or generation path. The trial is a
-CPU-only, fixture-only session: no host source was edited and no contribution code was
-imported by the relationship view. The author is scripted, not a separate human or
-model session.
+**Claims left:** the App/Runtime route and its install, update and removal consent (PK-3, PK-9-runtime,
+PK-9-agent, PK-9-app); production pins and bundled sources (PK-10); the installed Steerable Motion contract; any
+live GPU or generation path; and a public command for the relationship view and for running a pack action, which
+this product does not offer.
 
 ## Reproduce
 
 ```bash
-bash scripts/worker-env/agent-setup.sh            # the approved local test install
-<installed venv>/bin/python plans/142-pack-relationships/evidence/independent_author/run_trial.py \
-  --product <astrid-agent checkout> --workspace <empty dir> --out <transcript.json> --fresh
+bash scripts/worker-env/agent-setup.sh                                  # approved local test install
+PY=<installed venv>/bin/python
+$PY plans/142-pack-relationships/evidence/independent_author/run_trial.py prepare \
+    --product <astrid-agent checkout at the pin> --workspace <empty dir>
+# start a fresh model session with independent_author/brief.md, its workspace set, then:
+$PY plans/142-pack-relationships/evidence/independent_author/run_trial.py session --history <session jsonl> \
+    --agent <agent id> --started-by <supervisor> --out independent_author/author-session.json
+$PY plans/142-pack-relationships/evidence/independent_author/run_trial.py finalize --workspace <dir> \
+    --session independent_author/author-session.json --out independent_author/transcript.json
 python3 -m unittest plans/142-pack-relationships/evidence/test_independent_author.py
 ```
 
-`run_trial.py` prints one line per check and writes the transcript; it exits non-zero if
-any check fails. The committed transcript is the session recorded above, with the throwaway
-workspace and product paths replaced by `<workspace>` and `<product>`.
+`finalize` prints one line per check and exits non-zero if any fails. A new session will choose different
+names and colours; the checks assert behaviour, not the committed values.

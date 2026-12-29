@@ -1,0 +1,18 @@
+schema_version: 3
+id: harbour_chart
+name: Harbour Chart
+version: 1.0.0
+pack_api: '2.3'
+description: Four harbour colours the chart host draws beside its charts.
+domain: general
+stability: experimental
+support: project
+documentation:
+  kind: skill
+  path: docs/SKILL.md
+agent:
+  purpose: Offer the harbour palette to the chart host's palette point.
+  normal_entrypoints: []
+dependencies:
+  packs:
+  - chart_tool

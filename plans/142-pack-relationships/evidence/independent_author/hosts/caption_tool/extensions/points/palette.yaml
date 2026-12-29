@@ -1,0 +1,17 @@
+description: A named palette a caption host renders beside its own output.
+version: 2
+min_supported: 1
+side: client
+cardinality: many
+effects_allowed: [none, read]
+protocol: data
+schema:
+  type: object
+  additionalProperties: false
+  required: [colors]
+  properties:
+    colors:
+      type: array
+      minItems: 1
+      items: {type: string, minLength: 1}
+    label: {type: string, minLength: 1}

@@ -1,0 +1,591 @@
+{
+  "packs": [
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [
+        {
+          "contribution": "harbour_caption.harbour",
+          "key": "harbour",
+          "owner": "caption_tool",
+          "pack_id": "harbour_caption",
+          "point": "caption_tool.palette",
+          "state": "active"
+        }
+      ],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "caption_tool",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "caption_tool.render"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [
+        "harbour_caption"
+      ],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "chart_tool",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "chart_tool.render"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [
+        {
+          "contribution": "cloud_tools.modal",
+          "key": "modal",
+          "owner": "generation",
+          "pack_id": "cloud_tools",
+          "point": "generation.machine",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "cloud_tools",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "cloud_tools status"
+        },
+        {
+          "active": false,
+          "id": "cloud_tools emit-overlay"
+        },
+        {
+          "active": false,
+          "id": "cloud_tools deploy"
+        },
+        {
+          "active": false,
+          "id": "cloud_tools sync-models"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [
+        "generation"
+      ],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "developer",
+      "public_entries": [],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [
+        {
+          "contribution": "cloud_tools.modal",
+          "key": "modal",
+          "owner": "generation",
+          "pack_id": "cloud_tools",
+          "point": "generation.machine",
+          "state": "active"
+        },
+        {
+          "contribution": "generation.builtin",
+          "key": "builtin",
+          "owner": "generation",
+          "pack_id": "generation",
+          "point": "generation.defaults",
+          "state": "active"
+        },
+        {
+          "contribution": "runpod.runpod",
+          "key": "runpod",
+          "owner": "generation",
+          "pack_id": "runpod",
+          "point": "generation.machine",
+          "state": "active"
+        },
+        {
+          "contribution": "vibecomfy.comfyui",
+          "key": "comfyui",
+          "owner": "generation",
+          "pack_id": "vibecomfy",
+          "point": "generation.engine",
+          "state": "active"
+        },
+        {
+          "contribution": "wan2gp.wan2gp",
+          "key": "wan2gp",
+          "owner": "generation",
+          "pack_id": "wan2gp",
+          "point": "generation.engine",
+          "state": "active"
+        }
+      ],
+      "extends": [
+        {
+          "contribution": "generation.builtin",
+          "key": "builtin",
+          "owner": "generation",
+          "pack_id": "generation",
+          "point": "generation.defaults",
+          "state": "active"
+        },
+        {
+          "contribution": "generation.transcription",
+          "key": "transcription",
+          "owner": "vibecomfy",
+          "pack_id": "generation",
+          "point": "vibecomfy.workflows",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "generation",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "generation.generate_image"
+        },
+        {
+          "active": false,
+          "id": "generation.generate_image_upscale"
+        },
+        {
+          "active": false,
+          "id": "generation.generate_video"
+        },
+        {
+          "active": false,
+          "id": "generation.generate_image_openai"
+        },
+        {
+          "active": false,
+          "id": "generation.generate_audio"
+        },
+        {
+          "active": false,
+          "id": "generation.generate_speech"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [
+        "cloud_tools"
+      ],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [
+        {
+          "contribution": "h3_av.h3",
+          "key": "h3",
+          "owner": "vibecomfy",
+          "pack_id": "h3_av",
+          "point": "vibecomfy.workflows",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "h3_av",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "generate video --entry h3"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [
+        "h3_nkd_steering"
+      ],
+      "required_by": [],
+      "requires": [
+        "vibecomfy"
+      ],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [
+        {
+          "contribution": "harbour_caption.harbour",
+          "key": "harbour",
+          "owner": "caption_tool",
+          "pack_id": "harbour_caption",
+          "point": "caption_tool.palette",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "harbour_caption",
+      "public_entries": [],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [
+        "caption_tool"
+      ],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "hivemind",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "hivemind.search"
+        },
+        {
+          "active": false,
+          "id": "hivemind.get_item"
+        },
+        {
+          "active": false,
+          "id": "hivemind.refresh_media"
+        },
+        {
+          "active": false,
+          "id": "hivemind.contribute"
+        },
+        {
+          "active": false,
+          "id": "hivemind.ingest_article"
+        },
+        {
+          "active": false,
+          "id": "hivemind.ingest_workflow"
+        },
+        {
+          "active": false,
+          "id": "hivemind.ingest_youtube"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "local",
+      "public_entries": [],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "rendering",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "rendering.render"
+        },
+        {
+          "active": false,
+          "id": "rendering.sprite_sheet"
+        },
+        {
+          "active": false,
+          "id": "rendering.timeline_export_plan"
+        },
+        {
+          "active": false,
+          "id": "rendering.timeline_prepare_import"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [
+        {
+          "contribution": "runpod.runpod",
+          "key": "runpod",
+          "owner": "generation",
+          "pack_id": "runpod",
+          "point": "generation.machine",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "runpod",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "runpod.session"
+        },
+        {
+          "active": false,
+          "id": "runpod.provision"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "setup",
+      "public_entries": [],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "timeline",
+      "public_entries": [],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [],
+      "installed": false,
+      "origin": null,
+      "pack_id": "training",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "training.training_run"
+        },
+        {
+          "active": false,
+          "id": "training.dataset_build"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [
+        {
+          "contribution": "generation.transcription",
+          "key": "transcription",
+          "owner": "vibecomfy",
+          "pack_id": "generation",
+          "point": "vibecomfy.workflows",
+          "state": "active"
+        },
+        {
+          "contribution": "h3_av.h3",
+          "key": "h3",
+          "owner": "vibecomfy",
+          "pack_id": "h3_av",
+          "point": "vibecomfy.workflows",
+          "state": "active"
+        }
+      ],
+      "extends": [
+        {
+          "contribution": "vibecomfy.comfyui",
+          "key": "comfyui",
+          "owner": "generation",
+          "pack_id": "vibecomfy",
+          "point": "generation.engine",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "vibecomfy",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "vibecomfy.import"
+        },
+        {
+          "active": false,
+          "id": "vibecomfy.inspect"
+        },
+        {
+          "active": false,
+          "id": "vibecomfy.edit"
+        },
+        {
+          "active": false,
+          "id": "vibecomfy.run"
+        },
+        {
+          "active": false,
+          "id": "vibecomfy.validate"
+        },
+        {
+          "active": false,
+          "id": "vibecomfy.video_enhance"
+        },
+        {
+          "active": false,
+          "id": "vibecomfy.character_animation"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [
+        "h3_av"
+      ],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    },
+    {
+      "calls": [],
+      "commit": null,
+      "digest": null,
+      "extended_by": [],
+      "extends": [
+        {
+          "contribution": "wan2gp.wan2gp",
+          "key": "wan2gp",
+          "owner": "generation",
+          "pack_id": "wan2gp",
+          "point": "generation.engine",
+          "state": "active"
+        }
+      ],
+      "installed": false,
+      "origin": null,
+      "pack_id": "wan2gp",
+      "public_entries": [
+        {
+          "active": false,
+          "id": "wan2gp.generate_video"
+        },
+        {
+          "active": false,
+          "id": "wan2gp.validate_settings"
+        }
+      ],
+      "recommended_by": [],
+      "recommends": [],
+      "required_by": [],
+      "requires": [],
+      "source": null,
+      "used_by": []
+    }
+  ],
+  "problems": [],
+  "revision": 0,
+  "transaction_id": null,
+  "version": 1
+}
