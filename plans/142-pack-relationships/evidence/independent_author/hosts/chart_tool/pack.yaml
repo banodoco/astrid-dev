@@ -1,0 +1,42 @@
+schema_version: 3
+id: chart_tool
+name: Chart tool
+version: 1.0.0
+pack_api: '2.3'
+description: A host that renders every palette contributed to its chart_tool.palette point.
+domain: general
+stability: experimental
+support: project
+documentation:
+  kind: skill
+  path: docs/SKILL.md
+agent:
+  purpose: Render the palettes contributed to the chart_tool.palette point as one image.
+  normal_entrypoints:
+  - chart_tool.render
+actions:
+  render:
+    name: Render palettes
+    version: 1.0.0
+    description: Render one image from every active contribution to chart_tool.palette.
+    invocation:
+      kind: python
+      path: actions/render.py
+      function: run
+    inputs: []
+    outputs:
+    - name: image
+      type: file
+      mode: create
+      path_template: '{out}/render.png'
+      artifact_type: image/png
+    metadata:
+      adapter_family: cpu
+      resource_keys: [cpu]
+      project_scope: optional
+    resources:
+    - kind: implementation
+      path: actions/render.py
+resources:
+- kind: documentation
+  path: docs/SKILL.md

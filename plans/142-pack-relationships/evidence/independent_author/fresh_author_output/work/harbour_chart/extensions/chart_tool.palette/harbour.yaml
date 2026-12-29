@@ -1,0 +1,10 @@
+api: 2
+summary: Four harbour colours for the chart host.
+example: chart_tool.palette harbour
+effects: none
+label: harbour
+colors:
+- '#0b3d5c'
+- '#f2c14e'
+- '#e8e6df'
+- '#a63d2f'

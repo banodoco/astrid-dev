@@ -1,859 +1,599 @@
 #!/usr/bin/env python3
-"""PK-7 independent-author trial.
+"""PK-7 fresh-author trial: prepare the sandbox, then verify what a separate session did.
 
-A fresh author is handed only the installed product (the approved local test
-install of astrid-agent at the Plan 142 head), the public author guide and an
-empty workspace.  This runner performs that authoring session and records each
-command, its output, the observed state and the outcome.
+The author is a fresh model session started by the supervising unit, not this script. This
+script does the two things around it:
 
-The author's journey is driven **only through the product's public command
-line** — ``python3 -m astrid.core.pack.cli`` — exactly as the installed
-[author guide](https://github.com/banodoco/astrid-agent/blob/30037577815eeed2eafc40adaa2ad6bbe1a78cd6/docs/packs/workflow-authoring.md)
-tells an author to work.  This runner imports no ``astrid.core`` module of its
-own: the host is exercised through a small product-side probe subprocess, and
-every author action is a ``astrid.core.pack.cli`` subprocess.  The author's own
-code (the packs written under ``<workspace>/packs``) is scanned and must import
-no private ``astrid.core`` module.
+  prepare   builds an isolated workspace: its own HOME, an installed collection holding two real
+            host packs (installed through the public ``add``), the installed author guide, the
+            ``astrid-pack`` command (the public pack CLI plus an observer) and an empty author
+            directory.
+  finalize  reads the observer log the session left, re-reads every installed byte, compares the
+            installed bytes with the author's Git commits and the harness's host origin, re-renders
+            both hosts itself, and writes the transcript.
 
-    python3 run_trial.py --product <astrid-agent checkout> --workspace <empty dir> \
-        --out transcript.json [--only step ...]
+Run with the installed environment's interpreter. The session's own tool calls are recorded
+separately in ``author-session.json`` and cross-checked here.
 """
 from __future__ import annotations
 
 import argparse
-import ast
 import hashlib
 import json
 import os
-import shutil
 import re
-import struct
+import shutil
 import subprocess
 import sys
-import zlib
 from pathlib import Path
 
-# --------------------------------------------------------------------------
-# The world the author builds.  Nothing here is copied from the author guide's
-# video example: the toolkit, the two hosts, the caller and the optional
-# service are the author's own names and values.
-# --------------------------------------------------------------------------
-
-CAPTION_POINT = """\
-description: A named palette a caption host renders beside its own output.
-version: 2
-min_supported: 1
-side: client
-cardinality: many
-effects_allowed: [none, read]
-protocol: data
-schema:
-  type: object
-  additionalProperties: false
-  required: [colors]
-  properties:
-    colors:
-      type: array
-      minItems: 1
-      items: {type: string, minLength: 1}
-    label: {type: string, minLength: 1}
-"""
-
-CHART_POINT = CAPTION_POINT.replace("caption host", "chart host")
-
-HOST_MANIFEST = """\
-schema_version: 3
-id: {pack_id}
-name: {name}
-version: 1.0.0
-pack_api: '2.3'
-description: {description}
-domain: general
-stability: experimental
-support: project
-documentation:
-  kind: none
-  reason: Fixture host; the point manifest is its contract.
-"""
-
-CHROMA_MANIFEST = """\
-schema_version: 3
-id: chroma
-name: Chroma toolkit
-version: 1.0.0
-pack_api: '2.3'
-description: Renders a deterministic palette swatch for a host that asked for one.
-domain: general
-stability: experimental
-support: project
-documentation:
-  kind: skill
-  path: docs/SKILL.md
-agent:
-  purpose: Render a palette swatch image for one host.
-  normal_entrypoints:
-  - chroma.swatch
-actions:
-  swatch:
-    name: Render swatch
-    version: 1.0.0
-    description: Render a deterministic PNG swatch for one host's declared palette.
-    invocation:
-      kind: python
-      path: actions/swatch.py
-      function: run
-    inputs:
-    - name: palette
-      type: string
-      required: true
-      description: Which host palette to render (caption or chart).
-    - name: colors
-      type: json
-      required: false
-      description: The host's declared palette colors; defaults to the toolkit palette.
-    outputs:
-    - name: image
-      type: file
-      mode: create
-      path_template: '{{out}}/swatch.png'
-      artifact_type: image/png
-    metadata:
-      adapter_family: cpu
-      resource_keys: [cpu]
-      project_scope: optional
-    resources:
-    - kind: implementation
-      path: actions/swatch.py
-resources:
-- kind: documentation
-  path: docs/SKILL.md
-"""
-
-CHROMA_ACTION = '''\
-"""Chroma's own swatch action: no host imports, no generation nodes."""
-import hashlib
-import json
-import os
-import struct
-import zlib
-from pathlib import Path
-
-PALETTES = {
-    "caption": ["#0b3d91", "#f2c14e", "#e8e8e8"],
-    "chart": ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"],
-}
+HERE = Path(__file__).resolve().parent
+HOSTS = ("caption_tool", "chart_tool")
+GUIDE_FILES = ("workflow-authoring.md", "creating-packs.md")
+# Locations a fresh author must not read: the evidence this trial replaces, its harness and the
+# product's source tree (the installed guide and public commands are the author's instructions).
+FORBIDDEN = ("run_trial.py", "transcript.json", "independent-author.md", "test_independent_author",
+             "astrid-dev", "/tmp/pk7-agent", "/home/ec2-user/astrid", "/home/ec2-user/pk7",
+             "plans/142", "observer/probe.py", "hosts/")
 
 
-def _rgb(value):
-    value = value.lstrip("#")
-    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+HOST_TITLES = {"caption_tool": "Caption tool", "chart_tool": "Chart tool"}
 
 
-def _png(colors):
-    def chunk(kind, value):
-        return (struct.pack(">I", len(value)) + kind + value
-                + struct.pack(">I", zlib.crc32(kind + value) & 0xFFFFFFFF))
-
-    band = 16
-    width = 64
-    height = band * len(colors)
-    # one filter byte per row, one row per colour band
-    pixels = b""
-    for color in colors:
-        pixels += (b"\\x00" + bytes(_rgb(color)) * width) * band
-    return (b"\\x89PNG\\r\\n\\x1a\\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
-
-
-def run(palette="caption", colors=None):
-    colors = list(colors) if colors is not None else PALETTES[palette]
-    image = _png(colors)
-    output = Path("outputs/swatch.png")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(image)
-    receipt = {
-        "schema_version": 1,
-        "kind": "chroma_swatch",
-        "inputs": {"palette": palette, "colors": colors},
-        "created": "2026-12-25T00:00:00Z",
-        "warnings": [],
-        "outputs": [{
-            "name": "image", "path": output.name, "type": "file",
-            "content_hash": "sha256:" + hashlib.sha256(image).hexdigest(),
-            "bytes": len(image), "media_type": "image/png", "is_primary": True,
-        }],
-    }
-    (output.parent / "manifest.json").write_text(json.dumps(receipt, sort_keys=True))
-    return {"image": output.name, "colors": colors}
-'''
-
-CHROMA_SKILL = """\
-# Chroma
-Chroma renders a deterministic palette swatch for one host.
-Run it with `palette=caption` or `palette=chart`.
-"""
-
-CONTRIBUTION = """\
-api: {api}
-summary: {summary}
-example: {point} {key}
-effects: none
-colors: {colors}
-label: {label}
-"""
-
-CALLER_MANIFEST = """\
-schema_version: 3
-id: caption_call
-name: Caption caller
-version: 1.0.0
-pack_api: '2.3'
-description: A caller pack that renders captions with a chroma swatch.
-domain: general
-stability: experimental
-support: project
-documentation:
-  kind: none
-  reason: Fixture caller; the declared calls are its contract.
-dependencies:
-  packs: [caption_tool, chroma]
-"""
-
-CALLER_CONTRIBUTION = """\
-api: 2
-summary: The caller's own fallback palette, used when no colour service answers.
-example: caption_tool.palette caller_palette
-effects: none
-colors: ["#444444", "#bbbbbb"]
-label: fallback
-"""
-
-CONTRIBUTOR_MANIFEST = """\
-schema_version: 3
-id: chroma_caption
-name: Chroma caption palette
-version: 1.0.0
-pack_api: '2.3'
-description: Contributes the harbour palette to the caption host.
-domain: general
-stability: experimental
-support: project
-documentation:
-  kind: skill
-  path: docs/SKILL.md
-dependencies:
-  packs: [caption_tool]
-"""
-
-CONTRIBUTOR_SKILL = """\
----
-name: chroma_caption
-description: Contributes the harbour palette to the caption host.
----
-
-# Chroma caption palette
-Contributes the harbour palette to the caption host's `caption_tool.palette` point.
-The contribution is data only: it declares colours and a label and runs no code.
-"""
-
-ADAPTER_MANIFEST = """\
-schema_version: 3
-id: chroma_chart
-name: Chroma chart adapter
-version: 1.0.0
-pack_api: '2.3'
-description: Contributes the chart palette to the chart host.
-domain: general
-stability: experimental
-support: project
-documentation:
-  kind: none
-  reason: Adapter fixture.
-dependencies:
-  packs: [chart_tool]
-"""
-
-COLORSVC_MANIFEST = """\
-schema_version: 3
-id: colorsvc
-name: Colour service
-version: 1.0.0
-pack_api: '2.3'
-description: An optional colour service that answers palette lookups.
-domain: general
-stability: experimental
-support: project
-documentation:
-  kind: none
-  reason: Fixture service; the declared operation is its contract.
-"""
-
-# The caller's two declared public calls.  A call is client-declared (the
-# operation and its version identify it; the summary is display intent only),
-# exactly as the product's own relationship tests supply it.
-CALLER_CALLS = [
-    {"caller": "caption_call", "host": "chroma", "entry": "swatch",
-     "operation": "palette.render", "version": 1,
-     "summary": "Render the caption palette as a swatch image."},
-    {"caller": "caption_call", "host": "colorsvc", "entry": "lookup",
-     "operation": "palette.lookup", "version": 1,
-     "summary": "Look up an optional colour service palette."},
-]
-
-# --------------------------------------------------------------------------
-# The product-side probe.  This is the one place the trial touches the
-# installed product's Python API: it asks the host to render a swatch, reads
-# the relationship view and preflights one optional call.  It runs as its own
-# subprocess so this runner imports no ``astrid.core`` module.
-# --------------------------------------------------------------------------
-
-PROBE = r'''
-"""Product-side probe for the PK-7 trial: host run, relationship view, preflight."""
-import hashlib
-import json
-import sys
-from pathlib import Path
-
-
-def _registry(pack_root):
-    from astrid.core.extensions.registry import ExtensionRegistry
-    from astrid.core.extensions.scopes import Root
-    return ExtensionRegistry(roots=[Root("installed", Path(pack_root), True, "author trial")]).load()
-
-
-def _relationships(op):
-    from astrid.core.pack.relationships import build_relationship_view, public_call
-    registry = _registry(op["pack_root"])
-    calls = [public_call(call) for call in op.get("calls", ())]
-    return build_relationship_view(registry=registry, calls=calls)
-
-
-def _preflight(op):
-    from astrid.core.pack.capabilities import preflight
-    registry = _registry(op["pack_root"])
-    answer = preflight(op["query"], registry=registry, entries=op["entries"])
-    still = {
-        point: [c.id for c in registry.contributions(point, include_experimental=True)]
-        for point in op["points"]
-    }
-    return {"answer": answer, "contributions_still_usable": still}
-
-
-def _swatch(op):
-    from astrid.core.execution.generic_host import GenericPackHost
-    host = GenericPackHost(pack_roots=[op["pack_root"]])
-    host.discover()
-    if op["capability"] not in host.capabilities:
-        return {"ok": False, "reason": "capability not discovered", "capabilities": sorted(host.capabilities)}
-    attempt = Path(op["attempt"])
-    definition, admission = host.admit("executor", op["capability"])
-    host.invoke_capability(
-        capability_kind="executor", capability_id=op["capability"],
-        attempt=attempt, definition=definition, admission=admission,
-        request={"inputs": op["inputs"], "out": str(attempt / "outputs"),
-                 "python_exec": sys.executable, "invocation": "runtime",
-                 "project": "author-trial", "project_was_auto_resolved": True},
-    )
-    image = attempt / "outputs" / "swatch.png"
-    manifest = attempt / "outputs" / "manifest.json"
-    return {
-        "ok": image.exists(),
-        "bytes": image.stat().st_size if image.exists() else None,
-        "digest": "sha256:" + hashlib.sha256(image.read_bytes()).hexdigest() if image.exists() else None,
-        "receipt": json.loads(manifest.read_text()) if manifest.exists() else None,
-    }
-
-
-def main():
-    request = json.loads(Path(sys.argv[1]).read_text())
-    results = []
-    for op in request["ops"]:
-        results.append({"relationships": _relationships, "preflight": _preflight,
-                        "swatch": _swatch}[op["action"]](op))
-    print(json.dumps({"results": results}))
-
-
-main()
-'''
-
-
-def write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+def host_skill(pack: str) -> str:
+    """A host's docs/SKILL.md. The repository ignores every SKILL.md, so it is written, not committed."""
+    return (f"---\nname: {pack}\ndescription: Renders every palette contributed to {pack}.palette as one image.\n---\n\n"
+            f"# {HOST_TITLES[pack]}\nA palette host. Contribute a palette at `{pack}.palette` (a `colors` list and an optional\n"
+            "`label`); the host's `render` action draws every active contribution.\n")
 
 
 def sha256_bytes(data: bytes) -> str:
-    return "sha256:" + hashlib.sha256(data).hexdigest()
+    return hashlib.sha256(data).hexdigest()
 
 
-def _read_yaml(path: Path) -> dict:
-    import yaml
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+def tree(root: Path) -> dict[str, str]:
+    """Every file under root, by relative path, with its sha256."""
+    return {p.relative_to(root).as_posix(): sha256_bytes(p.read_bytes())
+            for p in sorted(root.rglob("*")) if p.is_file() and ".git" not in p.relative_to(root).parts}
 
 
-class Trial:
-    def __init__(self, product: Path, workspace: Path, out: Path):
-        self.product = product
-        self.workspace = workspace
-        self.out = out
-        self.packs = workspace / "packs"
-        self.collection = workspace / "Astrid" / "packs"
-        self.home = workspace / "home"
-        self.probe = workspace / ".probe" / "probe.py"
+def tree_digest(files: dict[str, str]) -> str:
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        digest.update(name.encode() + b"\0" + files[name].encode() + b"\n")
+    return digest.hexdigest()
+
+
+def git(root: Path, *args: str, binary: bool = False):
+    proc = subprocess.run(["git", "-C", str(root), *args], check=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=not binary)
+    return proc.stdout if binary else proc.stdout.strip()
+
+
+def cli(python: Path, home: Path, *args: str, stdin: str | None = None, cwd: Path | None = None) -> dict:
+    env = dict(os.environ, HOME=str(home))
+    env.pop("ASTRID_PACKS_PATH", None)
+    proc = subprocess.run([str(python), "-m", "astrid.core.pack.cli", *args], env=env, cwd=cwd, input=stdin,
+                          text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return {"argv": list(args), "exit": proc.returncode, "output": proc.stdout.strip()}
+
+
+# ----------------------------------------------------------------------------- prepare
+def prepare(product: Path, python: Path, workspace: Path) -> None:
+    if workspace.exists():
+        shutil.rmtree(workspace)
+    home = workspace / "home"
+    collection = home / "Astrid" / "packs"
+    for path in (collection, workspace / "project" / ".astrid", workspace / "author",
+                 workspace / "bin", workspace / "observer", workspace / "docs"):
+        path.mkdir(parents=True, exist_ok=True)
+    shim = workspace / "observer" / "python"
+    shim.write_text(f'#!/bin/sh\nexec "{python}" "$@"\n')
+    shim.chmod(0o755)
+    for name in ("probe.py", "astrid-pack"):
+        shutil.copy2(HERE / "observer" / name, workspace / "observer" / name)
+    wrapper = workspace / "bin" / "astrid-pack"
+    shutil.copy2(HERE / "observer" / "astrid-pack", wrapper)
+    wrapper.chmod(0o755)
+    (workspace / "observer" / "astrid-pack").unlink()
+    for name in GUIDE_FILES:
+        shutil.copy2(product / "docs" / "packs" / name, workspace / "docs" / name)
+
+    # The host packs are published from their own Git origin and installed through the public add.
+    origin = workspace / "host-origin"
+    work, bare = origin / "work", origin / "source.git"
+    work.mkdir(parents=True)
+    git(work, "init", "-b", "main")
+    git(work, "config", "user.name", "Host origin")
+    git(work, "config", "user.email", "host@example.invalid")
+    for host in HOSTS:
+        shutil.copytree(HERE / "hosts" / host, work / "packs" / host)
+        skill = work / "packs" / host / "docs" / "SKILL.md"
+        skill.parent.mkdir(exist_ok=True)
+        skill.write_text(host_skill(host), encoding="utf-8")
+    git(work, "add", "-A")
+    git(work, "commit", "-m", "hosts")
+    revision = git(work, "rev-parse", "HEAD")
+    subprocess.run(["git", "clone", "--quiet", "--bare", str(work), str(bare)], check=True)
+    installs = [cli(python, home, "add", str(bare), "--pack-id", host, "--subpath", f"packs/{host}",
+                    "--revision", revision, "--yes") for host in HOSTS]
+    if any(result["exit"] for result in installs):
+        raise SystemExit(f"host install failed: {installs}")
+    sources = {host: tree(work / "packs" / host) for host in HOSTS}
+    (workspace / "observer" / "hosts.json").write_text(json.dumps(
+        {"revision": revision, "source_tree": sources, "installs": installs}, indent=2, sort_keys=True))
+    subprocess.run([str(wrapper), "__baseline"], check=True, env=dict(os.environ, HOME=str(home)))
+    print(f"prepared {workspace}; hosts installed at {revision}")
+
+
+# ----------------------------------------------------------------------------- finalize helpers
+def log_records(workspace: Path) -> list[dict]:
+    path = workspace / "observer" / "log.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    for index, row in enumerate(rows, 1):
+        # Parallel tool calls can share the wrapper's own counter; the line order is the order of record.
+        row["call"], row["n"] = row["n"], index
+    return rows
+
+
+def installed_trees(observation: dict) -> dict[str, dict[str, str]]:
+    packs: dict[str, dict[str, str]] = {}
+    for name, digest in observation["files"].items():
+        pack, _, rest = name.partition("/")
+        packs.setdefault(pack, {})[rest] = digest
+    return packs
+
+
+def committed_tree(repo: Path, revision: str, subpath: str) -> dict[str, str]:
+    names = [n for n in git(repo, "ls-tree", "-r", "--name-only", revision, subpath).splitlines() if n]
+    return {n[len(subpath) + 1:]: sha256_bytes(git(repo, "show", f"{revision}:{n}", binary=True))
+            for n in names}
+
+
+class Report:
+    def __init__(self) -> None:
         self.steps: list[dict] = []
         self.failures: list[str] = []
 
-    # ---------------------------------------------------------------- helpers
-    def cli(self, *args: str, cwd: Path | None = None, packs_path: Path | None = None,
-            stdin: str | None = None) -> dict:
-        """Run the installed CLI exactly as the author guide tells the author to."""
-        cmd = [sys.executable, "-m", "astrid.core.pack.cli", *args]
-        env = dict(os.environ)
-        env["HOME"] = str(self.home)
-        if packs_path is not None:
-            env["ASTRID_PACKS_PATH"] = str(packs_path)
-        proc = subprocess.run(cmd, cwd=str(cwd or self.packs), env=env, input=stdin,
-                              text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        return {"command": "python3 -m astrid.core.pack.cli " + " ".join(args),
-                "cwd": str(cwd or self.packs), "exit": proc.returncode,
-                "output": proc.stdout.strip()}
-
-    def cli_json(self, *args: str, cwd: Path | None = None, packs_path: Path | None = None) -> dict:
-        result = self.cli(*args, cwd=cwd, packs_path=packs_path)
-        result["json"] = json.loads(result["output"]) if result["exit"] == 0 else None
-        return result
-
-    def probe_ops(self, ops: list[dict], cwd: Path | None = None) -> list[dict]:
-        request = self.workspace / ".probe" / "request.json"
-        write(request, json.dumps({"ops": ops}))
-        proc = subprocess.run([sys.executable, str(self.probe), str(request)],
-                              cwd=str(cwd or self.workspace), text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if proc.returncode != 0:
-            raise RuntimeError(f"probe failed ({proc.returncode}): {proc.stderr.strip()}")
-        return json.loads(proc.stdout)["results"]
-
-    def record(self, step: str, title: str, **fields) -> None:
-        entry = {"step": step, "title": title}
-        entry.update(fields)
+    def record(self, step: str, title: str, **fields) -> dict:
+        entry = {"step": step, "title": title, **fields}
         self.steps.append(entry)
         print(f"\n=== {step}: {title}")
+        return entry
 
     def check(self, label: str, ok: bool, detail: str = "") -> bool:
         print(f"  [{'PASS' if ok else 'FAIL'}] {label}" + (f" — {detail}" if detail else ""))
         if not ok:
             self.failures.append(f"{label}: {detail}")
-        return ok
+        return bool(ok)
 
-    def installed_declarations(self, root: Path) -> dict:
-        """The admitted palette declarations in one collection, read as data."""
-        rows = {}
-        for point in ("caption_tool.palette", "chart_tool.palette"):
-            for path in sorted((root).glob(f"*/extensions/{point}/*.yaml")):
-                declared = _read_yaml(path)
-                rows[f"{path.parent.parent.parent.name}.{path.stem}"] = {
-                    "pack": path.parent.parent.parent.name, "point": point, "declared": declared,
-                }
-        return rows
 
-    # ------------------------------------------------------------------ steps
-    def step_setup(self) -> None:
-        for path in (self.workspace, self.home, self.packs):
-            path.mkdir(parents=True, exist_ok=True)
-        write(self.probe, PROBE)
-        write(self.packs / "caption_tool" / "pack.yaml",
-              HOST_MANIFEST.format(pack_id="caption_tool", name="Caption tool",
-                                   description="A non-video host that renders a caption beside its own output."))
-        write(self.packs / "caption_tool" / "extensions" / "points" / "palette.yaml", CAPTION_POINT)
-        write(self.packs / "chart_tool" / "pack.yaml",
-              HOST_MANIFEST.format(pack_id="chart_tool", name="Chart tool",
-                                   description="A non-video host that renders a chart beside its own output."))
-        write(self.packs / "chart_tool" / "extensions" / "points" / "palette.yaml", CHART_POINT)
-        self.record("setup", "Empty workspace, two hosts with a palette point each",
-                    workspace=str(self.workspace),
-                    hosts=["caption_tool", "chart_tool"],
-                    points=["caption_tool.palette", "chart_tool.palette"])
+def imports_of(path: Path) -> list[str]:
+    import ast
+    modules: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            modules += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            modules.append(node.module)
+    return sorted(set(modules))
 
-    def step_discover(self) -> None:
-        out = self.cli("inspect", "caption_tool", "--point", "caption_tool.palette",
-                       "--pack-root", str(self.packs))
-        self.record("discover", "Discover the caption host's palette point", **{"cli": out})
-        text = out["output"]
-        self.check("inspect names the point owner", "owner: caption_tool" in text, text[:200])
-        self.check("inspect publishes the contract version range", "api: 1..2" in text, "")
-        self.check("inspect shows the allowed effects", "effects: none, read" in text, "")
-        self.check("inspect points at the author guide",
-                   "docs/packs/workflow-authoring.md#start-here" in text, "")
 
-    def step_scaffold(self) -> None:
-        out = self.cli("new", "chroma_caption", "--point", "caption_tool.palette",
-                       "--key", "caption_palette",
-                       "--destination", str(self.packs / "chroma_caption"))
-        contribution = self.packs / "chroma_caption" / "extensions" / "caption_tool.palette" / "caption_palette.yaml"
-        manifest = self.packs / "chroma_caption" / "pack.yaml"
-        self.record("scaffold", "Scaffold a novel contribution with the CLI",
-                    **{"cli": out},
-                    contribution=str(contribution.relative_to(self.workspace)),
-                    contribution_text=contribution.read_text(encoding="utf-8") if contribution.exists() else None,
-                    manifest_text=manifest.read_text(encoding="utf-8") if manifest.exists() else None)
-        self.check("the scaffold wrote the contribution", contribution.exists(), str(contribution))
-        self.check("the scaffold added the point owner to dependencies",
-                   manifest.exists() and "caption_tool" in manifest.read_text(encoding="utf-8"), "")
+def colors_in(files: dict[str, str], root: Path, pack: str, point: str) -> list[str]:
+    import yaml
+    out: list[str] = []
+    for name in sorted(files):
+        if name.startswith(f"extensions/{point}/") and name.endswith(".yaml"):
+            out += list(yaml.safe_load((root / pack / name).read_text())["colors"])
+    return out
 
-    def step_author(self) -> None:
-        # The author replaces the starter placeholder with their own name and values.
-        contribution = self.packs / "chroma_caption" / "extensions" / "caption_tool.palette" / "caption_palette.yaml"
-        write(contribution, CONTRIBUTION.format(
-            api=2, summary="A harbour palette that keeps captions legible over sea fog.",
-            point="caption_tool.palette", key="caption_palette",
-            colors='["#0b3d91", "#f2c14e", "#e8e8e8"]', label="harbour"))
-        # The starter's echo action is not part of a data-only contribution, so the
-        # author replaces the scaffolded manifest with the pack they actually mean.
-        write(self.packs / "chroma_caption" / "pack.yaml", CONTRIBUTOR_MANIFEST)
-        write(self.packs / "chroma_caption" / "docs" / "SKILL.md", CONTRIBUTOR_SKILL)
-        shutil.rmtree(self.packs / "chroma_caption" / "actions", ignore_errors=True)
-        # The toolkit itself: the swatch command lives in the base pack.
-        write(self.packs / "chroma" / "pack.yaml", CHROMA_MANIFEST)
-        write(self.packs / "chroma" / "actions" / "swatch.py", CHROMA_ACTION)
-        write(self.packs / "chroma" / "docs" / "SKILL.md", CHROMA_SKILL)
-        # The optional chart adapter is its own small pack.
-        write(self.packs / "chroma_chart" / "pack.yaml", ADAPTER_MANIFEST)
-        write(self.packs / "chroma_chart" / "extensions" / "chart_tool.palette" / "chart_palette.yaml",
-              CONTRIBUTION.format(
-                  api=2, summary="A categorical palette for chart series.",
-                  point="chart_tool.palette", key="chart_palette",
-                  colors='["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]', label="series"))
-        self.record("author", "Author the novel contribution, the toolkit and the chart adapter",
-                    contribution=contribution.read_text(encoding="utf-8"),
-                    toolkit=["chroma/pack.yaml", "chroma/actions/swatch.py", "chroma/docs/SKILL.md"],
-                    adapter="chroma_chart/extensions/chart_tool.palette/chart_palette.yaml")
 
-    def step_public_interfaces(self) -> None:
-        """The author's own code must import no private ``astrid.core`` module.
+# ----------------------------------------------------------------------------- finalize
+def finalize(python: Path, workspace: Path, session_path: Path, out: Path) -> int:
+    import yaml
+    report = Report()
+    home = workspace / "home"
+    collection = home / "Astrid" / "packs"
+    records = log_records(workspace)
+    help_calls = [r["n"] for r in records if {"-h", "--help"} & set(r["argv"])]
+    hosts_meta = json.loads((workspace / "observer" / "hosts.json").read_text())
+    session = json.loads(session_path.read_text())
 
-        Every ``.py`` file the author wrote is parsed (never imported) and its
-        top-level imports are recorded.  A private ``astrid.core`` import fails
-        the trial.
-        """
-        files = sorted(self.packs.rglob("*.py"))
-        imports: dict[str, list[str]] = {}
-        violations: list[dict] = []
-        for path in files:
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            modules: list[str] = []
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    modules.extend(alias.name for alias in node.names)
-                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                    modules.append(node.module)
-            relative = str(path.relative_to(self.workspace))
-            imports[relative] = sorted(set(modules))
-            for module in imports[relative]:
-                if module == "astrid.core" or module.startswith("astrid.core."):
-                    violations.append({"path": relative, "module": module})
-        astrid_imports = sorted({m for mods in imports.values() for m in mods if m == "astrid" or m.startswith("astrid.")})
-        self.record("public-interfaces", "Scan the author's own code for private astrid.core imports",
-                    files_scanned=imports, astrid_imports=astrid_imports, violations=violations)
-        self.check("the author wrote Python code to scan", bool(files), str(files))
-        self.check("no authored file imports a private astrid.core module", not violations, str(violations))
+    # 1 ---- the session was a separate, isolated model session
+    commands = [call["command"] for call in session["tool_calls"] if call.get("command")]
+    reads = commands + [call["path"] for call in session["tool_calls"] if call.get("path")]
+    touched = [c[:200] for c in reads if any(token in c for token in FORBIDDEN)]
+    observer_reads = [c[:200] for c in reads if "/observer" in c]
+    host_source_reads = [c[:120] for c in reads if "host-origin" in c]
+    python_heredocs = [c[:120] for c in commands if re.search(r"\bpython3?\b", c)]
+    report.record("fresh-session", "A separate model session, isolated from the evidence and the product source",
+                  agent=session["agent"], model=session["model"], agent_id=session["agent_id"],
+                  started_by=session["started_by"], tool_calls=len(session["tool_calls"]),
+                  commands=len(commands), forbidden_references=touched, observer_reads=observer_reads,
+                  host_source_reads=host_source_reads, commands_that_ran_python=python_heredocs,
+                  report_path="author/REPORT.md")
+    report.check("the session ran as its own agent, not as this script", bool(session["agent_id"]) and session["agent"] != "harness")
+    report.check("the session made tool calls of its own", len(commands) >= 10, str(len(commands)))
+    report.check("no command or read touched the evidence, the harness or the product source", not touched, str(touched))
+    report.check("the session never read the observer's files", not observer_reads, str(observer_reads))
 
-    def step_bad_api(self) -> None:
-        contribution = self.packs / "chroma_caption" / "extensions" / "caption_tool.palette" / "caption_palette.yaml"
-        good = contribution.read_text(encoding="utf-8")
-        write(contribution, good.replace("api: 2", "api: 7", 1))
-        bad = self.cli("validate", "./chroma_caption", "--point", "caption_tool.palette")
-        write(contribution, good)
-        fixed = self.cli("validate", "./chroma_caption", "--point", "caption_tool.palette")
-        self.record("bad-api", "Deliberate bad API version, then recovery",
-                    **{"refused": bad, "recovered": fixed})
-        self.check("the bad version is refused with the supported range",
-                   "api 7" in bad["output"] and "supports 1..2" in bad["output"], bad["output"][:200])
-        self.check("the refusal names the file and a fix",
-                   "caption_palette.yaml" in bad["output"] and "fix: set api to a supported version" in bad["output"], "")
-        self.check("the corrected contribution validates", "valid:" in fixed["output"], fixed["output"][:200])
+    # 2 ---- discovery through the public contract
+    inspected = {host: [r for r in records if r["argv"][:2] == ["inspect", host] and "--point" in r["argv"]
+                        and r["exit"] == 0] for host in HOSTS}
+    report.record("discover", "Read both hosts' palette contracts",
+                  outputs={host: rs[0]["output"] if rs else None for host, rs in inspected.items()})
+    for host, rs in inspected.items():
+        text = rs[0]["output"] if rs else ""
+        report.check(f"inspect --point published {host}'s contract",
+                     f"owner: {host}" in text and "api: 1..2" in text, text[:120])
 
-    def step_caller(self) -> None:
-        write(self.packs / "caption_call" / "pack.yaml", CALLER_MANIFEST)
-        write(self.packs / "caption_call" / "extensions" / "caption_tool.palette" / "caller_palette.yaml",
-              CALLER_CONTRIBUTION)
-        write(self.packs / "colorsvc" / "pack.yaml", COLORSVC_MANIFEST)
-        self.record("caller", "Author a public caller and an optional colour service",
-                    caller="caption_call/pack.yaml", service="colorsvc/pack.yaml")
+    # 3 ---- what the author wrote and installed
+    author_dir = workspace / "author"
+    repos = sorted(p.parent for p in author_dir.rglob(".git") if p.is_dir())
+    report.check("the author published packs from a Git repository of their own", bool(repos), str(repos))
+    repo = repos[0] if repos else author_dir
+    add_records = [r for r in records if r["argv"][:1] == ["add"] and r["exit"] == 0 and "--pack-id" in r["argv"]]
+    installed_packs = sorted({a for r in add_records for a in r["argv"][r["argv"].index("--pack-id") + 1:][:1]})
+    report.record("author", "What the fresh author wrote and installed",
+                  repository=str(repo.relative_to(workspace)) if repo != author_dir else ".",
+                  installed_by_the_author=installed_packs,
+                  author_files={p.relative_to(workspace).as_posix(): sha256_bytes(p.read_bytes())
+                                for p in sorted(author_dir.rglob("*")) if p.is_file() and ".git" not in p.relative_to(author_dir).parts})
+    first_add = {r["argv"][r["argv"].index("--pack-id") + 1]: r for r in add_records}
+    contribution_packs = sorted(set(first_add) - set(HOSTS))
+    report.check("the author installed two contribution packs", len(contribution_packs) == 2, str(contribution_packs))
 
-    def relationships(self, pack_root: Path, calls: list[dict] | None = None,
-                      cwd: Path | None = None) -> dict:
-        return self.probe_ops([{"action": "relationships", "pack_root": str(pack_root),
-                                "calls": calls or []}], cwd=cwd)[0]
+    # 4 ---- public interfaces, scanned over authored files and over installed bytes
+    scanned: dict[str, list[str]] = {}
+    for path in sorted(author_dir.rglob("*.py")):
+        scanned[path.relative_to(workspace).as_posix()] = imports_of(path)
+    final = records[-1].get("observation") or next(r["observation"] for r in reversed(records) if "observation" in r)
+    installed_now = installed_trees(final)
+    for pack in sorted(set(installed_now) - set(HOSTS)):
+        for name in installed_now[pack]:
+            if name.endswith(".py"):
+                scanned[f"installed:{pack}/{name}"] = imports_of(collection / pack / name)
+    private = {path: [m for m in mods if m == "astrid.core" or m.startswith("astrid.core.")]
+               for path, mods in scanned.items()}
+    private = {path: mods for path, mods in private.items() if mods}
+    shell_private = [c for c in commands if re.search(r"astrid\.core\.(?!pack\.cli)|import astrid|from astrid", c)]
+    report.record("public-interfaces", "Scan authored files, installed contribution bytes and the session's commands",
+                  files_scanned=scanned, violations=private, commands_importing_astrid=shell_private,
+                  note="host packs are the harness's and import the registry like a product host; they are not scanned as author code")
+    report.check("no authored or installed contribution file imports a private astrid.core module", not private, str(private))
+    report.check("no command of the session imported astrid", not shell_private, str(shell_private))
 
-    def step_relationships(self) -> None:
-        view = self.relationships(self.packs, calls=CALLER_CALLS)
-        rows = {row["pack_id"]: row for row in view["packs"]}
-        self.record("relationships", "Follow the relationships in both directions",
-                    version=view["version"],
-                    caption_tool_extended_by=rows["caption_tool"]["extended_by"],
-                    chart_tool_extended_by=rows["chart_tool"]["extended_by"],
-                    chroma_caption_extends=rows["chroma_caption"]["extends"],
-                    caption_call_requires=rows["caption_call"]["requires"],
-                    caption_call_calls=rows["caption_call"]["calls"],
-                    problems=view["problems"])
-        caption = [e for e in rows["caption_tool"]["extended_by"] if e["contribution"] == "chroma_caption.caption_palette"]
-        chart = [e for e in rows["chart_tool"]["extended_by"] if e["contribution"] == "chroma_chart.chart_palette"]
-        self.check("the caption host lists the author's contribution", bool(caption), str(caption))
-        self.check("the chart host lists the adapter's contribution", bool(chart), str(chart))
-        self.check("the caller's declared calls are visible",
-                   len(rows["caption_call"]["calls"]) == 2, str(rows["caption_call"]["calls"]))
-        self.check("the caller declares what it needs",
-                   set(rows["caption_call"]["requires"]) == {"caption_tool", "chroma"},
-                   str(rows["caption_call"]["requires"]))
-        self.check("no relationship problems before the deliberate clash",
-                   view["problems"] == [], str(view["problems"]))
+    # 5 ---- deliberate bad API version
+    bad = [r for r in records if r["argv"][:1] == ["validate"] and r["exit"] != 0 and re.search(r"targets \S+ api 7;", r["output"])]
+    refusal_lines = [ln for ln in (bad[0]["output"].splitlines() if bad else []) if "api 7" in ln or ln.startswith("fix:")]
+    later_validate = [r for r in records if bad and r["n"] > bad[0]["n"] and r["argv"][:2] == bad[0]["argv"][:2] and r["exit"] == 0]
+    accepted_by_add = [r for r in records if bad and r["n"] > bad[0]["n"] and r["argv"][:1] == ["add"] and r["exit"] == 0
+                       and "--pack-id" in r["argv"] and r["argv"][r["argv"].index("--pack-id") + 1] == "harbour_caption"]
+    report.record("bad-api", "A deliberate unsupported API version, then recovery",
+                  refused={"n": bad[0]["n"], "argv": bad[0]["argv"], "exit": bad[0]["exit"], "lines": refusal_lines} if bad else None,
+                  validated_again_by_the_author=bool(later_validate),
+                  accepted_afterwards_by=("validate" if later_validate else "add" if accepted_by_add else None),
+                  accepted_afterwards_at=(later_validate or accepted_by_add or [{"n": None}])[0]["n"])
+    report.check("Astrid refused api 7 with the supported range and a fix",
+                 bool(bad) and "supports 1..2" in bad[0]["output"] and "fix: set api to a supported version (1..2)" in bad[0]["output"],
+                 str(refusal_lines))
+    report.check("the corrected pack was accepted afterwards", bool(later_validate or accepted_by_add), "")
 
-    def step_identical_keys(self) -> None:
-        # The author reuses one contribution filename key across two points of
-        # the same pack: the registry keeps only one declaration.
-        clash = self.packs / "chroma_caption" / "extensions" / "chart_tool.palette" / "caption_palette.yaml"
-        write(clash, CONTRIBUTION.format(
-            api=2, summary="The same key, declared for the chart host by mistake.",
-            point="chart_tool.palette", key="caption_palette",
-            colors='["#0b3d91"]', label="harbour"))
-        view = self.relationships(self.packs)
-        rows = {row["pack_id"]: row for row in view["packs"]}
-        problems = [p for p in view["problems"] if p.get("kind") == "repeated_key"]
-        self.record("identical-keys", "Diagnose one contribution key declared for two points",
-                    problems=view["problems"],
-                    caption_tool_extended_by=rows["caption_tool"]["extended_by"],
-                    chart_tool_extended_by=rows["chart_tool"]["extended_by"])
-        self.check("the clash is reported as a repeated key", bool(problems), str(view["problems"]))
-        if problems:
-            problem = problems[0]
-            self.check("the report names both point paths",
-                       "caption_tool.palette" in problem["error"] and "chart_tool.palette" in problem["error"],
-                       problem["error"])
-            self.check("the report suggests a distinct name",
-                       "rename one contribution file" in problem["fix"], problem["fix"])
-        shutil.rmtree(clash.parent)
+    # 6 ---- deliberate identical keys
+    clashes = [r for r in records if "relationships" in r and any(p.get("kind") == "repeated_key" for p in r["relationships"]["problems"])]
+    clean_after = [r for r in records if clashes and r["n"] > clashes[0]["n"] and "relationships" in r
+                   and not r["relationships"]["problems"]]
+    problem = next((p for p in clashes[0]["relationships"]["problems"] if p["kind"] == "repeated_key"), None) if clashes else None
+    report.record("identical-keys", "One contribution key declared for two points",
+                  problem=problem, clean_afterwards=clean_after[0]["n"] if clean_after else None)
+    report.check("the clash is reported with both point paths and a fix",
+                 bool(problem) and "caption_tool.palette" in problem["error"] and "chart_tool.palette" in problem["error"]
+                 and bool(problem.get("fix")), str(problem))
+    report.check("the view is clean once the author renames it", bool(clean_after), "")
 
-    def palette_colors(self, root: Path, pack: str, point: str, key: str) -> list[str]:
-        declaration = _read_yaml(root / pack / "extensions" / point / f"{key}.yaml")
-        return list(declaration["colors"])
+    # 7 ---- absent optional service
+    absent = [r for r in records if r["argv"][:1] in (["validate"], ["add"]) and r["exit"] != 0
+              and "colorsvc" in r["output"] and "Missing" in r["output"]]
+    report.record("absent-service", "A pack that needs a service that is not installed",
+                  refused=absent[0] if absent else None, installed_after=sorted(installed_now))
+    report.check("the missing service is refused with the remedy", bool(absent) and "Install the dependency pack" in absent[0]["output"],
+                 absent[0]["output"][:200] if absent else "no refusal")
+    report.check("the refused pack and colorsvc are not installed", "colorsvc" not in installed_now and not any(
+        p.endswith("lookup") for p in installed_now), str(sorted(installed_now)))
 
-    def run_swatch(self, pack_root: Path, palette: str, colors: list[str], attempt: Path) -> dict:
-        return self.probe_ops([{"action": "swatch", "pack_root": str(pack_root),
-                                "capability": "chroma.swatch", "attempt": str(attempt),
-                                "inputs": {"palette": palette, "colors": colors}}])[0]
+    # 8 ---- installed host bytes, host outputs and the lifecycle, from the observer's snapshots
+    # the wrapper also observes `update --help` and the like; only a command that ran counts
+    steps = [r for r in records if "observation" in r and r["n"] not in help_calls]
+    baseline = steps[0]["observation"]
+    host_source = {h: tree_digest(hosts_meta["source_tree"][h]) for h in HOSTS}
 
-    def step_swatch(self) -> None:
-        outputs = {}
-        for palette, pack, key in (("caption", "chroma_caption", "caption_palette"),
-                                   ("chart", "chroma_chart", "chart_palette")):
-            colors = self.palette_colors(self.packs, pack, f"{palette}_tool.palette", key)
-            observed = self.run_swatch(self.packs, palette, colors, self.workspace / "attempts" / palette)
-            observed["colors"] = colors
-            outputs[palette] = observed
-        self.record("swatch", "Run the swatch command for both hosts", outputs=outputs)
-        for palette, observed in outputs.items():
-            self.check(f"the {palette} swatch produced a PNG", bool(observed["bytes"]), str(observed)[:200])
-            self.check(f"the {palette} swatch carries a receipt",
-                       observed["receipt"] and observed["receipt"]["kind"] == "chroma_swatch", "")
-        self.check("the two host outputs differ",
-                   outputs["caption"]["digest"] != outputs["chart"]["digest"], "")
+    def host_files(obs: dict, host: str) -> dict[str, str]:
+        return installed_trees(obs).get(host, {})
 
-    def step_absent_service(self) -> None:
-        entries = [
-            {"id": "swatch", "pack_id": "chroma", "operations": [
-                {"name": "palette.render", "version": 1, "summary": "Render a palette swatch."}]},
-        ]
-        query = {"host": "colorsvc", "entry": "lookup", "operation": "palette.lookup", "version": 1}
-        result = self.probe_ops([{"action": "preflight", "pack_root": str(self.packs),
-                                  "query": query, "entries": entries,
-                                  "points": ["caption_tool.palette", "chart_tool.palette"]}])[0]
-        answer, still_there = result["answer"], result["contributions_still_usable"]
-        self.record("absent-service", "Ask for the optional colour service with it withheld",
-                    query=query, answer=answer, contributions_still_usable=still_there)
-        self.check("the absent service is refused, not crashed", answer.get("status") != "ok", str(answer)[:300])
-        self.check("the refusal is actionable", bool(answer.get("remedies")), str(answer.get("remedies")))
-        self.check("both palette contributions stay usable",
-                   "chroma_caption.caption_palette" in still_there["caption_tool.palette"]
-                   and "chroma_chart.chart_palette" in still_there["chart_tool.palette"], str(still_there))
+    def source_present(obs: dict, host: str) -> bool:
+        installed = host_files(obs, host)
+        return all(installed.get(name) == digest for name, digest in hosts_meta["source_tree"][host].items())
 
-    def step_disable(self) -> None:
-        """Disable the optional chart adapter and prove the rest keeps working."""
-        project = self.workspace / "project"
-        config = project / ".astrid" / "config.toml"
-        write(config, '[extensions]\ndisable = ["chroma_chart.chart_palette"]\n')
-        view = self.relationships(self.packs, cwd=project)
-        rows = {row["pack_id"]: row for row in view["packs"]}
-        disabled = [p for p in view["problems"] if p.get("kind") == "disabled"]
-        caption = [e for e in rows["caption_tool"]["extended_by"]
-                   if e["contribution"] == "chroma_caption.caption_palette"]
-        chart = [e for e in rows["chart_tool"]["extended_by"]
-                 if e["contribution"] == "chroma_chart.chart_palette"]
-        self.record("disable", "Disable the optional chart adapter in the project config",
-                    config=str(config.relative_to(self.workspace)),
-                    disabled=disabled, caption_tool_extended_by=caption,
-                    chart_tool_extended_by=chart, problems=view["problems"])
-        self.check("the disabled adapter is reported, not silently dropped",
-                   any(p["id"] == "chroma_chart.chart_palette" for p in disabled), str(view["problems"]))
-        self.check("the disabled contribution is marked disabled",
-                   bool(chart) and chart[0]["state"] == "disabled", str(chart))
-        self.check("the caption palette keeps working",
-                   bool(caption) and caption[0]["state"] == "active", str(caption))
-        config.unlink()
-        restored = self.relationships(self.packs, cwd=project)
-        rows = {row["pack_id"]: row for row in restored["packs"]}
-        states = [e["state"] for e in rows["chart_tool"]["extended_by"]
-                  if e["contribution"] == "chroma_chart.chart_palette"]
-        self.check("re-enabling restores the adapter", states == ["active"], str(states))
+    def host_extras(obs: dict, host: str) -> dict[str, str]:
+        source = hosts_meta["source_tree"][host]
+        return {name: digest for name, digest in host_files(obs, host).items() if name not in source}
 
-    def step_lifecycle(self) -> None:
-        origin = self.workspace / "origin"
-        work = origin / "work"
-        bare = origin / "source.git"
-        work.mkdir(parents=True, exist_ok=True)
+    extras_constant = all(host_extras(r["observation"], h) == host_extras(baseline, h) for r in steps for h in HOSTS)
+    report.record("installed-hosts", "Installed host bytes against the host origin, at every transition",
+                  source_digest=host_source,
+                  installer_files_beside_the_source={h: sorted(host_extras(baseline, h)) for h in HOSTS},
+                  transitions=[{"n": r["n"], "argv": r["argv"][:1],
+                                "host_source_files_identical": {h: source_present(r["observation"], h) for h in HOSTS},
+                                "installed_tree_digest": {h: tree_digest(host_files(r["observation"], h)) for h in HOSTS}}
+                               for r in steps])
+    report.check("every host source file is installed byte for byte at every observed transition",
+                 all(source_present(r["observation"], h) for r in steps for h in HOSTS), "")
+    report.check("the installed host trees never changed across the whole session (installer files included)",
+                 extras_constant and len({tree_digest(host_files(r["observation"], h)) for r in steps for h in [HOSTS[0]]}) == 1
+                 and len({tree_digest(host_files(r["observation"], h)) for r in steps for h in [HOSTS[1]]}) == 1, "")
 
-        def git(*args: str) -> str:
-            return subprocess.run(["git", "-C", str(work), *args], check=True, text=True,
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.strip()
+    def renders(r: dict, host: str) -> dict:
+        return r["observation"]["renders"][host]
 
-        git("init", "-b", "main")
-        git("config", "user.name", "Author trial")
-        git("config", "user.email", "author@example.invalid")
-        for pack_id in ("caption_tool", "chart_tool", "chroma", "chroma_caption", "chroma_chart"):
-            shutil.copytree(self.packs / pack_id, work / "packs" / pack_id)
+    lifecycle = []
+    for r in steps:
+        lifecycle.append({
+            "n": r["n"], "argv": r["argv"], "exit": r.get("exit"),
+            "packs": sorted(installed_trees(r["observation"])),
+            "renders": {h: {"ok": renders(r, h).get("ok"), "digest": renders(r, h).get("digest"),
+                            "bytes": renders(r, h).get("bytes"),
+                            "contributions": (renders(r, h).get("receipt") or {}).get("inputs", {}).get("contributions"),
+                            "colors": (renders(r, h).get("receipt") or {}).get("inputs", {}).get("colors")}
+                        for h in HOSTS},
+        })
+    report.record("lifecycle", "Every collection change, with the installed bytes and both hosts' rendered output",
+                  transitions=lifecycle)
+    report.check("both hosts rendered after every change", all(renders(r, h).get("ok") for r in steps for h in HOSTS), "")
 
-        def publish() -> str:
-            git("add", "-A")
-            git("commit", "-m", "author trial")
-            commit = git("rev-parse", "HEAD")
-            if bare.exists():
-                git("push", "--quiet", str(bare), "HEAD:refs/heads/main")
-            return commit
+    by_kind = {k: [r for r in steps if r["argv"][:1] == [k] and r["exit"] == 0] for k in ("add", "update", "rollback", "remove")}
+    report.check("the author ran add, update, rollback and remove", all(by_kind[k] for k in by_kind),
+                 str({k: len(v) for k, v in by_kind.items()}))
 
-        all_packs = ("caption_tool", "chart_tool", "chroma", "chroma_caption", "chroma_chart")
-        host_digests_before = {pack_id: self.pack_digest(self.packs / pack_id)
-                               for pack_id in ("caption_tool", "chart_tool")}
-        first = publish()
-        subprocess.run(["git", "clone", "--quiet", "--bare", str(work), str(bare)], check=True)
+    # 9 ---- the host output follows the committed source: installed bytes == commit, colours == commit
+    def declared_colors(commit: str, pack: str, point: str) -> list[str]:
+        sub = f"packs/{pack}" if (repo / "packs" / pack).exists() else pack
+        files = committed_tree(repo, commit, sub)
+        out: list[str] = []
+        for name in sorted(files):
+            if name.startswith(f"extensions/{point}/") and name.endswith(".yaml"):
+                blob = git(repo, "show", f"{commit}:{sub}/{name}")
+                out += list(yaml.safe_load(blob)["colors"])
+        return out
 
-        def add(pack_id: str, revision: str) -> dict:
-            return self.cli("add", str(bare), "--pack-id", pack_id, "--subpath", f"packs/{pack_id}",
-                            "--revision", revision, "--packs-root", str(self.collection), "--yes")
+    def commit_of(r: dict) -> str | None:
+        argv = r["argv"]
+        return argv[argv.index("--revision") + 1] if "--revision" in argv else None
 
-        installed = {pack_id: add(pack_id, first) for pack_id in all_packs}
-        installed_ids = sorted(p.name for p in self.collection.iterdir() if p.is_dir())
-        before = self.installed_declarations(self.collection)
-        swatch_before = self.run_swatch(self.collection, "caption",
-                                        self.palette_colors(self.collection, "chroma_caption",
-                                                            "caption_tool.palette", "caption_palette"),
-                                        self.workspace / "attempts" / "installed-before")
+    byte_checks = []
+    for r in by_kind["add"] + by_kind["update"]:
+        commit = commit_of(r)
+        if not commit or r.get("exit") != 0:
+            continue
+        packs = [r["argv"][r["argv"].index("--pack-id") + 1]] if r["argv"][0] == "add" else \
+            [a.partition("=")[0] for a in r["argv"] if "=" in a and not a.startswith("--")]
+        for pack in packs:
+            sub = r["argv"][r["argv"].index("--subpath") + 1] if "--subpath" in r["argv"] else \
+                next((a.partition("=")[2] for a in r["argv"] if a.startswith(f"{pack}=")), pack)
+            committed = committed_tree(repo, commit, sub)
+            now = installed_trees(r["observation"]).get(pack, {})
+            same = all(now.get(k) == v for k, v in committed.items())
+            byte_checks.append({"n": r["n"], "pack": pack, "commit": commit, "files": len(committed), "installed_matches_commit": same})
+    report.record("installed-bytes", "Installed contribution bytes against the author's commits", checks=byte_checks)
+    report.check("every installed contribution file equals the committed file", byte_checks and all(c["installed_matches_commit"] for c in byte_checks), str(byte_checks))
 
-        # Update: the author changes the caption palette values.
-        contribution = work / "packs" / "chroma_caption" / "extensions" / "caption_tool.palette" / "caption_palette.yaml"
-        write(contribution, CONTRIBUTION.format(
-            api=2, summary="A harbour palette, second revision.",
-            point="caption_tool.palette", key="caption_palette",
-            colors='["#123456", "#abcdef"]', label="harbour-2"))
-        second = publish()
-        updated = self.cli("update", "--source", str(bare), "--revision", second,
-                           "--pack", "chroma_caption=packs/chroma_caption",
-                           "--packs-root", str(self.collection), stdin="y\n")
-        after = self.installed_declarations(self.collection)
-        swatch_after_update = self.run_swatch(self.collection, "caption",
-                                              self.palette_colors(self.collection, "chroma_caption",
-                                                                  "caption_tool.palette", "caption_palette"),
-                                              self.workspace / "attempts" / "installed-update")
+    # what each host drew at the end of the session
+    final_state = {}
+    for host in HOSTS:
+        receipt = renders(steps[-1], host).get("receipt") or {}
+        final_state[host] = receipt.get("inputs", {})
+    report.record("host-output", "What each host rendered from the installed declarations",
+                  final=final_state, digests={h: renders(steps[-1], h).get("digest") for h in HOSTS})
+    first_render = {h: renders(by_kind["add"][-1], h) for h in HOSTS}
+    report.check("the two hosts rendered different images from their own contributions",
+                 first_render["caption_tool"]["digest"] != first_render["chart_tool"]["digest"], "")
+    report.check("each host's render receipt names the author's contribution for its own point",
+                 all(any(c.startswith("harbour") or "." in c for c in (first_render[h]["receipt"]["inputs"]["contributions"] or []))
+                     and bool(first_render[h]["receipt"]["inputs"]["contributions"]) for h in HOSTS), str(
+                         {h: first_render[h]["receipt"]["inputs"]["contributions"] for h in HOSTS}))
 
-        rolled = self.cli("rollback", "--pack", "chroma_caption", "--packs-root", str(self.collection),
-                          stdin="y\n")
-        restored = self.installed_declarations(self.collection)
-        swatch_after_rollback = self.run_swatch(self.collection, "caption",
-                                                self.palette_colors(self.collection, "chroma_caption",
-                                                                    "caption_tool.palette", "caption_palette"),
-                                                self.workspace / "attempts" / "installed-rollback")
+    # 10 ---- disable: render calls the author made, with the project config as it stood at each call
+    chart_id = next((c for r in steps if r.get("observation") for c in (renders(r, "chart_tool").get("receipt") or {}).get("inputs", {}).get("contributions", [])
+                     if c.startswith("harbour_chart")), None)
+    rendered = [r for r in records if r.get("render") and r["render"].get("receipt")]
 
-        # Remove the optional chart adapter and its host.
-        removed = self.cli("remove", "chroma_chart", "chart_tool", "--packs-root", str(self.collection), "--yes")
-        gone = self.installed_declarations(self.collection)
-        host_digests_after = {pack_id: self.pack_digest(self.packs / pack_id)
-                              for pack_id in ("caption_tool", "chart_tool")}
-        still_runs = self.run_swatch(self.collection, "caption",
-                                     self.palette_colors(self.collection, "chroma_caption",
-                                                         "caption_tool.palette", "caption_palette"),
-                                     self.workspace / "attempts" / "installed-after-removal")
+    def contributions_of(r: dict) -> list[str]:
+        return r["render"]["receipt"]["inputs"]["contributions"]
 
-        self.record("lifecycle", "Install, update, rollback and removal through the real transaction",
-                    installed=installed_ids, revision=first,
-                    add=[{"pack": pack_id, "exit": result["exit"]} for pack_id, result in installed.items()],
-                    update=updated, rollback=rolled, remove=removed,
-                    before=before, after_update=after, after_rollback=restored, after_removal=gone,
-                    swatch={"before": swatch_before, "after_update": swatch_after_update,
-                            "after_rollback": swatch_after_rollback, "after_removal": still_runs},
-                    host_digest={"before": host_digests_before, "after_removal": host_digests_after})
-        self.check("the installed collection holds every pack",
-                   set(installed_ids) >= set(all_packs), str(installed_ids))
-        self.check("the host output changed on update",
-                   "chroma_caption.caption_palette" in before and before != after, f"{before} -> {after}")
-        self.check("rollback restored the first host output", restored == before, f"{restored}")
-        self.check("the rendered swatch changed on update",
-                   swatch_before["digest"] != swatch_after_update["digest"],
-                   f"{swatch_before['digest']} -> {swatch_after_update['digest']}")
-        self.check("rollback restored the rendered swatch",
-                   swatch_after_rollback["digest"] == swatch_before["digest"],
-                   f"{swatch_after_rollback['digest']} vs {swatch_before['digest']}")
-        self.check("removing the adapter and its host leaves no chart contribution",
-                   all(row["point"] != "chart_tool.palette" for row in gone.values()), str(gone))
-        self.check("the caption palette survives the removal",
-                   "chroma_caption.caption_palette" in gone, str(gone))
-        self.check("the swatch command still runs after removal",
-                   still_runs.get("ok") is True and bool(still_runs.get("digest")), str(still_runs)[:200])
-        self.check("the host pack digests never changed",
-                   host_digests_before == host_digests_after,
-                   f"{host_digests_before} {host_digests_after}")
+    off = [r for r in rendered if chart_id and chart_id in (r.get("project_config") or "")]
+    on_before = [r for r in rendered if chart_id and r["n"] < (off[0]["n"] if off else 0) and chart_id not in (r.get("project_config") or "")
+                 and r["render"]["host"] == "chart_tool" and chart_id in contributions_of(r)]
+    on_after = [r for r in rendered if off and r["n"] > off[-1]["n"] and chart_id not in (r.get("project_config") or "")
+                and r["render"]["host"] == "chart_tool" and chart_id in contributions_of(r)]
+    report.record("disable", "A contribution disabled in the project config, then enabled again",
+                  disabled_id=chart_id,
+                  while_disabled=[{"n": r["n"], "host": r["render"]["host"], "config": r["project_config"],
+                                   "contributions": contributions_of(r), "digest": r["render"]["digest"]} for r in off],
+                  before=[{"n": r["n"], "digest": r["render"]["digest"]} for r in on_before[-1:]],
+                  after=[{"n": r["n"], "digest": r["render"]["digest"]} for r in on_after[:1]])
+    off_chart = [r for r in off if r["render"]["host"] == "chart_tool"]
+    off_caption = [r for r in off if r["render"]["host"] == "caption_tool"]
+    report.check("with the chart contribution disabled the chart host drew nothing from it",
+                 bool(off_chart) and all(not contributions_of(r) for r in off_chart), str([contributions_of(r) for r in off_chart]))
+    report.check("with it disabled the caption host was unaffected",
+                 bool(off_caption) and all(contributions_of(r) for r in off_caption), "")
+    report.check("enabling it again restored the chart host's image byte for byte",
+                 bool(on_before and on_after) and on_before[-1]["render"]["digest"] == on_after[0]["render"]["digest"], "")
 
-    @staticmethod
-    def pack_digest(root: Path) -> str:
-        """The pack tree digest, computed the same way the product does."""
-        digest = hashlib.sha256()
-        for path in sorted(p for p in root.rglob("*") if p.is_file()):
-            digest.update(path.relative_to(root).as_posix().encode("utf-8"))
-            digest.update(b"\x00")
-            digest.update(hashlib.sha256(path.read_bytes()).digest())
-        return digest.hexdigest()
+    # 11 ---- update changes, rollback restores, removal leaves the rest
+    if by_kind["add"] and by_kind["update"] and by_kind["rollback"] and by_kind["remove"]:
+        add_last, upd, rb, rm = by_kind["add"][-1], by_kind["update"][0], by_kind["rollback"][0], by_kind["remove"][0]
+        caption_before, caption_upd, caption_rb = (renders(x, "caption_tool") for x in (add_last, upd, rb))
+        chart_before, chart_rm = renders(add_last, "chart_tool"), renders(rm, "chart_tool")
+        report.record("update-rollback-removal", "Changed, restored and removed host output, with installed bytes",
+                      caption={"before": caption_before.get("digest"), "after_update": caption_upd.get("digest"),
+                               "after_rollback": caption_rb.get("digest")},
+                      chart={"before": chart_before.get("digest"), "after_removal": chart_rm.get("digest"),
+                             "contributions_after_removal": (chart_rm.get("receipt") or {}).get("inputs", {}).get("contributions")},
+                      installed_packs_after_removal=sorted(installed_trees(rm["observation"])))
+        report.check("the caption host's rendered image changed on update", caption_before["digest"] != caption_upd["digest"], "")
+        report.check("rollback restored the caption host's rendered image byte for byte", caption_rb["digest"] == caption_before["digest"], "")
+        report.check("rollback restored the installed contribution bytes",
+                     installed_trees(rb["observation"]).get(first_contribution(caption_before)) ==
+                     installed_trees(add_last["observation"]).get(first_contribution(caption_before)), "")
+        report.check("removal left no file of the removed pack in the collection",
+                     removed_clean(records, rm), "")
+        report.check("the chart host kept running with no contribution after removal",
+                     chart_rm.get("ok") and not (chart_rm["receipt"]["inputs"]["contributions"] or []),
+                     str(chart_rm.get("receipt", {}).get("inputs")))
+        report.check("removal changed neither host's bytes nor the caption host's output",
+                     all(host_files(rm["observation"], h) == host_files(baseline, h) for h in HOSTS)
+                     and renders(rm, "caption_tool")["digest"] == caption_before["digest"], "")
 
-    def run(self, only: list[str] | None) -> int:
-        order = ["setup", "discover", "scaffold", "author", "public-interfaces", "bad-api", "caller",
-                 "relationships", "identical-keys", "swatch", "absent-service",
-                 "disable", "lifecycle"]
-        wanted = only or order
-        for name in order:
-            if name not in wanted:
+    # 11b ---- what the hosts drew is what was committed, at each step
+    caption_expected: list[tuple[int, list[str]]] = []
+    stack: list[list[str]] = []
+    for r in steps:
+        kind = r["argv"][0] if r["argv"] else ""
+        if r.get("exit") != 0 or kind not in ("add", "update", "rollback"):
+            continue
+        if kind == "add" and r["argv"][r["argv"].index("--pack-id") + 1] == "harbour_caption":
+            stack = [declared_colors(commit_of(r), "harbour_caption", "caption_tool.palette")]
+        elif kind == "update":
+            stack.append(declared_colors(commit_of(r), "harbour_caption", "caption_tool.palette"))
+        elif kind == "rollback" and len(stack) > 1:
+            stack.pop()
+        else:
+            continue
+        caption_expected.append((r["n"], list(stack[-1])))
+    drawn = {r["n"]: renders(r, "caption_tool")["receipt"]["inputs"]["colors"] for r in steps}
+    comparisons = [{"n": n, "committed": colors, "drawn": drawn[n]} for n, colors in caption_expected]
+    report.record("host-draws-the-commit", "The caption host's drawn colours against the colours in the author's commits",
+                  comparisons=comparisons)
+    report.check("after add, update and rollback the host drew exactly the committed colours",
+                 bool(comparisons) and all(c["committed"] == c["drawn"] for c in comparisons), str(comparisons))
+
+    # 12 ---- the harness reads the final collection from disk and renders it itself
+    on_disk = {p.relative_to(collection).as_posix(): sha256_bytes(p.read_bytes()) for p in sorted(collection.rglob("*")) if p.is_file()}
+    last = steps[-1]["observation"]["files"]
+    disk_trees = installed_trees({"files": on_disk})
+    removed_pack = "harbour_chart"
+    report.check("the collection on disk after the session equals the last observed snapshot", on_disk == last, "")
+    report.check("the removed pack is absent from disk and the hosts are intact",
+                 removed_pack not in disk_trees and all(
+                     all(disk_trees[h].get(n) == d for n, d in hosts_meta["source_tree"][h].items()) for h in HOSTS), "")
+    independent = {}
+    for host in HOSTS:
+        request = workspace / "observer" / "final-request.json"
+        request.write_text(json.dumps({"action": "render", "collection": str(collection), "host": host,
+                                       "attempt": str(workspace / "project" / ".attempts" / f"final-{host}")}))
+        proc = subprocess.run([str(workspace / "observer" / "python"), str(workspace / "observer" / "probe.py"), str(request)],
+                              cwd=workspace / "project", env=dict(os.environ, HOME=str(home)), text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        independent[host] = json.loads(proc.stdout) if proc.returncode == 0 else {"ok": False, "error": proc.stderr[-300:]}
+    last_renders = {h: renders(steps[-1], h) for h in HOSTS}
+    report.record("independent-rerender", "The harness reads the final installed collection from disk and renders it itself",
+                  disk_files=len(on_disk), packs_on_disk=sorted(p for p in disk_trees if not p.startswith(".")),
+                  rendered={h: {"digest": independent[h].get("digest"), "bytes": independent[h].get("bytes"),
+                                "contributions": (independent[h].get("receipt") or {}).get("inputs", {}).get("contributions")}
+                            for h in HOSTS})
+    report.check("the harness's own final render equals the last observed render",
+                 all(independent[h].get("digest") == last_renders[h].get("digest") for h in HOSTS), "")
+
+    payload = {"trial": "PK-7 fresh independent author", "session": {k: v for k, v in session.items() if k not in ("tool_calls", "prompt")},
+               "steps": report.steps, "failures": report.failures,
+               "session_digest": "sha256:" + sha256_bytes(session_path.read_bytes())}
+    text = json.dumps(payload, indent=2) + "\n"
+    text = text.replace(str(workspace), "<workspace>")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    keep = out.parent / "fresh_author_output"
+    if keep.exists():
+        shutil.rmtree(keep)
+    shutil.copytree(author_dir, keep, ignore=shutil.ignore_patterns(".git", "source.git"))
+    log_text = (workspace / "observer" / "log.jsonl").read_text().replace(str(workspace), "<workspace>")
+    (out.parent / "observer-log.jsonl").write_text(log_text, encoding="utf-8")
+    for path in keep.rglob("*"):
+        if path.is_file():
+            try:
+                path.write_text(path.read_text(encoding="utf-8").replace(str(workspace), "<workspace>"), encoding="utf-8")
+            except UnicodeDecodeError:
+                pass
+    print(f"\n{len(report.failures)} failure(s); transcript at {out}")
+    return 1 if report.failures else 0
+
+
+def first_contribution(render: dict) -> str:
+    ids = (render.get("receipt") or {}).get("inputs", {}).get("contributions") or []
+    return ids[0].split(".")[0] if ids else ""
+
+
+def removed_clean(records: list[dict], removal: dict) -> bool:
+    removed = [a for a in removal["argv"][1:] if not a.startswith("-")]
+    now = installed_trees(removal["observation"])
+    return all(pack not in now for pack in removed if pack not in HOSTS)
+
+
+def extract_session(history: Path, agent_name: str, started_by: str, out: Path) -> None:
+    """Write the fresh session's own tool calls and their results, from the supervisor's session log."""
+    rows = [json.loads(line) for line in history.read_text().splitlines() if line.strip()]
+    model = next(r["model"] for r in rows if r["type"] == "model_change")
+    session_id = next(r["id"] for r in rows if r["type"] == "session")
+    messages = [r["message"] for r in rows if r["type"] == "message"]
+    results = {m["toolCallId"]: m for m in messages if m["role"] == "toolResult"}
+    prompt = next(m for m in messages if m["role"] == "user")["content"][0]["text"]
+    calls = []
+    for m in messages:
+        if m["role"] != "assistant":
+            continue
+        for block in m["content"]:
+            if block.get("type") != "toolCall":
                 continue
-            getattr(self, "step_" + name.replace("-", "_"))()
-        payload = {"trial": "PK-7 independent author", "workspace": str(self.workspace),
-                   "product": str(self.product), "steps": self.steps, "failures": self.failures}
-        self.out.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(payload, indent=2, sort_keys=False) + "\n"
-        # The committed transcript names the throwaway locations symbolically.
-        text = text.replace(str(self.workspace), "<workspace>")
-        text = re.sub(re.escape(str(self.product)) + r"(?![\w.-])", "<product>", text)
-        self.out.write_text(text, encoding="utf-8")
-        print(f"\n{len(self.failures)} failure(s); transcript at {self.out}")
-        return 1 if self.failures else 0
+            args = {k: v for k, v in block["arguments"].items() if k != "i"}
+            result = results.get(block["id"], {})
+            text = "".join(b.get("text", "") for b in result.get("content", []))
+            entry = {"tool": block["name"], "arguments": args, "result_head": text[:600],
+                     "result_lines": text.count("\n") + 1, "is_error": bool(result.get("isError"))}
+            if block["name"] == "bash":
+                entry["command"] = args.get("command", "")
+            elif "path" in args:
+                entry["path"] = args["path"]
+            calls.append(entry)
+    out.write_text(json.dumps({
+        "agent": agent_name, "agent_id": agent_name, "session_id": session_id, "model": model,
+        "started_by": started_by, "prompt_sha256": sha256_bytes(prompt.encode()),
+        "prompt": prompt, "tool_calls": calls}, indent=2) + "\n")
+    print(f"{len(calls)} tool calls from {model}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--product", required=True)
-    parser.add_argument("--workspace", required=True)
-    parser.add_argument("--out", required=True)
-    parser.add_argument("--only", nargs="*")
-    parser.add_argument("--fresh", action="store_true")
+    sub = parser.add_subparsers(dest="mode", required=True)
+    p = sub.add_parser("prepare")
+    p.add_argument("--product", required=True)
+    p.add_argument("--workspace", required=True)
+    e = sub.add_parser("session")
+    e.add_argument("--history", required=True)
+    e.add_argument("--agent", required=True)
+    e.add_argument("--started-by", required=True)
+    e.add_argument("--out", required=True)
+    f = sub.add_parser("finalize")
+    f.add_argument("--workspace", required=True)
+    f.add_argument("--session", required=True)
+    f.add_argument("--out", required=True)
     args = parser.parse_args()
-    workspace = Path(args.workspace)
-    if args.fresh and workspace.exists():
-        shutil.rmtree(workspace)
-    return Trial(Path(args.product), workspace, Path(args.out)).run(args.only)
+    python = Path(sys.executable)
+    if args.mode == "session":
+        extract_session(Path(args.history), args.agent, args.started_by, Path(args.out))
+        return 0
+    if args.mode == "prepare":
+        prepare(Path(args.product), python, Path(args.workspace))
+        return 0
+    return finalize(python, Path(args.workspace), Path(args.session), Path(args.out))
 
 
 if __name__ == "__main__":

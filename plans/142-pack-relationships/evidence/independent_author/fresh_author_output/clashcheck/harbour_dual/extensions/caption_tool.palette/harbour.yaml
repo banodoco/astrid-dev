@@ -1,0 +1,9 @@
+api: 2
+summary: Three harbour colours for the caption host.
+example: caption_tool.palette harbour
+effects: none
+label: harbour
+colors:
+- '#0b3d5c'
+- '#f2c14e'
+- '#e8e6df'
