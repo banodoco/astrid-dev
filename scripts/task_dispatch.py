@@ -917,6 +917,27 @@ def record(state_dir, job, status, *, child=None, **fields):
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = state_dir / (job.holder + ".json")
     previous = holder_receipt(state_dir, job)
+    entry, retired = _receipt_entry(job, status, child, fields, operation, previous)
+    if child is not None:
+        child_store(state_dir, job, child.spec.repo)(entry)
+    else:
+        same_generation = not operation or previous.get("generation") == job.generation
+        others = dict(previous.get("also") or {}) if same_generation else {}
+        for other in job.also:
+            # Build missing children in memory. An eager setdefault that writes
+            # CLAIMED here can erase a retained outcome if the parent exits.
+            if other.spec.repo not in others:
+                others[other.spec.repo], _ = _receipt_entry(job, "CLAIMED", other, {}, operation, previous)
+        if others:
+            entry["also"] = others
+        save(target, entry)
+    if retired:
+        native_results.retire(state_dir, retired)
+    return entry
+
+
+def _receipt_entry(job, status, child, fields, operation, previous):
+    """Build one row without publishing partial state or retiring a result."""
     spec = (child or job).spec
     prior = previous if child is None else (previous.get("also") or {}).get(spec.repo, {})
     if operation:
@@ -963,21 +984,7 @@ def record(state_dir, job, status, *, child=None, **fields):
     if status in {"RECONCILE", "BLOCKED"}:
         entry.update(escalate_to=spec.orchestrator)
         entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
-    if child is not None:
-        child_store(state_dir, job, spec.repo)(entry)
-        if completed:
-            native_results.retire(state_dir, prior)
-        return entry
-    same_generation = not operation or previous.get("generation") == job.generation
-    others = dict(previous.get("also") or {}) if same_generation else {}
-    for other in job.also:
-        others.setdefault(other.spec.repo, record(state_dir, job, "CLAIMED", child=other))
-    if others:
-        entry["also"] = others
-    save(target, entry)
-    if completed:
-        native_results.retire(state_dir, prior)
-    return entry
+    return entry, prior if completed else None
 
 
 def save(target, entry):

@@ -94,6 +94,32 @@ class DispatchRecoveryTests(unittest.TestCase):
             process.terminate()
         process.join(10)
 
+    def test_parent_update_never_temporarily_replaces_a_retained_child(self):
+        job = job_for()
+        child = replace(job, spec=replace(job.spec, repo="acme/second"))
+        job = replace(job, native=True, also=(child,))
+        state = self.root / "shared"
+        with patch.object(d, "save", wraps=d.save) as persist:
+            initial = d.record(state, job, "CLAIMED")
+        self.assertEqual(persist.call_count, 1)
+        self.assertEqual(initial["also"][child.spec.repo]["status"], "CLAIMED")
+        d.record(state, job, "RUNNING", child=child, prompt="child-prompt",
+                 native_offer={"id": "retained"})
+        target = d.receipt_path(state, job)
+        before = d.read_record(target)
+        observed = []
+
+        def interrupt(path, row):
+            observed.append(row)
+            raise OSError("publish interrupted")
+
+        with patch.object(d, "save", side_effect=interrupt), self.assertRaises(OSError):
+            d.record(state, job, "RECONCILE")
+        self.assertEqual(d.read_record(target), before)
+        self.assertEqual(observed[0]["also"], before["also"])
+        d.record(state, job, "RECONCILE")
+        self.assertEqual(d.read_record(target)["also"], before["also"])
+
     def test_race_plan_and_lane_passes_start_each_card_once(self):
         (self.root / "permit.json").write_text(json.dumps({"cards": {}}))
         started, release = self.processes.Event(), self.processes.Event()
