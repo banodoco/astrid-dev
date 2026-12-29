@@ -2379,16 +2379,24 @@ _DEV_API_READER = _dev_api
 def _dev_read_once(reads, endpoint):
     """The outcome of GET `endpoint` in `reads`: the first caller sends it, concurrent and later
     callers wait for and share its result or its failure."""
+    def send():
+        with _DEV_SENDS:
+            return _dev_api_send("GET", endpoint)
+
+    return _dev_shared_read(reads, endpoint, send)
+
+
+def _dev_shared_read(reads, key, read):
+    """Reserve a single read under the lock, then do its I/O outside it."""
     from concurrent.futures import Future
 
     with _DEV_READS_LOCK:
-        outcome, first = reads.get(endpoint), endpoint not in reads
+        outcome, first = reads.get(key), key not in reads
         if first:
-            outcome = reads[endpoint] = Future()
+            outcome = reads[key] = Future()
     if first:
         try:
-            with _DEV_SENDS:
-                outcome.set_result(_dev_api_send("GET", endpoint))
+            outcome.set_result(read())
         except BaseException as exc:
             outcome.set_exception(exc)
     return outcome
@@ -2683,14 +2691,8 @@ def _dev_comments(ctx, board):
     reads = _DEV_READS
     if reads is None:
         return tuple(_dev_pages(endpoint))
-    key = ("comments", endpoint)
-    with _DEV_READS_LOCK:
-        cached = reads.get(key)
-    if cached is not None:
-        return cached
-    pages = tuple(_dev_pages(endpoint))
-    with _DEV_READS_LOCK:
-        return reads.setdefault(key, pages)
+    # Page reads have their own send budget. Never hold a send slot across a walk.
+    return _dev_shared_read(reads, ("comments", endpoint), lambda: tuple(_dev_pages(endpoint))).result()
 
 
 def _dev_parse_message(workspace, body):
@@ -4449,8 +4451,10 @@ def _dev_plan_holders(workspace, number, now):
     held = [state["card"] for state in _dev_holder_states(
         posts, ctx.number, orchestrators, now, done=done, leads=leads)]
     repositories = _dev_push_repositories(ctx)
-    _dev_prefetch(f"/repos/{repository}/branches/task/{ctx.number}/{card}"
-                  for card in held for repository in repositories)
+    # A numbered attempt is as relevant as the bare branch. Fetch both through
+    # the same bounded pool, rather than serializing one GET per holder and repo.
+    _dev_prefetch(endpoint for card in held for repository in repositories
+                  for endpoint in _dev_push_endpoints(ctx.number, card, repository))
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
     # `task flow` reads the same pushes for a card only its report counts as started.
     ctx.pushes = pushes
@@ -4466,6 +4470,12 @@ def _dev_push_repositories(ctx):
         return [ctx.repository.casefold()]
 
 
+def _dev_push_endpoints(number, card, repository):
+    prefix = f"task/{number}/{card}"
+    return (f"/repos/{repository}/branches/{prefix}",
+            f"/repos/{repository}/git/matching-refs/heads/{prefix}-")
+
+
 def _dev_branch_push(ctx, card, repositories=None):
     """When the card's task branch last took a commit in any of `repositories` (default: the
     plan's recorded code repositories and its own), or None when no readable one has the branch."""
@@ -4476,13 +4486,14 @@ def _dev_branch_push(ctx, card, repositories=None):
     attempt = re.compile(rf"refs/heads/{re.escape(prefix)}-\d+")
     for repository in repositories or _dev_push_repositories(ctx):
         dates = []
+        bare, attempts = _dev_push_endpoints(ctx.number, card, repository)
         try:
-            branch = _dev_api("GET", f"/repos/{repository}/branches/{prefix}")
+            branch = _dev_api("GET", bare)
             dates.append(branch["commit"]["commit"]["committer"]["date"])
         except (ValueError, OSError, RuntimeError, KeyError, TypeError):
             pass
         try:
-            refs = _dev_api("GET", f"/repos/{repository}/git/matching-refs/heads/{prefix}-")
+            refs = _dev_api("GET", attempts)
             for ref in refs if isinstance(refs, list) else []:
                 if attempt.fullmatch(ref.get("ref", "")):
                     commit = _dev_api("GET", f"/repos/{repository}/commits/{ref['object']['sha']}")
