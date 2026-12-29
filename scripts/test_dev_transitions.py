@@ -11758,7 +11758,43 @@ class DevApiCredentialFallbackTests(unittest.TestCase):
                                   side_effect=ValueError("no token")):
             with self.assertRaisesRegex(ValueError, "Dev API writes"):
                 otto_dev._dev_api_send(
-                    "POST", "/repos/o/r/issues/1/comments", {"body": "x"})
+                    "PATCH", "/repos/o/r/issues/comments/1", {"body": "x"})
+
+    def test_a_comment_post_without_credentials_uses_the_brokered_issue_command(self):
+        import os
+        from unittest import mock
+
+        import otto_dev
+
+        endpoint = "/repos/banodoco/astrid-dev/issues/5476/comments"
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")), \
+                mock.patch("subprocess.run",
+                           return_value=mock.Mock(stdout="https://github.com/banodoco/astrid-dev"
+                                                          "/issues/5476#issuecomment-8173309448\n")) as run:
+            result = otto_dev._dev_api_send("POST", endpoint, {"body": "CLAIM x"})
+        self.assertEqual(run.call_args.args[0],
+                         ["gh", "issue", "comment", "5476", "--repo", "banodoco/astrid-dev",
+                          "--body-file", "-"])
+        self.assertEqual(run.call_args.kwargs["input"], "CLAIM x")
+        self.assertEqual(result, {"html_url": "https://github.com/banodoco/astrid-dev/issues/5476"
+                                             "#issuecomment-8173309448",
+                                  "body": "CLAIM x", "id": 8173309448})
+
+    def test_an_unconfirmed_comment_post_is_refused_not_recorded(self):
+        import os
+        from unittest import mock
+
+        import otto_dev
+
+        with mock.patch.dict(os.environ, {"ASTRID_GH_CACHE": "0"}, clear=False), \
+                mock.patch.object(otto_dev, "_dev_api_credentials",
+                                  side_effect=ValueError("no token")), \
+                mock.patch("subprocess.run", return_value=mock.Mock(stdout="")):
+            with self.assertRaisesRegex(ValueError, "no confirmed comment"):
+                otto_dev._dev_api_send(
+                    "POST", "/repos/banodoco/astrid-dev/issues/1/comments", {"body": "x"})
 
     def test_a_close_without_credentials_uses_the_brokered_issue_command(self):
         import os
@@ -11996,6 +12032,7 @@ class AstridDevTransitionInPlaceTests(unittest.TestCase):
         self.assertEqual(tasks.read_text(encoding="utf-8"), self.TASKS_BEFORE)
         self.assertEqual(self._git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads/records/"), "")
         self.assertEqual(self._git(root, "status", "--porcelain"), "")
+
 
 if __name__ == "__main__":
     unittest.main()
