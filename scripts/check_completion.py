@@ -31,7 +31,7 @@ def has_real_reason(value: str) -> bool:
 
 
 def transitions_to_done(before: dict[str, str], after: dict[str, str]) -> list[str]:
-    from otto.packs.delivery.lifecycle import requiring
+    from lifecycle import requiring
     completion_statuses = requiring("completion-assessment")
     return sorted(f"{folder}/plan.md" for folder, status in after.items()
                   if status in completion_statuses and before.get(folder) != status)

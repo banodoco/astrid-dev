@@ -8,7 +8,7 @@ from unittest.mock import patch
 import check_completion
 import check_docs
 import checks
-from otto.packs.delivery import lifecycle
+import lifecycle
 import records
 import views
 
