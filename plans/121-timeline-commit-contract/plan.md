@@ -12,7 +12,7 @@
 
 **Estimate:** About 13–20 engineering days, including 3–6 days for history-read cost, an estimate based on #2603's L.
 
-**Waiting on:** R17-0 pins an R16 base containing Agent `ee2d63f6`.
+**Waiting on:** nothing dispatched; the remaining rows (`R1.1`, `R1.5`) are held in [fixes](../../releases/18/briefs/fixes.md) behind Plan 38's `38-R18` Agent re-vendor and the installed Q5 comparator venue, preserving `astrid-agent@5c51d3a76f` and `astrid-runtime@71385655b2`.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
