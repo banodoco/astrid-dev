@@ -21,6 +21,17 @@ from ci_shards import SHARDS  # noqa: E402
 
 
 class EmberRunnerTests(unittest.TestCase):
+    def test_advisory_bounds_board_text_and_preserves_receipt(self):
+        names = ["@owner/evil" + chr(96) + "\nBLOCKED"] + [f"unexpected-{i}.py" for i in range(10)]
+        review = ember_runner._scope_review(names, [])
+        result = ember_runner.note_scope(dict(status="READY-PROOF", post="ready\n"),
+                                         "banodoco/astrid-agent", review)
+        self.assertEqual(len(result["scope_review"]["unexpected"]), 11)
+        self.assertIn("(+3 more)", result["post"])
+        self.assertNotIn("@owner", result["post"])
+        self.assertNotIn("\nBLOCKED", result["post"])
+        self.assertEqual(result["post"].count(chr(96)), 2)
+
     def test_extract_proof_selectors_prefers_trailer_else_card_proof(self):
         self.assertEqual(
             ember_runner.extract_proof_selectors(
@@ -337,11 +348,19 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertTrue(msg.startswith("R1.11 (32)\n"))
             self.assertEqual(msg.strip().splitlines()[-1], "Proof: tests/test_a.py")
 
+    def test_controller_commit_allows_supporting_edits_and_deletions(self):
+        for expected in [("src",), ()]:
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as tmp:
+                wt = self._uncommitted_worktree(Path(tmp))
+                (wt / "other.py").unlink()
+                (wt / "helper.py").write_text("value = 1")
+                self.assertTrue(ember_runner._controller_commit(wt, self._cc_spec(), expected))
+                self.assertEqual(self._dirty(wt), "")
+
     def test_controller_commit_refuses_and_leaves_the_worktree_unchanged(self):
         cases = {
-            "out of scope edit": (lambda wt: (wt / "other.py").write_text("o = 2\n", encoding="utf-8"), ("src",), None),
-            "out of scope deletion": (lambda wt: (wt / "other.py").unlink(), ("src",), None),
-            "no allowed paths": (lambda wt: (wt / "src" / "a.py").write_text("a = 2\n", encoding="utf-8"), (), None),
+            "credential file": (lambda wt: (wt / ".env").write_text("private"), ("src",), None),
+            "no assignment": (lambda wt: (wt / "src" / "a.py").write_text("a = 2\n"), None, None),
             "no card selectors": (lambda wt: (wt / "src" / "a.py").write_text("a = 2\n", encoding="utf-8"),
                                   ("src",), "Unit tests"),
             "no changes": (lambda wt: None, ("src",), None),
@@ -1563,7 +1582,7 @@ class EmberRunnerTests(unittest.TestCase):
                 target.write_text("def test_blend(): assert True\n", encoding="utf-8")
                 return f"COMMIT subpacks/context_smashing/tests/test_omni_blend.py\nProof: {trailer}\n"
 
-            def handoff(base, head, selectors, worktree_path):
+            def handoff(base, head, selectors, worktree_path, review):
                 handed.update(base=base, head=head, selectors=selectors, worktree=str(worktree_path))
                 return dict(status="PROOF_PENDING", base_sha=base, head_sha=head, selectors=selectors)
 

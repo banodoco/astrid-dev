@@ -122,6 +122,38 @@ class HostedProofTests(unittest.TestCase):
         self.run.update(status="completed", conclusion="success")
         return result
 
+    def test_delayed_proof_preserves_review_evidence_and_claims(self):
+        def author(on_start, before_push, focused_handoff, **kwargs):
+            on_start(self.base)
+            before_push()
+            return focused_handoff(self.base, self.head, self.spec.proof, self.args.base_dir/"worktree",
+                                   d.runner._scope_review(["src/run.py", "src/run.py"], ("run.py",)))
+
+        self.worker.side_effect = author
+        self.start()
+        self.assertEqual(self.receipt()["scope_review"]["unexpected"], ["src/run.py"])
+        d.tick(self.args)
+        d.tick(self.args)
+        self.post.assert_called_once()
+        body = self.comments[-1]["body"]
+        self.assertIn("Scope advisory", body)
+        self.assertIn("src/run.py", body)
+        self.assertEqual(d.dev._DEV_READY_PROOF_ONE_LINE.search(body)[5], self.spec.claims_left)
+
+    def test_multi_repository_advisories_keep_both_proofs_readable(self):
+        def subject(repo, name):
+            return dict(repo=repo, branch="task/125/A", head_sha=self.head, selectors="test.py", run_id=123,
+                        scope_review=d.runner._scope_review([name], []))
+        primary = subject("banodoco/astrid-agent", "agent.py")
+        other = subject("banodoco/astrid-app", "app.ts")
+        body = d.holder_result(self.job, primary, [{"row": other}])["post"]
+        self.assertIn("agent.py", body)
+        self.assertIn("app.ts", body)
+        for skip, repo in (([], primary["repo"]), ([primary["repo"]], other["repo"])):
+            document = d.dev._dev_ready_bulleted(body, skip)
+            self.assertIn(repo, document)
+            self.assertTrue(document.endswith("claims left: " + self.spec.claims_left), document)
+
     def test_minute_36_dispatch_minute_45_active_minute_53_success(self):
         result = self.start()
         self.assertEqual(datetime.fromisoformat(result["proof_deadline"]), self.now + d.PROOF_WINDOW)

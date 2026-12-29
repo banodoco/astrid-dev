@@ -14,7 +14,7 @@ Complete one authorized bounded assignment. If unassigned, [ask the requester](.
 
 **Record.** Verify a bounded assignment, named author, task and proof receiver. For a supported card the assigning manager reserves it. Do not take a vacancy by claiming your own task.
 
-**First check.** Read the exact card, branch, dependencies, permitted paths and focused proof. A helper has the parent’s narrower assignment. A reviewer needs a separate [independent review brief](manager/review.md#the-reviewer-brief).
+**First check.** Read the exact card, branch, dependencies, expected files and explicit restrictions and focused proof. A helper has the parent’s narrower assignment. A reviewer needs a separate [independent review brief](manager/review.md#the-reviewer-brief).
 
 **First handoff.** A worker session posts an early STATUS to the manager’s board. A subagent reports once at the end. Use the [card and proof steps](#handoff). Only a ChatGPT task chat uses the chat procedure. Stay outside acceptance, review of your own contribution and project closure.
 
@@ -32,8 +32,8 @@ Own the outcome. Reconcile stale records and investigate refusals. If another ro
 
 | Level | Decides | Records it in |
 |---|---|---|
-| The unit's author, or the manager who dispatched it | Anything inside the card's Scope that keeps every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
-| The orchestrator in a lane (the manager outside one) | An adjacent edit outside a card's Scope that the card's outcome needs; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
+| The unit's author, or the manager who dispatched it | Supporting edits needed for the assigned outcome within repository and explicit limits that keep every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
+| The orchestrator in a lane (the manager outside one) | Whether supporting edits beyond a card's forecast serve its outcome, assessed at acceptance; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
 | The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
 | The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
@@ -52,9 +52,9 @@ Return tested changes to the assigning manager.
 
 Enter through [astrid-dev](../start.md). A **worker** owns a bounded assignment, not the project, release, or another agent's task list.
 
-1. For a supported release-linked plan card, confirm the manager has reserved it for your recorded session with `task claim` (see [workflow commands](../../docs/workflow-transitions.md)); never claim it yourself. Read the assigned task card and [run contract](../shared/run-contract.md): outcome, permitted repository/paths, starting commit, proof, limits and manager contact.
+1. For a supported release-linked plan card, confirm the manager has reserved it for your recorded session with `task claim` (see [workflow commands](../../docs/workflow-transitions.md)); never claim it yourself. Read the assigned task card and [run contract](../shared/run-contract.md): outcome, permitted repository, expected files, starting commit, proof, limits and manager contact.
 2. For a code change, [verify your development environment](../shared/workstreams/prepare-a-development-environment.md) before [Iterate](../shared/workstreams/iterate.md). For other tasks, follow the assigned workstream.
-3. Verify the change using the task's focused checks (a subagent leaves them to its creator, who runs them on its commit); commit your work and report the exact SHA, and the task branch if you are a worker session, with results, failures and what remains uncertain. Escalate real blockers to the assigning manager and continue independent authorized work. For a shell-capable task session on such a plan, file READY-PROOF with `submit ready-proof` as the recorded holder; a ChatGPT worker posts the same document directly on the manager's board, and a subagent keeps its bounded report. Return the way [start-session step 8](../shared/workstreams/start-session.md#procedure) ("The way back") says: what you push or hand back, BLOCKED for a file outside Scope, and no check-in.
+3. Verify the change using the task's focused checks (a subagent leaves them to its creator, who runs them on its commit); commit your work and report the exact SHA, and the task branch if you are a worker session, with results, failures and what remains uncertain. Escalate real blockers to the assigning manager and continue independent authorized work. For a shell-capable task session on such a plan, file READY-PROOF with `submit ready-proof` as the recorded holder; a ChatGPT worker posts the same document directly on the manager's board, and a subagent keeps its bounded report. Return the way [start-session step 8](../shared/workstreams/start-session.md#procedure) ("The way back") says: what you push or hand back, an explanation of supporting edits beyond the file forecast, and no check-in.
 4. Stop at the assigned boundary; the manager or Lead handles integration, canonical task progress and decisions beyond the packet.
 
 ## Workstreams
@@ -99,7 +99,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Review and merge a pull request](../shared/workstreams/merge.md) (masks [otto:workstreams/merge](otto:workstreams/merge) at 0b11282566c02c55d2f87cf46ede12901cd71e79dec60655de2139048f45ba0e)
   - [Sweep the contribution queue](otto:workstreams/queue-sweep)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
-- [Plan a new Astrid project](../shared/workstreams/plan.md) (masks [otto:workstreams/plan](otto:workstreams/plan) at 89e2ca3e9f41debf67bce8f6db971200a6ec62d15fb482133ada3ea0d66a2fa7)
+- [Plan a new Astrid project](../shared/workstreams/plan.md) (masks [otto:workstreams/plan](otto:workstreams/plan) at 82c2ee17795ca215b566be303a035ed6bc6d969bc9c3759af0a873923c171f8b)
   - [Assess task difficulty](../shared/workstreams/assess-task-difficulty.md)
   - [Amend an existing plan](otto:workstreams/amend-plan)
   - [Battle-test a flagship abstraction](otto:workstreams/battle-test)
@@ -119,7 +119,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at 6b6dc70993e5c8b53f61be341f4980083fac4e6b12122ca24ff4e98316a970a1)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at fd226dc842252ff09702e6a5b37df6162d3eaebd17482415f4fcd98b6caa63e7)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
   - [Hand over work](../shared/workstreams/hand-over.md) (masks [otto:workstreams/hand-over](otto:workstreams/hand-over) at 9abe434cf003da250e8dc2af9afeec749c40838eca8fb432567dd24a07d15e71)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
