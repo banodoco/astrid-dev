@@ -14,8 +14,8 @@ skips and expected failures surface exactly as they do on one core. Any worker
 that exits nonzero makes the shard fail; the merged receipt still records every
 verdict that did run, so the aggregate census can prove what was missing.
 
-Each worker streams its own verdicts as JSON lines on file descriptor 3, read
-back on a pipe the runner owns. stdout is interleaved by whatever a test prints,
+Each worker writes JSON lines to a private temporary file passed by descriptor.
+The runner reads it after the worker exits. stdout includes whatever a test prints,
 so parsing it can drop an ID whose ``... status`` line is split by a racing
 write (the worker still reports ``OK``); the dedicated channel cannot, because
 only the result class writes to it. ``_verdict_lines`` still parses stdout as a
@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from collections import Counter
@@ -35,15 +36,8 @@ import ci_shards
 ROOT = Path(__file__).resolve().parent.parent
 START = "scripts"
 PATTERN = "test_*.py"
-# unittest's own CLI runs the IDs we list with `-v`, so a human reading the job
-# log sees one ``ok``/``FAIL``/``ERROR``/``skipped`` line per ID. The result
-# class also writes each verdict as a JSON line to fd 3, which the runner reads
-# back on its own pipe; that channel is the receipt's source of truth.
-# The whole worker is one `-c` program: imports and the result class on their own
-# lines, then unittest's own CLI. ``unittest.main(..., exit=False)`` so the
-# channel is flushed and closed before the interpreter exits. The channel is the
-# pipe fd the runner passes in WORKER_CHANNEL_FD, not a fixed number, because the
-# number an inherited pipe lands on is the runner's to choose.
+# The worker inherits a writable descriptor through WORKER_CHANNEL_FD.
+# Its JSON lines supply the receipt. Verbose unittest output is for humans.
 WORKER = """\
 import json, os, sys, unittest
 sys.path.insert(0, {start!r})
@@ -112,29 +106,22 @@ def _flatten(suite):
 def _run_worker(index, group):
     """Run one worker's IDs; return (returncode, output, channel).
 
-    ``channel`` is the raw JSON-line verdict stream the worker wrote to fd 3, or
+    ``channel`` is the raw JSON-line verdict stream from the worker, or
     ``""`` when it never reached the channel (import failure, crash before the
     result class ran). ``output`` is the interleaved stdout+stderr, kept for the
     job log and as the fallback parse.
     """
     command = WORKER.format(start=str(ROOT / START))
-    read_fd, write_fd = os.pipe()
-    environment = dict(os.environ, WORKER_CHANNEL_FD=str(write_fd))
-    try:
-        process = subprocess.Popen(
+    # A worker can fill a verdict pipe and stall before communicate() returns.
+    # Keep its complete stream separate from stdout without a pipe capacity limit.
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as channel:
+        fd = channel.fileno()
+        process = subprocess.run(
             [sys.executable, "-c", command, *group],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            pass_fds=(write_fd,), env=environment)
-    except BaseException:
-        os.close(read_fd)
-        os.close(write_fd)
-        raise
-    # The child owns write_fd now: close our copy so its close ends the read end.
-    os.close(write_fd)
-    with os.fdopen(read_fd, "r", encoding="utf-8") as channel:
-        output, _ = process.communicate()
-        channel_text = channel.read()
-    return process.returncode, output, channel_text
+            pass_fds=(fd,), env=dict(os.environ, WORKER_CHANNEL_FD=str(fd)))
+        channel.seek(0)
+        return process.returncode, process.stdout, channel.read()
 
 
 # unittest's verbose runner writes "<method> (<id>) ... <status>" on stdout and
@@ -156,7 +143,7 @@ def _verdict_lines(output):
     subclass, so a test that forks its own process is covered as long as it
     reports through the standard runner. A failure body may repeat the id, so
     each ``(id) ... status`` line is counted once. This is only the fallback for
-    a worker that wrote nothing to the fd-3 channel; see `_verdict_channel`.
+    a worker that wrote nothing to the verdict channel; see `_verdict_channel`.
     """
     verdicts = {}
     for line in output.splitlines():
@@ -171,7 +158,7 @@ def _verdict_lines(output):
     return verdicts
 
 
-# The worker's fd-3 channel: one ``[parent id, reported id, status, detail]``
+# The worker's verdict channel: one ``[parent id, reported id, status, detail]``
 # JSON array per completed test, written by the result class. Unlike stdout it
 # is never interleaved, so it is the receipt's source of truth. status is the
 # canonical event name (`pass`, `skip`, ...) the merged receipt uses.
@@ -186,7 +173,7 @@ _CHANNEL_STATUS = {
 
 
 def _verdict_channel(text):
-    """Return [(parent id, event)] parsed from one worker's fd-3 channel.
+    """Return [(parent id, event)] parsed from one worker's verdict channel.
 
     Returns ``None`` when the channel is empty (the worker never reached it), so
     ``run`` can fall back to parsing stdout. A malformed line is a hard error:
