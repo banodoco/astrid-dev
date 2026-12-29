@@ -4647,6 +4647,41 @@ class TaskDispatchTests(unittest.TestCase):
         claim.assert_not_called()
         run.assert_not_called()
 
+    def test_a_rate_limited_ref_read_is_surfaced_not_read_as_a_gone_branch(self):
+        """#30/rowA: `dev._dev_remote_tip` read every Dev API failure as "the branch is gone", so a
+        transient REST 403 — a rate limit, or a transport blip the cache retried and gave up on — gave
+        `current` a `None` tip and it reported its clean-checkout text while the real refusal went unread.
+        Only GitHub's own no-such-ref (404) or unprocessable reference (422) mean the branch is missing
+        (`dev._dev_commit_missing`); every other failure is re-raised verbatim. The typed status is the
+        production signal (`otto.effects._ApiStatus`); `gh_cache` reports the same refusal as a
+        `ValueError` naming the rate limit."""
+        from otto.effects import _ApiStatus
+
+        environ = patch.dict(d.os.environ)
+        environ.start()
+        self.addCleanup(environ.stop)
+        d.os.environ.pop(d.REPOSITORY_ENV, None)
+        self.stub(d, "repository_identity", d.runner.RECORDS_PROOF_REPO)
+        self.stub(d, "command", side_effect=lambda *a, **k: "a" * 40 if "rev-parse" in a else "")
+        # A typed 403 is the transport's refusal, not a missing branch: `current` surfaces it, and its
+        # clean-checkout text never stands in for it.
+        with patch.object(d.dev, "_dev_api", side_effect=_ApiStatus(403)):
+            with self.assertRaises(ValueError) as refusal:
+                d.current()
+            self.assertEqual(getattr(refusal.exception, "status", None), 403)
+            self.assertNotIn("clean astrid-dev checkout", str(refusal.exception))
+        # `gh_cache` exhausting its retry against a rate limit is the same refusal in prose.
+        with patch.object(d.dev, "_dev_api", side_effect=ValueError(
+                "gh api GET /repos/banodoco/astrid-dev/git/ref/heads/main failed http=403 exit=1 "
+                "rate limited reset=1798000000 wait=2s attempt=2 elapsed=0.4s")):
+            with self.assertRaisesRegex(ValueError, "rate limited"):
+                d.current()
+        # A ref GitHub really does not hold is still a gone branch: the caller keeps its own text.
+        with patch.object(d.dev, "_dev_api", side_effect=_ApiStatus(404)):
+            self.assertIsNone(d.dev._dev_remote_tip(d.runner.RECORDS_PROOF_REPO, "main"))
+            with self.assertRaisesRegex(ValueError, "clean astrid-dev checkout"):
+                d.current()
+
     def test_retry_after_must_name_a_holder(self):
         self.retry_setup(retry_after=1)
         with self.assertRaisesRegex(ValueError, "a holder of the card"):
