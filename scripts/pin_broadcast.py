@@ -17,6 +17,9 @@ import boards
 REPOSITORY = "banodoco/astrid-dev"
 BOT = "github-actions[bot]"
 SENDER = "otto-pin-bot"
+# An installation token may not see private org membership. Require the exact
+# provider identity and a current owner declaration before using this fallback.
+OWNER = (4647941, "peteromallet")
 BOARD = re.compile(
     r"board: (?:lane [\w-]+(?: plan \S+)?|release \d+ (?:lead|plan \S+)|initiative lead(?: .*)?)"
     r"|Release \d+ Lead Board(?: .*)?", re.I)
@@ -24,8 +27,15 @@ BOARD = re.compile(
 
 def trusted(item):
     user = item.get("user") or {}
-    worker = (user.get("id"), user.get("login")) == (WORKER_APP_BOT_ID, WORKER_APP_BOT_LOGIN)
-    return worker or item.get("author_association") in {"OWNER", "MEMBER", "COLLABORATOR"}
+    identity = user.get("id"), user.get("login")
+    if (identity == (WORKER_APP_BOT_ID, WORKER_APP_BOT_LOGIN)
+            or item.get("author_association") in {"OWNER", "MEMBER", "COLLABORATOR"}):
+        return True
+    if identity != OWNER or user.get("type") != "User":
+        return False
+    config = tomllib.loads((boards.ROOT / "otto.toml").read_text(encoding="utf-8"))
+    owner = config.get("bindings", {}).get("owner", {})
+    return owner.get("role") == "owner" and user["login"] in owner.get("trusted", [])
 
 
 def candidate(issue):
@@ -171,20 +181,40 @@ def deliver(notice, sha, pushed_at, now, *, send=False):
     return results
 
 
+def recovery(root, expected):
+    """Keep the original delivery key. Only the current, targeted main notice is recoverable."""
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+    original = git("log", "--first-parent", "-1", "--format=%H", "--", ".otto/pin-instructions.json")
+    if not re.fullmatch(r"[a-f0-9]{40}", expected) or expected != original:
+        raise ValueError("specify the exact main commit that introduced the current pin notice")
+    notice = new_notice(root, git("rev-parse", original + "^1"))
+    if not notice or not recipients(notice):
+        raise ValueError("recovery requires a targeted pin change")
+    return notice, original, datetime.fromisoformat(git("show", "-s", "--format=%cI", original))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--send", action="store_true", help="publish only from a main push in GitHub Actions")
+    parser.add_argument("--send", action="store_true", help="publish only from main in GitHub Actions")
     args = parser.parse_args()
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     now = datetime.now(timezone.utc)
     if args.send:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-        if (os.environ["GITHUB_EVENT_NAME"] != "push" or event["ref"] != "refs/heads/main"
-                or event["forced"] or event["after"] != sha or event["repository"]["full_name"] != REPOSITORY
+        if (os.environ["GITHUB_REF"] != "refs/heads/main" or os.environ["GITHUB_SHA"] != sha
+                or event["repository"]["full_name"] != REPOSITORY
                 or boards.planning_repository() != REPOSITORY):
             raise SystemExit("delivery requires the exact merged Astrid-dev main checkout")
-        notice = new_notice(boards.ROOT, event["before"])
-        pushed_at = datetime.fromisoformat(event["head_commit"]["timestamp"])
+        if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+            notice, sha, pushed_at = recovery(boards.ROOT, event["inputs"]["notice_commit"])
+        elif (os.environ["GITHUB_EVENT_NAME"] == "push" and event["ref"] == "refs/heads/main"
+              and not event["forced"] and event["after"] == sha):
+            notice = new_notice(boards.ROOT, event["before"])
+            pushed_at = datetime.fromisoformat(event["head_commit"]["timestamp"])
+        else:
+            raise SystemExit("unsupported pin notice event")
     else:
         from otto.bootstrap import pin_instructions
         notice = pin_instructions.read(boards.ROOT)

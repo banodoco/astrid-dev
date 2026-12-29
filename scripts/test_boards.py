@@ -754,6 +754,30 @@ class PinBroadcastTest(unittest.TestCase):
                              ("board: initiative lead — programme", "astrid-initiative-lead")):
             self.assertEqual(relay.owner_role(title), owner)
 
+    def test_private_owner_membership_requires_both_identifiers_and_current_binding(self):
+        owner = {"type": "User", "id": 4647941, "login": "peteromallet"}
+        issue = dict(self.issue, user=owner, author_association="NONE")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(boards, "ROOT", Path(tmp)):
+            config = Path(tmp) / "otto.toml"
+            config.write_text('[bindings.owner]\nrole="owner"\ntrusted=["peteromallet"]\n')
+            self.assertTrue(relay.candidate(issue))
+            for bad in (dict(id=11), dict(login="another"), dict(type="Bot")):
+                self.assertFalse(relay.candidate(dict(issue, user=dict(owner, **bad))))
+            config.write_text('[bindings.owner]\nrole="owner"\ntrusted=["another"]\n')
+            self.assertFalse(relay.candidate(issue))
+
+    def test_recovery_keeps_original_delivery_key_and_refuses_superseded_or_global_notices(self):
+        notice = dict(self.notice, instructions="Notify boards: #123\n- Check the receipt.")
+        with mock.patch.object(subprocess, "check_output", return_value=self.sha), \
+                mock.patch.object(relay, "new_notice", return_value=self.notice) as read:
+            with self.assertRaisesRegex(ValueError, "exact main"):
+                relay.recovery(boards.ROOT, "c" * 40)
+            with self.assertRaisesRegex(ValueError, "targeted"):
+                relay.recovery(boards.ROOT, self.sha)
+            read.return_value = notice
+            with mock.patch.object(subprocess, "check_output", side_effect=[self.sha, "c"*40, NOW.isoformat()]):
+                self.assertEqual(relay.recovery(boards.ROOT, self.sha), (notice, self.sha, NOW))
+
     def test_targeted_note_reaches_only_the_selected_active_lane(self):
         notice = dict(self.notice, instructions="Release notes\nNotify boards: #123\n- Check the receipt.")
         with mock.patch.object(boards, "api", return_value=self.issue) as get, \
