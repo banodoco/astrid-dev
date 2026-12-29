@@ -1,12 +1,12 @@
 ---
-description: Move a planned row or plan to another release, defer it out, pick it up in the next release, carry it at a cut while lanes keep working, and hand the next release's page over, so no work is lost between releases.
+description: Move a plan or row to another release, defer work out, pick it up in the next release, carry it at a cut while lanes keep working, and hand the next release's page over, so no work is lost between releases.
 ---
 
 # Move work to another release
 
 ## When to use
 
-When the owner rules that a planned row or a whole plan belongs to a different release, when a release is opening and its page lists work moved in, when a release is [cut](release.md#cut-while-lanes-keep-working) while its lanes keep working, and when a release is about to go Final. The Lead runs it.
+When the owner rules that a whole plan or a planned row belongs to a different release, or a Release Lead defers or rescopes an individual card under its [standing permissions](../run-contract.md#release-lead-standing-permissions), when a release is opening and its page lists work moved in, when a release is [cut](release.md#cut-while-lanes-keep-working) while its lanes keep working, and when a release is about to go Final. The Lead runs it.
 
 ## Outcome
 
@@ -14,11 +14,11 @@ Every row or plan that changed release has one record where the work lives, a `c
 
 ## Inputs
 
-The owner's ruling, the plan's `tasks.md` rows, both release pages, and the page's generated **Moved in and out** tables.
+The ruling in force — the owner's, or for one card the Lead's [standing permission](../run-contract.md#release-lead-standing-permissions) — the plan's `tasks.md` rows, both release pages, and the page's generated **Moved in and out** tables.
 
 ## Procedure
 
-Only the owner moves a planned row or plan to another release. Write the marker in the PR that records the ruling, defer by the first list, and pick up by the second. A finding, an idea or a sweep "Later" entry that is not a row or plan is not moved: [follow-up](follow-up.md) routes it.
+Only the owner moves a **plan** or a plan's **release row** to another release. A **Release Lead** moves one **card** (a single task row) under its [standing permissions](../run-contract.md#release-lead-standing-permissions) — a `$0`, reversible call recorded as a `RULING` with a `PASSIVE-FLAG`. Write the marker in the PR that records the ruling, defer by the first list, and pick up by the second. A finding, an idea or a sweep "Later" entry that is not a row or plan is not moved: [follow-up](follow-up.md) routes it.
 
 ## Completion
 
@@ -48,8 +48,8 @@ Nothing else is written by hand. Each open release page's **Moved in and out** s
 
 ### Defer work out of a release
 
-In the PR that records the owner's ruling, first preserve the in-flight branches and push their exact heads so the continuation is real ([hand over work](otto:workstreams/hand-over)), and name the receiving manager and orchestrator. A release with no Lead is never the only owner: until it has one, the sessions named keep the work. Then:
-1. For a whole plan, the recorded source release Lead runs `plan move <plan> --to <release> --session <lead> --date '<D Mon YYYY>' --continue '<ref or fresh>' --ruling '<recorded owner ruling link or text>'` (see [workflow commands](../../../docs/workflow-transitions.md)). It moves the Included plans line, removes the source plan's Branches rows and creates provisional receiving rows, refreshes the declared views, and posts on the two Lead boards. Both releases must be open, the owner's dated ruling recorded, and any receiving lane brief already aligned. For an individual row, write the marker above by hand: this command does not move rows. Move rows when any of the plan's claims ships in the source release, and say what shipped in the receiving line (`stage 1 shipped in Release <N> at <sha>`); move the whole plan only when none does. `plan move` names exactly one plan branch per repository in the receiving lane brief, and refuses a plan whose rows already start with a `Release <M> (…) — ` marker for the destination: strip those prefixes first.
+In the PR that records the ruling — the owner's for a plan or row, or the Lead's own for one card — first preserve the in-flight branches and push their exact heads so the continuation is real ([hand over work](otto:workstreams/hand-over)), and name the receiving manager and orchestrator. A release with no Lead is never the only owner: until it has one, the sessions named keep the work. Then:
+1. For a whole plan, the recorded source release Lead runs `plan move <plan> --to <release> --session <lead> --date '<D Mon YYYY>' --continue '<ref or fresh>' --ruling '<recorded owner ruling link or text>'` (see [workflow commands](../../../docs/workflow-transitions.md)). It moves the Included plans line, removes the source plan's Branches rows and creates provisional receiving rows, refreshes the declared views, and posts on the two Lead boards. Both releases must be open, the owner's dated ruling recorded, and any receiving lane brief already aligned. For an individual card, write the marker above by hand in the PR that records the ruling (the owner's, or the Lead's own `RULING` + `PASSIVE-FLAG`): this command does not move rows. Move rows when any of the plan's claims ships in the source release, and say what shipped in the receiving line (`stage 1 shipped in Release <N> at <sha>`); move the whole plan only when none does. `plan move` names exactly one plan branch per repository in the receiving lane brief, and refuses a plan whose rows already start with a `Release <M> (…) — ` marker for the destination: strip those prefixes first.
 2. Run `python3 scripts/boards.py health <N> --only moved-dependency`. Re-scope, move or rule on every row it lists, in the same PR.
 3. Leave the task branch in place.
 4. Confirm each in-flight head and continuation were recorded. For a whole plan confirm the `plan move` receipt; for individual rows put the `continue <branch> <sha>` in the row, as [hand over work](otto:workstreams/hand-over) says.
@@ -101,5 +101,5 @@ While release N is open and `release/<M>/main` already exists (an early start, o
 
 ## Limits
 
-- The Lead doesn't decide a move. It files findings that have no row for the next release without asking, through [follow-up](follow-up.md), and carries nothing else.
-- It doesn't edit a plan's Progress cells, except a marker that records an owner ruling.
+- The Lead doesn't decide a **plan** move. It defers or rescopes one **card** only under its [standing permissions](../run-contract.md#release-lead-standing-permissions), as a `RULING` + `PASSIVE-FLAG`; it files findings that have no row for the next release without asking, through [follow-up](follow-up.md), and carries nothing else.
+- It doesn't edit a plan's Progress cells, except a marker that records an owner ruling or its own standing-permissions card deferral.
