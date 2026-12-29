@@ -632,6 +632,53 @@ class TaskDispatchTests(unittest.TestCase):
                 self.assertTrue(d.overlaps(requested, reserved))
         self.assertIsNone(d.reservation_conflict(job, [dict(row, repo="other/repo", paths=[])]))
 
+    def test_plan_files_refine_only_a_matching_directory_forecast(self):
+        ctx = SimpleNamespace(path=self.args.base_dir)
+        source = ctx.path / "file-reservations.json"
+        def reserve(files):
+            source.write_text(json.dumps(dict(repo=self.spec.repo, paths=["docs/"],
+                                             cards={self.spec.card: files})))
+        reserve(["docs/a.md"])
+        self.assertEqual(d.plan_reservations(ctx, self.spec, ("docs/",)), ("docs/a.md",))
+        for paths in ((), ("docs",), ("docs/b.md",), ("docs/", "src/")):
+            self.assertEqual(d.plan_reservations(ctx, self.spec, paths), ())
+        for spec in (replace(self.spec, repo="other/repo"), replace(self.spec, card="R1.8")):
+            self.assertEqual(d.plan_reservations(ctx, spec, ("docs/",)), ())
+        for files in ([], ["docs/"], ["docs/*"], ["docs/../other"], ["docstrings/a"], ["/docs/a"]):
+            reserve(files)
+            with self.subTest(files=files), self.assertRaises(ValueError):
+                d.plan_reservations(ctx, self.spec, ("docs/",))
+
+    def test_plan_file_forecast_survives_dispatch_without_changing_proof_authority(self):
+        self.prepared("X")
+        d.context.return_value.path = self.args.base_dir
+        grant = self.permit["cards"]["125/RS1.18"]
+        grant["paths"] = ["docs/"]
+        self.args.execute.write_text(json.dumps(self.permit))
+        source = self.args.base_dir / "file-reservations.json"
+        source.write_text(json.dumps(dict(repo=self.spec.repo, paths=grant["paths"],
+                                          cards={self.spec.card: ["docs/a.md"]})))
+        self.args.native_astra = "gpt-6.3-astra"
+        self.permit["astra_transport"] = "native"
+        job = d.prepare("125/RS1.18", "START", self.permit, self.args)
+        self.assertEqual(job.authority, d.proof_authority(self.permit, job.spec))
+        self.assertEqual(d.prepared(job)["reservation_paths"], ["docs/a.md"])
+        d.record(self.args.state_dir, job, "CLAIMED")
+        d.record(self.args.state_dir, job, "RUNNING")
+        receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["paths"], ["docs/"])
+        self.assertEqual(receipt["reservation_paths"], ["docs/a.md"])
+        source.unlink()
+        self.stub(d, "current")
+        self.stub(d, "queue", self.report)
+        other = replace(self.job, holder="other", paths=("docs/b.md",))
+        self.stub(d, "prepare", other)
+        self.args.preflight, self.args.execute = self.args.execute, None
+        self.assertEqual(len(d.tick(self.args)["prepared"]), 1)
+        self.stub(d, "prepare", replace(other, paths=("docs/a.md",)))
+        report = d.tick(self.args)
+        self.assertEqual(report["reservation_conflicts"]["125/RS1.18"]["reserved"], "docs/a.md")
+
     def skipping_pass(self, refusal):
         """A three-card pass whose middle card's prepare raises `refusal`; the other two prepare."""
         self.stub(d, "current")

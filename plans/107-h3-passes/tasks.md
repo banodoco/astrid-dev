@@ -2,6 +2,8 @@
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
+**File reservations.** The [Agent file lists](file-reservations.json) expand the Scope and focused test files for first starts in the review round. Writers sharing a file take turns. The existing R1.14 attempt keeps its original reservation through proof.
+
 **Task ids:** HP-1 through HP-10 (with follow-ups HP-9a/HP-9b/HP-9c) and R. [Card check and dispatch handoff](evidence/card-check.md).
 
 **Critical path:** HP-1 → HP-4 → HP-10 → HP-5 → HP-8 → HP-9 → R. HP-2 and HP-3 can run alongside HP-4. HP-5 and HP-6 join HP-3 and HP-10. HP-7 joins HP-5 for consent. HP-8 also consumes HP-2 and HP-6. HP-9 joins HP-7 and HP-8. Reconcile Plan 116 CS-14 at HP-4 and HP-7.

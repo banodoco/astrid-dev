@@ -125,6 +125,11 @@ class Job:
     reserved: bool = False  # A first start under the holder's own reservation: claimed already, never started.
     proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
     recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
+    reservation_paths: tuple[str, ...] = ()  # Optional plan refinement. Proof still binds the original paths.
+
+    @property
+    def forecast(self):
+        return self.reservation_paths or self.paths
 
     @property
     def repositories(self):
@@ -476,6 +481,32 @@ def grant_paths(part):
             or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
         raise ValueError("supply literal repository-relative file or directory paths")
     return tuple(paths)
+
+
+def plan_reservations(ctx, spec, paths):
+    """A plan can refine a specific directory forecast for a new single-repository author.
+
+    Never infer a smaller lock from prose. A missing forecast, a different grant or
+    an unlisted card retains the permit's reservation, including whole-repo locks.
+    """
+    if not paths or not getattr(ctx, "path", None):
+        return ()
+    source = ROOT / ctx.path / "file-reservations.json"
+    try:
+        table = json.loads(source.read_text())
+    except FileNotFoundError:
+        return ()
+    if not isinstance(table, dict) or not isinstance(table.get("cards"), dict):
+        raise ValueError(f"{source.name}: expected a repository, paths and a cards mapping")
+    if (spec.repo != table.get("repo") or list(paths) != table.get("paths")
+            or spec.card not in table["cards"]):
+        return ()
+    files = grant_paths(dict(paths=table["cards"][spec.card]))
+    if (not files or any(not p.endswith("/") for p in paths)
+            or any(re.search(r"[*?\[\]\\]", f) or not any(Path(p) in Path(f).parents for p in paths)
+                   for f in files)):
+        raise ValueError(f"{source.name}: reserve literal descendants of the granted directories")
+    return files
 
 
 def other_repositories(grant):
@@ -874,6 +905,8 @@ def record(state_dir, job, status, *, child=None, **fields):
                  **fields)
     if job.managed_profile:
         entry["managed_profile"] = job.managed_profile
+    if (child or job).reservation_paths:
+        entry["reservation_paths"] = (child or job).reservation_paths
     if status in {"RECONCILE", "BLOCKED"}:
         entry.update(escalate_to=spec.orchestrator)
         entry.setdefault("action", "Check the holder, retained tip and proof before any retry.")
@@ -2000,7 +2033,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             options["prior_work"] = prior_work
         result = runner.run_card(
             root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
-            provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.paths,
+            provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.forecast,
             muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
             before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
             base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
@@ -2871,10 +2904,14 @@ def prepare(key, admission, permit, args):
                             grant.get("integration") == "clean" and "base_sha" not in part,
                             proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
                             child_fork, card_timeout(grant), permit.get("managed_profile", "")))
+    # Apply a checked-in file list only at the first start. Retried, retained and already
+    # claimed work keeps its original coordination boundary.
+    forecast = (plan_reservations(ctx, spec, paths)
+                if not (children or chain or tip or reserved or retry) else ())
     return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
                proof_authority(permit, spec, grant), config, key_env, modal_binding, tip, fork,
                card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue,
-               recovery)
+               recovery, reservation_paths=forecast)
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -3713,7 +3750,7 @@ def reservation_conflict(job, active):
         for row in active:
             if child.spec.repo != row["repo"]:
                 continue
-            pair = first_overlap(child.paths, row["paths"])
+            pair = first_overlap(child.forecast, row["paths"])
             if pair is not None:
                 return dict(repo=row["repo"], holder=row["holder"], status=row["status"],
                             requested=pair[0], reserved=pair[1])
@@ -4608,7 +4645,8 @@ def tick(args):
             return report
         # Every repository an active receipt wrote is reserved against later writers: a holder's
         # other repositories (`also`) as much as the first.
-        active = [dict(repo=r["repo"], paths=r["paths"], holder=receipt["holder"], status=receipt["status"])
+        active = [dict(repo=r["repo"], paths=r.get("reservation_paths") or r["paths"],
+                       holder=receipt["holder"], status=receipt["status"])
                   for receipt in receipts(folder) if receipt["status"] in ACTIVE for r in attempt_rows(receipt)]
         jobs = []
         excluded = set()
@@ -4644,7 +4682,7 @@ def tick(args):
                         report.setdefault("reservation_conflicts", {})[key] = conflict
                         raise ValueError("reserved path overlap")
                     jobs.append(job)
-                    active.extend(dict(repo=c.spec.repo, paths=c.paths, holder=job.holder, status="PREPARED")
+                    active.extend(dict(repo=c.spec.repo, paths=c.forecast, holder=job.holder, status="PREPARED")
                                   for c in job.repositories)
                 except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
                     # One card's refusal is not a failed pass: the other cards still start, and the
@@ -4711,6 +4749,8 @@ def prepared(job):
                  transport="native" if job.native else "cli",
                  repo=job.spec.repo, destination=job.spec.plan_branch, base=job.expected_base,
                  paths=list(job.paths), clean_refresh=job.integrate)
+    if job.reservation_paths:
+        entry["reservation_paths"] = list(job.reservation_paths)
     if job.also:
         entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
                               paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
