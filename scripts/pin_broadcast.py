@@ -96,7 +96,18 @@ def active_run(issue, posts, cutoff):
     return None
 
 
-def message(notice, run, sha, number):
+def recipients(notice):
+    """A board allowlist can only narrow delivery. Never broaden a malformed selection."""
+    lines = [line.strip() for line in notice["instructions"].splitlines()
+             if re.match(r"(?i)^\s*notify\s+board", line)]
+    if not lines:
+        return None
+    if len(lines) != 1 or not re.fullmatch(r"Notify boards: #[1-9]\d*(?:, #[1-9]\d*)*", lines[0]):
+        raise ValueError("use one line such as 'Notify boards: #4869, #5140'")
+    return {int(n) for n in re.findall(r"#(\d+)", lines[0])}
+
+
+def message(notice, run, sha, number, recipient="all"):
     identity = dict(run=run, name=SENDER, session=f"github-actions-{sha[:12]}")
     quoted = "\n".join("    " + line for line in notice["instructions"].splitlines())
     text = (f"Otto pin update · {notice['commit'][:12]} · {notice['id']}\n\n{quoted}\n\n"
@@ -104,7 +115,7 @@ def message(notice, run, sha, number):
             f"Existing approvals, holds and spending limits still apply. "
             f"Include evidence in your next normal report.\n"
             f"https://github.com/{REPOSITORY}/commit/{sha}")
-    return boards.compose(identity, to="all", to_session="all", kind="NOTE", reply_to="none",
+    return boards.compose(identity, to=recipient, to_session="all", kind="NOTE", reply_to="none",
                           message_id=f"otto-pin-{sha}-{number}", text=text)
 
 
@@ -115,12 +126,19 @@ def deliver(notice, sha, pushed_at, now, *, send=False):
         return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     prefix = f"/repos/{REPOSITORY}/issues"
-    issues = boards.api_pages(f"{prefix}?state=open&per_page=100&since={since(cutoff)}")
+    selected = recipients(notice)
+    if selected is None:
+        issues = boards.api_pages(f"{prefix}?state=open&per_page=100&since={since(cutoff)}")
+        numbers = {i["number"] for i in issues if candidate(i)}
+    else:
+        numbers = selected
     results = {}
-    for number in sorted({i["number"] for i in issues if candidate(i)}):
+    for number in sorted(numbers):
         try:
             issue = boards.api(f"{prefix}/{number}")
             if not candidate(issue) or issue["number"] != number:
+                if selected:
+                    results[number] = "unverified (ineligible board)"
                 continue
             start = min(cutoff, pushed_at - timedelta(seconds=1))
             posts = boards.api_pages(f"{prefix}/{number}/comments?per_page=100&since={since(start)}")
@@ -133,7 +151,8 @@ def deliver(notice, sha, pushed_at, now, *, send=False):
             if not run:
                 results[number] = "no matching active mailbox"
                 continue
-            body = message(notice, run, sha, number)
+            recipient = owner_role(issue["title"]) if selected else None
+            body = message(notice, run, sha, number, recipient or "all")
             if not send:
                 results[number] = "would post"
                 continue

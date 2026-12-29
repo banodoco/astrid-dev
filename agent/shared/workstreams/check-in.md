@@ -25,8 +25,17 @@ Use the displayed command to acknowledge them locally after reading. Keep existi
 permissions and proof requirements. If a change conflicts with your assignment, raise it
 with your lead. Include evidence of any required change in your next normal report.
 
-The person updating Otto can fill in **Instructions** in the **Otto pin bump**
-workflow. After merge, **Otto pin notices** sends one `NOTE` addressed to `all`
+The Chairman or authorized pin operator reviews the Otto maintainer's
+`pin-instructions.md` and adds any local bullets in **Instructions** in the
+**Otto pin bump** workflow. Name the affected roles, the change to make on
+their next turn and the evidence to return. For a limited rollout add a line
+such as `Notify boards: #4869` or `Notify boards: #4869, #5140`. That limits
+GitHub posts to the selected boards and addresses their named holders when
+known. Local instructions remain visible across the workspace, so state the
+scope in the text. Leads check adoption against the next scheduled report and
+follow up on missing or blocked evidence with the responsible holder.
+
+By default, after merge **Otto pin notices** sends one `NOTE` addressed to `all`
 on each open coordination board with a trusted mailbox post for its run in the
 last 24 hours. For a board without a declared run, the latest trusted `STATUS`
 from its own lead or orchestrator identifies the run. Check the workflow log for

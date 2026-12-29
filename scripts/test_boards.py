@@ -754,6 +754,23 @@ class PinBroadcastTest(unittest.TestCase):
                              ("board: initiative lead — programme", "astrid-initiative-lead")):
             self.assertEqual(relay.owner_role(title), owner)
 
+    def test_targeted_note_reaches_only_the_selected_active_lane(self):
+        notice = dict(self.notice, instructions="Release notes\nNotify boards: #123\n- Check the receipt.")
+        with mock.patch.object(boards, "api", return_value=self.issue) as get, \
+                mock.patch.object(boards, "api_pages", return_value=[self.activity()]) as pages:
+            self.assertEqual(relay.deliver(notice, self.sha, NOW, NOW), {123: "would post"})
+            get.assert_called_once_with("/repos/banodoco/astrid-dev/issues/123")
+            self.assertIn("/issues/123/comments?", pages.call_args.args[0])
+            self.assertEqual(pages.call_count, 1)
+            get.return_value = dict(self.issue, state="closed")
+            self.assertIn("unverified", relay.deliver(notice, self.sha, NOW, NOW)[123])
+        body = relay.message(notice, "lane-run", self.sha, 123, relay.owner_role(self.issue["title"]))
+        self.assertEqual(boards.header_value(body, "to"), "example-orchestrator")
+        self.assertEqual(relay.recipients(dict(notice, instructions="Notify boards: #123, #456")), {123, 456})
+        for bad in ("Notify boards:", "Notify board: 123", "Notify boards: #123\nNotify boards: #456"):
+            with self.assertRaises(ValueError):
+                relay.deliver(dict(notice, instructions=bad), self.sha, NOW, NOW, send=True)
+
     def test_verified_note_is_visible_to_both_holders_and_rerun_does_not_repeat(self):
         posts = [self.activity()]
         receipt = {"id": 32, "created_at": NOW.isoformat(), "user": {"login": relay.BOT},
