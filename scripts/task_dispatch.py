@@ -5102,7 +5102,8 @@ def main():
     except AdmissionBusy as exc:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
-        owner = {"lock_holder_pid": exc.args[0]} if exc.args and exc.args[0] else {}
+        # A proof bind has its own fixed CLI response and two possible locks.
+        owner = {"lock_holder_pid": exc.args[0]} if args.execute and exc.args and exc.args[0] else {}
         print(json.dumps({"deferred": "admission busy, retry next pass", **owner, **refreshed(done)}))
         # A bind is one explicit command: its caller must learn that it did not run.
         return 2 if args.bind_proof else 0

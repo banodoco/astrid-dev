@@ -594,6 +594,14 @@ class TaskDispatchTests(unittest.TestCase):
             fcntl.flock(f, fcntl.LOCK_EX)
             with self.assertRaises(BlockingIOError):
                 d.tick(self.args)
+            argv = ["task_dispatch.py", "--plan", "125", "--execute", str(self.args.execute),
+                    "--state-dir", str(self.args.state_dir), "--base-dir", str(self.args.base_dir)]
+            out = io.StringIO()
+            with patch("sys.argv", argv), patch.object(d, "lock_holder", return_value=1234), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(d.main(), 0)
+            self.assertEqual(json.loads(out.getvalue()), dict(deferred="admission busy, retry next pass",
+                                                             lock_holder_pid=1234))
 
     def test_path_overlap_and_uncertain_claim_prevent_replay(self):
         self.stub(d, "current")
