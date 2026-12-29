@@ -123,7 +123,7 @@ An `X` or `S` execution lead always delegates bounded research, reading, mechani
 <!-- block-source:lead-standing-permissions:start -->
 A **Release Lead** rules `$0`, reversible operational matters inside its release itself and records the call; it never hard-stops a lane or waits on the owner for these:
 
-1. **Defer or rescope** an individual card, or a non-core item, to the next release to unblock active plans.
+1. **Defer or rescope an individual card** (one task row in a plan's `tasks.md`), or a non-core item, **to the next release** to unblock active plans — a card or non-core item only, never **plan scope**: a plan's outcome, its Completion items, a whole-plan move and its release row stay the owner's ([owner row](#who-answers-for-a-run)).
 2. **Choose integration, merge or qualification sequencing** (Option A against Option B) within existing approved scope.
 3. **Assign work to `$0` CPU venues** — the Linux or Mac machines the fleet already has.
 4. **Approve `$0` test witness or fixture data** — no production publish.
