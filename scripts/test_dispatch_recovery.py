@@ -19,7 +19,7 @@ def job_for(card="RS1.18"):
                  None, (f"work/{card}",), reserved=True)
 
 
-def run_pass(root, lane, started, release):
+def run_pass(root, lane, started, release, duplicate=False):
     """Run real tick, lock and receipt code with a disposable board and author."""
     first = job_for()
     cards = [first.spec.card, "R1.19"] if lane else [first.spec.card]
@@ -44,9 +44,13 @@ def run_pass(root, lane, started, release):
         d.record(state, job, "READY-PROOF")
         return {"holder": job.holder, "generation": job.generation}
 
+    def prepare(key, *_):
+        job = job_for(key.split("/")[1])
+        return replace(job, holder=first.holder) if duplicate else job
+
     with patch.object(d, "check_permit"), patch.object(d, "admit_or_defer", return_value=None), \
             patch.object(d, "validate_permit"), patch.object(d, "queue", side_effect=queue), \
-            patch.object(d, "prepare", side_effect=lambda key, *_: job_for(key.split("/")[1])), \
+            patch.object(d, "prepare", side_effect=prepare), \
             patch.object(d, "check_holder", return_value=None), patch.object(d, "run_one", side_effect=run):
         report = d.tick(args)
     d.save(root / ("lane.json" if lane else "plan.json"), report)
@@ -56,6 +60,7 @@ def crash_in_claim(root):
     state = root / "state"
     job = job_for()
     with d.attempt_claim(state, job) as owned:
+        d.activate_attempt(state, owned)
         target = d.attempt_path(state, job.spec.plan, job.spec.card)
         d.save(target, dict(d.read_record(target), claim_intent=True))
         d.record(state, owned, "CLAIMING")
@@ -116,6 +121,7 @@ class DispatchRecoveryTests(unittest.TestCase):
         self.assertEqual(d.holder_row(self.state, predecessor)["status"], "CLAIMING")
         with d.attempt_claim(self.state, self.job) as current:
             self.assertNotEqual(current.generation, predecessor.generation)
+            d.activate_attempt(self.state, current)
             d.record(self.state, current, "CLAIMED")
             with self.assertRaisesRegex(ValueError, "stale attempt generation"):
                 d.record(self.state, predecessor, "READY-PROOF")
@@ -139,9 +145,10 @@ class DispatchRecoveryTests(unittest.TestCase):
 
     def test_race_current_holder_name_cannot_rebind_replaced_board_generation(self):
         with d.attempt_claim(self.state, self.job) as owned:
+            d.activate_attempt(self.state, owned)
             ctx = SimpleNamespace(workspace=object())
             board = {"number": owned.spec.board_number}
-            with patch.object(d.dev, "_dev_board_run", return_value=owned.spec.run_id), \
+            with patch.object(d.dev, "_dev_board_run", return_value=owned.spec.run_id) as run, \
                     patch.object(d.dev, "_dev_holder_reservations", return_value=[({"id": 101}, None)]) as chain:
                 d.check_attempt_board(self.state, owned, ctx, board, bind=True)
                 row = d.record(self.state, owned, "CLAIMED")
@@ -149,3 +156,55 @@ class DispatchRecoveryTests(unittest.TestCase):
                 chain.return_value = [({"id": 101}, "102"), ({"id": 103}, None)]
                 with self.assertRaisesRegex(ValueError, "stale board reservation generation"):
                     d.guard_recorded_attempt(self.state, row, owned, (ctx, board))
+                run.return_value = "replacement-run"
+                refreshed = replace(owned, spec=replace(owned.spec, run_id=run.return_value))
+                with self.assertRaisesRegex(ValueError, "canonical board run changed"):
+                    d.guard_recorded_attempt(self.state, row, refreshed, (ctx, board))
+
+    def test_race_duplicate_holder_in_a_batch_leaves_the_first_receipt_intact(self):
+        (self.root / "permit.json").write_text(json.dumps({"cards": {}}))
+        started, release = self.processes.Event(), self.processes.Event()
+        child = self.start(run_pass, self.root, True, started, release, True)
+        child.join(10)
+        self.assertEqual(child.exitcode, 0)
+        report = d.read_record(self.root / "lane.json")
+        self.assertEqual([x["holder"] for x in report["results"]], [self.job.holder])
+        self.assertIn("holder already prepared for another card", report["skipped"][0]["reason"])
+        self.assertEqual(d.holder_row(self.state, self.job)["card"], self.job.spec.card)
+
+    def test_race_ownerless_reservation_is_held_even_if_the_holder_name_is_reused(self):
+        job = replace(self.job, board_chain_tip=(self.job.holder, 101), board_reservation="101")
+        ctx = SimpleNamespace(workspace=object())
+        board = {"number": job.spec.board_number}
+        with patch.object(d, "context", return_value=ctx), \
+                patch.object(d.dev, "_dev_board", return_value=board), \
+                patch.object(d.dev, "_dev_board_run", return_value=job.spec.run_id), \
+                patch.object(d.dev, "_dev_open_reservation", return_value=job.holder), \
+                patch.object(d.dev, "_dev_holder_chain", return_value=[job.board_chain_tip]) as chain, \
+                patch.object(d.dev, "_dev_holder_reservations", return_value=[({"id": 101}, None)]):
+            with self.assertRaisesRegex(ValueError, "ownerless or its local custody is unverified"):
+                d.check_claim_basis(self.state, job)
+            chain.return_value = [job.board_chain_tip, (job.holder, 103)]
+            with self.assertRaisesRegex(ValueError, "generation changed before claim"):
+                d.check_claim_basis(self.state, job)
+
+    def test_race_missing_or_contradictory_native_evidence_keeps_the_charge(self):
+        job = replace(self.job, native=True, provider=d.PARENT)
+        prompt = self.root / "prompts" / "start.txt"
+        ledger = self.root / "ledger.json"
+        d.modal.reserve(ledger, 10.0, 3.0, job.holder)
+        before = ledger.read_bytes()
+        row = d.record(self.state, job, "RUNNING", prompt=str(prompt), ledger=str(ledger),
+                       native_attempt="current")
+        with patch.object(d.modal, "liveness", return_value=d.modal.GONE), \
+                patch.object(d.modal, "recover_dead") as settle:
+            self.assertEqual(d.runner_state(row), d.UNVERIFIED)
+            self.assertEqual(d.recover_runners(self.state, self.root), [])
+            prompt.parent.mkdir()
+            prompt.write_text("test prompt")
+            d.record_take(prompt, native_attempt="current", holder=job.holder, repo=job.spec.repo,
+                          take_state="claimed", native_agent="author")
+            self.assertEqual(d.runner_state(row), d.UNVERIFIED)
+            self.assertEqual(d.recover_runners(self.state, self.root), [])
+            settle.assert_not_called()
+        self.assertEqual(ledger.read_bytes(), before)

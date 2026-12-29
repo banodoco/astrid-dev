@@ -22,7 +22,7 @@
 - **Covers:** DH-1 through DH-6 including DH-3a through DH-3d and the two local review stops RS1 and R.
 - **Plan SHA:** `47d93967c2e88258510580efa028b920a99b9124`. Refresh the candidate against main before handoff.
 - **Accountable:** `reliability-20261229` is the local name for the existing Codex host session managing this plan in workspace-write mode. One starter coordinates shared dispatcher files and both Otto proofs.
-- **Workers:** Codex native workers in the same workspace. Codex reports a signed-in ChatGPT session. Use Luna for normal work, Terra for X, Sol for S and independent Astra Max for each local review.
+- **Workers:** Codex native workers in the same workspace. The initial Cloud session reported a ChatGPT login. Runtime access failed before a real Codex dispatcher run could be verified. Use Luna for normal work, Terra for X, Sol for S and independent Astra Max for each local review.
 - **Release and landing:** astrid-dev-only on `project/154-dispatch-supervisor-hygiene` from main. Submit any later promotion through the normal protected review process.
 - **May do alone:** Coordinate local attempts using the Otto ledger and Astrid admission and native handoff tools, implement scoped changes, run disposable tests and record evidence. The owner session is the only local launch authority.
 - **Needs the owner:** Any fleet launch, production change, new paid capacity or extension beyond the local window. Reconcile existing attempts before any transfer.
@@ -69,6 +69,12 @@ The partial recoveries are independent obligations. Steerable Motion retained a 
 Freeze the PRC-1 fixture with workspace, lane, plan and card, mailbox run, canonical board run, board, holder, authoritative generation, attempt and operation ID. The source must retain observation time, producer revision and original due time. For a missed start include the eligible frontier before filters, schedule state and last witnessed fire, grant and admission decision, and optional reservation, receipt and handoff evidence. Use the Steerable Motion 142/R1.12 priority deferral and a separate eligible card with no worker row. Keep evidence of process, charge, permission, working state, pushed head and proof optional when their sources are unavailable. Portable records use redacted evidence references and record the missing source, responsible owner and next recheck. Synchronize exact field names and digest with Otto PRC-1 before DH-5.
 
 The offline DH-1 command is `python3 -m unittest discover -s scripts -p 'test_task_dispatch.py' -k native_reply` from the exact checkout under its pinned interpreter. Repository readback is complete. Installed interpreter and host proof are unverified, and the offline command awaits an execution environment.
+
+## First implementation review
+
+The independent Astra Max review of [22120a02](https://github.com/banodoco/astrid-dev/commit/22120a027a7684f533b7ad03c839c77c526fe192) against [9b9e24cd](https://github.com/banodoco/astrid-dev/commit/9b9e24cd644bdf7194c491401df05a843a865508) returned **HOLD**. This read-only review used the one RS1 round. The four bounded corrections in [tasks](tasks.md) cover terminal output, the authoritative reservation across controllers, holder reuse and ambiguous handoffs. Record test evidence for each correction before enabling recovery. The final review remains separate.
+
+An isolated native relay probe on a different host reported a matching answer through Bedrock. A subsequent inventory attempt ended in a provider or client failure with exit code 1. Its execution effects remain unknown. Neither result proves subscription-backed dispatch or authorizes a duplicate launch. Reconcile the original attempt before retrying. No fleet recovery or rollout is enabled by this change.
 
 ## References
 

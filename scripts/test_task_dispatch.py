@@ -1327,14 +1327,16 @@ class TaskDispatchTests(unittest.TestCase):
         message = "COMMIT a\nProof: test_a.py"
 
         def parent(_):
-            self.assertEqual(d.relay(state, job.holder, "author")["instructions"], "test prompt")
+            take = d.relay(state, job.holder, "author")
+            self.assertEqual(take["instructions"], "test prompt")
+            attempt = take["native_attempt"]
             with self.assertRaises(FileExistsError):
                 d.relay(state, job.holder, "second")
             with self.assertRaises(ValueError):
-                d.relay(state, job.holder, "second", message)
-            d.relay(state, job.holder, "author", message)
+                d.relay(state, job.holder, "second", message, attempt=attempt)
+            d.relay(state, job.holder, "author", message, attempt=attempt)
             with self.assertRaises(FileExistsError):
-                d.relay(state, job.holder, "author", "duplicate")
+                d.relay(state, job.holder, "author", "duplicate", attempt=attempt)
 
         with patch.object(d.time, "sleep", side_effect=parent):
             result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30)
@@ -1441,10 +1443,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
     def test_relay_native_command_exits_non_zero_when_the_author_step_fails(self):
-        """A relay whose author exits non-zero is a failed relay. It still relays the author's final
-        message into the handoff, so the parent reconciles a broken run rather than an empty one, but
-        the command must exit non-zero: a scheduler that reads exit 0 as success must not be told a
-        broken relay ran (RM#22/8176423295)."""
+        """An older producer polls answer.txt directly. Failed edits must never reach that file."""
         job, prompt = self.native_job()
         author = shlex.join([sys.executable, "-c",
                              "print('COMMIT docs/a\\nProof: test_a.py'); raise SystemExit(7)"])
@@ -1455,9 +1454,10 @@ class TaskDispatchTests(unittest.TestCase):
             code = d.main()
         payload = json.loads(out.getvalue())
         self.assertEqual((code, payload["submitted"], payload["exit"], payload["failed"]),
-                         (1, True, 7, True))
-        # The relayed message is still the author's, so its pass reconciles a result, not a void.
-        self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
+                         (1, False, 7, True))
+        self.assertFalse(prompt.with_name("answer.txt").exists())
+        self.assertEqual(d._journal(prompt)["exit"], 7)
+        self.assertEqual(prompt.with_name("author.log").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
     def test_native_reply_refuses_a_failed_authors_reply_before_the_commit_path(self):
         job, prompt = self.native_job()
@@ -1467,16 +1467,16 @@ class TaskDispatchTests(unittest.TestCase):
         def fail_with_output(_):
             result = d.relay_native(state, job.holder, "worker", [
                 sys.executable, "-c", f"print({message!r}); raise SystemExit(7)"])
-            self.assertTrue(result["submitted"])
+            self.assertFalse(result["submitted"])
 
         with patch.object(d.time, "sleep", side_effect=fail_with_output):
             with self.assertRaisesRegex(ValueError, "native author exited 7"):
                 d.native_reply(job, state, prompt, state, d.time.monotonic() + 30)
         row = d.holder_row(state, job)
-        self.assertEqual(row["native_terminal"], {"exit": 7, "reply": True})
-        self.assertEqual(prompt.with_name("answer.txt").read_text().strip(), message)
+        self.assertEqual(row["native_terminal"], {"exit": 7, "reply": False})
+        self.assertFalse(prompt.with_name("answer.txt").exists())
+        self.assertEqual(prompt.with_name("author.log").read_text().strip(), message)
         self.assertEqual(d.native_handoff(row)["state"], "failed")
-        prompt.with_name("answer.txt").unlink()
         prompt.with_name("relay.json").unlink()
         retained_receipt = d.record(state, job, "RECONCILE")
         self.assertEqual(d.native_handoffs([retained_receipt])[0]["state"], "failed")
@@ -1529,10 +1529,12 @@ class TaskDispatchTests(unittest.TestCase):
                 d.record_take(prompt, native_attempt="stale", exit=11, reply=False)
             elif clock[0] == 2:
                 d.save(d.handoff_journal(prompt), journal)
-                prompt.with_name("answer.txt").write_text(message)
-            elif clock[0] == 4:
+            elif clock[0] == 3:
                 with d.record_lock(prompt):
                     d.record_take(prompt, exit=0, reply=True)
+            elif clock[0] == 4:
+                with d.record_lock(prompt):
+                    d.link_message(prompt, "answer.txt", message)
 
         with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
                 patch.object(d.time, "sleep", side_effect=advance):
@@ -1540,8 +1542,8 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(clock[0], 4)
         self.assertEqual(d.holder_row(state, job)["native_terminal"], {"exit": 0, "reply": True})
 
-    def test_native_reply_requires_matching_take_for_same_holder_recovery(self):
-        job, prompt = self.native_job(recovery=1)
+    def test_native_reply_requires_matching_take_for_an_identified_handoff(self):
+        job, prompt = self.native_job()
         message = "COMMIT docs/a\nProof: test_a.py"
         state = self.args.state_dir
 
@@ -1804,16 +1806,18 @@ class TaskDispatchTests(unittest.TestCase):
         prompt = state.parent / "late-take.txt"
         prompt.write_text("test prompt", encoding="utf-8")
         message = "COMMIT docs/a\nProof: test_a.py"
+        take = {}
+
         def take_late(_):
-            d.relay(state, job.holder, "author")
-            d.relay(state, job.holder, "author", message)
+            take.update(d.relay(state, job.holder, "author"))
+            d.relay(state, job.holder, "author", message, attempt=take["native_attempt"])
         with patch.object(d.time, "sleep", side_effect=take_late):
             result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30, worker_budget=0)
         self.assertEqual(result, message)
         handoff, = d.native_handoffs(d.receipts(state))
         self.assertEqual((handoff["state"], handoff["agent"]), ("replied", "author"))
         with self.assertRaises(FileExistsError):
-            d.relay(state, job.holder, "author", message)
+            d.relay(state, job.holder, "author", message, attempt=take["native_attempt"])
 
     def test_supervise_announces_the_lane_consumer_and_refreshes_it_on_the_next_wake(self):
         """#6472 item 1: the command a supervising session runs to announce itself, so a producer can
@@ -4967,8 +4971,14 @@ class TaskDispatchTests(unittest.TestCase):
         handoff is never recorded DIED. A handoff no author took yet is dead."""
         state, base = self.args.state_dir, self.args.base_dir
         untaken = replace(self.job, holder="dependable-125-RS1.18-e1", native=True, provider="codex")
-        self.dead_receipt(untaken, prompt=str(state / "one.txt"), dispatcher_pid=1)
+        offered = state / "prompts" / "one.txt"
+        offered.parent.mkdir(parents=True)
+        offered.write_text("test prompt")
+        d.record_take(offered, native_attempt="intact", holder=untaken.holder, repo=untaken.spec.repo,
+                      take_state="offered")
+        self.dead_receipt(untaken, prompt=str(offered), dispatcher_pid=1, native_attempt="intact")
         self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        self.assertEqual(offered.with_name("author.txt").read_text(), d.UNTAKEN_AUTHOR)
         taken = replace(untaken, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
         prompt = state.parent / "handoff" / "start.txt"
         prompt.parent.mkdir()
@@ -5230,15 +5240,16 @@ class TaskDispatchTests(unittest.TestCase):
         prompt.write_text("test prompt")
         clock = [100.0]
         message = "COMMIT docs/a\nProof: test_a.py"
+        take = {}
 
         def advance(_):
             if clock[0] == 100.0:
                 clock[0] = 699.9
-                d.relay(state, job.holder, "worker")
+                take.update(d.relay(state, job.holder, "worker"))
                 clock[0] = 700.1
             elif clock[0] == 700.1:
                 clock[0] = 3200.0
-                d.relay(state, job.holder, "worker", message)
+                d.relay(state, job.holder, "worker", message, attempt=take["native_attempt"])
             else:
                 self.fail("the accepted reply was ignored")
 
@@ -5578,10 +5589,11 @@ class TaskDispatchTests(unittest.TestCase):
             return lines
 
         self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
-        self.stub(d, "context", SimpleNamespace(rows=rows))
+        self.stub(d, "context", SimpleNamespace(rows=rows, workspace=object()))
         self.stub(d.dev, "_dev_dispatcher_plan", True)
         self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
-        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_board", {"number": self.spec.board_number})
+        self.stub(d.dev, "_dev_board_run", self.spec.run_id)
         self.stub(d.dev, "_dev_holder_chain", [])
         self.stub(d, "remote_base", "a" * 40)
         self.stub(d.shutil, "which", "/bin/worker")
@@ -6298,16 +6310,18 @@ class NativeBudgetAndAppSelectorTests(unittest.TestCase):
             def fake_monotonic():
                 return clock[0]
             taken_snapshot = {}
+            take = {}
 
             def fake_sleep(_):
                 step[0] += 1
                 if step[0] == 1:
                     clock[0] = 195.0
-                    d.relay(state, job.holder, "sm-ex5-x3")
+                    take.update(d.relay(state, job.holder, "sm-ex5-x3"))
                 elif step[0] == 2:
                     taken_snapshot.update(json.loads((state / f"{job.holder}.json").read_text()))
                     clock[0] = 260.0
-                    d.relay(state, job.holder, "sm-ex5-x3", "COMMIT docs/a\nProof: test_a.py")
+                    d.relay(state, job.holder, "sm-ex5-x3", "COMMIT docs/a\nProof: test_a.py",
+                            attempt=take["native_attempt"])
                 else:
                     clock[0] += 500.0
 
