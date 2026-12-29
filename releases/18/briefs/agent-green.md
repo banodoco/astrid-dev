@@ -110,7 +110,7 @@ Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/rele
 - **Release 17 (published 18 Dec 2026):** its plans' Agent files are free; AG-A8, AG-B7 and AG-B10 supplied their failing selectors. Plan 38 owns the custody and host-spawn tests (D3).
 - **Portable generation:** Plan 32 holds the machine-host files: `astrid/core/execution/{generic_host,machine_host,machine_attempts,machine_run,target_provider}.py`, `astrid/sdk/{generation,invocation}.py` and `machine_protocol.py`. A card that needs them (AG-B11 at least) posts its function list on [#4080](https://github.com/banodoco/astrid-dev/issues/4080) and waits for agreement.
 - **Fixes:** Plan 135's Agent rows and Plan 30's installer and update rows are the fixes lane's. Overlaps are settled function by function on each other's boards, and the Lead rules disputes.
-- **CI:** No fixed cap on hosted runs: dispatch when no `banodoco` Actions job is queued. The speed-up cards AG-S1 to AG-S3 (24 unit splits, focused-proof fan-out, slow-tail diagnosis) run ahead of fix cards and change no test's selection or assertions (Lead [RULING 7664836679](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7664836679), 13 Dec 2026). Once AG-1 works, every completed `release/18/main` run is also compared with the ceiling (D7).
+- **CI:** No fixed cap on hosted runs: dispatch when no `banodoco` Actions job is queued. The 32-way unit split has landed (astrid-agent #1111/#1145); any future CI speed-up enters Plan 91 as a real card, not a brief reference (Lead [RULING 7664836679](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7664836679), 13 Dec 2026). Once AG-1 works, every completed `release/18/main` run is also compared with the ceiling (D7).
 
 ## Owner only
 
