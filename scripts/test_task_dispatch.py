@@ -2438,7 +2438,133 @@ class TaskDispatchTests(unittest.TestCase):
         d.os.environ.pop(d.REFRESH_ENV)
         d.save(d.deferrals_path(target), dict(deferred=2, reason="", since=""))
         self.assertIsNone(d.admit_or_defer(self.args, b"{}"))
+        self.assertEqual(d.deferrals(target), 2)
+        self.stub(d, "queue", dict(self.report, candidates=[]))
+        d.tick(self.args)
         self.assertEqual(d.deferrals(target), 0)
+
+    def test_late_main_moves_survive_early_success_native_preflight_and_contention(self):
+        target = d.pass_record(self.args)
+        check = self.stub(d, "current_or_refresh")
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report))
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "command", "a" * 40)
+        claim = self.stub(d, "claim")
+
+        def launch(*args, **kwargs):
+            with (self.args.state_dir / "admission.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return "started"
+
+        self.stub(d, "run_one", side_effect=launch)
+        for count in (1, 2):
+            check.side_effect = [None, d.RefreshDeferred("moved after prepare")]
+            with self.assertRaises(d.RefreshDeferred):
+                d.tick(self.args)
+            self.assertEqual(d.deferrals(target), count)
+            claim.assert_not_called()
+            check.side_effect = None
+            with patch.object(d, "queue", return_value=dict(self.report, candidates=[])):
+                d.tick(SimpleNamespace(**vars(self.args), native_parent=True))
+                preview = SimpleNamespace(**dict(vars(self.args), preflight=self.args.execute, execute=None))
+                with patch.object(d, "recover_runners") as recover:
+                    d.tick(preview)
+                    recover.assert_not_called()
+                check.side_effect = d.RefreshDeferred("preflight")
+                with self.assertRaises(d.RefreshDeferred):
+                    d.tick(preview)
+            with (self.args.state_dir / "admission.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                with self.assertRaises(d.AdmissionBusy):
+                    d.tick(self.args)
+            self.assertEqual(d.deferrals(target), count)
+        check.side_effect = [None, d.RefreshDeferred("moved after prepare")]
+        report = d.tick(self.args)
+        self.assertIn("after 3 deferred passes", report["stale_controller"])
+        self.assertEqual(report["results"], ["started"])
+        claim.assert_called_once()
+        self.assertEqual(d.deferrals(target), 0)
+
+    def test_last_good_never_crosses_a_divergence_or_changes_to_lane_authority(self):
+        c = self.controller()
+        c.land()
+        c.run("commit", "-q", "--allow-empty", "-m", "diverged", cwd=c.ctl)
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
+        with self.assertRaises(ValueError):
+            d.current_or_refresh(b"{}")
+        self.stub(d, "scope", (None, "brief", {}))
+        self.stub(d.dev, "_dev_lane_limits", ([125, 91], None, None, None))
+        self.stub(d, "load_workspace")
+        self.stub(d.dev, "_dev_split_active_plans", ([125, 91], []))
+        self.stub(d, "context", SimpleNamespace(release=18))
+        self.stub(d, "get_workspace", SimpleNamespace(relative_path=lambda _: Path("releases")))
+        (c.ctl / "releases").mkdir()
+        (c.ctl / "releases" / "18.md").write_text("")
+        cap = self.stub(d.dev, "_dev_account_cap")
+        self.assertTrue(d.unrelated_landings(self.args, ["plans/35-other/tasks.md"]))
+        cap.return_value = 10
+        self.assertFalse(d.unrelated_landings(self.args, ["plans/35-other/tasks.md"]))
+        cap.return_value = None
+        self.stub(d.dev, "_dev_task_row")
+        self.stub(d.dev, "_dev_dependencies", side_effect=lambda *a, cross_plan: cross_plan.append((35, None)))
+        self.assertFalse(d.unrelated_landings(self.args, ["plans/35-other/tasks.md"], [self.job]))
+        for path in ("plans/91-sibling/tasks.md", "releases/18.md", "otto.toml", "scripts/task_dispatch.py"):
+            with patch.object(d, "current_or_refresh", side_effect=d.RefreshDeferred("moving", [path])):
+                with self.assertRaises(d.RefreshDeferred):
+                    d.admit_or_defer(self.args, b"{}")
+            self.assertEqual(d.deferrals(d.pass_record(self.args)), 0)
+
+    def test_changed_budget_or_derived_authority_is_not_an_expiry_restamp(self):
+        for field in ("grant_defaults", "deepseek_ceiling", "deepseek_reserve", "first"):
+            self.assertNotEqual(d.permit_identity(self.permit), d.permit_identity(dict(self.permit, **{field: 2})))
+        self.args.execute.write_text(json.dumps({k: v for k, v in self.permit.items() if k != "expires"}))
+        with self.assertRaisesRegex(ValueError, "permission changed or expired"):
+            d.check_permit(self.args, self.permit)
+
+    def test_early_last_good_rechecks_before_claim_without_counting_twice(self):
+        check = self.stub(d, "current_or_refresh")
+        self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report))
+        self.stub(d, "prepare", self.job)
+        self.stub(d, "command", "a" * 40)
+        claim = self.stub(d, "claim")
+        self.stub(d, "run_one", "started")
+        target = d.pass_record(self.args)
+        moved = d.RefreshDeferred("moving")
+        for late in (d.RefreshDeferred("pause", ["releases/18.md"]), moved):
+            d.save(d.deferrals_path(target), dict(deferred=2))
+            check.side_effect = [moved, late]
+            if late.changed:
+                with self.assertRaises(d.RefreshDeferred):
+                    d.tick(self.args)
+                claim.assert_not_called()
+            else:
+                self.assertEqual(d.tick(self.args)["results"], ["started"])
+                claim.assert_called_once()
+            self.assertEqual(d.deferrals(target), 0)
+
+    def test_last_good_never_publishes_an_acceptance(self):
+        self.permit["cards"]["125/RS1.18"]["accept_sha"] = "c" * 40
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.stub(d, "admit_or_defer", "last-good")
+        self.stub(d, "queue", self.report)
+        accept = self.stub(d, "integrate_ready")
+        with self.assertRaisesRegex(d.RefreshDeferred, "current controller"):
+            d.tick(self.args)
+        accept.assert_not_called()
+
+    def test_only_the_matching_kernel_flock_can_identify_a_busy_pass(self):
+        with self.args.execute.open() as lock:
+            stat = os.fstat(lock.fileno())
+            dev = f"{os.major(stat.st_dev):02x}:{os.minor(stat.st_dev):02x}"
+            rows = (f"1: FLOCK ADVISORY WRITE 123 {dev}:{stat.st_ino + 1} 0 EOF\n"
+                    f"2: FLOCK ADVISORY WRITE 456 {dev}:{stat.st_ino} 0 EOF")
+            with patch.object(Path, "read_text", return_value=rows), \
+                    patch.object(d.fcntl, "flock", side_effect=BlockingIOError), \
+                    self.assertRaises(d.AdmissionBusy) as caught:
+                d.try_lock(lock)
+            self.assertEqual(caught.exception.args, (456,))
+            with patch.object(Path, "read_text", side_effect=FileNotFoundError):
+                self.assertIsNone(d.lock_holder(lock))
 
     def test_a_pass_that_has_deferred_three_times_admits_and_names_its_last_good_base(self):
         """The pass itself admits once its scope has deferred `DEFER_LIMIT` times (#6467): it runs on the
@@ -2538,6 +2664,7 @@ class TaskDispatchTests(unittest.TestCase):
         failed = json.loads(receipt.read_text())
         self.assertEqual((failed["exit"], failed["error"], failed["controller"]), (2, "permit expired", controller))
         # A rerun that finds the admission busy keeps that record and still names the head.
+        self.stub(d, "reap_passes", [])
         flock = self.stub(d.fcntl, "flock", side_effect=BlockingIOError)
         out = io.StringIO()
         with patch.dict(d.os.environ, {d.REFRESH_ENV: "1"}), patch("sys.argv", argv), \
@@ -3057,6 +3184,62 @@ class TaskDispatchTests(unittest.TestCase):
         # A held card admits nothing unless a grant names its holder.
         self.assertEqual(d.admissions(lines, 136, 2, 2), [("136", "PG-5", "START")])
 
+    def test_reserved_starts_are_partitioned_before_the_tick_limit(self):
+        routes = {"SWN-1": "X", "SWN-2": "S", "SWN-3": "N"}
+        lines = [self.HELD.replace("SWN-5b", card) for card in routes]
+        self.stub(d, "landing_card", False)
+        self.stub(d, "pushes_nothing_card", False)
+        self.stub(d, "card_route", side_effect=lambda ws, n, card: routes[card])
+        permit = dict(self.permit, routes={"X": {"transport": "native"}}, astra_transport={"S": "native"},
+                      cards={f"136/{card}": dict(self.SWN, holder=f"timeline-fit-136-{card}-e1") for card in routes})
+        for flags, card in (({}, "SWN-3"), ({"native_astra": "model"}, "SWN-2"), ({"native_parent": True}, "SWN-1")):
+            reserved = d.reserved_starts(permit, lines, None, False, 136, [], args=SimpleNamespace(**flags))
+            self.assertEqual(d.admissions(lines, 136, None, 1, [], reserved), [("136", card, "START")])
+        blocked = d.reserved_starts(permit, lines, None, False, 136, ["REVIEW [136] independent review due"],
+                                    args=self.args)
+        self.assertEqual(blocked, [])
+
+    def test_reserved_batch_rechecks_the_board_once_after_preparation_and_again_next_time(self):
+        ctx, board = SimpleNamespace(repository="owner/repo"), {"number": 4932}
+        seen = []
+        pages = self.stub(d.dev, "_dev_pages", side_effect=[["prepare"], ["admit"], ["changed"]])
+        self.stub(d, "check_holder", side_effect=lambda job: seen.extend(d.dev._dev_comments(ctx, board)))
+        jobs = [replace(self.job, reserved=True, holder=f"held-{i}", spec=replace(self.spec, card=f"C{i}"))
+                for i in range(6)]
+        with d.dev._dev_reads_once():
+            d.dev._dev_comments(ctx, board)
+        for _ in range(2):
+            d.claim(jobs, "deploy", self.args.state_dir)
+        self.assertEqual(pages.call_count, 3)
+        self.assertEqual(seen, ["admit"] * 6 + ["changed"] * 6)
+
+    def test_concurrent_board_readers_share_one_walk_and_retry_only_in_a_new_window(self):
+        import threading
+
+        ctx, board = SimpleNamespace(repository="owner/repo"), {"number": 4932}
+        barrier = threading.Barrier(6)
+
+        def read(_):
+            barrier.wait(timeout=5)
+            return d.dev._dev_comments(ctx, board)
+
+        def walk(endpoint):
+            time.sleep(.05)
+            return ["initial"]
+
+        pages = self.stub(d.dev, "_dev_pages", side_effect=walk)
+        with d.dev._dev_reads_once(), d.ThreadPoolExecutor(max_workers=6) as pool:
+            self.assertEqual(list(pool.map(read, range(6))), [("initial",)] * 6)
+        pages.assert_called_once()
+        pages.side_effect = [OSError("interrupted"), ["fresh"]]
+        with d.dev._dev_reads_once():
+            for _ in range(2):
+                with self.assertRaisesRegex(OSError, "interrupted"):
+                    d.dev._dev_comments(ctx, board)
+        with d.dev._dev_reads_once():
+            self.assertEqual(d.dev._dev_comments(ctx, board), ("fresh",))
+        self.assertEqual(pages.call_count, 3)
+
     def test_queue_admits_only_the_unstarted_holder_its_grant_names(self):
         started = self.HELD.replace("chat: none base: none state: unstarted", "chat: ember:1 base: abcdef state: active")
         lines = self.empty_lane([136], [[self.HELD], [self.HELD], [started], [self.HELD], [self.HELD]])
@@ -3126,7 +3309,12 @@ class TaskDispatchTests(unittest.TestCase):
             d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         (state / "dependable-125-RS1.18-e0.json").unlink()
         d.record(state, prior, "CLAIMED", progress="progress-url")
-        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder, holder)
+        for state_of_runner in (d.modal.ALIVE, "unknown"):
+            with patch.object(d.modal, "liveness", return_value=state_of_runner), \
+                    self.assertRaisesRegex(ValueError, "still active or unverified"):
+                d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        with patch.object(d.modal, "liveness", return_value=d.modal.GONE):
+            self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder, holder)
         (state / (holder + ".json")).unlink()
         # A grant names either a released holder or a reserved one, by name; a task branch already pushed refuses.
         grant = self.permit["cards"]["125/RS1.18"]

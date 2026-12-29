@@ -5540,6 +5540,14 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
 
         def run(args, scope=otto_dev._dev_reads_once):
             reads = Counter()
+            scheduled = set()
+            prefetch = otto_dev._dev_prefetch
+
+            def schedule(endpoints):
+                endpoints = list(endpoints)
+                with lock:
+                    scheduled.update(endpoints)
+                return prefetch(endpoints)
 
             def api(method, endpoint, payload=None, *, credentials=None):
                 with lock:
@@ -5547,8 +5555,13 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                 return send(method, endpoint, payload, credentials=credentials)
 
             with mock.patch.object(otto.effects, "github_api", api), \
+                    mock.patch.object(otto_dev, "_dev_prefetch", schedule), \
                     mock.patch.object(otto_dev, "_dev_reads_once", scope):
-                return otto_dev._dev_task_ready_lines(self.workspace, args), reads
+                lines = otto_dev._dev_task_ready_lines(self.workspace, args)
+                if getattr(args, "lane", None):
+                    attempts = {url for _, url in reads if "/git/matching-refs/heads/task/" in url}
+                    self.assertTrue(attempts and attempts <= scheduled)
+                return lines, reads
 
         for args in (SimpleNamespace(lane="dp", held=True), SimpleNamespace(plan=self.plan, held=True),
                      SimpleNamespace(lane="dp", free=5)):

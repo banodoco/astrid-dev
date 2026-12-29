@@ -245,6 +245,27 @@ def lane_of(permit, route, args):
     return "parent" if route_binding(permit, route) is not None else "astra"
 
 
+def pass_transport(args):
+    return ("parent" if getattr(args, "native_parent", False)
+            else "astra" if getattr(args, "native_astra", None) else "cli")
+
+
+def takes_route(args, permit, number, card, route, attention):
+    """Partition fresh and reserved starts alike, before spending a per-tick slot."""
+    transport = pass_transport(args)
+    if route not in ("X", "S"):
+        return transport == "cli"
+    if permit is None:
+        return True
+    want = lane_of(permit, route, args)
+    if transport == "cli" and want != transport:
+        note = (f"TRANSPORT [{number}] {card}: route {route} requires --native-{want} "
+                "pass; skipped by cli pass")
+        if note not in attention:
+            attention.append(note)
+    return transport == want
+
+
 def check_routes(permit):
     # Each binding names its exact model and effort. Python cannot verify a native author's model.
     if "managed_profile" in permit:
@@ -1034,7 +1055,8 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     """Wait briefly for an author, then allow its full work budget from the take.
 
     The native relay runs on this host. Both sides use the same monotonic clock.
-    The admission lock remains held until every worker in the pass has returned.
+    The pass releases the admission lock before launching workers. A waiting
+    relay retains its own reservation, not the lane's admission lock.
     """
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
@@ -1454,7 +1476,8 @@ def native_handoffs(rows, *, now=None):
 # these fields, never the bytes, so an expiry refresh is tolerated; a changed session, brief,
 # activation, cards or route is still refused.
 PERMIT_IDENTITY_FIELDS = ("session", "brief_sha256", "activation", "cards", "astra", "astra_transport",
-                          "managed_profile", "grant_ready", "routes")
+                          "managed_profile", "grant_ready", "routes", "grant_defaults", "first",
+                          "deepseek_ceiling", "deepseek_reserve")
 
 
 def permit_identity(permit):
@@ -1483,7 +1506,7 @@ def check_permit(args, permit):
     # the fresh expiry rather than refusing. A changed identity is still a refusal.
     if permit_identity(current) != permit_identity(permit):
         raise ValueError("permission changed or expired")
-    permit["expires"] = current.get("expires", permit.get("expires"))
+    permit["expires"] = current.get("expires")
     if permit_expired(permit):
         raise ValueError("permission changed or expired")
 
@@ -2214,17 +2237,7 @@ def queue(args, permit=None, *, snapshot=None):
         # Otto collects each plan's review signals before allocating starts.
         # Each pass takes only its own transport: ordinary passes the CLI routes,
         # --native-astra the shared native Astra routes, --native-parent the native routes bindings.
-        native = ("parent" if getattr(args, "native_parent", False)
-                  else "astra" if getattr(args, "native_astra", None) else "cli")
-        if native != "cli" and route not in ("X", "S"):
-            return False
-        if permit and route in ("X", "S") and lane_of(permit, route, args) != native:
-            if native == "cli":
-                want = lane_of(permit, route, args)
-                note = (f"TRANSPORT [{number}] {card}: route {route} requires --native-{want} "
-                        "pass; skipped by cli pass")
-                if note not in result["attention"]:
-                    result["attention"].append(note)
+        if not takes_route(args, permit, number, card, route, result["attention"]):
             return False
         if managed and dev._DEV_REVIEW.fullmatch(card):
             return False
@@ -2289,7 +2302,7 @@ def queue(args, permit=None, *, snapshot=None):
             print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
         limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
                   reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
-                                   result["attention"], local) if permit is not None else ())
+                                   result["attention"], local, args=args) if permit is not None else ())
         if snapshot is not None:
             snapshot.limits = limits
     result["candidates"] = admissions(lines, *limits)
@@ -2375,7 +2388,7 @@ STARTED = re.compile(r"HELD \[(\d+)\] (\S+) by (\S+) chat: (\S+) base: (\S+) sta
 STARTED_STATES = {"unstarted", "active", "stale", "nudged"}
 
 
-def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
+def reserved_starts(permit, lines, ws, ember, plan, attention, local=(), *, args=None):
     """(plan, card, admission) of each holder that never started and that its card's grant names
     (`holder`), or that a `grant_ready` permit derives: the pass then starts it under that
     reservation. `ember` is the lane's Ember switch: the card keeps the admission its route gets as
@@ -2385,11 +2398,13 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
     (`recover_runners` left its receipt DIED, `local`) and its grant names it: the same holder
     recovers under its open reservation, not as a new delivery."""
     found = []
+    cards = permit_cards(permit)
     for line in lines:
         m = UNSTARTED.fullmatch(line) or STARTED.fullmatch(line)
         if not m or (plan and int(m[1]) != plan):
             continue
-        cards = permit_cards(permit)
+        if any(s.startswith(f"REVIEW [{m[1]}] ") and "verdict:" not in s for s in attention):
+            continue  # Keep a later re-selection after a refusal behind the same review gate.
         grant = cards.get(f"{m[1]}/{m[2]}")
         named = isinstance(grant, dict) and grant.get("holder") == m[3]
         if len(m.groups()) == 3:
@@ -2411,7 +2426,7 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=()):
                 attention.append(note)
             continue
         route = card_route(ws, m[1], m[2])
-        if route in ("N", "X", "S"):
+        if route in ("N", "X", "S") and takes_route(args, permit, m[1], m[2], route, attention):
             found.append((m[1], m[2], "EMBER" if ember and route == "N" else "START"))
     return found
 
@@ -3027,9 +3042,14 @@ def reserved_start(ctx, board, key, chain, holder, state_dir):
     if not any(s["card"] == card and s["holder"] == holder and s["state"] in expected for s in states):
         raise ValueError(f"{holder} already started on the board; reconcile that attempt before any retry")
     for row in receipts(state_dir):
-        if ((row["plan"], row["card"]) != (plan, card) or row["status"] not in ACTIVE
-                or row["holder"] == holder and never_started(row)):
+        if (row["plan"], row["card"]) != (plan, card) or row["status"] not in ACTIVE:
             continue
+        if row["holder"] == holder and never_started(row):
+            # CLAIMED precedes the worker's first ACK. A second tick must not
+            # mistake a slow (or unverifiable) departing pass for a dead one.
+            if modal.liveness(row.get("runner")) == modal.GONE:
+                continue
+            raise ValueError(f"{holder} admission still active or unverified")
         raise ValueError(f"{row['holder']} receipt is {row['status']}, reconcile and archive it before a first start")
     return int(died.get("status") == DIED)
 
@@ -3084,6 +3104,10 @@ class RefreshDeferred(Exception):
     """Main kept moving through every refresh of one command. Nothing was claimed, posted or
     launched, so the pass is not a failure: the next pass retries on a controller its scheduler
     has pulled."""
+
+    def __init__(self, reason, changed=()):
+        super().__init__(reason)
+        self.changed = changed
 
 
 def refresh_count(warn=True):
@@ -3148,14 +3172,17 @@ def fast_forward(permit_digest):
     if not tip or tip == head:
         return
     done = refresh_count(warn=False)  # A pass already warned: it reads its count first.
-    if done >= REFRESH_LIMIT:
-        raise RefreshDeferred(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass")
     command("git", "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
     target = command("git", "rev-parse", "refs/remotes/origin/main")
     # Strictly behind: the checkout and the main tip just read are both in the fetched main.
     if (target == head or git("merge-base", "--is-ancestor", head, target).returncode
             or git("merge-base", "--is-ancestor", tip, target).returncode):
         return
+    # Only a proven fast-forward can count toward the bounded last-good path.
+    if done >= REFRESH_LIMIT:
+        changed = command("git", "diff", "--no-renames", "--name-only", head, target, "--").splitlines()
+        raise RefreshDeferred(f"main kept moving across {REFRESH_LIMIT} controller refreshes, retry next pass",
+                              changed)
     command("git", "merge", "--ff-only", "--quiet", target)
     if command("git", "rev-parse", "HEAD") != target or command("git", "status", "--porcelain"):
         raise ValueError("controller fast-forward did not leave a clean main, inspect the checkout")
@@ -3180,6 +3207,44 @@ def fast_forward(permit_digest):
 # instead, and after DEFER_LIMIT passes in a row have deferred on one scope (issue #6467: three
 # refreshes, zero starts) the next admits on the checkout it has — its last-good base — naming it.
 DEFER_LIMIT = 3
+
+
+def deferral_scope(args):
+    """The ordinary and native passes share a lane but cannot do each other's work."""
+    target = pass_record(args)
+    route = pass_transport(args)
+    return target if route == "cli" else target.parent / route / target.name
+
+
+def unrelated_landings(args, changed, jobs=()):
+    """Only allow last-good admission past progress in other lanes' plan records."""
+    numbers = set()
+    for path in changed:
+        match = re.fullmatch(r"plans/([0-9]+)-[^/]+/(?:plan|tasks)\.md", path)
+        if not match:
+            return False
+        numbers.add(int(match[1]))
+    if not numbers:
+        return True
+    _, text, _ = scope(args)
+    plans, _, _, _ = dev._dev_lane_limits(text)
+    if not plans or not numbers.isdisjoint(map(int, plans)):
+        return False
+    workspace = load_workspace(ROOT, validate_registrations=False)
+    active, _ = dev._dev_split_active_plans(workspace, plans)
+    if not active:
+        return False
+    release = context(active[0]).release
+    page = ROOT / get_workspace().relative_path("releases") / f"{release}.md"
+    if dev._dev_account_cap(page.read_text(encoding="utf-8")) is not None:
+        return False  # Other lanes' open writers can change this lane's capacity.
+    for job in jobs:
+        ctx = context(job.spec.plan)
+        upstream = []
+        dev._dev_dependencies(ctx, dev._dev_task_row(ctx, job.spec.card), cross_plan=upstream)
+        if not numbers.isdisjoint(int(n) for n, _ in upstream):
+            return False
+    return True
 
 
 def deferrals_path(target):
@@ -3212,7 +3277,7 @@ def defer_or_admit(args, reason):
     cleared and the pass admits on the checkout it has, naming it: every permit, brief, lane, review, cost
     and one-writer check is unchanged, and only the checkout read here is stale. Returns the reason it
     admitted, or None while its caller must defer."""
-    target = pass_record(args)
+    target = deferral_scope(args)
     with record_lock(target):
         count = deferrals(target) + 1
         if count < DEFER_LIMIT:
@@ -3223,7 +3288,7 @@ def defer_or_admit(args, reason):
     return f"admitted on {command('git', 'rev-parse', 'HEAD')[:12]} after {count} deferred passes: {reason}"
 
 
-def admit_or_defer(args, raw):
+def admit_or_defer(args, raw, jobs=()):
     """`current_or_refresh`, bounded across passes (#6467). A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command reruns, at most `REFRESH_LIMIT` times per command.
     A main that outruns those refreshes had every pass defer and nothing start, so after `DEFER_LIMIT`
@@ -3232,12 +3297,13 @@ def admit_or_defer(args, raw):
     try:
         current_or_refresh(raw)
     except RefreshDeferred as exc:
+        if not args.execute or not unrelated_landings(args, exc.changed, jobs):
+            raise
         admitted = defer_or_admit(args, str(exc))
         if admitted is None:
             raise
         print(f"STALE {pass_record(args).stem}: {admitted}", file=sys.stderr, flush=True)
         return admitted
-    clear_deferrals(pass_record(args))
     return None
 
 
@@ -3307,7 +3373,10 @@ def claim(jobs, session, state_dir, *, outcome=None):
             check_holder(job)
 
     if all(job.reserved for job in jobs):
-        reserve(None)
+        # A fresh read after preparation, shared only by this read-only batch.
+        # Fresh claims below mutate the board and must observe their own posts.
+        with dev._dev_reads_once():
+            reserve(None)
         return None
     with records_checkout() as path:
         reserve(load_workspace(path, validate_registrations=False))
@@ -4223,6 +4292,34 @@ def check_proven_selectors(detail, head, selectors):
                          f"step and pytest commands record {recorded!r}")
 
 
+class AdmissionBusy(BlockingIOError):
+    """A non-blocking admission or proof lock was unavailable."""
+
+
+def lock_holder(lock):
+    """Best-effort kernel evidence for a busy timer, never a guess from a live relay."""
+    try:
+        stat = os.fstat(lock.fileno())
+        device = (os.major(stat.st_dev), os.minor(stat.st_dev), stat.st_ino)
+        for line in Path("/proc/locks").read_text().splitlines():
+            fields = line.split()
+            if fields[1:4] != ["FLOCK", "ADVISORY", "WRITE"] or len(fields) < 6:
+                continue
+            major, minor, inode = fields[5].split(":")
+            if (int(major, 16), int(minor, 16), int(inode)) == device and int(fields[4]) > 0:
+                return int(fields[4])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def try_lock(lock):
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        raise AdmissionBusy(lock_holder(lock)) from exc
+
+
 def bind_proof(args):
     """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
     publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
@@ -4233,7 +4330,7 @@ def bind_proof(args):
         raise ValueError("expected --bind-proof <plan>/<card>")
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (folder / "admission.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try_lock(lock)
         permit = json.loads(args.permit.read_text())
         if (not permit.get("activation") or not permit.get("session")
                 or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
@@ -4243,7 +4340,7 @@ def bind_proof(args):
             raise ValueError(f"need the single receipt for {plan}/{card} and its own --holder")
         row, = rows
         with (folder / (args.holder + ".proof.lock")).open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try_lock(lock)
             check_permit(args, permit)
             return bind_step(args, permit, row)
 
@@ -4531,6 +4628,22 @@ def bind_reviewed(args, permit, row, grant):
     return save_binding("READY-PROOF", comment=sent["comment"])
 
 
+@contextlib.contextmanager
+def admission(args):
+    """Count complete admission attempts, not individual controller checks."""
+    with (args.state_dir / "admission.lock").open("a") as lock:
+        try_lock(lock)
+        yield
+        # A fast-forward replaces this process. A busy pass, a preflight
+        # or a failed late check must preserve this transport's streak.
+        if args.execute:
+            try:
+                clear_deferrals(deferral_scope(args))
+            except OSError as exc:
+                # The claims are already committed. Do not strand their workers.
+                print(f"warning: could not clear dispatch deferrals: {exc}", file=sys.stderr, flush=True)
+
+
 def tick(args):
     if not args.execute and not getattr(args, "preflight", None):
         # A preview/admit pass reads plan records from this checkout, so a stale or diverted tree
@@ -4557,8 +4670,7 @@ def tick(args):
             # admission lock it may still hold, so this tick starts the work that pass was admitted for
             # (#6467).
             reaped = reap_passes(args)
-    with (folder / "admission.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with admission(args):
         if getattr(args, "detached", False):
             # A detached pass adds itself to the ones its record names as soon as it is admitted. The last
             # complete result and the passes still running stay there until a pass writes another result,
@@ -4574,7 +4686,7 @@ def tick(args):
         stale = admit_or_defer(args, raw)
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
         # pass reads any holder, so its paths are free and its holder may recover.
-        recovered = recover_runners(folder, args.base_dir)
+        recovered = recover_runners(folder, args.base_dir) if args.execute else []
         for key in recovered:
             print(f"RECOVERED {key}", file=sys.stderr, flush=True)
         for key, state in sorted(stranded_runners(folder).items()):
@@ -4612,6 +4724,8 @@ def tick(args):
             return report
         validate_permit(permit, report)
         report["permit"] = "checked"
+        if stale and (pending or accepting):
+            raise RefreshDeferred("proof or acceptance requires a current controller, retry next pass")
         proofs, holds = [], []
         for row in pending:
             key = f"{row['plan']}/{row['card']}"
@@ -4707,7 +4821,7 @@ def tick(args):
         if not args.execute or not jobs:
             report["prepared"] = [prepared(j) for j in jobs]
             return report
-        if pending or integrations:
+        if pending or accepting:
             # A resumed proof or acceptance may already have posted or pushed. Never rerun those
             # steps: a moved main defers new admissions to the next pass.
             try:
@@ -4719,8 +4833,16 @@ def tick(args):
             # This pass admitted on a current checkout before the queue. Read again, since preparing
             # jobs and reading boards takes time; a pass that already admitted on its last-good base
             # is not deferred over the same read a second time (#6467).
-            if (admitted := admit_or_defer(args, raw)):
+            if (admitted := admit_or_defer(args, raw, jobs)):
                 report["stale_controller"] = admitted
+        else:
+            # A pause or pin change can land while reading the queue. An
+            # already-counted pass must recheck without spending a second turn.
+            try:
+                current_or_refresh(raw)
+            except RefreshDeferred as exc:
+                if not unrelated_landings(args, exc.changed, jobs):
+                    raise
         check_permit(args, permit)
         outcome = {"tracked": False, "touched": []}
         try:
@@ -4977,10 +5099,11 @@ def main():
                    # A broken `--relay-native` author (a non-zero exit) is a failed relay, never a
                    # delivered result: its caller must learn it did not run (RM#22/8176423295).
                    or bool(args.relay_native is not None and report.get("failed")))
-    except BlockingIOError:
+    except AdmissionBusy as exc:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
-        print(json.dumps({"deferred": "admission busy, retry next pass", **refreshed(done)}))
+        owner = {"lock_holder_pid": exc.args[0]} if exc.args and exc.args[0] else {}
+        print(json.dumps({"deferred": "admission busy, retry next pass", **owner, **refreshed(done)}))
         # A bind is one explicit command: its caller must learn that it did not run.
         return 2 if args.bind_proof else 0
     except RefreshDeferred as exc:
