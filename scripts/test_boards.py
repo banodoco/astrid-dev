@@ -11,6 +11,7 @@ from unittest import mock
 
 import boards
 import gh_cache
+import pin_broadcast as relay
 
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 BODY = """| Role | Mailbox name | Who |
@@ -351,6 +352,20 @@ class MailboxTest(unittest.TestCase):
             self.assertIn("Do the thing", out)
             self.assertEqual(boards.load_identity()["read"], {"2696": 12})
             self.assertEqual(self.run_main("inbox")[1].strip(), "inbox: nothing new")
+
+    def test_pin_instructions_reach_named_holder_before_board_read(self):
+        boards.save_identity(IDENTITY)
+        with mock.patch.object(boards, "pin_notice", return_value="Read before work.") as notice:
+            def read(number):
+                notice.assert_called_once_with(boards.ROOT, IDENTITY["name"], IDENTITY["session"])
+                return []
+
+            with mock.patch.object(boards, "comments", side_effect=read):
+                code, out, err = self.run_main("inbox", "--peek", "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [])
+        self.assertIn("Read before work.", err)
+        self.assertEqual(boards.load_identity(), IDENTITY)
 
     def test_inbox_needs_an_identity(self):
         code, _, err = self.run_main("inbox")
@@ -708,6 +723,98 @@ class ResetReservedTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(err)
         self.assertEqual(sqlite.read("op-1").state, "reserved")
+
+
+class PinBroadcastTest(unittest.TestCase):
+    notice = {"commit": "a" * 40, "id": "a123", "instructions": "Check the latest receipt.\nKeep the hold."}
+    sha = "b" * 40
+    issue = {"title": "board: lane example", "body": "run: lane-run\n", "number": 123,
+             "state": "open", "author_association": "MEMBER"}
+
+    def activity(self, run="lane-run", sender="example-orchestrator"):
+        return {"id": 3, "created_at": NOW.isoformat(), "author_association": "MEMBER",
+                "body": f"run: {run}\nfrom: {sender}\nfrom_session: session_A\ntype: STATUS\n\nprogress"}
+
+    def test_selects_live_board_and_legacy_owner_only(self):
+        for bad in ({"state": "closed"}, {"title": "board: lane example (archived, see #234)"},
+                    {"title": "ordinary issue"}, {"pull_request": {"url": "pr"}}, {"author_association": "NONE"}):
+            self.assertFalse(relay.candidate(dict(self.issue, **bad)))
+        self.assertTrue(relay.candidate(self.issue))
+        worker = {"login": relay.WORKER_APP_BOT_LOGIN, "id": relay.WORKER_APP_BOT_ID}
+        self.assertTrue(relay.candidate(dict(self.issue, author_association="NONE", user=worker)))
+        for invalid in (self.activity("another"), dict(self.activity(), created_at="2026-11-20T04:00:00Z"),
+                        dict(self.activity(), author_association="NONE"), self.activity(sender=relay.SENDER)):
+            self.assertIsNone(relay.active_run(self.issue, [invalid], NOW))
+        legacy = dict(self.issue, body="Existing manually opened board")
+        foreign = dict(self.activity("other", "other-orchestrator"), id=6)
+        self.assertIsNone(relay.active_run(legacy, [foreign], NOW))
+        self.assertEqual(relay.active_run(legacy, [self.activity(), foreign], NOW), "lane-run")
+        for title, owner in (("board: release 18 lead", "release-18-lead"),
+                             ("Release 20 Lead Board — programme", "release-20-lead"),
+                             ("board: initiative lead — programme", "astrid-initiative-lead")):
+            self.assertEqual(relay.owner_role(title), owner)
+
+    def test_targeted_note_reaches_only_the_selected_active_lane(self):
+        notice = dict(self.notice, instructions="Release notes\nNotify boards: #123\n- Check the receipt.")
+        with mock.patch.object(boards, "api", return_value=self.issue) as get, \
+                mock.patch.object(boards, "api_pages", return_value=[self.activity()]) as pages:
+            self.assertEqual(relay.deliver(notice, self.sha, NOW, NOW), {123: "would post"})
+            get.assert_called_once_with("/repos/banodoco/astrid-dev/issues/123")
+            self.assertIn("/issues/123/comments?", pages.call_args.args[0])
+            self.assertEqual(pages.call_count, 1)
+            get.return_value = dict(self.issue, state="closed")
+            self.assertIn("unverified", relay.deliver(notice, self.sha, NOW, NOW)[123])
+        body = relay.message(notice, "lane-run", self.sha, 123, relay.owner_role(self.issue["title"]))
+        self.assertEqual(boards.header_value(body, "to"), "example-orchestrator")
+        self.assertEqual(relay.recipients(dict(notice, instructions="Notify boards: #123, #456")), {123, 456})
+        for bad in ("Notify boards:", "Notify board: 123", "Notify boards: #123\nNotify boards: #456"):
+            with self.assertRaises(ValueError):
+                relay.deliver(dict(notice, instructions=bad), self.sha, NOW, NOW, send=True)
+
+    def test_verified_note_is_visible_to_both_holders_and_rerun_does_not_repeat(self):
+        posts = [self.activity()]
+        receipt = {"id": 32, "created_at": NOW.isoformat(), "user": {"login": relay.BOT},
+                   "html_url": "https://github.com/banodoco/astrid-dev/issues/123#issuecomment-32",
+                   "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/123"}
+
+        def post(number, body):
+            self.assertEqual(number, 123)
+            receipt["body"] = body
+            posts.append(receipt)
+            return receipt["id"]
+
+        def read(url):
+            return receipt if url.endswith("/comments/32") else self.issue
+
+        def pages(url):
+            return posts if "/comments?" in url else [self.issue, self.issue]
+
+        with mock.patch.object(boards, "api", side_effect=read), mock.patch.object(boards, "api_pages", side_effect=pages), \
+                mock.patch.object(boards, "create_comment", side_effect=post) as send, \
+                mock.patch.object(relay, "current", return_value=True) as current:
+            args = (self.notice, self.sha, NOW, NOW)
+            self.assertEqual(relay.deliver(*args), {123: "would post"})
+            send.assert_not_called()
+            current.return_value = False
+            self.assertEqual(relay.deliver(*args, send=True), {123: "superseded"})
+            send.assert_not_called()
+            current.return_value = True
+            self.assertEqual(relay.deliver(*args, send=True), {123: receipt["html_url"]})
+            self.assertEqual(relay.deliver(*args, send=True), {123: "already posted"})
+            send.assert_called_once()
+        for holder in ("orchestrator", "manager"):
+            rows = boards.inbox_rows({"name": holder, "session": holder}, 123, [receipt])
+            self.assertEqual([(r["to"], r["type"]) for r in rows], [("all", "NOTE")])
+        self.assertIn("Keep the hold.", receipt["body"])
+
+    def test_lost_receipt_is_reported_without_repeating_the_write(self):
+        with mock.patch.object(boards, "api", return_value=self.issue), \
+                mock.patch.object(boards, "api_pages", side_effect=[[self.issue], [self.activity()]]), \
+                mock.patch.object(boards, "create_comment", side_effect=TimeoutError()) as send, \
+                mock.patch.object(relay, "current", return_value=True):
+            result = relay.deliver(self.notice, self.sha, NOW, NOW, send=True)
+            self.assertIn("unverified", result[123])
+            send.assert_called_once()
 
 
 if __name__ == "__main__":

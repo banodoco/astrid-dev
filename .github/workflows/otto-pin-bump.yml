@@ -16,6 +16,10 @@ on:
         description: "Blank: next green Otto. latest: resume. SHA: pin here and hold."
         type: string
         default: ''
+      instructions:
+        description: "Optional behavior changes for active roles at their next check-in. Plain text, no secrets."
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -32,6 +36,7 @@ jobs:
     uses: banodoco/otto/.github/workflows/otto-pin-bump.yml@main
     with:
       commit: ${{ inputs.commit }}
+      instructions: ${{ inputs.instructions }}
       # sync carries the views a new pin changes (role indexes, mask digests)
       # in the bump itself.
       prove: >-

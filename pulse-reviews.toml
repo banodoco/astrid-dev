@@ -1,0 +1,32 @@
+# Steerable Motion only. Review bindings never launch a role. On takeover,
+# rotate the verified session and increment generation before using a new slot.
+workspace = "astrid-dev"
+
+[bindings.steerable-motion-orchestrator]
+role = "orchestrator"
+scope = "lane:steerable-motion"
+run = "release-19"
+board_run = "r18-steerable-motion"
+board = "banodoco/astrid-dev#4869"
+# Begin at the trusted claim preceding the outstanding Plan 107 worker block.
+# https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8187183246
+worker_since = "2026-12-29T13:32:18Z"
+worker_boards = [
+    "banodoco/astrid-dev#4870", "banodoco/astrid-dev#4871",
+    "banodoco/astrid-dev#4872", "banodoco/astrid-dev#4873",
+    "banodoco/astrid-dev#5174",
+]
+session = "i-0329d7a543e566939"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+reports_to = "release-19-lead"
+
+[bindings.release-19-lead]
+role = "lead"
+scope = "release:19"
+run = "release-19"
+board = "banodoco/astrid-dev#5140"
+session = "i-0b14f04d43a20cdaf"
+generation = 1
+trusted = ["astrid-worker-c954b8f9[bot]"]
+root = true

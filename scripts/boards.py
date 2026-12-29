@@ -22,7 +22,7 @@ from pathlib import Path
 import gh_cache
 from contribution_api import request
 from records import is_lane_brief, lane_brief, source_repository
-from workspace import ROOT, get_workspace
+from workspace import ROOT, get_workspace, pin_notice
 
 QUIET_HOURS, STALE_HOURS = 2, 24
 ROW = re.compile(r"^\|[^|]*\|\s*`([^`<>]+)`\s*\|(.*)\|\s*$")
@@ -613,6 +613,9 @@ def run_reset_reserved(args) -> int:
 def run_inbox(args) -> int:
     identity = load_identity()
     require_identity(identity, ("name", "session"))
+    notice = pin_notice(ROOT, identity["name"], identity["session"])
+    if notice:
+        print(notice, file=sys.stderr)
     boards = [int(b) for b in args.boards.split(",")] if args.boards else [identity.get("board")]
     if not all(boards):
         raise ValueError("no board: pass --boards n,n or save one with `boards.py whoami --set board=<n>`")

@@ -71,6 +71,13 @@ Place this summary in the [scheduled report](../../shared/workstreams/check-in.m
 
 ### Programmatic check-in
 
+**Steerable Motion.** Follow the [managed check-in](../../shared/workstreams/check-in.md#steerable-motion-managed-check-in)
+for the scheduled Pulse read and STATUS. On a pin change verify the loaded
+Otto revision in both the CLI and native parent, plus the dispatcher checkout
+and shared state directory. Include the revisions, receipt or precise fault
+and first observed outcome in the next report to the Release 19 Lead.
+Keep one dispatcher. Reconcile existing work before any retry.
+
 At each wake apply [Supervise the lane](#supervise-the-lane) and the steps below. For native workers use [Deploy native Astra subagents](../dispatcher/native-astra.md). Delegate mechanical steps with explicit authority, a testable result and a safe stop. Own decisions, recovery, independent reviews and progress PRs the [programmatic dispatcher](../../../docs/task-dispatch.md) does not open.
 
 1. **Reconcile the last pass.** On the worker host run `python3 scripts/task_dispatch.py --status`, the pulse and held commands above, then `python3 scripts/task_dispatch.py --lane <lane>`. Use the scheduler’s `--state-dir` for every programmatic dispatcher command. Read the lane, dispatcher and plan boards from their last cursors. Compare the scheduler’s last start and finish, receipts, replies, progress PRs, branch tips and capacity across both providers. Check sibling plans even for a single-plan pass. Investigate missed passes and repeated lock deferrals.

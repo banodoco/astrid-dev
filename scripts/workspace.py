@@ -28,6 +28,23 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_ENV = "ASTRID_DEV_REPOSITORY"
 
 
+def pin_notice(root: Path, role: str | None = None, session: str | None = None) -> str:
+    """Return local guidance for a mailbox holder or a fresh worker, including during rollout."""
+    if not (root / ".otto/pin-instructions.json").is_file():
+        return ""
+    try:
+        from otto.bootstrap import pin_instructions
+    except ImportError:
+        return "Otto pin instructions pending. Ask the supervisor to verify the installed Otto pin."
+    if role:
+        return pin_instructions.reminder(root, role, session)
+    try:
+        record = pin_instructions.read(root)
+    except (OSError, ValueError):
+        return "Otto pin instructions unavailable. Ask the supervisor to verify the local notice."
+    return pin_instructions.render(record) if record else ""
+
+
 @dataclass(frozen=True)
 class WorkspaceSettings:
     """Otto's validated declaration; no adapter execution or record inventory."""

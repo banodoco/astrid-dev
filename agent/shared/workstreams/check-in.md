@@ -19,6 +19,31 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ## Procedure
 
+When your checkout picks up a new Otto pin, read any attached instructions before acting.
+Pulse and the board inbox show pending instructions even if the network read fails.
+Use the displayed command to acknowledge them locally after reading. Keep existing holds,
+permissions and proof requirements. If a change conflicts with your assignment, raise it
+with your lead. Include evidence of any required change in your next normal report.
+
+The Chairman or authorized pin operator reviews the Otto maintainer's
+`pin-instructions.md` and adds any local bullets in **Instructions** in the
+**Otto pin bump** workflow. Name the affected roles, the change to make on
+their next turn and the evidence to return. For a limited rollout add a line
+such as `Notify boards: #4869` or `Notify boards: #4869, #5140`. That limits
+GitHub posts to the selected boards and addresses their named holders when
+known. Local instructions remain visible across the workspace, so state the
+scope in the text. Leads check adoption against the next scheduled report and
+follow up on missing or blocked evidence with the responsible holder.
+
+By default, after merge **Otto pin notices** sends one `NOTE` addressed to `all`
+on each open coordination board with a trusted mailbox post for its run in the
+last 24 hours. For a board without a declared run, the latest trusted `STATUS`
+from its own lead or orchestrator identifies the run. Check the workflow log for
+comment links, skips or unverified deliveries. A board post proves publication only.
+New worker briefs also include the current note. Supervisors should relay applicable
+changes to workers already in a task at their next handoff. No new wake or retry
+follows from an announcement.
+
 **Advance the work on the first turn and every return.** Use the current task list and board changes as your queue within the assignment. For each actionable item, do the work or verify what the delegated process actually achieved. Before waiting, ask “What could I finish if the answer came an hour from now?” Do it now. Try an independent source when one route fails. A scheduled wake is a backstop, never a reason to postpone available work.
 
 Record the result and proof or the exact obstacle, attempts, recommendation, decision maker and next trigger. Send the unresolved decision to its owner now. Reuse an existing escalation while its commitment holds. The supervisor clears shared obstacles and verifies progress resumed. Preserve deliberate holds and healthy work in flight. If nothing actionable remains, record why and when that changes. Never manufacture activity or bypass a gate.
@@ -50,6 +75,63 @@ Act when you see a message. The hourly report catches missed work. GitHub does n
 Every depth reads its facts from the same one command, at the depth's own scope, **for the role that is reading it**: `otto pulse [scope] --for <name> [--window <duration | d,d,d>] [--full] [--json]`, over output, flow, cause and effort at all five zooms — initiative, release, lane, project and card. `--for` names the viewer — `owner`, `chairman`, an initiative, release or lane lead, a project manager or `@login` — so the read is personal: a row whose open ask is the viewer's reads **`NEEDS YOU`** and every other row reads **`WAITING ON`** its own owner. `--window` takes one duration or a comma-separated list and defaults to `1h,3h,24h`, `--full` keeps every row the compact layout folds away, and `--json` emits the same document (`otto.pulse/2`) a parser reads. Each role page carries its own exact command.
 
 A scope that could not be read shows `UNKNOWN`, and `GAPS` names what is missing. Report a gap once, to whoever can repair it, and again only when it changes. Never fill one with an estimate or paste the board instead. Full command reference: [Read the pulse](https://github.com/banodoco/otto/blob/main/docs/pulse.md).
+
+### Steerable Motion managed check-in
+
+The [review assignments](../../../pulse-reviews.toml) cover only Steerable Motion
+and its Release 19 supervisor. Use current main with the pinned Otto. The lane
+keeps its existing board run. Leave dispatch permits and wake schedules alone.
+
+On the assigned lane host use the actual scheduled slot and session. A slot
+looks like `slot:steerable-motion-orchestrator@YYYY-MM-DDTHH:MM:SSZ`.
+Make the normal trusted reservation on the lane issue at the scheduled wake.
+Otto checks the latest standalone `CLAIM orchestrator@<instance-id>` and
+rejects one posted more than five minutes before the slot. A line embedded
+in a STATUS cannot serve as that reservation. Never manufacture a claim or
+slot. Check the sender at deployment and takeover.
+
+```sh
+role=steerable-motion-orchestrator
+session=$(cat /var/lib/cloud/data/instance-id)
+otto board sender --for "$role" --actor-session "$session" --json
+otto pulse --for "$role" --managed "$slot" --actor-session "$session" --full
+```
+
+Work each handle this turn. Verify a worker's latest receipt, branch, live
+holder and ledger before changing course. Preserve uncertain charges and
+unpublished work. Take X and S handoffs in the authorized native-parent
+wake. Keep independent work moving. On a worker block, reply on its plan
+board to the exact comment ID and worker session with the evidence link.
+An answer proves that communication happened. Verify recovery from product
+or ledger evidence. For an unresolved decision outside your authority or a
+second miss, send one targeted request to the [Release 19 Lead](https://github.com/banodoco/astrid-dev/issues/5140)
+and track its reply. Reuse an existing open exchange.
+
+Use [managed responses](https://github.com/banodoco/otto/blob/main/docs/pulse.md#managed-review-in-the-normal-check-in)
+on the same slot. Use `fixed` with evidence, `follow` with an action and
+deadline, or `explained` with a supported hold and recheck. For example,
+
+```sh
+otto pulse respond "$handle" follow --for "$role" --managed "$slot" --actor-session "$session" \
+  --did "$action" --proof "$receipt" --expect "$outcome" --by "$deadline"
+otto comms check-in --role "$role" --actor "$role" --actor-session "$session" \
+  --slot "$slot" --run r18-steerable-motion --repo banodoco/astrid-dev --issue 4869 \
+  --to release-19-lead --to-session i-0b14f04d43a20cdaf --state "$state" \
+  --did "$did" --blocked "$blocked" --ack "$ack" --next "$next" --body-file "$body"
+```
+
+Use the real counts, evidence lines and cursors from [Show what moved](#show-what-moved).
+This replaces the ordinary scheduled STATUS writer for that slot. Verify the
+receipt before proceeding. Reconcile an uncertain send before another attempt.
+For a definite sender refusal, keep staged work, include `pulse-sender: blocked`
+on its own line in the existing authorized fallback STATUS and route the fault.
+If the claim, host, assignment or read cannot be verified, continue ordinary
+Pulse and board work, flag the gap and stop managed writes until reconciled.
+
+The Release 19 Lead runs `otto pulse --for release-19-lead --reviews pending --full`
+on its existing check-in. Inspect direct reports, unanswered blocks, delivery
+gaps and overdue follow-ups. A shared bot post alone leaves holder verification
+open. Read the underlying evidence and intervene on missed recovery.
 
 ### Act on what the pulse shows
 
