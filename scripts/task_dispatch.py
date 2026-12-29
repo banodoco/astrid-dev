@@ -3693,7 +3693,9 @@ def read_record(path):
     bare `json` traceback, so a pass that reads its own record advertises the fault instead (#6579)."""
     try:
         return json.loads(path.read_text())
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except json.JSONDecodeError as exc:
+        raise json.JSONDecodeError(f"{path}: not a readable JSON record ({exc.msg})", exc.doc, exc.pos) from None
+    except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"{path}: not a readable JSON record ({exc})") from None
 
 
