@@ -2674,24 +2674,38 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
 # A board's comment list is walked many times in one command — once per card, per holder check, per
 # acceptance — and each walk is a full `gh api --paginate` of the same, unchanged board: one
 # `--native-parent` pass walked `#6316` about 48 times at 5-12 s each and wedged (RM#22/8174339710).
-# Cache each board's comments for the life of this process (a pass is one process). Every write drops
-# the cache, so a caller's read-back after its own post, and the next card, both walk fresh.
+# Cache each board's comments for the life of this process (a pass is one process), scoped to the
+# reader (`_dev_api`) that walked them, so a replaced transport (a unit test's fresh fake) starts
+# clean rather than inheriting another reader's pages. Every write drops the cache as its effect
+# *applies*, so a caller's read-back after its own post, and the next card, both walk fresh.
 _DEV_COMMENTS: dict[str, tuple] = {}
 _DEV_COMMENTS_LOCK = threading.Lock()
+# The reader `_dev_api` the cache was walked through; a changed reader clears the cache on the next
+# read instead of serving another transport's pages.
+_DEV_COMMENTS_READER = _DEV_API_READER
 
 
 def _dev_forget_comments():
-    """Drop every cached comment read. Called on any Dev write, so a post is never masked by a cached
-    pre-post read."""
+    """Drop every cached comment read and re-key to the active reader. Called when a Dev write
+    *applies*, so a post is never masked by a cached pre-post read, and a replaced transport starts
+    clean."""
+    global _DEV_COMMENTS_READER
     with _DEV_COMMENTS_LOCK:
         _DEV_COMMENTS.clear()
+        _DEV_COMMENTS_READER = _dev_api
 
 
 def _dev_comments(ctx, board):
-    """This board's comments, walked at most once per process (`_dev_forget_comments` clears it on a
-    write). The tuple is shared, so callers must treat it as read-only."""
+    """This board's comments, walked at most once per process per reader (`_dev_forget_comments`
+    clears it as a write applies, and a replaced `_dev_api` re-keys it). The tuple is shared, so
+    callers must treat it as read-only."""
+    global _DEV_COMMENTS_READER
+    reader = _dev_api
     endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
     with _DEV_COMMENTS_LOCK:
+        if _DEV_COMMENTS_READER is not reader:
+            _DEV_COMMENTS.clear()
+            _DEV_COMMENTS_READER = reader
         cached = _DEV_COMMENTS.get(endpoint)
     if cached is not None:
         return cached
@@ -2822,14 +2836,28 @@ def _dev_send_unconfirmed(marker):
     return confirmation is None and state != "confirmed"
 
 
+def _dev_forget_on_apply(effect):
+    """Drop the cached comment read when this board-write effect *applies*, not when it is built: a
+    command builds every effect before Otto applies any, so a build-time clear is overwritten by a
+    later read and the post's own confirmation then reads the pre-post page (#6579)."""
+    from dataclasses import replace
+
+    inner_apply = effect.apply
+
+    def apply():
+        try:
+            return inner_apply()
+        finally:
+            _dev_forget_comments()
+
+    return replace(effect, apply=apply)
+
+
 def _dev_comment(ctx, board, document, marker, replace=None):
     """Post or update one board comment. The Otto-effect post does not pass through `_dev_api_send`,
-    so the cached comment read is dropped on the way out here: the caller's own read-back and the next
-    card both walk fresh."""
-    try:
-        return _dev_post_comment(ctx, board, document, marker, replace)
-    finally:
-        _dev_forget_comments()
+    so the cached comment read is dropped when the effect applies (not when it is built): the
+    caller's own read-back and the next card both walk fresh."""
+    return _dev_forget_on_apply(_dev_post_comment(ctx, board, document, marker, replace))
 
 
 def _dev_post_comment(ctx, board, document, marker, replace=None):
