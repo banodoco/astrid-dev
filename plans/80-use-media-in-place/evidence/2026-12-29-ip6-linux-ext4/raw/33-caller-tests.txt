@@ -1,0 +1,133 @@
+.............F.......................................................... [ 61%]
+.............................................                            [100%]
+=================================== FAILURES ===================================
+_ test_public_workflow_freezes_execution_before_importer_changes_original[True] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x78b88bdf8290>
+admission = namespace(stored={'sha256:9100b77bf11e93661ba028aca55ed05e092841f303faccf2694c918b80506895': b'{"nodes": [{"id": 1, "t...from=None), invoke=<Mock id='132734020356480'>, workflow_method=<function GenerationFacade.workflow at 0x78b88c4660c0>)
+tmp_path = PosixPath('/tmp/pytest-of-ec2-user/pytest-10/test_public_workflow_freezes_e0')
+canonical = True
+
+    @pytest.mark.parametrize('canonical', [False, True])
+    def test_public_workflow_freezes_execution_before_importer_changes_original(
+        monkeypatch, admission, tmp_path, canonical,
+    ):
+        from vibecomfy.workflow import VibeWorkflow, WorkflowSource
+        from vibecomfy.workflow_bundle import emit_bundle, load_bundle
+        from vibecomfy.security.provenance import Provenance
+    
+        workflow = VibeWorkflow('a01', WorkflowSource('a01'))
+        workflow.add_node('SaveImage', _id='1', uid='save', filename_prefix='original')
+        workflow.add_node('CLIPTextEncode', _id='12', uid='prompt', text='original')
+        workflow.register_input('prompt', '12', 'text', 'original', type='STRING')
+        (tmp_path / 'source.json').write_text(json.dumps({'nodes': [
+            {'id': 1, 'type': 'SaveImage', 'inputs': [], 'widgets_values': ['original']},
+            {'id': 12, 'type': 'CLIPTextEncode', 'inputs': [], 'widgets_values': ['original']}], 'links': []}))
+        bundle = emit_bundle(workflow, tmp_path / 'workflow.py', {'operation': 'authored'})
+        path = bundle.python_path
+        if not canonical:
+            path = tmp_path / 'submitted.json'
+            path.write_bytes(b' \r\n' + json.dumps(load_bundle(workflow).materialize_ui()).encode() + b'\r\n ')
+        original = path.read_bytes()
+        digest = 'sha256:' + hashlib.sha256(original).hexdigest()
+        importer = admission.client.media.import_file
+    
+        def replace_original(**kwargs):
+            result = importer(**kwargs)
+            path.write_bytes(b'the user replaced the original file')
+            return result
+    
+        admission.client.media.import_file = replace_original
+        result = admission.workflow_method(GenerationFacade(), workflow=path, placement='managed',
+            inputs={'prompt': 'requested'}, project='demo', client=admission.client, wait=False)
+        assert result is admission.task
+        supplied = admission.invoke.call_args.kwargs
+>       assert admission.stored[digest] == original
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'sha256:e73a9b3a6b9f667f512937bdf449e050b74bdc470a5572bbf68ab58ebf4852f6'
+
+tests/sdk/test_generation_source_retention.py:169: KeyError
+=============================== warnings summary ===============================
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 1(UNETLoader); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 2(CLIPLoader); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 3(VAELoader); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 4(ModelSamplingAuraFlow); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 5(CLIPTextEncode); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 6(CLIPTextEncode); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 7(EmptySD3LatentImage); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 8(KSampler); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 9(VAEDecode); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[False]
+tests/sdk/test_generation_source_retention.py::test_submitted_source_bytes_survive_conversion_and_cleanup[True]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 10(SaveImage); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_imports_before_description_converts_source
+  /tmp/vibecomfy-port-convert-a27rzrkm/emitted.py:31: PendingDeprecationWarning: vibecomfy.templates.ref('name') is a legacy generated-template fallback; new generated templates bind InputSpec.node to node objects inside build().
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_freezes_execution_before_importer_changes_original[False]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 1(SaveImage); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+tests/sdk/test_generation_source_retention.py::test_public_workflow_freezes_execution_before_importer_changes_original[False]
+  /home/ec2-user/astrid/astrid-agent.env/vibecomfy/vibecomfy/porting/emit/ui.py:3654: UserWarning: emit_ui_json: schema-less node 12(CLIPTextEncode); emitting best-effort slots. Pass strict=True to hard-fail.
+    return func(wf, *args, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+------------------- left out of this run by lane (5 entries) -------------------
+[integration] run by CI job lanes-integration
+  DESELECTED tests/timeline/test_authoring_media.py::test_public_document_compound_inverse_restores_exact_original
+  DESELECTED tests/timeline/test_authoring_media.py::test_public_document_swap_and_residual_patch_use_original_sequential_closure[False]
+  DESELECTED tests/timeline/test_authoring_media.py::test_public_document_swap_and_residual_patch_use_original_sequential_closure[True]
+  DESELECTED tests/timeline/test_authoring_media.py::test_real_runtime_document_script_same_alias_rebind_reload_undo_retry_and_aba
+  DESELECTED tests/timeline/test_authoring_media.py::test_real_runtime_import_and_parent_publication_roundtrip
+=========================== short test summary info ============================
+FAILED tests/sdk/test_generation_source_retention.py::test_public_workflow_freezes_execution_before_importer_changes_original[True] - KeyError: 'sha256:e73a9b3a6b9f667f512937bdf449e050b74bdc470a5572bbf68ab58ebf4852f6'
+1 failed, 116 passed, 5 deselected, 33 warnings in 208.65s (0:03:28)
+EXIT=1

@@ -1,0 +1,3 @@
+rc=0
+elapsed_seconds=2.675778118
+store_allocated_after_placement_bytes=245760

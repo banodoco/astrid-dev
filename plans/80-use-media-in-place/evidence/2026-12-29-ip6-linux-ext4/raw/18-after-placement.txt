@@ -1,0 +1,11 @@
+store_allocated_after_placement_bytes=245760
+# staging trees after placement
+# media (source) tree after placement
+media/.DS_Store
+media/.hidden.mp4
+media/a/clip.mp4
+media/b/clip.mp4
+media/big/clip.mp4
+media/corrupt.mp4
+media/notes.txt
+media/sub/clip.mp4
