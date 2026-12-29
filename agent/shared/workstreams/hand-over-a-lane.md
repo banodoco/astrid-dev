@@ -44,7 +44,7 @@ For example, “being paused now” leaves the old trigger unverified. A matched
 
 ## Completion
 
-The Lead links the source record, stop, registration, first STATUS, wake and next pass. State explicitly where dispatch stayed or moved. Report any unfinished duty as partial with a decision maker, next action, evidence due and a concrete UTC deadline. If no deadline is assigned, propose a time for the next check and name who will confirm it. A quiet queue needs no invented task.
+The Lead links the source record, stop, registration, first STATUS, wake and next pass. State explicitly where dispatch stayed or moved. Report any unfinished duty as partial with a decision maker, next action, evidence due and a concrete UTC deadline. If no deadline is assigned, propose a dated UTC check and name who will confirm it. Write the actual date and time in the message, even in a rehearsal. A relative interval or a blank time leaves the next session guessing. A quiet queue needs no invented task.
 
 ## Read-only checks
 
