@@ -4,29 +4,39 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner requested build-ready project records and a holistic planning review on 29 December 2026. Next: the Initiative Lead records the dev-only route, named implementation manager and actual start authority. [Release 20](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8191960760) cannot staff this now.
+**Scope decision:** Accepted — the owner requested immediate local execution on 29 December 2026. The accountable Codex session is the sole starter. This uses the documented dev-only route outside [Release 20](https://github.com/banodoco/astrid-dev/issues/5819#issuecomment-8191960760). See D2.
 
 **Prior art:** [#6612](https://github.com/banodoco/astrid-dev/pull/6612) consolidated the Chairman's three host concerns. [#6479](https://github.com/banodoco/astrid-dev/pull/6479) bounded overlong passes. [#6579](https://github.com/banodoco/astrid-dev/pull/6579) improved failed relay reporting. The [dispatcher](../../scripts/task_dispatch.py) already retains uncertain custody and limits proven-dead retries. The [overlap test](../../scripts/test_task_dispatch.py) deliberately admits another pass after the first releases admission.
 
 **Approach:** Extend the existing dispatcher under its permit and custody checks. Use one recovery operation per attempt and reconcile its observable effects. Keep task status, worktree safety, process evidence and board ownership separate. Reuse [Otto recovery](https://github.com/banodoco/otto/blob/091db5db/otto/hosts/worker_recovery.py) only for matching semantics. Join Otto Pulse through a versioned redacted observation.
 
-**Challenge:** Reviewed — the independent Astra Max critique found that a lifetime lane lock could starve an unrelated task and that a live reply differs from an exited attempt's restart. [The acceptance cases](tasks.md#integrated-proof) require a newly eligible sibling and separate proof of movement. A simultaneous parent report alone does not establish duplicate work.
+**Challenge:** Reviewed — the independent Astra Max critique recorded in [#6612](https://github.com/banodoco/astrid-dev/pull/6612) found that a lifetime lane lock could starve an unrelated task and that a live reply differs from an exited attempt's restart. [The acceptance cases](tasks.md#integrated-proof) require a newly eligible sibling and separate proof of movement. A simultaneous parent report alone does not establish duplicate work.
 
 **Proof and limits:** The silent-exit witness used fake time, simulated handoff files and the exact native waiter from [12b8939c](https://github.com/banodoco/astrid-dev/commit/12b8939c1bf90478115c1e25baa3a6696cb637c0). Exit at second 27 left 2,673 simulated seconds before the default 2,700-second timeout. The live exit cause and effective budget remain unverified. A failed relay with a written reply was rejected promptly. Empty exits and unclaimed expiry need separate tests.
 
-**Review rounds:** Proposed RS1 maximum 1 round after DH-3a and DH-3c. R maximum 1 round on the integrated candidate. Record the agreed budget with start authority. Record one verdict and bounded remediation per stop under the [run contract](../../agent/shared/run-contract.md). A planning sense check does not consume an implementation stop.
+**Review rounds:** Bounded local run. RS1 maximum 1 round after DH-3a and DH-3c. R maximum 1 round on the integrated candidate. Record one verdict and bounded remediation per stop under the [run contract](../../agent/shared/run-contract.md). A planning sense check does not consume an implementation stop.
 
-**Run start:** Pending — no implementation, dispatch, spend or infrastructure change authorized by creation of these documents. Next: record manager, branch, exact revisions, limits and start decision.
+**Run start:** Single owner-authorized local implementation and offline proof only.
 
-**Check-ins:** Pending assignment. Report the affected holder, evidence, remaining authority and next check to the named manager. Use one anchored issue or board record for each unresolved mechanism.
+- **Go:** The owner requested “get plan 154 launched” in the private Codex session on 29 December 2026. See [D2](#owner-decisions).
+- **Covers:** DH-1 through DH-6 including DH-3a through DH-3d and the two local review stops RS1 and R.
+- **Plan SHA:** `47d93967c2e88258510580efa028b920a99b9124`. Refresh the candidate against main before handoff.
+- **Accountable:** `reliability-20261229` is the local name for the existing Codex host session managing this plan in workspace-write mode. One starter coordinates shared dispatcher files and both Otto proofs.
+- **Workers:** Codex native workers in the same workspace. Codex reports a signed-in ChatGPT session. Use Luna for normal work, Terra for X, Sol for S and independent Astra Max for each local review.
+- **Release and landing:** astrid-dev-only on `project/154-dispatch-supervisor-hygiene` from main. Submit any later promotion through the normal protected review process.
+- **May do alone:** Coordinate local attempts using the Otto ledger and Astrid admission and native handoff tools, implement scoped changes, run disposable tests and record evidence. The owner session is the only local launch authority.
+- **Needs the owner:** Any fleet launch, production change, new paid capacity or extension beyond the local window. Reconcile existing attempts before any transfer.
+- **Advisor:** none.
+- **Check-ins:** Hourly in the accountable session and on each material transition until local handoff or 22:15 UTC on 29 December 2026, whichever comes first. No additional service or live board claim.
 
 ## Owner decisions
 
 - D1 — **Decided 29 December 2026:** Prepare the complete engineering plans including supervisor and cleanup work, recovery and the evidence handoff, GitHub efficiency and one holistic planning review. The request covers planning only.
+- D2 — **Decided 29 December 2026:** Start the bounded local implementation with the existing Codex session acting as orchestrator. Use the dispatcher and native workers. Preserve external ownership and the separate deployment decision.
 
 ## Planning history
 
-The same independent Astra Max reviewer checked all six findings after revision on 29 December 2026 and accepted the engineering design for planning. Existing implementation review stops remain unused. This revision renumbers the original proposed Plan 153 to 154 because [draft #6333](https://github.com/banodoco/astrid-dev/pull/6333) already uses 153. The [original routing record](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8191820818) identifies this project by #6612. [Plan 152](../152-supabase-to-azure/plan.md) remains independent.
+The same independent Astra Max reviewer checked all six findings after revision on 29 December 2026 and accepted the engineering design for planning. The planning review consumed neither implementation stop. This revision renumbers the original proposed Plan 153 to 154 because [draft #6333](https://github.com/banodoco/astrid-dev/pull/6333) already uses 153. The [original routing record](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8191820818) identifies this project by #6612. [Plan 152](../152-supabase-to-azure/plan.md) remains independent.
 
 ## Source identities
 

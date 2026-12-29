@@ -4,15 +4,15 @@
 
 **Goal:** When a worker exits or a handoff expires, the dispatcher promptly identifies the exact attempt and safely recovers it or names the outstanding decision. Unrelated work can still start. Supervisor refreshes keep the correct Otto pin and preserve live work on disk.
 
-**Status:** queued
+**Status:** active
 
 **Run route:** astrid-dev-only
 
-**Owner:** Unassigned
+**Owner:** Codex orchestrator `reliability-20261229`, serving as the dev-only manager for the [bounded local run](inputs.md#planning-evidence)
 
 **Estimate:** Nine delivery cards plus two review stops. Re-estimate after DH-1 locates the supervisor and fixes the integration boundary.
 
-**Waiting on:** The Initiative Lead to arrange a named manager and the authorized dev-only start. The Release 19 Fixes team is a candidate. Release 20 placement is unnecessary for this tooling scope.
+**Waiting on:** Local implementation is in progress. Fleet adoption still needs evidence from the supervisor owner. Do not start a parallel lane or allocate Release 20 capacity.
 
 **Start:** [Astrid agent start](../../agent/start.md) · [Inputs](inputs.md) · [Tasks](tasks.md) · [Domain map](../../agent/shared/domains.md)
 
