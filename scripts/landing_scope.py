@@ -7,10 +7,8 @@ plans' unfinished work from the lineage its task branch was cut from, and nobody
 CI was red; the minimal re-cut (#167) changed 15 files.
 
 Signals, and why:
-- Files (the verdict). The Scope cell is the card's recorded, reviewed file list, the same row
-  `_dev_rows` reads for every other transition. A changed file the cell does not name for this
-  repository is out of scope. A carried dependency file the Lead has accepted is named with
-  `--allow <path>` and reported as allowed, so the acceptance is visible, not silent.
+- Files (advisory). Show supporting edits for the reviewer to assess with the
+  outcome and proof. Explicitly acknowledged paths are listed separately.
 - Commits (reported, not judged). Commits whose message does not name the card are listed so the
   reader can see what came along. Naming the card in a commit is a habit, not a recorded rule
   (merge and regeneration commits often omit it), and comparing with the task branch would not
@@ -119,8 +117,8 @@ def report(plan, card, scope, repository, number, get, allow=()):
              f"({pull['head']['ref']} -> {pull['base']['ref']})",
              f"Commits ahead of base: {len(commits)} ({len(commits) - len(foreign)} name {card}, "
              f"{len(foreign)} do not)",
-             f"Files changed: {len(files)}; in card scope: {len(files) - len(outside) - len(allowed)}; "
-             f"allowed by --allow: {len(allowed)}; out of scope: {len(outside)}"]
+             f"Files changed: {len(files)}; forecast: {len(files) - len(outside) - len(allowed)}; "
+             f"allowed by --allow: {len(allowed)}; unexpected: {len(outside)}"]
     problems = []
     base_ref, head_ref = pull["base"]["ref"], pull["head"]["ref"]
     release = re.fullmatch(r"release/(\d+)/main", base_ref)
@@ -129,18 +127,18 @@ def report(plan, card, scope, repository, number, get, allow=()):
         # (astrid-runtime#170 from task/38/38-L9-2, 13 Dec 2026).
         problems.append(f"a pull request into {base_ref} must come from release/{release[1]}/plan-<PP> "
                         f"or release/{release[1]}/<topic>, not {head_ref}")
-    if not patterns and outside:
-        # With every changed file named by --allow the acceptance is explicit; otherwise nothing
-        # declares where this card may write (CR-3d's Scope is prose only, #2696 7664895245).
-        problems.append(f"the {card} row's Scope names no {short} files")
+    if not patterns and declared and None not in declared and short not in declared:
+        problems.append(f"the card names other repositories but its Scope names no {short} files")
+    elif not patterns and outside:
+        # Prose-only forecasts give the reviewer no reliable path filter.
+        lines.append(f"Note: Scope names no {short} files. Review the full diff.")
     elif not patterns:
         lines.append(f"Note: the {card} row's Scope names no {short} files; every file is allowed by name.")
     if len(commits) < pull.get("commits", 0) or len(files) < pull.get("changed_files", 0):
         problems.append(f"GitHub listed {len(commits)} of {pull.get('commits')} commits and "
                         f"{len(files)} of {pull.get('changed_files')} files; the listing is incomplete")
     if outside:
-        problems.append(f"{len(outside)} changed file(s) are outside {card}'s declared {short} scope")
-        lines += ["Out of scope:"] + [f"  {name}" for name in outside]
+        lines += ["Unexpected files for review:"] + [f"  {name}" for name in outside]
     if allowed:
         lines += ["Allowed (carried, named with --allow):"] + [f"  {name}" for name in allowed]
     if foreign:
@@ -148,9 +146,9 @@ def report(plan, card, scope, repository, number, get, allow=()):
         lines += [f"  {item['sha'][:8]} {item['commit']['message'].splitlines()[0][:100]}"
                   for item in foreign[:_SHOWN]]
     if problems:
-        lines.append("FLAG: " + "; ".join(problems) + ". Re-cut the landing branch from its base with "
-                     "only the card's commits, or have the Lead accept each carried file and rerun "
-                     "with --allow <path>.")
+        lines.append("FLAG: " + "; ".join(problems) + ". Resolve the landing issue before proceeding.")
+    elif outside:
+        lines.append(f"ADVISORY: review {len(outside)} unexpected file(s) against {card}'s outcome and proof.")
     else:
         lines.append(f"PASS: every changed file is in {card}'s declared scope"
                      + (" or explicitly allowed" if allowed else "") + ".")

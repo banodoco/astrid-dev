@@ -117,7 +117,7 @@ class MergeTests(unittest.TestCase):
     def test_the_channel_is_authoritative_over_a_torn_stdout_line(self):
         # A test that prints to stdout can split unittest's ``... status`` line
         # across a flush, so parsing stdout drops that ID while the worker still
-        # exits 0 (the shard-6 regression). The fd-3 channel records every
+        # exits 0 (the shard-6 regression). The verdict channel records every
         # verdict regardless, so the receipt must come from it.
         ids = ["m.C.test_a", "m.C.test_b"]
         channel = ("[\"m.C.test_a\", \"m.C.test_a\", \"pass\", \"\"]\n"
@@ -167,6 +167,26 @@ class MergeTests(unittest.TestCase):
 
 
 class ChannelTests(unittest.TestCase):
+    def test_large_verdict_stream_cannot_block_a_worker_before_exit(self):
+        # A full pipe would leave the parent and child waiting on each other.
+        # Bound the probe itself so a regression fails instead of hanging CI.
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "zz_large_probe.py").write_text(
+                "import signal, unittest\n"
+                "signal.alarm(10)\n"
+                "class Probe(unittest.TestCase):\n"
+                "    @unittest.skip('x' * 262144)\n"
+                "    def test_large(self): pass\n"
+                "    def test_after(self): pass\n", encoding="utf-8")
+            original = ci_runner.ROOT
+            ci_runner.ROOT = Path(directory)
+            self.addCleanup(setattr, ci_runner, "ROOT", original)
+            ids = ["zz_large_probe.Probe.test_large", "zz_large_probe.Probe.test_after"]
+            rc, _, channel = ci_runner._run_worker(0, ids)
+        self.assertEqual(rc, 0)
+        self.assertGreater(len(channel), 262144)
+        self.assertEqual(ci_runner._verdict_channel(channel), [(ids[0], "skip"), (ids[1], "pass")])
+
     def test_the_worker_command_is_a_valid_program(self):
         # A typo in WORKER only shows up when a real subprocess runs it, so drive
         # one against a throwaway module and read its channel back. The module

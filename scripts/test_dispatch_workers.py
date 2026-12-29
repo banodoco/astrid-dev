@@ -185,7 +185,7 @@ class WorkerTests(unittest.TestCase):
             self.assertIn(f"Delegate most separable work to {runner.modal.MANAGED_DEEPSEEK_MODEL}", text)
             self.assertIn("approved helper capacity and ledger reservations", text)
             self.assertIn("Leave edits uncommitted", text)
-            self.assertIn("Writable paths only: inputs.md", text)
+            self.assertIn("File hints for coordination and review (advisory): inputs.md", text)
             (worktree / "inputs.md").write_text("Supervised change")
             return "COMMIT inputs.md\nProof: test_check_docs.py\n"
 
@@ -443,7 +443,7 @@ class WorkerTests(unittest.TestCase):
         self.assertNotEqual(result["base_sha"], result["head_sha"])
         self.assertEqual(self.git(result["worktree"], "rev-parse", "HEAD"), result["head_sha"])
 
-    def test_out_of_scope_commit_blocks_before_push(self):
+    def test_unexpected_reverted_path_is_reported_without_blocking_push(self):
         def commit(cmd, cwd, **kwargs):
             self.git(cwd, "mv", "inputs.md", "inputs.md.extra")
             self.git(cwd, "commit", "-m", "Unapproved rename")
@@ -454,9 +454,36 @@ class WorkerTests(unittest.TestCase):
 
         self.worker.side_effect = commit
         result = self.codex()
-        self.assertIn("outside", result["reason"])
+        self.assertEqual(result["status"], "READY-PROOF", result)
+        self.assertEqual(result["scope_review"]["unexpected"], ["inputs.md.extra"])
+        self.assertTrue(self.git(self.remote, "branch", "--list", self.branch))
+
+    def test_native_author_can_request_real_file_behind_review_shorthand(self):
+        def author(prompt, worktree, deadline):
+            self.assertNotIn("Writable paths only", prompt.read_text())
+            target = worktree / "astrid/packs/vibecomfy/actions/run/run.py"
+            target.parent.mkdir(parents=True)
+            target.write_text("# normalize output")
+            return ("COMMIT astrid/packs/vibecomfy/actions/run/run.py\n"
+                    "WHY Normalize the producer result at copy-back.\nProof: test_check_docs.py\n")
+
+        self.options["allowed_paths"] = ("actions/run/run.py",)
+        result = self.codex(native_handoff=author)
+        self.assertEqual(result["status"], "READY-PROOF", result)
+        self.assertEqual(result["scope_review"]["unexpected"], ["astrid/packs/vibecomfy/actions/run/run.py"])
+        message = self.git(self.remote, "log", "-1", "--format=%B", self.branch)
+        self.assertIn("Supporting edits: Normalize", message)
+        self.assertTrue(message.endswith("Proof: test_check_docs.py"))
+
+    def test_file_hints_never_authorize_credentials(self):
+        def author(prompt, worktree, deadline):
+            (worktree / ".env").write_text("private")
+            return "COMMIT .env\nProof: test_check_docs.py\n"
+        self.options["allowed_paths"] = (".env",)
+        result = self.codex(native_handoff=author)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("credential", result["reason"])
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
-        self.assertTrue((Path(result["worktree"]) / "inputs.md").exists())
 
     def test_managed_profile_accepts_model_routing_override_and_rejects_mismatch(self):
         routing = self.trees.parent / "model-routing.yaml"

@@ -469,9 +469,9 @@ def card_spec(plan, card, repo, ctx=None, *, many=False):
 
 
 def grant_paths(part):
-    """The literal repository-relative paths a grant lets one worker write."""
-    paths = part["paths"]
-    if not isinstance(paths, list) or not paths or any(
+    """Repository-relative hints for reservations and review."""
+    paths = part.get("paths", [])
+    if not isinstance(paths, list) or any(
             not isinstance(p, str) or not Path(p).parts or Path(p).is_absolute()
             or ".." in Path(p).parts or ".git" in Path(p).parts for p in paths):
         raise ValueError("supply literal repository-relative file or directory paths")
@@ -480,7 +480,7 @@ def grant_paths(part):
 
 def other_repositories(grant):
     """`{repository: grant}` for the grant's `also`: every other repository of a card that spans
-    several, each with its own `paths` and optionally its own `start_tip` or `base_sha`.
+    several, each with optional `paths`, `start_tip` or `base_sha`.
     A short name is under the repositories' owner, as `resolve_target` reads one."""
     also = grant.get("also") or {}
     if not isinstance(also, dict):
@@ -512,13 +512,13 @@ def check_grant_ready(permit):
         return
     defaults = permit.get("grant_defaults")
     if permit["grant_ready"] is not True or not isinstance(defaults, dict):
-        raise ValueError("grant_ready is true and needs grant_defaults: claims_left and paths by repository")
+        raise ValueError("grant_ready is true and needs grant_defaults: claims_left and optional paths by repository")
     try:
         check_claims_left(defaults)
     except ValueError as exc:
         raise ValueError(f"grant_defaults: {exc}") from None
-    paths = defaults.get("paths")
-    if not isinstance(paths, dict) or not paths or any(not isinstance(name, str) or "/" in name for name in paths):
+    paths = defaults.get("paths", {})
+    if not isinstance(paths, dict) or any(not isinstance(name, str) or "/" in name for name in paths):
         raise ValueError("grant_defaults.paths maps each repository's short name to its default paths")
     for name, part in paths.items():
         try:
@@ -611,8 +611,8 @@ def card_repositories(ctx, row):
 
 def card_paths(row, repo):
     """The paths a card's Scope cell names in `repo`, as `landing_scope.scope_paths` reads one card's
-    allowed paths (those under no repository name apply to every repository). A link's target names
-    evidence, not a write, and a glob or a brace list is nothing the runner can match (`_check_scope`),
+    file hints (those under no repository name apply to every repository). A link's target names
+    evidence, not a write, and a glob or brace list cannot be reserved literally,
     so none counts. [] when nothing is left."""
     named = landing_scope.scope_paths(scope_text(row.scope))
     short = repo.rsplit("/", 1)[-1].casefold()
@@ -647,13 +647,9 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
                       no_repository_fix(ctx, plan, card, row))
     parts = []
     for repo in repos:
-        paths = card_paths(row, repo) or defaults["paths"].get(repo.rsplit("/", 1)[-1])
-        if not paths:
-            short = repo.rsplit("/", 1)[-1]
-            raise Refused(f"grant_ready has no default paths for {repo}; grant the card explicitly",
-                          f"the permit's grant_defaults.paths has no \"{short}\" entry and the card's Scope "
-                          f"names no path there; add \"{short}\": [\"<paths>\"] to grant_defaults.paths in the "
-                          f"permit, or grant {plan}/{card} explicitly under cards with repo and paths")
+        # No file forecast means coordinate the whole repository. It never grants
+        # a new repository or changes the proof, holder or branch checks.
+        paths = card_paths(row, repo) or defaults.get("paths", {}).get(repo.rsplit("/", 1)[-1], [])
         parts.append(dict(repo=repo, paths=list(paths)))
     grant = dict(parts[0], claims_left=defaults["claims_left"],
                  **({"timeout_minutes": defaults["timeout_minutes"]} if "timeout_minutes" in defaults else {}))
@@ -1777,6 +1773,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
             return persist("PROOF_PENDING", proof_state="success")
         if others and not failure:
             result = holder_result(job, row, others)
+        elif not failure:
+            result = runner.note_scope(result, spec.repo, row.get("scope_review"))
 
         def before_post(_):
             if not settled:  # A settled green proof (above) is not held to its deadline here either.
@@ -1812,7 +1810,10 @@ def holder_result(job, row, others):
         url = f"https://github.com/{subject['repo']}/actions/runs/{subject['run_id']}" if subject.get("run_id") else None
         lines.append(f"- {subject['repo']} {subject['branch']} {subject['head_sha']} {subject['selectors']} ({url})")
     body = f"READY-PROOF {job.spec.card}\n" + "\n".join(lines) + f"\n\nclaims left: {job.spec.claims_left}\n"
-    return dict(status="READY-PROOF", post=runner.format_board_post(job.spec, job.holder, "READY-PROOF", body))
+    result = dict(status="READY-PROOF", post=runner.format_board_post(job.spec, job.holder, "READY-PROOF", body))
+    for subject in (row, *(other["row"] for other in others)):
+        result = runner.note_scope(result, subject["repo"], subject.get("scope_review"))
+    return result
 
 
 def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda: None):
@@ -1880,7 +1881,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
 
-    def handoff(base, head, selectors, worktree):
+    def handoff(base, head, selectors, worktree, review=None):
         # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
         # refresh compare the destination with the point where that branch joins it.
         retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
@@ -1898,6 +1899,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             row = record(state_dir, holder, "RUNNING", child=child, worker_base=base, worker_sha=head,
                          base_sha=job.fork_base or base, **retry, ack_base=ack_base,
                          head_sha=head, branch=f"task/{spec.plan}/{spec.card}", selectors=selectors,
+                         scope_review=review,
                          workflow="" if job.proof_venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}",
                          run_attempt=1, proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
                          authority=job.authority, worktree=str(worktree), **venue)
@@ -1929,6 +1931,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             options["modal_binding"] = dict(job.modal_binding)
         if job.retry_tip:
             options["task_tip"] = job.retry_tip
+            options["review_base"] = job.fork_base
         if job.timeout_seconds:
             options["timeout_seconds"] = job.timeout_seconds
         if prior_work:
@@ -1945,7 +1948,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         fields = {k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree",
                                          "run_id", "run_url", "proof_event", "records_pr", "run_ids",
-                                         "post_failed", "comment") if k in result}
+                                         "post_failed", "comment", "scope_review") if k in result}
         if holder is job:
             return record(state_dir, job, status, **fields)
         # Another repository of the holder stopped before its proof: its row says why, and the
@@ -3435,7 +3438,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (runner.records_proof_route(spec.repo) or spec.repo != row["repo"] or spec.lane != row["lane"]
             or spec.plan_branch != row.get("plan_branch") or spec.board_url != row["board"]
-            or grant["paths"] != row["paths"] or grant.get("integration") != "clean"
+            or grant.get("paths", []) != row["paths"] or grant.get("integration") != "clean"
             or grant["accept_sha"] != head or not re.fullmatch("[0-9a-f]{40}", head)
             or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope)
             or grant["claims_left"] != row["claims_left"] or row["claims_left"].casefold() != "none"):
@@ -3622,7 +3625,8 @@ def integrate_ready(args, permit, report):
 
 
 def overlaps(a, b):
-    return any(Path(x) == Path(y) or Path(x) in Path(y).parents or Path(y) in Path(x).parents
+    # With no usable hints, serialize writers in this repository.
+    return not a or not b or any(Path(x) == Path(y) or Path(x) in Path(y).parents or Path(y) in Path(x).parents
                for x in a for y in b)
 
 
@@ -3976,7 +3980,7 @@ def proof_job(permit, holder, row, part, spec, grant=None):
     if (row["authority"] != proof_authority(permit, spec, grant if grant is not None else part)
             or holder != row["holder"]
             or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
-            or spec.plan_branch != row["plan_branch"] or part["paths"] != row["paths"]
+            or spec.plan_branch != row["plan_branch"] or part.get("paths", []) != row["paths"]
             or row["claims_left"] != spec.claims_left or row["branch"] != f"task/{spec.plan}/{spec.card}"
             or row["workflow"] != ("" if venue else f".github/workflows/{runner.DEFAULT_PROOF_WORKFLOW}")
             or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope) or row["run_attempt"] != 1
@@ -4123,7 +4127,7 @@ def bind_step(args, permit, row):
     if (type(run_id) is not int or run_id <= 0):
         raise ValueError("need the hosted run id")
     if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row["plan_branch"]
-            or spec.board_url != row["board"] or grant["paths"] != row["paths"]
+            or spec.board_url != row["board"] or grant.get("paths", []) != row["paths"]
             or row["claims_left"] != spec.claims_left or not selectors
             or not re.fullmatch("[0-9a-f]{40}", head or "") or not re.fullmatch("[0-9a-f]{40}", base or "")
             or grant.get("base_sha", base) != base):
@@ -4189,6 +4193,8 @@ def bind_step(args, permit, row):
         save_binding("BOUND")
     report = {k: binding[k] for k in ("holder", "status", "run_id", "run_url") if k in binding}
     result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+    if row.get("head_sha") == head:
+        result = runner.note_scope(result, spec.repo, row.get("scope_review"))
 
     def before_post(_):
         guard()
@@ -4236,7 +4242,7 @@ def bind_reviewed(args, permit, row, grant):
     spec = replace(card_spec(plan, card, grant.get("repo")), claims_left=grant.get("claims_left"))
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
     if (spec.repo != row["repo"] or spec.lane != row["lane"] or spec.plan_branch != row.get("plan_branch")
-            or spec.board_url != row["board"] or grant.get("paths") != row["paths"] or not selectors
+            or spec.board_url != row["board"] or grant.get("paths", []) != row["paths"] or not selectors
             or direct_main(spec) or pack_pr(spec) or runner.records_proof_route(spec.repo)):
         raise ValueError("grant and receipt disagree on repository, landing route, lane, board or scope, "
                          "or the card names no focused proof")
@@ -4367,6 +4373,8 @@ def bind_reviewed(args, permit, row, grant):
                        review=review, bound_at=datetime.now(timezone.utc).isoformat())
         save_binding("BOUND")
     result = runner.focus_result(spec, holder, branch, base, head, selectors, run_id)
+    if row.get("head_sha") == head:
+        result = runner.note_scope(result, spec.repo, row.get("scope_review"))
 
     def before_post(_):
         guard()

@@ -28,9 +28,9 @@ The governing idea: **a flag is a symptom.** Answer the question, and also ask w
 
 ## Raising a flag
 
-1. **Is it mine to decide?** If my card, brief or role lets me decide it, I decide it and record it in my READY-PROOF or STATUS. That includes anything inside my card's Scope that keeps every existing assertion, and anything my brief's Standing rulings already cover. Asking for permission I already have is the commonest wasted flag.
+1. **Is it mine to decide?** If my card, brief or role lets me decide it, I decide it and record it in my READY-PROOF or STATUS. That includes supporting edits needed for my outcome within the assigned repository and explicit limits that keep every existing assertion, and anything my brief's Standing rulings already cover. Asking for permission I already have is the commonest wasted flag.
 2. **Is this the level that owns it?** The run contract's [what each level decides](../run-contract.md#who-answers-for-a-run) is the one table.
-   - An adjacent edit, a changed assertion or fixture, a contract question inside the plan, or a proof run goes to the orchestrator in a lane, or to the plan's manager outside one.
+   - A real conflict with another writer, a changed assertion or fixture, a contract question inside the plan, or a proof run goes to the orchestrator in a lane, or to the plan's manager outside one.
    - Landing order, a dependency or pin between plans, the proof venue, or a cross-lane question goes to the Lead, addressed by its board name (`release-<N>-lead`).
    - Only plan scope, or what is on the brief's Owner only list or the run contract's stop-and-ask list (publication, money, access, credentials, anything irreversible), goes to the owner.
    - Never skip a level, except for something only the owner can do.
