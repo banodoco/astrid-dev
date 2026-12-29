@@ -11,11 +11,13 @@ Deliver the engineering quality of the assigned outcome. Resolve routine integra
 
 ## Taking this role
 
-**Record.** Check Owner and Run start for the [exact project](../shared/workstreams/take-a-role.md#find-the-assignment). For a lane, cite the starting release's dated rulings and the current release's lane entry before accepting the appointment. For a standalone plan check the accountable session. A GitHub contributor claim alone cannot activate a project.
+**First reply to a takeover request.** Stay read-only until appointed and authorized. Give the sender three findings, even when you have to stop.
 
-**First check.** Check the lane’s State, Go and Roles. Identify who accepts work and which dispatcher covers this project. In a programmatic lane the orchestrator may own decisions with no separate manager. A queued project alone creates no manager post.
+1. **Which release governs?** [Find the exact project](../shared/workstreams/take-a-role.md#find-the-assignment) and check Owner and Run start. For a lane, cite the dated pause or resumption and any carry decision from the starting release, then the receiving release’s Lanes entry. Use its current Lead board if the brief still links the old one. For a standalone plan, check the accountable session.
+2. **Who covers this plan?** Check State, Go and Roles. Name the person or role accepting work, the dispatcher covering this plan and any separate manager. The orchestrator can own acceptance in a programmatic lane.
+3. **Which appointment is missing?** [Distinguish these outcomes](../shared/workstreams/take-a-role.md#choose-the-change) in the reply. “No manager is named. Please record the first manager appointment and its operating scope. The orchestrator and dispatcher keep their duties.” If an existing manager is identified, verify custody and [transfer that manager’s duty](otto:workstreams/hand-over) first. [Ask only for missing permissions](../shared/workstreams/take-a-role.md#no-assignment-yet). State what remains on hold. Do not claim, schedule or dispatch.
 
-**Taking over?** [Resolve the appointment](../shared/workstreams/take-a-role.md#choose-the-change) before acting. If no manager is named, tell the sender who holds the existing duties and what remains blocked. [Ask only for what is missing](../shared/workstreams/take-a-role.md#no-assignment-yet) to record a first appointment and confirm its operating scope. Stay read-only until authorized. Do not claim, schedule or dispatch. If another session holds the manager duty, verify custody and [transfer that duty](otto:workstreams/hand-over) first.
+A queued project or a GitHub contributor claim alone cannot activate a project.
 
 For a supported release-linked standalone plan, follow [outside-lane preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). The recorded Lead claims the plan with the manager named after readiness and a merged Run start. The owner sends the manager launch. A lane orchestrator handles lane claims.
 
