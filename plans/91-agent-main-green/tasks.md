@@ -259,7 +259,7 @@ Release 17 released on 18 Dec 2026 ([releases/17.md](../../releases/17.md), Stat
 | AG-1d, AG-2, AG-A1d | free | — | — |
 | AG-P1 | free — hold lifted | the installer tests: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
 | AG-P1a to AG-P1f, AG-P2, AG-P2a, AG-P2b | free | — | — |
-| AG-A1 | free — hold lifted | `ci.yml`: Plans 63, 38; proof files: Plans 121, 63, H3 | lifted: the #2686 split is agreed for `release/18/*` (R167) and Release 17 released 18 Dec 2026; the D40 custody ids stay on the ceiling under D3 |
+| AG-A1 | free — hold lifted; remaining edit parked on the owner/Chairman | `ci.yml`: Plans 63, 38; proof files: Plans 121, 63, H3; its whole remaining edit is `.github/workflows/*`, needing `Workflows: Read and write` | lifted: the #2686 split is agreed for `release/18/*` (R167) and Release 17 released 18 Dec 2026; the D40 custody ids stay on the ceiling under D3; parked on `@peteromallet`/Chairman for the fork-PR workflows permission (`RM#22`) |
 | AG-A2 | free — hold lifted | `ci.yml`, `lanes.yml`; `tests/core/pack/test_transaction.py`: H3; `tests/upgrade/*`: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
 | AG-A2c, AG-A3a, AG-A3b | free | — | — |
 | AG-A3 | free — hold lifted | the installer files: Plan 09 | lifted: Release 17 released 18 Dec 2026 |
