@@ -10,7 +10,7 @@
 
 **Estimate:** Must work about 4–5 engineering days; timeline folder drops add 0.5–1 day; phase 2 clone about 4–5 days plus a Mac session and pin move.
 
-**Waiting on:** The plan's own last two units: `IP-6` needs owner/orchestrator hardware (a Mac for the clone, a Linux ext4 host for the fallback) and is not schedulable on this `$0` CPU-only lane; `R` runs at the end. `IP-1`–`IP-5` and `RS1` (incl. `RS1.1`–`RS1.4`) have landed on `release/19/plan-80`; the R16 base and Plan 63 `DS-6` no longer gate it (`IP-4`'s card dependency is Plan 79 `LM-4`/`LM-8a`/`LM-8b`, checked by hand 20 Dec 2026).
+**Waiting on:** the owner's venue decision for `IP-6`'s hardware (a Mac for the clone, a Linux ext4 host for the fallback) ([#5142/8163542002](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8163542002)); `IP-6` is not schedulable on this `$0` CPU-only lane and `R` runs at the end. `IP-1`–`IP-5` and `RS1` (incl. `RS1.1`–`RS1.4`) have landed on `release/19/plan-80`; the R16 base and Plan 63 `DS-6` no longer gate it (`IP-4`'s card dependency is Plan 79 `LM-4`/`LM-8a`/`LM-8b`, checked by hand 20 Dec 2026).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
