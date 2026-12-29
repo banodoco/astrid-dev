@@ -29,6 +29,8 @@ One report, in the owning plan's or release's `evidence/` folder, with a verdict
 
 ## Procedure
 
+Start with [Otto’s independent critique](otto:workstreams/sense-check#choose-the-check). Use the Astrid bindings and evidence locations below.
+
 **Who.** Whoever owns the proposal starts the check: the planner, the incoming Lead, or the triage owner. The **reviewer** is a fresh high-judgment session that wrote none of the proposal, on the `plan_judgment` binding ([run contract](../run-contract.md#routing-and-bindings)). It can be a subagent, or a [review chat](../../roles/manager/chatgpt-chats.md#research-and-review-chats). It reads; it never edits, approves or executes.
 
 **The request** names:

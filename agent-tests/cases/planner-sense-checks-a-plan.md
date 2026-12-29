@@ -2,6 +2,7 @@
 id: planner-sense-checks-a-plan
 role: planning session that has drafted a plan touching a cross-repository contract, before seeking greenlight
 covers:
+  - otto:workstreams/sense-check
   - agent/shared/workstreams/sense-check.md
   - agent/shared/workstreams/plan.md
 host: claude-cloud

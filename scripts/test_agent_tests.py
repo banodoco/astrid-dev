@@ -5,6 +5,7 @@ import runpy
 import io
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import agent_tests
@@ -322,6 +323,28 @@ class StatusTests(unittest.TestCase):
             commit_all(root, "change covered file")
             self.assertEqual(agent_tests.status(root)[0][:2], ("sample-case", "stale"))
 
+    def test_inherited_case_tracks_pin_own_overlay_and_changed_expectations(self):
+        from dataclasses import replace
+        from agent_documents import SKILL_CONFIG
+        identity = "otto:workstreams/sense-check"
+        config = replace(SKILL_CONFIG, overlays=(("local", identity, "extra.md"),
+                                                  ("other", "otto:workstreams/adapt-pack", "other.md")))
+        for path in ("otto.toml", "extra.md", "other.md", "agent-tests/cases/sample-case.md"):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as tmp:
+                root, _ = git_repo_with_case(tmp)
+                write_case(root, front=FRONT.format(id="sample-case").replace(
+                    "agent/roles/orchestrator.md", identity + "#procedure"))
+                sha = commit_all(root, "exercise an inherited workstream")
+                self.write_sheet(root, "2026-01-02-sample.md",
+                                 sheet_text(commit=sha, round1=[("sample-case", "pass")]))
+                with patch("agent_documents.skill_config_for_root", return_value=config):
+                    self.assertEqual(agent_tests.status(root)[0][1], "pass")
+                    with (root / path).open("a", encoding="utf-8") as changed:
+                        changed.write("Changed.\n")
+                    commit_all(root, "change input")
+                    expected = "pass" if path == "other.md" else "stale"
+                    self.assertEqual(agent_tests.status(root)[0][1], expected)
+
     def test_round_2_row_overrides_round_1(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, sha = git_repo_with_case(tmp)
@@ -388,13 +411,30 @@ class RegistryTests(unittest.TestCase):
 
 
 class RealRepositoryTests(unittest.TestCase):
-    def test_coverage_uncovered_entries_are_agent_markdown_paths(self):
+    def test_coverage_uses_effective_identities_and_workspace_paths(self):
         by_doc, uncovered = agent_tests.coverage(ROOT)
         self.assertIsInstance(by_doc, dict)
         self.assertIsInstance(uncovered, list)
+        identity = "otto:workstreams/sense-check"
+        self.assertIn("planner-sense-checks-a-plan", by_doc[identity])
+        self.assertNotIn(identity, uncovered)
+        self.assertNotIn("agent/workstreams/sense-check.md", uncovered)
+        self.assertTrue(any(path.startswith("otto:") for path in uncovered))
         for path in uncovered:
+            if path.startswith("otto:"):
+                continue
             self.assertTrue(path.startswith("agent/"), path)
             self.assertTrue(path.endswith(".md"), path)
+
+    def test_missing_and_masked_guidance_are_not_tested_by_the_original_id(self):
+        for target in ("otto:roles/worker", "otto:workstreams/does-not-exist"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
+                root = make_root(tmp)
+                write_case(root, front=FRONT.format(id="sample-case").replace(
+                    "agent/roles/orchestrator.md", target))
+                with patch("agent_tests._guidance", return_value=agent_tests._guidance(ROOT)):
+                    self.assertTrue(any("inactive or missing Otto guidance" in error
+                                        for error in agent_tests.validate(root)))
 
     def test_cli_agent_test_list_exits_zero_on_real_repo(self):
         output = io.StringIO()
