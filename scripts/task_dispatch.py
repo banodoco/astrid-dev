@@ -2510,6 +2510,9 @@ def queue(args, permit=None, *, snapshot=None):
         lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
             lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
             dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
+            dispatch_one_shots={(str(r["plan"]), r["card"], r["holder"], str(r["board_generation"]))
+                                for r in local if r.get("plan") is not None and isinstance(r.get("card"), str)
+                                and isinstance(r.get("holder"), str) and r.get("board_generation")},
             proof_holders={(int(r["plan"]), r["holder"]) for r in active
                            if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
             dispatch_snapshot=snapshot))

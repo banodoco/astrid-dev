@@ -4322,6 +4322,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
             state, ref = "active", entry["ref"]
         result.append({"card": entry["card"], "holder": entry["holder"], "chat": entry["chat"],
                        "base": entry["base"], "state": state, "ref": ref,
+                       "reservation": entry["reservation"],
                        # A reply to a holder that is still open needs no slot.
                        "deliver": resume["id"] if resume and state in _DEV_OPEN_STATES - {"resume admitted"} else None,
                        "resume": reply["id"] if reply else resume["id"] if resume else None, "at": entry["last"]})
@@ -4566,6 +4567,7 @@ def _dev_task_holder_lines(workspace, args):
             state["plan"], state["ctx"] = number, ctx
             states.append(state)
     proving = getattr(args, "proof_holders", ())
+    one_shots = set(getattr(args, "dispatch_one_shots", ()))
     for state in states:
         mark = f"[{state['plan']}] " if prefixed else ""
         lines.append(f"HELD {mark}{state['card']} by {state['holder']} chat: {state['chat'] or 'none'} "
@@ -4578,7 +4580,14 @@ def _dev_task_holder_lines(workspace, args):
                          f"Progress names {named}; orchestrator: task release {state['plan']} {state['card']} "
                          f"--expected-holder {state['holder']}, then task claim {state['plan']} "
                          f"{state['card']} --holder {named}")
-        if state["deliver"] and (state["plan"], state["holder"]) not in proving:
+        one_shot = _dev_one_shot_match(state, one_shots)
+        if one_shot and state.get("resume"):
+            note = (f"CHECK {mark}{state['card']}: {state['holder']} is a one-shot worker; "
+                    "inspect its head and proof or use guarded recovery; do not deliver a chat reply")
+            lines.append(note)
+            if getattr(args, "attention", None) is not None:
+                args.attention.append(note)
+        if state["deliver"] and not one_shot and (state["plan"], state["holder"]) not in proving:
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
     held_cards = {(state["plan"], state["card"]) for state in states}
@@ -4658,7 +4667,7 @@ def _dev_task_holder_lines(workspace, args):
     def select(excluded):
         remaining = [c for c in candidates if f"{c[0]}/{c[1]}" not in excluded]
         admits = _dev_admissions(admissions, cap, per_tick, free, remaining, room,
-                                 ember=ember, ember_cap=effective_ember_cap)
+                                 ember=ember, ember_cap=effective_ember_cap, one_shots=one_shots)
         return lines + checks + admits + [f"{summary}; free {free if free is not None else 'unlimited'}, "
                                           f"{len(admits)} admitted{account}{ember_note}"]
 
@@ -4674,7 +4683,15 @@ def _dev_task_holder_lines(workspace, args):
 _DEV_EVERY_TWO_REPOSITORY = re.compile(r"(?i)\bevery two-repository card\b")
 
 
-def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None):
+def _dev_one_shot_match(state, one_shots):
+    """Match the original GitHub reservation. A holder name can be reused."""
+    reservation = state.get("reservation")
+    return bool(one_shots and reservation and
+                (str(state["plan"]), state["card"], state["holder"], str(reservation)) in one_shots)
+
+
+def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, ember=False, ember_cap=None,
+                    one_shots=()):
     """What `--free` lets the dispatcher do: replies to stopped holders (proof or blocked), oldest first, then
     READY cards in lane order, up to min(cap - open writers, free); starts also stop at the
     per-tick limit. A None `cap`, `per_tick` or `free` is unlimited and drops out of the minimum.
@@ -4689,7 +4706,8 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
     openings = max(0, min(rooms)) if rooms else len(candidates) + len(states) + 1
     ember_opens = sum(state["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(state["holder"]) for state in states)
     ember_openings = max(0, ember_cap - ember_opens) if ember_cap is not None else None
-    waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")),
+    waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")
+                      and not _dev_one_shot_match(s, one_shots)),
                      key=lambda s: int(s["resume"]))
     admits = []
     for s in waiting:

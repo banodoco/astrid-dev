@@ -470,3 +470,36 @@ class InterruptedRecoveryTests(unittest.TestCase):
             self.run_tick()
         self.assertEqual(self.predecessor.read_bytes(), before)
         self.assertFalse(self.journal.exists())
+
+
+class ResumeOneShotAdmissionTests(unittest.TestCase):
+    """Local receipts identify programmatic one-shot workers, not live chats."""
+
+    @staticmethod
+    def row(card, holder, state="resume waiting", reply="101"):
+        return {"plan": 66, "card": card, "holder": holder, "state": state,
+                "reservation": "99", "resume": reply}
+
+    def test_resume_six_one_shots_do_not_take_reply_admissions(self):
+        rows = [self.row(f"A-{i}", f"worker-{i}-e1", reply=str(100 + i)) for i in range(1, 7)]
+        identities = {(str(row["plan"]), row["card"], row["holder"], "99") for row in rows}
+        self.assertEqual(d.dev._dev_admissions(rows, 6, 6, 6, [(66, "B-1", "X")],
+                                               one_shots=identities), ["ADMIT START [66] B-1"])
+        self.assertEqual(len(rows), 6)  # Board custody remains visible to the caller.
+
+    def test_resume_one_shot_identity_is_exact(self):
+        rows = [self.row("A-1", "worker", reply="101"), self.row("A-2", "worker", reply="102")]
+        admits = d.dev._dev_admissions(rows, 6, 6, 6, [], one_shots={("66", "A-1", "worker", "99")})
+        self.assertEqual(admits, ["ADMIT RESUME [66] A-2 to worker reply: 102"])
+
+    def test_resume_old_receipt_does_not_identify_a_new_reservation(self):
+        rows = [self.row("A-1", "worker")]
+        past = {("66", "A-1", "worker", "98")}
+        self.assertEqual(d.dev._dev_admissions(rows, 1, 1, 1, [], one_shots=past),
+                         ["ADMIT RESUME [66] A-1 to worker reply: 101"])
+
+    def test_resume_already_admitted_remains_counted_when_uncertain(self):
+        rows = [self.row("A-1", "worker", "resume admitted")]
+        admits = d.dev._dev_admissions(rows, 1, 1, 1, [(66, "B-1", "X")],
+                                        one_shots={("66", "A-1", "worker", "99")})
+        self.assertEqual(admits, [])
