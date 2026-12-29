@@ -230,6 +230,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
   - [Build on Otto](otto:workstreams/building-on-otto)
   - [Manage packs](otto:workstreams/manage-packs)
   - [Rebase a pack](otto:workstreams/rebase-pack)
+  - [Reconcile a workspace](otto:workstreams/reconcile-workspace)
 - [Iterate on one Astrid change](../shared/workstreams/iterate.md) (masks [otto:workstreams/iterate](otto:workstreams/iterate) at d77606561aab34dc0ca123c97d03a7fc1c9415f4052d0313668dfb21f7502819)
 - [Land a change in astrid-dev](../shared/workstreams/land.md)
 - [run a timing in a separate session](../shared/workstreams/measurement.md)
