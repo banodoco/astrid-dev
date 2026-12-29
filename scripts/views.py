@@ -326,7 +326,9 @@ def _release_candidates_status(root: Path) -> str:
                       f"- Branch: `release/{number}/main`",
                       f"- App: `{brief['app_sha']}`",
                       f"- Agent: `{brief['agent_sha']}`",
-                      f"- Runtime: `{brief['runtime_sha']}`", "", "</details>"]
+                      f"- Runtime: `{brief['runtime_sha']}`",
+                      f"- [Default packs](https://github.com/banodoco/astrid-app/blob/{brief['app_sha']}/public/install-manifest.json)",
+                      "", "</details>"]
     else:
         lines.append(RELEASE_CANDIDATE_FALLBACK)
     if data["in_progress"]:
