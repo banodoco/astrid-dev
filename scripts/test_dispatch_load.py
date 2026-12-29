@@ -1,11 +1,13 @@
 """Offline load and contention tests for the shared dispatcher state directory."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+import fcntl
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 from threading import Barrier, Event
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -239,32 +241,79 @@ class DispatchLoadTests(unittest.TestCase):
         with self.assertRaises(json.JSONDecodeError):
             d.receipts(self.state)
 
+    def test_scheduled_native_pickup_after_admission_collision(self):
+        """One timer call must get from a busy lock to a real relay reply without a second wake."""
+        args = self.lane("motion", {142: "X"})
+        args.native_parent = args.queue_admission = True
+        args.limit = 1
+        args.native_relay_agent = "motion-relay"
+        args.native_relay_wrapper = self.root / "fixture author.sh"
+        args.native_relay_wrapper.write_text(
+            'set -eu\n'
+            'test "$PWD" = "$3"\n'
+            'test "$(cat "$2")" = "offline prompt"\n'
+            'echo "$1 $4" >> starts\n'
+            'echo "offline reply" > "$5"\n')
+        permit = json.loads(args.execute.read_text())
+        permit.pop("astra")
+        permit["routes"] = {"X": dict(transport="native", model="fixture-x", effort="high")}
+        args.execute.write_text(json.dumps(permit))
+        self.state.mkdir()
+        d.announce_consumer(self.state, args.native_relay_agent, lane=args.lane, model="fixture-x")
+
+        def worker(*, native_handoff, **kwargs):
+            prompt = self.root / "prompt.txt"
+            prompt.write_text("offline prompt")
+            reply = native_handoff(prompt, self.root, time.monotonic() + 15)
+            self.assertEqual(reply.strip(), "offline reply")
+            return self.work(**kwargs)
+
+        self.stub(d.runner, "run_card", worker)
+        # Reproduce the 20:16 collision, then let the previous pass finish. The worker is
+        # a local shell fixture whose whole lifetime is within this test.
+        with patch.object(d.modal, "seccomp_mode", return_value=0):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                with (self.state / "admission.lock").open("a") as busy:
+                    fcntl.flock(busy, fcntl.LOCK_EX)
+                    result = pool.submit(d.tick, args)
+                    deadline = time.monotonic() + 5
+                    while not d.admission_queue(self.state) and time.monotonic() < deadline:
+                        if result.done():
+                            self.fail(f"pass did not wait: {result.result()}")
+                        time.sleep(0.01)
+                    queued, = d.admission_queue(self.state)
+                    self.assertEqual(queued["transport"], "parent")
+                    self.assertFalse(self.boards[142])
+                report = result.result(timeout=30)
+        delivered, = report["results"]
+        self.assertEqual(delivered["status"], "READY-PROOF", report)
+        self.assertEqual((self.root / "starts").read_text().splitlines(),
+                         ["fixture-x " + delivered["holder"]])
+        self.assertFalse(d.waiting_native(d.receipts(self.state)))
+
     def test_eight_lane_bursts_drain_without_duplicate_claims(self):
         lanes = [self.lane(f"lane-{i}", dict.fromkeys(range(10 + i * 8, 18 + i * 8), "NX"))
                  for i in range(8)]
 
-        def claim(*args):
-            # Keep the winner in the critical section until every contender tried the lock.
-            gate.wait()
-            return self.claim(*args)
-
-        def attempt(args):
-            try:
-                return d.tick(args)
-            except BlockingIOError:
-                gate.wait()
-                return None
-
-        self.stub(d, "claim", claim)
+        # Exercise the production queue. Submit each lane once per round and never retry in
+        # the test. Holding the lock until every caller arrives forces actual contention.
+        self.state.mkdir()
+        self.stub(d, "ADMISSION_POLL", 0.01)
+        for args in lanes:
+            args.queue_admission = True
         with ThreadPoolExecutor(max_workers=8) as pool:
             for _ in range(4):  # 16 cards per lane, four starts per pass.
-                pending = lanes.copy()
-                while pending:
-                    gate = Barrier(len(pending), timeout=10)
-                    outcomes = list(pool.map(attempt, pending))
-                    winner, = [i for i, report in enumerate(outcomes) if report is not None]
-                    pending.pop(winner)
-                    self.assertEqual([r["status"] for r in outcomes[winner]["results"]], ["READY-PROOF"] * 4)
+                with (self.state / "admission.lock").open("a") as busy:
+                    fcntl.flock(busy, fcntl.LOCK_EX)
+                    passes = [pool.submit(d.tick, args) for args in lanes]
+                    deadline = time.monotonic() + 10
+                    while len(d.admission_queue(self.state)) < len(lanes) and time.monotonic() < deadline:
+                        time.sleep(0.01)
+                    self.assertEqual(len(d.admission_queue(self.state)), len(lanes))
+                for turn in passes:
+                    report = turn.result(timeout=30)
+                    self.assertEqual([r["status"] for r in report["results"]], ["READY-PROOF"] * 4)
+                self.assertEqual(d.admission_queue(self.state), [])
         receipts = d.receipts(self.state)
         self.assertEqual(len(receipts), 128)
         self.assertEqual({(r["plan"], r["card"]) for r in receipts}, set(self.specs))
