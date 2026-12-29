@@ -301,7 +301,10 @@ with patch('otto.config.read_declaration', wraps=otto.config.read_declaration) a
     import workspace
     import agent_documents
     assert agent_documents.SKILL_CONFIG is workspace.get_workspace().skill_config
-    assert read.call_count == 1, read.call_count
+    # Software also reads the installed standard and loop template manifests.
+    # Check every workspace declaration read, regardless of its directory.
+    declarations = [call.args[0] for call in read.call_args_list if call.args[0].name == "otto.toml"]
+    assert declarations == [workspace.get_workspace().root / "otto.toml"], read.call_args_list
 """], cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
