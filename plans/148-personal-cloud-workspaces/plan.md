@@ -10,7 +10,7 @@
 
 **Estimate:** 5–7 days for `148a` (`PC-1`–`PC-4`, `RS1`, `PC-6`) on isolated `project/148a-cloud-workspace` branches; +2–3 days only if `148b` (`PC-5`) triggers on benchmark failure
 
-**Waiting on:** `PC-1`, `PC-3a` ([PC-3a proof](evidence/pc-3a-proof.md)), and `PC-2` ([PC-2 proof](evidence/pc-2-proof.md), closed by `#6510`) complete; `PC-3` waits on Chairman's concrete Otto AWS host-service/tunnel/termination-hook interface ([`RM#22/8161332407`](https://github.com/peteromallet/2nd-Renaissance-Man/issues/22#issuecomment-8161332407), per `V3-4` and `banodoco/otto#646` H4/H6); `PC-4` stays `owner_only` (separate Owner go for KMS/IAM, host/service access, real films, spend, and `V3-3` benchmark protocol). Zero merges into any release branch.
+**Waiting on:** `PC-1`, `PC-3a` ([PC-3a proof](evidence/pc-3a-proof.md)), `PC-2` ([PC-2 proof](evidence/pc-2-proof.md)), and `PC-3` ([PC-3 proof](evidence/pc-3-proof.md)) complete; `PC-4` stays `owner_only` (separate Owner go for KMS/IAM, host/service access under `banodoco/otto#646`, real films, spend, and `V3-3` benchmark protocol). Zero merges into any release branch.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
