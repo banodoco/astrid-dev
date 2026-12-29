@@ -109,30 +109,29 @@ class ScopeParsingTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
-    def test_contaminated_landing_like_166_is_flagged_with_its_foreign_files(self):
+    def test_contaminated_landing_like_166_surfaces_foreign_files_for_review(self):
         get, foreign = pr_166()
         lines, ok = ls.report(125, "EA-2f", SCOPE, "banodoco/astrid-runtime", 166, get)
         text = "\n".join(lines)
-        self.assertFalse(ok)
+        self.assertTrue(ok)
         self.assertIn("Commits ahead of base: 8 (3 name EA-2f, 5 do not)", text)
-        self.assertIn("Files changed: 11; in card scope: 6; allowed by --allow: 0; out of scope: 5", text)
+        self.assertIn("Files changed: 11; forecast: 6; allowed by --allow: 0; unexpected: 5", text)
         for name in foreign:
             self.assertIn(f"  {name}", lines)
         self.assertIn("Plan 121 RS1.1/RS1.2", text)
-        self.assertTrue(lines[-1].startswith("FLAG: 5 changed file(s) are outside EA-2f's declared "
-                                             "astrid-runtime scope"))
+        self.assertTrue(lines[-1].startswith("ADVISORY: review 5"))
 
     def test_minimal_recut_like_167_passes(self):
         lines, ok = ls.report(125, "EA-2f", SCOPE, "banodoco/astrid-runtime", 167, pr_167())
         self.assertTrue(ok, lines)
-        self.assertIn("Files changed: 6; in card scope: 6; allowed by --allow: 0; out of scope: 0", lines)
-        self.assertNotIn("Out of scope:", lines)
+        self.assertIn("Files changed: 6; forecast: 6; allowed by --allow: 0; unexpected: 0", lines)
+        self.assertNotIn("Unexpected files for review:", lines)
         self.assertEqual(lines[-1], "PASS: every changed file is in EA-2f's declared scope.")
 
-    def test_a_carried_dependency_file_flags_until_named_with_allow(self):
+    def test_a_carried_dependency_file_is_advisory_until_acknowledged(self):
         get = pr_167(["runtime_protocol/door.py"])
         lines, ok = ls.report(125, "EA-2f", SCOPE, "banodoco/astrid-runtime", 167, get)
-        self.assertFalse(ok)
+        self.assertTrue(ok)
         self.assertIn("  runtime_protocol/door.py", lines)
         lines, ok = ls.report(125, "EA-2f", SCOPE, "banodoco/astrid-runtime", 167, get,
                               allow=("runtime_protocol/door.py",))
@@ -156,8 +155,8 @@ class ReportTests(unittest.TestCase):
                        ["runtime_protocol/services.py", "runtime_protocol/daemon.py", "tests/test_l9.py"],
                        number=170)
         lines, ok = ls.report(38, "38-L9", scope, "banodoco/astrid-runtime", 170, get)
-        self.assertFalse(ok)
-        self.assertEqual(lines[lines.index("Out of scope:") + 1:], ["  tests/test_l9.py", lines[-1]])
+        self.assertTrue(ok)
+        self.assertEqual(lines[lines.index("Unexpected files for review:") + 1:], ["  tests/test_l9.py", lines[-1]])
         lines, ok = ls.report(38, "38-L9", scope, "banodoco/astrid-runtime", 170, get,
                               allow=("tests/test_l9.py",))
         self.assertTrue(ok, lines)
@@ -169,7 +168,7 @@ class ReportTests(unittest.TestCase):
                        number=168)
         scope = "the HTTP route and its contract fields, generators and the TypeScript client"
         lines, ok = ls.report(128, "CR-3d", scope, "banodoco/astrid-runtime", 168, get, allow=files[:1])
-        self.assertFalse(ok)
+        self.assertTrue(ok)
         self.assertIn("Scope names no astrid-runtime files", " ".join(lines))
         lines, ok = ls.report(128, "CR-3d", scope, "banodoco/astrid-runtime", 168, get, allow=tuple(files))
         self.assertTrue(ok, lines)
@@ -204,8 +203,8 @@ class CommandTests(unittest.TestCase):
     def test_exit_codes(self):
         get, _ = pr_166()
         code, out, _ = self.run_main(["125", "EA-2f", "--repo", "banodoco/astrid-runtime", "--pr", "166"], get)
-        self.assertEqual(code, 1)
-        self.assertIn("FLAG:", out)
+        self.assertEqual(code, 0)
+        self.assertIn("ADVISORY:", out)
         code, out, _ = self.run_main(["125", "EA-2f", "--repo", "banodoco/astrid-runtime", "--pr", "167"],
                                      pr_167())
         self.assertEqual((code, out.splitlines()[-1].split(":")[0]), (0, "PASS"))

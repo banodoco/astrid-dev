@@ -181,7 +181,7 @@ _TASK_REPORTS = {
     "pulse": ("Starts, acceptances and flags in a time window", lambda root, args: _run_task_flow(root, args, pulse=True)),
     "flow": ("Current throughput, writers and spare capacity", _run_task_flow),
     "ready": ("Ready cards, holds and admission preview", _run_task_ready),
-    "landing-scope": ("Compare a PR with one card's allowed paths", _run_landing_scope),
+    "landing-scope": ("Report a PR's differences from the card's expected paths for review", _run_landing_scope),
 }
 
 

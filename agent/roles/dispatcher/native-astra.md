@@ -64,7 +64,7 @@ Launch a fresh native subagent with that name, returned model, effort, instructi
 python3 scripts/task_dispatch.py --state-dir "$STATE" --reply-native "$HOLDER" --agent "$NAME" < "$FINAL_MESSAGE"
 ```
 
-A successful author reply has one `COMMIT <file>` line per changed file and a final `Proof: <selectors>` line. Never manufacture a success reply. Confirm the original pass exit, receipt, task tip and board post. The runner handles commit, push and proof. A submitted reply alone proves none of them. The 45-minute default includes testing. Do not wait until the next check-in to deliver a reply.
+A successful author reply has one `COMMIT <file>` line per changed file, optionally one `WHY <reason>` line for supporting edits, and a final `Proof: <selectors>` line. Never manufacture a success reply. Confirm the original pass exit, receipt, task tip and board post. The runner handles commit, push and proof. A submitted reply alone proves none of them. The 45-minute default includes testing. Do not wait until the next check-in to deliver a reply.
 
 ### Repeat the check-in
 
