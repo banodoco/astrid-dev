@@ -84,7 +84,8 @@ with TemporaryDirectory() as directory:
         for case in ("hand-over-a-lane", "manager-find-by-number"):
             self.assertIn(f"Agent test [{case}]", core)
         for rule in ("continue <branch> <sha>", "claims left:", "never mid-card",
-                     "Never repeat a project claim", "orchestrator decides"):
+                     "Never repeat a project claim", "orchestrator decides",
+                     "Never replay a spent push", "owner-directed transfer"):
             self.assertIn(rule, overlay)
 
         # Otto appends fragments after rewriting links, so check their targets here.

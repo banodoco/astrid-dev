@@ -2,13 +2,13 @@ For a lane changing machines, start with [Hand over a lane](workspace:astrid-dev
 
 The [Lead](workspace:astrid-dev:roles/leader), [orchestrator](workspace:astrid-dev:roles/orchestrator) or [manager](workspace:astrid-dev:roles/manager) hands over the work they answer for. Only the owner can change scope. Use the role’s master document and [existing board](workspace:astrid-dev:shared/run-contract#coordination-boards-and-check-ins).
 
-- Push every in-flight head to its branch. Record `continue <branch> <sha>` and the current state within each open row’s Progress budget.
+- Have the current holder account for each in-flight head. Push outstanding commits only within the existing grant. Preserve any unpushed work and report missing proof. Never replay a spent push. Record `continue <branch> <sha>` and the current state within each open row’s Progress budget.
 - Post one HANDOVER citing the master document. Give the head, `claims left:` and next step for each open item. Add only what the record lacks. The receiver starts from that document and post.
 - For [work moving to another release](workspace:astrid-dev:shared/workstreams/move-to-release), use that same continuation marker and post. If the holder continues, keep the same session and sole writer.
 
 ### Another session
 
-Replace a session only when it has drifted (going in circles or about half its context used). Wait for a landing or breakpoint, never mid-card. The old session stops before the new one starts. Reuse the [same launch line](workspace:astrid-dev:shared/workstreams/start-session#procedure) with the last STATUS and HANDOVER.
+For a routine context refresh, replace a drifting session at a landing or breakpoint, never mid-card. For an owner-directed transfer, follow the applicable role or lane procedure. In either case verify the outgoing writer has stopped before activating its successor. Reuse the [same launch line](workspace:astrid-dev:shared/workstreams/start-session#procedure) with the last STATUS and HANDOVER.
 
 ### Project manager
 
