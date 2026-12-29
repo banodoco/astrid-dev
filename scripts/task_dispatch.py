@@ -21,6 +21,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import uuid
@@ -126,6 +127,7 @@ class Job:
     proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
     recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
     reservation_paths: tuple[str, ...] = ()  # Optional plan refinement. Proof still binds the original paths.
+    native_pickup: tuple[str, Path] | None = None  # Host CLI only. Never read an author command from a card.
 
     @property
     def forecast(self):
@@ -926,6 +928,8 @@ def record(state_dir, job, status, *, child=None, **fields):
                  **fields)
     if job.managed_profile:
         entry["managed_profile"] = job.managed_profile
+    if job.native_pickup:
+        entry["pickup_agent"] = job.native_pickup[0]
     if (child or job).reservation_paths:
         entry["reservation_paths"] = (child or job).reservation_paths
     if status in {"RECONCILE", "BLOCKED"}:
@@ -1004,7 +1008,7 @@ def reason(exc):
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
 
 
-def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None):
+def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None, pickup_prompt=None):
     """Take a prompt once, then return that named agent's final answer once. `ledger` names the
     spend ledger a GLM runner takes the prompt under: it is kept beside the prompt, so a later pass
     can tell that runner from a dead one once the pass that waited for it is gone. It is kept as an
@@ -1019,11 +1023,24 @@ def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None):
     row, = matches
     os.kill(row["dispatcher_pid"], 0)  # liveness check only
     prompt = Path(row["prompt"])
+    if pickup_prompt is not None and (prompt != pickup_prompt or row.get("provider") != PARENT
+                                      or model != row.get("model") or agent != row.get("pickup_agent")):
+        raise ValueError("the automatic relay no longer matches the published native handoff")
     owner = prompt.with_name("author.txt")
     if message is None:
         # Serialize just the take with the dispatcher's final owner check.
         # Older running passes have no take_until field and keep their original window.
         with record_lock(prompt):
+            if row.get("pickup_agent") and _journal(prompt).get("pickup_failed"):
+                raise ValueError("native pickup failed before take, reconcile the retained workspace")
+            if pickup_prompt is not None:
+                # A manual take or timer can still win. Never run or answer for a different take,
+                # even a later repository of this same holder.
+                if owner.exists():
+                    return None
+                ready = native_readiness(state_dir, lane=row["lane"], model=model, agent=agent, holder=holder)
+                if not ready["ready"]:
+                    raise ValueError(ready["reason"])
             expiry = row.get("take_until_monotonic")
             if expiry is not None and time.monotonic() >= expiry:
                 raise ValueError("native handoff expired before take, check the supervising pass")
@@ -1036,19 +1053,41 @@ def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None):
                 os.link(f.name, prompt.with_name(NATIVE_LEDGER))
         record_take(prompt, native_agent=agent, identity=modal.runner_identity(), model=model,
                     taken_at=datetime.now(timezone.utc).isoformat())
-        refresh_consumer(state_dir, agent, holder=holder)
+        if pickup_prompt is None:
+            refresh_consumer(state_dir, agent, holder=holder)
         return dict(row, native_agent=agent, instructions=prompt.read_text())
     if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
         raise ValueError("wrong agent, empty or oversized final message")
     with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
         f.write(message)
     os.link(f.name, prompt.with_name("answer.txt"))
-    refresh_consumer(state_dir, agent, holder=None)
+    if pickup_prompt is None:
+        refresh_consumer(state_dir, agent, holder=None)
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
 # Bound idle time under the shared lane lock inside one 15-minute parent tick.
 NATIVE_TAKE_GRACE = 10 * 60
+
+
+def start_native_pickup(job, state_dir, prompt):
+    """Run the usual native relay in its own session. The pass still owns both wait deadlines."""
+    agent, wrapper = job.native_pickup
+    # --author is split by shlex, then its placeholders are filled. Preserve a literal wrapper path
+    # even with spaces or braces. Neither the command nor the prompt passes through a shell string.
+    literal = str(wrapper).replace("{", "{{").replace("}", "}}")
+    author = ["/bin/bash", literal, job.model, "{prompt}", "{worktree}", "{holder}", "{final}"]
+    command = ["--relay-native", job.holder, "--agent", agent, "--native-model", job.model,
+               "--state-dir", str(state_dir.absolute()), "--pickup-prompt", str(prompt),
+               "--author", shlex.join(author)]
+    with prompt.with_name("pickup.log").open("w", encoding="utf-8") as log:
+        process = subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), *command],
+                                   stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                   start_new_session=True)
+    # Reap the relay even if the answer appears just before its process exits, or another
+    # consumer wins. Never make the pass wait for the process after the handoff's deadline.
+    threading.Thread(target=process.wait, daemon=True).start()
+    return process
 
 
 def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, worker_budget=None):
@@ -1075,8 +1114,34 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
            # runs in another session, so the waiting pass has no child of its own — is never killed
            # (#6479).
            native_deadline_monotonic=entered + NATIVE_TAKE_GRACE + budget)
-    while not owner.exists() and time.monotonic() < take_until:
+    pickup = None
+
+    def pickup_failure(message):
+        # A timer can already hold a RUNNING snapshot. Close an untaken prompt under the same
+        # lock used by relay(), before the runner records RECONCILE. Respect a competing winner.
+        with record_lock(prompt):
+            if not owner.exists():
+                record_take(prompt, pickup_failed=True)
+            elif pickup is None or (_journal(prompt).get("identity") or {}).get("pid") != pickup.pid:
+                return
+            raise ValueError(message)
+
+    if job.native_pickup and not owner.exists() and time.monotonic() < take_until:
+        try:
+            pickup = start_native_pickup(job, state_dir, prompt)
+        except OSError as exc:
+            pickup_failure(f"could not start native relay: {exc.strerror}")
+
+    def wait_for_author():
+        if pickup is not None and pickup.returncode is not None and not reply.exists():
+            # A losing pickup exits cleanly and the pass waits on the actual owner as usual.
+            if pickup.returncode or not owner.exists():
+                pickup_failure(f"native relay exited {pickup.returncode} without a reply, "
+                               f"check {prompt.with_name('pickup.log')} before recovery")
         time.sleep(1)
+
+    while not owner.exists() and time.monotonic() < take_until:
+        wait_for_author()
     # A take may have won just before the last poll. Observe its complete
     # handoff (including the optional ledger) before deciding it expired.
     with record_lock(prompt):
@@ -1087,7 +1152,7 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
            prompt=str(prompt), dispatcher_pid=os.getpid(), taken_at=datetime.now(timezone.utc).isoformat())
     finish_by = time.monotonic() + budget
     while not reply.exists() and time.monotonic() < finish_by:
-        time.sleep(1)
+        wait_for_author()
     if reply.exists():
         # An author that exited non-zero can have left unfinished edits in this worktree. The pass
         # that consumed its reply would commit and push them (#6579), so refuse here, before either
@@ -1106,7 +1171,7 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
 RELAY_PLACES = ("prompt", "worktree", "holder", "final")
 
 
-def author_command(author, *, prompt, worktree, holder, final):
+def author_command(author, *, prompt, worktree, holder, final, resolve_local=True):
     """The author argv with the handoff's places filled: `{prompt}` (its instructions), `{worktree}`
     (where it edits), `{holder}` and `{final}` (where it writes its final message).
 
@@ -1121,6 +1186,8 @@ def author_command(author, *, prompt, worktree, holder, final):
     except KeyError as exc:
         raise ValueError(f"unknown place {{{exc.args[0]}}} in --author; use "
                          f"{', '.join('{%s}' % p for p in RELAY_PLACES)}") from None
+    if not resolve_local:
+        return argv  # A bound model ID is literal even if it matches a local file.
     return [str(ROOT / piece) if not piece.startswith(("-", "/", "~")) and (ROOT / piece).is_file()
             else piece for piece in argv]
 
@@ -1169,7 +1236,7 @@ def native_author_env(model, base=None):
     return env
 
 
-def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
+def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None, pickup_prompt=None):
     """One durable process owns a native handoff's whole relay: take the prompt, run the author
     command, and post the author's final message when it exits.
 
@@ -1181,20 +1248,28 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
     none; an author that produces neither is reported, never relayed as an empty reply, so its pass
     still reconciles it.
     """
-    handoff = relay(state_dir, holder, agent, None, ledger=ledger, model=model)
+    handoff = relay(state_dir, holder, agent, None, ledger=ledger, model=model, pickup_prompt=pickup_prompt)
+    if handoff is None:
+        return dict(holder=holder, submitted=False, already_taken=True)
     prompt, worktree = Path(handoff["prompt"]), Path(handoff["worktree"])
     # Mark the receipt taken, so `--status` and a preview stop offering a handoff this relay now runs
     # even when the pass that created it is gone.
-    taken = {k: v for k, v in handoff.items() if k != "instructions"}
-    taken.update(native_agent=agent, taken_at=datetime.now(timezone.utc).isoformat())
-    with record_lock(state_dir / (holder + ".json")):
-        save(state_dir / (holder + ".json"), taken)
+    # A child repository lives under 'also'. Replacing the whole receipt with that row would
+    # discard the holder's earlier proofs.
+    target = state_dir / (holder + ".json")
+    with record_lock(target):
+        receipt = json.loads(target.read_text())
+        taken, = [r for r in attempt_rows(receipt) if r.get("prompt") == handoff["prompt"]
+                  and r["status"] == "RUNNING"]
+        taken.update(native_agent=agent, taken_at=datetime.now(timezone.utc).isoformat())
+        save(target, receipt)
     final = prompt.with_name("final.txt")
     final.unlink(missing_ok=True)
     log, errs = prompt.with_name("author.log"), prompt.with_name("author.err")
     log.unlink(missing_ok=True)
     errs.unlink(missing_ok=True)
-    argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final)
+    argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final,
+                          resolve_local=pickup_prompt is None)
     # The author writes straight into its own output file, so a reader can see it working while it
     # runs rather than inferring progress from elapsed time, or from a process table (#6472).
     record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
@@ -1211,7 +1286,7 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
     if not message.strip():
         raise ValueError(f"the author wrote no final message (exit {completed.returncode}); "
                          "the handoff stays open for its pass to reconcile")
-    relay(state_dir, holder, agent, message)
+    relay(state_dir, holder, agent, message, model=model, pickup_prompt=pickup_prompt)
     # A non-zero author exit is a failed relay, not a delivered result: `main` turns `failed` into a
     # non-zero pass exit, so a scheduler cannot read a broken relay as success (RM#22/8176423295).
     return dict(holder=holder, native_agent=agent, exit=completed.returncode, submitted=True,
@@ -1311,7 +1386,7 @@ def serviced(model, announced):
     return model in announced if isinstance(announced, list) else announced == model
 
 
-def native_readiness(folder, *, lane, model, now=None, grace=NATIVE_TAKE_GRACE):
+def native_readiness(folder, *, lane, model, now=None, grace=NATIVE_TAKE_GRACE, agent=None, holder=None):
     """Whether a fresh, eligible consumer can take a native card for `lane` inside `grace` and service
     `model`, before this pass reserves it (#6472).
 
@@ -1324,6 +1399,20 @@ def native_readiness(folder, *, lane, model, now=None, grace=NATIVE_TAKE_GRACE):
     deadline = now + timedelta(seconds=grace)
     window = f"{grace // 60}-minute take window"
     announced = native_consumers(folder, now=now)
+    if agent is not None:
+        if agent not in announced:
+            return dict(ready=False, consumer=None, next_actor=f"announce {agent} with --supervise for {lane}",
+                        reason=f"no native consumer announced as {agent}")
+        announced = {agent: announced[agent]}
+        # A host keeper announces on its own cadence. Keep its process identity intact. The pass's
+        # receipt reserves its single slot even between admission and take or across a keeper wake.
+        for receipt in receipts(folder):
+            if receipt["holder"] == holder or receipt["status"] not in {"CLAIMED", "RUNNING", "PROOF_PENDING"}:
+                continue
+            if any(row.get("pickup_agent") == agent and row["status"] in {"CLAIMED", "RUNNING"}
+                   for row in attempt_rows(receipt)):
+                announced[agent]["holder"] = receipt["holder"]
+                break
     if not announced:
         return dict(ready=False, consumer=None, next_actor=(
             f"start the supervising session for lane {lane} and announce it "
@@ -2151,6 +2240,7 @@ def inspect_scope(args):
                 # Legacy keys with the same values, kept until external readers move.
                 deployer=session, deployer_plans=plans,
                 selected_plan=args.plan, state_dir=str(args.state_dir),
+                admission_queue=[row for row in admission_queue(args.state_dir) if row["scope"] in keys],
                 last_local_pass={k: latest[k] for k in ("scope", "finished", "exit") if k in latest} or None,
                 unresolved_local_holders=held, scheduler="not verified by local inspection",
                 waiting_native=waiting_native([r for r in receipts(args.state_dir) if r["lane"] == lane]))
@@ -3136,6 +3226,13 @@ def refreshed(done):
     return {"controller": dict(head=command("git", "rev-parse", "HEAD"), refreshed=done)} if done else {}
 
 
+def check_refresh_permit(permit):
+    digest = permit_identity_digest(permit_identity(permit))
+    if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
+        raise ValueError("permission changed or expired")
+    return digest
+
+
 def current_or_refresh(permit_bytes):
     """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command runs again on the new code. Every other
@@ -3143,13 +3240,11 @@ def current_or_refresh(permit_bytes):
     in between refuses, but the supervisor's expiry-only restamp — the same session, brief,
     activation and cards under a later `expires` — is the same permit and does not, and the new code
     checks the brief hash again."""
-    identity = permit_identity(json.loads(permit_bytes))
-    if os.environ.get(REFRESH_PERMIT_ENV, permit_identity_digest(identity)) != permit_identity_digest(identity):
-        raise ValueError("permission changed or expired")
+    digest = check_refresh_permit(json.loads(permit_bytes))
     try:
         current()
     except ValueError:
-        fast_forward(permit_identity_digest(identity))  # Replaces this process when it can refresh.
+        fast_forward(digest)  # Replaces this process when it can refresh.
         raise
 
 
@@ -4629,12 +4724,120 @@ def bind_reviewed(args, permit, row, grant):
     return save_binding("READY-PROOF", comment=sent["comment"])
 
 
+ADMISSION_POLL = 0.25
+ADMISSION_LEASE = 15  # A paused waiter cannot hold up the queue indefinitely.
+ADMISSION_WAIT = 15 * 60  # Keep a process for at most one default native timer interval.
+
+
+class TurnDeferred(Exception):
+    """A queued execution did not acquire admission. Preserve the last completed pass."""
+
+    def __init__(self, reason, **details):
+        super().__init__(reason)
+        self.details = details
+
+
+def admission_turns(folder):
+    """FIFO positions only. A row is neither a grant nor a command that can start a pass."""
+    path = folder / "passes" / "admission.queue"
+    return read_record(path) if path.exists() else []
+
+
+def live_waiter(row, now):
+    # A heartbeat covers hosts where the process table is unreadable.
+    return (row.get("owner") is not None and 0 <= now - row["heartbeat"] < ADMISSION_LEASE
+            and modal.liveness(row["owner"]) != modal.GONE)
+
+
+def admission_queue(folder):
+    now = time.monotonic()
+    return [dict(scope=row["scope"], transport=row["transport"], since=row["since"],
+                 **(dict(state="waiting", pid=row["owner"]["pid"]) if live_waiter(row, now)
+                    else dict(state="pending"))) for row in admission_turns(folder)]
+
+
 @contextlib.contextmanager
-def admission(args):
+def turn_lock(path, deadline):
+    """Even a timer suspended while editing the FIFO must not collect unbounded processes."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with path.with_suffix(".queue.lock").open("a") as guard:
+        deadline = min(deadline, time.monotonic() + ADMISSION_LEASE)
+        while True:
+            try:
+                fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise ValueError("admission queue lock unavailable, check the supervisor") from None
+                time.sleep(ADMISSION_POLL)
+        yield
+
+
+def wait_for_admission(args, lock, permit):
+    """Only live timers contend. Keep the oldest position across duplicate wakes, death or timeout.
+
+    The queue lock serializes registration and the *nonblocking* try on admission.lock. No checkout,
+    board read, worker, or sleep under the queue lock. Consuming the turn when its pass acquires
+    admission lets a wake during a long scan queue one further scan. A self-refresh re-enters this
+    same protocol before doing anything, alongside any turns that arrived during the first scan.
+    """
+    path = args.state_dir / "passes" / "admission.queue"
+    scope, transport = pass_record(args).stem, pass_transport(args)
+    owner, token = modal.runner_identity(), uuid.uuid4().hex
+    start = time.monotonic()
+    deadline = start + min(ADMISSION_WAIT, pass_ceiling() / 2)
+    queued = False
+    while True:
+        # A permit may be extended in place, but another grant cannot inherit a waiting process.
+        check_permit(args, permit)
+        with turn_lock(path, deadline):
+            rows = admission_turns(args.state_dir)
+            now = time.monotonic()
+            row = next((r for r in rows if (r["scope"], r["transport"]) == (scope, transport)), None)
+            # A paused caller must never take a turn another wake has adopted, even if it is now free.
+            if queued and (not row or row.get("token") != token):
+                raise TurnDeferred("admission turn taken over by a later wake", scope=scope, transport=transport)
+            if row is None:
+                row = dict(scope=scope, transport=transport, since=datetime.now(timezone.utc).isoformat())
+                rows.append(row)
+            elif not queued and live_waiter(row, now):
+                raise TurnDeferred("coalesced with queued admission", scope=scope, transport=transport,
+                                   since=row["since"], waiter_pid=row["owner"]["pid"])
+            if now >= deadline:
+                row.update(owner=None)
+                save(path, rows)
+                # The schedule-bound Pulse observer recognizes this exact deferral.
+                raise TurnDeferred("admission busy, retry next pass", scope=scope, transport=transport,
+                                   since=row["since"], state="pending", wait_expired=True,
+                                   lock_holder_pid=lock_holder(lock))
+            if not any(live_waiter(r, now) for r in rows[:rows.index(row)]):
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    pass
+                else:
+                    rows.remove(row)
+                    if path.exists():
+                        save(path, rows)
+                    return dict(scope=scope, transport=transport, since=row["since"],
+                                waited_seconds=round(now - start, 2))
+            if not queued or now - row["heartbeat"] >= ADMISSION_LEASE / 3:
+                row.update(owner=owner, token=token, heartbeat=now)
+                save(path, rows)
+            queued = True
+        time.sleep(ADMISSION_POLL)
+
+
+@contextlib.contextmanager
+def admission(args, queued_permit=None):
     """Count complete admission attempts, not individual controller checks."""
     with (args.state_dir / "admission.lock").open("a") as lock:
-        try_lock(lock)
-        yield
+        turn = None
+        if queued_permit is None:
+            try_lock(lock)
+        else:
+            turn = wait_for_admission(args, lock, queued_permit)
+        yield turn
         # A fast-forward replaces this process. A busy pass, a preflight
         # or a failed late check must preserve this transport's streak.
         if args.execute:
@@ -4652,6 +4855,9 @@ def tick(args):
         # Require the same clean checkout at the current main the execute path already requires.
         current()
         return queue(args)
+    pickup_agent = getattr(args, "native_relay_agent", None)
+    if pickup_agent is not None and args.execute:
+        modal.refuse_detach_under_seccomp()
     folder = args.state_dir
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     # Reaping is destructive, so only a pass that will execute runs a reap — never a read-only
@@ -4659,19 +4865,27 @@ def tick(args):
     # replaced permit must not kill a running pass before admission validates it (#6479). A permit this
     # host cannot read reaps nothing and is left to the ordinary path below.
     reaped = []
+    queued_permit = None
     if args.execute:
+        scheduled = getattr(args, "detached", False) or getattr(args, "queue_admission", False)
         try:
             # `check_permit` compares this permit with `--permit` when one is given, so a file that no
             # longer matches the pass's own permit reaps nothing.
-            check_permit(args, json.loads(args.execute.read_bytes()))
+            initial = json.loads(args.execute.read_bytes())
+            check_permit(args, initial)
+            if scheduled:
+                check_refresh_permit(initial)
         except (OSError, ValueError):
-            pass
+            if scheduled:
+                raise
         else:
+            if scheduled:
+                queued_permit = initial
             # A pass that hung on this scope is still named in its record. Reap it before taking the
             # admission lock it may still hold, so this tick starts the work that pass was admitted for
             # (#6467).
             reaped = reap_passes(args)
-    with admission(args):
+    with admission(args, queued_permit) as turn:
         if getattr(args, "detached", False):
             # A detached pass adds itself to the ones its record names as soon as it is admitted. The last
             # complete result and the passes still running stay there until a pass writes another result,
@@ -4682,6 +4896,10 @@ def tick(args):
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
+        if queued_permit is not None:
+            if permit_identity(json.loads(raw)) != permit_identity(queued_permit):
+                raise ValueError("permission changed or expired")
+            check_permit(args, queued_permit)
         # Nothing has been claimed, posted or launched yet. A pass that has deferred `DEFER_LIMIT` times
         # in a row admits on its last-good base here rather than deferring again (#6467).
         stale = admit_or_defer(args, raw)
@@ -4697,6 +4915,8 @@ def tick(args):
         permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
+        if turn:
+            report["admission_turn"] = turn
         report["recovered"] = recovered
         if stale:
             report["stale_controller"] = stale
@@ -4748,6 +4968,8 @@ def tick(args):
             refused = report.get("skipped")  # What acceptance refused above outlives the fresh queue.
             report = queue(args, permit, snapshot=snapshot)
             report["recovered"] = recovered
+            if turn:
+                report["admission_turn"] = turn
             if refused and (fresh := report.setdefault("skipped", [])) is not refused:
                 fresh[:0] = refused
         if proofs:
@@ -4767,7 +4989,8 @@ def tick(args):
         excluded = set()
         # No --limit (the timer/repeat pass) dispatches every eligible candidate; an explicit
         # --limit 1 is the supervised first pass. The provider rate limit still applies upstream.
-        limit = getattr(args, "limit", None)
+        # A named keeper is one free consumer. Do not spend its slot twice within this admission.
+        limit = 1 if pickup_agent is not None else getattr(args, "limit", None)
         # Every candidate preparation is read-only; share one GitHub GET cache across the loop so
         # a lane with many READY cards reads each plan board once instead of once per card.
         with dev._dev_reads_once():
@@ -4782,9 +5005,13 @@ def tick(args):
                         # inside the take window (#6472). Otherwise the pass would publish work no
                         # supervisor can pick up and a later pass would defer behind it. Refuse the
                         # card here, before any claim.
-                        ready = native_readiness(folder, lane=report["lane"], model=job.model)
+                        ready = native_readiness(folder, lane=report["lane"], model=job.model, agent=pickup_agent)
                         if not ready["ready"]:
                             raise Refused(ready["reason"], ready["next_actor"])
+                        if pickup_agent is not None:
+                            if job.provider != PARENT or job.spec.route not in ("X", "S"):
+                                raise ValueError("the automatic relay requires a native parent X/S binding")
+                            job = replace(job, native_pickup=(pickup_agent, args.native_relay_wrapper))
                     if not job.reserved and (folder / (job.holder + ".json")).exists():
                         raise ValueError("prior receipt exists, reconcile before retry")
                     if job.reserved:
@@ -4874,6 +5101,8 @@ def prepared(job):
                  paths=list(job.paths), clean_refresh=job.integrate)
     if job.reservation_paths:
         entry["reservation_paths"] = list(job.reservation_paths)
+    if job.native_pickup:
+        entry["pickup_agent"] = job.native_pickup[0]
     if job.also:
         entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
                               paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
@@ -4990,6 +5219,9 @@ def main():
     parser.add_argument("--limit", type=_positive_int, default=None, metavar="N",
                         help="new starts this pass; omitted dispatches every eligible card "
                              "(timer pass), use --limit 1 for a supervised first pass")
+    parser.add_argument("--queue-admission", action="store_true",
+                        help="join the admission FIFO on a scheduled foreground --execute "
+                             "(automatic for detached execution)")
     parser.add_argument("--base-dir", type=Path, default=runner.DEFAULT_BASE_DIR)
     parser.add_argument("--state-dir", type=Path, default=Path.home()/".local/state/astrid-dispatch")
     parser.add_argument("--muse-cli-login", action="store_true")
@@ -4997,6 +5229,12 @@ def main():
                         help="live Codex parent available for X/S subagents on this host")
     parser.add_argument("--native-parent", action="store_true",
                         help="live supervising parent on this host for the permit's native routes bindings")
+    parser.add_argument("--native-relay-agent", metavar="NAME",
+                        help="with --native-parent and --native-relay-wrapper, take one X/S handoff "
+                             "immediately as this announced consumer")
+    parser.add_argument("--native-relay-wrapper", type=Path, metavar="PATH",
+                        help="absolute host Bash script called with MODEL PROMPT WORKTREE HOLDER FINAL")
+    parser.add_argument("--pickup-prompt", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--run-id", type=int, metavar="ID", help="hosted focused-proof run for --bind-proof")
     parser.add_argument("--holder", metavar="HOLDER", help="the receipt's holder for --bind-proof")
     parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
@@ -5043,8 +5281,21 @@ def main():
         parser.error("--status only reads local state")
     if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
         parser.error("--native-parent requires a lane or plan pass without --native-astra")
+    if args.native_relay_agent is not None or args.native_relay_wrapper is not None:
+        if not (args.native_parent and (args.execute or args.preflight)
+                and re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", args.native_relay_agent or "")
+                and args.native_relay_wrapper):
+            parser.error("use --native-relay-agent NAME and --native-relay-wrapper PATH together "
+                         "with --native-parent and --execute or --preflight")
+        wrapper = args.native_relay_wrapper
+        if not (wrapper.is_absolute() and wrapper.is_file() and os.access(wrapper, os.R_OK)):
+            parser.error("--native-relay-wrapper requires an absolute readable Bash script")
+    if args.pickup_prompt is not None and not (args.relay_native and args.native_model):
+        parser.error("--pickup-prompt requires --relay-native with --native-model")
     if args.detach and not (args.execute or args.relay_native):
         parser.error("--detach belongs to an execute pass or a native relay")
+    if args.queue_admission and not args.execute:
+        parser.error("--queue-admission requires --execute")
     if args.lane and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", args.lane):
         parser.error("expected a lane name")
     passes = args.state_dir / "passes"
@@ -5059,7 +5310,7 @@ def main():
                     return detach_relay(args)
                 report = relay_native(args.state_dir, args.relay_native, args.agent,
                                       shlex.split(args.author), ledger=args.native_ledger,
-                                      model=args.native_model)
+                                      model=args.native_model, pickup_prompt=args.pickup_prompt)
             else:
                 report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
                                None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger,
@@ -5077,6 +5328,7 @@ def main():
                 if row["status"] == "RUNNING" and (state := runner_state(row)) != "alive":
                     row["runner"] = state
             report = {"passes": pass_records(passes), "receipts": rows, "waiting_native": waiting_native(rows),
+                      "admission_queue": admission_queue(args.state_dir),
                       "native": {"consumers": list(native_consumers(args.state_dir).values()),
                                  "handoffs": native_handoffs(rows)},
                       "detached": detached_passes(passes)}
@@ -5108,11 +5360,12 @@ def main():
         print(json.dumps({"deferred": "admission busy, retry next pass", **owner, **refreshed(done)}))
         # A bind is one explicit command: its caller must learn that it did not run.
         return 2 if args.bind_proof else 0
-    except RefreshDeferred as exc:
+    except (RefreshDeferred, TurnDeferred) as exc:
         # Nothing was claimed, posted or launched. Like a busy admission, this is not a failed
         # pass: the next one retries, and the last complete pass record stays.
-        print(json.dumps({"deferred": str(exc), **refreshed(done)}))
-        if own:
+        detail = {"admission_turn": exc.details} if isinstance(exc, TurnDeferred) else {}
+        print(json.dumps({"deferred": str(exc), **detail, **refreshed(done)}))
+        if own and (isinstance(exc, RefreshDeferred) or done) and pass_record(args).exists():
             # A detached pass that wrote no result takes its own name out again and leaves the others.
             target = pass_record(args)
             with record_lock(target):
@@ -5135,7 +5388,7 @@ def main():
                 dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                      **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
                                                "integrations", "auto_granted", "reservation_conflicts", "recovered", "reaped",
-                                               "stale_controller", "controller")
+                                               "stale_controller", "controller", "admission_turn")
                         if k in report}),
                 kept(previous.get("detached") or [], own, final=True)))
     print(json.dumps(report, indent=2))
