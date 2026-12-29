@@ -14,7 +14,7 @@
 
 **Estimate:** TBD — prepared R16 CPU queue completed (11/11); size deferred scope separately
 
-**Waiting on:** `banodoco/astrid-app#568` (`release/19/plan-35-land`), whose exclusive write custody is `timeline-integration-orchestrator` (`R19-APP568-HOLDER-TRANSFER-TO-TI`); `fixes` retains the Plan 35 `tasks.md` `[x]`/`plan complete` closeout once `#568` merges. The remaining rows run in [fixes](../../releases/18/briefs/fixes.md).
+**Waiting on:** the remaining Plan 35 rows — `S35-4a1` (Plan 38 landing on astrid-agent `release/19/main`), `S35-6` (real machine + native Pinokio), and `Export` / `CLI` (owner decisions on the hash-pinned `contract/schemas/export.json` and `cli-surface.json`). The App R19 landing repair is done: `banodoco/astrid-app#568` merged `22d985d33f` (2026-12-28T12:52:03Z), closing `S35-LAND-R19`. The remaining rows run in [fixes](../../releases/18/briefs/fixes.md).
 
 **Vision gaps:** [Local-first projects](../../vision/gaps/F-005-local-files-cloud-assist.md) (primary) · [User control and recovery](../../vision/gaps/F-002-safe-user-control.md) (supporting).
 
