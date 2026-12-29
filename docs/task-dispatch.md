@@ -127,6 +127,14 @@ The wrapper receives five arguments in order, the bound model, prompt file, work
 
 Look for the take and the reply in `--status`. A launch alone proves neither. If the relay fails, check `pickup.log` beside the prompt and reconcile the existing attempt before another start. To revert to scheduled pickup, remove both options from future runs and keep the original pass alive to receive any pending reply.
 
+### Recover a late native result
+
+New process relays on the same state directory save the exit and bounded reply under a private per-attempt ID before checking whether the publishing pass survived. No extra timer or flag is needed. Verify `native.result_protocol=1` in `--status` and `native_result_protocol=1` in the scheduled pass record. In `native.handoffs[].outcome`, `saved` means a result exists, `delivered` means the waiting pass had an answer available, and `consumed` means a reader claimed it. Only a proof receipt establishes transfer. Match `native_offer.id` to `native_result_id` there. A later reader also records `resumed_native`.
+
+When a publisher dies after a take, keep the worktree and reservation. The next authorized native parent can continue a successful single-repository X/S reply with explicit file and proof instructions after verifying both processes have exited, the original reservation, permit, charge, unchanged files, base and remote branch. It uses the normal proof and review gates. A lost push response is checked against the exact recorded head. Never launch another writer to test recovery.
+
+For missing or invalid replies, changed authority, uncertain spend, special proof, retries or multiple repositories, inspect the original attempt before taking action. Check `native_recovery` on the pass for the responsible orchestrator, observed outcome and other cards refused on its reservation. Follow the retained receipt and stale reservations in Pulse, name the affected cards and escalate unresolved custody to the Lead. Keep older handoffs under supervision. Never paste private author output into a board post.
+
 ## Managed projects
 
 For new managed projects, record `- **Managed profile:** modal-v1` in the lane's Roles in place of the Ember switch. Keep the approved dispatcher, programmatic dispatch setting and shared limits. The profile does not activate a lane. A marked lane rejects a permit without the profile. Existing assignments and permits stay on their recorded routes.
