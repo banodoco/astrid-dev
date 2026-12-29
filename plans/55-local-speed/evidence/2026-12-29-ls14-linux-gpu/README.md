@@ -118,13 +118,16 @@ after each call).
 
 ## Findings worth carrying
 
-* **The real Astrid image path runs end-to-end on a Linux GPU against a real ComfyUI.** Five calls
-  across two containers returned `ProductionRunResult` with a real PNG; 0 failures.
-* **Two build blockers, both real prerequisites, recorded because each costs a rebuild:** (1) the
-  agent needs the Runtime package — `runtime_protocol` (imported by
-  `astrid.core.foundation.atomic_io`) is not in astrid-agent's dependency closure; it comes from
-  `banodoco/astrid-runtime`, so the runtime head must be on `PYTHONPATH`. (2) `mdls`/image baking
-  aside, the only other fix was not a dependency.
+* **The real Astrid image path runs end-to-end on a Linux GPU against a real ComfyUI.** Six calls
+  across the two containers above returned `ProductionRunResult` with a real PNG; 0 failures.
+* **Two build-time prerequisites, recorded because each costs a rebuild:** (1) the agent needs the
+  Runtime package — `runtime_protocol` (imported by `astrid.core.foundation.atomic_io`) is **not** in
+  astrid-agent's own dependency closure; it comes from `banodoco/astrid-runtime`, so the runtime head
+  must be on `PYTHONPATH` (the first run failed with `ModuleNotFoundError: No module named
+  'runtime_protocol'` after importing the agent and reading ComfyUI's `/object_info`). (2) A Modal
+  `add_local_dir` of a live checkout must be the **last** build step (or `copy=True`), and the source
+  must be a frozen snapshot — a worktree another session is editing fails the build with "modified
+  during build process". Neither is a Plan 55 defect; both are environment facts.
 * **A fixed-seed default workflow is served from ComfyUI's cache in ~0.07 s.** Warm-path timing must
   use a randomised seed (or expect cache replays), or the number measures the cache, not the GPU.
 * The warm default-image number here (**~4.2 s**) is *above* LS-1's throwaway transport floor
