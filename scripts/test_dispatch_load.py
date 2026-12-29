@@ -40,7 +40,9 @@ class DispatchLoadTests(unittest.TestCase):
         self.stub(d.runner, "load_card_spec", lambda root, plan, card, **kw: self.specs[plan, card])
         self.stub(d.runner, "run_card", self.work)
         self.stub(d.dev, "_dev_context", lambda ws, args: self.plans[int(args.plan)])
-        self.stub(d.dev, "_dev_board", lambda ctx: dict(number=ctx.number))
+        self.stub(d.dev, "_dev_board", lambda ctx: dict(number=ctx.number, run=ctx.run_id))
+        self.stub(d.dev, "_dev_board_run", lambda workspace, board: board["run"])
+        self.stub(d.dev, "_dev_holder_reservations", self.reservations)
         self.stub(d.dev, "_dev_holder_chain", lambda *a: [])
         self.stub(d.dev, "_dev_open_reservation", lambda ctx, board, card:
                   self.boards[ctx.number].get(card, {}).get("holder"))
@@ -85,13 +87,15 @@ class DispatchLoadTests(unittest.TestCase):
             self.boards[n] = {}
             rows = []
             self.plans[n] = SimpleNamespace(number=n, rows=rows, release=16, lane_path=path,
+                                            workspace=SimpleNamespace(root=self.root), run_id=f"r16-{name}",
                                             fields={"Status": "active"}, lane_text=text,
                                             lane=dict(lane=name, state="running"))
             for i, route in enumerate(kinds):
                 card = f"C-{i}"
                 rows.append(SimpleNamespace(task_id=card, route=route, outcome="", scope="", depends_on="—"))
                 self.specs[str(n), card] = replace(template, lane=name, plan=str(n), card=card,
-                                                   route=route, board_number=n)
+                                                   route=route, board_number=n, run_id=self.plans[n].run_id,
+                                                   board_url=f"https://github.com/{template.repo}/issues/{n}")
                 key = f"{n}/{card}"
                 cards[key] = dict(repo=template.repo, paths=[(paths or {}).get(key, key)], claims_left="none")
         permit = self.root / f"{name}.permit"
@@ -101,13 +105,23 @@ class DispatchLoadTests(unittest.TestCase):
         return SimpleNamespace(plan=None, lane=name, state_dir=self.state, execute=permit,
                                base_dir=self.root, limit=4, muse_cli_login=True)
 
+    def reservations(self, ctx, board, card, holder):
+        row = self.boards[board["number"]].get(card)
+        if not row or row["holder"] != holder:
+            return []
+        return [({"id": row["ref"]}, None)]
+
     def claim(self, jobs, session, state):
         for job in jobs:
             s = job.spec
             board = self.boards[int(s.plan)]
             self.assertNotIn(s.card, board)
-            board[s.card] = dict(card=s.card, holder=job.holder, state="active", ref=1,
+            ref = int(s.plan) * 1000 + len(board) + 1
+            board[s.card] = dict(card=s.card, holder=job.holder, state="active", ref=ref,
                                  chat=None, base=None, deliver=None, resume=None)
+            if job.generation:
+                d.check_attempt_board(state, job, *d.check_holder(job), bind=True,
+                                      posted=f"{s.board_url}#issuecomment-{ref}")
         return "progress"
 
     def work(self, *, plan, card, on_start, **kw):
@@ -264,7 +278,18 @@ class DispatchLoadTests(unittest.TestCase):
         def worker(*, native_handoff, **kwargs):
             prompt = self.root / "prompt.txt"
             prompt.write_text("offline prompt")
-            reply = native_handoff(prompt, self.root, time.monotonic() + 15)
+            # The relay is a fresh Python process. Give it the same disposable board
+            # as the producer so the real generation check never reaches GitHub.
+            snapshot = self.root / "motion-board.json"
+            snapshot.write_text(json.dumps(self.boards[142]))
+            launcher = self.root / "load-relay.py"
+            launcher.write_text(
+                "import sys\n"
+                f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+                "from test_dispatch_load import run_motion_relay\n"
+                f"raise SystemExit(run_motion_relay({str(snapshot)!r}))\n")
+            with patch.object(d, "__file__", str(launcher)):
+                reply = native_handoff(prompt, self.root, time.monotonic() + 15)
             self.assertEqual(reply.strip(), "offline reply")
             return self.work(**kwargs)
 
@@ -566,3 +591,15 @@ class DispatchLoadTests(unittest.TestCase):
                 finish.set()
             self.assertEqual([r["status"] for r in running.result()["results"]], ["READY-PROOF"] * 2)
         self.assertEqual(len(d.receipts(self.state)), 3)
+
+
+def run_motion_relay(snapshot):
+    """Run the real relay command with the load fixture's independent board read."""
+    fixture = DispatchLoadTests()
+    try:
+        fixture.setUp()
+        fixture.lane("motion", {142: "X"})
+        fixture.boards[142] = json.loads(Path(snapshot).read_text())
+        return d.main()
+    finally:
+        fixture.doCleanups()

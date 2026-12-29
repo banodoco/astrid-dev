@@ -3240,6 +3240,28 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bind no separate proof"):
             d.bind_step(args, self.permit, dict(row, status="RECONCILE"))
 
+    def test_nested_native_handoff_cannot_borrow_a_new_attempt(self):
+        prompt = self.args.state_dir / "handoff" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        prompt.write_text("instructions")
+        repo = "banodoco/astrid-app"
+        child = dict(holder=self.job.holder, repo=repo, status="RUNNING", transport="native",
+                     prompt=str(prompt), dispatcher_pid=os.getpid())
+        row = dict(plan="125", card=self.spec.card, holder=self.job.holder, status="PROOF_PENDING",
+                   transport="cli", also={repo: child})
+        receipt = self.args.state_dir / (self.job.holder + ".json")
+        for bad in (dict(row, generation="new"),
+                    dict(row, also={repo: dict(child, card="other")}),
+                    dict(row, also={repo: dict(child, repo="other")})):
+            d.save(receipt, bad)
+            with self.assertRaisesRegex(ValueError, "different reservation"):
+                d.relay(self.args.state_dir, self.job.holder, "author")
+        d.save(receipt, row)
+        d.save(d.attempt_path(self.args.state_dir, row["plan"], row["card"]), dict(generation="new"))
+        with self.assertRaisesRegex(ValueError, "missing attempt generation"):
+            d.relay(self.args.state_dir, self.job.holder, "author")
+        self.assertFalse(prompt.with_name("author.txt").exists())
+
     def test_native_parent_retry_admits_the_same_way(self):
         binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
         self.retry_setup(route="S", chain=("dependable-125-RS1.18-1",), retry_after="dependable-125-RS1.18-1")

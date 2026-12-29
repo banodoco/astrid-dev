@@ -1021,12 +1021,26 @@ def reason(exc):
 
 
 def native_row(state_dir, holder):
-    matches = [r for row in receipts(state_dir) for r in attempt_rows(row)
+    matches = [(row, r) for row in receipts(state_dir) for r in attempt_rows(row)
                if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
     if len(matches) != 1:
         raise ValueError("need a waiting native holder and a unique --agent name")
-    return matches[0]
+    parent, current = matches[0]
+    if current is not parent:
+        # Legacy child rows only stored the plan and card on the enclosing receipt.
+        # Recover those coordinates for the attempt lookup, never a generation.
+        if (parent.get("holder") != holder or not current.get("repo")
+                or (parent.get("also") or {}).get(current["repo"]) is not current
+                or any(current.get(key) != parent.get(key)
+                       for key in ("generation", "board_generation", "board_run"))
+                or any(current.get(key, parent.get(key)) != parent.get(key)
+                       for key in ("plan", "card"))):
+            raise ValueError("native handoff belongs to a different reservation")
+        current = dict(current, plan=parent.get("plan"), card=parent.get("card"))
+    if not current.get("plan") or not current.get("card"):
+        raise ValueError("native handoff has no plan or card")
+    return current
 
 
 def check_native_row(state_dir, row):
