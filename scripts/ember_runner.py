@@ -1417,8 +1417,14 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
                              start_ref: str | None = None, native: bool = False) -> str:
     author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
               "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
+    # An author whose Git metadata is read-only — a native subagent, or Codex under its
+    # `workspace-write` sandbox — must leave its edits in the worktree: the runner commits exactly the
+    # files the author's reply names, so the base SHA the runner checks after it returns is unchanged.
+    # Telling that author to commit would ask for something the read-only Git check refuses
+    # (RM#22/8176423295); only an author that owns its Git metadata is told to commit on the branch.
+    read_only_git = native or provider in {"codex", "codex-bound"}
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
-                   if native else f"Commit on {task_branch}, cut from that SHA.")
+                   if read_only_git else f"Commit on {task_branch}, cut from that SHA.")
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
         f"created by dispatcher {spec.lane}-deployer-manager. "
@@ -1433,7 +1439,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
         f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
-        f"{_proof_instruction(spec, native=native)}\n"
+        f"{_proof_instruction(spec, native=read_only_git)}\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
         f"posts READY-PROOF or BLOCKED when you finish, "
@@ -1784,6 +1790,11 @@ def note_scope(result, repo, review):
     return result
 
 
+#: The one line that closes an author's reply. A native relay worker wraps its block in prose, so the
+#: `Proof:` line is found by scanning rather than by position (RM#22/8179184238).
+_PROOF_LINE = re.compile(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}")
+
+
 def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
                             allowed: tuple[str, ...] | None, *, allow_trailer_only: bool = False) -> None:
     """Codex workspace-write can edit files but may have read-only Git metadata.
@@ -1796,19 +1807,31 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     if allowed is None or not response.is_file() or response.stat().st_size > 8192:
         return
     lines = response.read_text(encoding="utf-8").strip().splitlines()
-    min_lines = 1 if allow_trailer_only else 2
-    if len(lines) < min_lines or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
+    # A native relay worker wraps its `COMMIT`/`Proof:` block in prose (a summary, "I updated the
+    # file…"); the old parse aborted on the first non-`COMMIT` line and left the work uncommitted,
+    # which the caller then reported as "worker left no new commit" (RM#22/8179184238). So the
+    # `Proof:` line is found by scanning from the end, prose around the block is skipped rather than
+    # fatal, and a reply with no usable `COMMIT` line commits nothing — the caller's
+    # `_controller_commit` fallback then stages the whole dirty tree.
+    proof = next((index for index in range(len(lines) - 1, -1, -1)
+                  if _PROOF_LINE.fullmatch(lines[index])), None)
+    min_lines = 0 if allow_trailer_only else 1
+    if proof is None or proof < min_lines:
         return
+    proof_line = lines[proof]
+    body = list(lines[:proof])
     rationale = []
-    if len(lines) >= 3 and lines[-2].startswith("WHY "):
-        why = lines.pop(-2)[4:].strip()
+    if len(body) >= 2 and body[-1].startswith("WHY "):
+        why = body.pop()[4:].strip()
         if not why or len(why) > 400:
             return
         rationale = ["-m", "Supporting edits: " + redact(why)]
     paths = []
-    for line in lines[:-1]:
+    for line in body:
         match = re.fullmatch(r"COMMIT ([\w.][\w./ @+-]*)", line)
-        if not match or any(part in {"", ".", "..", ".git"} for part in match[1].split("/")):
+        if not match:
+            continue
+        if any(part in {"", ".", "..", ".git"} for part in match[1].split("/")):
             return
         if (worktree / match[1]).is_dir():
             return
@@ -1820,11 +1843,11 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     staged_paths = [p for p in staged.stdout.split("\0") if p]
     if staged_paths:
         _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
-              *rationale, "-m", lines[-1], "--", *paths], cwd=worktree)
+              *rationale, "-m", proof_line, "--", *paths], cwd=worktree)
         return
     if not allow_trailer_only or _run(["git", "status", "--porcelain"], cwd=worktree).stdout:
         return
-    trailer_selectors = lines[-1][6:].strip()
+    trailer_selectors = proof_line[6:].strip()
     expected = extract_proof_selectors("", spec.proof, spec.repo)
     if (not trailer_selectors
             or (expected and not proof_selectors_match(
@@ -1833,7 +1856,7 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
                 and not all(_APP_SELECTOR_RE.fullmatch(w) for w in trailer_selectors.split()))):
         return
     _run(["git", "commit", "--allow-empty", "-m", f"{spec.card} ({spec.plan})",
-          "-m", lines[-1]], cwd=worktree)
+          "-m", proof_line], cwd=worktree)
 
 CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
 
@@ -2174,14 +2197,14 @@ def run_card(
         stage = "worktree creation (check for an existing local task branch)"
         local_tip = _run([*base_git, "rev-parse", "--verify", "--quiet", f"refs/heads/{task_branch}"],
                          check=False).stdout.strip()
-        pushed_tip = task_tip or (_run([*base_git, "rev-parse", f"refs/remotes/origin/{task_branch}"],
-                                       check=False).stdout.strip() if has_remote else "")
-        # Never checkout over another writer or reset a branch retained for recovery. A local ref no
-        # worktree holds, and that is not the pushed tip, is only debris from a runner that died
-        # before its own cleanup, and `worktree add -b` would refuse it forever (exit 255): reset
-        # that stale branch to the start ref instead, so the claim can still run.
-        stale = bool(local_tip and local_tip != pushed_tip and not worktree_holding(base_git, task_branch))
-        _run([*base_git, "worktree", "add", "--no-track", "-B" if stale else "-b", task_branch,
+        # Never checkout over another writer: a local branch another worktree holds is left alone, so
+        # `worktree add -b` refuses it, as it should. Any local ref no worktree holds is reset to the
+        # start ref with `-B`: debris from a runner that died before its own cleanup — which `-b` would
+        # refuse forever (exit 255) — and, critically, the branch WIP-preserve already pushed, whose
+        # local ref equals `origin/task/...` (RM#22/8176722886). Resetting it is a no-op when the local
+        # ref already sits at the start ref, so reusing it is safe.
+        reusable = bool(local_tip and not worktree_holding(base_git, task_branch))
+        _run([*base_git, "worktree", "add", "--no-track", "-B" if reusable else "-b", task_branch,
               str(worktree_path), start_ref])
         created = True
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
@@ -2283,7 +2306,7 @@ def run_card(
                                     allow_trailer_only=bool(task_tip))
             head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
         controller_committed = False
-        if (provider in {"muse", "deepseek-flash"} and head_sha == base_sha
+        if (provider in {"muse", PARENT_PROVIDER, "deepseek-flash"} and head_sha == base_sha
                 and _run([*git, "status", "--porcelain"]).stdout
                 and _controller_commit(worktree_path, spec, allowed_paths)):
             # The worker finished cleanly (errors and timeouts raised above) but did not commit.

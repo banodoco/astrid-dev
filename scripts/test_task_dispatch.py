@@ -1365,6 +1365,48 @@ class TaskDispatchTests(unittest.TestCase):
         # The author's stdout is relayed verbatim, so its trailing newline is kept.
         self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
+    def test_relay_native_command_exits_non_zero_when_the_author_step_fails(self):
+        """A relay whose author exits non-zero is a failed relay. It still relays the author's final
+        message into the handoff, so the parent reconciles a broken run rather than an empty one, but
+        the command must exit non-zero: a scheduler that reads exit 0 as success must not be told a
+        broken relay ran (RM#22/8176423295)."""
+        job, prompt = self.native_job()
+        author = shlex.join([sys.executable, "-c",
+                             "print('COMMIT docs/a\\nProof: test_a.py'); raise SystemExit(7)"])
+        argv = ["task_dispatch.py", "--relay-native", job.holder, "--agent", "worker",
+                "--author", author, "--state-dir", str(self.args.state_dir)]
+        out = io.StringIO()
+        with patch("sys.argv", argv), contextlib.redirect_stdout(out):
+            code = d.main()
+        payload = json.loads(out.getvalue())
+        self.assertEqual((code, payload["submitted"], payload["exit"], payload["failed"]),
+                         (1, True, 7, True))
+        # The relayed message is still the author's, so its pass reconciles a result, not a void.
+        self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
+
+    def test_native_reply_refuses_a_failed_authors_reply_before_the_commit_path(self):
+        """A relayed author that exited non-zero may have left unfinished edits in this worktree; the
+        pass that consumed its reply would commit and push them, so `native_reply` refuses with the
+        established `ValueError` channel instead (#6579 fault 2). A manual reply records no exit and
+        a successful author records 0, so neither is affected."""
+        job, prompt = self.native_job()
+        prompt.with_name("author.txt").write_text("worker")
+        prompt.with_name("answer.txt").write_text("COMMIT docs/a\nProof: test_a.py")
+        prompt.with_name("relay.json").write_text(json.dumps({"exit": 1}))
+        with self.assertRaisesRegex(ValueError, "native author exited 1"):
+            d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
+                           d.time.monotonic() + 30)
+        for journal in (None, {"started_at": "2026-12-29T00:00:00+00:00"}, {"exit": 0}):
+            with self.subTest(journal=journal):
+                if journal is None:
+                    prompt.with_name("relay.json").unlink(missing_ok=True)
+                else:
+                    prompt.with_name("relay.json").write_text(json.dumps(journal))
+                self.assertEqual(
+                    d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
+                                   d.time.monotonic() + 30),
+                    "COMMIT docs/a\nProof: test_a.py")
+
     def test_relay_native_command_requires_an_agent_and_an_author(self):
         for argv in (["task_dispatch.py", "--relay-native", "h"],
                      ["task_dispatch.py", "--relay-native", "h", "--agent", "a"],
@@ -2201,14 +2243,16 @@ class TaskDispatchTests(unittest.TestCase):
         c = self.controller()
         before = c.head()
         c.land()
-        d.os.environ[d.REFRESH_ENV] = "2"
+        # The last refresh a command may make re-runs it once more, carrying the next count.
+        d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT - 1)
         with self.assertRaises(SystemExit):
             d.current_or_refresh(b"{}")
-        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "3")
+        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], str(d.REFRESH_LIMIT))
         c.run("reset", "-q", "--hard", before, cwd=c.ctl)
         c.execs.reset_mock()
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
-        with self.assertRaisesRegex(d.RefreshDeferred, "kept moving across 3 controller refreshes, retry next pass"):
+        with self.assertRaisesRegex(d.RefreshDeferred, "kept moving across "
+                                                      f"{d.REFRESH_LIMIT} controller refreshes, retry next pass"):
             d.current_or_refresh(b"{}")
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
@@ -2219,9 +2263,28 @@ class TaskDispatchTests(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
             d.current_or_refresh(b"{}")
         rerun, = err.getvalue().splitlines()
-        self.assertTrue(rerun.endswith(", rerunning (1/3)"), rerun)
+        self.assertTrue(rerun.endswith(f", rerunning (1/{d.REFRESH_LIMIT})"), rerun)
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
         d.current()  # The rerun finds the checkout at main.
+
+    def test_a_pass_may_fast_forward_its_own_checkout_only_once(self):
+        """A `--native-parent` pass that fast-forwarded twice wedged 14m50s and dispatched zero X rows,
+        each rerun re-walking the board from scratch: the bound is one re-run, and the pass that would
+        make a second defers to its scheduler instead (RM#22/8174339710)."""
+        c = self.controller()
+        before = c.head()
+        c.land("main moved")
+        d.os.environ.pop(d.REFRESH_ENV, None)
+        with self.assertRaises(SystemExit):  # the first refresh re-runs the command, count 1
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
+        c.run("reset", "-q", "--hard", before, cwd=c.ctl)
+        c.execs.reset_mock()
+        d.os.environ[d.REFRESH_ENV] = "1"  # the rerun: this one defers instead of a second re-run
+        with self.assertRaisesRegex(d.RefreshDeferred, "retry next pass"):
+            d.current_or_refresh(b"{}")
+        self.assertEqual(c.head(), before)
+        c.execs.assert_not_called()
 
     def test_a_pass_that_cannot_catch_up_defers_to_the_next_pass(self):
         """Timeline Fit, 16 Dec 2026: a self fast-forward must never leave a lane paused. A main that
@@ -2244,8 +2307,8 @@ class TaskDispatchTests(unittest.TestCase):
         with patch("sys.argv", argv), contextlib.redirect_stdout(out):
             code = d.main()
         self.assertEqual((code, json.loads(out.getvalue())), (0, {
-            "deferred": "main kept moving across 3 controller refreshes, retry next pass",
-            "controller": {"head": before, "refreshed": 3}}))
+            "deferred": f"main kept moving across {d.REFRESH_LIMIT} controller refreshes, retry next pass",
+            "controller": {"head": before, "refreshed": d.REFRESH_LIMIT}}))
         self.assertEqual(json.loads(receipt.read_text()), last)
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
@@ -2282,10 +2345,10 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(c.head(), before)
 
     def test_a_main_that_keeps_moving_defers_three_times_then_admits_on_the_last_good_base(self):
-        """#6467: a command that spent its three refreshes defers. Its next pass starts counting again, so a
-        main that outran every pass had nothing start for as long as it moved. Three passes may defer; the
-        fourth admits on the checkout it has, naming that last-good base, and the run of deferrals starts
-        over — so deferring is bounded and never unbounded."""
+        """#6467: a command that spent its `REFRESH_LIMIT` refreshes defers. Its next pass starts counting
+        again, so a main that outran every pass had nothing start for as long as it moved. `DEFER_LIMIT`
+        passes may defer; the next admits on the checkout it has, naming that last-good base, and the run of
+        deferrals starts over — so deferring is bounded and never unbounded."""
         c = self.controller()
         moved, before = c.land("first landing"), c.head()
         self.assertNotEqual(before, moved)  # The checkout the pass reads is behind main.
@@ -2295,11 +2358,11 @@ class TaskDispatchTests(unittest.TestCase):
             with self.assertRaises(d.RefreshDeferred):
                 d.admit_or_defer(self.args, b"{}")
             self.assertEqual(d.deferrals(target), count)
-            self.assertIn("kept moving across 3 controller refreshes", json.loads(
+            self.assertIn(f"kept moving across {d.REFRESH_LIMIT} controller refreshes", json.loads(
                 d.deferrals_path(target).read_text())["reason"])
         self.assertEqual(d.admit_or_defer(self.args, b"{}"),
                          f"admitted on {before[:12]} after 3 deferred passes: "
-                         "main kept moving across 3 controller refreshes, retry next pass")
+                         f"main kept moving across {d.REFRESH_LIMIT} controller refreshes, retry next pass")
         self.assertEqual((d.deferrals(target), c.head(), c.execs.call_count), (0, before, 0))
         # The scheduler's own pull makes the checkout current, and a pass that runs clears the count.
         c.run("fetch", "-q", "origin", cwd=c.ctl)
@@ -2332,7 +2395,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(report["stale_controller"],
                          f"admitted on {before[:12]} after 3 deferred passes: "
-                         "main kept moving across 3 controller refreshes, retry next pass")
+                         f"main kept moving across {d.REFRESH_LIMIT} controller refreshes, retry next pass")
         self.assertEqual(json.loads(target.read_text())["stale_controller"], report["stale_controller"])
         self.assertEqual(d.deferrals(target), 0)
         self.assertEqual(err.getvalue().splitlines()[0],
@@ -2453,7 +2516,7 @@ class TaskDispatchTests(unittest.TestCase):
                 d.main()
             self.assertEqual(err.getvalue().splitlines(), [
                 f"{d.REFRESH_ENV}={raw!r} is not a number of refreshes, counting 0",
-                f"controller fast-forwarded {before[:12]}..{tip[:12]}, rerunning (1/3)"])
+                f"controller fast-forwarded {before[:12]}..{tip[:12]}, rerunning (1/{d.REFRESH_LIMIT})"])
             self.assertEqual((c.head(), c.execs.call_args[0][2][d.REFRESH_ENV]), (tip, "1"))
         # The rerun counts that fast-forward, so it reports the controller it ran on.
         self.skipping_pass(ValueError("missing focused proof workflow or repository access"))
@@ -5586,6 +5649,15 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task close --pr, never task accept"):
             d.accept_product(self.args, self.permit, row, dict(repo=self.spec.repo, accept_sha="b" * 40), None)
         reservation.assert_not_called()
+
+    def test_a_pass_record_holding_two_json_objects_refuses_naming_the_file(self):
+        """A pass reads its own record through `read_record`. Two concatenated JSON objects in one
+        `*.json` is a fault the reader names, not a bare `json.loads` "Extra data" traceback."""
+        target = self.args.state_dir / "passes" / "scope.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text('{"a": 1}{"b": 2}')
+        with self.assertRaisesRegex(ValueError, re.escape(f"{target}: not a readable JSON record")):
+            d.read_record(target)
 
 
 class DispatchScopeReaderTests(unittest.TestCase):

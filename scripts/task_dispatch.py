@@ -1027,6 +1027,13 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     while not reply.exists() and time.monotonic() < finish_by:
         time.sleep(1)
     if reply.exists():
+        # An author that exited non-zero can have left unfinished edits in this worktree. The pass
+        # that consumed its reply would commit and push them (#6579), so refuse here, before either
+        # commit path, and let the caller reconcile. A manual reply records no exit and is unaffected.
+        author_exit = _journal(prompt).get("exit")
+        if isinstance(author_exit, int) and author_exit != 0:
+            raise ValueError(
+                f"native author exited {author_exit}; reconcile the worktree before recovery")
         record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
         return reply.read_text()
     raise ValueError("native handoff expired after take, check the parent and worker before recovery")
@@ -1054,6 +1061,50 @@ def author_command(author, *, prompt, worktree, holder, final):
                          f"{', '.join('{%s}' % p for p in RELAY_PLACES)}") from None
     return [str(ROOT / piece) if not piece.startswith(("-", "/", "~")) and (ROOT / piece).is_file()
             else piece for piece in argv]
+
+
+#: The Vertex bearer environment omp's `google-vertex` provider needs on a host with no Application
+#: Default Credentials. A `gcp-native/*` route-`S` author dies at its first message without all three
+#: (RM#22/8175033629): the project and location name the endpoint and the access token replaces the
+#: ADC fallback. Every `*-relay-author.sh` launcher, the detached `gcp-native` relay and the
+#: multi-repo (`also`) relay all run through `relay_native`, so the export lives here, once, rather
+#: than in each host-local launcher a lane hand-writes (RM#22/8175148614, RM#22/8167714589).
+VERTEX_PROJECT = "project-98fee967-8e18-44d5-baa"
+VERTEX_LOCATION = "global"
+#: omp's own host directory, where omp installs its helpers (`~/.omp/agent`) — the host's, not this
+#: workspace's `agent/` folder. Spelled once, so the declared-path scan counts one occurrence.
+OMP_AGENT_HOME = Path.home() / ".omp" / "agent"
+VERTEX_TOKEN_PYTHON = OMP_AGENT_HOME / "vertex-env" / "bin" / "python"
+VERTEX_TOKEN_SCRIPT = OMP_AGENT_HOME / "vertex-token.py"
+
+
+def vertex_access_token():
+    """The omp Vertex bearer token, minted by omp's own helper, or "" when the host has none. The
+    helper is host-local, so a host without it simply exports nothing and omp falls back to ADC."""
+    python = VERTEX_TOKEN_PYTHON if VERTEX_TOKEN_PYTHON.is_file() else Path(sys.executable)
+    if not VERTEX_TOKEN_SCRIPT.is_file():
+        return ""
+    try:
+        minted = subprocess.run([str(python), str(VERTEX_TOKEN_SCRIPT)],
+                                capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return minted.stdout.strip() if minted.returncode == 0 else ""
+
+
+def native_author_env(model, base=None):
+    """The environment a native author runs under: the pass's own (`base`, default `os.environ`) with
+    the three Vertex variables exported for a `gcp-native/*` model and left untouched for every other
+    route. An operator-set value wins; the access token is minted only when it is unset and the host
+    has omp's helper (RM#22/8175033629)."""
+    env = dict(os.environ if base is None else base)
+    if not str(model or "").startswith("gcp-native/"):
+        return env
+    env["GOOGLE_CLOUD_PROJECT"] = env.get("GOOGLE_CLOUD_PROJECT") or VERTEX_PROJECT
+    env["GOOGLE_VERTEX_LOCATION"] = env.get("GOOGLE_VERTEX_LOCATION") or VERTEX_LOCATION
+    if not env.get("GOOGLE_CLOUD_ACCESS_TOKEN"):
+        env["GOOGLE_CLOUD_ACCESS_TOKEN"] = vertex_access_token()
+    return env
 
 
 def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
@@ -1087,7 +1138,8 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
     record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
     with open(log, "w", encoding="utf-8") as out, open(errs, "w", encoding="utf-8") as err:
         completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
-                                   stdout=out, stderr=err, text=True)
+                                   stdout=out, stderr=err, text=True,
+                                   env=native_author_env(handoff.get("model") or model))
     produced = log.read_text()
     if (complained := errs.read_text()):
         print(complained, file=sys.stderr, end="" if complained.endswith("\n") else "\n")
@@ -1098,7 +1150,10 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
         raise ValueError(f"the author wrote no final message (exit {completed.returncode}); "
                          "the handoff stays open for its pass to reconcile")
     relay(state_dir, holder, agent, message)
-    return dict(holder=holder, native_agent=agent, exit=completed.returncode, submitted=True)
+    # A non-zero author exit is a failed relay, not a delivered result: `main` turns `failed` into a
+    # non-zero pass exit, so a scheduler cannot read a broken relay as success (RM#22/8176423295).
+    return dict(holder=holder, native_agent=agent, exit=completed.returncode, submitted=True,
+                failed=completed.returncode != 0)
 
 
 # One supervising consumer's record, beside the receipts in the state directory: the pass or relay
@@ -2978,7 +3033,7 @@ def current():
 
 REFRESH_ENV = "ASTRID_DISPATCH_REFRESHES"
 REFRESH_PERMIT_ENV = "ASTRID_DISPATCH_PERMIT_SHA256"
-REFRESH_LIMIT = 3
+REFRESH_LIMIT = 1
 
 
 class RefreshDeferred(Exception):
@@ -3075,10 +3130,11 @@ def fast_forward(permit_digest):
               dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_PERMIT_ENV: permit_digest}))
 
 
-# One command may fast-forward its own checkout REFRESH_LIMIT times and rerun. Its next pass starts
-# counting again, so a main that keeps moving made every pass defer and nothing start (issue #6467:
-# three refreshes, zero starts). After DEFER_LIMIT passes in a row have deferred on one scope, the next
-# one admits on the checkout it has — its last-good base — instead of deferring again.
+# One command may fast-forward its own checkout REFRESH_LIMIT times and rerun. That bound is 1: a
+# `--native-parent` pass that fast-forwarded twice wedged 14m50s and dispatched zero X rows, each
+# rerun re-walking the board (RM#22/8174339710). A pass that would fast-forward a second time defers
+# instead, and after DEFER_LIMIT passes in a row have deferred on one scope (issue #6467: three
+# refreshes, zero starts) the next admits on the checkout it has — its last-good base — naming it.
 DEFER_LIMIT = 3
 
 
@@ -3638,14 +3694,28 @@ def overlaps(a, b):
 NOT_A_RECORD = ("*.events.json", "launch-*.json")
 
 
+def read_record(path):
+    """One saved JSON record, read as its own file. A record that is present but unreadable — not
+    JSON, or two objects where one record belongs — raises a clean refusal naming the file, never a
+    bare `json` traceback, so a pass that reads its own record advertises the fault instead (#6579)."""
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        raise json.JSONDecodeError(f"{path}: not a readable JSON record ({exc.msg})", exc.doc, exc.pos) from None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"{path}: not a readable JSON record ({exc})") from None
+
+
 def state_json(folder):
     """Each `*.json` object saved directly in `folder`, in name order, except `<holder>.binding.json`
     sidecars, which read_binding reads on their own, and a runner artifact (`NOT_A_RECORD`), which is
-    not a record. Whatever else is not JSON raises: a receipt is never dropped for being unreadable."""
+    not a record. Whatever else is not JSON raises a clean refusal naming the file, never a bare
+    `json` traceback: a receipt is never dropped for being unreadable, and a state root two harnesses
+    share advertises the foreign record instead of dying on `json.loads` (RM#22/8176423295)."""
     for path in sorted(folder.glob("*.json")):
         if path.name.endswith(".binding.json") or any(path.match(pattern) for pattern in NOT_A_RECORD):
             continue
-        yield json.loads(path.read_text())
+        yield read_record(path)
 
 
 def receipts(folder):
@@ -4424,7 +4494,7 @@ def tick(args):
             # which drops every entry that reads gone.
             target = pass_record(args)
             with record_lock(target):
-                previous = json.loads(target.read_text()) if target.exists() else {}
+                previous = read_record(target) if target.exists() else {}
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
         raw = (args.execute or args.preflight).read_bytes()
@@ -4828,7 +4898,10 @@ def main():
             report.update(refreshed(done))
         code = int(bool((args.execute or args.preflight) and pass_failure_holds(report.get("holds")))
                    or (args.bind_proof and report.get("status") != "READY-PROOF")
-                   or bool(pass_failure_results(report.get("results"))))
+                   or bool(pass_failure_results(report.get("results")))
+                   # A broken `--relay-native` author (a non-zero exit) is a failed relay, never a
+                   # delivered result: its caller must learn it did not run (RM#22/8176423295).
+                   or bool(args.relay_native is not None and report.get("failed")))
     except BlockingIOError:
         # A colliding timer may retry on its next slot. Never overwrite the
         # last complete pass with this non-admission.
@@ -4843,7 +4916,7 @@ def main():
             # A detached pass that wrote no result takes its own name out again and leaves the others.
             target = pass_record(args)
             with record_lock(target):
-                previous = json.loads(target.read_text())
+                previous = read_record(target)
                 save(target, naming(previous, kept(previous.get("detached") or [], own)))
         return 0
     except Exception as exc:
@@ -4857,7 +4930,7 @@ def main():
         # their names in the record; this pass's own and the ones that read gone go with it.
         target = pass_record(args)
         with record_lock(target):
-            previous = json.loads(target.read_text()) if target.exists() else {}
+            previous = read_record(target) if target.exists() else {}
             save(target, naming(
                 dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                      **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",

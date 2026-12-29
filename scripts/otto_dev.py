@@ -2668,9 +2668,29 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
     return board
 
 
+# A board's comment list is walked many times in one command — once per card, per holder check, per
+# acceptance — and each walk is a full `gh api --paginate` of the same, unchanged board: one
+# `--native-parent` pass walked `#6316` about 48 times at 5-12 s each and wedged (RM#22/8174339710).
+# Cache each board's comments for the life of one read transaction (`_dev_reads_once`) — one command
+# — so a command that consults the board per card walks it once, and a fresh transaction (the next
+# command, or a unit test's next read) starts clean instead of serving a walk taken before the board
+# changed outside this transaction (a test's direct state write, #6579).
 def _dev_comments(ctx, board):
+    """This board's comments, walked at most once per read transaction (`_dev_reads_once`), so one
+    command reads the board once however many cards, holder checks or acceptances consult it. The
+    tuple is shared, so callers must treat it as read-only."""
     endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
-    return tuple(_dev_pages(endpoint))
+    reads = _DEV_READS
+    if reads is None:
+        return tuple(_dev_pages(endpoint))
+    key = ("comments", endpoint)
+    with _DEV_READS_LOCK:
+        cached = reads.get(key)
+    if cached is not None:
+        return cached
+    pages = tuple(_dev_pages(endpoint))
+    with _DEV_READS_LOCK:
+        return reads.setdefault(key, pages)
 
 
 def _dev_parse_message(workspace, body):
