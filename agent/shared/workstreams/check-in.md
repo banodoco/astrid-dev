@@ -67,6 +67,60 @@ Every depth reads its facts from the same one command, at the depth's own scope,
 
 A scope that could not be read shows `UNKNOWN`, and `GAPS` names what is missing. Report a gap once, to whoever can repair it, and again only when it changes. Never fill one with an estimate or paste the board instead. Full command reference: [Read the pulse](https://github.com/banodoco/otto/blob/main/docs/pulse.md).
 
+### Steerable Motion managed check-in
+
+The [review assignments](../../../pulse-reviews.toml) cover only Steerable Motion
+and its Release 19 supervisor. Use current main with the pinned Otto. The lane
+keeps its existing board run. Leave dispatch permits and wake schedules alone.
+
+On the assigned lane host, after the normal trusted claim, use the actual
+scheduled slot and session. A slot looks like
+`slot:steerable-motion-orchestrator@YYYY-MM-DDTHH:MM:SSZ`. Never manufacture
+a claim or slot. Check the sender at deployment and takeover.
+
+```sh
+role=steerable-motion-orchestrator
+session=$(cat /var/lib/cloud/data/instance-id)
+otto board sender --for "$role" --actor-session "$session" --json
+otto pulse --for "$role" --managed "$slot" --actor-session "$session" --full
+```
+
+Work each handle this turn. Verify a worker's latest receipt, branch, live
+holder and ledger before changing course. Preserve uncertain charges and
+unpublished work. Take X and S handoffs in the authorized native-parent
+wake. Keep independent work moving. On a worker block, reply on its plan
+board to the exact comment ID and worker session with the evidence link.
+An answer proves that communication happened. Verify recovery from product
+or ledger evidence. For an unresolved decision outside your authority or a
+second miss, send one targeted request to the [Release 19 Lead](https://github.com/banodoco/astrid-dev/issues/5140)
+and track its reply. Reuse an existing open exchange.
+
+Use [managed responses](https://github.com/banodoco/otto/blob/main/docs/pulse.md#managed-review-in-the-normal-check-in)
+on the same slot. Use `fixed` with evidence, `follow` with an action and
+deadline, or `explained` with a supported hold and recheck. For example,
+
+```sh
+otto pulse respond "$handle" follow --for "$role" --managed "$slot" --actor-session "$session" \
+  --did "$action" --proof "$receipt" --expect "$outcome" --by "$deadline"
+otto comms check-in --role "$role" --actor "$role" --actor-session "$session" \
+  --slot "$slot" --run r18-steerable-motion --repo banodoco/astrid-dev --issue 4869 \
+  --to release-19-lead --to-session i-0b14f04d43a20cdaf --state "$state" \
+  --did "$did" --blocked "$blocked" --ack "$ack" --next "$next" --body-file "$body"
+```
+
+Use the real counts, evidence lines and cursors from [Show what moved](#show-what-moved).
+This replaces the ordinary scheduled STATUS writer for that slot. Verify the
+receipt before proceeding. Reconcile an uncertain send before another attempt.
+For a definite sender refusal, keep staged work, include `pulse-sender: blocked`
+on its own line in the existing authorized fallback STATUS and route the fault.
+If the claim, host, assignment or read cannot be verified, continue ordinary
+Pulse and board work, flag the gap and stop managed writes until reconciled.
+
+The Release 19 Lead runs `otto pulse --for release-19-lead --reviews pending --full`
+on its existing check-in. Inspect direct reports, unanswered blocks, delivery
+gaps and overdue follow-ups. A shared bot post alone leaves holder verification
+open. Read the underlying evidence and intervene on missed recovery.
+
 ### Act on what the pulse shows
 
 This is the only home of these rules. They apply to Leads, orchestrators, managers and the Chairman. Bounded workers — a ChatGPT task chat included — do not read the pulse or post an `INTERVENTION`.

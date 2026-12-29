@@ -51,6 +51,8 @@ Run one assigned lane within its brief and keep its work accountable to the Lead
 
 When moving your lane to another machine, [hand over the lane](../shared/workstreams/hand-over-a-lane.md) before resuming judgment. When the Lead posts a PAUSE, run your part of [pause a release](../shared/workstreams/pause-a-release.md) (steps 3 to 5), and on a RESUME your part of [resume a release](../shared/workstreams/resume-a-release.md) (steps 4 to 6).
 
+**Steerable Motion.** On a claimed wake use the [managed lane check-in](../shared/workstreams/check-in.md#steerable-motion-managed-check-in) for the Pulse read and scheduled STATUS below. Keep the existing slot and native handoff requirements.
+
 **Start with the pulse.** Run `otto pulse lane:<id> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). **At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
 
 **First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane admits no workers. Continue authorized supervision.
