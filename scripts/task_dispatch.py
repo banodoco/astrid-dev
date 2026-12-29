@@ -131,6 +131,7 @@ class Job:
     generation: str = ""  # Durable local operation generation shared by all repositories of the holder.
     board_chain_tip: tuple | None = None  # Last board claim seen during preparation. Empty means first claim.
     board_reservation: str = ""  # Prior reservation comment only for a reserved start.
+    recovery_basis: dict | None = None  # Explicit predecessor identity for interrupted recovery.
 
     @property
     def forecast(self):
@@ -930,6 +931,8 @@ def record(state_dir, job, status, *, child=None, **fields):
                 "native_attempt", "native_terminal", "native_terminal_at", "checkpoint", "observed_model"):
         if key in prior:
             fields.setdefault(key, prior[key])
+    if job.recovery_basis is not None:
+        fields["recovery_predecessor"] = job.recovery_basis
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
                  repo=spec.repo, paths=(child or job).paths, board=spec.board_url, status=status,
                  plan_branch=spec.plan_branch, model=job.model, effort=job.effort, claims_left=spec.claims_left,
@@ -2804,7 +2807,7 @@ def release_dead_worktree(clone, branch, base_sha):
     return path
 
 
-def recover_runners(folder, base_dir):
+def recover_runners(folder, base_dir, *, guarded=()):
     """Record DIED for every receipt whose death is verified, its runner and every worker a ledger
     names gone, before a terminal receipt was written.
 
@@ -2824,6 +2827,9 @@ def recover_runners(folder, base_dir):
         dead = [r for r in attempt_rows(receipt) if r["status"] == "RUNNING" and "head_sha" not in r
                 and dead_runner(r)]
         if not dead:
+            continue
+        plan, card = receipt["plan"], receipt["card"]
+        if f"{plan}/{card}" in guarded or recovery_path(folder, plan, card).exists():
             continue
         try:
             check_attempt_row(folder, receipt)
@@ -2852,6 +2858,162 @@ def recover_runners(folder, base_dir):
         if any(row["status"] == DIED for row in dead):
             save(folder / (receipt["holder"] + ".json"), receipt)
     return list(dict.fromkeys(recovered))
+
+
+def recovery_path(folder, plan, card):
+    return attempt_path(folder, plan, card).with_suffix(".recovery.json")
+
+
+def recovery_basis(grant):
+    """The opt-in binds one explicit restart or replacement to its exact predecessor."""
+    expected = grant["reconcile_recovery"]
+    keys = {"generation", "board_run", "board_generation"}
+    holder, retry = grant.get("holder"), grant.get("retry_after")
+    name = retry if retry is not None else holder
+    if (not isinstance(expected, dict) or set(expected) != keys
+            or any(not isinstance(value, str) or not value.strip() for value in expected.values())
+            or (retry is None) == (holder is None)
+            or not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name)):
+        raise ValueError("reconcile_recovery requires the exact attempt and board generations and one named holder")
+    return dict(expected, holder=name, replace=retry is not None)
+
+
+def recovery_board(ctx, board, card, basis):
+    """Observe the original reservation or its exact RELEASE in the recorded run."""
+    holder, generation = basis["holder"], basis["board_generation"]
+    if dev._dev_board_run(ctx.workspace, board) != basis["board_run"]:
+        raise ValueError("canonical board run changed during recovery")
+    chain = dev._dev_holder_chain(ctx, board, card)
+    if not chain or (chain[-1][0], str(chain[-1][1])) != (holder, generation):
+        raise ValueError("expected holder or board reservation generation changed during recovery")
+    entries = dev._dev_holder_reservations(ctx, board, card, holder)
+    matches = [(item, answer) for item, answer in entries if str(item.get("id")) == generation]
+    if len(matches) != 1:
+        raise ValueError("no exact predecessor board reservation")
+    item, answer = matches[0]
+    opened = dev._dev_open_reservation(ctx, board, card)
+    posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
+    if card in dev._dev_board_closures(posts, ctx.number):
+        raise ValueError("card already closed on the board")
+    if opened == holder and answer is None:
+        states = dev._dev_holder_states(posts, ctx.number, board_orchestrators(ctx), None)
+        if sum(1 for _, answered in entries if answered is None) != 1 or not any(
+                state["card"] == card and state["holder"] == holder and state["state"] in STARTED_STATES
+                for state in states):
+            raise ValueError("board has a conflicting reservation, proof or stop")
+        return None
+    if opened is not None or not basis["replace"] or not answer:
+        raise ValueError("board custody disagrees with the recovery grant")
+    fields = dev._dev_post_fields(item.get("body") or "")
+    for post in posts:
+        if (post["id"] == answer and post["kind"] == "RELEASE"
+                and post["reply_to"] in {generation, fields.get("message_id")}
+                and dev._dev_post_fields(post["body"]).get("run") == basis["board_run"]
+                and dev._dev_release_holder("RELEASE", card, post["body"]) == holder
+                and dev._dev_release_role(ctx.workspace, ctx, post["sender"])):
+            return answer
+    raise ValueError("missing exact board RELEASE for the predecessor")
+
+
+def check_recovery_evidence(row, clone, spec):
+    if (row["status"] not in {"RUNNING", "RECONCILE", DIED}
+            or row.get("also") or any(key in row for key in ("head_sha", "proof_deadline", "run_url"))):
+        raise ValueError("inspect existing work and proof before recovery")
+    if row.get("recovery") or row.get("recovery_predecessor"):
+        raise ValueError("the earlier recovery already used its retry")
+    if not dead_runner(row):
+        raise ValueError("runner or native take is live or unverified")
+    ledger = receipt_ledger(row)
+    if ledger is not None:
+        if not ledger.is_absolute() or not ledger.is_file():
+            raise ValueError("spend ledger is unverified")
+        data = read_record(ledger)
+        entries = data.get("attempts") if isinstance(data, dict) else None
+        if not isinstance(entries, dict) or any(not isinstance(entry, dict) for entry in entries.values()):
+            raise ValueError("spend ledger is unverified")
+        if any(entry.get("label") == row["holder"] and entry.get("state") != "settled"
+               for entry in entries.values()):
+            raise ValueError("charge is unresolved, reconcile the spend ledger")
+    if row.get("ledger_settled"):
+        raise ValueError("check the prior estimated charge before recovery")
+    if row.get("worktree") and Path(row["worktree"]).exists():
+        raise ValueError("worktree is retained, inspect it before recovery")
+    if remote_task_tip(clone, spec):
+        raise ValueError("task branch has a pushed head, inspect it for proof")
+    if retained(clone, spec.plan, spec.card):
+        raise ValueError("local task branch is retained, inspect it before recovery")
+    if remote_base(clone, spec) != row.get("base_sha"):
+        raise ValueError("worker base changed or is unknown")
+
+
+def recover_interrupted_attempt(args, permit, report, key, grant):
+    """Archive one verified predecessor while retaining the two sides of the transfer."""
+    folder = args.state_dir
+    plan, card = key.split("/")
+    basis = recovery_basis(grant)
+    holder = basis["holder"]
+    target = recovery_path(folder, plan, card)
+    receipt_file = folder / (holder + ".json")
+    ownership = attempt_path(folder, plan, card)
+    if not ownership.exists() or not receipt_file.exists():
+        raise ValueError("missing exact local attempt receipt or ownership")
+    with attempt_locks(ownership, plan, card, holder):
+        journal = read_record(target) if target.exists() else None
+        if journal is not None and (journal["basis"] != basis or journal["phase"] == "start_pending"):
+            raise ValueError("recovery already has a successor intent, verify its start before another effect")
+        row = read_record(receipt_file)
+        if (str(row.get("plan")) != plan or row.get("card") != card or row.get("lane") != report["lane"]
+                or any(row.get(field) != basis[field] for field in ("holder", "generation",
+                                                                   "board_run", "board_generation"))):
+            raise ValueError("expected holder or local attempt generation changed during recovery")
+        operation = check_attempt_row(folder, row)
+        if not operation or modal.liveness(operation.get("runner")) != modal.GONE:
+            raise ValueError("prior attempt owner is live or unverified")
+        with dev._dev_reads_once():
+            ctx = context(plan)
+            dispatcher = plan_dispatcher(ctx)
+            if (ctx.fields["Status"] != "active" or not dispatcher or dispatcher["session"] != permit["session"]
+                    or any(line.startswith(f"REVIEW [{plan}] ") and "verdict:" not in line
+                           for line in report["attention"])):
+                raise ValueError("plan authority or independent review is outstanding")
+            spec, *others = card_specs(plan, card, grant, ctx)
+            require_author_scope(spec, plan, card)
+            if (others or spec.repo != row["repo"] or spec.board_url != row["board"]
+                    or spec.run_id != row["board_run"] or spec.lane != report["lane"]
+                    or not takes_route(args, permit, plan, card, spec.route, report["attention"])):
+                raise ValueError("repository, board or transport authority changed during recovery")
+            board = dev._dev_board(ctx)
+            release = recovery_board(ctx, board, card, basis)
+        clone = args.base_dir / spec.repo.split("/")[1]
+        check_recovery_evidence(row, clone, spec)
+        authorize_refresh(args, permit, spec)
+        if journal is None:
+            journal = dict(basis=basis, phase="archiving", predecessor=row, release=release)
+            save(target, journal)
+        if row.get("transport") == "native" and native_custody(row, seal=True) != "untaken":
+            raise ValueError("native handoff was taken or is unverified")
+        with dev._dev_reads_once():
+            if recovery_board(ctx, dev._dev_board(ctx), card, basis) != release:
+                raise ValueError("board custody moved while archiving, read it again before recovery")
+        if row["status"] != DIED:
+            save(receipt_file, dict(row, status=DIED, reason="verified interrupted recovery",
+                                    updated=datetime.now(timezone.utc).isoformat()))
+        awaiting_release = basis["replace"] and release is None
+        next_journal = dict(journal, phase="awaiting_release" if awaiting_release else "ready", release=release)
+        if next_journal != journal:
+            save(target, next_journal)
+        return row["status"] != DIED, awaiting_release
+
+
+def guarded_recovery(folder, plan, card, basis):
+    """A journaled predecessor can start only through its matching, unspent grant."""
+    target = recovery_path(folder, plan, card)
+    if basis is None and not target.exists():
+        return None
+    journal = read_record(target) if target.exists() else {}
+    if basis is None or journal.get("basis") != basis or journal.get("phase") != "ready":
+        raise ValueError("guarded recovery is unresolved or already has a successor")
+    return journal
 
 
 NATIVE_WAIT_ALERT = timedelta(minutes=5)
@@ -3170,15 +3332,16 @@ def prepare(key, admission, permit, args):
     board = dev._dev_board(ctx)
     chain = dev._dev_holder_chain(ctx, board, card)
     number, recovery = 1, 0
+    basis = recovery_basis(grant) if "reconcile_recovery" in grant else None
     if retry is not None:
-        number = retry_number(ctx, board, key, chain, retry, args.state_dir)
+        number = retry_number(ctx, board, key, chain, retry, args.state_dir, basis=basis)
         if retained(clone, plan, card):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
     elif reserved is not None:
-        recovery = reserved_start(ctx, board, key, chain, reserved, args.state_dir)
+        recovery = reserved_start(ctx, board, key, chain, reserved, args.state_dir, basis=basis)
         if recovery and retained(clone, plan, card):
             raise ValueError("a local task branch is retained in the base clone, recover it before a retry")
-    elif chain:
+    elif chain or recovery_path(args.state_dir, plan, card).exists():
         raise ValueError("previous attempt exists, parent must reconcile retry")
     fork = fork_point(grant, clone, spec, tip, base, continuing, integrate) if tip else ""
     ember_slot = provider == "muse" or "managed_profile" in permit and admission == "EMBER"
@@ -3207,7 +3370,7 @@ def prepare(key, admission, permit, args):
                card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue,
                recovery, reservation_paths=forecast,
                board_chain_tip=tuple(chain[-1]) if chain else (),
-               board_reservation=str(chain[-1][1]) if reserved else "")
+               board_reservation=str(chain[-1][1]) if reserved else "", recovery_basis=basis)
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -3275,7 +3438,7 @@ def remote_task_tip(clone, spec):
     return match[1]
 
 
-def retry_number(ctx, board, key, chain, prior, state_dir):
+def retry_number(ctx, board, key, chain, prior, state_dir, *, basis=None):
     """One supervised attempt after `prior`, a holder the card's board has released: its last holder, or an
     earlier one the board has since moved past.
 
@@ -3285,6 +3448,9 @@ def retry_number(ctx, board, key, chain, prior, state_dir):
     instead of stalling the card until someone edits the permit. A name the board never recorded, a card
     someone still holds, and an active receipt refuse exactly as before."""
     plan, card = key.split("/")
+    journal = guarded_recovery(state_dir, plan, card, basis)
+    if journal and (not basis["replace"] or recovery_board(ctx, board, card, basis) != journal["release"]):
+        raise ValueError("exact board RELEASE required before replacement")
     if not isinstance(prior, str) or prior not in [holder for holder, _ in chain]:
         raise ValueError("retry_after must name a holder of the card on the board")
     held = dev._dev_open_reservation(ctx, board, card)
@@ -3297,7 +3463,7 @@ def retry_number(ctx, board, key, chain, prior, state_dir):
     return max(numbers + [len(chain)]) + 1
 
 
-def reserved_start(ctx, board, key, chain, holder, state_dir):
+def reserved_start(ctx, board, key, chain, holder, state_dir, *, basis=None):
     """A first start under `holder`'s own reservation (the grant's `holder`): the card's last and
     still-open holder on the board, one no worker of this state directory ever started, and no
     earlier holder of the card still active. Everything else refuses as a retry would.
@@ -3307,6 +3473,9 @@ def reserved_start(ctx, board, key, chain, holder, state_dir):
     started, since that earlier start was acknowledged. Returns the number of same-holder
     recoveries before this start."""
     plan, card = key.split("/")
+    journal = guarded_recovery(state_dir, plan, card, basis)
+    if journal and (basis["replace"] or recovery_board(ctx, board, card, basis) is not None):
+        raise ValueError("exact open reservation required before restart")
     if not isinstance(holder, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", holder):
         raise ValueError("holder must name the reserved holder, e.g. timeline-fit-136-SWN-5b-e1")
     if not chain or chain[-1][0] != holder:
@@ -3652,6 +3821,17 @@ def claim(jobs, session, state_dir, *, outcome=None):
             posted = None
             if operation := check_attempt(state_dir, job, require_active=True):
                 check_claim_basis(state_dir, job)
+                if job.recovery_basis is not None:
+                    journal = guarded_recovery(state_dir, s.plan, s.card, job.recovery_basis)
+                    with dev._dev_reads_once():
+                        ctx = context(s.plan)
+                        release = recovery_board(ctx, dev._dev_board(ctx), s.card, job.recovery_basis)
+                    if release != journal["release"]:
+                        raise ValueError("board custody changed before recovery start")
+                    target_recovery = recovery_path(state_dir, s.plan, s.card)
+                    # A lost result cannot turn this successor intent into a second launch.
+                    save(target_recovery, dict(journal, phase="start_pending",
+                                               successor={"holder": job.holder, "generation": job.generation}))
                 target_operation = attempt_path(state_dir, s.plan, s.card)
                 save(target_operation, dict(operation, claim_intent=True))
             record(state_dir, job, "CLAIMING")
@@ -4659,14 +4839,20 @@ def attempt_lock(path, refusal):
 
 
 @contextlib.contextmanager
+def attempt_locks(target, plan, card, holder):
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    holder_key = hashlib.sha256(holder.encode()).hexdigest()
+    holder_lock = target.parent / f"holder-{holder_key}.lock"
+    with attempt_lock(target.with_suffix(".lock"), f"{plan}/{card}: attempt already owns the card"), \
+            attempt_lock(holder_lock, f"{holder}: receipt is owned by another attempt"):
+        yield
+
+
+@contextlib.contextmanager
 def attempt_claim(folder, job):
     spec = job.spec
     target = attempt_path(folder, spec.plan, spec.card)
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    holder_key = hashlib.sha256(job.holder.encode()).hexdigest()
-    holder_lock = target.parent / f"holder-{holder_key}.lock"
-    with attempt_lock(target.with_suffix(".lock"), f"{spec.plan}/{spec.card}: attempt already owns the card"), \
-            attempt_lock(holder_lock, f"{job.holder}: receipt is owned by another attempt"):
+    with attempt_locks(target, spec.plan, spec.card, job.holder):
         holder_receipt(folder, job)
         previous = read_record(target) if target.exists() else None
         if previous is not None:
@@ -5318,16 +5504,45 @@ def dispatch_tick(args, attempts):
         stale = admit_or_defer(args, raw)
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
         # pass reads any holder, so its paths are free and its holder may recover.
-        recovered = recover_runners(folder, args.base_dir) if args.execute else []
+        permit = json.loads(raw)
+        explicit_cards = permit.get("cards")
+        guarded = {}
+        if isinstance(explicit_cards, dict):
+            guarded = {key: grant for key, grant in explicit_cards.items()
+                       if isinstance(grant, dict) and "reconcile_recovery" in grant}
+        recovered = recover_runners(folder, args.base_dir, guarded=guarded) if args.execute else []
         for key in recovered:
             print(f"RECOVERED {key}", file=sys.stderr, flush=True)
         for key, state in sorted(stranded_runners(folder).items()):
             print(f"{state.upper()} {key}: its paths stay reserved; "
                   + ("stop the worker and reconcile it by hand" if state == ORPHAN
                      else "check that nothing of it runs, then reconcile it by hand"), file=sys.stderr, flush=True)
-        permit = json.loads(raw)
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
+        recovery_holds = []
+        if args.execute and guarded and report.get("mode") == "programmatic" and report.get("session"):
+            validate_permit(permit, report)
+            check_permit(args, permit)
+            changed = False
+            for key, grant in guarded.items():
+                if args.plan is not None and str(args.plan) != key.partition("/")[0]:
+                    continue
+                try:
+                    if stale:
+                        raise ValueError("recovery requires a current controller")
+                    if not re.fullmatch(r"[1-9]\d*/[A-Za-z0-9][A-Za-z0-9.-]*", key):
+                        raise ValueError("expected a plan and card for recovery")
+                    archived, awaiting_release = recover_interrupted_attempt(args, permit, report, key, grant)
+                    if archived:
+                        recovered.append(key)
+                        changed = True
+                    if awaiting_release:
+                        recovery_holds.append(f"{key}: verify the exact board RELEASE before replacement")
+                except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:
+                    recovery_holds.append(f"{key}: {reason(exc)}")
+            if changed:
+                report = queue(args, permit, snapshot=snapshot)
+            report["holds"].extend(recovery_holds)
         if turn:
             report["admission_turn"] = turn
         report["recovered"] = recovered
@@ -5381,6 +5596,7 @@ def dispatch_tick(args, attempts):
             refused = report.get("skipped")  # What acceptance refused above outlives the fresh queue.
             report = queue(args, permit, snapshot=snapshot)
             report["recovered"] = recovered
+            report["holds"].extend(recovery_holds)
             if turn:
                 report["admission_turn"] = turn
             if refused and (fresh := report.setdefault("skipped", [])) is not refused:

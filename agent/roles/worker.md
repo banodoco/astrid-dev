@@ -34,8 +34,8 @@ Own the outcome. Reconcile stale records and investigate refusals. If another ro
 |---|---|---|
 | The unit's author, or the manager who dispatched it | Supporting edits needed for the assigned outcome within repository and explicit limits that keep every existing assertion; sending a fix back to its author again, within the three tries; a chat retry | READY-PROOF or STATUS |
 | The orchestrator in a lane (the manager outside one) | Whether supporting edits beyond a card's forecast serve its outcome, assessed at acceptance; a changed or re-pinned assertion or fixture, once the unit's review checks that it keeps its test's intent; a setup-only test edit; a route, author or reviewer change; a proof run on an exact reviewed tree; a function reservation inside files a unit already holds; a $0 hosted run on an exact SHA, including a test-only proof workflow on a proof branch | The plan's `tasks.md`, or the brief's Standing rulings when it covers more than one unit |
-| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes | The release's or the lane's Standing rulings |
-| The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a row to another release, or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
+| The Lead | Landing order; a dependency or pin between plans; the release's proof venues (which machines and pools; a $0 hosted run within them is the orchestrator's); a cut-line call; a question that crosses lanes; a `$0`, reversible operational call under its [standing permissions](../shared/run-contract.md#release-lead-standing-permissions) | The release's or the lane's Standing rulings |
+| The owner | **Plan scope:** adding or dropping a plan's outcome or Completion item, bringing a Release 17 row back, moving a planned row or a whole plan to another release (a Lead defers or rescopes one card under its [standing permissions](../shared/run-contract.md#release-lead-standing-permissions)), or removing a user-facing capability the plan did not already set out to remove; and money, machines, access, credentials and publication | The plan's `inputs.md` or the brief, with the owner's words |
 
 A brief's Owner only line "scope changes" means plan scope, in this table's sense.
 
@@ -93,6 +93,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
   - [Build on Otto](otto:workstreams/building-on-otto)
   - [Manage packs](otto:workstreams/manage-packs)
   - [Rebase a pack](otto:workstreams/rebase-pack)
+  - [Reconcile a workspace](otto:workstreams/reconcile-workspace)
 - [Iterate on one Astrid change](../shared/workstreams/iterate.md) (masks [otto:workstreams/iterate](otto:workstreams/iterate) at d77606561aab34dc0ca123c97d03a7fc1c9415f4052d0313668dfb21f7502819)
 - [Land a change in astrid-dev](../shared/workstreams/land.md)
 - [run a timing in a separate session](../shared/workstreams/measurement.md)

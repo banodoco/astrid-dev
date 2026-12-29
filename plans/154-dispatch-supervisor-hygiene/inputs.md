@@ -27,12 +27,18 @@
 - **May do alone:** Coordinate local attempts using the Otto ledger and Astrid admission and native handoff tools, implement scoped changes, run disposable tests and record evidence. The owner session is the only local launch authority.
 - **Needs the owner:** Any fleet launch, production change, new paid capacity or extension beyond the local window. Reconcile existing attempts before any transfer.
 - **Advisor:** none.
-- **Check-ins:** Hourly in the accountable session and on each material transition until local handoff or 22:15 UTC on 29 December 2026, whichever comes first. No additional service or live board claim.
+- **Check-ins:** Hourly in the accountable session and on each material transition during the original window through 22:15 UTC on 29 December 2026. The owner then requested continued manual dispatch in this session under D3. No additional service or live board claim.
 
 ## Owner decisions
 
 - D1 — **Decided 29 December 2026:** Prepare the complete engineering plans including supervisor and cleanup work, recovery and the evidence handoff, GitHub efficiency and one holistic planning review. The request covers planning only.
 - D2 — **Decided 29 December 2026:** Start the bounded local implementation with the existing Codex session acting as orchestrator. Use the dispatcher and native workers. Preserve external ownership and the separate deployment decision.
+
+- D3 — **Decided 29 December 2026:** Continue assigning bounded development tasks manually while the dispatcher is unavailable. The same starter keeps custody. Coordinate with [Otto reliability](https://github.com/banodoco/otto/issues/1243) and [the paired reader](https://github.com/banodoco/otto/pull/1239). Keep this plan outside product releases. Reconcile outstanding work before any transition to automatic starts.
+
+## Development evidence
+
+[The 24 test groups on `baa5ad71`](https://github.com/banodoco/astrid-dev/actions/runs/52627218458) passed after the RS1 corrections. The next candidate adds guarded reconciliation and a read-only cleanup inspection. Recovery requires a separate authorized board release for replacement. Uncertain launches and retained work stay held. Neither cleanup nor automatic recovery is enabled on a live host. The [late native reply fault](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8202054558) is routed separately and needs a fresh overlap check before integration.
 
 ## Planning history
 

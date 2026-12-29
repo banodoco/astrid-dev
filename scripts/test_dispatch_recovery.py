@@ -1,4 +1,8 @@
 """Offline attempt ownership checks for independent dispatcher processes."""
+import base64
+import contextlib
+from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 import multiprocessing
 import os
@@ -208,3 +212,255 @@ class DispatchRecoveryTests(unittest.TestCase):
             self.assertEqual(d.recover_runners(self.state, self.root), [])
             settle.assert_not_called()
         self.assertEqual(ledger.read_bytes(), before)
+
+
+
+class InterruptedRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.state = self.root / "state"
+        self.job = replace(job_for(), holder="dependable-125-RS1.18-e1", board_reservation="101")
+        self.spec = self.job.spec
+        self.key = f"{self.spec.plan}/{self.spec.card}"
+        self.predecessor = d.receipt_path(self.state, self.job)
+        self.ownership = d.attempt_path(self.state, self.spec.plan, self.spec.card)
+        self.journal = d.recovery_path(self.state, self.spec.plan, self.spec.card)
+        self.base = "a" * 40
+        self.ledger = self.root / "ledger.json"
+        d.save(self.ledger, {"attempts": {}})
+        with d.attempt_claim(self.state, self.job) as owned:
+            d.activate_attempt(self.state, owned)
+            row = d.record(self.state, owned, "RUNNING", base_sha=self.base, ledger=str(self.ledger))
+        runner = dict(row["runner"], started="departed")
+        d.save(self.predecessor, dict(row, runner=runner))
+        d.save(self.ownership, dict(d.read_record(self.ownership), runner=runner))
+        self.board = {"number": self.spec.board_number}
+        self.comments = []
+        self.post_reservation(self.job.holder)
+        brief = b"disposable lane brief"
+        permit_file = self.root / "permit.json"
+        self.permit = dict(session="deploy", brief_sha256=hashlib.sha256(brief).hexdigest(),
+                           activation="approved", expires=(datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+                           cards={self.key: {"claims_left": "No remote provider exercised", "retry_after": self.job.holder,
+                                             "paths": ["inputs.md"],
+                                             "reconcile_recovery": {name: row[name] for name in
+                                                                    ("generation", "board_run", "board_generation")}}})
+        self.grant = self.permit["cards"][self.key]
+        self.args = SimpleNamespace(state_dir=self.state, execute=permit_file, base_dir=self.root, lane=None,
+                                    plan=int(self.spec.plan), limit=None, muse_cli_login=True)
+        self.ctx = SimpleNamespace(number=int(self.spec.plan), workspace=object(), fields={"Status": "active"},
+                                   lane={"lane": self.spec.lane, "state": "running"})
+        self.stub(d, "admit_or_defer", return_value=None)
+        self.stub(d, "queue", side_effect=self.queue)
+        self.stub(d, "context", return_value=self.ctx)
+        self.stub(d, "plan_dispatcher", return_value={"session": "deploy"})
+        self.stub(d, "card_specs", return_value=[self.spec])
+        self.stub(d, "board_orchestrators", return_value=())
+        self.stub(d.dev, "_dev_board", return_value=self.board)
+        self.stub(d.dev, "_dev_board_run", return_value=self.spec.run_id)
+        self.stub(d.dev, "_dev_release_role", side_effect=lambda _ws, _ctx, sender: "dispatcher" if sender == "deploy" else None)
+        self.stub(d.dev, "_dev_comments", side_effect=lambda *_: list(self.comments))
+        self.stub(d, "remote_task_tip", return_value="")
+        self.stub(d, "remote_base", return_value=self.base)
+        self.stub(d, "retained", return_value=False)
+        self.stub(d, "check_upstream")
+        self.stub(d, "resume_proof", return_value=None)
+        self.stub(d, "rest", return_value={"content": base64.b64encode(brief).decode()})
+        self.stub(d, "records_checkout", side_effect=lambda: contextlib.nullcontext(self.root))
+        self.stub(d, "load_workspace", return_value=self.ctx.workspace)
+        self.stub(d.shutil, "which", return_value="/mock/muse")
+        self.stub(d.runner, "records_proof_route", return_value=True)
+        self.stub(d, "ember_route", return_value=("muse", d.runner.DEFAULT_MODEL, None))
+        self.claim = self.stub(d, "invoke", side_effect=self.claim_effect)
+        self.launch = self.stub(d, "run_one", side_effect=self.launch_effect)
+
+    def stub(self, obj, name, **kwargs):
+        patcher = patch.object(obj, name, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def post(self, kind, body, *, reply_to="none"):
+        comment = 101 + len(self.comments)
+        self.comments.append({"id": comment, "body": (f"run: {self.spec.run_id}\ntype: {kind}\n"
+                                                       f"from_session: deploy\nreply_to: {reply_to}\n\n{body}")})
+        return f"{self.spec.board_url}#issuecomment-{comment}"
+
+    def post_reservation(self, holder):
+        return self.post("STATUS", f"RESERVATION {self.spec.card} holder: {holder}\n\n"
+                                   f"<!-- otto:plan:{self.spec.plan}:task:{self.spec.card}:holder:{holder} -->")
+
+    def release(self, holder=None, reply_to="101"):
+        self.post("RELEASE", f"RELEASE {self.spec.card} holder: {holder or self.job.holder}", reply_to=reply_to)
+
+    def queue(self, _args, _permit, *, snapshot):
+        holder = d.dev._dev_open_reservation(self.ctx, self.board, self.spec.card)
+        admitted = [] if holder and holder != self.grant.get("holder") else [
+            (self.spec.plan, self.spec.card, "EMBER")]
+        return dict(lane=self.spec.lane, session="deploy", mode="programmatic", candidates=admitted,
+                    attention=[], holds=[], skipped=[], brief_sha256=self.permit["brief_sha256"])
+
+    def claim_effect(self, _workspace, transition, argv):
+        self.assertEqual(transition, "task-claim")
+        self.assertEqual(d.read_record(self.journal)["phase"], "start_pending")
+        self.assertEqual(d.read_record(self.predecessor)["status"], d.DIED)
+        return SimpleNamespace(ok=True, posted=[self.post_reservation(argv[-1])])
+
+    def launch_effect(self, job, folder, _base, **_kwargs):
+        d.check_attempt(folder, job, require_active=True, require_receipt=True)
+        d.check_attempt_board(folder, job, self.ctx, self.board)
+        return d.record(folder, job, "READY-PROOF")
+
+    def run_tick(self):
+        d.save(self.args.execute, self.permit)
+        return d.tick(self.args)
+
+    def assert_one_replacement(self, report):
+        self.claim.assert_called_once()
+        self.launch.assert_called_once()
+        successor = report["results"][0]
+        self.assertEqual(successor["holder"], "dependable-125-RS1.18-e2")
+        self.assertEqual(successor["board_generation"], "103")
+        self.assertNotEqual(successor["generation"], d.read_record(self.predecessor)["generation"])
+        self.assertEqual(d.read_record(self.journal)["predecessor"]["status"], "RUNNING")
+        self.run_tick()
+        self.claim.assert_called_once()
+        self.launch.assert_called_once()
+
+    def test_local_archive_then_exact_board_release(self):
+        first = self.run_tick()
+        self.assertEqual(first["recovered"], [self.key])
+        self.assertIn("verify the exact board RELEASE", first["holds"][0])
+        self.assertEqual(d.read_record(self.journal)["phase"], "awaiting_release")
+        self.claim.assert_not_called()
+        self.launch.assert_not_called()
+        self.release()
+        self.assert_one_replacement(self.run_tick())
+
+    def test_board_release_then_interrupted_local_archive(self):
+        self.release()
+        save = d.save
+
+        def interrupt(target, data):
+            if target == self.predecessor and data["status"] == d.DIED:
+                self.assertEqual(d.read_record(self.journal)["release"], "102")
+                self.assertEqual(d.read_record(self.journal)["phase"], "archiving")
+                raise InterruptedError("local receipt write interrupted")
+            save(target, data)
+
+        with patch.object(d, "save", side_effect=interrupt):
+            self.assertIn("local receipt write interrupted", self.run_tick()["holds"][0])
+        self.assertEqual(d.read_record(self.predecessor)["status"], "RUNNING")
+        self.claim.assert_not_called()
+        self.assert_one_replacement(self.run_tick())
+
+    def test_same_holder_restart_without_a_start_ack(self):
+        self.grant["holder"] = self.grant.pop("retry_after")
+        result = self.run_tick()["results"][0]
+        self.assertEqual((result["holder"], result["recovery"], result["board_generation"]),
+                         (self.job.holder, 1, "101"))
+        self.assertNotEqual(result["generation"], self.grant["reconcile_recovery"]["generation"])
+        self.run_tick()
+        self.claim.assert_not_called()
+        self.launch.assert_called_once()
+
+    def test_lost_replacement_claim_ack_leaves_one_successor_intent(self):
+        self.release()
+
+        def lose_reply(*args):
+            self.claim_effect(*args)
+            raise OSError("board acknowledgement lost")
+
+        self.claim.side_effect = lose_reply
+        with self.assertRaisesRegex(OSError, "board acknowledgement lost"):
+            self.run_tick()
+        observed = d.dev._dev_open_reservation(self.ctx, self.board, self.spec.card)
+        self.assertEqual(observed, "dependable-125-RS1.18-e2")
+        self.assertEqual(d.read_record(self.journal)["successor"]["holder"], observed)
+        self.assertIn("verify its start", self.run_tick()["holds"][0])
+        self.claim.assert_called_once()
+        self.launch.assert_not_called()
+
+    def test_other_holder_and_missing_generation_preserve_receipt(self):
+        self.release()
+        self.post_reservation("other-holder")
+        before = self.predecessor.read_bytes()
+        self.assertIn("expected holder or board reservation", self.run_tick()["holds"][0])
+        self.assertEqual(self.predecessor.read_bytes(), before)
+        del self.grant["reconcile_recovery"]["generation"]
+        self.assertIn("requires the exact attempt and board generations", self.run_tick()["holds"][0])
+        self.assertEqual(self.predecessor.read_bytes(), before)
+        self.assertFalse(self.journal.exists())
+        self.claim.assert_not_called()
+
+    def test_mismatched_release_reply_is_held(self):
+        self.release(reply_to="99")
+        self.assertIn("missing exact board RELEASE", self.run_tick()["holds"][0])
+        self.assertFalse(self.journal.exists())
+        self.claim.assert_not_called()
+
+    def test_dirty_work_pending_proof_and_foreign_live_runner_are_held(self):
+        self.release()
+        original = d.read_record(self.predecessor)
+        worktree = self.root / "dirty"
+        worktree.mkdir()
+        (worktree / "inputs.md").write_text("uncommitted")
+        foreign = dict(original["runner"], host="foreign-worker")
+        cases = [
+            ({"worktree": str(worktree)}, "worktree is retained"),
+            ({"status": "PROOF_PENDING", "head_sha": "b" * 40}, "inspect existing work and proof"),
+            ({"runner": foreign}, "live or unverified"),
+        ]
+        for fields, reason in cases:
+            with self.subTest(fields=fields):
+                d.save(self.predecessor, dict(original, **fields))
+                before = self.predecessor.read_bytes()
+                self.assertTrue(any(reason in hold for hold in self.run_tick()["holds"]))
+                self.assertEqual(self.predecessor.read_bytes(), before)
+                self.assertFalse(self.journal.exists())
+        self.assertEqual((worktree / "inputs.md").read_text(), "uncommitted")
+        self.claim.assert_not_called()
+        self.launch.assert_not_called()
+
+    def test_uncertain_charge_with_exit_evidence_stays_unresolved(self):
+        self.release()
+        attempt = d.modal.reserve(self.ledger, 10.0, 3.0, self.job.holder)
+        d.modal.settle(self.ledger, attempt, None, None)
+        d.modal.write_exit(self.ledger, attempt, status="DIED")
+        before = self.ledger.read_bytes()
+        self.assertIn("charge is unresolved", self.run_tick()["holds"][0])
+        self.assertEqual(self.ledger.read_bytes(), before)
+        self.assertEqual(d.read_record(self.predecessor)["status"], "RUNNING")
+        self.claim.assert_not_called()
+
+    def test_late_native_take_is_held_before_archive(self):
+        self.release()
+        row = d.read_record(self.predecessor)
+        prompt = self.root / "prompt.txt"
+        prompt.write_text("test prompt")
+        row.update(transport="native", prompt=str(prompt), native_attempt="current")
+        d.save(self.predecessor, row)
+        d.record_take(prompt, native_attempt="current", holder=self.job.holder, repo=self.spec.repo,
+                      take_state="offered")
+        inspect = d.native_custody
+
+        def late_take(row, *, seal=False):
+            if seal:
+                d.record_take(prompt, take_state="claimed", native_agent="late")
+                d.link_message(prompt, "author.txt", "late")
+            return inspect(row, seal=seal)
+
+        with patch.object(d, "native_custody", side_effect=late_take):
+            self.assertIn("native handoff was taken", self.run_tick()["holds"][0])
+        self.assertEqual(d.read_record(self.predecessor)["status"], "RUNNING")
+        self.assertEqual(prompt.with_name("author.txt").read_text(), "late")
+        self.claim.assert_not_called()
+
+    def test_expired_authority_does_not_mutate_guarded_receipt(self):
+        self.permit["expires"] = "2000-01-01T00:00:00+00:00"
+        before = self.predecessor.read_bytes()
+        with self.assertRaisesRegex(ValueError, "unexpired permission"):
+            self.run_tick()
+        self.assertEqual(self.predecessor.read_bytes(), before)
+        self.assertFalse(self.journal.exists())
