@@ -38,6 +38,10 @@ Start DH-1 independently of Otto PRC-1. Freeze the smallest exchange example bef
 
 ## Interfaces and handoff
 
+The handoff starts before a worker exists. An independent supervisor pass compares the eligible frontier with expected dispatches before filtering by capacity, active permits or transport. Preserve each original deadline and task identity through changed estimates, a missing worker row, receipt archival and handoffs. Name a disabled schedule, missing or expired grant, dirty checkout, missed take, retained receipt, stale reservation or confirmed admission deferral at its own scope. An unavailable source limits coverage. Record it explicitly.
+
+[Otto Pulse recovery](https://github.com/banodoco/otto/pull/1232) consumes the observation. The dispatcher alone reconciles ownership and retries under existing authority. Require independent evidence of the matching start and task progress before settling a miss. Preserve the same-holder recovery number. An acknowledgement, revised ETA and unrelated lane movement each leave the work open.
+
 For each attempted action expose the stable workspace, run and board run, task, board, holder, generation, attempt and operation ID. Report evidence time, source revision, board reservation, local receipt, relay take or terminal result, process, charge certainty, permission, working state, pushed head and proof. Include missing facts, next permitted action, owner, recheck and success condition. Use verifiable, redacted references. Exclude private paths, raw logs, secrets and environment contents. Bind the observation source independently of worker board subscriptions. Provide a silent-exit fixture for a lane with no worker boards. The checked board report references this observation for the Otto Pulse recovery consumer. A remote supervisor must be able to read it without the worker filesystem.
 
 Handle failures in this order.

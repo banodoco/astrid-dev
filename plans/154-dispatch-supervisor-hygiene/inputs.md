@@ -38,6 +38,12 @@
 
 The same independent Astra Max reviewer checked all six findings after revision on 29 December 2026 and accepted the engineering design for planning. The planning review consumed neither implementation stop. This revision renumbers the original proposed Plan 153 to 154 because [draft #6333](https://github.com/banodoco/astrid-dev/pull/6333) already uses 153. The [original routing record](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8191820818) identifies this project by #6612. [Plan 152](../152-supabase-to-azure/plan.md) remains independent.
 
+### Regression evidence for work that never starts
+
+In Steerable Motion, [142/R1.12's released holder](https://github.com/banodoco/astrid-dev/issues/4871#issuecomment-8195015788) left a [retained RECONCILE receipt](https://github.com/banodoco/astrid-dev/issues/4871#issuecomment-8198243301). The 19:54:57 UTC pass selected the card first. The receipt was archived at 20:03:45. The [20:16 retry deferred on admission](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8199020560) while a different card entered the lane. The promised fallback and a separate diagnostics report establish neither a worker start nor recovery.
+
+Keep the carried mailbox run `r18-steerable-motion` distinct from managed run `release-19`. The lane assignment is `steerable-motion-orchestrator` on #4869. The task board is #4871. The dispatcher session in the permit is a separate identity. Use the [observer contract](https://github.com/banodoco/otto/pull/1232) in the paired proof. A successful synthetic continuation tests the rule without making a production claim.
+
 ## Source identities
 
 | Repository / ref | Exact commit | Role |
