@@ -4,6 +4,8 @@
 
 **Planning evidence for the Lead.** At the authorised Release 18 cut, carry this inventory into the existing adoption pack. Recheck the pause, current source, exact pin and any intervening changes first. No additional product lane, release gate, appointment or switch follows from this inventory.
 
+See the [software selection and rollback comparison](software-adoption.md) for the later SW-9 workspace evidence and release handoff.
+
 ## What to migrate
 
 At [a23c7318](https://github.com/banodoco/astrid-dev/tree/a23c731832b4e007f82c386b97073b233210c92d), [otto.toml](../otto.toml) pins `bea16be4`. Otto dev has a different pin. Check installed behaviour on the selected release before removing any local code.
