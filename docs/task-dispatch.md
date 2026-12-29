@@ -45,6 +45,10 @@ For [managed projects](#managed-projects), use the profile's model checks and pe
 
 A lane that would otherwise hand-write one grant per READY card can let the permit [grant every READY card](#grant-every-ready-card) itself.
 
+Use repository-relative filenames from each card's Scope, including the tests the author may edit. Expand shorthand such as `shared/verify.py` to its full path. Copying a package directory and `tests/` into every grant serializes the whole batch. Keep shared files in both grants so their writers take turns. If the files are unknown, keep the broader reservation.
+
+Preflight reports the effective `paths` for every prepared repository. For each skipped writer, `reservation_conflicts` names the first conflicting repository, holder, status and pair of paths. A null path means the entire repository. `PREPARED` identifies an earlier selection in this pass. Only a worker receipt or acknowledgement proves a start. Check the same details in the last execution record or its `REFUSED` line. Narrow only unstarted grants between passes under the admission lock. Preserve the grant bound to an existing attempt through proof and acceptance.
+
 Set `STATE` to the approved shared state directory. Only after authorization, preflight the permit, confirm the resolved target and run one pass.
 
 ```sh

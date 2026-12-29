@@ -613,6 +613,25 @@ class TaskDispatchTests(unittest.TestCase):
         claim.assert_called_once()
         run.assert_not_called()
 
+    def test_file_reservations_preserve_real_collisions_and_explain_broad_grants(self):
+        root = "astrid/packs/h3_av/shared/"
+        verify = (root + "verify.py", "tests/packs/h3_av/test_hp_6.py")
+        compile_paths = (root + "compile.py", root + "generation.py")
+        job = replace(self.job, paths=verify)
+        row = dict(repo=job.spec.repo, holder="steerable-motion-107-R1.13-1",
+                   status="RUNNING", paths=compile_paths)
+        self.assertIsNone(d.reservation_conflict(job, [row]))
+        for requested, reserved, pair in (
+                (verify, ("astrid/packs/h3_av/", "tests/"), (verify[0], "astrid/packs/h3_av/")),
+                (("tests/",), verify, ("tests/", verify[1])),
+                ((root + "windows.py", root + "compile.py"), compile_paths, (compile_paths[0], compile_paths[0])),
+                ((), verify, (None, verify[0])), (verify, (), (verify[0], None)), ((), (), (None, None))):
+            with self.subTest(requested=requested, reserved=reserved):
+                conflict = d.reservation_conflict(replace(job, paths=requested), [dict(row, paths=reserved)])
+                self.assertEqual((conflict["requested"], conflict["reserved"]), pair)
+                self.assertTrue(d.overlaps(requested, reserved))
+        self.assertIsNone(d.reservation_conflict(job, [dict(row, repo="other/repo", paths=[])]))
+
     def skipping_pass(self, refusal):
         """A three-card pass whose middle card's prepare raises `refusal`; the other two prepare."""
         self.stub(d, "current")
@@ -2158,7 +2177,9 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "check_holder")
         worker = self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
         self.args.preflight, self.args.execute = self.args.execute, None
-        self.assertEqual(d.tick(self.args)["prepared"][0]["card"], "RS1.18")
+        entry = d.tick(self.args)["prepared"][0]
+        self.assertEqual(entry["card"], "RS1.18")
+        self.assertEqual(entry["paths"], list(self.job.paths))
         claim.assert_not_called()
         worker.assert_not_called()
         self.args.execute, self.args.preflight = self.args.preflight, None
@@ -2905,6 +2926,11 @@ class TaskDispatchTests(unittest.TestCase):
         claim = self.stub(d, "claim", "progress-url")
         report = d.tick(self.args)
         self.assertEqual(report["skipped"], [dict(task="125/RS1.18", reason="reserved path overlap")])
+        conflict = dict(repo="banodoco/astrid-app", requested="docs/app", reserved="docs/app/other.py",
+                        holder="dependable-125-R1.1-e1", status="RUNNING")
+        self.assertEqual(report["reservation_conflicts"], {"125/RS1.18": conflict})
+        line, = d.refusal_lines(report["skipped"], report["reservation_conflicts"])
+        self.assertEqual(json.loads(line.split("overlap ")[1]), conflict)
         claim.assert_not_called()
 
     def test_a_two_repository_receipt_reserves_its_other_repositorys_paths(self):
@@ -5269,6 +5295,10 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual({p["model"] for p in report["prepared"]}, {d.runner.DEFAULT_MODEL})
         # Two derived grants of one repository share its default paths, so one reserves them per pass.
         self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
+        match = report["reservation_conflicts"]["125/RS1.22"]
+        self.assertEqual(match["status"], "PREPARED")
+        self.assertIn("RS1.18", match["holder"])
+        self.assertEqual(match["reserved"], granted["125/RS1.18"]["paths"][0])
         # After the Muse window the same derived grant takes the permit's DeepSeek ceiling and reserve.
         self.stub(d, "free_window", side_effect=ValueError("Ember free window exhausted"))
         with patch.dict(d.os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):

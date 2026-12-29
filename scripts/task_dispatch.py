@@ -913,11 +913,18 @@ def refusal(key, exc):
     return entry
 
 
-def refusal_lines(skipped):
+def refusal_lines(skipped, conflicts=None):
     """Each refused card as one line for the lane to post: its id, why the pass refused it and the
     record to fix."""
-    return [f"REFUSED {entry['task']}: {entry['reason']}" + (f" Fix: {entry['fix']}" if entry.get("fix") else "")
-            for entry in skipped]
+    lines = []
+    for entry in skipped:
+        line = f"REFUSED {entry['task']}: {entry['reason']}"
+        if entry.get("fix"):
+            line += f" Fix: {entry['fix']}"
+        if entry["reason"] == "reserved path overlap" and (match := (conflicts or {}).get(entry["task"])):
+            line += " " + json.dumps(match, sort_keys=True)
+        lines.append(line)
+    return lines
 
 
 # Commands whose failure a reason names in full: their argv carries no worker output or provider
@@ -3680,10 +3687,37 @@ def integrate_ready(args, permit, report):
     return entries
 
 
+def first_overlap(a, b):
+    """Return one pair of colliding hints, or None for disjoint writers.
+
+    An absent forecast on either side reserves that entire repository.
+    """
+    if not a or not b:
+        return (a[0] if a else None, b[0] if b else None)
+    for x in a:
+        left = Path(x)
+        for y in b:
+            right = Path(y)
+            if left == right or left in right.parents or right in left.parents:
+                return x, y
+    return None
+
+
 def overlaps(a, b):
-    # With no usable hints, serialize writers in this repository.
-    return not a or not b or any(Path(x) == Path(y) or Path(x) in Path(y).parents or Path(y) in Path(x).parents
-               for x in a for y in b)
+    return first_overlap(a, b) is not None
+
+
+def reservation_conflict(job, active):
+    """Explain the first conflict, including earlier admissions in this pass."""
+    for child in job.repositories:
+        for row in active:
+            if child.spec.repo != row["repo"]:
+                continue
+            pair = first_overlap(child.paths, row["paths"])
+            if pair is not None:
+                return dict(repo=row["repo"], holder=row["holder"], status=row["status"],
+                            requested=pair[0], reserved=pair[1])
+    return None
 
 
 # Files a runner writes into the shared state root that are not dispatcher records: a runner's raw
@@ -4574,7 +4608,7 @@ def tick(args):
             return report
         # Every repository an active receipt wrote is reserved against later writers: a holder's
         # other repositories (`also`) as much as the first.
-        active = [dict(repo=r["repo"], paths=r["paths"], holder=receipt["holder"])
+        active = [dict(repo=r["repo"], paths=r["paths"], holder=receipt["holder"], status=receipt["status"])
                   for receipt in receipts(folder) if receipt["status"] in ACTIVE for r in attempt_rows(receipt)]
         jobs = []
         excluded = set()
@@ -4602,15 +4636,16 @@ def tick(args):
                         raise ValueError("prior receipt exists, reconcile before retry")
                     if job.reserved:
                         # `prepare` checked that this holder's receipt, if any, shows no worker ever started.
-                        # The repositories of a job prepared earlier in this pass have no holder of their own.
-                        active = [r for r in active if r.get("holder") != job.holder]
+                        # Never remove a reservation made earlier in this same pass.
+                        active = [r for r in active if r["status"] == "PREPARED" or r["holder"] != job.holder]
                     if job.spec.lane != report["lane"]:
                         raise ValueError("plan points to a different lane")
-                    if any(c.spec.repo == r["repo"] and overlaps(r["paths"], c.paths)
-                           for c in job.repositories for r in active):
+                    if conflict := reservation_conflict(job, active):
+                        report.setdefault("reservation_conflicts", {})[key] = conflict
                         raise ValueError("reserved path overlap")
                     jobs.append(job)
-                    active.extend(dict(repo=c.spec.repo, paths=c.paths) for c in job.repositories)
+                    active.extend(dict(repo=c.spec.repo, paths=c.paths, holder=job.holder, status="PREPARED")
+                                  for c in job.repositories)
                 except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
                     # One card's refusal is not a failed pass: the other cards still start, and the
                     # pass exits 0. Only a hold on the pass itself (permit, lane, state) fails it.
@@ -4675,7 +4710,7 @@ def prepared(job):
     entry = dict(plan=job.spec.plan, card=job.spec.card, model=job.model, effort=job.effort,
                  transport="native" if job.native else "cli",
                  repo=job.spec.repo, destination=job.spec.plan_branch, base=job.expected_base,
-                 clean_refresh=job.integrate)
+                 paths=list(job.paths), clean_refresh=job.integrate)
     if job.also:
         entry["also"] = [dict(repo=c.spec.repo, destination=c.spec.plan_branch, base=c.expected_base,
                               paths=list(c.paths), clean_refresh=c.integrate) for c in job.also]
@@ -4923,7 +4958,7 @@ def main():
         # A failed pass names the checkout it ran on too, so a scheduler re-snapshots it as well.
         report = {"error": reason(exc), "action": "reconcile before retry", **refreshed(done)}
         code = 2
-    for line in refusal_lines(report.get("skipped", ())):
+    for line in refusal_lines(report.get("skipped", ()), report.get("reservation_conflicts")):
         print(line, file=sys.stderr, flush=True)
     if args.execute:
         # The pass wrote a result. The detached passes that still run, or cannot be judged from here, keep
@@ -4934,7 +4969,7 @@ def main():
             save(target, naming(
                 dict(scope=target.stem, finished=datetime.now(timezone.utc).isoformat(), exit=code,
                      **{k: report[k] for k in ("error", "holds", "skipped", "attention", "progress", "proofs",
-                                               "integrations", "auto_granted", "recovered", "reaped",
+                                               "integrations", "auto_granted", "reservation_conflicts", "recovered", "reaped",
                                                "stale_controller", "controller")
                         if k in report}),
                 kept(previous.get("detached") or [], own, final=True)))
