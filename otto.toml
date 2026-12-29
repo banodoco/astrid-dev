@@ -7,6 +7,16 @@ commit = "7409594202e9327eb64065035a5d10451d57635f"
 name = "astrid-dev"
 skill_namespace = "astrid-dev-"
 
+[organisation]
+name = "software"
+version = "1"
+sha256 = "d321cb52d344426eee22e39bc85d8e6f3b695eccec6075f3627f2d68b18bb119"
+
+[[packs]]
+id = "delivery"
+origin = "wheel"
+select = ["software"]
+
 # The fleet's pull-request roles, so `otto pulse` reads product progress from the
 # deliverable repositories and never counts this repository's reviews, plans and
 # records as output. Their integration bases are in .otto/branch-policy.toml.
@@ -217,6 +227,8 @@ records = "load_dev_records"
 [checks]
 register = "register_dev_checks"
 
+# Keep the existing Astrid writers for numeric plans and product promotion.
+# This table replaces the software starter's transition bindings as a unit.
 [transitions]
 register = "register_dev_transitions"
 

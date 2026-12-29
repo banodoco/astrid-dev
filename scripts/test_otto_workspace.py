@@ -48,15 +48,59 @@ with TemporaryDirectory() as directory:
         self.assertEqual(workspace.name, "astrid-dev")
         self.assertEqual(workspace.skill_namespace, "astrid-dev-")
 
+    def test_repository_selects_installed_software_template(self):
+        from otto.skills.documents import discover_documents
+        from otto.templates import compose_selections, organisation_selection
+
+        root = Path(__file__).resolve().parent.parent
+        workspace = load_workspace(root)
+        composed = compose_selections(root, workspace.config.packs)
+        delivery = next(pack for pack in workspace.config.packs if pack.id == "delivery")
+        self.assertEqual((delivery.origin, delivery.select), ("wheel", ("software",)))
+        self.assertEqual(workspace.config.organisation,
+                         organisation_selection("software", packs=composed))
+        documents = {doc.canonical_id: doc for doc in
+                     discover_documents(root, workspace.config.skills, composed=composed)}
+        inherited = documents["otto:workstreams/sync-guidance"]
+        self.assertTrue(inherited.active and inherited.effective)
+        self.assertEqual(inherited.skill_name, "otto-sync-guidance")
+
+    def test_software_selection_keeps_astrid_project_identity_and_writers(self):
+        from otto.ids import RecordRef
+        from otto.records import load_records
+        from otto.transitions import workspace_registry
+
+        root = Path(__file__).resolve().parent.parent
+        workspace = load_workspace(root)
+        self.assertEqual(workspace.paths["projects"], root / "plans")
+        source = load_records(workspace).resolver().source_for(RecordRef("project", "125"))
+        self.assertEqual(source.path, "plans/125-element-runtime-adapters/plan.md")
+
+        registration = workspace.config.transitions
+        self.assertIsNone(registration.directory)
+        self.assertIsNone(registration.packaged)
+        adapter = workspace.export(registration.register, declaration=("transitions", "register"))
+        effective = {entry.name: entry for entry in workspace_registry(workspace)}
+        for entry in adapter(workspace):
+            with self.subTest(transition=entry.name):
+                self.assertIs(effective[entry.name].effects, entry.effects)
+                self.assertEqual([guard.name for guard in effective[entry.name].guards],
+                                 [guard.name for guard in entry.guards])
+
     def test_relationships_and_views_share_declaration_and_marker(self):
         # Fresh process avoids a cached declaration masking a second reader.
         root = Path(__file__).resolve().parent.parent
         result = subprocess.run([sys.executable, "-c", """
 import sys
 from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, 'scripts')
 import otto.config
+
+def workspace_reads(mock):
+    declaration = Path.cwd() / 'otto.toml'
+    return [call for call in mock.call_args_list if call.args[0] == declaration]
 
 with patch('otto.config.read_declaration', wraps=otto.config.read_declaration) as read:
     from workspace import get_workspace
@@ -64,7 +108,7 @@ with patch('otto.config.read_declaration', wraps=otto.config.read_declaration) a
     import relationships
     from agent_documents import AGENT_SOURCE_ROOT
     assert relationships.RecordRef('project', '01').id == '01'
-    assert read.call_count == 1, read.call_count
+    assert len(workspace_reads(read)) == 1, read.call_args_list
     for marker in ('<!-- Alternate marker: ', None, ''):
         changed = replace(settings, config=replace(settings.config,
             views=replace(settings.config.views, marker_prefix=marker)))
@@ -74,7 +118,7 @@ with patch('otto.config.read_declaration', wraps=otto.config.read_declaration) a
             from views import View
             assert View('test', ('source.md',), 'target.md',
                         lambda root: '').marker_prefix == marker
-    assert read.call_count == 1, read.call_count
+    assert len(workspace_reads(read)) == 1, read.call_args_list
 """], cwd=root, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
