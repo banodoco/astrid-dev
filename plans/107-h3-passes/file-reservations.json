@@ -1,0 +1,136 @@
+{
+  "repo": "banodoco/astrid-agent",
+  "paths": [
+    "astrid/packs/h3_av/",
+    "tests/"
+  ],
+  "cards": {
+    "R1.1": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/budget.py",
+      "astrid/packs/h3_av/shared/generation.py",
+      "astrid/packs/h3_av/shared/timing.py",
+      "astrid/packs/h3_av/shared/compose.py",
+      "astrid/packs/h3_av/docs/SKILL.md",
+      "astrid/packs/h3_av/extensions/vibecomfy.workflows/hooks.py",
+      "tests/packs/h3_av/test_hp_8.py",
+      "tests/packs/h3_av/test_hp_9b.py"
+    ],
+    "R1.2": [
+      "astrid/packs/h3_av/shared/compose.py",
+      "astrid/packs/h3_av/shared/take.py",
+      "astrid/packs/h3_av/extensions/vibecomfy.workflows/hooks.py",
+      "tests/packs/h3_av/test_hp_6.py"
+    ],
+    "R1.3": [
+      "astrid/packs/h3_av/shared/verify.py",
+      "tests/packs/h3_av/test_hp_6.py",
+      "tests/packs/h3_av/test_verify_fail_closed.py"
+    ],
+    "R1.4": [
+      "astrid/packs/h3_av/shared/generation.py",
+      "astrid/packs/h3_av/shared/contributions.py",
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/spec.py",
+      "astrid/packs/h3_av/extensions/points/provider.schema.json",
+      "tests/packs/h3_av/test_hp_3.py",
+      "tests/packs/h3_av/test_hp_5.py"
+    ],
+    "R1.5": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/windows.py",
+      "tests/packs/h3_av/test_hp_7.py"
+    ],
+    "R1.6": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/planner.py",
+      "astrid/packs/h3_av/shared/prepare.py",
+      "astrid/packs/h3_av/shared/compose.py",
+      "astrid/packs/h3_av/shared/verify.py",
+      "tests/packs/h3_av/test_hp_7.py"
+    ],
+    "R1.7": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/generation.py",
+      "tests/packs/h3_av/test_hp_7.py",
+      "tests/packs/h3_av/test_hp_9b.py"
+    ],
+    "R1.8": [
+      "astrid/packs/h3_av/docs/recipes/edit-then-extend.json",
+      "astrid/packs/h3_av/shared/spec.py",
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/docs/SKILL.md",
+      "tests/packs/h3_av/test_hp_9a.py"
+    ],
+    "R1.9": [
+      "astrid/packs/h3_av/schemas/request.v2.json",
+      "tests/packs/h3_av/test_spec.py"
+    ],
+    "R1.10": [
+      "astrid/packs/h3_av/shared/spec.py",
+      "astrid/packs/h3_av/shared/request_v2.py",
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/planner.py",
+      "tests/packs/h3_av/test_hp_1.py",
+      "tests/packs/h3_av/test_hp_9.py"
+    ],
+    "R1.11": [
+      "astrid/packs/h3_av/shared/budget.py",
+      "astrid/packs/h3_av/shared/compile.py",
+      "tests/packs/h3_av/test_hp_5.py"
+    ],
+    "R1.12": [
+      "astrid/packs/h3_av/shared/budget.py",
+      "astrid/packs/h3_av/docs/recipes/de-rope.json",
+      "astrid/packs/h3_av/docs/recipes/dial-across-passes.json",
+      "astrid/packs/h3_av/docs/SKILL.md",
+      "tests/packs/h3_av/test_hp_5.py",
+      "tests/packs/h3_av/test_hp_7.py",
+      "tests/packs/h3_av/test_hp_8.py",
+      "tests/packs/h3_av/test_hp_9.py"
+    ],
+    "R1.13": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/generation.py",
+      "tests/packs/h3_av/test_hp_1.py",
+      "tests/packs/h3_av/test_hp_3.py"
+    ],
+    "R1.15": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/docs/SKILL.md",
+      "tests/packs/h3_av/test_hp_1.py"
+    ],
+    "R1.16": [
+      "astrid/packs/h3_av/shared/spec.py",
+      "astrid/packs/h3_av/shared/compile.py",
+      "tests/packs/h3_av/test_hp_1.py"
+    ],
+    "R1.17": [
+      "astrid/packs/h3_av/shared/compile.py",
+      "astrid/packs/h3_av/shared/spec.py",
+      "tests/packs/h3_av/test_hp_2.py",
+      "tests/packs/h3_av/test_hp_7.py"
+    ],
+    "R1.18": [
+      "astrid/packs/h3_av/shared/generation.py",
+      "tests/packs/h3_av/test_hp_1.py",
+      "tests/packs/h3_av/test_socket_assembly.py"
+    ],
+    "R1.19": [
+      "tests/packs/h3_av/test_hp_8.py"
+    ],
+    "R1.20": [
+      "tests/packs/h3_av/test_hp_9.py",
+      "tests/packs/h3_av/test_hp_8.py",
+      "tests/fixtures/h3_mainodes_derope/mainodes_derope/docs/SKILL.md"
+    ],
+    "R1.21": [
+      "tests/fixtures/h3_mainodes_derope/mainodes_derope",
+      "tests/fixtures/h3_mainodes_derope/dials_rack_mainodes.yaml",
+      "astrid/packs/h3_av/docs/recipes/de-rope.json",
+      "astrid/packs/h3_av/docs/recipes/dial-across-passes.json",
+      "astrid/packs/h3_av/docs/SKILL.md",
+      "tests/packs/h3_av/test_hp_9.py"
+    ]
+  }
+}
