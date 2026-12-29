@@ -23,7 +23,7 @@ SKILLS_OUTPUT = _SETTINGS.relative_path("skills_output")
 
 # Documentation rules retain the legacy order and skip after a bad catalog.
 def _catalog(context):
-    from otto.packs.delivery import lifecycle
+    import lifecycle
     from project_contract import PLAN_FOLDER
     from records import project_fields, project_target_milestone, strategy_milestones, priority_order
     from otto.markdown import section_by_heading as section

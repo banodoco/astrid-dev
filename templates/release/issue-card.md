@@ -6,7 +6,7 @@
 **Repro:** <issue cards only: failing test id or exact command>
 **Outcome:** <one sentence>
 **Dependencies:** <task / PR / evidence links, or none; all merged before Ready>
-**May touch:** <files and functions>
+**May touch:** <author's forecast of likely files and functions for coordination and review, advisory>
 **Must not touch:** <files and functions>
 **Proof:** <source task IDs holding actual acceptance and checks>; run as the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests) says
 **Branch:** <repo(s) and plan branch>; the task branch and its return follow the [pipeline](../../agent/shared/pipeline.md#branches-and-pull-requests)

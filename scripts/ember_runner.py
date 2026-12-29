@@ -1426,7 +1426,9 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"the lane brief {spec.brief_path} on main is your authority and wins where they differ.\n"
         f"Task: {spec.card} in plans/{plan_folder}/tasks.md on main. "
         f"Outcome: {spec.outcome}. "
-        f"May touch: {spec.scope}, and the fixtures its tests pin to. Must not touch: anything else.\n"
+        f"Expected scope (advisory): {spec.scope}. Make necessary supporting edits for this outcome "
+        "in the assigned repository. Explain unexpected files in the commit. Honor explicit exclusions, "
+        "protected resources and other writers' reservations.\n"
         f"Repository: {spec.repo}. Base: {start_ref or spec.plan_branch} at {base_sha}. "
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
@@ -1747,13 +1749,43 @@ class _StartRefused(_WorkerBlocked):
     """A refusal before the start acknowledgement: no worker started, so nothing is posted."""
 
 
-def _check_scope(paths: list[str], allowed: tuple[str, ...]) -> None:
-    if allowed and any(not any(p == a or p.startswith(a + "/") for a in allowed) for p in paths):
-        raise _WorkerBlocked("worker changed a path outside the authorized scope")
+def _check_worker_paths(paths):
+    """Enforce repository safety independently of the card's file predictions."""
+    for path in paths:
+        parts = path.split("/")
+        if any(part.casefold() in {"", ".", "..", ".git", ".ssh", ".aws"} for part in parts):
+            raise _WorkerBlocked("unsafe worker path or private configuration")
+        if parts[-1].casefold() in {".env", ".env.local", "id_rsa", "id_ed25519", ".netrc"}:
+            raise _WorkerBlocked("private credential file in worker changes")
+
+
+def _scope_review(paths, expected):
+    """Compare every published commit, including renames and later reversions."""
+    changed = sorted(set(paths))
+    extra = [p for p in changed if not any(p == a or p.startswith(a + "/") for a in expected)]
+    return {"changed": changed, "unexpected": extra}
+
+
+def note_scope(result, repo, review):
+    """Keep proof fields intact. Only a bounded, escaped sample goes on the board."""
+    if review is None:
+        return result
+    result = dict(result, scope_review=review)
+    extra = review["unexpected"]
+    if extra and result.get("post") and result["status"] == "READY-PROOF":
+        # Filenames are data, never board instructions, mentions or proof fields.
+        sample = ", ".join(json.dumps(redact(p)[:200]) for p in extra[:8])
+        sample = sample.replace(chr(96), r"\u0060").replace("@", r"\u0040")
+        more = f" (+{len(extra) - 8} more)" if len(extra) > 8 else ""
+        result["post"] = (result["post"].rstrip() + "\n\n"
+                          f"Scope advisory for {repo} — {len(extra)} of {len(review['changed'])} "
+                          f"files beyond the forecast. Review the diff and commit rationale. "
+                          f"`{sample}`{more}\n")
+    return result
 
 
 def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
-                            allowed: tuple[str, ...], *, allow_trailer_only: bool = False) -> None:
+                            allowed: tuple[str, ...] | None, *, allow_trailer_only: bool = False) -> None:
     """Codex workspace-write can edit files but may have read-only Git metadata.
 
     When `allow_trailer_only` is true (a supervised `task_tip` retry whose tree is already
@@ -1761,12 +1793,18 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     card-matching `Proof:` line creates a fast-forward `--allow-empty` commit preserving the
     exact tree without rewriting history.
     """
-    if not allowed or not response.is_file() or response.stat().st_size > 8192:
+    if allowed is None or not response.is_file() or response.stat().st_size > 8192:
         return
     lines = response.read_text(encoding="utf-8").strip().splitlines()
     min_lines = 1 if allow_trailer_only else 2
     if len(lines) < min_lines or not re.fullmatch(r"Proof: [\w./][\w./:@\[\], +()-]{0,1023}", lines[-1]):
         return
+    rationale = []
+    if len(lines) >= 3 and lines[-2].startswith("WHY "):
+        why = lines.pop(-2)[4:].strip()
+        if not why or len(why) > 400:
+            return
+        rationale = ["-m", "Supporting edits: " + redact(why)]
     paths = []
     for line in lines[:-1]:
         match = re.fullmatch(r"COMMIT ([\w.][\w./ @+-]*)", line)
@@ -1776,13 +1814,13 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
             return
         paths.append(match[1])
     if paths:
-        _check_scope(paths, allowed)
+        _check_worker_paths(paths)
         _run(["git", "--literal-pathspecs", "add", "--", *paths], cwd=worktree)
     staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
     staged_paths = [p for p in staged.stdout.split("\0") if p]
     if staged_paths:
         _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
-              "-m", lines[-1], "--", *paths], cwd=worktree)
+              *rationale, "-m", lines[-1], "--", *paths], cwd=worktree)
         return
     if not allow_trailer_only or _run(["git", "status", "--porcelain"], cwd=worktree).stdout:
         return
@@ -1800,14 +1838,9 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
 CONTROLLER_COMMIT_NOTE = "controller-committed; worker did not commit"
 
 
-def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...]) -> bool:
-    """Commit in-scope edits a Muse worker left uncommitted after a clean finish.
-
-    Commits only when every changed, added or deleted path is inside the card's
-    allowed paths and the card names its focused selectors. Otherwise the index
-    is left unchanged and the caller reports BLOCKED as before.
-    """
-    if not allowed:
+def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...] | None) -> bool:
+    """Commit a clean author's pending edits when the card names its selectors."""
+    if allowed is None:
         return False
     selectors = extract_proof_selectors("", spec.proof, spec.repo)
     if not selectors:
@@ -1818,7 +1851,7 @@ def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...])
     try:
         if not paths:
             raise _WorkerBlocked("worker left no changes")
-        _check_scope(paths, allowed)
+        _check_worker_paths(paths)
     except _WorkerBlocked:
         _run(["git", "reset", "-q"], cwd=worktree)
         return False
@@ -2034,10 +2067,11 @@ def run_card(
     modal_binding: dict | None = None,
     managed_profile: str = "",
     spec: CardSpec | None = None,
-    allowed_paths: tuple[str, ...] = (),
+    allowed_paths: tuple[str, ...] | None = None,
     on_start: Callable[[str], None] | None = None,
     integrate: Callable | None = None,
     focused_handoff: Callable | None = None,
+    review_base: str = "",
     before_push: Callable[[], None] | None = None,
     before_post: Callable[[dict], None] | None = None,
     task_tip: str = "",
@@ -2094,11 +2128,12 @@ def run_card(
             raise ValueError("a parent route requires an X or S card, an exact binding and a native handoff")
     else:
         raise ValueError("unknown worker provider")
-    allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
-    if native_handoff and (provider not in {"codex", PARENT_PROVIDER} or not allowed_paths):
+    if allowed_paths is not None:
+        allowed_paths = tuple(p.rstrip("/") for p in allowed_paths)
+    if native_handoff and (provider not in {"codex", PARENT_PROVIDER} or allowed_paths is None):
         raise ValueError("native handoff requires a scoped Codex author")
     if any(not Path(p).parts or Path(p).is_absolute() or {"..", ".git"}.intersection(Path(p).parts)
-           for p in allowed_paths):
+           for p in allowed_paths or ()):
         raise ValueError("allowed paths must be repository-relative")
     task_branch = branch or f"task/{spec.plan}/{spec.card}"
     repo_short = spec.repo.split("/", 1)[-1]
@@ -2157,7 +2192,7 @@ def run_card(
                                           provider="codex-bound" if codex_binding else provider,
                                           start_ref=start_ref, native=bool(native_handoff))
         if allowed_paths:
-            prompt += "Writable paths only: " + ", ".join(allowed_paths) + ".\n"
+            prompt += "File hints for coordination and review (advisory): " + ", ".join(allowed_paths) + ".\n"
         if prior_work:
             # The same holder already wrote another repository of this card: one writer continues.
             prompt += prior_work
@@ -2170,10 +2205,11 @@ def run_card(
                 "No extra task holder, push, review or further delegation. Record parent and child IDs, "
                 "observed models, scope and proof with the supervisor before the final reply. "
                 "If unavailable, report the hold to the supervisor. Never substitute another model.\n")
-        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths:
+        if provider in {"codex", PARENT_PROVIDER, "deepseek-flash"} and allowed_paths is not None:
             prompt += ("Request" if native_handoff else "If Git metadata is read-only, request")
             prompt += (" a controller commit only on success. Reply with "
-                       "one COMMIT <repo-relative file> line per changed file, then the single "
+                       "one COMMIT <repo-relative file> line per changed file, optionally one WHY <short "
+                       "reason for supporting edits> line for the commit message, then the single "
                        "proof trailer specified above and nothing else. Do not list directories.\n")
         prompt_file.write_text(prompt, encoding="utf-8")
         stage = f"{provider} exec"
@@ -2256,13 +2292,12 @@ def run_card(
         if head_sha == base_sha or _run([*git, "status", "--porcelain"]).stdout:
             raise _WorkerBlocked("worker left no new commit or has uncommitted changes")
         _run([*git, "merge-base", "--is-ancestor", base_sha, head_sha])
-        if allowed_paths:
-            # A push publishes the whole history, including later-reverted changes.
-            changed = _run([*git, "log", "--format=", "--diff-merges=first-parent", "--no-renames",
-                            "--name-only", "-z", f"{base_sha}..{head_sha}"])
-            changed_paths = [p for p in changed.stdout.split("\0") if p]
-            if changed_paths:
-                _check_scope(changed_paths, allowed_paths)
+        # A push publishes the whole history, including later-reverted changes.
+        changed = _run([*git, "log", "--format=", "--diff-merges=first-parent", "--no-renames",
+                        "--name-only", "-z", f"{review_base or base_sha}..{head_sha}"])
+        changed_paths = [p for p in changed.stdout.split("\0") if p]
+        _check_worker_paths(changed_paths)
+        review = _scope_review(changed_paths, allowed_paths or ())
         commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
         if before_push:
             stage = "rechecking reservation"
@@ -2306,7 +2341,7 @@ def run_card(
             except ProofError as exc:
                 return dict(status="RECONCILE", reason=str(exc), base_sha=base_sha, head_sha=head_sha,
                             worktree=str(worktree_path))
-            result = focused_handoff(base_sha, head_sha, selectors, worktree_path)
+            result = focused_handoff(base_sha, head_sha, selectors, worktree_path, review)
             retain = "worktree" in result
             return _note_controller_commit(result) if controller_committed else result
 
@@ -2343,6 +2378,7 @@ def run_card(
                         elapsed_seconds=round(time.monotonic() - start_time, 1))
 
         result = integrate(base_sha, head_sha, prove) if integrate else prove(base_sha, head_sha)
+        result = note_scope(result, spec.repo, review)
         if controller_committed:
             result = _note_controller_commit(result)
         if result["status"] == "RECONCILE":

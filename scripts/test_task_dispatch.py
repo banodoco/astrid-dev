@@ -2775,6 +2775,14 @@ class TaskDispatchTests(unittest.TestCase):
             self.assertEqual((agent.spec.proof, app.spec.proof), ("Agent `python -m pytest -q tests/test_a.py`; joined proof",
                                                                   "App `npm run test:app -- src/b.test.ts`; joined proof"))
 
+    def test_explicit_repository_grants_need_no_exhaustive_file_lists(self):
+        grant = self.two_repositories()
+        del grant["paths"]
+        grant["also"] = {"astrid-app": {}}
+        agent, app = d.prepare("125/RS1.18", "EMBER", self.permit, self.args).repositories
+        self.assertEqual((agent.paths, app.paths), ((), ()))
+        self.assertTrue(d.overlaps(agent.paths, ["astrid/a.py"]))
+
     def test_two_repository_card_keeps_every_other_refusal(self):
         grant = self.two_repositories()
         # One grant still covers only one repository unless it names the card's others.
@@ -2801,7 +2809,7 @@ class TaskDispatchTests(unittest.TestCase):
                 d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
         grant["also"] = {"astrid-app": {"paths": ["src/b.ts"]}}
         # Paths are literal and repository-relative in every repository.
-        for paths in ([], ["../x"], "src", ["/abs"]):
+        for paths in (["../x"], "src", ["/abs"]):
             grant["also"]["astrid-app"]["paths"] = paths
             with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "literal repository-relative"):
                 d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
@@ -5207,22 +5215,24 @@ class TaskDispatchTests(unittest.TestCase):
         explicit = dict(repo="banodoco/astrid-dev", paths=["plans/125-x/only.md"], claims_left="named in the permit")
         permit = self.grant_ready({"125/RS1.19": explicit})
         # A card spanning two repositories keeps their guards (a selector under no label proves in
-        # neither), and one in a repository without default paths needs an explicit grant.
+        # neither), and a prose-only forecast reserves its repository.
         for card, scope in (("RS1.20", "astrid-agent `a.py`; astrid-app `b.ts`"), ("RS1.21", "astrid-runtime records")):
             self.rows.append(SimpleNamespace(task_id=card, depends_on="—", outcome=card, scope=scope,
                                              proof="test_check_docs.py", route="N"))
         self.use_mode("preflight").write_text(json.dumps(permit))
         report = d.tick(self.args)
-        self.assertEqual(report["auto_granted"], {"125/RS1.18": self.DERIVED["125/RS1.18"]})
+        self.assertEqual(report["auto_granted"], {
+            "125/RS1.18": self.DERIVED["125/RS1.18"],
+            "125/RS1.21": dict(repo="banodoco/astrid-runtime", paths=[],
+                               claims_left=permit["grant_defaults"]["claims_left"])})
         self.assertEqual(report["skipped"], [
             dict(task="125/RS1.22", reason="reserved path overlap"),
             dict(task="125/RS1.20", reason="multi-repository card: label every proof selector with its repository"),
-            dict(task="125/RS1.21", reason="grant_ready has no default paths for banodoco/astrid-runtime; grant the card explicitly",
-                 fix="the permit's grant_defaults.paths has no \"astrid-runtime\" entry and the card's Scope names no "
-                     "path there; add \"astrid-runtime\": [\"<paths>\"] to grant_defaults.paths in the permit, or "
-                     "grant 125/RS1.21 explicitly under cards with repo and paths")])
+        ])
+        self.assertTrue(d.overlaps([], ["src/run.py"]))
+        self.assertTrue(d.overlaps(["src/run.py"], []))
         prepared = {p["card"]: p for p in report["prepared"]}
-        self.assertEqual(sorted(prepared), ["RS1.18", "RS1.19"])
+        self.assertEqual(sorted(prepared), ["RS1.18", "RS1.19", "RS1.21"])
         self.assertEqual((prepared["RS1.19"]["repo"], prepared["RS1.19"]["base"]), ("banodoco/astrid-dev", "a" * 40))
 
     def test_malformed_grant_ready_fails_the_pass_before_any_start(self):
@@ -5232,7 +5242,6 @@ class TaskDispatchTests(unittest.TestCase):
         defaults = permit["grant_defaults"]
         for bad in (dict(grant_ready="yes"), dict(grant_ready=True, grant_defaults=None),
                     dict(grant_defaults=dict(defaults, claims_left=" ")),
-                    dict(grant_defaults=dict(defaults, paths={})),
                     dict(grant_defaults=dict(defaults, paths={"banodoco/astrid-dev": ["plans/"]})),
                     dict(grant_defaults=dict(defaults, paths={"astrid-dev": ["../x"]})),
                     dict(grant_defaults=dict(defaults, paths={"astrid-dev": "plans/"}))):
