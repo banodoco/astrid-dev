@@ -111,6 +111,19 @@ Nothing is frozen for testing right now. The current release is at [astrid.haus]
 
 For what is new in this release, follow the release links under [What's frozen now](#whats-frozen-now).
 
+### Try Steerable Motion in Release 19
+
+First open **Exact versions → Default packs** under [What's frozen now](#whats-frozen-now).
+If there is no frozen build or its `packs` list lacks `steerable_motion`, skip this test.
+The older `astrid_motion` pack serves a different purpose. Installing a separate checkout
+would change what you're testing.
+
+1. In **Settings**, look for Steerable Motion and the four optional add-ons **NKD**, **RAMP**, **Dials** and **Context Smashing**. Check that the enabled set matches your choices. Leave any previous opt-outs in place.
+2. In a throwaway project, add the same image twice as a reference. With RAMP enabled, change the strength of the second placement. Check that the first stays unchanged.
+3. Save, close and reopen the project. Check that both values survived. With Context Smashing enabled, look for **Omni Reference Blend** on a pair of images.
+
+These checks do not require starting a generation. If something is missing, report the build, the enabled add-ons and whether this was a fresh install or an upgrade.
+
 ## Tell us how it went
 
 <!-- release-candidates-report:start -->

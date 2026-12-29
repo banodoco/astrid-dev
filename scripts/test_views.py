@@ -1623,6 +1623,7 @@ class ReleaseCandidatesViewTests(unittest.TestCase):
                       "[Release 18 — Portable generation](../releases/18.md#intent) (cut 24 Dec 2026 04:14Z)",
                       status)
         self.assertIn("Creators choose where a generation runs.", status)
+        self.assertIn(f"[Default packs](https://github.com/banodoco/astrid-app/blob/{self.APP18}/public/install-manifest.json)", status)
         for line in ("- Branch: `release/18/main`", f"- App: `{self.APP18}`",
                      f"- Agent: `{self.AGENT18}`", f"- Runtime: `{self.RUNTIME18}`"):
             self.assertIn(line, status)
@@ -1703,6 +1704,7 @@ class ReleaseCandidatesViewTests(unittest.TestCase):
             self.assertIn(self.FALLBACK, self.region(root, region))
         status = self.region(root, "release-candidates-status")
         self.assertNotIn("Frozen for testing", status)
+        self.assertNotIn("[Default packs]", status)
         self.assertIn("[Release 17 — Dependable core (0.1)](../releases/17.md#intent)", status)
         self.assertIn("**Also in progress (not frozen):**", status)
         report = self.region(root, "release-candidates-report")
