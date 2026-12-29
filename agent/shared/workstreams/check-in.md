@@ -19,6 +19,22 @@ The launch line, master document and its Check-ins, applicable rulings on the [b
 
 ## Procedure
 
+When your checkout picks up a new Otto pin, read any attached instructions before acting.
+Pulse and the board inbox show pending instructions even if the network read fails.
+Use the displayed command to acknowledge them locally after reading. Keep existing holds,
+permissions and proof requirements. If a change conflicts with your assignment, raise it
+with your lead. Include evidence of any required change in your next normal report.
+
+The person updating Otto can fill in **Instructions** in the **Otto pin bump**
+workflow. After merge, **Otto pin notices** sends one `NOTE` addressed to `all`
+on each open coordination board with a trusted mailbox post for its run in the
+last 24 hours. For a board without a declared run, the latest trusted `STATUS`
+from its own lead or orchestrator identifies the run. Check the workflow log for
+comment links, skips or unverified deliveries. A board post proves publication only.
+New worker briefs also include the current note. Supervisors should relay applicable
+changes to workers already in a task at their next handoff. No new wake or retry
+follows from an announcement.
+
 **Advance the work on the first turn and every return.** Use the current task list and board changes as your queue within the assignment. For each actionable item, do the work or verify what the delegated process actually achieved. Before waiting, ask “What could I finish if the answer came an hour from now?” Do it now. Try an independent source when one route fails. A scheduled wake is a backstop, never a reason to postpone available work.
 
 Record the result and proof or the exact obstacle, attempts, recommendation, decision maker and next trigger. Send the unresolved decision to its owner now. Reuse an existing escalation while its commitment holds. The supervisor clears shared obstacles and verifies progress resumed. Preserve deliberate holds and healthy work in flight. If nothing actionable remains, record why and when that changes. Never manufacture activity or bypass a gate.

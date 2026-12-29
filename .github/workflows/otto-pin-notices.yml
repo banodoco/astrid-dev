@@ -1,0 +1,33 @@
+name: Otto pin notices
+
+on:
+  push:
+    branches: [main]
+    paths: ['.otto/pin-instructions.json']
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: otto-pin-notices
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: github.repository == 'banodoco/astrid-dev' && !github.event.forced && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the pinned reader for an attached notice
+        if: hashFiles('.otto/pin-instructions.json') != ''
+        uses: ./.github/actions/setup-otto
+      - name: Deliver once to each active board
+        if: hashFiles('.otto/pin-instructions.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/pin_broadcast.py --send

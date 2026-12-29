@@ -27,7 +27,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import glm_runner as modal  # noqa: E402
 import otto.runtime.routing as otto_routing  # noqa: E402
-from workspace import ROOT, get_workspace  # noqa: E402
+from workspace import ROOT, get_workspace, pin_notice  # noqa: E402
 
 DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_MAX_STEPS = 80
@@ -2214,6 +2214,9 @@ def run_card(
         prompt = build_task_start_message(spec, holder, base_sha, task_branch, plan_folder,
                                           provider="codex-bound" if codex_binding else provider,
                                           start_ref=start_ref, native=bool(native_handoff))
+        notice = pin_notice(root)
+        if notice:
+            prompt += "\n" + notice + "\n"
         if allowed_paths:
             prompt += "File hints for coordination and review (advisory): " + ", ".join(allowed_paths) + ".\n"
         if prior_work:

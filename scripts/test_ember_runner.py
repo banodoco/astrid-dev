@@ -442,10 +442,12 @@ class EmberRunnerTests(unittest.TestCase):
 
             def reply(prompt_file, worktree_path, _deadline):
                 self.assertIn(f"`Proof: {path}`", Path(prompt_file).read_text(encoding="utf-8"))
+                self.assertIn("Read before work.", Path(prompt_file).read_text(encoding="utf-8"))
                 (worktree_path / "inputs.md").write_text("edit\n", encoding="utf-8")
                 return f"COMMIT inputs.md\nProof: {command} --token private-value {'x' * 750}\n"
 
-            with mock.patch.object(ember_runner, "load_card_spec", return_value=spec):
+            with mock.patch.object(ember_runner, "load_card_spec", return_value=spec), \
+                    mock.patch.object(ember_runner, "pin_notice", return_value="Read before work."):
                 result = ember_runner.run_card(
                     root=SCRIPTS_DIR.parent, plan=spec.plan, card=spec.card, holder="test-125-R1.6-1",
                     max_steps=40, provider=ember_runner.PARENT_PROVIDER, model="claude-sonnet-5-5",
