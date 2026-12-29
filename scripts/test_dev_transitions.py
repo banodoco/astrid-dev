@@ -1301,12 +1301,12 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
                              "repo": {"full_name": repository}}}
             if path.endswith("/git/ref/heads/release/18/main"):
                 if release_tip is None:
-                    raise ValueError("branch is gone")
+                    raise ValueError("404 branch is gone")
                 return {"ref": "refs/heads/release/18/main",
                         "object": {"type": "commit", "sha": release_tip}}
             if path == f"/repos/{self.DEV}/git/ref/heads/main":
                 if dev_main_tip is None:
-                    raise ValueError("branch is gone")
+                    raise ValueError("404 branch is gone")
                 return {"ref": "refs/heads/main",
                         "object": {"type": "commit", "sha": dev_main_tip}}
             comparison = re.fullmatch(
@@ -1487,7 +1487,7 @@ class DevPlanCompleteDevOnlyTests(unittest.TestCase):
             calls.append(path)
             if path == f"/repos/{self.DEV}/git/ref/heads/main":
                 if main_tip is None:
-                    raise ValueError("branch is gone")
+                    raise ValueError("404 branch is gone")
                 return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": main_tip}}
             pull = re.fullmatch(r"/repos/([^/]+/[^/]+)/pulls/(\d+)", path)
             if pull:
