@@ -1,6 +1,12 @@
 name: Otto pin notices
 
 on:
+  workflow_dispatch:
+    inputs:
+      notice_commit:
+        description: "Recover missing targeted deliveries for this exact current main pin notice commit"
+        required: true
+        type: string
   push:
     branches: [main]
     paths: ['.otto/pin-instructions.json']
@@ -15,7 +21,7 @@ concurrency:
 
 jobs:
   notify:
-    if: github.repository == 'banodoco/astrid-dev' && !github.event.forced && !github.event.deleted
+    if: github.repository == 'banodoco/astrid-dev' && github.ref == 'refs/heads/main' && !github.event.forced && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
