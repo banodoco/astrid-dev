@@ -3218,14 +3218,15 @@ def deferral_scope(args):
 
 def unrelated_landings(args, changed, jobs=()):
     """Only allow last-good admission past progress in other lanes' plan records."""
+    if not changed:
+        return True
+    projects = re.escape(get_workspace().relative_path("projects").as_posix())
     numbers = set()
     for path in changed:
-        match = re.fullmatch(r"plans/([0-9]+)-[^/]+/(?:plan|tasks)\.md", path)
+        match = re.fullmatch(projects + r"/([0-9]+)-[^/]+/(?:plan|tasks)\.md", path)
         if not match:
             return False
         numbers.add(int(match[1]))
-    if not numbers:
-        return True
     _, text, _ = scope(args)
     plans, _, _, _ = dev._dev_lane_limits(text)
     if not plans or not numbers.isdisjoint(map(int, plans)):

@@ -2505,11 +2505,15 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "load_workspace")
         self.stub(d.dev, "_dev_split_active_plans", ([125, 91], []))
         self.stub(d, "context", SimpleNamespace(release=18))
-        self.stub(d, "get_workspace", SimpleNamespace(relative_path=lambda _: Path("releases")))
+        roots = {"releases": Path("releases"), "projects": Path("plans")}
+        self.stub(d, "get_workspace", SimpleNamespace(relative_path=roots.__getitem__))
         (c.ctl / "releases").mkdir()
         (c.ctl / "releases" / "18.md").write_text("")
         cap = self.stub(d.dev, "_dev_account_cap")
         self.assertTrue(d.unrelated_landings(self.args, ["plans/35-other/tasks.md"]))
+        with patch.dict(roots, projects=Path("custom/records")):
+            self.assertTrue(d.unrelated_landings(self.args, ["custom/records/35-other/tasks.md"]))
+            self.assertFalse(d.unrelated_landings(self.args, ["plans/35-other/tasks.md"]))
         cap.return_value = 10
         self.assertFalse(d.unrelated_landings(self.args, ["plans/35-other/tasks.md"]))
         cap.return_value = None
