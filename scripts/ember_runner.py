@@ -2038,6 +2038,19 @@ def _run_deepseek_flash(worktree: Path, prompt_text: str, binding: dict, timeout
         raise _WorkerBlocked("missing or mismatched managed DeepSeek model in OMP events")
     return result.exit_code, result.final_text
 
+def worktree_holding(base_git: list[str], branch: str) -> str:
+    """The path of the checkout holding `branch` in this clone, or "" when no worktree holds it.
+
+    A porcelain listing gives one blank-line-separated block per worktree, the clone's own checkout
+    included; the block naming the branch is the only one whose writer is live at that path.
+    """
+    listed = _run([*base_git, "worktree", "list", "--porcelain"], check=False)
+    for block in listed.stdout.split("\n\n"):
+        lines = block.splitlines()
+        if f"branch refs/heads/{branch}" in lines:
+            return next((line[len("worktree "):] for line in lines if line.startswith("worktree ")), "")
+    return ""
+
 
 def run_card(
     *,
@@ -2159,8 +2172,16 @@ def run_card(
         start_ref = base_ref or (
             f"origin/{task_branch}" if has_remote else records_start_ref(spec.repo, spec.plan_branch))
         stage = "worktree creation (check for an existing local task branch)"
-        # Never checkout over another writer or reset a branch retained for recovery.
-        _run([*base_git, "worktree", "add", "--no-track", "-b", task_branch,
+        local_tip = _run([*base_git, "rev-parse", "--verify", "--quiet", f"refs/heads/{task_branch}"],
+                         check=False).stdout.strip()
+        pushed_tip = task_tip or (_run([*base_git, "rev-parse", f"refs/remotes/origin/{task_branch}"],
+                                       check=False).stdout.strip() if has_remote else "")
+        # Never checkout over another writer or reset a branch retained for recovery. A local ref no
+        # worktree holds, and that is not the pushed tip, is only debris from a runner that died
+        # before its own cleanup, and `worktree add -b` would refuse it forever (exit 255): reset
+        # that stale branch to the start ref instead, so the claim can still run.
+        stale = bool(local_tip and local_tip != pushed_tip and not worktree_holding(base_git, task_branch))
+        _run([*base_git, "worktree", "add", "--no-track", "-B" if stale else "-b", task_branch,
               str(worktree_path), start_ref])
         created = True
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()

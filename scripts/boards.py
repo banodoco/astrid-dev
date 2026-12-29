@@ -418,6 +418,36 @@ def preview_status(role, kind, text):
         if not re.search(r"(?mi)^cursor:[^\n]*#?\d+[ \t]*[=:/][ \t]*\d+\b", text):
             print("Check cursor: include each board and last read comment ID, e.g. #9200=90.", file=sys.stderr)
 
+BOT_LOGIN_SUFFIX = "[bot]"
+
+
+def canonical_poster(poster: str) -> str:
+    """The canonical login for a configured board poster.
+
+    A GitHub App posts as its ``<slug>[bot]`` login, so Otto verifies a board
+    write against that exact author and refuses a bare ``<slug>`` whose
+    credentials cannot match. Compare the login component, so a bare login and
+    its ``[bot]`` form are one identity.
+    """
+    login = poster.strip().lower()
+    return login if login.endswith(BOT_LOGIN_SUFFIX) else login + BOT_LOGIN_SUFFIX
+
+
+def normalise_board_poster() -> str | None:
+    """Canonicalise ``OTTO_BOARD_POSTER`` in place before Otto binds a board write.
+
+    Otto reads the permitted poster from the environment itself, so normalising
+    here, at the read, is what makes a bare login and its ``[bot]`` form compare
+    equal. Returns the canonical poster, or None when it is unset or blank.
+    """
+    poster = os.environ.get("OTTO_BOARD_POSTER", "")
+    if not poster.strip():
+        return None
+    canonical = canonical_poster(poster)
+    os.environ["OTTO_BOARD_POSTER"] = canonical
+    return canonical
+
+
 
 def post_report(args, identity, board, text):
     """Use Otto's slot ids, readback and replay-safe writer for scheduled reports."""
@@ -427,6 +457,10 @@ def post_report(args, identity, board, text):
     from otto.checkin import parse_checkin
     from otto.send import SendError
     from board_progress import check_continuity, commitments
+
+    # A host may export the App's bare slug. Canonicalise it at the read, so the
+    # write is verified against the ``<slug>[bot]`` login GitHub reports.
+    normalise_board_poster()
 
     config = get_workspace().config
     repo = planning_repository()

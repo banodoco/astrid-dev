@@ -1177,6 +1177,77 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertNotIn(token, str(result))
             self.assertEqual(list((tmp_path / "worktrees").iterdir()), [])
 
+    def test_a_stale_local_task_ref_is_reset_before_the_claim_runs(self):
+        """A local task branch no worktree holds, and that is not the pushed tip, is debris from a
+        runner that died before its own cleanup. `git worktree add -b` refuses that ref forever
+        (git exits 255), which wedged the claim terminally: it self-heals, resetting the stale
+        branch to the card's start ref (23 Dec 2026)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remote_repo, _ = self._seed_remote(tmp_path)
+            base = tmp_path / "base" / "astrid-dev"
+            stale = subprocess.run(["git", "-C", str(base), "rev-parse", "origin/release/17/plan-125"],
+                                   check=True, capture_output=True, text=True).stdout.strip()
+            subprocess.run(["git", "-C", str(base), "branch", "task/125/RS1.18", stale],
+                           check=True, capture_output=True)
+            start = subprocess.run(["git", "-C", str(remote_repo), "rev-parse", "refs/heads/main"],
+                                   check=True, capture_output=True, text=True).stdout.strip()
+            seen = {"gh_calls": []}
+            result = self._run_card(self._spec(), tmp_path,
+                                    self._gh_stub(seen, runs=[{"id": 4932202}], jobs=self._jobs(), pulls=[{}]))
+
+            self.assertEqual(result["status"], "READY-PROOF")
+            self.assertEqual(result["base_sha"], start, "the stale ref was reset to the card's start ref")
+            self.assertNotEqual(result["base_sha"], stale)
+            self.assertEqual(list((tmp_path / "worktrees").iterdir()), [])
+
+    def test_a_live_worktree_holding_the_task_branch_is_never_reset(self):
+        """The guard is kept: a task branch a live worktree holds is another writer's, so the claim
+        refuses it as before instead of resetting it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            self._seed_remote(tmp_path)
+            base = tmp_path / "base" / "astrid-dev"
+            other = tmp_path / "other-runner-worktree"
+            subprocess.run(["git", "-C", str(base), "worktree", "add", "--no-track", "-b", "task/125/RS1.18",
+                            str(other), "origin/main"], check=True, capture_output=True)
+            held = self._local_task_tip(base)
+            seen = {"gh_calls": []}
+            result = self._run_card(self._spec(), tmp_path,
+                                    self._gh_stub(seen, runs=[{"id": 4932202}], jobs=self._jobs(), pulls=[{}]),
+                                    no_post=True)
+
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("worktree creation", result["reason"])
+            self.assertIn("already exists", result["reason"])
+            self.assertEqual(self._local_task_tip(base), held, "the other writer's branch was not reset")
+
+    def test_a_local_task_ref_at_the_pushed_tip_is_never_reset(self):
+        """Only a genuinely stale ref self-heals: a local task branch still at the pushed tip is what
+        a recovery keeps, so the claim refuses it as before rather than resetting it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            self._seed_remote(tmp_path)
+            base = tmp_path / "base" / "astrid-dev"
+            subprocess.run(["git", "-C", str(base), "branch", "task/125/RS1.18", "origin/main"],
+                           check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(base), "push", "-q", "origin",
+                            "refs/heads/task/125/RS1.18:refs/heads/task/125/RS1.18"],
+                           check=True, capture_output=True)
+            tip = self._local_task_tip(base)
+            seen = {"gh_calls": []}
+            result = self._run_card(self._spec(), tmp_path,
+                                    self._gh_stub(seen, runs=[{"id": 4932202}], jobs=self._jobs(), pulls=[{}]),
+                                    task_tip=tip, no_post=True)
+
+            self.assertEqual(result["status"], "BLOCKED")
+            self.assertIn("worktree creation", result["reason"])
+            self.assertEqual(self._local_task_tip(base), tip, "the pushed tip was not reset")
+
+    def _local_task_tip(self, base: Path) -> str:
+        return subprocess.run(["git", "-C", str(base), "rev-parse", "refs/heads/task/125/RS1.18"],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
     def test_proof_workflow_path_is_a_plain_rest_read_that_names_a_failed_lookup(self):
         """The workflow read is `gh api <endpoint>` with the JSON decoded here, a form a restricted
         `gh` shim serves where it may refuse `--jq`. An absent workflow is None; a lookup that failed
