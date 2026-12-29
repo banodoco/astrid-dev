@@ -476,7 +476,7 @@ class ScheduledReportTest(unittest.TestCase):
         repo = "banodoco/astrid-dev"
         issue = f"/repos/{repo}/issues/5709"
         url = f"https://github.com/{repo}/issues/5709"
-        author = {"login": "test-poster"}
+        author = {"login": "test-poster[bot]"}
         items = []
 
         def rest(method, endpoint, payload=None, **kwargs):
@@ -515,6 +515,59 @@ class ScheduledReportTest(unittest.TestCase):
             self.assertIn(url + "#issuecomment-2", self.invoke(self.review, self.deep))
             self.assertIn("already posted", self.invoke(self.review, self.deep))
             self.assertEqual(len(items), 2)
+
+    def test_bare_poster_is_accepted_as_its_canonical_bot_identity(self):
+        """A bare ``OTTO_BOARD_POSTER`` is the same identity as its ``[bot]`` login.
+
+        A GitHub App posts as its canonical ``<slug>[bot]`` login, so Otto
+        refuses a bare configured slug before it can confirm the write: the
+        credentials check cannot match the author GitHub reports. The read path
+        normalises the configured poster instead of forbidding the bare form.
+        """
+        from otto import boards as native
+
+        bare, canonical = "astrid-worker-c954b8f9", "astrid-worker-c954b8f9[bot]"
+        repo = "banodoco/astrid-dev"
+
+        issue = f"/repos/{repo}/issues/5709"
+        url = f"https://github.com/{repo}/issues/5709"
+        author = {"login": canonical}
+        items = []
+
+        def rest(method, endpoint, payload=None, **kwargs):
+            path = endpoint.partition("?")[0]
+            if method == "POST":
+                self.assertEqual(path, issue + "/comments")
+                n = len(items) + 1
+                items.append(dict(id=n, user=author, body=json.loads(payload)["body"],
+                                  issue_url="https://api.github.com" + issue, html_url=f"{url}#issuecomment-{n}",
+                                  created_at="2026-12-26T14:00:00Z", updated_at="2026-12-26T14:00:00Z"))
+                return items[-1]
+            self.assertEqual(method, "GET")
+            if path == "/user":
+                return author
+            if path == issue:
+                return dict(number=5709, id=9007, title="Log", body="Deep", labels=[], user=author,
+                            comments=len(items), html_url=url, repository_url=f"https://api.github.com/repos/{repo}")
+            if path == issue + "/comments":
+                return list(items)
+            self.assertTrue(path.startswith(f"/repos/{repo}/issues/comments/"), path)
+            return items[int(path.rsplit("/", 1)[-1]) - 1]
+
+        def reader(**kwargs):
+            return native.ConditionalBoardReader(
+                lambda ep, tag: native.FetchResult(200, None, rest("GET", ep)), scope="test", cache_dir=None)
+
+        env = {"OTTO_BOARD_POSTER": bare, "OTTO_BOARD_SEND_STORE": self.home.name + "/ops.db",
+               "OTTO_BOARD_TRANSPORT": "rest", "GH_TOKEN": "fixture"}
+        with mock.patch.dict(os.environ, env), mock.patch("otto.effects.github_api", side_effect=rest), \
+                mock.patch("otto.boards.default_board_reader", side_effect=reader):
+            self.assertIn(url + "#issuecomment-1", self.invoke(self.review, self.deep))
+            self.assertEqual(os.environ["OTTO_BOARD_POSTER"], canonical)
+            self.assertIn("already posted", self.invoke(self.review, self.deep))
+        self.assertEqual(len(items), 1)
+        self.assertEqual(boards.canonical_poster(bare), canonical)
+        self.assertEqual(boards.canonical_poster(canonical), canonical)
 
     def test_silent_fast_pulse_and_fixed_cadence(self):
         from otto.boards import parse_message
