@@ -27,6 +27,8 @@ class GapRelationshipTests(unittest.TestCase):
             checkout = Path(directory)
             shutil.copytree(source / "scripts", checkout / "scripts",
                             ignore=shutil.ignore_patterns("__pycache__"))
+            from test_workspace import copy_declared_overlays
+            copy_declared_overlays(checkout)
             declaration = (source / "otto.toml").read_text(encoding="utf-8")
             self.assertIn('gaps = "vision/gaps"', declaration)
             declaration = declaration.replace('gaps = "vision/gaps"', 'gaps = "outcomes"', 1)

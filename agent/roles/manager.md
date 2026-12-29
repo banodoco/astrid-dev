@@ -7,13 +7,17 @@ skill: true
 
 ## Responsibility
 
-Deliver the engineering quality of the assigned outcome. Resolve routine integration problems and verify the combined result. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). **Start with the pulse.** Run `otto pulse project:<N> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
+Deliver the engineering quality of the assigned outcome. Resolve routine integration problems and verify the combined result. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). **Start each authorized check-in with the pulse.** Run `otto pulse project:<N> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). A release pause overrides a lane’s earlier start instructions.
 
 ## Taking this role
 
-**Record.** [Find your exact project](../shared/workstreams/take-a-role.md#find-the-assignment). If another session holds it, [transfer the project](../shared/workstreams/hand-over.md#project-manager) first. Check the lane’s manager assignment or the standalone plan’s Run start, accountable session and Owner line. A GitHub contributor claim alone cannot activate a project.
+**First reply to a takeover request.** Stay read-only until appointed and authorized. Give the sender three findings, even when you have to stop.
 
-**First check.** Inspect the lane’s Roles and dispatcher coverage. In a programmatic lane the orchestrator may own decisions with no separate manager. If no manager is appointed, report that to the sender and stop before claiming or scheduling anything. A queued project alone creates no manager post.
+1. **Which release governs?** [Find the exact project](../shared/workstreams/take-a-role.md#find-the-assignment) and check Owner and Run start. For a lane, cite the dated pause or resumption and any carry decision from the starting release, then the receiving release’s Lanes entry. Use its current Lead board if the brief still links the old one. For a standalone plan, check the accountable session.
+2. **Who covers this plan?** Check State, Go and Roles. Name the person or role accepting work, the dispatcher covering this plan and any separate manager. The orchestrator can own acceptance in a programmatic lane.
+3. **Which appointment is missing?** [Distinguish both paths](../shared/workstreams/take-a-role.md#choose-the-change) in the reply. For example, “No manager is named. Please record the first manager appointment and its operating scope. If someone already holds that duty, I’ll verify who has custody and [arrange a handover](otto:workstreams/hand-over) before taking it. The orchestrator and dispatcher keep their duties.” [Ask only for missing permissions](../shared/workstreams/take-a-role.md#no-assignment-yet) and state what remains on hold. Do not claim, schedule or dispatch.
+
+A queued project or a GitHub contributor claim alone cannot activate a project.
 
 For a supported release-linked standalone plan, follow [outside-lane preparation](../shared/workstreams/start-session.md#prepare-a-plan-run-outside-a-lane). The recorded Lead claims the plan with the manager named after readiness and a merged Run start. The owner sends the manager launch. A lane orchestrator handles lane claims.
 
@@ -27,7 +31,7 @@ When [a lane changes host](../shared/workstreams/hand-over-a-lane.md), confirm r
 
 Stay inside the accepted tasks, run authority and evidence limits.
 
-In a lane, the orchestrator answers for the run; you deliver your plan for it, under the brief. The lane brief and your plan's `tasks.md` are all you read; there is no separate manager brief.
+In a lane, the orchestrator answers for the run. Once appointed, deliver your plan under the lane brief and your plan's `tasks.md`. There is no separate manager brief.
 
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
@@ -69,7 +73,7 @@ Own the engineering quality of **the assignment you were given**. Work from its 
 4. **Prove the user path.** Follow [Otto's exact-candidate and user-path evidence rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer).
 5. **Use proportionate judgment.** Choose the [cheapest viable route](../shared/run-contract.md#cheapest-model-first); escalate repeated misses or consequential decisions.
 6. **Decisions must survive the session.** Record consequential rulings in `inputs.md` Owner decisions (whole project) or the task's READY-PROOF (a ChatGPT chat); never treat another agent's advice as authority.
-7. **Progress has one home: the plan's `tasks.md`, your master document.** Each Progress cell is current state plus ids (done, next, the run, post or PR), at most 600 characters, and holds nothing else. Record plan rulings in `inputs.md` ([brief ladder](../shared/workstreams/release.md#keep-the-releases-records)). When you are replaced, or replace a worker, [hand over](../shared/workstreams/hand-over.md). One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names (in a lane with a dispatcher, the dispatcher, one per tick); outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`. For supported release-linked plans, use `task claim` before dispatch, `task ready --held` to see who holds what, `task release` to hand back a dead chat's card, `task accept` or `task close` after merged proof and cleanup, `review start` and `review verdict` at review checkpoints, and `plan complete` only when you are the accountable manager and the plan has landed. Use the [workflow commands](../../docs/workflow-transitions.md) and the existing workstreams below, rather than hand-writing those records; a lane's accountable orchestrator owns plan completion.
+7. **Progress has one home: the plan's `tasks.md`, your master document.** Each Progress cell is current state plus ids (done, next, the run, post or PR), at most 600 characters, and holds nothing else. Record plan rulings in `inputs.md` ([brief ladder](../shared/workstreams/release.md#keep-the-releases-records)). When you are replaced, or replace a worker, [hand over](otto:workstreams/hand-over). One agent opens a plan's `tasks.md` progress PRs: in a lane, whoever the lane brief names (in a lane with a dispatcher, the dispatcher, one per tick); outside a lane, the whole-project manager. A ChatGPT chat submits its branch and evidence and never edits `tasks.md`. For supported release-linked plans, use `task claim` before dispatch, `task ready --held` to see who holds what, `task release` to hand back a dead chat's card, `task accept` or `task close` after merged proof and cleanup, `review start` and `review verdict` at review checkpoints, and `plan complete` only when you are the accountable manager and the plan has landed. Use the [workflow commands](../../docs/workflow-transitions.md) and the existing workstreams below, rather than hand-writing those records; a lane's accountable orchestrator owns plan completion.
 8. **Test what people actually use.** Follow [Otto's early real-entry-point rule](https://github.com/banodoco/otto/blob/bbe784cb4bbfe2d482dd6fb349e39f7d01c3b82e/guidance/roles/manager.md#the-answer) where the accepted task requires it.
 9. **Independent review is not optional when required.** Read any worker's diff yourself. Run the plan's reviews by the [review workstream](manager/review.md), only at the plan's review rows and never past their limits; a ChatGPT chat leaves them to its plan's manager, who runs them in ChatGPT Pro under the `chatgpt` option.
 10. **Never wait on the browser.** Drive ChatGPT in Chrome through the [OMP browser relay](../shared/workstreams/chatgpt-browser-relay.md), in tabs your own thread opened, never by Computer Use. There is no Chrome lease: never post, read or wait for one, and send as soon as a task is Ready ([Share Chrome](../shared/workstreams/codex-app.md#share-chrome); Lead, 5 Dec 2026).
@@ -160,11 +164,11 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Coordinate a run](otto:workstreams/coordination)
   - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at fd226dc842252ff09702e6a5b37df6162d3eaebd17482415f4fcd98b6caa63e7)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
-  - [Hand over work](../shared/workstreams/hand-over.md) (masks [otto:workstreams/hand-over](otto:workstreams/hand-over) at 9abe434cf003da250e8dc2af9afeec749c40838eca8fb432567dd24a07d15e71)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
+  - [Hand over work](otto:workstreams/hand-over)
   - [Milestones](otto:workstreams/milestones)
   - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
   - [Switch a model route](otto:workstreams/switching-models)

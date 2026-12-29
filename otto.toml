@@ -43,13 +43,16 @@ ref = "banodoco/VibeComfy"
 "otto:roles/worker" = "workspace:astrid-dev:roles/worker"
 "otto:workstreams/check-in" = "workspace:astrid-dev:shared/workstreams/check-in"
 "otto:workstreams/green" = "workspace:astrid-dev:shared/workstreams/green"
-"otto:workstreams/hand-over" = "workspace:astrid-dev:shared/workstreams/hand-over"
 "otto:workstreams/improve" = "workspace:astrid-dev:shared/workstreams/improve"
 "otto:workstreams/iterate" = "workspace:astrid-dev:shared/workstreams/iterate"
 "otto:workstreams/merge" = "workspace:astrid-dev:shared/workstreams/merge"
 "otto:workstreams/plan" = "workspace:astrid-dev:shared/workstreams/plan"
 "otto:workstreams/release-qualification" = "workspace:astrid-dev:shared/workstreams/release-qualification"
 "otto:workstreams/start-session" = "workspace:astrid-dev:shared/workstreams/start-session"
+
+[guidance.overlays.astrid-handover]
+target = "otto:workstreams/hand-over"
+source = "overlays/hand-over.md"
 
 # Otto supplies bug, idea and question; these are Dev's additional intake forms.
 [issues.types]

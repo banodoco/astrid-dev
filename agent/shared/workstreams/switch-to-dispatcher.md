@@ -39,7 +39,7 @@ Five stages. **Prepare** can be done days ahead and touches no running manager; 
      - the orchestrator's task-merge authority (the Roles text "merge tasks into their plan branch", which `task close --as orchestrator` checks);
      - the Check-ins rows: the managers' rows replaced with one dispatcher row, every 10 minutes.
 2. **Take over (the Lead).** Post one `RULING` on every plan board of the lane, addressed to its manager, whose first body line is `TAKEOVER Plan <N>`. It tells the manager to:
-   - post its HANDOVER, following [hand over work](hand-over.md): each open chat with holder, card, conversation link and branch head;
+   - post its HANDOVER, following [hand over work](otto:workstreams/hand-over): each open chat with holder, card, conversation link and branch head;
    - open no new chat;
    - switch off its own check-in automation (pause it, do not delete it or the thread), and say `check-ins off` in the HANDOVER;
    - then stop.
