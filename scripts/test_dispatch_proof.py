@@ -49,7 +49,7 @@ class HostedProofTests(unittest.TestCase):
         # An empty brief contents read (plain REST): its hash is the permit's.
         self.command = self.stub(d, "command", side_effect=lambda *argv, **kw: (
             json.dumps({"content": ""}) if argv[:2] == ("gh", "api") else ""))
-        self.claim = self.stub(d, "claim", "progress")
+        self.claim = self.stub(d, "claim", side_effect=self.claim_job)
         self.ack = self.stub(d, "acknowledge")
         self.stub(d, "queue", side_effect=lambda *a, **k: dict(self.report, holds=[], candidates=(
             [] if self.claim.called else [(s.plan, s.card, "EMBER")])))
@@ -81,6 +81,11 @@ class HostedProofTests(unittest.TestCase):
         run = d.runner._run
         self.stub(d.runner, "_run", side_effect=lambda cmd, **kw: (
             run(cmd, **kw) if cmd[0] == "git" else self.post(cmd, **kw)))
+
+    def claim_job(self, jobs, _session, state):
+        for job in jobs:
+            d.check_attempt_board(state, job, *d.reservation(job), bind=True)
+        return "progress"
 
     def receipt(self):
         return d.receipts(self.args.state_dir)[0]

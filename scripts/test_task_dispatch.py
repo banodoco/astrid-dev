@@ -100,7 +100,8 @@ class TaskDispatchTests(unittest.TestCase):
         self.report["candidates"] = [("125", "RS1.18", "EMBER"), ("125", "R1.1", "START")]
         self.stub(d, "queue", self.report)
         jobs = iter((replace(self.job, holder="h-one", paths=("docs/one",)),
-                     replace(self.job, holder="h-two", paths=("docs/two",))))
+                     replace(self.job, holder="h-two", paths=("docs/two",),
+                             spec=replace(self.spec, card="R1.1"))))
         self.stub(d, "claim", "progress-url")
         self.stub(d, "run_one")
         self.args.limit = None
@@ -1475,6 +1476,11 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(row["native_terminal"], {"exit": 7, "reply": True})
         self.assertEqual(prompt.with_name("answer.txt").read_text().strip(), message)
         self.assertEqual(d.native_handoff(row)["state"], "failed")
+        prompt.with_name("answer.txt").unlink()
+        prompt.with_name("relay.json").unlink()
+        retained_receipt = d.record(state, job, "RECONCILE")
+        self.assertEqual(d.native_handoffs([retained_receipt])[0]["state"], "failed")
+        self.assertTrue(retained_receipt["native_terminal_at"])
 
     def test_native_reply_observes_silent_exit_at_second_27(self):
         for status in (1, 0):
@@ -1533,6 +1539,21 @@ class TaskDispatchTests(unittest.TestCase):
             self.assertEqual(d.native_reply(job, state, prompt, state, 10, worker_budget=3), message)
         self.assertEqual(clock[0], 4)
         self.assertEqual(d.holder_row(state, job)["native_terminal"], {"exit": 0, "reply": True})
+
+    def test_native_reply_requires_matching_take_for_same_holder_recovery(self):
+        job, prompt = self.native_job(recovery=1)
+        message = "COMMIT docs/a\nProof: test_a.py"
+        state = self.args.state_dir
+
+        def take_and_reply(_):
+            handoff = d.relay(state, job.holder, "worker")
+            for old in (None, "prior-attempt"):
+                with self.assertRaisesRegex(ValueError, "another native attempt"):
+                    d.relay(state, job.holder, "worker", message, attempt=old)
+            d.relay(state, job.holder, "worker", message, attempt=handoff["native_attempt"])
+
+        with patch.object(d.time, "sleep", side_effect=take_and_reply):
+            self.assertEqual(d.native_reply(job, state, prompt, state, d.time.monotonic() + 30), message)
 
     def test_relay_native_command_requires_an_agent_and_an_author(self):
         for argv in (["task_dispatch.py", "--relay-native", "h"],
@@ -4083,8 +4104,10 @@ class TaskDispatchTests(unittest.TestCase):
         with patch.object(d, "command", side_effect=unserved), contextlib.redirect_stderr(io.StringIO()):
             report = d.tick(self.args)
         run.assert_called_once()
-        self.assertEqual(run.call_args.args[0], self.job)
+        running = run.call_args.args[0]
+        self.assertEqual(replace(running, generation=""), self.job)
         receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["generation"], running.generation)
         self.assertEqual((receipt["status"], receipt["holder"], receipt["progress"]),
                          ("CLAIMED", self.job.holder, RESERVATION))
         self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))

@@ -126,6 +126,7 @@ class Job:
     proof_venue: str = ""  # "pack-pr": the card proves on its draft PR's own checks, not a dispatched workflow.
     recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
     reservation_paths: tuple[str, ...] = ()  # Optional plan refinement. Proof still binds the original paths.
+    generation: str = ""  # Durable local execution generation shared by all repositories of the holder.
 
     @property
     def forecast(self):
@@ -805,7 +806,7 @@ def reservation(job):
 def check_holder(job, *, proof=None):
     ctx, board = reservation(job)
     if proof is None:
-        return
+        return ctx, board
     # A reservation remains open after BLOCKED, HOLD and READY-PROOF.
     # Only the original acknowledged author can make this handoff.
     spec = job.spec
@@ -905,17 +906,24 @@ def record(state_dir, job, status, *, child=None, **fields):
     """Atomic handoff for a polling parent. No provider transcript or process environment.
     One receipt per holder: a holder writing several repositories (`job.also`) keeps each other
     repository's row under `also`; `child` records one of those rows."""
+    operation = check_attempt(state_dir, job)
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = state_dir / (job.holder + ".json")
     previous = json.loads(target.read_text()) if target.exists() else {}
     spec = (child or job).spec
     prior = previous if child is None else (previous.get("also") or {}).get(spec.repo, {})
+    if operation:
+        fields.update(generation=job.generation, board_run=operation["board_run"],
+                      board_generation=operation.get("board_generation"))
+        if prior.get("generation") != job.generation:
+            prior = {"progress": prior["progress"]} if "progress" in prior else {}
+
     # The handoff's own durable fields survive each later write of the same receipt: without them a
     # receipt that took the card would forget where its prompt is, when it was due and who is waiting
     # (#6472). A reservation, a take and a reply each prove a different thing.
     for key in ("progress", "base_sha", "native_agent", "prompt", "waiting_since", "take_deadline",
                 "take_until_monotonic", "native_deadline_monotonic", "dispatcher_pid", "taken_at",
-                "native_attempt", "native_terminal"):
+                "native_attempt", "native_terminal", "native_terminal_at", "checkpoint", "observed_model"):
         if key in prior:
             fields.setdefault(key, prior[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
@@ -935,7 +943,8 @@ def record(state_dir, job, status, *, child=None, **fields):
     if child is not None:
         child_store(state_dir, job, spec.repo)(entry)
         return entry
-    others = dict(previous.get("also") or {})
+    same_generation = not operation or previous.get("generation") == job.generation
+    others = dict(previous.get("also") or {}) if same_generation else {}
     for other in job.also:
         others.setdefault(other.spec.repo, record(state_dir, job, "CLAIMED", child=other))
     if others:
@@ -1019,6 +1028,9 @@ def check_native_row(state_dir, row):
     if any(current.get(key) != row.get(key) for key in
            ("prompt", "native_attempt", "dispatcher_pid", "plan", "card", "repo")):
         raise ValueError("native handoff changed, check the current attempt")
+    operation = check_attempt_row(state_dir, current)
+    if operation and (not operation["active"] or modal.liveness(operation["runner"]) != modal.ALIVE):
+        raise ValueError("native handoff producer is no longer the active attempt owner")
     os.kill(current["dispatcher_pid"], 0)  # Liveness only. The receipt and journal bind custody.
 
 
@@ -1031,7 +1043,7 @@ def link_message(prompt, name, message):
         Path(f.name).unlink(missing_ok=True)
 
 
-def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None, process=False):
+def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None, process=False, attempt=None):
     """Take a prompt once or deliver the manually taken handoff's reply once."""
     if not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
         raise ValueError("need a waiting native holder and a unique --agent name")
@@ -1048,12 +1060,18 @@ def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None, pr
                 link_message(prompt, NATIVE_LEDGER, str(Path(ledger).resolve()))
             record_take(prompt, native_agent=agent, identity=modal.runner_identity(), model=model,
                         taken_at=datetime.now(timezone.utc).isoformat(), process_relay=process,
-                        native_attempt=row.get("native_attempt"), holder=holder, repo=row["repo"])
+                        native_attempt=row.get("native_attempt"), holder=holder, repo=row["repo"],
+                        exit=None, reply=None, checkpoint=None, closed=False)
         else:
+            current_attempt = row.get("native_attempt")
+            if (attempt is not None or current_attempt and row.get("recovery")) and attempt != current_attempt:
+                raise ValueError("reply belongs to another native attempt; use the ID returned by the take")
             journal = matching_native_journal(row, prompt, agent)
             if (prompt.with_name("author.txt").read_text() != agent or not message.strip()
                     or len(message.encode()) > 8192):
                 raise ValueError("wrong agent, empty or oversized final message")
+            if journal.get("closed"):
+                raise ValueError("native handoff expired after take, check the supervising pass")
             if (row.get("native_attempt") and not journal) or journal.get("process_relay"):
                 raise ValueError("reply must come from the relay that owns this handoff")
             link_message(prompt, "answer.txt", message)
@@ -1095,9 +1113,10 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
         if not owner.exists():
             raise ValueError("native handoff expired before take, check the supervisor and retained workspace")
         agent = owner.read_text()
-    record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
-           prompt=str(prompt), dispatcher_pid=os.getpid(), taken_at=datetime.now(timezone.utc).isoformat())
     finish_by = time.monotonic() + budget
+    record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
+           prompt=str(prompt), dispatcher_pid=os.getpid(), taken_at=datetime.now(timezone.utc).isoformat(),
+           native_deadline_monotonic=finish_by)
     while True:
         # The relay publishes under this lock. A process reply without its matching
         # terminal record could be an interrupted or stale write.
@@ -1105,16 +1124,21 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
             journal = matching_native_journal(row, prompt, agent)
             terminal = native_terminal(journal)
             if terminal is not None:
-                record(state_dir, job, "RUNNING", child=child, worktree=str(worktree), native_terminal=terminal)
+                record(state_dir, job, "RUNNING", child=child, worktree=str(worktree),
+                       native_terminal=terminal, native_terminal_at=datetime.now(timezone.utc).isoformat(),
+                       checkpoint=journal.get("checkpoint"), observed_model=journal.get("model"))
                 if terminal["exit"] != 0:
                     raise ValueError(
                         f"native author exited {terminal['exit']}; reconcile the worktree before recovery")
                 if not terminal["reply"]:
                     raise ValueError("native author exited 0 without a valid final message; reconcile the worktree")
             if journal and (not journal.get("process_relay") or terminal is not None) and reply.exists():
+                check_attempt(state_dir, job)
                 return reply.read_text()
-        if time.monotonic() >= finish_by:
-            break
+            if time.monotonic() >= finish_by:
+                if journal:
+                    record_take(prompt, closed=True)
+                break
         time.sleep(1)
     raise ValueError("native handoff expired after take, check the parent and worker before recovery")
 
@@ -1202,33 +1226,49 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
     handoff = relay(state_dir, holder, agent, None, ledger=ledger, model=model, process=True)
     prompt, worktree = Path(handoff["prompt"]), Path(handoff["worktree"])
     final = prompt.with_name("final.txt")
+    final.unlink(missing_ok=True)
     log, errs = prompt.with_name("author.log"), prompt.with_name("author.err")
-    # Stream output into its own file so status can show progress while the author runs.
-    record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
-    with open(log, "w", encoding="utf-8") as out, open(errs, "w", encoding="utf-8") as err:
+    process = None
+    with log.open("w", encoding="utf-8") as out, errs.open("w", encoding="utf-8") as err:
         try:
             argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final)
-            completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
-                                       stdout=out, stderr=err, text=True,
-                                       env=native_author_env(handoff.get("model") or model))
+            env = native_author_env(handoff.get("model") or model)
         except (OSError, ValueError):
-            # There is no author to wait for if the command could not start.
-            completed = None
-    status = completed.returncode if completed is not None else 127
-    produced = log.read_text(encoding="utf-8", errors="replace")
+            argv = []
+        if argv:
+            with record_lock(prompt):
+                check_native_row(state_dir, handoff)
+                journal = matching_native_journal(handoff, prompt, agent)
+                if not journal.get("process_relay") or journal.get("closed"):
+                    raise ValueError("native relay no longer owns this handoff")
+                try:
+                    process = subprocess.Popen(argv, cwd=worktree, stdin=subprocess.PIPE, stdout=out,
+                                               stderr=err, env=env, text=True)
+                except OSError:
+                    pass  # The failed launch becomes an observed terminal result below.
+            if process is not None:
+                with process:
+                    record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
+                    process.communicate(handoff["instructions"])
+    status = process.returncode if process is not None else 127
+    output_bytes = log.stat().st_size
     complained = errs.read_text(encoding="utf-8", errors="replace")
-    message = final.read_text(encoding="utf-8", errors="replace") if final.exists() else produced
+    try:
+        message = (final if final.exists() else log).read_text(encoding="utf-8")
+    except UnicodeError:
+        message = ""
     submitted = bool(message.strip()) and len(message.encode()) <= 8192
     with record_lock(prompt):
         check_native_row(state_dir, handoff)
-        if not matching_native_journal(handoff, prompt, agent).get("process_relay"):
+        journal = matching_native_journal(handoff, prompt, agent)
+        if not journal.get("process_relay") or journal.get("closed"):
             raise ValueError("native relay no longer owns this handoff")
         if submitted:
             link_message(prompt, "answer.txt", message)
         # A waiter accepts a process reply only after this atomic write, while
         # holding the same lock. Failure wins even when there is a reply file.
         record_take(prompt, exit=status, reply=submitted,
-                    checkpoint=f"author exited {status} after {len(produced.encode())} bytes of output")
+                    checkpoint=f"author exited {status} after {output_bytes} bytes of output")
     refresh_consumer(state_dir, agent, holder=None)
     if complained:
         print(complained, file=sys.stderr, end="" if complained.endswith("\n") else "\n")
@@ -1463,16 +1503,18 @@ def native_handoff(row, *, now=None):
     replied = replied or bool(terminal and terminal["reply"])
     first_output = journal.get("first_output") or row.get("first_output_at")
     checkpoint = journal.get("checkpoint") or row.get("checkpoint")
-    if log is not None and log.exists() and log.stat().st_size:
-        stat = log.stat()
-        first_output = first_output or datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
-        checkpoint = checkpoint or f"{stat.st_size} bytes of author output"
+    if log is not None:
+        with contextlib.suppress(FileNotFoundError):
+            stat = log.stat()
+            if stat.st_size:
+                first_output = first_output or datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+                checkpoint = checkpoint or f"{stat.st_size} bytes of author output"
     entry = dict(holder=row.get("holder"), plan=row.get("plan"), card=row.get("card"), agent=agent,
                  waited_minutes=waited, take_deadline=row.get("take_deadline"),
                  taken_at=row.get("taken_at") or journal.get("taken_at"), claimed_model=claimed,
                  observed_model=row.get("observed_model") or journal.get("model"), first_output=first_output,
                  checkpoint=checkpoint, terminal_response="delivered" if replied else "none recorded")
-    if terminal and (terminal["exit"] != 0 or not terminal["reply"]):
+    if failed_native_terminal(terminal):
         detail = "with an unusable reply" if terminal["reply"] else "with no usable reply"
         return dict(entry, state="failed", terminal_response=f"author exited {terminal['exit']}",
                     reason=f"{agent} exited (code {terminal['exit']}) {detail}",
@@ -1510,10 +1552,16 @@ def native_handoff(row, *, now=None):
                 next_actor="take it as the supervisor inside the window")
 
 
+def failed_native_terminal(result):
+    return bool(result and (result["exit"] != 0 or not result["reply"]))
+
+
 def native_handoffs(rows, *, now=None):
-    """Every native handoff a set of receipts holds, each as `native_handoff` reads it."""
+    """Show in-progress handoffs and recorded failures that still need reconciliation."""
     return [native_handoff(r, now=now) for row in rows for r in attempt_rows(row)
-            if r.get("status") == "RUNNING" and r.get("transport") == "native" and r.get("prompt")]
+            if r.get("transport") == "native" and r.get("prompt")
+            and (r.get("status") == "RUNNING" or
+                 r.get("status") == "RECONCILE" and failed_native_terminal(r.get("native_terminal")))]
 
 
 # A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
@@ -2027,7 +2075,16 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
 
     tip = job.retry_tip or None
 
+    def guard_worker():
+        check_attempt(state_dir, holder, require_active=True, require_receipt=True)
+        with dev._dev_reads_once():
+            found = check_holder(job)
+            if found and holder.generation:
+                check_attempt_board(state_dir, holder, *found)
+
     def start(sha):
+        if holder.generation:
+            guard_worker()
         if job.expected_base and (sha != (job.retry_tip or job.expected_base)
                                   or remote_base(clone, spec, tip) != job.expected_base):
             raise ValueError("base changed or a previous task branch exists")
@@ -2042,11 +2099,13 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         ledger = {"ledger": job.modal_binding["ledger"]} if job.modal_binding else {}
         record(state_dir, holder, "RUNNING", child=child, base_sha=sha, **ledger)
     def guard_push():
-        check_holder(job)
+        guard_worker()
         if job.expected_base and remote_base(clone, spec, tip) != job.expected_base and not job.integrate:
             raise ValueError("base changed before push")
 
     def handoff(base, head, selectors, worktree, review=None):
+        if holder.generation:
+            guard_worker()
         # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
         # refresh compare the destination with the point where that branch joins it.
         retry = dict(retry_tip=job.retry_tip, fork_base=job.fork_base) if job.retry_tip else {}
@@ -2069,21 +2128,26 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
                          run_attempt=1, proof_deadline=(datetime.now(timezone.utc) + PROOF_WINDOW).isoformat(),
                          authority=job.authority, worktree=str(worktree), **venue)
             # A holder writing several repositories publishes once, after every proof (`resume_proof`).
-            return proof_step(job, state_dir, clone, row, authorize, initial=True,
+            return proof_step(job, state_dir, clone, row, authorize_worker, initial=True,
                               defer=holder is not job or bool(job.also), store=store)
 
     def guard_post(result):
-        check_holder(job)
+        guard_worker()
         if (job.expected_base and result["status"] == "READY-PROOF"
                 and remote_base(clone, spec, result["head_sha"]) != (result["base_sha"] if job.integrate else job.expected_base)):
             raise ValueError("base advanced during proof, integrate and retest")
 
     try:
-        check_holder(job)
+        guard_worker()
         options = {}
+        def authorize_worker():
+            if holder.generation:
+                guard_worker()
+            authorize()
+
         if job.integrate:
             options["integrate"] = lambda base, *a: prove_current(job, clone, job.fork_base or base, *a,
-                                                                  authorize=authorize)
+                                                                  authorize=authorize_worker)
         if job.native:
             budget = job.timeout_seconds if job.timeout_seconds is not None else 2700
             options["native_handoff"] = lambda *a: native_reply(
@@ -2604,6 +2668,10 @@ def recover_runners(folder, base_dir):
                 and dead_runner(r)]
         if not dead:
             continue
+        try:
+            check_attempt_row(folder, receipt)
+        except ValueError:
+            continue  # Conflicting or unverifiable ownership never authorizes recovery.
         for row in dead:
             again = bool(row.get("recovery"))
             changes = dict(status=DIED, reason=f"runner {row['runner']['pid']} is gone and left no terminal receipt",
@@ -3408,6 +3476,9 @@ def claim(jobs, session, state_dir, *, outcome=None):
             s = job.spec
             target = receipt_path(state_dir, job)
             existed = target.exists()
+            if operation := check_attempt(state_dir, job, require_active=True):
+                target_operation = attempt_path(state_dir, s.plan, s.card)
+                save(target_operation, dict(operation, claim_intent=True))
             record(state_dir, job, "CLAIMING")
             if outcome is not None:
                 outcome["touched"].append(job)
@@ -3420,7 +3491,10 @@ def claim(jobs, session, state_dir, *, outcome=None):
                             outcome["touched"].remove(job)
                     raise ValueError(f"claim refused for {s.plan}/{s.card}: {_claim_refusal_summary(receipt)}")
                 reservations.extend(receipt.posted)
-            check_holder(job)
+            with dev._dev_reads_once():
+                found = check_holder(job)
+                if found and job.generation:
+                    check_attempt_board(state_dir, job, *found, bind=True)
 
     if all(job.reserved for job in jobs):
         # A fresh read after preparation, shared only by this read-only batch.
@@ -3664,6 +3738,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
         raise ValueError("need a reviewed product head, unchanged scope, focused proof and no outstanding claims")
     job = SimpleNamespace(spec=spec, holder=row["holder"])
     ctx, board = reservation(job)
+    guard_recorded_attempt(args.state_dir, row, job, (ctx, board))
     dispatcher = plan_dispatcher(ctx)
     if not dispatcher or dispatcher["session"] != permit["session"]:
         raise ValueError("wrong dispatcher for task acceptance")
@@ -3703,7 +3778,8 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
     def guard():
         current()
         check_permit(args, permit)
-        check_holder(job)
+        found = check_holder(job)
+        guard_recorded_attempt(args.state_dir, row, job, found)
 
     if "forward_sha" in row:
         event = row.get("forward_event", "workflow_dispatch")
@@ -3742,6 +3818,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
     persist(status="INTEGRATING")
 
     def accept(ws, progress_branch):
+        guard_recorded_attempt(args.state_dir, row, job)
         persist(closure_branch=progress_branch)
         outcome = invoke(ws, "task-accept", argv)
         if not outcome.ok:
@@ -4226,8 +4303,13 @@ def resume_proof(args, permit, holder):
             others.append(dict(job=proof_job(permit, holder, state, part, spec, grant),
                                clone=args.base_dir / spec.repo.split("/")[1], row=state,
                                store=child_store(folder, job, repo)))
+        def authorize_proof():
+            guard_recorded_attempt(folder, row, job)
+            authorize_refresh(args, permit, job.spec)
+
+        check_attempt_row(folder, row)
         return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
-                          lambda: authorize_refresh(args, permit, job.spec), others=others, initial=resumed)
+                          authorize_proof, others=others, initial=resumed)
 
 
 def proof_job(permit, holder, row, part, spec, grant=None):
@@ -4370,6 +4452,119 @@ def try_lock(lock):
         raise AdmissionBusy(lock_holder(lock)) from exc
 
 
+def attempt_path(folder, plan, card):
+    # Plan and lane invocations, transports and all generations share one card key.
+    # An edited board or run cannot evade a competing pass's lock.
+    key = json.dumps([runner.RECORDS_PROOF_REPO.casefold(), str(plan).lstrip("0"), card])
+    return folder / "attempts" / (hashlib.sha256(key.encode()).hexdigest() + ".json")
+
+
+@contextlib.contextmanager
+def attempt_claim(folder, job):
+    spec = job.spec
+    target = attempt_path(folder, spec.plan, spec.card)
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with target.with_suffix(".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError(f"{spec.plan}/{spec.card}: attempt already owns the card") from exc
+        if target.exists():
+            previous = read_record(target)
+            if not isinstance(previous, dict) or type(previous.get("active")) is not bool:
+                raise ValueError(f"{spec.plan}/{spec.card}: unreadable prior attempt ownership")
+            if previous["active"]:
+                if modal.liveness(previous.get("runner")) != modal.GONE:
+                    raise ValueError(f"{spec.plan}/{spec.card}: prior attempt ownership is active or unverified")
+                if previous.get("claim_intent"):
+                    holder = previous.get("holder")
+                    if not isinstance(holder, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", holder):
+                        raise ValueError(f"{spec.plan}/{spec.card}: unreadable prior attempt holder")
+                    receipt = read_record(folder / (holder + ".json"))
+                    if (not isinstance(receipt, dict) or receipt.get("generation") != previous.get("generation")
+                            or not check_attempt_row(folder, receipt, verify_board_generation=False)):
+                        raise ValueError(f"{holder}: missing matching receipt after interrupted claim")
+                    if receipt["status"] in ACTIVE and not never_started(receipt):
+                        raise ValueError(f"{holder}: prior attempt still needs reconciliation")
+        owned = replace(job, generation=uuid.uuid4().hex)
+        operation = dict(generation=owned.generation, holder=job.holder, plan=spec.plan, card=spec.card,
+                         board=spec.board_url, board_run=spec.run_id, runner=modal.runner_identity(), active=True)
+        save(target, operation)
+        try:
+            yield owned
+        finally:
+            # Leave a changed generation for inspection. The OS may release the
+            # lock after a crash even while an author remains alive.
+            current = read_record(target)
+            if isinstance(current, dict) and current.get("generation") == owned.generation:
+                save(target, dict(current, active=False))
+
+
+def check_attempt_row(folder, row, *, verify_board_generation=True):
+    target = attempt_path(folder, row["plan"], row["card"])
+    if not row.get("generation"):
+        if target.exists():
+            raise ValueError(f"{row['holder']}: missing attempt generation")
+        return None  # Legacy receipts with no operation keep their existing custody checks.
+    current = read_record(target)
+    fields = ("generation", "holder", "plan", "card", "board", "board_run")
+    if not isinstance(current, dict) or any(row.get(key) != current.get(key) for key in fields):
+        raise ValueError(f"{row['holder']}: stale attempt generation")
+    if verify_board_generation and row.get("board_generation") != current.get("board_generation"):
+        raise ValueError(f"{row['holder']}: stale board reservation generation")
+    if current.get("active") and modal.liveness(current.get("runner")) == modal.UNKNOWN:
+        raise ValueError(f"{row['holder']}: attempt ownership is unverified")
+    return current
+
+
+def check_attempt(folder, job, *, require_active=False, require_receipt=False):
+    if not job.generation:
+        return None
+    spec = job.spec
+    current = read_record(attempt_path(folder, spec.plan, spec.card))
+    expected = dict(generation=job.generation, holder=job.holder, plan=spec.plan, card=spec.card,
+                    board=spec.board_url, board_run=spec.run_id)
+    if (not isinstance(current, dict) or any(current.get(key) != value for key, value in expected.items())
+            or require_active and (not current.get("active")
+                                   or current.get("runner") != modal.runner_identity())):
+        raise ValueError(f"{job.holder}: stale attempt generation")
+    if require_receipt:
+        row = holder_row(folder, job)
+        if row.get("generation") != job.generation:
+            raise ValueError(f"{job.holder}: no matching claimed receipt")
+        check_attempt_row(folder, row)
+    return current
+
+
+def board_generation(job, ctx, board):
+    """Match the current board's canonical run and exact open reservation comment."""
+    spec = job.spec
+    if dev._dev_board_run(ctx.workspace, board) != spec.run_id:
+        raise ValueError(f"{job.holder}: canonical board run changed")
+    entries = dev._dev_holder_reservations(ctx, board, spec.card, job.holder)
+    matching = [str(item["id"]) for item, answer in entries if not answer and item.get("id")]
+    if len(matching) != 1:
+        raise ValueError(f"{job.holder}: no unique active board reservation generation")
+    return matching[0]
+
+
+def check_attempt_board(folder, job, ctx, board, *, bind=False):
+    generation = board_generation(job, ctx, board)
+    operation = check_attempt(folder, job, require_active=bind)
+    if bind and operation.get("board_generation") is None:
+        spec = job.spec
+        save(attempt_path(folder, spec.plan, spec.card), dict(operation, board_generation=generation))
+    elif operation.get("board_generation") != generation:
+        raise ValueError(f"{job.holder}: stale board reservation generation")
+
+
+def guard_recorded_attempt(folder, row, job, custody=None):
+    operation = check_attempt_row(folder, row)
+    if operation:
+        if operation.get("board_generation") != board_generation(job, *(custody or reservation(job))):
+            raise ValueError(f"{job.holder}: stale board reservation generation")
+
+
 def bind_proof(args):
     """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
     publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
@@ -4433,7 +4628,9 @@ def bind_step(args, permit, row):
     proof = dict(row, worker_base=base, worker_sha=row.get("worker_sha", head))
 
     def guard(published=None):
-        dispatcher = plan_dispatcher(reservation(job)[0])
+        custody = reservation(job)
+        guard_recorded_attempt(folder, row, job, custody)
+        dispatcher = plan_dispatcher(custody[0])
         if not dispatcher or dispatcher["session"] != permit["session"]:
             raise ValueError("wrong dispatcher for binding an external proof")
         authorize_refresh(args, permit, spec)
@@ -4615,6 +4812,7 @@ def bind_reviewed(args, permit, row, grant):
     target = binding_path(folder, holder)
 
     def guard(published=None):
+        guard_recorded_attempt(folder, row, job)
         dispatcher = plan_dispatcher(reservation(job)[0])
         if not dispatcher or dispatcher["session"] != permit["session"]:
             raise ValueError("wrong dispatcher for binding a reviewed delivery")
@@ -4701,6 +4899,11 @@ def tick(args):
         # Require the same clean checkout at the current main the execute path already requires.
         current()
         return queue(args)
+    with contextlib.ExitStack() as attempts:
+        return dispatch_tick(args, attempts)
+
+
+def dispatch_tick(args, attempts):
     folder = args.state_dir
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     # Reaping is destructive, so only a pass that will execute runs a reap — never a read-only
@@ -4845,6 +5048,8 @@ def tick(args):
                     if conflict := reservation_conflict(job, active):
                         report.setdefault("reservation_conflicts", {})[key] = conflict
                         raise ValueError("reserved path overlap")
+                    if args.execute:
+                        job = attempts.enter_context(attempt_claim(folder, job))
                     jobs.append(job)
                     active.extend(dict(repo=c.spec.repo, paths=c.forecast, holder=job.holder, status="PREPARED")
                                   for c in job.repositories)
@@ -5023,6 +5228,8 @@ def main():
     parser.add_argument("--native-model", metavar="MODEL",
                         help="with --take-native, --reply-native or --relay-native: the model the taker "
                              "reports it runs, kept beside the claimed model for a later reader")
+    parser.add_argument("--native-attempt", metavar="ID",
+                        help="with --reply-native: ID returned by the take, required for a same-holder recovery")
     parser.add_argument("--author", metavar="CMD",
                         help="with --relay-native: the author command to run, with {prompt}, {worktree}, "
                              "{holder} and {final} filled from the handoff")
@@ -5080,6 +5287,8 @@ def main():
         parser.error("--next-wake belongs to --supervise")
     if args.native_model is not None and not relaying:
         parser.error("--native-model belongs to --take-native, --reply-native or --relay-native")
+    if args.native_attempt is not None and args.reply_native is None:
+        parser.error("--native-attempt belongs to --reply-native")
     if args.relay_native is not None and not args.author:
         parser.error("--relay-native needs --author")
     if args.author and args.relay_native is None:
@@ -5112,7 +5321,7 @@ def main():
             else:
                 report = relay(args.state_dir, args.take_native or args.reply_native, args.agent,
                                None if args.take_native else sys.stdin.read(8193), ledger=args.native_ledger,
-                               model=args.native_model)
+                               model=args.native_model, attempt=args.native_attempt)
         elif args.supervise is not None:
             report = announce_consumer(args.state_dir, args.agent, lane=args.lane, model=args.supervise,
                                        next_wake=args.next_wake)
