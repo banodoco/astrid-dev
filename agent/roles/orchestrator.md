@@ -236,7 +236,7 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Review and merge a pull request](../shared/workstreams/merge.md) (masks [otto:workstreams/merge](otto:workstreams/merge) at 0b11282566c02c55d2f87cf46ede12901cd71e79dec60655de2139048f45ba0e)
   - [Sweep the contribution queue](otto:workstreams/queue-sweep)
 - [Move work to another release](../shared/workstreams/move-to-release.md)
-- [Plan a new Astrid project](../shared/workstreams/plan.md) (masks [otto:workstreams/plan](otto:workstreams/plan) at 82c2ee17795ca215b566be303a035ed6bc6d969bc9c3759af0a873923c171f8b)
+- [Plan a new Astrid project](../shared/workstreams/plan.md) (masks [otto:workstreams/plan](otto:workstreams/plan) at 3decdb28e9767ba90481325f7a0a71974645e2f064048f8a8bc0f0da3abf3f3a)
   - [Assess task difficulty](../shared/workstreams/assess-task-difficulty.md)
   - [Amend an existing plan](otto:workstreams/amend-plan)
   - [Battle-test a flagship abstraction](otto:workstreams/battle-test)
