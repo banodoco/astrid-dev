@@ -73,10 +73,13 @@ The [review assignments](../../../pulse-reviews.toml) cover only Steerable Motio
 and its Release 19 supervisor. Use current main with the pinned Otto. The lane
 keeps its existing board run. Leave dispatch permits and wake schedules alone.
 
-On the assigned lane host, after the normal trusted claim, use the actual
-scheduled slot and session. A slot looks like
-`slot:steerable-motion-orchestrator@YYYY-MM-DDTHH:MM:SSZ`. Never manufacture
-a claim or slot. Check the sender at deployment and takeover.
+On the assigned lane host use the actual scheduled slot and session. A slot
+looks like `slot:steerable-motion-orchestrator@YYYY-MM-DDTHH:MM:SSZ`.
+Make the normal trusted reservation on the lane issue at the scheduled wake.
+Otto checks the latest standalone `CLAIM orchestrator@<instance-id>` and
+rejects one posted more than five minutes before the slot. A line embedded
+in a STATUS cannot serve as that reservation. Never manufacture a claim or
+slot. Check the sender at deployment and takeover.
 
 ```sh
 role=steerable-motion-orchestrator
