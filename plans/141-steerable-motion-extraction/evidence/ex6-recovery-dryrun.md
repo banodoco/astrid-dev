@@ -36,13 +36,13 @@ SRC=https://github.com/banodoco/Steerable-Motion; PR98=63baf4d7e22bab92e84e4a2fc
 LEGACY=1b18a647f70528076156d6b9867d4684bab0e148; W=/tmp/ex6/work; mkdir -p $W; cd $W
 git ls-remote $SRC refs/pull/98/head                                   # → 63baf4d7…
 git clone $SRC pr98 && git -C pr98 checkout --detach $PR98             # transition draft
-git init --bare sim.git && git -C sim.git fetch origin '+refs/heads/*:refs/heads/*'
+git init --bare sim.git && git -C sim.git remote add origin $SRC && git -C sim.git fetch origin '+refs/heads/*:refs/heads/*'
 git -C sim.git update-ref refs/heads/main "$(git -C sim.git rev-parse refs/heads/release/19/main)"
 git -C sim.git update-ref refs/heads/legacy-1b18a647 $LEGACY && git -C sim.git symbolic-ref HEAD refs/heads/main
 git clone sim.git fresh && git -C fresh show HEAD:pack.yaml            # successor fresh install
 git clone --no-checkout sim.git legacy && git -C legacy switch --detach $LEGACY
 git clone $SRC comfy/custom_nodes/Steerable-Motion && git -C comfy/custom_nodes/Steerable-Motion switch --detach $LEGACY
-cp -a comfy/custom_nodes/Steerable-Motion comfy/backup/Steerable-Motion        # backup
+mkdir -p comfy/backup && cp -a comfy/custom_nodes/Steerable-Motion comfy/backup/Steerable-Motion   # backup
 git -C comfy/custom_nodes/Steerable-Motion remote set-url origin $W/sim.git
 git -C comfy/custom_nodes/Steerable-Motion fetch origin && git -C comfy/custom_nodes/Steerable-Motion checkout --force --detach origin/main
 mv comfy/custom_nodes/Steerable-Motion comfy/custom_nodes/.astrid-broken       # Manager update broke it

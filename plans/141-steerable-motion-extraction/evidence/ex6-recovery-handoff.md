@@ -29,13 +29,20 @@ recovery result, which resolves the frozen `1b18a647`, not the successor.
 
 ## Migration checklist
 
-The [README rehearsal](legacy-readme.md#rehearsal-and-publication-checks) run from the opening
-notice on a fresh clone and on a simulated-updated clone. Each step is a check with its observed
-result; the full verbatim transcript is in [Legacy restore results](#legacy-restore-results).
+The [README rehearsal](legacy-readme.md#rehearsal-and-publication-checks) starts from the
+transition draft [`#98`](https://github.com/banodoco/Steerable-Motion/pull/98) (`63baf4d7`),
+which carries the opening notice and the frozen `1b18a647` SHA, then runs on a fresh clone and on
+a simulated-updated clone. Each step is a check with its observed result; the full verbatim
+transcript is in [Legacy restore results](#legacy-restore-results).
 
-- [x] **Opening notice resolves.** The successor README's notice links the in-page
-  `#use-the-original-comfyui-version` heading; the legacy section below it carries the frozen
-  `1b18a647` clone, `switch --detach`, `rev-parse HEAD`, requirements and demo links.
+- [x] **Opening notice resolves in the draft, not the successor README.** The notice and the
+  frozen `1b18a647` SHA live only in draft `#98` (`63baf4d7`), whose README links the in-page
+  `#use-the-original-comfyui-version` heading and carries the frozen `1b18a647` clone,
+  `switch --detach`, `rev-parse HEAD`, requirements and demo links. The successor README at
+  `release/19/main@6e772d0a` is the Astrid pack README (`# H3 audiovisual transformations`): it
+  has no opening recovery notice and no frozen SHA, so the rehearsal never reports the simulated
+  successor as exposing the notice link, and the default-branch README cutover that would publish
+  it is held out under `EX-2a`.
 - [x] **Fresh clone is the Astrid pack.** `git clone <simulated main>` → `pack.yaml`
   `schema_version: 3`, `id: steerable_motion`; `SteerableMotion.py` absent.
 - [x] **Recovery from the frozen source.** `git clone --no-checkout … && switch --detach
