@@ -205,7 +205,8 @@ class AdmissionTests(unittest.TestCase):
     def test_timeout_keeps_position_not_authority_and_foreground_remains_nonblocking(self):
         with patch.object(d, "ADMISSION_WAIT", 0.06), patch.object(d, "ADMISSION_POLL", 0.01):
             timeout = self.local([*self.argv, "--queue-admission"])
-        self.assertIn("expired", timeout["deferred"])
+        self.assertEqual(timeout["deferred"], "admission busy, retry next pass")
+        self.assertTrue(timeout["admission_turn"]["wait_expired"])
         pending, = d.admission_queue(self.state)
         self.assertEqual(pending["state"], "pending")
         for flag in ("--execute", "--preflight"):

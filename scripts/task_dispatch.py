@@ -4806,8 +4806,10 @@ def wait_for_admission(args, lock, permit):
             if now >= deadline:
                 row.update(owner=None)
                 save(path, rows)
-                raise TurnDeferred("admission wait expired, pending next authorized pass", scope=scope,
-                                   transport=transport, since=row["since"], lock_holder_pid=lock_holder(lock))
+                # The schedule-bound Pulse observer recognizes this exact deferral.
+                raise TurnDeferred("admission busy, retry next pass", scope=scope, transport=transport,
+                                   since=row["since"], state="pending", wait_expired=True,
+                                   lock_holder_pid=lock_holder(lock))
             if not any(live_waiter(r, now) for r in rows[:rows.index(row)]):
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
