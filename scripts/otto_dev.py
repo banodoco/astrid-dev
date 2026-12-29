@@ -2460,6 +2460,9 @@ def _dev_api_send(method, endpoint, payload=None):
 
         payload = json.dumps(payload, ensure_ascii=True).encode("ascii")
     read = method == "GET" and payload is None
+    if method != "GET":
+        # A Dev write may change a board; drop the cached comment read so the next scan walks fresh.
+        _dev_forget_comments()
     if (read and gh_cache.enabled()
             and getattr(_api, "__module__", None) == "otto.effects"):
         return gh_cache.get(endpoint)
@@ -2668,9 +2671,33 @@ def _dev_board(ctx, *, missing=False, allow_closed=False, title=None, number=Non
     return board
 
 
+# A board's comment list is walked many times in one command — once per card, per holder check, per
+# acceptance — and each walk is a full `gh api --paginate` of the same, unchanged board: one
+# `--native-parent` pass walked `#6316` about 48 times at 5-12 s each and wedged (RM#22/8174339710).
+# Cache each board's comments for the life of this process (a pass is one process). Every write drops
+# the cache, so a caller's read-back after its own post, and the next card, both walk fresh.
+_DEV_COMMENTS: dict[str, tuple] = {}
+_DEV_COMMENTS_LOCK = threading.Lock()
+
+
+def _dev_forget_comments():
+    """Drop every cached comment read. Called on any Dev write, so a post is never masked by a cached
+    pre-post read."""
+    with _DEV_COMMENTS_LOCK:
+        _DEV_COMMENTS.clear()
+
+
 def _dev_comments(ctx, board):
+    """This board's comments, walked at most once per process (`_dev_forget_comments` clears it on a
+    write). The tuple is shared, so callers must treat it as read-only."""
     endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
-    return tuple(_dev_pages(endpoint))
+    with _DEV_COMMENTS_LOCK:
+        cached = _DEV_COMMENTS.get(endpoint)
+    if cached is not None:
+        return cached
+    pages = tuple(_dev_pages(endpoint))
+    with _DEV_COMMENTS_LOCK:
+        return _DEV_COMMENTS.setdefault(endpoint, pages)
 
 
 def _dev_parse_message(workspace, body):
@@ -2796,6 +2823,16 @@ def _dev_send_unconfirmed(marker):
 
 
 def _dev_comment(ctx, board, document, marker, replace=None):
+    """Post or update one board comment. The Otto-effect post does not pass through `_dev_api_send`,
+    so the cached comment read is dropped on the way out here: the caller's own read-back and the next
+    card both walk fresh."""
+    try:
+        return _dev_post_comment(ctx, board, document, marker, replace)
+    finally:
+        _dev_forget_comments()
+
+
+def _dev_post_comment(ctx, board, document, marker, replace=None):
     from otto.effects import comment_issue, logical_board_comment
 
     # The Otto marker is an idempotency key, not evidence that an arbitrary

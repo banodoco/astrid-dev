@@ -1417,8 +1417,14 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
                              start_ref: str | None = None, native: bool = False) -> str:
     author = {"muse": "Muse Ember", "codex": "Codex Astra", "codex-bound": "Codex",
               "deepseek-flash": "DeepSeek Flash"}.get(provider, "supervised native")
+    # An author whose Git metadata is read-only — a native subagent, or Codex under its
+    # `workspace-write` sandbox — must leave its edits in the worktree: the runner commits exactly the
+    # files the author's reply names, so the base SHA the runner checks after it returns is unchanged.
+    # Telling that author to commit would ask for something the read-only Git check refuses
+    # (RM#22/8176423295); only an author that owns its Git metadata is told to commit on the branch.
+    read_only_git = native or provider in {"codex", "codex-bound"}
     instruction = ("Leave edits uncommitted. The controller owns Git metadata. Work only in this worktree."
-                   if native else f"Commit on {task_branch}, cut from that SHA.")
+                   if read_only_git else f"Commit on {task_branch}, cut from that SHA.")
     return (
         f"You are {holder}, the {author} author of ONE task of the {spec.lane} lane, "
         f"created by dispatcher {spec.lane}-deployer-manager. "
@@ -1433,7 +1439,7 @@ def build_task_start_message(spec: CardSpec, holder: str, base_sha: str, task_br
         f"{instruction} Open no pull request.\n"
         f"Focused tests: {spec.proof}. Run them in this workspace first. "
         f"{INTEGRATION_LOCAL_NOTE if '-m integration' in spec.proof else ''}"
-        f"{_proof_instruction(spec, native=native)}\n"
+        f"{_proof_instruction(spec, native=read_only_git)}\n"
         f"Board: {spec.board_url} (to: {spec.orchestrator}). "
         f"Do not post on GitHub or push branches yourself; the runner pushes your branch and "
         f"posts READY-PROOF or BLOCKED when you finish, "
@@ -2174,14 +2180,14 @@ def run_card(
         stage = "worktree creation (check for an existing local task branch)"
         local_tip = _run([*base_git, "rev-parse", "--verify", "--quiet", f"refs/heads/{task_branch}"],
                          check=False).stdout.strip()
-        pushed_tip = task_tip or (_run([*base_git, "rev-parse", f"refs/remotes/origin/{task_branch}"],
-                                       check=False).stdout.strip() if has_remote else "")
-        # Never checkout over another writer or reset a branch retained for recovery. A local ref no
-        # worktree holds, and that is not the pushed tip, is only debris from a runner that died
-        # before its own cleanup, and `worktree add -b` would refuse it forever (exit 255): reset
-        # that stale branch to the start ref instead, so the claim can still run.
-        stale = bool(local_tip and local_tip != pushed_tip and not worktree_holding(base_git, task_branch))
-        _run([*base_git, "worktree", "add", "--no-track", "-B" if stale else "-b", task_branch,
+        # Never checkout over another writer: a local branch another worktree holds is left alone, so
+        # `worktree add -b` refuses it, as it should. Any local ref no worktree holds is reset to the
+        # start ref with `-B`: debris from a runner that died before its own cleanup — which `-b` would
+        # refuse forever (exit 255) — and, critically, the branch WIP-preserve already pushed, whose
+        # local ref equals `origin/task/...` (RM#22/8176722886). Resetting it is a no-op when the local
+        # ref already sits at the start ref, so reusing it is safe.
+        reusable = bool(local_tip and not worktree_holding(base_git, task_branch))
+        _run([*base_git, "worktree", "add", "--no-track", "-B" if reusable else "-b", task_branch,
               str(worktree_path), start_ref])
         created = True
         base_sha = head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
