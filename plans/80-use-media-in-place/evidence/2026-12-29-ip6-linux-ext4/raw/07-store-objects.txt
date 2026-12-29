@@ -1,0 +1,6 @@
+# CAS objects: apparent and allocated (st_blocks*512) bytes
+c868ec82558c5eda03fbd3be897c465ac47d01607b1d8f28a217bb9c296e14 apparent=70338 allocated=73728
+4abfc004754239a72d70d6e85549d15ec869de0d2e254519e451732db6227f apparent=68587 allocated=69632
+df5da3e29467c30a5388123265a484e27f4f124588a2f7a7c413974fe6e423 apparent=4096 allocated=4096
+028d516ee24b82be1746ee9cd9094ce1a44e89fce2737d66fa9ede68708247 apparent=69763 allocated=73728
+total_allocated_bytes=245760

@@ -1,0 +1,19 @@
+$ git -C /home/ec2-user/astrid/ip6-runtime rev-parse HEAD
+cd577e90d7c0d0ae37469015839bcdb5fedd46b1
+$ git -C /home/ec2-user/astrid/ip6-agent rev-parse HEAD
+9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+$ df -T /
+/dev/root      ext4 100476656 53882760  46577512  54% /
+# RUNTIME_MAX_OBJECT_BYTES=200000 (lowered for this proof)
+
+{
+  "endpoint": "http://127.0.0.1:37477",
+  "door_endpoint": "http://127.0.0.1:45941",
+  "realm_id": "47b1e40bd5b34ce6b6e64125c9da04ec",
+  "actor_id": "owner",
+  "credential_file": "/home/ec2-user/astrid/ip6-proof/scratch/support/credentials/owner.token",
+  "runtime_instance_id": "21d25486c34b4e28acaa0e4f9935179e",
+  "schema_digest": "sha256:e8aa4991de8f2102f9e66dc64f23fa4a22ba8107122c6cb5b8849a1cda8dd42e",
+  "runtime_checkout": "/home/ec2-user/astrid/ip6-runtime",
+  "agent_checkout": "/home/ec2-user/astrid/ip6-agent"
+}

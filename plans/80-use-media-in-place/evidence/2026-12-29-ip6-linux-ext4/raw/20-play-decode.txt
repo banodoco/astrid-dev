@@ -1,0 +1,36 @@
+# clips the reopened timeline holds
+{"clip_id": "a", "track": "V1", "at": 0.0, "hold": 2.0, "asset_id": "media-77f02d3a021b489f8ca05cdab61f623f", "source_object_id": "sha256:dc028d516ee24b82be1746ee9cd9094ce1a44e89fce2737d66fa9ede68708247"}
+{"clip_id": "b", "track": "V1", "at": 2.0, "hold": 2.0, "asset_id": "media-95edc9448cb143568f5fccb706f268c7", "source_object_id": "sha256:854abfc004754239a72d70d6e85549d15ec869de0d2e254519e451732db6227f"}
+
+# play check: sha256:854abfc004754239a72d70d6e85549d15ec869de0d2e254519e451732db6227f  file=scratch/realm/cas/sha256/85/4abfc004754239a72d70d6e85549d15ec869de0d2e254519e451732db6227f  exists=True
+  {
+      "programs": [
+  
+      ],
+      "streams": [
+          {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 320,
+              "height": 240
+          }
+      ]
+  }
+  decode_frames_rc=0 stderr=
+
+# play check: sha256:dc028d516ee24b82be1746ee9cd9094ce1a44e89fce2737d66fa9ede68708247  file=scratch/realm/cas/sha256/dc/028d516ee24b82be1746ee9cd9094ce1a44e89fce2737d66fa9ede68708247  exists=True
+  {
+      "programs": [
+  
+      ],
+      "streams": [
+          {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 320,
+              "height": 240
+          }
+      ]
+  }
+  decode_frames_rc=0 stderr=
+
