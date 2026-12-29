@@ -449,13 +449,25 @@ def normalise_board_poster() -> str | None:
 
 
 
+def _managed_slot(message, slot):
+    """Only the assignment's staged slot can use the managed check-in sender."""
+    from otto.pulse_review_cli import _routes, writer
+    workspace = get_workspace()
+    route = _routes(workspace).get(message.from_role)
+    if route and os.getenv("OTTO_PULSE_REVIEWS") != "off":
+        binding = route.binding(workspace, slot)
+        if writer.active_pass(workspace.root, binding):
+            return binding
+    return None
+
+
 def post_report(args, identity, board, text):
     """Use Otto's slot ids, readback and replay-safe writer for scheduled reports."""
     from otto.boards import (BoardMessage, default_board_reader, format_message, parse_message,
                              post_message, read_messages)
     from otto.comms import plan_checkin, plan_dive_record, reconcile_posted, require_log_home
     from otto.checkin import parse_checkin
-    from otto.send import SendError
+    from otto.pulse_review_cli import writer
     from board_progress import check_continuity, commitments
 
     # A host may export the App's bare slug. Canonicalise it at the read, so the
@@ -481,8 +493,7 @@ def post_report(args, identity, board, text):
     else:
         fields = parse_checkin(text)
         message_id = f"checkin:{config.name}:{role}:{fields['slot']}"
-    # Keep both routing fields. The pinned comms CLI omits to_session and
-    # consequently fails Otto's own format_message before a provider write.
+    # Keep both routing fields and the thread this report is answering.
     message = BoardMessage(run=run, message_id=message_id, from_role=role, from_session=session,
                            to_role=args.to, to_session=args.to_session, message_type=args.type,
                            reply_to=None if args.reply_to == "none" else args.reply_to, body=text)
@@ -498,16 +509,29 @@ def post_report(args, identity, board, text):
     # create a conflicting local binding, even on a pin predating the guard.
     check_root_run(reader.get_issue(repo, board), repo, board, run)
     records = read_messages(reader, repository=repo, root_issue=board, run=run, extra_types=extra)
+    binding = None
+    if (args.type == "STATUS" and fields["state"] != "failed"
+            and "pulse-sender: blocked" not in text.splitlines()):
+        binding = _managed_slot(message, fields["slot"])
+    root = get_workspace().root
     previous = reconcile_posted(records, message_id, text)
     if previous.found:
         matches = [m for m, _ in records if m.message_id == message_id]
         if len(matches) != 1 or any(getattr(matches[0], k) != getattr(message, k)
                                     for k in ("from_role", "to_role", "message_type", "run")):
             raise ValueError(f"{message_id} has conflicting routing or duplicates, reconcile before retry")
-        if not previous.same:
+        if binding:
+            frozen = writer.frozen_slot(root, binding)
+            if (not frozen or not frozen.get("url") or frozen["base_body"] != text
+                    or not reconcile_posted(records, message_id, frozen["body"]).same
+                    or any(getattr(matches[0], k) != getattr(message, k)
+                           for k in ("from_session", "to_session", "reply_to"))):
+                raise ValueError(f"{message_id} already occupied, reconcile managed receipt before retry")
+        elif not previous.same:
             raise ValueError(f"{message_id} already has different content, reconcile before retry")
         print(f"{message_id} already posted on {repo}#{board}")
         return 0
+    silent = False
     if args.type == "STATUS":
         check_continuity(records, role, text)
         if args.pulse:
@@ -519,11 +543,46 @@ def post_report(args, identity, board, text):
             plan = plan_checkin(recent, workspace=config.name, role=role, slot=fields["slot"],
                                 fields=fields, body=text.partition("\n")[2])
             if not plan.post and recent and commitments(recent[0][0].body, errors=[]) == commitments(text):
-                print(plan.line)
+                silent = True
+    if binding:
+        from dataclasses import replace
+        from types import SimpleNamespace
+        from otto.pulse_review_cli import checkin_sender, review_binding
+        context = SimpleNamespace(role=role, actor=role, actor_session=session, repo=repo, issue=board,
+                                  run=run, slot=fields["slot"], to=args.to, to_session=args.to_session)
+        workspace = get_workspace()
+        with checkin_sender(context, workspace):
+            # Recheck the real claim, host, mailbox, recipient and sender immediately before freezing.
+            if review_binding(context, workspace, config) != binding:
+                raise ValueError("managed check-in changed, read the slot again")
+            def validate(body):
+                candidate = replace(message, body=body)
+                if parse_message(format_message(candidate, extra_types=extra), extra_types=extra) != candidate:
+                    raise ValueError("managed report did not survive the board round trip")
+                post_message(repo, board, candidate, run=run, actor=role, actor_session=session,
+                             extra_types=extra).needed()
+            frozen = writer.freeze(root, binding, text, force=not silent, preflight=validate)
+            if frozen:
+                url = _publish_report(repo, board, replace(message, body=frozen["body"]), extra)
+                writer.settle(root, binding, url)
+                print(url)
                 return 0
+            if not silent:
+                raise ValueError("managed review unavailable, reconcile before posting this slot")
+            writer.settle_silent(root, binding)
+    if silent:
+        print(plan.line)
+        return 0
+    print(_publish_report(repo, board, message, extra))
+    return 0
+
+
+def _publish_report(repo, board, message, extra):
+    from otto.boards import post_message
+    from otto.send import SendError
     # A new slot requires an initial send. Otto's reconcile-only mode
     # rejects absent operations as pending, even on a pristine log.
-    options = dict(run=run, actor=role, actor_session=session, extra_types=extra)
+    options = dict(run=message.run, actor=message.from_role, actor_session=message.from_session, extra_types=extra)
     effect = post_message(repo, board, message, **options)
     effect.needed()
     try:
@@ -539,10 +598,9 @@ def post_report(args, identity, board, text):
         effect.needed()
         effect.apply()
     result = effect.confirmed_result()
-    if not result:
-        raise ValueError(f"unverified {message_id}, reconcile before retry")
-    print(result["url"])
-    return 0
+    if not result or not result.get("url"):
+        raise ValueError(f"unverified {message.message_id}, reconcile before retry")
+    return result["url"]
 
 
 def run_post(args) -> int:

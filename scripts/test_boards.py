@@ -449,6 +449,49 @@ class ScheduledReportTest(unittest.TestCase):
             self.assertFalse(post.call_args.kwargs.get("reconcile", False))
             post.return_value.apply.assert_called_once()
 
+    def test_managed_status_carries_staged_answers_through_the_normal_board_writer(self):
+        from otto.pulse_review_cli import _routes, writer
+        ws = boards.get_workspace()
+        routes = _routes(ws)
+        route = routes["steerable-motion-orchestrator"]
+        slot = "slot:" + route.assignment + "@" + datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        role = route.assignment
+        binding = route.binding(ws, slot)
+        boards.save_identity(dict(name=role, session=route.session, run=route.mailbox_run, board=route.issue))
+        args = ["post", "--type", "STATUS", "--to", route.parent, "--to-session", routes[route.parent].session,
+                "--reply-to", "123", "--slot", slot, "--state", "blocked", "--next", "2026-12-29T16:18Z"]
+        url = f"https://github.com/{route.repo}/issues/{route.issue}#issuecomment-456"
+        with mock.patch.dict(os.environ, XDG_STATE_HOME=self.home.name, OTTO_PULSE_REVIEWS="on"), \
+                mock.patch("otto.pulse_review_cli._check_session"), \
+                mock.patch("otto.pulse_review_cli._recheck_claim") as recheck, \
+                mock.patch("otto.effects.board_binding", return_value=("store", route.trusted[0])), \
+                mock.patch("otto.boards.read_messages", return_value=[]) as read, \
+                mock.patch("otto.boards.post_message") as post:
+            receipt = dict(id="a"*24, complete=True, claim=42, at=NOW.isoformat(), items=[])
+            writer.stage_pass(ws.root, binding, receipt)
+            writer.stage_response(ws.root, binding, dict(id="response", pass_id=receipt["id"], decision="follow"))
+            self.invoke([*args, "--dry-run"], self.text)
+            self.assertIsNone(writer.frozen_slot(ws.root, binding))
+            self.assertIn("recipient", self.invoke([*args, "--to-session", "wrong"], self.text, 1))
+            post.assert_not_called()
+            post.return_value.confirmed_result.return_value = None
+            self.assertIn("unverified", self.invoke(args, self.text, 1))
+            self.assertFalse(writer.frozen_slot(ws.root, binding).get("url"))
+            recheck.assert_called_with(route, slot, 42)
+            post.return_value.confirmed_result.return_value = {"url": url}
+            self.assertIn(url, self.invoke(args, self.text))
+            message = post.call_args.args[2]
+            self.assertEqual(message.reply_to, "123")
+            self.assertTrue(writer.confirmed(ws.root, binding, message.body, url))
+            decoded = writer.decode_reviews(message.body)
+            self.assertEqual(decoded["binding"], binding)
+            self.assertEqual(decoded["responses"][0]["decision"], "follow")
+            read.return_value = [(message, NOW)]
+            post.reset_mock()
+            self.assertIn("already posted", self.invoke(args, self.text))
+            self.assertIn("reconcile", self.invoke(args, self.text + " changed", 1))
+            post.assert_not_called()
+
     def test_unconfirmed_report_checks_the_same_attempt_once_and_never_resends(self):
         """Both an unknown ack and a missing/unsafe provider confirmation verify, not resend."""
         from otto.send import SendError

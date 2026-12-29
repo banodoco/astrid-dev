@@ -121,8 +121,13 @@ otto comms check-in --role "$role" --actor "$role" --actor-session "$session" \
 ```
 
 Use the real counts, evidence lines and cursors from [Show what moved](#show-what-moved).
-This replaces the ordinary scheduled STATUS writer for that slot. Verify the
-receipt before proceeding. Reconcile an uncertain send before another attempt.
+Publish once. If using the normal [scheduled report](#show-what-moved) writer
+instead of the command above, `boards.py post` now attaches the same staged
+reviews. Use the exact same checkout, slot, session, role, recipient and
+`--to-session` as above. Read the resulting raw GitHub comment and verify
+`pulse-reviews-v1:` and the response count. A narrative alone leaves delivery
+unverified. Never repeat an occupied slot. Reconcile an uncertain send before
+another attempt.
 For a definite sender refusal, keep staged work, include `pulse-sender: blocked`
 on its own line in the existing authorized fallback STATUS and route the fault.
 If the claim, host, assignment or read cannot be verified, continue ordinary
