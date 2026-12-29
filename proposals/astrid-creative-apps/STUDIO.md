@@ -4,6 +4,8 @@
 
 This fits [Plan 102’s existing goal](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/plans/102-one-timeline-engine/plan.md) and [the Release 20 sequence](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L60-L66). Use the projects already assigned to the work. There is no need to open a fifth project or build another editor to start.
 
+**Protect portability during the migration.** The timeline engine must build independently of Python, Node.js and the desktop app. A native mobile caller gets a local preview. Only an authorized Runtime receipt confirms a save. Use the [platform checks](PORTABILITY.md) alongside the editor comparison.
+
 ## The first comparison already has a test
 
 Use the [mounted editor gesture](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1459-L1479) and its [recovery and undo case](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1600-L1703) in `three-products.spec.ts`. Keep the test’s real pointer input and Python client. It defines a particularly useful sequence.

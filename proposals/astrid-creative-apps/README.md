@@ -1,12 +1,14 @@
 # A shared engine for today’s Astrid
 
-**Proposal for iteration review · 28 December 2026 · Draft 2**
+**Proposal for iteration review · 29 December 2026 · Draft 3**
 
 > Open yesterday’s project, move a clip, have the agent make a separate change, then close and reopen Astrid. Undo your move. The agent’s change stays. The exported film still matches the cut you chose.
 
 **Start with [the existing app and editor](STUDIO.md).** Keep the studio, React controls, Remotion preview, Python tools and existing projects. Put the same timeline rules underneath the browser and the Runtime. Use the existing editor to judge whether that worked.
 
 **First decision for review.** Make the current editor’s drag, save, recovery and export tests the starting point for the migration in Plans 100, 102, 129 and 130. Keep the independent client small enough to test the public interface. Defer the four product ideas below. The migration is worthwhile even if none of them ships.
+
+**One engine across platforms.** Add a [portable build requirement](PORTABILITY.md) to Plan 102. Build and exercise the same timeline rules on iOS, iPadOS, Android, macOS, Windows, Linux and browser Wasm. The full mobile app remains a later product decision.
 
 ## What changes first
 

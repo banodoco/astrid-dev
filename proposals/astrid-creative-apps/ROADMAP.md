@@ -21,6 +21,8 @@ The editor comparison stands on its own. The following delivery and infrastructu
 
 The [Release 20 draft](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/20.md#L56-L66) keeps mandatory work behind Release 19 publication and explicit opening. The [Release 21 draft](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/21.md) covers the headless Runtime, agent recovery and bounded command work. [Release 22](https://github.com/banodoco/astrid-dev/blob/fbcc94b7e7f8fd8df452d401282cddfe81daba65/releases/22.md) covers hosted activation. These plans establish dependencies. The proposals have no delivery dates.
 
+**Add to the Plan 102 review.** Specify the [portable engine boundary and build matrix](PORTABILITY.md) in TE-2, build it in TE-3a and compare behavior in TE-5a. Track blocked platforms explicitly. Keep the existing editor first. The proof uses tiny host programs and does not depend on building a mobile product.
+
 ## Amend existing work before opening new projects
 
 ### The public client and worker · 100

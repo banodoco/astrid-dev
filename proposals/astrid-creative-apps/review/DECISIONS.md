@@ -8,6 +8,8 @@ A useful response can be a short list of changes, an existing project to take ea
 2. **What does the same edit mean?** The [App and Agent example](https://github.com/banodoco/astrid-app/blob/c70358694343f2b42bae5d4b58bc1f3a94719508/tests/e2e/local/three-products.spec.ts#L1704-L1726) can show equal positions and different authored fields. Decide which differences must survive, how old history remains readable, and what divergence blocks a switch.
 3. **Which target should the team optimize first?** Choose cold open, first correct picture, scrub latency, smooth playback or durable save. Preserve correctness measures for the rest. Do not choose a renderer from invalid timing data.
 
+**Portability decision.** Review the [proposed matrix](../PORTABILITY.md). Which dependencies could prevent the same core from linking on mobile or loading in a browser? Which test would catch divergence or a native preview gaining write authority? Identify the minimum build and execution checks that should accompany Plan 102.
+
 ## Decisions open to challenge
 
 | Choice | Recommendation | What would change it |

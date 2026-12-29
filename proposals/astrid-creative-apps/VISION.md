@@ -10,6 +10,8 @@ A collaborator wants just the transcript and a viewer. He can open a view at an 
 
 A developer can ship that transcript view as a small app. Someone else can fork its code, replace the controls and keep the same editing and playback behavior. Sharing an app and sharing a project are separate decisions. The default editor remains the best integrated example.
 
+**A shared engine lets the interface vary.** A browser can load WebAssembly. A native app can link the Rust library through a small binding. Both can preview the same proposed edit. Touch controls, media decoding and file access belong to each host. See the [build and execution requirements](PORTABILITY.md).
+
 ## What lives where
 
 | Place | Responsibility | Reusable result |
