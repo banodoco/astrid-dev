@@ -1459,27 +1459,80 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
     def test_native_reply_refuses_a_failed_authors_reply_before_the_commit_path(self):
-        """A relayed author that exited non-zero may have left unfinished edits in this worktree; the
-        pass that consumed its reply would commit and push them, so `native_reply` refuses with the
-        established `ValueError` channel instead (#6579 fault 2). A manual reply records no exit and
-        a successful author records 0, so neither is affected."""
         job, prompt = self.native_job()
-        prompt.with_name("author.txt").write_text("worker")
-        prompt.with_name("answer.txt").write_text("COMMIT docs/a\nProof: test_a.py")
-        prompt.with_name("relay.json").write_text(json.dumps({"exit": 1}))
-        with self.assertRaisesRegex(ValueError, "native author exited 1"):
-            d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
-                           d.time.monotonic() + 30)
-        for journal in (None, {"started_at": "2026-12-29T00:00:00+00:00"}, {"exit": 0}):
-            with self.subTest(journal=journal):
-                if journal is None:
-                    prompt.with_name("relay.json").unlink(missing_ok=True)
-                else:
-                    prompt.with_name("relay.json").write_text(json.dumps(journal))
-                self.assertEqual(
-                    d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
-                                   d.time.monotonic() + 30),
-                    "COMMIT docs/a\nProof: test_a.py")
+        state = self.args.state_dir
+        message = "COMMIT docs/a\nProof: test_a.py"
+
+        def fail_with_output(_):
+            result = d.relay_native(state, job.holder, "worker", [
+                sys.executable, "-c", f"print({message!r}); raise SystemExit(7)"])
+            self.assertTrue(result["submitted"])
+
+        with patch.object(d.time, "sleep", side_effect=fail_with_output):
+            with self.assertRaisesRegex(ValueError, "native author exited 7"):
+                d.native_reply(job, state, prompt, state, d.time.monotonic() + 30)
+        row = d.holder_row(state, job)
+        self.assertEqual(row["native_terminal"], {"exit": 7, "reply": True})
+        self.assertEqual(prompt.with_name("answer.txt").read_text().strip(), message)
+        self.assertEqual(d.native_handoff(row)["state"], "failed")
+
+    def test_native_reply_observes_silent_exit_at_second_27(self):
+        for status in (1, 0):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                state = Path(tmp) / "state"
+                prompt = Path(tmp) / "start.txt"
+                prompt.write_text("test prompt")
+                worktree = Path(tmp) / "worktree"
+                worktree.mkdir()
+                retained = worktree / "unfinished.txt"
+                job = replace(self.job, native=True, provider=d.PARENT)
+                clock = [0.]
+
+                def advance(_):
+                    clock[0] += 1
+                    if clock[0] == 1:
+                        d.relay(state, job.holder, "worker", process=True)
+                        retained.write_text("unfinished work")
+                    if clock[0] == 27:
+                        with d.record_lock(prompt):
+                            d.record_take(prompt, exit=status, reply=False, checkpoint="author exited")
+
+                with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                        patch.object(d.time, "sleep", side_effect=advance):
+                    with self.assertRaisesRegex(ValueError, f"native author exited {status}"):
+                        d.native_reply(job, state, prompt, worktree, 2700, worker_budget=2700)
+                self.assertEqual(clock[0], 27)
+                self.assertFalse(prompt.with_name("answer.txt").exists())
+                self.assertEqual(retained.read_text(), "unfinished work")
+                row = d.holder_row(state, job)
+                self.assertEqual(row["native_terminal"], {"exit": status, "reply": False})
+                self.assertEqual(d.native_handoff(row)["state"], "failed")
+
+    def test_native_reply_waits_for_current_terminal_record_at_final_reply(self):
+        job, prompt = self.native_job()
+        state = self.args.state_dir
+        clock = [0]
+        journal = {}
+        message = "COMMIT docs/a\nProof: test_a.py"
+
+        def advance(_):
+            clock[0] += 1
+            if clock[0] == 1:
+                d.relay(state, job.holder, "worker", process=True)
+                journal.update(d._journal(prompt))
+                d.record_take(prompt, native_attempt="stale", exit=11, reply=False)
+            elif clock[0] == 2:
+                d.save(d.handoff_journal(prompt), journal)
+                prompt.with_name("answer.txt").write_text(message)
+            elif clock[0] == 4:
+                with d.record_lock(prompt):
+                    d.record_take(prompt, exit=0, reply=True)
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            self.assertEqual(d.native_reply(job, state, prompt, state, 10, worker_budget=3), message)
+        self.assertEqual(clock[0], 4)
+        self.assertEqual(d.holder_row(state, job)["native_terminal"], {"exit": 0, "reply": True})
 
     def test_relay_native_command_requires_an_agent_and_an_author(self):
         for argv in (["task_dispatch.py", "--relay-native", "h"],

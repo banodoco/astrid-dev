@@ -914,7 +914,8 @@ def record(state_dir, job, status, *, child=None, **fields):
     # receipt that took the card would forget where its prompt is, when it was due and who is waiting
     # (#6472). A reservation, a take and a reply each prove a different thing.
     for key in ("progress", "base_sha", "native_agent", "prompt", "waiting_since", "take_deadline",
-                "take_until_monotonic", "native_deadline_monotonic", "dispatcher_pid", "taken_at"):
+                "take_until_monotonic", "native_deadline_monotonic", "dispatcher_pid", "taken_at",
+                "native_attempt", "native_terminal"):
         if key in prior:
             fields.setdefault(key, prior[key])
     entry = dict(plan=spec.plan, card=spec.card, lane=spec.lane, holder=job.holder,
@@ -1004,46 +1005,61 @@ def reason(exc):
     return str(exc)[:320] if isinstance(exc, ValueError) else type(exc).__name__
 
 
-def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None):
-    """Take a prompt once, then return that named agent's final answer once. `ledger` names the
-    spend ledger a GLM runner takes the prompt under: it is kept beside the prompt, so a later pass
-    can tell that runner from a dead one once the pass that waited for it is gone. It is kept as an
-    absolute path, since a later pass may run from any directory. `model` is the model the taker
-    reports it runs, kept beside the handoff so a later reader sees the model that ran beside the one
-    the card requested (#6472)."""
+def native_row(state_dir, holder):
     matches = [r for row in receipts(state_dir) for r in attempt_rows(row)
                if r["holder"] == holder and r["status"] == "RUNNING"
                and r.get("transport") == "native" and r.get("prompt")]
-    if len(matches) != 1 or not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
+    if len(matches) != 1:
         raise ValueError("need a waiting native holder and a unique --agent name")
-    row, = matches
-    os.kill(row["dispatcher_pid"], 0)  # liveness check only
+    return matches[0]
+
+
+def check_native_row(state_dir, row):
+    current = native_row(state_dir, row["holder"])
+    if any(current.get(key) != row.get(key) for key in
+           ("prompt", "native_attempt", "dispatcher_pid", "plan", "card", "repo")):
+        raise ValueError("native handoff changed, check the current attempt")
+    os.kill(current["dispatcher_pid"], 0)  # Liveness only. The receipt and journal bind custody.
+
+
+def link_message(prompt, name, message):
+    with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
+        f.write(message)
+    try:
+        os.link(f.name, prompt.with_name(name))
+    finally:
+        Path(f.name).unlink(missing_ok=True)
+
+
+def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None, process=False):
+    """Take a prompt once or deliver the manually taken handoff's reply once."""
+    if not agent or not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", agent):
+        raise ValueError("need a waiting native holder and a unique --agent name")
+    row = native_row(state_dir, holder)
     prompt = Path(row["prompt"])
-    owner = prompt.with_name("author.txt")
-    if message is None:
-        # Serialize just the take with the dispatcher's final owner check.
-        # Older running passes have no take_until field and keep their original window.
-        with record_lock(prompt):
+    with record_lock(prompt):
+        check_native_row(state_dir, row)
+        if message is None:
             expiry = row.get("take_until_monotonic")
             if expiry is not None and time.monotonic() >= expiry:
                 raise ValueError("native handoff expired before take, check the supervising pass")
-            with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-                f.write(agent)
-            os.link(f.name, owner)
+            link_message(prompt, "author.txt", agent)
             if ledger:
-                with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-                    f.write(str(Path(ledger).resolve()))
-                os.link(f.name, prompt.with_name(NATIVE_LEDGER))
-        record_take(prompt, native_agent=agent, identity=modal.runner_identity(), model=model,
-                    taken_at=datetime.now(timezone.utc).isoformat())
-        refresh_consumer(state_dir, agent, holder=holder)
+                link_message(prompt, NATIVE_LEDGER, str(Path(ledger).resolve()))
+            record_take(prompt, native_agent=agent, identity=modal.runner_identity(), model=model,
+                        taken_at=datetime.now(timezone.utc).isoformat(), process_relay=process,
+                        native_attempt=row.get("native_attempt"), holder=holder, repo=row["repo"])
+        else:
+            journal = matching_native_journal(row, prompt, agent)
+            if (prompt.with_name("author.txt").read_text() != agent or not message.strip()
+                    or len(message.encode()) > 8192):
+                raise ValueError("wrong agent, empty or oversized final message")
+            if (row.get("native_attempt") and not journal) or journal.get("process_relay"):
+                raise ValueError("reply must come from the relay that owns this handoff")
+            link_message(prompt, "answer.txt", message)
+    refresh_consumer(state_dir, agent, holder=holder if message is None else None)
+    if message is None:
         return dict(row, native_agent=agent, instructions=prompt.read_text())
-    if owner.read_text() != agent or not message.strip() or len(message.encode()) > 8192:
-        raise ValueError("wrong agent, empty or oversized final message")
-    with tempfile.NamedTemporaryFile(mode="w", dir=prompt.parent, delete=False) as f:
-        f.write(message)
-    os.link(f.name, prompt.with_name("answer.txt"))
-    refresh_consumer(state_dir, agent, holder=None)
     return dict(holder=holder, native_agent=agent, submitted=True)
 
 
@@ -1063,18 +1079,14 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     entered = time.monotonic()
     budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
     take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
-    record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
-           dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
-           # The take deadline as both clocks read it: the monotonic one bounds this wait, the wall
-           # one is what a later pass and an operator can compare (#6472).
-           take_until_monotonic=take_until,
-           take_deadline=(datetime.now(timezone.utc)
-                          + timedelta(seconds=max(take_until - entered, 0.0))).isoformat(),
-           # The latest this wait may legitimately run, on this host's monotonic clock: the pre-take
-           # grace plus the author's whole budget. A reaper reads it so a live external author — which
-           # runs in another session, so the waiting pass has no child of its own — is never killed
-           # (#6479).
-           native_deadline_monotonic=entered + NATIVE_TAKE_GRACE + budget)
+    row = record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree),
+                 native_attempt=uuid.uuid4().hex, native_terminal=None, native_agent=None, taken_at=None,
+                 dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
+                 take_until_monotonic=take_until,
+                 take_deadline=(datetime.now(timezone.utc)
+                                + timedelta(seconds=max(take_until - entered, 0.0))).isoformat(),
+                 # A reaper must allow the full pre-take window plus the author's budget.
+                 native_deadline_monotonic=entered + NATIVE_TAKE_GRACE + budget)
     while not owner.exists() and time.monotonic() < take_until:
         time.sleep(1)
     # A take may have won just before the last poll. Observe its complete
@@ -1086,18 +1098,24 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     record(state_dir, job, "RUNNING", child=child, native_agent=agent, worktree=str(worktree),
            prompt=str(prompt), dispatcher_pid=os.getpid(), taken_at=datetime.now(timezone.utc).isoformat())
     finish_by = time.monotonic() + budget
-    while not reply.exists() and time.monotonic() < finish_by:
+    while True:
+        # The relay publishes under this lock. A process reply without its matching
+        # terminal record could be an interrupted or stale write.
+        with record_lock(prompt):
+            journal = matching_native_journal(row, prompt, agent)
+            terminal = native_terminal(journal)
+            if terminal is not None:
+                record(state_dir, job, "RUNNING", child=child, worktree=str(worktree), native_terminal=terminal)
+                if terminal["exit"] != 0:
+                    raise ValueError(
+                        f"native author exited {terminal['exit']}; reconcile the worktree before recovery")
+                if not terminal["reply"]:
+                    raise ValueError("native author exited 0 without a valid final message; reconcile the worktree")
+            if journal and (not journal.get("process_relay") or terminal is not None) and reply.exists():
+                return reply.read_text()
+        if time.monotonic() >= finish_by:
+            break
         time.sleep(1)
-    if reply.exists():
-        # An author that exited non-zero can have left unfinished edits in this worktree. The pass
-        # that consumed its reply would commit and push them (#6579), so refuse here, before either
-        # commit path, and let the caller reconcile. A manual reply records no exit and is unaffected.
-        author_exit = _journal(prompt).get("exit")
-        if isinstance(author_exit, int) and author_exit != 0:
-            raise ValueError(
-                f"native author exited {author_exit}; reconcile the worktree before recovery")
-        record(state_dir, job, "RUNNING", child=child, worktree=str(worktree))
-        return reply.read_text()
     raise ValueError("native handoff expired after take, check the parent and worker before recovery")
 
 
@@ -1181,41 +1199,43 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None):
     none; an author that produces neither is reported, never relayed as an empty reply, so its pass
     still reconciles it.
     """
-    handoff = relay(state_dir, holder, agent, None, ledger=ledger, model=model)
+    handoff = relay(state_dir, holder, agent, None, ledger=ledger, model=model, process=True)
     prompt, worktree = Path(handoff["prompt"]), Path(handoff["worktree"])
-    # Mark the receipt taken, so `--status` and a preview stop offering a handoff this relay now runs
-    # even when the pass that created it is gone.
-    taken = {k: v for k, v in handoff.items() if k != "instructions"}
-    taken.update(native_agent=agent, taken_at=datetime.now(timezone.utc).isoformat())
-    with record_lock(state_dir / (holder + ".json")):
-        save(state_dir / (holder + ".json"), taken)
     final = prompt.with_name("final.txt")
-    final.unlink(missing_ok=True)
     log, errs = prompt.with_name("author.log"), prompt.with_name("author.err")
-    log.unlink(missing_ok=True)
-    errs.unlink(missing_ok=True)
-    argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final)
-    # The author writes straight into its own output file, so a reader can see it working while it
-    # runs rather than inferring progress from elapsed time, or from a process table (#6472).
+    # Stream output into its own file so status can show progress while the author runs.
     record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
     with open(log, "w", encoding="utf-8") as out, open(errs, "w", encoding="utf-8") as err:
-        completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
-                                   stdout=out, stderr=err, text=True,
-                                   env=native_author_env(handoff.get("model") or model))
-    produced = log.read_text()
-    if (complained := errs.read_text()):
+        try:
+            argv = author_command(author, prompt=prompt, worktree=worktree, holder=holder, final=final)
+            completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
+                                       stdout=out, stderr=err, text=True,
+                                       env=native_author_env(handoff.get("model") or model))
+        except (OSError, ValueError):
+            # There is no author to wait for if the command could not start.
+            completed = None
+    status = completed.returncode if completed is not None else 127
+    produced = log.read_text(encoding="utf-8", errors="replace")
+    complained = errs.read_text(encoding="utf-8", errors="replace")
+    message = final.read_text(encoding="utf-8", errors="replace") if final.exists() else produced
+    submitted = bool(message.strip()) and len(message.encode()) <= 8192
+    with record_lock(prompt):
+        check_native_row(state_dir, handoff)
+        if not matching_native_journal(handoff, prompt, agent).get("process_relay"):
+            raise ValueError("native relay no longer owns this handoff")
+        if submitted:
+            link_message(prompt, "answer.txt", message)
+        # A waiter accepts a process reply only after this atomic write, while
+        # holding the same lock. Failure wins even when there is a reply file.
+        record_take(prompt, exit=status, reply=submitted,
+                    checkpoint=f"author exited {status} after {len(produced.encode())} bytes of output")
+    refresh_consumer(state_dir, agent, holder=None)
+    if complained:
         print(complained, file=sys.stderr, end="" if complained.endswith("\n") else "\n")
-    record_take(prompt, exit=completed.returncode,
-                checkpoint=f"author exited {completed.returncode} after {len(produced)} bytes of output")
-    message = final.read_text() if final.exists() else produced or ""
-    if not message.strip():
-        raise ValueError(f"the author wrote no final message (exit {completed.returncode}); "
+    if not submitted:
+        raise ValueError(f"the author wrote no final message or it exceeded the limit (exit {status}); "
                          "the handoff stays open for its pass to reconcile")
-    relay(state_dir, holder, agent, message)
-    # A non-zero author exit is a failed relay, not a delivered result: `main` turns `failed` into a
-    # non-zero pass exit, so a scheduler cannot read a broken relay as success (RM#22/8176423295).
-    return dict(holder=holder, native_agent=agent, exit=completed.returncode, submitted=True,
-                failed=completed.returncode != 0)
+    return dict(holder=holder, native_agent=agent, exit=status, submitted=True, failed=status != 0)
 
 
 # One supervising consumer's record, beside the receipts in the state directory: the pass or relay
@@ -1394,13 +1414,31 @@ def _journal(prompt):
     return data if isinstance(data, dict) else {}
 
 
+def matching_native_journal(row, prompt, agent):
+    journal = _journal(prompt)
+    if not row.get("native_attempt"):
+        return journal  # Status and relays for receipts written before handoff IDs existed.
+    identity = dict(native_attempt=row["native_attempt"], holder=row["holder"], repo=row["repo"])
+    if agent:
+        identity["native_agent"] = agent
+    return journal if all(journal.get(key) == value for key, value in identity.items()) else {}
+
+
+def native_terminal(journal):
+    status = journal.get("exit")
+    submitted = journal.get("reply")
+    if type(status) is int and type(submitted) is bool:
+        return dict(exit=status, reply=submitted)
+    return None
+
+
 def native_handoff(row, *, now=None):
     """One native handoff receipt as the durable handoff it is (#6472): the existing holder, the time
     waited, the actual take deadline, when it was taken, the claimed and observed models, the first
     real output, the latest checkpoint and the terminal response — kept apart, because a reservation,
     an ACK and a wake each prove different things and none proves the model that ran.
 
-    `state` is one of `waiting`, `taken`, `replied`, `timed-out` or `unverified`, judged from
+    `state` is one of `waiting`, `taken`, `replied`, `failed`, `timed-out` or `unverified`, judged from
     recorded evidence alone: a handoff whose take deadline passed with no take is `timed-out`; one
     taken with no reply and no output is `unverified`, never reassigned. A reservation, an ACK and a
     wake each prove different things, and none proves the model that ran. `reason` and `next_actor`
@@ -1409,7 +1447,8 @@ def native_handoff(row, *, now=None):
     prompt = row.get("prompt")
     answer = Path(prompt).with_name("answer.txt") if prompt else None
     log = Path(prompt).with_name("author.log") if prompt else None
-    journal = _journal(prompt) if prompt else {}
+    journal = matching_native_journal(row, prompt, row.get("native_agent")) if prompt else {}
+    terminal = row.get("native_terminal") or native_terminal(journal)
     since = _moment(row.get("waiting_since") or row.get("updated"))
     waited = None if since is None else max(0, int((now - since).total_seconds() // 60))
     deadline = _moment(row.get("take_deadline"))
@@ -1418,7 +1457,10 @@ def native_handoff(row, *, now=None):
     if row.get("managed_profile"):
         claimed = f"{claimed} (requested)"
     agent = row.get("native_agent") or journal.get("native_agent")
-    replied = bool(answer is not None and answer.exists())
+    replied = bool(answer is not None and answer.exists()
+                   and (not row.get("native_attempt") or journal)
+                   and (not journal.get("process_relay") or terminal))
+    replied = replied or bool(terminal and terminal["reply"])
     first_output = journal.get("first_output") or row.get("first_output_at")
     checkpoint = journal.get("checkpoint") or row.get("checkpoint")
     if log is not None and log.exists() and log.stat().st_size:
@@ -1430,6 +1472,11 @@ def native_handoff(row, *, now=None):
                  taken_at=row.get("taken_at") or journal.get("taken_at"), claimed_model=claimed,
                  observed_model=row.get("observed_model") or journal.get("model"), first_output=first_output,
                  checkpoint=checkpoint, terminal_response="delivered" if replied else "none recorded")
+    if terminal and (terminal["exit"] != 0 or not terminal["reply"]):
+        detail = "with an unusable reply" if terminal["reply"] else "with no usable reply"
+        return dict(entry, state="failed", terminal_response=f"author exited {terminal['exit']}",
+                    reason=f"{agent} exited (code {terminal['exit']}) {detail}",
+                    next_actor="check the retained workspace and reservation before recovery")
     if replied:
         return dict(entry, state="replied", reason=f"{agent} delivered its final reply",
                     next_actor=f"{row.get('holder')} waits on its proof")
@@ -2587,6 +2634,8 @@ def waiting_native(rows):
     waiting = []
     for r in [r for row in rows for r in attempt_rows(row)]:
         if r["status"] != "RUNNING" or r.get("transport") != "native" or not r.get("prompt") or r.get("native_agent"):
+            continue
+        if matching_native_journal(r, r["prompt"], None).get("native_agent"):
             continue
         entry = {k: r.get(k) for k in ("holder", "plan", "card", "model", "effort", "provider", "updated")}
         # Receipts written before `waiting_since` existed date the handoff by their last update.
