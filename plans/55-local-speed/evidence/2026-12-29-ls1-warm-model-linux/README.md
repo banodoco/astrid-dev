@@ -44,7 +44,7 @@ omp-modal-python modal-runner.py --runs 20 --warmup 1 --out raw/run2.json
 | Item | Value |
 | --- | --- |
 | astrid-dev base (`origin/main`) | `ad327785313e7e02e1a3031b7ceaad6d8a84bb3d` |
-| astrid-dev evidence commit (this directory) | `<filled by the follow-up commit>` |
+| astrid-dev evidence commit (this directory) | `f7b0fc90b87a1659ac7565632c695d228d7d0062` (all files above; the branch tip adds only this line) |
 | ComfyUI | `6bfaacc67c2103481e5f0c84d75257cd0581d86a` (reports `comfyui_version` 0.36.0) |
 | Model | `Comfy-Org/stable-diffusion-1.5` → `v1-5-pruned-emaonly-fp16.safetensors`, repo revision `9cfd069101959ca3828bf9c04a4419870832b74f`, 2 132 696 762 bytes, sha256 `e9476a13728cd75d8279f6ec8bad753a66a1957ca375a1464dc63b37db6e3916` (verified in-image by `sha256sum -c`) |
 | Python / torch | 3.11.12 / `2.9.1+cu126` |
