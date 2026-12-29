@@ -12,7 +12,7 @@
 
 **Estimate:** About 8–11 engineering days of must work plus two review rounds; 13–16 days including should work.
 
-**Waiting on:** R17-0, old-systemd probe and cards B/C can start now; UR-15 code follows the probe and 38-08U settling. Hosted proof waits for the Release 16 announcement; LA-5 waits on Plan 38. Follow the [hardening lane](../../releases/17/briefs/core.md).
+**Waiting on:** nothing outside this lane. The remaining Release 19 rows run in [fixes](../../releases/18/briefs/fixes.md): `UR-16a` is merged (`46fca832`, Runtime), `UR-16a-agent` waits on `astrid-runtime#220` merging and the Runtime pin advancing, and `LA-3` is ready to dispatch.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
