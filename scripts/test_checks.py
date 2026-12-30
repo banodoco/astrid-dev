@@ -123,6 +123,10 @@ class RegisteredRuleTests(unittest.TestCase):
             result = subprocess.run([sys.executable, "-c", """
 import json
 from pathlib import Path
+try:
+    import otto.bootstrap  # noqa: F401  -- the one composition root (post-R1.1)
+except ModuleNotFoundError:
+    pass  # pre-R1.1 installs wire the seams on `import otto`
 from otto.checks import Context, workspace_registry
 from otto.config import load_workspace
 root = Path.cwd()
