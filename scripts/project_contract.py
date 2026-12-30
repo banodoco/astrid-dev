@@ -1,16 +1,39 @@
 """Shared project identity and vision-gap declarations; not a second registry."""
 from __future__ import annotations
+from functools import cache
 import posixpath
 import re
 from pathlib import Path
 
-from records import PROJECT_COMPONENT, PROJECTS, GAPS, GAP_ID
+import records
 from workspace import CheckedPattern
 
-PLAN_FOLDER = re.compile(PROJECT_COMPONENT)
-_GAP_LINK_ROOT = re.escape(posixpath.relpath(GAPS, PROJECTS + "/__pack__"))
-GAP_LINK = CheckedPattern(
-    rf"\]\({_GAP_LINK_ROOT}/([^/\s)-]+-\d+)-[^)]+\.md\)", {1: GAP_ID})
+
+@cache
+def _plan_folder() -> re.Pattern:
+    """The project-folder reader, resolved from the declaration once on first use."""
+    return re.compile(records.PROJECT_COMPONENT)
+
+
+@cache
+def _gap_link() -> CheckedPattern:
+    """The plan-to-gap link reader, resolved from the declaration once on first use."""
+    gap_link_root = re.escape(posixpath.relpath(records.GAPS, records.PROJECTS + "/__pack__"))
+    return CheckedPattern(
+        rf"\]\({gap_link_root}/([^/\s)-]+-\d+)-[^)]+\.md\)", {1: records.GAP_ID})
+
+
+def __getattr__(name: str):
+    """Expose the declaration-derived readers lazily to importers of this module."""
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    if name == "PLAN_FOLDER":
+        return _plan_folder()
+    if name == "GAP_LINK":
+        return _gap_link()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 VISION_GAPS = re.compile(r"^\*\*Vision gaps:\*\*\s*(.+)$", re.M)
 VISION_ROLE = re.compile(r"^\*\*Vision role:\*\*\s*(.+)$", re.M)
 VISION_ENABLER_ROLE = re.compile(
@@ -21,7 +44,7 @@ VISION_ENABLER_ROLE = re.compile(
 def project_number(plan_path: str | Path) -> str:
     """Stable numeric ID, including projects >= 100."""
     folder = Path(plan_path).parent.name
-    if not PLAN_FOLDER.fullmatch(folder):
+    if not _plan_folder().fullmatch(folder):
         raise ValueError(f"invalid project folder: {folder}")
     return folder.split("-", 1)[0]
 
@@ -44,13 +67,14 @@ def plan_gap_links(plan_text: str) -> list[tuple[str, str, str]]:
                 f"unsupported Vision role {role!r}; expected explicit "
                 "Foundational enabler or Communication enabler")
         return []
-    ids = GAP_LINK.findall(gaps[0])
+    gap_link = _gap_link()
+    ids = gap_link.findall(gaps[0])
     if not ids:
         raise ValueError("Vision gaps declaration needs a gap document link")
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate gap IDs in plan declaration")
     # Refuse an authored link with both roles; preserve the accepted ordering.
-    gap_matches = list(GAP_LINK.finditer(gaps[0]))
+    gap_matches = list(gap_link.finditer(gaps[0]))
     for i, match in enumerate(gap_matches):
         next_start = (gap_matches[i + 1].start()
                       if i + 1 < len(gap_matches) else len(gaps[0]))
@@ -62,9 +86,9 @@ def plan_gap_links(plan_text: str) -> list[tuple[str, str, str]]:
     primary_count = len(re.findall(r"\(primary\)", gaps[0]))
     if primary_count != 1:
         raise ValueError("project must declare exactly one primary vision gap")
-    first_link = GAP_LINK.search(gaps[0])
+    first_link = gap_link.search(gaps[0])
     first_primary = re.search(r"\(primary\)", gaps[0])
-    second_link = list(GAP_LINK.finditer(gaps[0]))
+    second_link = list(gap_link.finditer(gaps[0]))
     if first_link is None or first_primary is None or first_primary.start() < first_link.end():
         raise ValueError("primary gap must follow the first gap link")
     if len(second_link) > 1 and first_primary.start() > second_link[1].start():
