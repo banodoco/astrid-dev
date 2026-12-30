@@ -529,3 +529,114 @@ class ResumeOneShotAdmissionTests(unittest.TestCase):
         admits = d.dev._dev_admissions(rows, 1, 1, 1, [(66, "B-1", "X")],
                                         one_shots={("66", "A-1", "worker", "99")})
         self.assertEqual(admits, [])
+
+
+class AdmittedResumeTests(unittest.TestCase):
+    """Replay parent and worker records without starting a worker or contacting a board."""
+
+    start = datetime(2026, 12, 29, 15, tzinfo=timezone.utc)
+    chat = "https://chatgpt.com/c/exact-session"
+    head = "a" * 40
+
+    def setUp(self):
+        self.comments = []
+        self.reserve = self.post("STATUS", "parent", text="<!-- otto:plan:66:task:A-1:holder:worker -->")
+        self.post("ACK", "parent", self.reserve, f"chat: {self.chat}\nbase: {'b' * 40}")
+        self.stop = self.post("BLOCKED", "worker", text="BLOCKED A-1")
+        self.reply = self.post("RESUME", "orchestrator", self.stop, to="worker",
+                               text="Continue.\ncheckpoint: 2026-12-29T15:13:00Z", at=1)
+
+    def post(self, kind, actor, reply_to="none", text="", *, to="all", run="plan-66", at=0):
+        number = str(len(self.comments) + 100)
+        body = (f"run: {run}\nmessage_id: m{number}\nfrom_session: {actor}\n"
+                f"to_session: {to}\ntype: {kind}\nreply_to: {reply_to}\n\n{text}")
+        self.comments.append(dict(id=int(number), body=body,
+                                  created_at=(self.start + timedelta(minutes=at)).isoformat()))
+        return number
+
+    def ack(self, phase, at, due="", *, actor="parent", run="plan-66", chat=None, reply=None):
+        return self.post("ACK", actor, reply or self.reply, at=at, run=run,
+                         text=f"{phase}: observed\nchat: {chat or self.chat}\nreservation: {self.reserve}\n{due}")
+
+    def states(self, minute, head=None):
+        return d.dev._dev_holder_states(
+            d.dev._dev_board_posts(self.comments), 66, {"orchestrator"},
+            self.start + timedelta(minutes=minute), resume_dispatcher="parent", resume_run="plan-66",
+            resume_head=lambda repo, branch: head if (repo, branch) == ("example/repo", "task/66/A-1") else None)
+
+    def current(self, minute, head=None):
+        return dict(self.states(minute, head)[0], plan=66)
+
+    def test_resume_delivery_deadline_is_stable_and_capacity_stays_held(self):
+        self.ack("admitted", 2, "delivery-due: 2026-12-29T15:05:00Z")
+        row = self.current(4)
+        self.assertEqual((row["state"], row["deliver"]), ("resume admitted", self.reply))
+        self.ack("admitted", 4, "delivery-due: 2026-12-29T15:20:00Z")
+        for minute in (5, 6):
+            row = self.current(minute)
+            resume, = row["resume_observations"]
+            self.assertEqual((row["deliver"], resume["stage"], resume["delivery_due"]),
+                             (None, "delivery overdue", "2026-12-29T15:05:00+00:00"))
+            self.assertEqual(d.dev._dev_admissions([row], 1, 1, 1, [(66, "B-1", "X")]), [])
+
+    def test_resume_delivery_is_once_and_ack_does_not_prove_progress(self):
+        self.ack("admitted", 2, "delivery-due: 2026-12-29T15:05:00Z")
+        delivered = self.ack("delivered", 4, "progress-due: 2026-12-29T15:17:00Z")
+        self.ack("delivered", 5, "progress-due: 2026-12-29T15:30:00Z")
+        self.post("STATUS", "worker", self.reply, "Still working", at=7)
+        self.post("READY-PROOF", "another-worker", self.reply, "READY-PROOF A-1", at=8)
+        row = self.current(13)
+        resume, = row["resume_observations"]
+        self.assertEqual((row["state"], row["deliver"], resume["delivered"], resume["stage"]),
+                         ("active", None, delivered, "progress overdue"))
+        self.assertEqual(resume["progress_due"], "2026-12-29T15:13:00+00:00")
+
+    def test_resume_checks_the_exact_worker_proof_and_branch_head(self):
+        self.ack("admitted", 2, "delivery-due: 2026-12-29T15:05:00Z")
+        delivered = self.ack("delivered", 4, "progress-due: 2026-12-29T15:08:00Z")
+        proof = self.post("READY-PROOF", "worker", f"m{delivered}", at=6, text=(
+            f"READY-PROOF A-1 example/repo task/66/A-1 {self.head} CI run 1\n"
+            f"claims left: none\nchat: {self.chat}\nreservation: {self.reserve}"))
+        uncertain = self.current(9)
+        self.assertEqual(uncertain["resume_observations"][0]["stage"], "progress overdue")
+        self.assertEqual(uncertain["state"], "resume admitted")
+        verified = self.current(9, self.head)
+        observation, = verified["resume_observations"]
+        self.assertEqual((verified["state"], observation["stage"], observation["progress"]),
+                         ("proof", "progress confirmed", proof))
+
+    def test_resume_hold_supersedes_the_admission_and_late_ack(self):
+        self.ack("admitted", 2, "delivery-due: 2026-12-29T15:05:00Z")
+        self.post("RULING", "orchestrator", self.stop, to="worker", text="disposition: HOLD", at=3)
+        self.ack("delivered", 4, "progress-due: 2026-12-29T15:08:00Z")
+        row = self.current(9)
+        self.assertEqual((row["state"], row["ref"], row["deliver"], row["resume_observations"]),
+                         ("blocked", self.stop, None, []))
+
+    def test_resume_requires_the_original_session_and_parent_ack(self):
+        self.ack("admitted", 2, "delivery-due: 2026-12-29T15:05:00Z", run="another-board")
+        self.ack("delivered", 3, actor="unrelated")
+        self.assertEqual(self.current(4)["resume_observations"][0]["stage"], "awaiting admission")
+        self.ack("admitted", 4, chat="https://chatgpt.com/c/stale-session")
+        row = self.current(5)
+        self.assertEqual((row["state"], row["deliver"], row["resume_observations"][0]["stage"]),
+                         ("resume admitted", None, "unbound"))
+        self.assertEqual(d.dev._dev_admissions([row], 1, 1, 1, [(66, "B-1", "X")]), [])
+
+    def test_resume_unbound_reply_gets_no_admission(self):
+        self.post("RESUME", "orchestrator", "99999", to="worker", text="Go", at=2)
+        row = self.current(3)
+        self.assertEqual(row["resume_observations"][0]["stage"], "unbound")
+        self.assertEqual(d.dev._dev_admissions([row], 1, 1, 1, [(66, "B-1", "X")]),
+                         ["ADMIT START [66] B-1"])
+
+    def test_resume_missing_timing_keeps_the_allocation(self):
+        self.ack("admitted", 2)
+        row = self.current(30)
+        self.assertEqual((row["state"], row["deliver"], row["resume_observations"][0]["stage"]),
+                         ("resume admitted", None, "timing gap"))
+
+    def test_resume_finished_work_does_not_suggest_delivery_or_replacement(self):
+        self.ack("admitted", 2, "delivery-due: 2026-12-29T15:05:00Z")
+        self.post("MERGED", "parent", self.reserve, "MERGED A-1", at=3)
+        self.assertEqual(self.states(8), [])

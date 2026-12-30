@@ -2616,9 +2616,12 @@ def queue(args, permit=None, *, snapshot=None):
                     "ledger shows that its worker is gone too; its paths stay reserved until it is reconciled by hand")
         if note not in result["attention"]:
             result["attention"].append(note)
+    resume_observations = []
     with dev._dev_reads_once():
         lines = dev._dev_task_ready_lines(ws, SimpleNamespace(
             lane=str(path), free=cap, plan=None, dispatch_filter=eligible, attention=result["attention"],
+            resume_dispatcher=dispatcher["session"] if result["mode"] == "programmatic" else None,
+            resume_observations=resume_observations,
             dispatch_holders=[(int(r["plan"]), r["holder"]) for r in active], dispatch_first=first,
             dispatch_one_shots={(str(r["plan"]), r["card"], r["holder"], str(r["board_generation"]))
                                 for r in local if r.get("plan") is not None and isinstance(r.get("card"), str)
@@ -2627,6 +2630,8 @@ def queue(args, permit=None, *, snapshot=None):
                            if r["status"] in PROOF_STATES or r["status"] == "RECONCILE" and "proof_deadline" in r},
             dispatch_snapshot=snapshot))
         result.update(lines=lines, session=dispatcher["session"])
+        if resume_observations:
+            result["resume_observations"] = resume_observations
         if result["mode"] != "programmatic":
             result["holds"].append("existing dispatcher only, no programmatic dispatch authorized")
             return result

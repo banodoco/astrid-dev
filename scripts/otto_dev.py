@@ -4146,7 +4146,88 @@ def _dev_posted_by(post, holder, orchestrators=()):
     return post["sender"] == holder or (holder in orchestrators and post.get("from") == holder)
 
 
-def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), leads=()):
+def _dev_resume_field(post, name):
+    text = post["body"].partition("\n\n")[2]
+    values = re.findall(rf"(?m)^{name}:[ \t]*(\S+)[ \t]*$", text)
+    return values[0] if len(values) == 1 else None
+
+
+def _dev_resume_time(post, name):
+    value = _dev_resume_field(post, name)
+    if not value or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)", value):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _dev_resume_reply(post, entry, dispatcher, run):
+    """Bind an instruction to the recorded chat and the stop or reservation it answers."""
+    start = entry.get("start_ack")
+    targets = entry["stop_ids"] if entry["stop"] else entry["reservation_ids"]
+    return dict(id=post["id"], ids=_dev_post_ids(post), admitted=False, request=post,
+                stop=entry["stop"], chat=entry["chat"],
+                bound=bool(run and start and entry["chat"] and _DEV_CHAT_LINK.fullmatch(entry["chat"])
+                           and start["sender"] == dispatcher and _dev_post_fields(start["body"]).get("run") == run
+                           and entry["reservation_run"] == run and _dev_post_fields(post["body"]).get("run") == run
+                           and post["reply_to"] in targets))
+
+
+def _dev_resume_matches(entry, reply):
+    return (reply["bound"] and entry["chat"] == reply["chat"]
+            and entry["stop"] == reply["stop"])
+
+
+def _dev_resume_observation(entry, reply, plan, now):
+    admission, delivery, progress = (reply.get(field) for field in ("admission", "delivery", "progress"))
+    delivery_due = admission and min(filter(None, (
+        _dev_resume_time(admission, "delivery-due"),
+        _dev_resume_time(reply["request"], "delivery-due"))), default=None)
+    # The parent supplies the next verified wake on the delivery ACK. A promised checkpoint
+    # in the instruction can shorten that window.
+    progress_due = delivery and _dev_resume_time(delivery, "progress-due")
+    checkpoint = _dev_resume_time(reply["request"], "checkpoint")
+    if progress_due and checkpoint:
+        progress_due = min(progress_due, checkpoint)
+    if delivery:
+        stage = "progress pending"
+        if not delivery_due or not progress_due or not now or delivery["at"] > now or progress and progress["at"] > now:
+            stage = "timing gap"
+        elif delivery["at"] > delivery_due:
+            stage = "delivery overdue"
+        elif progress and progress["at"] <= progress_due:
+            stage = "progress confirmed"
+        elif now >= progress_due:
+            stage = "progress overdue"
+    elif not _dev_resume_matches(entry, reply) or reply["admitted"] and not admission:
+        stage = "unbound"
+    elif not admission:
+        stage = "awaiting admission"
+    elif not delivery_due or not admission["at"] or not now or admission["at"] > now:
+        stage = "timing gap"
+    else:
+        stage = "delivery overdue" if now >= delivery_due else "delivery pending"
+    return dict(plan=str(plan), card=entry["card"], holder=entry["holder"], reservation=entry["reservation"],
+                reply=reply["id"], owner=reply["request"]["sender"], stage=stage,
+                delivery_due=delivery_due.isoformat() if delivery_due else None,
+                progress_due=progress_due.isoformat() if progress_due else None,
+                admitted=admission["id"] if admission else None, delivered=delivery["id"] if delivery else None,
+                progress=progress["id"] if progress else None)
+
+
+def _dev_resume_proof_head(post, plan, card, read_head):
+    if read_head is None or post["at"] is None or not _dev_card_answer("READY-PROOF", card).search(post["body"]):
+        return False
+    proof = _DEV_READY_PROOF.search(post["body"])
+    if not proof and (body := _dev_ready_bulleted(post["body"])):
+        proof = _DEV_READY_PROOF.search(body)
+    return bool(proof and re.fullmatch(rf"task/{plan}/{re.escape(card)}(?:-[1-9]\d*)?", proof[2])
+                and read_head(proof[1], proof[2]) == proof[3])
+
+
+def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), leads=(),
+                       *, resume_dispatcher=None, resume_run=None, resume_head=None):
     """The held cards of one plan board: card, holder, chat, base, state and the post to act on.
 
     A card in `done` (its row on main is closed) is not held, whatever the board says: a card
@@ -4182,16 +4263,19 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
             # (`_dev_reservation_problems`), so a duplicate RESERVATION post must not re-point the
             # card and strand the holder still working on it (Plan 17 38-L6, #2686 7606334471).
             for found_card in found:
-                if (found_card[1] in held
-                        and (held[found_card[1]]["holder"] != found_card[2]
-                             or held[found_card[1]]["retained"])):
+                prior = held.get(found_card[1])
+                if prior and (prior["holder"] != found_card[2] or prior["retained"]
+                              or resume_dispatcher and (
+                                  (prior["resume"] or prior["answer"] or {}).get("admitted")
+                                  or prior["resume_delivery"] and not prior["resume_delivery"].get("progress"))):
                     continue
                 held[found_card[1]] = {
                     "card": found_card[1], "holder": found_card[2], "reservation": post["id"],
                     "reservation_ids": _dev_post_ids(post), "chat": None,
                     "base": None, "stop": None, "retained": False, "ref": post["id"], "resume": None,
                     "last": post["at"], "nudged": False, "blocked_ids": set(), "answers": set(),
-                    "answer": None}
+                    "answer": None, "stop_ids": set(), "resume_delivery": None,
+                    "reservation_run": _dev_post_fields(body).get("run") if resume_dispatcher else None}
             continue
         if kind in ("RELEASE", "MERGED"):
             for card, entry in list(held.items()):
@@ -4213,6 +4297,8 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if entry["chat"] is not None:
                     if _dev_corrects_start(post, entry["start_ack"]):
                         entry["chat"], entry["base"] = start
+                        if resume_dispatcher:
+                            entry["start_ack"] = post
                     elif _dev_posted_by(post, holder, orchestrators) and start[0] != entry["chat"]:
                         # The holder recording a fresh unit for a later review round is holder
                         # activity (h3 TS-19a round 2, #3162 7664395762); a replayed receipt is not.
@@ -4227,6 +4313,39 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 continue
             on_block = (entry["stop"] and entry["stop"][0] == "blocked"
                         and post["reply_to"] in entry["blocked_ids"])
+            if resume_dispatcher and kind == "ACK":
+                reply = next((reply for reply in (entry["resume"], entry["answer"], entry["resume_delivery"])
+                              if reply and post["reply_to"] in reply["ids"]), None)
+                if reply:
+                    if post["sender"] != resume_dispatcher:
+                        continue
+                    admitted = re.search(r"(?m)^admitted:[ \t]*\S", body)
+                    delivered = re.search(r"(?m)^delivered:[ \t]*\S", body)
+                    if not resume_run:
+                        if admitted:
+                            reply["admitted"] = True
+                        continue
+                    if _dev_post_fields(body).get("run") != resume_run:
+                        continue
+                    previous = entry["resume_delivery"]
+                    bound = (_dev_resume_matches(entry, reply)
+                             and _dev_resume_field(post, "chat") == reply["chat"]
+                             and _dev_resume_field(post, "reservation") == entry["reservation"]
+                             and (not previous or previous is reply or previous.get("progress")))
+                    if admitted:
+                        reply["admitted"] = True  # Even an uncertain allocation occupies its opening.
+                        if bound and not delivered and not reply.get("admission"):
+                            reply["admission"] = post
+                    elif (delivered and not admitted and bound and (admission := reply.get("admission"))
+                          and not reply.get("delivery") and post["at"] and admission["at"]
+                          and post["at"] >= admission["at"]):
+                        # Keep the first delivery and its deadline. A repeated ACK cannot move the window.
+                        reply["delivery"] = post
+                        entry["resume_delivery"] = reply
+                        entry["resume"], entry["answer"], entry["stop"], entry["retained"] = None, None, None, False
+                        entry["answers"], entry["ref"] = set(), post["id"]
+                        entry["last"], entry["nudged"] = post["at"] or entry["last"], False
+                    continue
             if _dev_posted_by(post, holder, orchestrators):
                 answers_resume = entry["resume"] and post["reply_to"] in entry["resume"]["ids"]
                 if entry["retained"] and not answers_resume and kind != "BLOCKED":
@@ -4234,7 +4353,7 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if start and not answers_resume:
                     continue  # An ACK for another reservation is not this holder's reply.
                 entry["last"], entry["nudged"], entry["ref"] = post["at"], False, post["id"]
-                if answers_resume:
+                if answers_resume and not resume_dispatcher:
                     # The holder answering its RESUME shows the chat has it: the stop it answered is
                     # over, and a `delivered:` ACK posted after this changes nothing.
                     entry["resume"], entry["stop"], entry["retained"] = None, None, False
@@ -4244,13 +4363,29 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                     # One holder (an orchestrator) holding several cards stops only the card its
                     # READY-PROOF or BLOCKED names (h3-orchestrator on TS-19, 19a, 19b; #3162).
                     continue
+                if resume_dispatcher and kind == "READY-PROOF" and (delivery := entry["resume_delivery"]):
+                    # Only a fresh, exact-card proof response is movement. ACKs, ETA changes and
+                    # ordinary posts from this or another holder do not settle the obligation.
+                    if (not delivery.get("progress") and post["sender"] == holder and post["at"]
+                            and post["at"] >= delivery["delivery"]["at"]
+                            and _dev_post_fields(body).get("run") == resume_run
+                            and _dev_resume_field(post, "reservation") == entry["reservation"]
+                            and _dev_resume_field(post, "chat") == delivery["chat"] == entry["chat"]
+                            and post["reply_to"] in delivery["ids"] | _dev_post_ids(delivery["delivery"])
+                            and _dev_resume_proof_head(post, plan, entry["card"], resume_head)):
+                        delivery["progress"] = post
                 if kind == "READY-PROOF":
                     entry["stop"] = ("proof", post["id"])
+                    entry["stop_ids"] = _dev_post_ids(post)
                 elif kind == "BLOCKED":
-                    entry["resume"] = None
+                    if not resume_dispatcher or not (entry["resume"] or {}).get("admitted"):
+                        entry["resume"] = None
                     entry["stop"] = ("blocked", post["id"])
-                    entry["blocked_ids"], entry["answers"], entry["answer"] = _dev_post_ids(post), set(), None
-                elif kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked":
+                    entry["stop_ids"] = entry["blocked_ids"] = _dev_post_ids(post)
+                    if not resume_dispatcher or not (entry["answer"] or {}).get("admitted"):
+                        entry["answers"], entry["answer"] = set(), None
+                elif (kind == "STATUS" and entry["stop"] and entry["stop"][0] == "blocked"
+                      and not (resume_dispatcher and ((entry["resume"] or entry["answer"] or {}).get("admitted")))):
                     # The holder working again ends the block. A RESUME it has not been handed yet
                     # stays pending until its `delivered:` ACK.
                     entry["stop"] = None
@@ -4260,8 +4395,10 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 # instruction on an earlier BLOCKED to another stop or reservation.
                 if (entry["retained"] or post["reply_to"] in seen_blocks) and not on_block:
                     continue
-                entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-            elif kind == "ACK" and entry["resume"] and post["reply_to"] in entry["resume"]["ids"]:
+                if not resume_dispatcher or not (entry["resume"] or entry["answer"] or {}).get("admitted"):
+                    entry["resume"] = _dev_resume_reply(post, entry, resume_dispatcher, resume_run)
+            elif (not resume_dispatcher and kind == "ACK" and entry["resume"]
+                  and post["reply_to"] in entry["resume"]["ids"]):
                 if re.search(r"(?m)^delivered:", body):
                     entry["resume"], entry["stop"], entry["retained"] = None, None, False
                     entry["last"], entry["nudged"] = post["at"] or entry["last"], False
@@ -4274,20 +4411,28 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
                 if first.startswith("disposition:"):
                     if holder not in post["to"] or first not in ("disposition: HOLD", "disposition: RESUME"):
                         continue
+                    if resume_dispatcher and (
+                            not resume_run or _dev_post_fields(body).get("run") != resume_run
+                            or first == "disposition: RESUME"
+                            and (entry["resume"] or entry["answer"] or {}).get("admitted")):
+                        continue
                     # A correction supersedes even an admitted reply. Its late ACK cannot
                     # release this stop. Keep the guard through delivery of the new instruction.
                     entry["answers"], entry["answer"], entry["resume"] = set(), None, None
                     if first == "disposition: HOLD":
                         entry["retained"] = True
+                        if resume_dispatcher:
+                            entry["resume_delivery"] = None
                     else:
-                        entry["resume"] = {"id": post["id"], "ids": _dev_post_ids(post), "admitted": False}
-                elif not entry["retained"]:
+                        entry["resume"] = _dev_resume_reply(post, entry, resume_dispatcher, resume_run)
+                elif not entry["retained"] and (
+                        not resume_dispatcher or not (entry["resume"] or entry["answer"] or {}).get("admitted")):
                     entry["answers"] |= _dev_post_ids(post)
-                    entry["answer"] = {"id": post["id"], "admitted": False}
-            elif (kind == "ACK" and entry["answer"] and post["reply_to"] in entry["answers"]
+                    entry["answer"] = _dev_resume_reply(post, entry, resume_dispatcher, resume_run)
+            elif (not resume_dispatcher and kind == "ACK" and entry["answer"] and post["reply_to"] in entry["answers"]
                   and re.search(r"(?m)^admitted:", body) and not re.search(r"(?m)^delivered:", body)):
                 entry["answer"]["admitted"] = True
-            elif (kind == "ACK" and post["reply_to"] in entry["answers"]
+            elif (not resume_dispatcher and kind == "ACK" and post["reply_to"] in entry["answers"]
                   and re.search(r"(?m)^delivered:", body)
                   and entry["stop"] and entry["stop"][0] == "blocked"):
                 # The orchestrator's answer to the BLOCKED reached the chat: the card is the
@@ -4320,12 +4465,26 @@ def _dev_holder_states(posts, plan, orchestrators, now, pushes=None, done=(), le
             state, ref = "stale", entry["ref"]
         else:
             state, ref = "active", entry["ref"]
+        if resume_dispatcher:
+            pending = resume or entry["answer"]
+            observation = _dev_resume_observation(entry, pending, plan, now) if pending else None
+            progress = (_dev_resume_observation(entry, entry["resume_delivery"], plan, now)
+                        if entry["resume_delivery"] else None)
+            progressing = progress and not progress["progress"]
+            if ((pending and pending["admitted"]) or progressing) and state not in _DEV_OPEN_STATES:
+                state, ref = "resume admitted", (pending or entry["resume_delivery"])["id"]
         result.append({"card": entry["card"], "holder": entry["holder"], "chat": entry["chat"],
                        "base": entry["base"], "state": state, "ref": ref,
                        "reservation": entry["reservation"],
                        # A reply to a holder that is still open needs no slot.
                        "deliver": resume["id"] if resume and state in _DEV_OPEN_STATES - {"resume admitted"} else None,
                        "resume": reply["id"] if reply else resume["id"] if resume else None, "at": entry["last"]})
+        if resume_dispatcher:
+            result[-1]["resume_observations"] = [row for row in (observation, progress) if row]
+            result[-1]["resume_admissible"] = bool(observation and observation["stage"] == "awaiting admission"
+                                                   and not progressing)
+            result[-1]["deliver"] = (observation["reply"]
+                                     if observation and observation["stage"] == "delivery pending" else None)
     return result
 
 
@@ -4435,7 +4594,7 @@ def _dev_inactive_plan_flag(inactive):
             "before any claim. Stay on standby without authorization.")
 
 
-def _dev_plan_holders(workspace, number, now):
+def _dev_plan_holders(workspace, number, now, *, resume_dispatcher=None):
     ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
     board = _dev_board(ctx)
     orchestrators = _dev_role_ids(workspace, ctx, "orchestrator")
@@ -4443,6 +4602,12 @@ def _dev_plan_holders(workspace, number, now):
     if not ctx.lane:
         orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
     posts = _dev_board_posts(_dev_comments(ctx, board))
+    resume_run = None
+    if resume_dispatcher:
+        try:
+            resume_run = _dev_board_run(workspace, board)
+        except (KeyError, TypeError, ValueError):
+            pass  # Without the canonical run, every resume binding stays unverified.
     # `task ready --free` reads the same posts for the plan's board closes.
     ctx.posts = posts
     # A push only bears on a card the board still holds: one whose RESERVATION a RELEASE or MERGED
@@ -4459,7 +4624,18 @@ def _dev_plan_holders(workspace, number, now):
     pushes = {card: push for card in held if (push := _dev_branch_push(ctx, card, repositories))}
     # `task flow` reads the same pushes for a card only its report counts as started.
     ctx.pushes = pushes
-    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done, leads)
+
+    def resume_head(repository, branch):
+        if repository.casefold() in repositories:
+            try:
+                return _dev_api("GET", f"/repos/{repository}/branches/{branch}")["commit"]["sha"]
+            except (KeyError, OSError, RuntimeError, TypeError, ValueError):
+                pass  # A posted proof without a readable matching head remains unresolved.
+        return None
+
+    return ctx, _dev_holder_states(posts, ctx.number, orchestrators, now, pushes, done, leads,
+                                   resume_dispatcher=resume_dispatcher, resume_run=resume_run,
+                                   resume_head=resume_head if resume_dispatcher else None)
 
 
 def _dev_push_repositories(ctx):
@@ -4559,7 +4735,9 @@ def _dev_task_holder_lines(workspace, args):
         if not plans:
             raise ValueError(f"lane {lane_name!r} has no active plan (start-session)")
     # Each plan's board and branches are read together; results are taken in lane order.
-    holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now), plans)
+    resume_dispatcher = getattr(args, "resume_dispatcher", None)
+    holder_options = dict(resume_dispatcher=resume_dispatcher) if resume_dispatcher else {}
+    holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now, **holder_options), plans)
     for number, outcome in zip(plans, holders):
         ctx, found = outcome.result()
         posts[number] = getattr(ctx, "posts", None)
@@ -4587,6 +4765,18 @@ def _dev_task_holder_lines(workspace, args):
             lines.append(note)
             if getattr(args, "attention", None) is not None:
                 args.attention.append(note)
+        if resume_dispatcher:
+            for observation in state.get("resume_observations", ()):
+                if one_shot:
+                    observation = dict(observation, stage="one-shot")
+                args.resume_observations.append(observation)
+                stage = observation["stage"]
+                if stage in ("unbound", "timing gap", "delivery overdue", "progress overdue"):
+                    note = (f"RESUME {mark}{state['card']} by {state['holder']} "
+                            f"reservation {observation['reservation']} reply {observation['reply']}: "
+                            f"{stage}; owner {observation['owner']}")
+                    lines.append(note)
+                    args.attention.append(note)
         if state["deliver"] and not one_shot and (state["plan"], state["holder"]) not in proving:
             lines.append(f"DELIVER {mark}{state['card']} to {state['holder']} reply: {state['deliver']}")
         opens += state["state"] in _DEV_OPEN_STATES
@@ -4707,7 +4897,7 @@ def _dev_admissions(states, cap, per_tick, free, candidates, account_room=None, 
     ember_opens = sum(state["state"] in _DEV_OPEN_STATES and _dev_is_ember_holder(state["holder"]) for state in states)
     ember_openings = max(0, ember_cap - ember_opens) if ember_cap is not None else None
     waiting = sorted((s for s in states if s["state"] in ("resume waiting", "blocked, reply waiting")
-                      and not _dev_one_shot_match(s, one_shots)),
+                      and s.get("resume_admissible", True) and not _dev_one_shot_match(s, one_shots)),
                      key=lambda s: int(s["resume"]))
     admits = []
     for s in waiting:
