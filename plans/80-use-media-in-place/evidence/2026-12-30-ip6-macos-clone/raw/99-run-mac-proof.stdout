@@ -1,0 +1,701 @@
+===== BEGIN raw/00-revisions.txt =====
+$ git -C /Users/runner/work/astrid-runtime/astrid-runtime rev-parse HEAD
+db2086f5f6073ac29cb3549ff33921e640b3db34
+$ git -C /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent rev-parse HEAD
+9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+
+# RUNTIME_MAX_OBJECT_BYTES=200000 (lowered for this proof)
+# expected runtime sha cd577e90d7c0d0ae37469015839bcdb5fedd46b1 / agent sha 9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+$ uname -a
+Darwin iad20-gt1019-5458d053-7820-4480-afa7-8291fcf572de-66F1BBD072B6.local 25.6.0 Darwin Kernel Version 25.6.0: Mon Oct 12 00:39:04 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_ARM64_VMAPPLE arm64
+$ sysctl -n machdep.cpu.brand_string
+Apple M1 (Virtual)
+$ df -h /
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk2s1s1   320Gi    12Gi    94Gi    12%    459k  991M    0%   /
+$ mount | head -5
+/dev/disk2s1s1 on / (apfs, sealed, local, read-only, journaled)
+devfs on /dev (devfs, local, nobrowse)
+/dev/disk2s6 on /System/Volumes/VM (apfs, local, noexec, journaled, noatime, nobrowse)
+/dev/disk2s2 on /System/Volumes/Preboot (apfs, local, journaled, nobrowse)
+/dev/disk2s4 on /System/Volumes/Update (apfs, local, journaled, nobrowse)
+$ diskutil info /
+File System Personality:   APFS
+Type (Bundle):             apfs
+$ python -V
+Python 3.11.9
+
+$ connection.json
+{
+  "endpoint": "http://127.0.0.1:49224",
+  "door_endpoint": "http://127.0.0.1:49225",
+  "realm_id": "a466826028ef4fc185b9daa30f882d38",
+  "actor_id": "owner",
+  "credential_file": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/support/credentials/owner.token",
+  "runtime_instance_id": "c9395313ac2f4632b8f9525809c9d2cd",
+  "schema_digest": "sha256:e8aa4991de8f2102f9e66dc64f23fa4a22ba8107122c6cb5b8849a1cda8dd42e",
+  "runtime_checkout": "/Users/runner/work/astrid-runtime/astrid-runtime",
+  "agent_checkout": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent"
+}
+===== END raw/00-revisions.txt =====
+===== BEGIN raw/01-clone-support.txt =====
+descriptor_clone_supported=True
+has_fclonefileat='fclonefileat'
+platform=darwin
+mac_ver=('26.7.3', ('', '', ''), 'arm64')
+===== END raw/01-clone-support.txt =====
+===== BEGIN raw/02-fixtures.txt =====
+$ ffmpeg -nostdin -loglevel error -y -f lavfi -i testsrc2 ... (see workflow)
+$ ffmpeg ... -i 'testsrc2=size=320x240:rate=24' -t 2 ... media/a/clip.mp4  rc=0
+$ ffmpeg ... -i 'testsrc2=size=320x240:rate=24,hue=h=140' -t 2 ... media/b/clip.mp4  rc=0
+$ ffmpeg ... -i 'testsrc2=size=640x480:rate=30' -t 12 ... media/big/clip.mp4  rc=0
+$ ffmpeg ... -i 'testsrc2=size=320x240:rate=24,hue=h=260' -t 2 ... media/sub/clip.mp4  rc=0
+$ printf 'not media at all\n' > media/notes.txt
+$ head -c 4096 /dev/urandom > media/corrupt.mp4
+$ cp media/a/clip.mp4 media/.hidden.mp4
+$ printf 'dsstore' > media/.DS_Store
+
+$ find media -type f  (size bytes)
+7 media/.DS_Store
+70054 media/.hidden.mp4
+70054 media/a/clip.mp4
+69029 media/b/clip.mp4
+1406802 media/big/clip.mp4
+4096 media/corrupt.mp4
+17 media/notes.txt
+70293 media/sub/clip.mp4
+===== END raw/02-fixtures.txt =====
+===== BEGIN raw/03-fixtures-before.txt =====
+00f8768a9b588745d1bb882e8312c57847f0d7d94222b0df30953ba0d0128fb0  size=7 mtime_ns=1798600227748786041  .DS_Store
+1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8  size=70054 mtime_ns=1798600227743790374  .hidden.mp4
+1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8  size=70054 mtime_ns=1798600226149415749  a/clip.mp4
+7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02  size=69029 mtime_ns=1798600226264811208  b/clip.mp4
+6f7c2862ae05b3a9e2b74bf89cc8ab5c1f6efe2544b4adc25a12d08f886cd863  size=1406802 mtime_ns=1798600227560160999  big/clip.mp4
+9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4  size=4096 mtime_ns=1798600227736172541  corrupt.mp4
+eb00ef9bad4e2395af8af01a96c66874843c55145b5e56cd72eaae237a4ca70c  size=17 mtime_ns=1798600227715707083  notes.txt
+76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971  size=70293 mtime_ns=1798600227707653333  sub/clip.mp4
+===== END raw/03-fixtures-before.txt =====
+===== BEGIN raw/04-project-create.json =====
+{"data":{"actor_id":"owner","project":{"archived":false,"created_at":"2026-12-30T03:10:28.347+00:00","metadata":{},"name":"IP-6 macOS clone proof","project_id":"b6420a194e3046a3b369d40a8f8f4a27","realm_id":"a466826028ef4fc185b9daa30f882d38","slug":"ip6-macos","updated_at":"2026-12-30T03:10:28.347+00:00","version":1},"scope":"workspace","updated_at":"2026-12-30T03:10:28.353+00:00"},"error":null,"idempotency_key":"9293a387ab134612ab77ef11c7150861","ok":true,"receipt":{"command_kind":"project.select","created_at":"2026-12-30T03:10:28.353+00:00","event_ids":[],"idempotency_key":"9293a387ab134612ab77ef11c7150861","project_id":"b6420a194e3046a3b369d40a8f8f4a27","project_seq":[2,2],"receipt_id":"txn-f620a1e956e0451f8d444239c0743d76","request_hash":"c3257b8b6ed2300a29e5679d48dc30402b157e6be482d276c52c539267f75f90","result":{"actor_id":"owner","project":{"created_at":"2026-12-30T03:10:28.347+00:00","id":"b6420a194e3046a3b369d40a8f8f4a27","idempotency_key":"b14a710079c04319887deabeb55c17e2","metadata":{},"name":"IP-6 macOS clone proof","realm_id":"a466826028ef4fc185b9daa30f882d38","slug":"ip6-macos","updated_at":"2026-12-30T03:10:28.347+00:00","version":1},"scope":"workspace","updated_at":"2026-12-30T03:10:28.353+00:00"}}}
+===== END raw/04-project-create.json =====
+===== BEGIN raw/05-project-id.txt =====
+project_id=b6420a194e3046a3b369d40a8f8f4a27
+===== END raw/05-project-id.txt =====
+===== BEGIN raw/06-import-folder.json =====
+{"data":[{"path":".DS_Store","reason":"hidden file","skipped":true},{"path":".hidden.mp4","reason":"hidden file","skipped":true},{"actor_id":"owner","asset_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","digest":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","duration_seconds":2.0,"entry":{"filename":"clip.mp4","media_type":"video/mp4","object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","size":70054},"filename":"clip.mp4","generation_id":"generation-task-738ba0536461444186534c379077f5cf","height":240,"import_operation_id":"import-clip.mp4-33b5d47c","mime_type":"video/mp4","object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","path":"a/clip.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-clip.mp4-33b5d47c","origin":"imported","source":"external_upload"},"provider":"runtime","size":70054,"status":"completed","task_id":"738ba0536461444186534c379077f5cf","transfer":"cloned","variant_id":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d","width":320},{"actor_id":"owner","asset_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","digest":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","duration_seconds":2.0,"entry":{"filename":"clip.mp4","media_type":"video/mp4","object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","size":69029},"filename":"clip.mp4","generation_id":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","height":240,"import_operation_id":"import-clip.mp4-2cff0d93","mime_type":"video/mp4","object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","path":"b/clip.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-clip.mp4-2cff0d93","origin":"imported","source":"external_upload"},"provider":"runtime","size":69029,"status":"completed","task_id":"5eba08e06c0143d3ac1e29361a56c84a","transfer":"cloned","variant_id":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b","width":320},{"error":{"code":"transport_error","details":{},"message":"[Errno 32] Broken pipe"},"failed":true,"path":"big/clip.mp4"},{"created_at":"2026-12-30T03:10:29.461+00:00","digest":"sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4","filename":"corrupt.mp4","media_type":"video/mp4","object_id":"sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4","path":"corrupt.mp4","placeable":false,"reason":"ffprobe failed with exit 1","relation":"managed","size":4096,"thumbnail_diagnostics":[{"code":"thumbnail_extraction_failed","message":"could not decode video corrupt.mp4: [in#0 @ 0x824c0c000] moov atom not found\n[in#0 @ 0x825020000] Error opening input: Invalid data found when processing input\nError opening input file /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/"}],"version":1},{"path":"notes.txt","reason":"unsupported media type: text/plain","skipped":true},{"actor_id":"owner","asset_id":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","digest":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","duration_seconds":2.0,"entry":{"filename":"clip.mp4","media_type":"video/mp4","object_id":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","size":70293},"filename":"clip.mp4","generation_id":"generation-task-a7272a3e107b4bf29e343f9397c13001","height":240,"import_operation_id":"import-clip.mp4-3bfaa394","mime_type":"video/mp4","object_id":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","path":"sub/clip.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-clip.mp4-3bfaa394","origin":"imported","source":"external_upload"},"provider":"runtime","size":70293,"status":"completed","task_id":"a7272a3e107b4bf29e343f9397c13001","transfer":"cloned","variant_id":"initial-856bd2e070b54fc25f940e46226c913b00cad823f7e51c9b546d1e6cdf9b782f","width":320}],"error":null,"idempotency_key":"","ok":true,"receipt":null}
+===== END raw/06-import-folder.json =====
+===== BEGIN raw/06-import-folder.err =====
+
+===== END raw/06-import-folder.err =====
+===== BEGIN raw/07-import-store.txt =====
+store_allocated_before_bytes=0
+rc=0
+elapsed_seconds=1.295005
+store_allocated_after_bytes=221184
+===== END raw/07-import-store.txt =====
+===== BEGIN raw/08-store-objects.txt =====
+# CAS objects: apparent and allocated (st_blocks*512) bytes
+5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8 apparent=70054 allocated=73728
+883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971 apparent=70293 allocated=73728
+4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02 apparent=69029 allocated=69632
+8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4 apparent=4096 allocated=4096
+total_allocated_bytes=221184
+===== END raw/08-store-objects.txt =====
+===== BEGIN raw/09-fixtures-after-import.txt =====
+00f8768a9b588745d1bb882e8312c57847f0d7d94222b0df30953ba0d0128fb0  size=7 mtime_ns=1798600227748786041  .DS_Store
+1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8  size=70054 mtime_ns=1798600227743790374  .hidden.mp4
+1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8  size=70054 mtime_ns=1798600226149415749  a/clip.mp4
+7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02  size=69029 mtime_ns=1798600226264811208  b/clip.mp4
+6f7c2862ae05b3a9e2b74bf89cc8ab5c1f6efe2544b4adc25a12d08f886cd863  size=1406802 mtime_ns=1798600227560160999  big/clip.mp4
+9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4  size=4096 mtime_ns=1798600227736172541  corrupt.mp4
+eb00ef9bad4e2395af8af01a96c66874843c55145b5e56cd72eaae237a4ca70c  size=17 mtime_ns=1798600227715707083  notes.txt
+76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971  size=70293 mtime_ns=1798600227707653333  sub/clip.mp4
+===== END raw/09-fixtures-after-import.txt =====
+===== BEGIN raw/11-catalog-after-import.json =====
+{
+  "objects": 4,
+  "generations": 3,
+  "variants": 3,
+  "object_ids": [
+    "sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8",
+    "sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971",
+    "sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02",
+    "sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4"
+  ]
+}
+===== END raw/11-catalog-after-import.json =====
+===== BEGIN raw/12-staging-after-import.txt =====
+staging files after the folder import:
+===== END raw/12-staging-after-import.txt =====
+===== BEGIN raw/14-variant-handles.txt =====
+a/clip.mp4=initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d
+b/clip.mp4=initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b
+sub/clip.mp4=initial-856bd2e070b54fc25f940e46226c913b00cad823f7e51c9b546d1e6cdf9b782f
+===== END raw/14-variant-handles.txt =====
+===== BEGIN raw/13-timeline-create.json =====
+{"data":{"accepted_publication_id":"txn-e33eea2599d44eb8bb2935db54b384de","accepted_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","base_publication_id":"txn-388fd9bb5ab245b78ea94d3ff4ccaffc","base_revision_id":"bootstrap-d0dab276f0c94c0c9ed38c6d01db57c4","canonical_document":{"dependency_manifest":{"documents":[],"internal_timelines":[],"media":[],"shots":[]},"internal_timeline_revisions":[],"parent_revision":{"content_digest":"sha256:68c5871d4be9b45bf3eba0cfa331f8395c229d3da7a5d1d586e685436545bff5","payload":{"clips":[],"config":{"clips":[],"output":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"},"theme_overrides":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}},"tracks":[{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},{"blendMode":"normal","fit":"contain","id":"A1","kind":"audio","label":"A1","opacity":1,"scale":1}]},"name":"IP-6 macOS proof film","occurrences":[],"registry":{"assets":{}},"slug":"ip-6-macos-proof-film"},"revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889"},"project_id":"b6420a194e3046a3b369d40a8f8f4a27","schema_version":1,"shot_revisions":[],"timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7"},"commands":[{"args":{"name":"IP-6 macOS proof film","output":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"},"slug":"ip-6-macos-proof-film"},"authorship":{"parent::config.output":"direct","parent::name":"direct","parent::registry.assets":"direct","parent::slug":"direct"},"bindings":{},"created":[],"expect":{"parent::config.output":{"state":"absent"},"parent::name":{"state":"absent"},"parent::registry.assets":{"state":"absent"},"parent::slug":{"state":"absent"}},"intent":{},"op":"timeline.init","reads":[{"path":[],"ref":"parent","state":{"state":"present","value":{"clips":[],"config":{"clips":[],"tracks":[{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},{"blendMode":"normal","fit":"contain","id":"A1","kind":"audio","label":"A1","opacity":1,"scale":1}]},"registry":{}}}},{"path":["config","output"],"ref":"parent","state":{"state":"absent"}},{"path":["name"],"ref":"parent","state":{"state":"absent"}},{"path":["slug"],"ref":"parent","state":{"state":"absent"}},{"path":["registry","assets"],"ref":"parent","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":"parent","selections":[],"version":"1"},{"args":{"changes":[{"before":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},"op":"set","path":["config","output"],"ref":"parent","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"}},{"before":{"state":"absent"},"op":"set","path":["config","theme_overrides"],"ref":"parent","value":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}}}]},"authorship":{"parent::config.output":"direct","parent::config.theme_overrides":"direct"},"bindings":{},"created":[],"expect":{"parent::config.output":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},"parent::config.theme_overrides":{"state":"absent"}},"intent":{},"op":"doc.patch","reads":[{"path":["config","output"],"ref":"parent","state":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}}},{"path":["config","theme_overrides"],"ref":"parent","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":null,"selections":[],"version":"1"}],"compiler_version":"authoring-bundle-1","confirmed":false,"created":true,"document_digest":"sha256:ed33dfeabd8261939f0c72cd7b70a3d2c3585d81ec48d69607f7249598659cc6","head_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","id_map":{},"label":"Create empty timeline","merge_mode":"atomic","name":"IP-6 macOS proof film","previous_publication_id":"txn-388fd9bb5ab245b78ea94d3ff4ccaffc","previous_revision_id":"bootstrap-d0dab276f0c94c0c9ed38c6d01db57c4","project_id":"b6420a194e3046a3b369d40a8f8f4a27","provider_version":"astrid-v1","publisher":"owner","rebased_onto":null,"replayed":false,"show_command":"astrid timelines show 01MB2EV1MP0WMRMZKPK1FWMAV7 --project b6420a194e3046a3b369d40a8f8f4a27 --published --revision-id authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","source":{"via":"python"},"status":"accepted","steps":[{"command_ordinals":[0],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"scope","path":[],"ref":"parent"},{"kind":"field","path":["config","output"],"ref":"parent","state":{"state":"absent"}},{"kind":"field","path":["name"],"ref":"parent","state":{"state":"absent"}},{"kind":"field","path":["slug"],"ref":"parent","state":{"state":"absent"}},{"kind":"field","path":["config","registry","assets"],"ref":"parent","state":{"state":"absent"}}],"id":"initialize","intent":"Create empty timeline","label":"Create empty timeline","patch":[{"before":{"state":"absent"},"op":"set","path":["config","output"],"ref":"parent","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},{"before":{"state":"absent"},"op":"set","path":["config","registry","assets"],"ref":"parent","value":{}},{"before":{"state":"absent"},"op":"set","path":["name"],"ref":"parent","value":"IP-6 macOS proof film"},{"before":{"state":"absent"},"op":"set","path":["slug"],"ref":"parent","value":"ip-6-macos-proof-film"}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]},{"command_ordinals":[1],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"field","path":["config","output"],"ref":"parent","state":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}}},{"kind":"field","path":["config","theme_overrides"],"ref":"parent","state":{"state":"absent"}}],"id":"config","intent":"Create empty timeline","label":"Create empty timeline","patch":[{"before":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},"op":"set","path":["config","output"],"ref":"parent","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"}},{"before":{"state":"absent"},"op":"set","path":["config","theme_overrides"],"ref":"parent","value":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}}}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]}],"summary":"Committed \"Create empty timeline\" as txn-e33eea2599d44eb8bb2935db54b384de.","timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7","undo":{"publications":["txn-e33eea2599d44eb8bb2935db54b384de"]}},"error":null,"idempotency_key":"ce9171feeb2a44848b0a3f7b12166318","ok":true,"receipt":{"command_kind":"timeline.commit","created_at":"2026-12-30T03:10:31.146+00:00","event_ids":["3"],"idempotency_key":"ce9171feeb2a44848b0a3f7b12166318-head","project_id":"b6420a194e3046a3b369d40a8f8f4a27","project_seq":[18,18],"receipt_id":"txn-e33eea2599d44eb8bb2935db54b384de","request_hash":"fc25b77fe7e8ffbe3a81398831079b29d5a7b772f35a9d4bf7a921cd60503297","result":{"accepted_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","base_publication_id":"txn-388fd9bb5ab245b78ea94d3ff4ccaffc","base_revision_id":"bootstrap-d0dab276f0c94c0c9ed38c6d01db57c4","canonical_document":{"dependency_manifest":{"documents":[],"internal_timelines":[],"media":[],"shots":[]},"internal_timeline_revisions":[],"parent_revision":{"content_digest":"sha256:68c5871d4be9b45bf3eba0cfa331f8395c229d3da7a5d1d586e685436545bff5","payload":{"clips":[],"config":{"clips":[],"output":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"},"theme_overrides":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}},"tracks":[{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},{"blendMode":"normal","fit":"contain","id":"A1","kind":"audio","label":"A1","opacity":1,"scale":1}]},"name":"IP-6 macOS proof film","occurrences":[],"registry":{"assets":{}},"slug":"ip-6-macos-proof-film"},"revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889"},"project_id":"b6420a194e3046a3b369d40a8f8f4a27","schema_version":1,"shot_revisions":[],"timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7"},"commands":[{"args":{"name":"IP-6 macOS proof film","output":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"},"slug":"ip-6-macos-proof-film"},"authorship":{"parent::config.output":"direct","parent::name":"direct","parent::registry.assets":"direct","parent::slug":"direct"},"bindings":{},"created":[],"expect":{"parent::config.output":{"state":"absent"},"parent::name":{"state":"absent"},"parent::registry.assets":{"state":"absent"},"parent::slug":{"state":"absent"}},"intent":{},"op":"timeline.init","reads":[{"path":[],"ref":"parent","state":{"state":"present","value":{"clips":[],"config":{"clips":[],"tracks":[{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},{"blendMode":"normal","fit":"contain","id":"A1","kind":"audio","label":"A1","opacity":1,"scale":1}]},"registry":{}}}},{"path":["config","output"],"ref":"parent","state":{"state":"absent"}},{"path":["name"],"ref":"parent","state":{"state":"absent"}},{"path":["slug"],"ref":"parent","state":{"state":"absent"}},{"path":["registry","assets"],"ref":"parent","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":"parent","selections":[],"version":"1"},{"args":{"changes":[{"before":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},"op":"set","path":["config","output"],"ref":"parent","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"}},{"before":{"state":"absent"},"op":"set","path":["config","theme_overrides"],"ref":"parent","value":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}}}]},"authorship":{"parent::config.output":"direct","parent::config.theme_overrides":"direct"},"bindings":{},"created":[],"expect":{"parent::config.output":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},"parent::config.theme_overrides":{"state":"absent"}},"intent":{},"op":"doc.patch","reads":[{"path":["config","output"],"ref":"parent","state":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}}},{"path":["config","theme_overrides"],"ref":"parent","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":null,"selections":[],"version":"1"}],"compiler_version":"authoring-bundle-1","document_digest":"sha256:ed33dfeabd8261939f0c72cd7b70a3d2c3585d81ec48d69607f7249598659cc6","id_map":{},"label":"Create empty timeline","merge_mode":"atomic","previous_publication_id":"txn-388fd9bb5ab245b78ea94d3ff4ccaffc","previous_revision_id":"bootstrap-d0dab276f0c94c0c9ed38c6d01db57c4","provider_version":"astrid-v1","publisher":"owner","rebased_onto":null,"source":{"via":"python"},"status":"accepted","steps":[{"command_ordinals":[0],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"scope","path":[],"ref":"parent"},{"kind":"field","path":["config","output"],"ref":"parent","state":{"state":"absent"}},{"kind":"field","path":["name"],"ref":"parent","state":{"state":"absent"}},{"kind":"field","path":["slug"],"ref":"parent","state":{"state":"absent"}},{"kind":"field","path":["config","registry","assets"],"ref":"parent","state":{"state":"absent"}}],"id":"initialize","intent":"Create empty timeline","label":"Create empty timeline","patch":[{"before":{"state":"absent"},"op":"set","path":["config","output"],"ref":"parent","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},{"before":{"state":"absent"},"op":"set","path":["config","registry","assets"],"ref":"parent","value":{}},{"before":{"state":"absent"},"op":"set","path":["name"],"ref":"parent","value":"IP-6 macOS proof film"},{"before":{"state":"absent"},"op":"set","path":["slug"],"ref":"parent","value":"ip-6-macos-proof-film"}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]},{"command_ordinals":[1],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"field","path":["config","output"],"ref":"parent","state":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}}},{"kind":"field","path":["config","theme_overrides"],"ref":"parent","state":{"state":"absent"}}],"id":"config","intent":"Create empty timeline","label":"Create empty timeline","patch":[{"before":{"state":"present","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1280x720"}},"op":"set","path":["config","output"],"ref":"parent","value":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"}},{"before":{"state":"absent"},"op":"set","path":["config","theme_overrides"],"ref":"parent","value":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}}}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]}]}}}
+===== END raw/13-timeline-create.json =====
+===== BEGIN raw/15-operations.json =====
+{
+  "operations": [
+    {
+      "op": "add",
+      "source": "variant:initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d",
+      "at": 0,
+      "hold": 2,
+      "track": "V1",
+      "id": "a"
+    },
+    {
+      "op": "add",
+      "source": "variant:initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b",
+      "at": 2,
+      "hold": 2,
+      "track": "V1",
+      "id": "b"
+    }
+  ]
+}
+===== END raw/15-operations.json =====
+===== BEGIN raw/16-before-placement.txt =====
+store_allocated_before_placement_bytes=221184
+# staging files before placement
+
+# media (source) files before placement
+.DS_Store
+.hidden.mp4
+a/clip.mp4
+b/clip.mp4
+big/clip.mp4
+corrupt.mp4
+notes.txt
+sub/clip.mp4
+===== END raw/16-before-placement.txt =====
+===== BEGIN raw/17-place.json =====
+{"data":{"accepted_publication_id":"txn-10c1f9e8aa414be9be38cacceb17d516","accepted_revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","base_publication_id":"txn-e33eea2599d44eb8bb2935db54b384de","base_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","canonical_document":{"dependency_manifest":{"documents":[],"internal_timelines":[],"media":[{"content_digest":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8"},{"content_digest":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","media_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02"}],"shots":[]},"internal_timeline_revisions":[],"parent_revision":{"content_digest":"sha256:7951eaaf3880adcffab2c15e173111e298b66989eaf8183085e9dd58af06f785","payload":{"clips":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}],"config":{"clips":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}],"output":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"},"theme_overrides":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}},"tracks":[{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},{"blendMode":"normal","fit":"contain","id":"A1","kind":"audio","label":"A1","opacity":1,"scale":1}]},"name":"IP-6 macOS proof film","occurrences":[],"registry":{"assets":{"media-3963cfb99865467995fcc6ea38b2c37a":{"duration":2.0,"generationId":"generation-task-738ba0536461444186534c379077f5cf","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","resolution":"320x240","type":"video","variantId":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"},"media-d6b3735601424b4cb7030d17dcec423e":{"duration":2.0,"generationId":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","media_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","resolution":"320x240","type":"video","variantId":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b"}}},"slug":"ip-6-macos-proof-film"},"revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"},"project_id":"b6420a194e3046a3b369d40a8f8f4a27","schema_version":1,"shot_revisions":[],"timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7"},"commands":[{"args":{"media":{"asset":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d","catalog_digest":"sha256:e043175061ea0824d86f9722ba2281dae47a491ed373ef305306f97e04500696","generation_id":"generation-task-738ba0536461444186534c379077f5cf","object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","variant_id":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"},"row":{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"}},"authorship":{"parent/asset:media-3963cfb99865467995fcc6ea38b2c37a::":"direct","parent/clip:a::":"direct"},"bindings":{"media.track":"parent/track:V1"},"created":["parent/asset:media-3963cfb99865467995fcc6ea38b2c37a","parent/clip:a"],"expect":{"parent/asset:media-3963cfb99865467995fcc6ea38b2c37a::":{"state":"absent"},"parent/clip:a::":{"state":"absent"}},"intent":{},"op":"clip.add-media","reads":[{"path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"path":["source_window"],"ref":"parent/source","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:track","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/track:V1","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"path":[],"ref":"parent/collection:occurrence","state":{"state":"present","value":{"container":"array"}}},{"path":[],"ref":"parent/collection:asset","state":{"state":"present","value":{"0":{"assets":{"state":"present","value":{}},"registry":{"state":"present","value":{}}},"1":{"assets":{"state":"absent"},"registry":{"state":"absent"}}}}},{"path":[],"ref":"parent/asset:media-3963cfb99865467995fcc6ea38b2c37a","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:clip","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]},"payload_members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/clip:a","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":"parent","selections":[{"boundaries":["parent/track:V1","parent/track:A1"],"key":"collection.tracks","members":["parent/track:V1","parent/track:A1"],"order":["parent/track:V1","parent/track:A1"],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":[],"key":"collection.occurrences","members":[],"order":[],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":[],"key":"collection.clips","members":[],"order":[],"owner":"parent","policy":"guard-membership","query_version":1}],"version":"1"},{"args":{"media":{"asset":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b","catalog_digest":"sha256:ce079d550add24eb2ea2ce2966720dc28afad9266525dd4987b75943d9b748e4","generation_id":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","variant_id":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b"},"row":{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}},"authorship":{"parent/asset:media-d6b3735601424b4cb7030d17dcec423e::":"direct","parent/clip:b::":"direct"},"bindings":{"media.track":"parent/track:V1"},"created":["parent/asset:media-d6b3735601424b4cb7030d17dcec423e","parent/clip:b"],"expect":{"parent/asset:media-d6b3735601424b4cb7030d17dcec423e::":{"state":"absent"},"parent/clip:b::":{"state":"absent"}},"intent":{},"op":"clip.add-media","reads":[{"path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"path":["source_window"],"ref":"parent/source","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:track","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/track:V1","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"path":[],"ref":"parent/collection:occurrence","state":{"state":"present","value":{"container":"array"}}},{"path":[],"ref":"parent/collection:asset","state":{"state":"present","value":{"0":{"assets":{"state":"present","value":{}},"registry":{"state":"present","value":{}}},"1":{"assets":{"state":"absent"},"registry":{"state":"absent"}}}}},{"path":[],"ref":"parent/asset:media-d6b3735601424b4cb7030d17dcec423e","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:clip","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]},"payload_members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/clip:b","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":"parent","selections":[{"boundaries":["parent/track:V1","parent/track:A1"],"key":"collection.tracks","members":["parent/track:V1","parent/track:A1"],"order":["parent/track:V1","parent/track:A1"],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":[],"key":"collection.occurrences","members":[],"order":[],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":["parent/clip:a"],"key":"collection.clips","members":["parent/clip:a"],"order":["parent/clip:a"],"owner":"parent","policy":"guard-membership","query_version":1}],"version":"1"}],"compiler_version":"authoring-bundle-1","confirmed":false,"document_digest":"sha256:7ff34c060bae72acf9de6e376f13ca11b7f55e2ae8d05150dcccb361488661b2","id_map":{},"label":"Add media from operations file","merge_mode":"atomic","previous_publication_id":"txn-e33eea2599d44eb8bb2935db54b384de","previous_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","provider_version":"astrid-v1","publisher":"owner","rebased_onto":null,"replayed":false,"show_command":"astrid timelines show 01MB2EV1MP0WMRMZKPK1FWMAV7 --project b6420a194e3046a3b369d40a8f8f4a27 --published --revision-id authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","source":{"via":"python"},"status":"accepted","steps":[{"command_ordinals":[0],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"field","path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"kind":"field","path":["config","source_window"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":["A1","V1"],"order":["V1","A1"],"path":["config","tracks"],"ref":"parent"},{"kind":"field","path":["config","tracks","id:V1"],"ref":"parent","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"kind":"collection","members":[],"order":[],"path":["occurrences"],"ref":"parent"},{"kind":"field","path":["registry"],"ref":"parent","state":{"state":"present","value":{"assets":{}}}},{"kind":"field","path":["config","registry"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":[],"order":[],"path":["config","clips"],"ref":"parent"}],"id":"step-1","intent":"","label":"Add media","patch":[{"before":{"state":"present","value":[]},"op":"set","path":["config","clips"],"ref":"parent","value":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"}]},{"before":{"state":"absent"},"op":"set","path":["config","registry","assets","media-3963cfb99865467995fcc6ea38b2c37a"],"ref":"parent","value":{"duration":2.0,"generationId":"generation-task-738ba0536461444186534c379077f5cf","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","resolution":"320x240","type":"video","variantId":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"}}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]},{"command_ordinals":[1],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"field","path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"kind":"field","path":["config","source_window"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":["A1","V1"],"order":["V1","A1"],"path":["config","tracks"],"ref":"parent"},{"kind":"field","path":["config","tracks","id:V1"],"ref":"parent","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"kind":"collection","members":[],"order":[],"path":["occurrences"],"ref":"parent"},{"kind":"field","path":["registry"],"ref":"parent","state":{"state":"present","value":{"assets":{"media-3963cfb99865467995fcc6ea38b2c37a":{"duration":2.0,"generationId":"generation-task-738ba0536461444186534c379077f5cf","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","resolution":"320x240","type":"video","variantId":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"}}}}},{"kind":"field","path":["config","registry"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":["a"],"order":["a"],"path":["config","clips"],"ref":"parent"}],"id":"step-2","intent":"","label":"Add media","patch":[{"before":{"state":"present","value":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"}]},"op":"set","path":["config","clips"],"ref":"parent","value":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}]},{"before":{"state":"absent"},"op":"set","path":["config","registry","assets","media-d6b3735601424b4cb7030d17dcec423e"],"ref":"parent","value":{"duration":2.0,"generationId":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","media_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","resolution":"320x240","type":"video","variantId":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b"}}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]}],"summary":"Committed \"Add media from operations file\" as txn-10c1f9e8aa414be9be38cacceb17d516.","undo":{"publications":["txn-10c1f9e8aa414be9be38cacceb17d516"]}},"error":null,"idempotency_key":"timeline-edit-196369d3515a4368bb6585d672daabcd","ok":true,"receipt":{"command_kind":"timeline.commit","created_at":"2026-12-30T03:10:33.395+00:00","event_ids":["4"],"idempotency_key":"timeline-edit-196369d3515a4368bb6585d672daabcd","project_id":"b6420a194e3046a3b369d40a8f8f4a27","project_seq":[19,19],"receipt_id":"txn-10c1f9e8aa414be9be38cacceb17d516","request_hash":"d15da869254403fec497e85b9bc8284dec17ef182dcd69f56b0d0f265fc33911","result":{"accepted_revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","base_publication_id":"txn-e33eea2599d44eb8bb2935db54b384de","base_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","canonical_document":{"dependency_manifest":{"documents":[],"internal_timelines":[],"media":[{"content_digest":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8"},{"content_digest":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","media_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02"}],"shots":[]},"internal_timeline_revisions":[],"parent_revision":{"content_digest":"sha256:7951eaaf3880adcffab2c15e173111e298b66989eaf8183085e9dd58af06f785","payload":{"clips":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}],"config":{"clips":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}],"output":{"background":null,"background_scale":null,"file":"output.mp4","fps":30,"resolution":"1920x1080"},"theme_overrides":{"visual":{"canvas":{"fps":30,"height":1080,"width":1920}}},"tracks":[{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},{"blendMode":"normal","fit":"contain","id":"A1","kind":"audio","label":"A1","opacity":1,"scale":1}]},"name":"IP-6 macOS proof film","occurrences":[],"registry":{"assets":{"media-3963cfb99865467995fcc6ea38b2c37a":{"duration":2.0,"generationId":"generation-task-738ba0536461444186534c379077f5cf","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","resolution":"320x240","type":"video","variantId":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"},"media-d6b3735601424b4cb7030d17dcec423e":{"duration":2.0,"generationId":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","media_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","resolution":"320x240","type":"video","variantId":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b"}}},"slug":"ip-6-macos-proof-film"},"revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"},"project_id":"b6420a194e3046a3b369d40a8f8f4a27","schema_version":1,"shot_revisions":[],"timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7"},"commands":[{"args":{"media":{"asset":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d","catalog_digest":"sha256:e043175061ea0824d86f9722ba2281dae47a491ed373ef305306f97e04500696","generation_id":"generation-task-738ba0536461444186534c379077f5cf","object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","variant_id":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"},"row":{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"}},"authorship":{"parent/asset:media-3963cfb99865467995fcc6ea38b2c37a::":"direct","parent/clip:a::":"direct"},"bindings":{"media.track":"parent/track:V1"},"created":["parent/asset:media-3963cfb99865467995fcc6ea38b2c37a","parent/clip:a"],"expect":{"parent/asset:media-3963cfb99865467995fcc6ea38b2c37a::":{"state":"absent"},"parent/clip:a::":{"state":"absent"}},"intent":{},"op":"clip.add-media","reads":[{"path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"path":["source_window"],"ref":"parent/source","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:track","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/track:V1","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"path":[],"ref":"parent/collection:occurrence","state":{"state":"present","value":{"container":"array"}}},{"path":[],"ref":"parent/collection:asset","state":{"state":"present","value":{"0":{"assets":{"state":"present","value":{}},"registry":{"state":"present","value":{}}},"1":{"assets":{"state":"absent"},"registry":{"state":"absent"}}}}},{"path":[],"ref":"parent/asset:media-3963cfb99865467995fcc6ea38b2c37a","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:clip","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]},"payload_members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/clip:a","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":"parent","selections":[{"boundaries":["parent/track:V1","parent/track:A1"],"key":"collection.tracks","members":["parent/track:V1","parent/track:A1"],"order":["parent/track:V1","parent/track:A1"],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":[],"key":"collection.occurrences","members":[],"order":[],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":[],"key":"collection.clips","members":[],"order":[],"owner":"parent","policy":"guard-membership","query_version":1}],"version":"1"},{"args":{"media":{"asset":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b","catalog_digest":"sha256:ce079d550add24eb2ea2ce2966720dc28afad9266525dd4987b75943d9b748e4","generation_id":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","variant_id":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b"},"row":{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}},"authorship":{"parent/asset:media-d6b3735601424b4cb7030d17dcec423e::":"direct","parent/clip:b::":"direct"},"bindings":{"media.track":"parent/track:V1"},"created":["parent/asset:media-d6b3735601424b4cb7030d17dcec423e","parent/clip:b"],"expect":{"parent/asset:media-d6b3735601424b4cb7030d17dcec423e::":{"state":"absent"},"parent/clip:b::":{"state":"absent"}},"intent":{},"op":"clip.add-media","reads":[{"path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"path":["source_window"],"ref":"parent/source","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:track","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/track:V1","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"path":[],"ref":"parent/collection:occurrence","state":{"state":"present","value":{"container":"array"}}},{"path":[],"ref":"parent/collection:asset","state":{"state":"present","value":{"0":{"assets":{"state":"present","value":{}},"registry":{"state":"present","value":{}}},"1":{"assets":{"state":"absent"},"registry":{"state":"absent"}}}}},{"path":[],"ref":"parent/asset:media-d6b3735601424b4cb7030d17dcec423e","state":{"state":"absent"}},{"path":[],"ref":"parent/collection:clip","state":{"state":"present","value":{"config":{"state":"present","value":{}},"members":{"state":"present","value":[]},"payload_members":{"state":"present","value":[]}}}},{"path":[],"ref":"parent/clip:b","state":{"state":"absent"}}],"resolved":[],"schema_version":1,"select":"parent","selections":[{"boundaries":["parent/track:V1","parent/track:A1"],"key":"collection.tracks","members":["parent/track:V1","parent/track:A1"],"order":["parent/track:V1","parent/track:A1"],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":[],"key":"collection.occurrences","members":[],"order":[],"owner":"parent","policy":"guard-membership","query_version":1},{"boundaries":["parent/clip:a"],"key":"collection.clips","members":["parent/clip:a"],"order":["parent/clip:a"],"owner":"parent","policy":"guard-membership","query_version":1}],"version":"1"}],"compiler_version":"authoring-bundle-1","document_digest":"sha256:7ff34c060bae72acf9de6e376f13ca11b7f55e2ae8d05150dcccb361488661b2","id_map":{},"label":"Add media from operations file","merge_mode":"atomic","previous_publication_id":"txn-e33eea2599d44eb8bb2935db54b384de","previous_revision_id":"authoring-parent-revision-9668a512c6be9629200b9ed38756a317dde6c70c3928f10d183cb456de2e3889","provider_version":"astrid-v1","publisher":"owner","rebased_onto":null,"source":{"via":"python"},"status":"accepted","steps":[{"command_ordinals":[0],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"field","path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"kind":"field","path":["config","source_window"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":["A1","V1"],"order":["V1","A1"],"path":["config","tracks"],"ref":"parent"},{"kind":"field","path":["config","tracks","id:V1"],"ref":"parent","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"kind":"collection","members":[],"order":[],"path":["occurrences"],"ref":"parent"},{"kind":"field","path":["registry"],"ref":"parent","state":{"state":"present","value":{"assets":{}}}},{"kind":"field","path":["config","registry"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":[],"order":[],"path":["config","clips"],"ref":"parent"}],"id":"step-1","intent":"","label":"Add media","patch":[{"before":{"state":"present","value":[]},"op":"set","path":["config","clips"],"ref":"parent","value":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"}]},{"before":{"state":"absent"},"op":"set","path":["config","registry","assets","media-3963cfb99865467995fcc6ea38b2c37a"],"ref":"parent","value":{"duration":2.0,"generationId":"generation-task-738ba0536461444186534c379077f5cf","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","resolution":"320x240","type":"video","variantId":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"}}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]},{"command_ordinals":[1],"dependencies":[{"kind":"scope","path":[],"ref":"timeline"},{"kind":"field","path":["config","output","fps"],"ref":"parent","state":{"state":"present","value":30}},{"kind":"field","path":["config","source_window"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":["A1","V1"],"order":["V1","A1"],"path":["config","tracks"],"ref":"parent"},{"kind":"field","path":["config","tracks","id:V1"],"ref":"parent","state":{"state":"present","value":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1}}},{"kind":"collection","members":[],"order":[],"path":["occurrences"],"ref":"parent"},{"kind":"field","path":["registry"],"ref":"parent","state":{"state":"present","value":{"assets":{"media-3963cfb99865467995fcc6ea38b2c37a":{"duration":2.0,"generationId":"generation-task-738ba0536461444186534c379077f5cf","media_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","resolution":"320x240","type":"video","variantId":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d"}}}}},{"kind":"field","path":["config","registry"],"ref":"parent","state":{"state":"absent"}},{"kind":"collection","members":["a"],"order":["a"],"path":["config","clips"],"ref":"parent"}],"id":"step-2","intent":"","label":"Add media","patch":[{"before":{"state":"present","value":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"}]},"op":"set","path":["config","clips"],"ref":"parent","value":[{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"}]},{"before":{"state":"absent"},"op":"set","path":["config","registry","assets","media-d6b3735601424b4cb7030d17dcec423e"],"ref":"parent","value":{"duration":2.0,"generationId":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","media_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","resolution":"320x240","type":"video","variantId":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b"}}],"reads":[{"kind":"scope","path":[],"ref":"timeline"}],"tags":[]}]}}}
+===== END raw/17-place.json =====
+===== BEGIN raw/17-place.time.txt =====
+rc=0
+elapsed_seconds=2.268254
+===== END raw/17-place.time.txt =====
+===== BEGIN raw/18-catalog-after-placement.json =====
+{
+  "objects": 4,
+  "generations": 3,
+  "variants": 3,
+  "object_ids": [
+    "sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8",
+    "sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971",
+    "sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02",
+    "sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4"
+  ]
+}
+===== END raw/18-catalog-after-placement.json =====
+===== BEGIN raw/19-after-placement.txt =====
+store_allocated_after_placement_bytes=221184
+# staging files after placement
+
+# media (source) files after placement
+.DS_Store
+.hidden.mp4
+a/clip.mp4
+b/clip.mp4
+big/clip.mp4
+corrupt.mp4
+notes.txt
+sub/clip.mp4
+===== END raw/19-after-placement.txt =====
+===== BEGIN raw/20-reopen-show.json =====
+{"data":{"bounds":{"max_authored_fields_bytes_per_clip":8192,"max_authored_value_bytes":4096,"max_bindings_bytes":8192,"max_closure_clips":2000,"max_occurrences":500,"max_response_bytes":262144,"max_selected_clips_per_page":100,"max_track_fields_bytes":2048},"clips":[{"asset_id":"media-3963cfb99865467995fcc6ea38b2c37a","authored_fields":{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},"authored_timing":{"at":0.0,"from":0,"hold":2.0,"speed":1,"to":2.0},"clip_id":"a","clip_type":"media","compositor_dispatch":{"authority":"managed_shot_expansion+compositor_0.0.6","control_contract":"visual_media","controls":{"base_gain":1,"clip_opacity_multiplier":1,"track_opacity_multiplier":1},"fade_contract":"visual_effects","status":"resolved","track":{"blendMode":"normal","id":"V1","kind":"visual","opacity":1}},"content_digest":null,"duration":[2,1],"element_ref":null,"gain":1,"kind":"video","media_name":null,"media_provenance":{"candidate_count":1,"registry_key":"media-3963cfb99865467995fcc6ea38b2c37a","registry_scope":"parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","registry_scopes":["parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"],"resolution":"registry"},"media_type":"video","mute":false,"omitted_fields":[],"parameters":{},"parameters_source":null,"render_timing":{"at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"[\"parent\",\"a\"]","speed":1,"target":{"clip_id":"a","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","target_kind":"parent_clip"},"to":2.0,"track":"V1"},"source_from":0,"source_object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","source_provenance":null,"source_to":2.0,"source_uuid":null,"speed":[1,1],"start":[0,1],"target_kind":"parent_clip","text":"","time_bounds":{"declared_end":[2,1],"end_clipped_to_occurrence":false,"timeline_end":[2,1],"timeline_start":[0,1]},"timed_changes":[],"timing_projection":{"authority":"managed_shot_expansion+compositor_0.0.6","effective":{"end":[2,1],"start":[0,1]},"fps":30,"mounted":{"end":[2,1],"end_frame":60,"start":[0,1],"start_frame":0}},"timing_unknowns":[],"track":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},"track_id":"V1","track_ref":{"scope":"parent_composition","scope_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","track_id":"V1"},"track_status":"resolved"},{"asset_id":"media-d6b3735601424b4cb7030d17dcec423e","authored_fields":{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"},"authored_timing":{"at":2.0,"from":0,"hold":2.0,"speed":1,"to":2.0},"clip_id":"b","clip_type":"media","compositor_dispatch":{"authority":"managed_shot_expansion+compositor_0.0.6","control_contract":"visual_media","controls":{"base_gain":1,"clip_opacity_multiplier":1,"track_opacity_multiplier":1},"fade_contract":"visual_effects","status":"resolved","track":{"blendMode":"normal","id":"V1","kind":"visual","opacity":1}},"content_digest":null,"duration":[2,1],"element_ref":null,"gain":1,"kind":"video","media_name":null,"media_provenance":{"candidate_count":1,"registry_key":"media-d6b3735601424b4cb7030d17dcec423e","registry_scope":"parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","registry_scopes":["parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"],"resolution":"registry"},"media_type":"video","mute":false,"omitted_fields":[],"parameters":{},"parameters_source":null,"render_timing":{"at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"[\"parent\",\"b\"]","speed":1,"target":{"clip_id":"b","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","target_kind":"parent_clip"},"to":2.0,"track":"V1"},"source_from":0,"source_object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","source_provenance":null,"source_to":2.0,"source_uuid":null,"speed":[1,1],"start":[2,1],"target_kind":"parent_clip","text":"","time_bounds":{"declared_end":[4,1],"end_clipped_to_occurrence":false,"timeline_end":[4,1],"timeline_start":[2,1]},"timed_changes":[],"timing_projection":{"authority":"managed_shot_expansion+compositor_0.0.6","effective":{"end":[4,1],"start":[2,1]},"fps":30,"mounted":{"end":[4,1],"end_frame":120,"start":[2,1],"start_frame":60}},"timing_unknowns":[],"track":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},"track_id":"V1","track_ref":{"scope":"parent_composition","scope_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","track_id":"V1"},"track_status":"resolved"}],"diagnostics":{"selection_status":"selected","target_count":0},"kind":"timeline-inspection","media":[],"native_inspection":{"authority":"runtime_parent_composition","bounds":{"max_authored_fields_bytes_per_clip":8192,"max_authored_value_bytes":4096,"max_bindings_bytes":8192,"max_closure_clips":2000,"max_occurrences":500,"max_response_bytes":262144,"max_selected_clips_per_page":100,"max_track_fields_bytes":2048},"evidence_kind":"declared_inputs","head_content_digest":"sha256:7951eaaf3880adcffab2c15e173111e298b66989eaf8183085e9dd58af06f785","head_revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","is_current_head":true,"next_cursor":null,"occurrence_count":0,"omission_metadata":{"authored_values_omitted":0,"page_continuation_omits_clips":0},"page":{"has_continuation":false,"limit":50,"offset":0,"remaining_clips":0,"response_bytes":6213,"returned_clips":2,"total_selected_clips":2},"parent_clip_count":2,"parent_clip_target_count":2,"parent_content_digest":"sha256:7951eaaf3880adcffab2c15e173111e298b66989eaf8183085e9dd58af06f785","project_id":"b6420a194e3046a3b369d40a8f8f4a27","render_requested":false,"render_timing_context":{"clips":[{"at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"[\"parent\",\"a\"]","speed":1,"target":{"clip_id":"a","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","target_kind":"parent_clip"},"to":2.0,"track":"V1"},{"at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"[\"parent\",\"b\"]","speed":1,"target":{"clip_id":"b","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","target_kind":"parent_clip"},"to":2.0,"track":"V1"}],"fps":30,"status":"complete","tracks":[{"blendMode":"normal","id":"V1","kind":"visual","opacity":1},{"blendMode":"normal","id":"A1","kind":"audio","opacity":1}],"transition_free":true},"representation":"canonical_head","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","schema":"runtime.timeline.declared_inputs/v1","selected":[],"selected_clip_count":2,"selected_parent_clips":[{"asset_id":"media-3963cfb99865467995fcc6ea38b2c37a","authored_fields":{"asset":"media-3963cfb99865467995fcc6ea38b2c37a","at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"a","speed":1,"to":2.0,"track":"V1"},"authored_timing":{"at":0.0,"from":0,"hold":2.0,"speed":1,"to":2.0},"clip_id":"a","clip_type":"media","content_digest":null,"duration":[2,1],"element_ref":null,"gain":1,"kind":"video","media_name":null,"media_provenance":{"candidate_count":1,"registry_key":"media-3963cfb99865467995fcc6ea38b2c37a","registry_scope":"parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","registry_scopes":["parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"],"resolution":"registry"},"media_type":"video","mute":false,"omitted_fields":[],"parameters":{},"parameters_source":null,"render_timing":{"at":0.0,"clipType":"media","from":0,"hold":2.0,"id":"[\"parent\",\"a\"]","speed":1,"target":{"clip_id":"a","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","target_kind":"parent_clip"},"to":2.0,"track":"V1"},"source_from":0,"source_object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","source_provenance":null,"source_to":2.0,"source_uuid":null,"speed":[1,1],"start":[0,1],"target_kind":"parent_clip","text":"","time_bounds":{"declared_end":[2,1],"end_clipped_to_occurrence":false,"timeline_end":[2,1],"timeline_start":[0,1]},"track":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},"track_id":"V1","track_ref":{"scope":"parent_composition","scope_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","track_id":"V1"},"track_status":"resolved"},{"asset_id":"media-d6b3735601424b4cb7030d17dcec423e","authored_fields":{"asset":"media-d6b3735601424b4cb7030d17dcec423e","at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"b","speed":1,"to":2.0,"track":"V1"},"authored_timing":{"at":2.0,"from":0,"hold":2.0,"speed":1,"to":2.0},"clip_id":"b","clip_type":"media","content_digest":null,"duration":[2,1],"element_ref":null,"gain":1,"kind":"video","media_name":null,"media_provenance":{"candidate_count":1,"registry_key":"media-d6b3735601424b4cb7030d17dcec423e","registry_scope":"parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","registry_scopes":["parent_composition:authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"],"resolution":"registry"},"media_type":"video","mute":false,"omitted_fields":[],"parameters":{},"parameters_source":null,"render_timing":{"at":2.0,"clipType":"media","from":0,"hold":2.0,"id":"[\"parent\",\"b\"]","speed":1,"target":{"clip_id":"b","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","target_kind":"parent_clip"},"to":2.0,"track":"V1"},"source_from":0,"source_object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","source_provenance":null,"source_to":2.0,"source_uuid":null,"speed":[1,1],"start":[2,1],"target_kind":"parent_clip","text":"","time_bounds":{"declared_end":[4,1],"end_clipped_to_occurrence":false,"timeline_end":[4,1],"timeline_start":[2,1]},"track":{"blendMode":"normal","fit":"contain","id":"V1","kind":"visual","label":"V1","opacity":1,"scale":1},"track_id":"V1","track_ref":{"scope":"parent_composition","scope_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","track_id":"V1"},"track_status":"resolved"}],"selection_status":"selected","selectors":{"asset":null,"clip":null,"detail":false,"limit":50,"neighbors":0,"occurrence":null,"range":null,"revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","shot":null,"track":null},"snapshot_digest":"sha256:246062ab7ec72693550f7e812064e48ef104b8326070564c32238dc6c1a18154","source_pixels":"not_requested","target_count":0,"timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7","waveforms":"not_requested"},"navigation":{"authority":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","commands":{"controls":"python3 -m astrid timelines visualize --help","visualize":"python3 -m astrid timelines visualize --project b6420a194e3046a3b369d40a8f8f4a27 --timeline-slug 01MB2EV1MP0WMRMZKPK1FWMAV7 --revision-id authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83"},"editing":{"checkout_revision":"current Runtime head at checkout; historical revisions remain read-only","commands":{"check":"python3 -m astrid.packs.rendering.docs.scripts.timeline_document check --file /tmp/timeline-edit.json","checkout":"python3 -m astrid.packs.rendering.docs.scripts.timeline_document checkout --project b6420a194e3046a3b369d40a8f8f4a27 --timeline 01MB2EV1MP0WMRMZKPK1FWMAV7 --file /tmp/timeline-edit.json","commit":"python3 -m astrid timelines commit 01MB2EV1MP0WMRMZKPK1FWMAV7 --project b6420a194e3046a3b369d40a8f8f4a27 --file /tmp/timeline-edit.json -m 'Timeline edit' --idempotency-key timeline-edit-1"},"guide":"/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent/astrid/packs/rendering/docs/references/document-checkout.md","retry":"Use a fresh idempotency key for new intent; reuse the same file and key for a retry. The file pins the project, timeline and exact base.","scope":"complete parent/shot/internal-timeline composition","script":"/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent/astrid/packs/rendering/docs/scripts/timeline_document.py","workflow":["checkout","edit","check","commit"]},"note":"The visual continuation preserves the saved revision and structural filters; checkout starts a fresh current-head editable file."},"omission_metadata":{"authored_values_omitted":0,"page_continuation_omits_clips":0},"outputs":[],"page":{"has_continuation":false,"limit":50,"offset":0,"remaining_clips":0,"response_bytes":6213,"returned_clips":2,"total_selected_clips":2},"pagination":{"limit":50,"next_cursor":null},"query":{"asset":null,"clip":null,"detail":false,"limit":50,"neighbors":0,"occurrence":null,"range":null,"revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","shot":null,"track":null},"scope":{"authority":"canonical_head","project":"b6420a194e3046a3b369d40a8f8f4a27","read_only":true,"timeline":"01MB2EV1MP0WMRMZKPK1FWMAV7"},"summary":{"authority":"canonical_head","evidence_kind":"declared_inputs","head_content_digest":"sha256:7951eaaf3880adcffab2c15e173111e298b66989eaf8183085e9dd58af06f785","head_revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","is_current_head":true,"representation":"canonical_head","revision_id":"authoring-parent-revision-bf7e094585a8d784b4dec3b827c2f63bdba7a23800f338d023769b6044f72b83","snapshot_digest":"sha256:246062ab7ec72693550f7e812064e48ef104b8326070564c32238dc6c1a18154"},"targets":[{"addressable":true,"clip_id":"a","element_ref":null,"kind":"parent_clip","target_kind":"parent_clip","timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7","track_id":"V1"},{"addressable":true,"clip_id":"b","element_ref":null,"kind":"parent_clip","target_kind":"parent_clip","timeline_id":"01MB2EV1MP0WMRMZKPK1FWMAV7","track_id":"V1"}]},"error":null,"idempotency_key":"","ok":true,"receipt":null}
+===== END raw/20-reopen-show.json =====
+===== BEGIN raw/21-catalog-before-reimport.json =====
+{
+  "objects": 4,
+  "generations": 3,
+  "variants": 3,
+  "object_ids": [
+    "sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8",
+    "sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971",
+    "sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02",
+    "sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4"
+  ]
+}
+===== END raw/21-catalog-before-reimport.json =====
+===== BEGIN raw/22-reimport.json =====
+{"data":[{"path":".DS_Store","reason":"hidden file","skipped":true},{"path":".hidden.mp4","reason":"hidden file","skipped":true},{"actor_id":"owner","asset_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","digest":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","duration_seconds":2.0,"entry":{"filename":"clip.mp4","media_type":"video/mp4","object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","size":70054},"filename":"clip.mp4","generation_id":"generation-task-738ba0536461444186534c379077f5cf","height":240,"import_operation_id":"import-clip.mp4-33b5d47c","mime_type":"video/mp4","object_id":"sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8","path":"a/clip.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-clip.mp4-33b5d47c","origin":"imported","source":"external_upload"},"provider":"runtime","size":70054,"status":"completed","task_id":"738ba0536461444186534c379077f5cf","transfer":"cloned","variant_id":"initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d","width":320},{"actor_id":"owner","asset_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","digest":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","duration_seconds":2.0,"entry":{"filename":"clip.mp4","media_type":"video/mp4","object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","size":69029},"filename":"clip.mp4","generation_id":"generation-task-5eba08e06c0143d3ac1e29361a56c84a","height":240,"import_operation_id":"import-clip.mp4-2cff0d93","mime_type":"video/mp4","object_id":"sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02","path":"b/clip.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-clip.mp4-2cff0d93","origin":"imported","source":"external_upload"},"provider":"runtime","size":69029,"status":"completed","task_id":"5eba08e06c0143d3ac1e29361a56c84a","transfer":"cloned","variant_id":"initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b","width":320},{"error":{"code":"transport_error","details":{},"message":"[Errno 32] Broken pipe"},"failed":true,"path":"big/clip.mp4"},{"created_at":"2026-12-30T03:10:29.461+00:00","digest":"sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4","filename":"corrupt.mp4","media_type":"video/mp4","object_id":"sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4","path":"corrupt.mp4","placeable":false,"reason":"ffprobe failed with exit 1","relation":"managed","size":4096,"thumbnail_diagnostics":[{"code":"thumbnail_extraction_failed","message":"could not decode video corrupt.mp4: [in#0 @ 0x80cc10000] moov atom not found\n[in#0 @ 0x80cc0c000] Error opening input: Invalid data found when processing input\nError opening input file /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/"}],"version":1},{"path":"notes.txt","reason":"unsupported media type: text/plain","skipped":true},{"actor_id":"owner","asset_id":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","digest":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","duration_seconds":2.0,"entry":{"filename":"clip.mp4","media_type":"video/mp4","object_id":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","size":70293},"filename":"clip.mp4","generation_id":"generation-task-a7272a3e107b4bf29e343f9397c13001","height":240,"import_operation_id":"import-clip.mp4-3bfaa394","mime_type":"video/mp4","object_id":"sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971","path":"sub/clip.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-clip.mp4-3bfaa394","origin":"imported","source":"external_upload"},"provider":"runtime","size":70293,"status":"completed","task_id":"a7272a3e107b4bf29e343f9397c13001","transfer":"cloned","variant_id":"initial-856bd2e070b54fc25f940e46226c913b00cad823f7e51c9b546d1e6cdf9b782f","width":320}],"error":null,"idempotency_key":"","ok":true,"receipt":null}
+===== END raw/22-reimport.json =====
+===== BEGIN raw/22-reimport.time.txt =====
+rc=0
+elapsed_seconds=1.067409
+store_allocated_after_reimport_bytes=221184
+===== END raw/22-reimport.time.txt =====
+===== BEGIN raw/23-catalog-after-reimport.json =====
+{
+  "objects": 4,
+  "generations": 3,
+  "variants": 3,
+  "object_ids": [
+    "sha256:1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8",
+    "sha256:76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971",
+    "sha256:7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02",
+    "sha256:9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4"
+  ]
+}
+===== END raw/23-catalog-after-reimport.json =====
+===== BEGIN raw/23-finder-fixture.txt =====
+rc=0
+===== END raw/23-finder-fixture.txt =====
+===== BEGIN raw/24-finder-before.txt =====
+c60d20d511de9eb88cd842833d175fc7cb79c6fe54fb4f3f4265b144ec39e7a6  size=8 mtime_ns=1798600236183711791  .DS_Store
+0d7e6acf4ed0db09d2a7d1107ad941de677c019a54970adddcf52b881a96e663  size=30 mtime_ns=1798600236183598874  ._Clip 1.mp4
+7bb772baa124defbe9c534ea4df443aad25c41c92d46b3d8013beedf21e4dd4f  size=67033 mtime_ns=1798600236181737208  Clip 1.mp4
+===== END raw/24-finder-before.txt =====
+===== BEGIN raw/25-finder-folder.json =====
+{"data":[{"path":".DS_Store","reason":"hidden file","skipped":true},{"path":"._Clip 1.mp4","reason":"hidden file","skipped":true},{"actor_id":"owner","asset_id":"sha256:7bb772baa124defbe9c534ea4df443aad25c41c92d46b3d8013beedf21e4dd4f","digest":"sha256:7bb772baa124defbe9c534ea4df443aad25c41c92d46b3d8013beedf21e4dd4f","duration_seconds":2.0,"entry":{"filename":"Clip 1.mp4","media_type":"video/mp4","object_id":"sha256:7bb772baa124defbe9c534ea4df443aad25c41c92d46b3d8013beedf21e4dd4f","size":67033},"filename":"Clip 1.mp4","generation_id":"generation-task-061673591cc54c3fa7efe43e968b010b","height":240,"import_operation_id":"import-Clip_1.mp4-2e8042c7","mime_type":"video/mp4","object_id":"sha256:7bb772baa124defbe9c534ea4df443aad25c41c92d46b3d8013beedf21e4dd4f","path":"Clip 1.mp4","placeable":true,"project":"b6420a194e3046a3b369d40a8f8f4a27","provenance":{"actor_id":"owner","import_operation_id":"import-Clip_1.mp4-2e8042c7","origin":"imported","source":"external_upload"},"provider":"runtime","size":67033,"status":"completed","task_id":"061673591cc54c3fa7efe43e968b010b","transfer":"cloned","variant_id":"initial-a7b2d821428adea48eb199de7eee418a21b9e7a355424a34f88155a88f11b408","width":320}],"error":null,"idempotency_key":"","ok":true,"receipt":null}
+===== END raw/25-finder-folder.json =====
+===== BEGIN raw/25-finder-folder.time.txt =====
+rc=0
+elapsed_seconds=0.576029
+===== END raw/25-finder-folder.time.txt =====
+===== BEGIN raw/26-finder-after.txt =====
+c60d20d511de9eb88cd842833d175fc7cb79c6fe54fb4f3f4265b144ec39e7a6  size=8 mtime_ns=1798600236183711791  .DS_Store
+0d7e6acf4ed0db09d2a7d1107ad941de677c019a54970adddcf52b881a96e663  size=30 mtime_ns=1798600236183598874  ._Clip 1.mp4
+7bb772baa124defbe9c534ea4df443aad25c41c92d46b3d8013beedf21e4dd4f  size=67033 mtime_ns=1798600236181737208  Clip 1.mp4
+===== END raw/26-finder-after.txt =====
+===== BEGIN raw/30-relative-fixture.txt =====
+rc=0
+===== END raw/30-relative-fixture.txt =====
+===== BEGIN raw/30-relative-path-import.json =====
+{"data":[{"error":{"code":"validation_error","details":{},"message":"clone source must be an absolute path"},"failed":true,"path":"Clip 2.mp4"},{"path":"readme.md","reason":"no media type","skipped":true}],"error":null,"idempotency_key":"","ok":true,"receipt":null}
+===== END raw/30-relative-path-import.json =====
+===== BEGIN raw/30-relative-path-import.time.txt =====
+rc=0
+elapsed_seconds=0.545809
+===== END raw/30-relative-path-import.time.txt =====
+===== BEGIN raw/10-probe-fixture.txt =====
+rc=0
+===== END raw/10-probe-fixture.txt =====
+===== BEGIN raw/10-clone-accepted.json =====
+{
+  "clone_route": "accepted",
+  "exists": true,
+  "identity_after": {
+    "dev": 16777231,
+    "ino": 3155067,
+    "mtime_ns": 1798600237489305708,
+    "size": 69011
+  },
+  "identity_before": {
+    "dev": 16777231,
+    "ino": 3155067,
+    "mtime_ns": 1798600237489305708,
+    "size": 69011
+  },
+  "result": {
+    "data": {
+      "actor_id": "owner",
+      "asset_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+      "duration_seconds": 2.0,
+      "entry": {
+        "filename": "clip.mp4",
+        "media_type": "video/mp4",
+        "object_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+        "size": 69011
+      },
+      "filename": "clip.mp4",
+      "generation_id": "generation-task-7b1719c6150a4671accadb9391539b85",
+      "height": 240,
+      "import_operation_id": "ip6-macos-clone-probe-1",
+      "mime_type": "video/mp4",
+      "project": "b6420a194e3046a3b369d40a8f8f4a27",
+      "provenance": {
+        "actor_id": "owner",
+        "import_operation_id": "ip6-macos-clone-probe-1",
+        "origin": "imported",
+        "source": "external_upload"
+      },
+      "provider": "runtime",
+      "size": 69011,
+      "status": "completed",
+      "task_id": "7b1719c6150a4671accadb9391539b85",
+      "transfer": "cloned",
+      "variant_id": "initial-58794926305272bf09fa523eeabd16da4bb97f98def2025827ab43b3aefddaf4",
+      "width": 320
+    },
+    "receipt": {
+      "command_kind": "media.import",
+      "created_at": "2026-12-30T03:10:37.762+00:00",
+      "event_ids": [],
+      "idempotency_key": "ip6-macos-clone-probe-1",
+      "project_id": "b6420a194e3046a3b369d40a8f8f4a27",
+      "project_seq": [
+        27,
+        27
+      ],
+      "receipt_id": "txn-4428b4ba5d9b4c9b8d64814d3470c345",
+      "request_hash": "1a891ac20de7e785deb414e7959adabafda0e05426896f60f895ad1574e49757",
+      "result": {
+        "actor_id": "owner",
+        "asset_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+        "duration_seconds": 2.0,
+        "entry": {
+          "filename": "clip.mp4",
+          "media_type": "video/mp4",
+          "object_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+          "size": 69011
+        },
+        "filename": "clip.mp4",
+        "generation_id": "generation-task-7b1719c6150a4671accadb9391539b85",
+        "height": 240,
+        "import_operation_id": "ip6-macos-clone-probe-1",
+        "mime_type": "video/mp4",
+        "project": "b6420a194e3046a3b369d40a8f8f4a27",
+        "provenance": {
+          "actor_id": "owner",
+          "import_operation_id": "ip6-macos-clone-probe-1",
+          "origin": "imported",
+          "source": "external_upload"
+        },
+        "provider": "runtime",
+        "size": 69011,
+        "status": "completed",
+        "task_id": "7b1719c6150a4671accadb9391539b85",
+        "transfer": "cloned",
+        "variant_id": "initial-58794926305272bf09fa523eeabd16da4bb97f98def2025827ab43b3aefddaf4",
+        "width": 320
+      }
+    }
+  },
+  "source": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/probe/clip.mp4",
+  "source_sha256_after": "44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+  "source_sha256_before": "44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+  "staging_after": [],
+  "staging_before": [],
+  "store_allocated_after_bytes": 360448,
+  "store_allocated_before_bytes": 290816,
+  "transfer": "cloned"
+}
+===== END raw/10-clone-accepted.json =====
+===== BEGIN raw/12b-staging-after-clone.txt =====
+staging files after the clone probe:
+===== END raw/12b-staging-after-clone.txt =====
+===== BEGIN raw/27-boundary-refusals.json =====
+[
+  {
+    "case": "relative-path",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "validation_error",
+    "details": {},
+    "identity": {
+      "dev": 1,
+      "ino": 1,
+      "mtime_ns": 1,
+      "size": 1
+    },
+    "left_nothing_behind": true,
+    "message": "clone source must be an absolute path",
+    "path": "clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "missing-file",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 1,
+      "ino": 1,
+      "mtime_ns": 1,
+      "size": 1
+    },
+    "left_nothing_behind": true,
+    "message": "clone source is unreadable: No such file or directory",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/nope.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "directory",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155081,
+      "mtime_ns": 1798600237896598166,
+      "size": 64
+    },
+    "left_nothing_behind": true,
+    "message": "clone source must be a regular file",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/folder.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "symlink",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155079,
+      "mtime_ns": 1798600237896451666,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "clone source is unreadable: Too many levels of symbolic links",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/link.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "fifo",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155082,
+      "mtime_ns": 1798600237896683874,
+      "size": 0
+    },
+    "left_nothing_behind": true,
+    "message": "clone source must be a regular file",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/pipe.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "unreadable",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155083,
+      "mtime_ns": 1798600237896805583,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "clone source is unreadable: Permission denied",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/denied.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "identity-mismatch",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-changed",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155079,
+      "mtime_ns": 1798600237896451667,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "clone source changed since it was observed",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "too-large",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "too-large",
+    "details": {
+      "limit_bytes": 200000,
+      "size_bytes": 1406802
+    },
+    "identity": {
+      "dev": 16777231,
+      "ino": 3154934,
+      "mtime_ns": 1798600227560160999,
+      "size": 1406802
+    },
+    "left_nothing_behind": true,
+    "message": "clone source exceeds 200000 byte limit",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/media/big/clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "expected-digest",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "conflict",
+    "details": {
+      "actual": "1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8",
+      "expected": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155079,
+      "mtime_ns": 1798600237896451666,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "content hash does not match expected digest",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  }
+]
+===== END raw/27-boundary-refusals.json =====
+===== BEGIN raw/28-door-refusal.txt =====
+$ curl -X POST http://127.0.0.1:49225/api/runtime/v1/projects/b6420a194e3046a3b369d40a8f8f4a27/media-imports/clones -H 'Origin: https://astrid.haus'  # clone route (deliberately off the door allowlist)
+HTTP 404
+{"error": "route_not_allowed"}
+
+$ curl -X GET http://127.0.0.1:49225/api/runtime/v1/realm -H 'Origin: https://astrid.haus'  # allow-listed route, for contrast
+HTTP 200
+{"created_at": "2026-12-30T03:10:21.684+00:00", "display_name": "Workspace", "lifecycle_version": 1, "realm_id": "a466826028ef4fc185b9daa30f882d38", "state": "active", "tombstoned_at": null, "version": 1}
+===== END raw/28-door-refusal.txt =====
+===== BEGIN raw/29-fixtures-after-all.txt =====
+00f8768a9b588745d1bb882e8312c57847f0d7d94222b0df30953ba0d0128fb0  size=7 mtime_ns=1798600227748786041  .DS_Store
+1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8  size=70054 mtime_ns=1798600227743790374  .hidden.mp4
+1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8  size=70054 mtime_ns=1798600226149415749  a/clip.mp4
+7f4db817e07f724efd17c123c574496f53d2749b1519640d9487b5fafc7ace02  size=69029 mtime_ns=1798600226264811208  b/clip.mp4
+6f7c2862ae05b3a9e2b74bf89cc8ab5c1f6efe2544b4adc25a12d08f886cd863  size=1406802 mtime_ns=1798600227560160999  big/clip.mp4
+9a8c30ef8c62a83ef7c9fa24b5894759b06142cfba3610fe9d614a079c0d82f4  size=4096 mtime_ns=1798600227736172541  corrupt.mp4
+eb00ef9bad4e2395af8af01a96c66874843c55145b5e56cd72eaae237a4ca70c  size=17 mtime_ns=1798600227715707083  notes.txt
+76883fa37adfcef7f672dd0d25c47b60b352095326501544c822aaa3f93b4971  size=70293 mtime_ns=1798600227707653333  sub/clip.mp4
+===== END raw/29-fixtures-after-all.txt =====
+===== BEGIN raw/43-runtime-fsclone-darwin-native.txt =====
+$ cd /Users/runner/work/astrid-runtime/astrid-runtime && pytest -q -m darwin_native tests/test_fsclone.py
+rc=0
+
+.                                                                        [100%]
+=============================== warnings summary ===============================
+../../../../../Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/site-packages/anyio/pytest_plugin.py:14
+  /Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 4 deselected, 1 warning in 0.09s
+===== END raw/43-runtime-fsclone-darwin-native.txt =====
+===== BEGIN raw/44-runtime-clone-import-tests.txt =====
+$ cd /Users/runner/work/astrid-runtime/astrid-runtime && pytest -q tests/test_media_clone_import.py
+rc=0
+
+...................                                                      [100%]
+=============================== warnings summary ===============================
+../../../../../Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/site-packages/anyio/pytest_plugin.py:14
+  /Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+19 passed, 1 warning in 2.03s
+===== END raw/44-runtime-clone-import-tests.txt =====
+===== BEGIN raw/31-liveness.txt =====
+after fixtures                               alive (active)
+after project create                         alive (active)
+after absolute folder import                 alive (active)
+after placement                              alive (active)
+after the relative-path folder import        alive (active)
+after the clone probe                        alive (active)
+after the boundary probe                     alive (active)
+===== END raw/31-liveness.txt =====
+
+run_mac_proof: project=b6420a194e3046a3b369d40a8f8f4a27 timeline=01MB2EV1MP0WMRMZKPK1FWMAV7

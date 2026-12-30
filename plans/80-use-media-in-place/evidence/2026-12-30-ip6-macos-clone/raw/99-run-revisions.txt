@@ -1,0 +1,12 @@
+runtime_checkout=/Users/runner/work/astrid-runtime/astrid-runtime
+runtime_head=db2086f5f6073ac29cb3549ff33921e640b3db34
+runtime_plan_revision=cd577e90d7c0d0ae37469015839bcdb5fedd46b1
+agent_checkout=/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent
+agent_head=9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+dev_harness_checkout=/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-dev
+dev_harness_head=e32c53080b450bee9a0d013e3dd932979ea94ac1
+python=/Library/Frameworks/Python.framework/Versions/3.11/bin/python
+contract_digest_under_test=sha256:e8aa4991de8f2102f9e66dc64f23fa4a22ba8107122c6cb5b8849a1cda8dd42e
+github_runner_os=macOS/ARM64
+github_runner_image=macos26 20261215.0569.1
+pinned_source_digests={"runtime_protocol/errors.py": "5679abe78ff237471e5cc8a11515fb4427046c857b6ac3f33d207f733e265603", "runtime_protocol/fsclone.py": "0eebc7e8554db4360340d8bf1442ac1d5f220e8fb5f3e9fa40d43a7772700d82", "runtime_protocol/service.py": "6bd0d336cfe1c8e37fcd9adb1c82c4128684b261c8097a7bc99f33244a8e3c26", "tests/test_fsclone.py": "c3be29a119d123731236f694e434b6f245a9b58a0e969b21e29a58fcc2bd16fb"}

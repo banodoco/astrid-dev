@@ -1,0 +1,4 @@
+store_allocated_before_bytes=0
+rc=0
+elapsed_seconds=1.295005
+store_allocated_after_bytes=221184
