@@ -66,6 +66,27 @@ Preflight creates local state as needed, takes the admission lock and may fast-f
 
 A product card needs explicit focused test selectors on the row and a supported hosted workflow. A records card needs a draft PR against main and the documentation checks on that PR. The runner reports the exact tested head and preserves the outstanding claims. Joined builds, visual acceptance, installed behavior, live data and independent review need their own evidence. The parent must check the actual evidence before accepting anything.
 
+## Renew or withdraw a repeat permit
+
+An ordinary permit has a fixed expiry. A timer may renew one only under a separate grant from the authorized operator. Use the same host and `--state-dir` for every copy, including native passes and plan filters. Stop any old expiry-restamping or quarantine-restore scripts.
+
+1. After verifying the [first-pass authority](#prepare-a-supervised-first-pass), the operator adds `"renewal": {"lane": "alpha", "session": "gp-sess-lead-2", "generation": 2}` to the original permit, using the actual lane, accountable **custody session** and generation. The top-level `session` remains the brief's named dispatcher.
+2. The operator installs **one** private `$STATE/permit-grants/alpha.json` with `status` set to `"active"`, `renewable` set to `true`, `issued_at` and `renew_until` set to absolute ISO timestamps with time zones, and `permit` set to the entire approved original permit object, including its initial expiry and `renewal`. The initial expiry must fall strictly between issue and ceiling. Set the ceiling no later than six hours from issue, or earlier if required. The supervisor never creates this record or moves its ceiling.
+3. On each approved wake, use the session and generation from the supervisor's assignment, **not** from whatever file it finds. Run renewal on current main before execution; on refusal report the error and do not dispatch. This example requests 30 minutes from now. The new expiry must extend the term and stay strictly below the ceiling.
+
+```sh
+python3 scripts/task_dispatch.py --lane alpha --state-dir "$STATE" --custody gp-sess-lead-2 2 \
+  --renew-permit "$PERMIT" --renew-minutes 30
+```
+
+If the prelude quarantined an expired permit, run the same command against its **missing canonical path**. Only its newest `.expired.<timestamp>` copy is eligible. A different brief, scope, session or generation requires a new grant, never a digest edit.
+
+**Withdraw before removing copies or transferring custody.** Run the following once for the lane. It serializes with renewal, blocks further use of all copies at the next authority check and leaves a revoked record. Check queued turns and existing workers separately. To transfer, after withdrawal stop old writers, provision the new grant and permit with a new generation and update the supervisor's assignment. Do not copy private grants into the repository or a board post.
+
+```sh
+python3 scripts/task_dispatch.py --lane alpha --state-dir "$STATE" --custody gp-sess-lead-2 2 --revoke-renewal
+```
+
 ## Use native Codex subagents
 
 Use this route when a trusted Codex parent with permission to delegate is active on the worker host. The parent checks its available models, efforts and free subagent slots before reserving. Python cannot launch chat subagents or verify the model the parent actually used. Do not schedule this pass unattended.
@@ -407,7 +428,7 @@ A malformed `grant_ready` or `grant_defaults` fails the pass before anything sta
 ## Offline verification
 
 ```sh
-PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof test_dispatch_bind
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof test_dispatch_bind test_dispatch_admission test_dispatch_permit
 ```
 
 The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.

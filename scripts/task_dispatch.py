@@ -1642,30 +1642,121 @@ def native_handoffs(rows, *, now=None):
             and r.get("transport") == "native" and r.get("prompt")]
 
 
-# A permit's authority: the fields that decide *who* may dispatch *what*. Its `expires` is a
-# clock, not authority: `renew-permit.py` rewrites the canonical file every scheduler tick, moving
-# only the expiry instant, so a whole-file comparison kills a live pass the moment a restamp lands
-# mid-admission (its workers with it) — the agent-green permit-restamp kill, #1/7962677223. Compare
-# these fields, never the bytes, so an expiry refresh is tolerated; a changed session, brief,
-# activation, cards or route is still refused.
-PERMIT_IDENTITY_FIELDS = ("session", "brief_sha256", "activation", "cards", "astra", "astra_transport",
-                          "managed_profile", "grant_ready", "routes", "grant_defaults", "first",
-                          "deepseek_ceiling", "deepseek_reserve")
+# Release 18's standing unblock ruling: a repeat permit lasts at most six hours from issue.
+MAX_RENEWAL_WINDOW = timedelta(hours=6)
 
 
 def permit_identity(permit):
-    """The permit's authorising fields, with its moving `expires` left out."""
-    return {field: permit.get(field) for field in PERMIT_IDENTITY_FIELDS if field in permit}
+    """Only a renewable permit has a moving expiry. Everything else, including the brief, is fixed."""
+    if "renewal" not in permit:
+        return permit
+    return {key: value for key, value in permit.items() if key != "expires"}
 
 
 def permit_expired(permit):
-    try:
-        return datetime.fromisoformat(permit.get("expires") or "") <= datetime.now(timezone.utc)
-    except (TypeError, ValueError):
-        return True
+    expires = _moment(permit.get("expires"))
+    return not expires or not expires.tzinfo or expires <= datetime.now(timezone.utc)
 
 
-def check_permit(args, permit):
+def _grant_path(state_dir, lane):
+    # All permit files and processes for a lane share this operator-owned grant and lock.
+    if state_dir is None or not isinstance(lane, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", lane):
+        raise ValueError("renewal needs a shared state directory and one lane")
+    return state_dir / "permit-grants" / (lane + ".json")
+
+
+def _custody(permit):
+    holder = permit.get("renewal") if isinstance(permit, dict) else None
+    if (not isinstance(holder, dict) or not isinstance(holder.get("session"), str)
+            or not holder["session"].strip() or type(holder.get("generation")) is not int
+            or holder["generation"] < 1):
+        raise ValueError("need a renewable permit with a custody session and generation")
+    return holder
+
+
+def _read_grant(path, lane):
+    grant = read_record(path)
+    if not isinstance(grant, dict) or grant.get("status") != "active" or grant.get("renewable") is not True:
+        raise ValueError("no active renewable grant")
+    if _custody(grant.get("permit")).get("lane") != lane:
+        raise ValueError("renewal grant is not for this lane")
+    return grant
+
+
+def _check_grant(grant, permit, now, *, previous=None):
+    """The original grant is independent of every copy, including quarantined copies."""
+    original = grant["permit"]
+    if _custody(permit) != original["renewal"]:
+        raise ValueError("stale renewal holder")
+    if permit_identity_digest(permit_identity(permit)) != permit_identity_digest(permit_identity(original)):
+        raise ValueError("permit authority differs from the renewal grant")
+    issued, ceiling, first, expires = map(_moment, (
+        grant.get("issued_at"), grant.get("renew_until"), original.get("expires"), permit.get("expires")))
+    prior = _moment(previous.get("expires")) if previous is not None else expires
+    if (not all(t and t.tzinfo for t in (issued, ceiling, first, prior, expires))
+            or not issued <= now < ceiling or ceiling - issued > MAX_RENEWAL_WINDOW
+            or not issued < first <= prior <= expires < ceiling):
+        raise ValueError("permit outside the original renewal window")
+
+
+def _check_live_grant(state_dir, permit, *, lane=None, previous=None):
+    if "renewal" not in permit:
+        if lane is not None and _grant_path(state_dir, lane).exists():
+            raise ValueError("this lane requires its current renewal grant")
+        return
+    lane = lane or _custody(permit).get("lane")
+    grant = _read_grant(_grant_path(state_dir, lane), lane)
+    _check_grant(grant, permit, datetime.now(timezone.utc), previous=previous)
+
+
+def _renewal_source(path):
+    """RM#22/8177130764: only the newest quarantine of this exact file, never an older fallback."""
+    if path.exists():
+        return path
+    pattern = re.compile(re.escape(path.name) + r"\.expired\.(\d+)")
+    copies = ((int(match[1]), item) for item in path.parent.iterdir() if (match := pattern.fullmatch(item.name)))
+    newest = max(copies, default=None)
+    if not newest:
+        raise ValueError("no permit or quarantined copy to renew")
+    return newest[1]
+
+
+def change_renewal(args):
+    """Renew one copy or withdraw the shared grant. Neither operation can issue a grant."""
+    target = _grant_path(args.state_dir, args.lane)
+    if args.renew_permit:
+        current()  # No remote call under the revocation lock.
+    with record_lock(target):
+        grant = _read_grant(target, args.lane)
+        holder = grant["permit"]["renewal"]
+        if args.custody != [holder["session"], str(holder["generation"])]:
+            raise ValueError("stale renewal holder")
+        if args.revoke_renewal:
+            save(target, dict(grant, status="revoked"))
+            return dict(lane=args.lane, renewal="revoked")
+        _, _, dispatcher, report = _dispatch_scope(args)
+        if report["holds"] or report["mode"] != "programmatic":
+            raise ValueError("renewal requires an active programmatic lane with a current go")
+        report["session"] = dispatcher["session"]
+        source = _renewal_source(args.renew_permit)
+        permit = read_record(source)
+        now = datetime.now(timezone.utc)
+        if args.renew_minutes > MAX_RENEWAL_WINDOW.total_seconds() // 60:
+            raise ValueError("requested extension exceeds the maximum renewal window")
+        expires = now + timedelta(minutes=args.renew_minutes)
+        renewed = dict(permit, expires=expires.isoformat())
+        _check_grant(grant, renewed, now, previous=permit)
+        prior = _moment(permit["expires"])
+        if prior == expires:
+            raise ValueError("requested term does not extend the permit")
+        if source != args.renew_permit and prior > now:
+            raise ValueError("quarantined permit has not expired")
+        validate_permit(renewed, report)
+        save(args.renew_permit, renewed)
+        return dict(lane=args.lane, expires=renewed["expires"], recovered=source != args.renew_permit)
+
+
+def check_permit(args, permit, *, lane=None):
     source = (getattr(args, "permit", None) or getattr(args, "execute", None)
               or getattr(args, "preflight", None))
     if source is None:
@@ -1674,14 +1765,11 @@ def check_permit(args, permit):
         current = json.loads(source.read_text())
     except (OSError, ValueError):
         raise ValueError("permission changed or expired") from None
-    # Only the authority must match the file the pass loaded. A restamp of the expiry alone, while
-    # the identity is unchanged, is the supervisor renewing the same permit under a live pass: adopt
-    # the fresh expiry rather than refusing. A changed identity is still a refusal.
-    if permit_identity(current) != permit_identity(permit):
+    if permit_identity(current) != permit_identity(permit) or permit_expired(current):
         raise ValueError("permission changed or expired")
-    permit["expires"] = current.get("expires")
-    if permit_expired(permit):
-        raise ValueError("permission changed or expired")
+    # Every reader observes withdrawal or transfer, even if its own permit file hasn't changed.
+    _check_live_grant(args.state_dir, current, lane=lane or getattr(args, "lane", None), previous=permit)
+    permit["expires"] = current["expires"]
 
 
 def permit_changes(permit, report):
@@ -1689,6 +1777,8 @@ def permit_changes(permit, report):
     authorized owner. A stale grant stopped two scheduled routes with no word of what moved
     (#4080/8151128687), so the check names it instead of failing opaquely (#6472 item 3)."""
     changes = []
+    if "renewal" in permit and _custody(permit).get("lane") != report.get("lane"):
+        changes.append("renewal grant is for another lane")
     if permit.get("session") != report.get("session"):
         changes.append(f"session {permit.get('session')!r} is not the dispatcher's {report.get('session')!r}")
     if permit.get("brief_sha256") != report.get("brief_sha256"):
@@ -1847,6 +1937,8 @@ def proof_authority(permit, spec, grant=None):
     if grant is None:
         grant = permit_cards(permit)[f"{spec.plan}/{spec.card}"]
     identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
+    if "renewal" in permit:
+        identity.extend(["renewal", permit["renewal"]])
     if "managed_profile" in permit:
         identity.extend(["managed_profile", permit["managed_profile"]])
     binding = route_binding(permit, spec.route)
@@ -2363,21 +2455,26 @@ def preview_handoffs(candidates, routes, local, *, managed=False):
         yield dict(task=f"{plan}/{card}", route=route, next_action=action)
 
 
-def queue(args, permit=None, *, snapshot=None):
+def _dispatch_scope(args):
     path, text, brief = scope(args)
     dispatcher = lane_dispatcher(text)
     result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[],
                   holds=[], skipped=[], attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
-    if permit is None:
-        result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
     if brief.get("release_hold"):
         result["holds"].append(brief["release_hold"])
-        return result
-    if brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
+    elif brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
         result["holds"].append("lane has no current go")
-        return result
-    if not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
+    elif not dispatcher or (args.plan and args.plan not in dispatcher["plans"]):
         raise ValueError("scope is outside the named dispatcher's plans")
+    return path, text, dispatcher, result
+
+
+def queue(args, permit=None, *, snapshot=None):
+    path, text, dispatcher, result = _dispatch_scope(args)
+    if permit is None:
+        result = dict(preview=dict(workers_started=0, permit="not checked", handoffs=[]), **result)
+    if result["holds"]:
+        return result
     roles = section(text, "Roles", missing="none") or ""
     profiles = re.findall(r"(?m)^[-*] \*\*Managed profile:\*\*[ \t]*(.*)$", roles)
     if profiles and profiles != [MANAGED_PROFILE]:
@@ -2489,7 +2586,7 @@ def queue(args, permit=None, *, snapshot=None):
                        + "; execute proceeds, then grant these cards (R70)")
             result["attention"].append(warning)
             print(warning + "; write a grant for every READY card", file=sys.stderr, flush=True)
-        limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == brief["lane"]],
+        limits = (args.plan, cap, per_tick, [r for r in active if r["lane"] == result["lane"]],
                   reserved_starts(permit, lines, ws, dev._dev_lane_ember(text)[0], args.plan,
                                    result["attention"], local, args=args) if permit is not None else ())
         if snapshot is not None:
@@ -3340,21 +3437,24 @@ def refreshed(done):
     return {"controller": dict(head=command("git", "rev-parse", "HEAD"), refreshed=done)} if done else {}
 
 
-def check_refresh_permit(permit):
+def check_refresh_permit(permit, *, state_dir=None):
     digest = permit_identity_digest(permit_identity(permit))
     if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
         raise ValueError("permission changed or expired")
+    if "renewal" in permit:
+        _check_live_grant(state_dir, permit)
+        if permit_expired(permit):
+            raise ValueError("permission changed or expired")
     return digest
 
 
-def current_or_refresh(permit_bytes):
+def current_or_refresh(permit_bytes, *, state_dir=None):
     """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command runs again on the new code. Every other
     state still refuses. The rerun carries the permit's *identity*: a permit whose authority changed
-    in between refuses, but the supervisor's expiry-only restamp — the same session, brief,
-    activation and cards under a later `expires` — is the same permit and does not, and the new code
-    checks the brief hash again."""
-    digest = check_refresh_permit(json.loads(permit_bytes))
+    in between refuses. An expiry-only restamp survives only under the original active grant.
+    The new code checks the brief hash again."""
+    digest = check_refresh_permit(json.loads(permit_bytes), state_dir=state_dir)
     try:
         current()
     except ValueError:
@@ -3505,7 +3605,7 @@ def admit_or_defer(args, raw, jobs=()):
     deferred passes this one admits on its last-good base instead and names it in the pass's report.
     Returns that reason, or None for a checkout that is current (or was just replaced by its rerun)."""
     try:
-        current_or_refresh(raw)
+        current_or_refresh(raw, state_dir=args.state_dir)
     except RefreshDeferred as exc:
         if not args.execute or not unrelated_landings(args, exc.changed, jobs):
             raise
@@ -4695,7 +4795,7 @@ def bind_proof(args):
         row, = rows
         with (folder / (args.holder + ".proof.lock")).open("a") as lock:
             try_lock(lock)
-            check_permit(args, permit)
+            check_permit(args, permit, lane=row["lane"])
             return bind_step(args, permit, row)
 
 
@@ -5132,7 +5232,7 @@ def tick(args):
             initial = json.loads(args.execute.read_bytes())
             check_permit(args, initial)
             if scheduled:
-                check_refresh_permit(initial)
+                check_refresh_permit(initial, state_dir=folder)
         except (OSError, ValueError):
             if scheduled:
                 raise
@@ -5198,11 +5298,12 @@ def tick(args):
                 validate_permit(permit, report)
                 check_routes(permit)
                 check_grant_ready(permit)
-                check_permit(args, permit)
+                check_permit(args, permit, lane=report["lane"])
                 report["permit"] = "checked"
                 report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
             return report
         validate_permit(permit, report)
+        check_permit(args, permit, lane=report["lane"])
         report["permit"] = "checked"
         if stale and (pending or accepting):
             raise RefreshDeferred("proof or acceptance requires a current controller, retry next pass")
@@ -5336,7 +5437,7 @@ def tick(args):
             # A pause or pin change can land while reading the queue. An
             # already-counted pass must recheck without spending a second turn.
             try:
-                current_or_refresh(raw)
+                current_or_refresh(raw, state_dir=folder)
             except RefreshDeferred as exc:
                 if not unrelated_landings(args, exc.changed, jobs):
                     raise
@@ -5482,6 +5583,13 @@ def main():
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
     mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
     mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
+    mode.add_argument("--renew-permit", type=Path, metavar="PERMIT_JSON",
+                      help="renew this lane's unchanged permit under its active shared grant")
+    mode.add_argument("--revoke-renewal", action="store_true", help="withdraw this lane's grant for every copy")
+    parser.add_argument("--custody", nargs=2, metavar=("SESSION", "GENERATION"),
+                        help="the supervisor's assigned session and generation for renewal or revocation")
+    parser.add_argument("--renew-minutes", type=_positive_int, metavar="N",
+                        help="with --renew-permit: requested term from now, strictly below the grant ceiling")
     mode.add_argument("--supervise", metavar="MODEL",
                       help="announce --agent as this lane's native consumer for MODEL, so a producer may "
                            "reserve native cards for it; refresh the announcement on each wake")
@@ -5514,6 +5622,11 @@ def main():
                              "command")
     parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
     args = parser.parse_args()
+    if args.renew_permit or args.revoke_renewal:
+        if not args.lane or not args.custody or bool(args.renew_permit) != bool(args.renew_minutes):
+            parser.error("renewal and revocation require --lane and --custody; only renewal requires --renew-minutes")
+    elif args.renew_minutes or args.custody:
+        parser.error("--renew-minutes and --custody belong to permit renewal or revocation")
     if args.bind_proof:
         if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
             parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
@@ -5602,6 +5715,8 @@ def main():
                       "native": {"result_protocol": 1, "consumers": list(native_consumers(args.state_dir).values()),
                                  "handoffs": handoffs},
                       "detached": detached_passes(passes)}
+        elif args.renew_permit or args.revoke_renewal:
+            report = change_renewal(args)
         elif args.inspect:
             report = inspect_scope(args)
         elif args.bind_proof:

@@ -24,6 +24,7 @@ import venv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
+from test_dispatch_permit import repeat_permit
 import test_ember_runner as fixtures
 
 DETACHED_PASS = "ASTRID_TEST_DETACHED_PASS"  # Names the config of the pass `detached_pass` runs.
@@ -518,12 +519,9 @@ class TaskDispatchTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_an_expiry_only_restamp_mid_pass_is_the_same_permit(self):
-        """`renew-permit.py` rewrites the canonical permit every scheduler tick, moving only its
-        expiry. A pass must not die because a restamp landed while it was already admitted and
-        running: the agent-green permit-restamp kill (#1/7962677223). An expiry-only change is the
-        same permit; a changed authority still refuses."""
+        """An authorized restamp must not kill a live pass (#1/7962677223)."""
         source = self.args.execute
-        restamped = dict(self.permit, expires="2099-06-01T00:00:00Z")
+        self.permit, restamped = repeat_permit(self.args.state_dir, source, self.spec.lane, self.permit)
         self.assertNotEqual(self.permit["expires"], restamped["expires"])
 
         def queue(args, permit=None, *, snapshot=None):
@@ -555,14 +553,16 @@ class TaskDispatchTests(unittest.TestCase):
         """The rerun carries the permit's identity, not its bytes: `ASTRID_DISPATCH_PERMIT_SHA256`
         is honoured for an expiry-only restamp and rejected for a changed authority."""
         self.stub(d, "current")
+        self.permit, restamped = repeat_permit(self.args.state_dir, self.args.execute, self.spec.lane, self.permit)
         identity = d.permit_identity(self.permit)
         digest = d.permit_identity_digest(identity)
         with patch.dict(d.os.environ, {d.REFRESH_PERMIT_ENV: digest}):
             # A restamped body with the same authority is the same permit.
-            d.current_or_refresh(json.dumps(dict(self.permit, expires="2099-06-01T00:00:00Z")).encode())
+            d.current_or_refresh(json.dumps(restamped).encode(), state_dir=self.args.state_dir)
             # A different authority under the same digest refuses.
             with self.assertRaisesRegex(ValueError, "permission changed or expired"):
-                d.current_or_refresh(json.dumps(dict(self.permit, session="other")).encode())
+                d.current_or_refresh(json.dumps(dict(self.permit, session="other")).encode(),
+                                     state_dir=self.args.state_dir)
 
     def test_preview_stays_unchecked(self):
         self.args.execute = None
