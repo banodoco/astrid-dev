@@ -151,7 +151,7 @@ _SNAPSHOTS: dict[Path, WorkspaceSettings] = {}
 _BOUND: WorkspaceSettings | None = None
 
 
-def bind_workspace(workspace: "Workspace | WorkspaceSettings") -> WorkspaceSettings:
+def bind_workspace(workspace: "Workspace | WorkspaceSettings") -> WorkspaceSettings | None:
     """Adopt the workspace Otto resolved, so readers reuse it instead of re-reading.
 
     Otto resolves a workspace once and hands the result to the adapter
@@ -162,13 +162,18 @@ def bind_workspace(workspace: "Workspace | WorkspaceSettings") -> WorkspaceSetti
     checkout strictly on first read, and a bound workspace is only reused for
     its own resolved root. A snapshot already read for that root is kept, so a
     checkout read twice in one process keeps one identity.
+
+    Only a resolved declaration is adopted. A caller that hands the entrypoint a
+    partial stand-in instead leaves readers on their own lazy, strict read.
     """
     global _BOUND
     if isinstance(workspace, WorkspaceSettings):
         settings = workspace
-    else:
+    elif all(hasattr(workspace, name) for name in ("root", "config", "source_map")):
         settings = WorkspaceSettings(Path(workspace.root).resolve(),
                                      workspace.config, workspace.source_map)
+    else:
+        return None
     _BOUND = settings
     _SNAPSHOTS.setdefault(settings.root, settings)
     return settings
