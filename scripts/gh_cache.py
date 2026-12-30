@@ -286,20 +286,23 @@ def _load_comments(endpoint: str):
         return None  # Valid JSON that is not a saved walk: read the board whole.
     items = entry.get("items")
     if (entry.get("endpoint") != endpoint or not isinstance(entry.get("full_at"), (int, float))
-            or not isinstance(items, list)
+            or not isinstance(entry.get("since_at"), (int, float)) or not isinstance(items, list)
             or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in items)):
         return None
     return entry
 
 
-def _store_comments(endpoint: str, items: list, full_at: float) -> None:
+def _store_comments(endpoint: str, items: list, full_at: float, since_at: float) -> None:
+    """Save a walk with the two instants it is read against. `since_at` is when the read that built
+    it STARTED, less the overlap: an edit made while it was being read is never older than that, so
+    the next incremental read, which asks for everything since then, cannot miss it."""
     directory = cache_dir()
     try:
         directory.mkdir(parents=True, exist_ok=True)
         handle, temporary = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as file:
-                json.dump({"endpoint": endpoint, "full_at": full_at, "items": items}, file)
+                json.dump({"endpoint": endpoint, "full_at": full_at, "since_at": since_at, "items": items}, file)
             os.replace(temporary, _comments_path(endpoint))
         except BaseException:
             try:
@@ -339,7 +342,8 @@ def _tail_matches(endpoint: str, items: list) -> bool:
     page = (len(items) - 1) // 100 + 1
     tail = get(f"{endpoint}&page={page}")
     return (isinstance(tail, list) and all(isinstance(item, dict) for item in tail)
-            and [item.get("id") for item in tail] == [item["id"] for item in items[(page - 1) * 100:]])
+            and [(item.get("id"), item.get("updated_at")) for item in tail]
+            == [(item["id"], item.get("updated_at")) for item in items[(page - 1) * 100:]])
 
 
 def _walk_backward(endpoint: str, expected: int) -> list:
@@ -381,8 +385,10 @@ def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None
     - `expected` is the issue's own comment count. Without it nothing can be checked, so the board
       is walked whole and nothing is saved.
     - An incremental read (`since` the newest update seen, less an overlap, merged by id) is used
-      only when it agrees with `expected` and the board's current last page equals the merged tail,
-      which also exposes a comment deleted after the count was read.
+      only when it agrees with `expected` and the board's current last page equals the merged tail
+      (ids and update times), which also exposes a comment deleted after the count was read. It asks
+      for everything since the instant the saved walk began being read, never since the newest
+      comment it holds: an edit to a page read early in a long walk is newer than that instant.
     - A first read, an unreadable or old save (`COMMENTS_FULL_WALK_SECONDS`), a failed read or any
       disagreement walks the board whole, last page first (`_walk_backward`), so a deletion and an
       append that cancel in the count cannot hide a comment that moved between pages. A whole walk
@@ -395,25 +401,25 @@ def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None
     saved = _load_comments(endpoint)
     moment = now()
     if saved is not None and saved["items"] and 0 <= moment - saved["full_at"] < COMMENTS_FULL_WALK_SECONDS:
-        newest = max((t for item in saved["items"] if (t := _comment_time(item.get("updated_at")))), default=None)
-        if newest is not None:
-            since = (newest - COMMENTS_SINCE_OVERLAP).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        fetch_started = now()  # Before the request: nothing edited from here on can be older than it.
+        since = datetime.fromtimestamp(saved["since_at"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            changed = get_pages(endpoint + f"&since={since}")
+            valid = all(isinstance(item, dict) and type(item.get("id")) is int for item in changed)
+        except ValueError:
+            changed, valid = None, False
+        if valid:
+            merged = {item["id"]: item for item in saved["items"]}
+            merged.update((item["id"], item) for item in changed)
+            items = [merged[key] for key in sorted(merged)]
             try:
-                changed = get_pages(endpoint + f"&since={since}")
-                valid = all(isinstance(item, dict) and type(item.get("id")) is int for item in changed)
+                trusted = _consistent(items, expected, board_updated) and _tail_matches(endpoint, items)
             except ValueError:
-                changed, valid = None, False
-            if valid:
-                merged = {item["id"]: item for item in saved["items"]}
-                merged.update((item["id"], item) for item in changed)
-                items = [merged[key] for key in sorted(merged)]
-                try:
-                    trusted = _consistent(items, expected, board_updated) and _tail_matches(endpoint, items)
-                except ValueError:
-                    trusted = False
-                if trusted:
-                    _store_comments(endpoint, items, saved["full_at"])
-                    return items
+                trusted = False
+            if trusted:
+                _store_comments(endpoint, items, saved["full_at"], max(
+                    saved["since_at"], fetch_started - COMMENTS_SINCE_OVERLAP.total_seconds()))
+                return items
     # The board can move while it is read; one more walk settles that. A second disagreement is not
     # movement but a short read, and no custody decision is made from it.
     for attempt in (1, 2):
@@ -424,7 +430,8 @@ def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None
         raise ValueError(f"gh api GET {_target(endpoint)} incomplete walk: {len(items)} comments read, "
                          f"{expected} on the issue")
     if all(isinstance(item, dict) and type(item.get("id")) is int for item in items):
-        _store_comments(endpoint, items, moment)
+        # `moment` was read before the first page: an edit during the walk, however long, is newer than it.
+        _store_comments(endpoint, items, moment, moment - COMMENTS_SINCE_OVERLAP.total_seconds())
     return items
 
 

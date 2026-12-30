@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -297,6 +298,11 @@ class GhCachePagesTests(unittest.TestCase):
 
 
 COMMENTS = "/repos/banodoco/astrid-dev/issues/4932/comments"
+NOW = datetime(2026, 12, 30, 12, 0, 0, tzinfo=timezone.utc).timestamp()
+
+
+def stamp(seconds_after_start):
+    return datetime.fromtimestamp(NOW + seconds_after_start, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def comment(number, *, made="2026-12-30T10:00:00Z", changed=None):
@@ -316,7 +322,7 @@ class BoardCommentWalkTests(unittest.TestCase):
         # What GitHub holds now. `since` reads and single pages are served from it.
         self.truth = [comment(n, made=f"2026-12-{10 + n // 400:02d}T{n // 100 % 24:02d}:{n % 60:02d}:00Z")
                       for n in range(1, 1254)]
-        self.clock = 1000.0
+        self.clock = NOW  # When the first walk starts; the comments above were all made before it.
         self.calls = []
         self.during_page = None  # Called with each page number just before that page is served.
 
@@ -360,13 +366,46 @@ class BoardCommentWalkTests(unittest.TestCase):
         self.walk(expected=1254, at=60)  # The merged walk is itself the next base.
         self.assertEqual(self.kinds(), ["since", "page"])
 
-    def test_the_overlap_comes_from_the_comments_not_this_hosts_clock(self):
+    def test_the_next_read_asks_for_everything_since_the_walk_began_not_since_its_newest_comment(self):
         self.prime()
         self.walk(expected=1253, at=5)
-        stamp = self.calls[0][1].rsplit("&since=", 1)[1]
-        newest = max(c["updated_at"] for c in self.truth)
-        self.assertLess(stamp, newest)
-        self.assertEqual(stamp[:10], newest[:10])
+        asked = self.calls[0][1].rsplit("&since=", 1)[1]
+        self.assertEqual(asked, stamp(-gh_cache.COMMENTS_SINCE_OVERLAP.total_seconds()))
+
+    def test_an_edit_made_early_in_a_long_walk_is_not_lost_to_a_later_edit_elsewhere(self):
+        """The walk reads page 13 at t=0, a RELEASE on page 13 is edited at t=5, a comment on page 1 is
+        edited at t=135 and the walk ends at t=140. A cursor taken from the newest update seen (t=135)
+        would skip the t=5 edit forever; the cursor is the start of the walk."""
+        release = self.truth[1210]  # On page 13.
+        self.assertEqual(release["id"], 1211)
+
+        def edits(number):
+            if number == 12:  # Page 13 was just served, at t=0.
+                self.truth[1210] = dict(release, body="RELEASE edited", updated_at=stamp(5))
+            if number == 1:
+                self.truth[0] = dict(self.truth[0], body="page one edited", updated_at=stamp(135))
+
+        self.during_page = edits
+        first = self.walk(expected=1253)
+        self.assertEqual(next(c for c in first if c["id"] == 1211)["body"], "comment 1211")  # Read before the edit.
+        self.during_page = None
+        second = self.walk(expected=1253, at=140)
+        self.assertEqual(next(c for c in second if c["id"] == 1211)["body"], "RELEASE edited")
+        self.assertEqual(next(c for c in second if c["id"] == 1)["body"], "page one edited")
+        self.assertEqual(self.kinds(), ["since", "page"])
+
+    def test_an_edit_on_the_tail_page_is_seen_by_the_tail_check_even_if_since_missed_it(self):
+        self.prime()
+        self.truth[-1] = dict(self.truth[-1], body="edited", updated_at=stamp(50))
+
+        def missed(endpoint):
+            self.calls.append(("since", endpoint))
+            return []
+
+        result = self.walk(expected=1253, at=60, since=missed)
+        self.assertEqual(result[-1]["body"], "edited")  # The tail comparison rejected the stale save.
+        self.assertEqual(self.pages_read()[0], 13)
+        self.assertGreater(len(self.pages_read()), 1)
 
     def test_a_missing_count_walks_whole_and_saves_nothing(self):
         with mock.patch.object(gh_cache, "get_pages", return_value=list(self.truth)) as pages:
@@ -459,8 +498,9 @@ class BoardCommentWalkTests(unittest.TestCase):
         endpoint = gh_cache.canonical_pages_endpoint(COMMENTS + "?per_page=100")
         path = gh_cache._comments_path(endpoint)
         for damage in ("{bad", "[]", '"x"', "123", "null", json.dumps({"endpoint": "other", "full_at": 1, "items": []}),
-                       json.dumps({"endpoint": endpoint, "full_at": 1000.0, "items": [{"id": "x"}]}),
-                       json.dumps({"endpoint": endpoint, "full_at": 1000.0, "items": "x"})):
+                       json.dumps({"endpoint": endpoint, "full_at": NOW, "since_at": NOW, "items": [{"id": "x"}]}),
+                       json.dumps({"endpoint": endpoint, "full_at": NOW, "since_at": NOW, "items": "x"}),
+                       json.dumps({"endpoint": endpoint, "full_at": NOW, "items": [{"id": 1}]})):
             with self.subTest(damage=damage[:24]):
                 path.write_text(damage)
                 self.assertEqual(len(self.walk(expected=1253, at=10)), 1253)
