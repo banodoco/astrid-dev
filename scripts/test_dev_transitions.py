@@ -9111,6 +9111,46 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         claim = self.review_closed_on_rows(hold_link=False)
         self.refused("review dependency needs a recorded round and verdict", *claim)
 
+    def review_closed_on_rows_bare_r(self, *, open_finding=None):
+        """A bare-`R` review closed at its round limit on its own rows: the findings are named
+        R1.n, never R.n, and an expressly nonblocking finding may stay open without gating the
+        close (Plan 142 R / R1.13)."""
+        self.define()
+        self.claim()
+        hold = self.append_receipt(self.message(
+            "HOLD", self.REVIEWER, "reviewer",
+            "HOLD\n\nPlan 142 R, round 1 of 1, closed on its rows.",
+            "review-closed-on-rows"))
+        number = hold.rsplit("-", 1)[1]
+        progress = ("[x] rounds used: 1 of 1 — closed per review.md §6: all blocking findings of "
+                    f"HOLD [#{number}]({hold}) individually closed; no extra round")
+        text = self.tasks.read_text(encoding="utf-8")
+        closed = re.sub(r"(?m)^\| R (.+)\| rounds used: 0 of 1 \|$",
+                        lambda hit: f"| R {hit[1]}| {progress} |", text)
+        self.assertNotEqual(closed, text)
+        rows = ("| R1.1 Finding | X | R | demo.py | python3 -m unittest test_demo | "
+                "[x] merged 6448b39b8424 |\n")
+        if open_finding is not None:
+            rows += (f"| R1.2 Finding {open_finding} | N | R | demo.py | "
+                     "python3 -m unittest test_demo | [ ] |\n")
+        self.tasks.write_text(closed + rows + "| D-2 After review | N | R | demo.py | "
+                              "python3 -m unittest test_demo | [ ] |\n", encoding="utf-8")
+        return ("task-claim", self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+
+    def test_review_dependency_admits_a_bare_r_review_closed_on_its_named_rows(self):
+        # Plan 142 R: its findings are R1.n, which the closed-on-rows pattern must match.
+        claim = self.review_closed_on_rows_bare_r()
+        self.accepted(*claim)
+
+    def test_review_dependency_admits_a_bare_r_review_with_an_open_nonblocking_finding(self):
+        # Plan 142 R / R1.13: a finding marked (nonblocking) may stay open without gating R.
+        claim = self.review_closed_on_rows_bare_r(open_finding="(nonblocking)")
+        self.accepted(*claim)
+
+    def test_review_dependency_refuses_a_bare_r_review_with_an_open_blocking_finding(self):
+        claim = self.review_closed_on_rows_bare_r(open_finding="(blocking)")
+        self.refused("review dependency needs a recorded round and verdict", *claim)
+
     def test_review_verdict_refuses_a_round_recorded_by_hand_without_an_accept_link(self):
         self.review_by_hand("R16-1-R", accept_link=False)
         self.refused("R16-1-R: invalid rounds used counter", "review-verdict", self.plan, "R16-1-R",
