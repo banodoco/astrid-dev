@@ -157,6 +157,7 @@ class Job:
     reservation_paths: tuple[str, ...] = ()  # Optional plan refinement. Proof still binds the original paths.
     native_pickup: tuple[str, Path] | None = None  # Host CLI only. Never read an author command from a card.
     launch_permit: dict | None = None  # Original permit binding for a separate native taker process.
+    brief_sha256: str = ""  # The lane-brief digest this job's authority binds, frozen on the receipt.
 
     @property
     def forecast(self):
@@ -968,6 +969,11 @@ def record(state_dir, job, status, *, child=None, **fields):
         entry.pop("native_offer", None)
     if job.managed_profile:
         entry["managed_profile"] = job.managed_profile
+    # The lane-brief digest this receipt was minted under: its proof authority binds that digest, not
+    # the permit's current one, so a permit re-stamped to track an amended brief (`validate_permit`)
+    # cannot orphan a receipt already in flight. A later write of the same receipt keeps its value.
+    if minted := (job.brief_sha256 or prior.get("brief_sha256")):
+        entry["brief_sha256"] = minted
     if job.native_pickup:
         entry["pickup_agent"] = job.native_pickup[0]
     if (child or job).reservation_paths:
@@ -1999,20 +2005,22 @@ PR_TO_OPEN = "pr-to-open"  # A pack-PR venue whose draft GitHub refused to creat
 PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
-def proof_authorities(permit, spec, grant=None):
-    """The two digests a receipt's stored `authority` may carry for this permit, spec and grant.
+def proof_authorities(permit, spec, grant=None, *, brief=None):
+    """The digests a receipt's stored `authority` may carry for this permit, spec and grant.
 
-    `[0]` is the current format. `[1]` is the legacy format a receipt written before the lane
-    brief digest left the identity carries: the same list with `brief_sha256` folded in between the
-    session and the activation. Binding that digest killed the authority of a receipt still in
-    flight the moment the lane brief or the permit moved — the receiving pass then needed hand
-    edits (receipt `portable-generation-125-R1.4-app-5.json`, run 52649287591). Session,
-    activation, grant, spec and the route/managed binding are still bound, so a change to any of
-    those is still refused.
+    `[0]` binds the lane-brief digest **as of the receipt**: the digest recorded on the receipt
+    (`brief`) when it carries one, else the permit's own. Binding the permit's *current* digest
+    instead killed a receipt still in flight the moment the permit was re-stamped to track an
+    amended brief (`validate_permit`) — the receiving pass then needed hand edits (receipt
+    `portable-generation-125-R1.4-app-5.json`, run 52649287591, whose permit moved from
+    `abe92300…` to `0dc1c0cd…` between mint and resume). Taking the digest from the receipt keeps
+    the brief bound while surviving that re-stamp. `[1]` is the brief-free form minted during the
+    `#6684` one-release window; `proof_authority_matches` accepts it until no in-flight receipt
+    predates this. Session, activation, grant, spec and the route/managed binding are always bound,
+    so a change to any of those is still refused.
 
-    One-release bridge: `proof_authority_matches` accepts either digest, so a receipt written
-    before this change keeps resuming. REMOVE `[1]` and the legacy comparison in
-    `proof_authority_matches` one release after this landed, once no in-flight receipt predates it.
+    One-release bridge: REMOVE `[1]` and the brief-free comparison in `proof_authority_matches` one
+    release after this landed, once no in-flight receipt predates it.
     """
     # Other cards and permit renewals may change between passes.
     # `grant` is the card's own: its explicit grant, or the one a `grant_ready` permit derives.
@@ -2033,20 +2041,21 @@ def proof_authorities(permit, spec, grant=None):
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
     session, activation = permit["session"], permit["activation"]
-    current = digest([session, activation, grant, vars(spec), *tail])
-    legacy = digest([session, permit.get("brief_sha256"), activation, grant, vars(spec), *tail])
-    return current, legacy
+    minted = permit.get("brief_sha256") if brief is None else brief
+    bound = digest([session, minted, activation, grant, vars(spec), *tail])
+    unfolded = digest([session, activation, grant, vars(spec), *tail])
+    return bound, unfolded
 
 
 def proof_authority(permit, spec, grant=None):
-    """This permit, spec and grant's current-format proof authority."""
+    """This permit, spec and grant's proof authority, binding the permit's own lane-brief digest."""
     return proof_authorities(permit, spec, grant)[0]
 
 
-def proof_authority_matches(stored, permit, spec, grant=None):
-    """Whether a receipt's stored `authority` was minted for this permit, spec and grant under
-    either the current format or the legacy brief-digest-bearing one."""
-    return stored in proof_authorities(permit, spec, grant)
+def proof_authority_matches(stored, permit, spec, grant=None, *, brief=None):
+    """Whether a receipt's stored `authority` was minted for this permit, spec and grant — under the
+    lane-brief digest the receipt itself records (`brief`) when it carries one, else the permit's."""
+    return stored in proof_authorities(permit, spec, grant, brief=brief)
 
 
 def check_managed_receipt(permit, spec, row):
@@ -3333,7 +3342,8 @@ def prepare(key, admission, permit, args):
         children.append(Job(subject, holder, provider, model, effort, grant_paths(part), child_base, native,
                             grant.get("integration") == "clean" and "base_sha" not in part,
                             proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
-                            child_fork, card_timeout(grant), permit.get("managed_profile", "")))
+                            child_fork, card_timeout(grant), permit.get("managed_profile", ""),
+                            brief_sha256=permit.get("brief_sha256", "")))
     # Apply a checked-in file list only at the first start. Retried, retained and already
     # claimed work keeps its original coordination boundary.
     forecast = (plan_reservations(ctx, spec, paths)
@@ -3341,7 +3351,7 @@ def prepare(key, admission, permit, args):
     return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
                proof_authority(permit, spec, grant), config, key_env, modal_binding, tip, fork,
                card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue,
-               recovery, reservation_paths=forecast)
+               recovery, reservation_paths=forecast, brief_sha256=permit.get("brief_sha256", ""))
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -4600,14 +4610,15 @@ def native_resume_job(args, permit, row):
         raise ValueError("reconcile multi-repository, retry or special proof manually")
     spec, = card_specs(plan, card, grant, ctx)
     spec = replace(spec, claims_left=check_claims_left(grant))
-    if derived and "holder" in grant and not proof_authority_matches(offer["authority"], permit, spec, grant):
+    brief = row.get("brief_sha256")
+    if derived and "holder" in grant and not proof_authority_matches(offer["authority"], permit, spec, grant, brief=brief):
         grant = {k: v for k, v in grant.items() if k != "holder"}
     require_author_scope(spec, plan, card)
     check_managed_receipt(permit, spec, row)
     binding = route_binding(permit, spec.route)
     if (not binding or (binding["model"], binding["effort"]) != (row["model"], row["effort"])
             or not offer["reservation"] or not offer["authority"]
-            or not proof_authority_matches(offer["authority"], permit, spec, grant)
+            or not proof_authority_matches(offer["authority"], permit, spec, grant, brief=brief)
             or (spec.repo, spec.lane, spec.plan_branch, spec.board_url) != (
                 row["repo"], row["lane"], row["plan_branch"], row["board"])
             or spec.route not in ("X", "S") or row["provider"] != PARENT
@@ -4736,7 +4747,8 @@ def resume_proof(args, permit, holder):
             if grant["holder"] != holder:
                 raise ValueError(f"{holder}: no matching active reservation")
             before_claim = {k: v for k, v in grant.items() if k != "holder"}
-            if proof_authority_matches(row["authority"], permit, specs[0], before_claim):
+            if proof_authority_matches(row["authority"], permit, specs[0], before_claim,
+                                       brief=row.get("brief_sha256")):
                 grant = before_claim
         job = proof_job(permit, holder, row, grant, specs[0])
         others = []
@@ -4763,7 +4775,8 @@ def proof_job(permit, holder, row, part, spec, grant=None):
     check_managed_receipt(permit, spec, row)
     venue = row.get("proof_venue") == PACK_PR_VENUE
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-    if (not proof_authority_matches(row["authority"], permit, spec, grant if grant is not None else part)
+    if (not proof_authority_matches(row["authority"], permit, spec, grant if grant is not None else part,
+                                    brief=row.get("brief_sha256"))
             or holder != row["holder"]
             or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
             or spec.plan_branch != row["plan_branch"] or part.get("paths", []) != row["paths"]

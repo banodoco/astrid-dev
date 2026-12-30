@@ -43,7 +43,8 @@ class HostedProofTests(unittest.TestCase):
                            expires="2099-01-01T00:00:00Z", cards={self.key: grant})
         self.args.execute.write_text(json.dumps(self.permit))
         self.job = d.Job(s, self.holder, "muse", d.runner.DEFAULT_MODEL, None, ("src",), self.base,
-                         authority=d.proof_authority(self.permit, s))
+                         authority=d.proof_authority(self.permit, s),
+                         brief_sha256=self.permit["brief_sha256"])
         self.report = dict(lane=s.lane, mode="programmatic", session="deploy",
                            brief_sha256=self.permit["brief_sha256"], attention=[], holds=[], candidates=[])
         self.stub(d, "current")
@@ -696,31 +697,61 @@ class HostedProofTests(unittest.TestCase):
         self.assertIn(initial["run_url"], self.receipt()["reason"])
         self.post.assert_not_called()
 
-    def test_a_legacy_brief_digest_bearing_receipt_still_resumes(self):
-        """D-A1 one-release bridge: a receipt minted before the lane brief digest left the proof
-        authority carries the legacy digest, and it still resumes rather than reconciling."""
+    def test_a_brief_free_authority_from_the_6684_window_still_resumes(self):
+        """#6684 one-release bridge: a receipt minted during its brief-free window (`[1]`) still
+        resumes rather than reconciling."""
         self.start()
-        _, legacy = d.proof_authorities(self.permit, self.spec, None)
-        self.assertNotEqual(legacy, d.proof_authority(self.permit, self.spec))
-        d.save(self.args.state_dir/(self.holder + ".json"), dict(self.receipt(), authority=legacy))
+        _, brief_free = d.proof_authorities(self.permit, self.spec, None)
+        self.assertNotEqual(brief_free, d.proof_authority(self.permit, self.spec))
+        d.save(self.args.state_dir/(self.holder + ".json"), dict(self.receipt(), authority=brief_free))
         self.run.update(status="completed", conclusion="success")
         d.tick(self.args)
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "READY-PROOF")
         self.post.assert_called_once()
 
+    def test_a_permit_restamped_onto_an_amended_brief_does_not_orphan_the_receipt(self):
+        """D-A4: the proof authority binds the lane-brief digest the receipt recorded at mint, not
+        the permit's current one, so a permit re-stamped to track an amended brief (`validate_permit`)
+        cannot orphan a receipt already in flight (receipt `portable-generation-125-R1.4-app-5.json`,
+        run 52649287591, whose permit moved `abe92300…`→`0dc1c0cd…` between mint and resume)."""
+        import base64
+        self.start()
+        row = self.receipt()
+        self.assertEqual(row["brief_sha256"], self.permit["brief_sha256"])  # recorded at mint
+        minted = row["brief_sha256"]
+        amended_text = b"amended lane brief\n"
+        amended = hashlib.sha256(amended_text).hexdigest()
+        self.assertNotEqual(amended, minted)
+        # The amended brief is the lane's now, and the permit tracks it (so `validate_permit` passes).
+        self.permit["brief_sha256"] = self.report["brief_sha256"] = amended
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.command.side_effect = lambda *argv, **kw: (
+            json.dumps({"content": base64.b64encode(amended_text).decode()})
+            if argv[:2] == ("gh", "api") else "")
+        # The moved permit alone cannot reproduce the receipt's authority...
+        self.assertFalse(d.proof_authority_matches(row["authority"], self.permit, self.spec))
+        # ...but the receipt's own mint-time digest does, so its proof still resumes.
+        self.assertTrue(d.proof_authority_matches(row["authority"], self.permit, self.spec, brief=minted))
+        self.run.update(status="completed", conclusion="success")
+        d.tick(self.args)
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.assertEqual(self.receipt()["brief_sha256"], minted)
+        self.post.assert_called_once()
+
     def test_a_receipt_authority_refuses_a_changed_session_activation_grant_or_route(self):
-        """D-A1: dropping the brief digest from the authority binds nothing else loose — a changed
-        session, activation, grant or route binding is refused under either accepted format."""
+        """Session, activation, grant and route bind the receipt under either accepted format — only
+        the lane-brief digest moved, and it is taken from the receipt, never the permit."""
         spec, grant = self.spec, self.permit["cards"][self.key]
-        current, legacy = d.proof_authorities(self.permit, spec, grant)
-        for stored in (current, legacy):
+        bound, brief_free = d.proof_authorities(self.permit, spec, grant)
+        for stored in (bound, brief_free):
             self.assertTrue(d.proof_authority_matches(stored, self.permit, spec, grant))
         self.assertFalse(d.proof_authority_matches("0" * 64, self.permit, spec, grant))
         for changed in (dict(self.permit, session="other"), dict(self.permit, activation="other")):
-            for stored in (current, legacy):
+            for stored in (bound, brief_free):
                 self.assertFalse(d.proof_authority_matches(stored, changed, spec, grant))
-        self.assertFalse(d.proof_authority_matches(legacy, self.permit, spec, dict(grant, paths=["other"])))
+        self.assertFalse(d.proof_authority_matches(brief_free, self.permit, spec, dict(grant, paths=["other"])))
         binding = {"transport": "cli", "model": "example-x", "effort": "high"}
         routed, routed_spec = dict(self.permit, routes={"X": binding}), replace(spec, route="X")
         minted = d.proof_authority(routed, routed_spec, grant)
