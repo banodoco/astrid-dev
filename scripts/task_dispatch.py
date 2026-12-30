@@ -541,6 +541,34 @@ def grant_paths(part):
     return tuple(paths)
 
 
+def catch_all(paths):
+    """Whether a reservation locks a whole repository: no paths at all, or a bare top-level directory
+    such as `astrid/`, which in a package repository is the same lock. A file (`README.md`) or a
+    directory below the top level (`astrid/core/`) is a scoped reservation."""
+    return not paths or any(
+        len(Path(p).parts) == 1 and (p.endswith("/") or not Path(p).suffix) for p in paths)
+
+
+def whole_repo(part):
+    """Whether a grant (or one `also` repository of it) opts in to a repository-wide reservation."""
+    value = part.get("whole_repo", False)
+    if not isinstance(value, bool):
+        raise ValueError("whole_repo is true or false")
+    return value
+
+
+def check_scoped(part, repo, forecast):
+    """Refuse a reservation that idles every other writer of `repo` unless its grant opts in with
+    `whole_repo: true`. `forecast` is what the card will reserve: the plan's refined file list when it
+    has one, else the granted paths."""
+    opted_in = whole_repo(part)
+    if catch_all(forecast) and not opted_in:
+        what = ("no paths" if not forecast else "only " + ", ".join(forecast))
+        raise ValueError(f"{repo}: the grant reserves the whole repository ({what}) and idles every other "
+                         "writer there; name the files or subdirectories the card writes, or set "
+                         "whole_repo true when it needs the repository to itself")
+
+
 def plan_reservations(ctx, spec, paths):
     """A plan can refine a specific directory forecast for a new single-repository author.
 
@@ -616,6 +644,7 @@ def check_grant_ready(permit):
             raise ValueError(f"grant_defaults.paths for {name}: {exc}") from None
     try:
         card_timeout(defaults)
+        whole_repo(defaults)
     except ValueError as exc:
         raise ValueError(f"grant_defaults: {exc}") from None
 
@@ -738,12 +767,17 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
     for repo in repos:
         # No file forecast means coordinate the whole repository. It never grants
         # a new repository or changes the proof, holder or branch checks.
-        paths = card_paths(row, repo) or defaults.get("paths", {}).get(repo.rsplit("/", 1)[-1], [])
-        parts.append(dict(repo=repo, paths=list(paths)))
+        named = card_paths(row, repo)
+        paths = named or defaults.get("paths", {}).get(repo.rsplit("/", 1)[-1], [])
+        # Only the permit's default paths can be a catch-all the permit chose; a card's own Scope is scoped.
+        parts.append(dict(repo=repo, paths=list(paths),
+                          **({"whole_repo": True} if not named and defaults.get("whole_repo") is True
+                             and catch_all(paths) else {})))
     grant = dict(parts[0], claims_left=defaults["claims_left"],
                  **({"timeout_minutes": defaults["timeout_minutes"]} if "timeout_minutes" in defaults else {}))
     if len(parts) > 1:
-        grant["also"] = {part["repo"].rsplit("/", 1)[-1]: dict(paths=part["paths"]) for part in parts[1:]}
+        grant["also"] = {part["repo"].rsplit("/", 1)[-1]: {k: v for k, v in part.items() if k != "repo"}
+                         for part in parts[1:]}
     holder = dev._dev_open_reservation(ctx, dev._dev_board(ctx), card)
     if holder and start and not dispatcher_claim(ctx, plan, card, holder, permit["session"]):
         raise ValueError("reserved by another session")
@@ -3768,6 +3802,11 @@ def prepare(key, admission, permit, args):
     # claimed work keeps its original coordination boundary.
     forecast = (plan_reservations(ctx, spec, paths)
                 if not (children or chain or tip or reserved or retry) else ())
+    if not (chain or tip or reserved or retry):
+        # A new start only: a holder already reserved, retried or retained keeps its original boundary.
+        check_scoped(grant, spec.repo, forecast or paths)
+        for subject, part in zip(others, other_repositories(grant).values()):
+            check_scoped(part, subject.repo, grant_paths(part))
     return Job(spec, holder, provider, model, effort, paths, base, native, integrate,
                proof_authority(permit, spec, grant), config, key_env, modal_binding, tip, fork,
                card_timeout(grant), permit.get("managed_profile", ""), tuple(children), reserved is not None, venue,
@@ -4512,6 +4551,21 @@ def create_progress_pr(repo, branch, title, body, path):
     return url
 
 
+def require_destination_reached(spec, destination, claimed):
+    """Refuse to close a card on `claimed` unless it holds the destination branch's head `destination`:
+    a commit that is a sibling of the head, ahead on some commits and behind on others, would land as a
+    closure the branch does not contain (`107/R1.13`, closed on `9fee650a8` while one ahead and three
+    behind `release/19/plan-107`). GitHub's comparison answers without a local fetch."""
+    comparison = dev._dev_api("GET", f"/repos/{spec.repo}/compare/{destination}...{claimed}?per_page=1")
+    if isinstance(comparison, dict) and comparison.get("status") in {"ahead", "identical"}:
+        return
+    found = comparison if isinstance(comparison, dict) else {}
+    raise ValueError(f"{claimed[:12]} does not contain {spec.plan_branch}@{destination[:12]} "
+                     f"({found.get('status', 'unreadable')}: {found.get('ahead_by', '?')} ahead, "
+                     f"{found.get('behind_by', '?')} behind); merge the destination into the task branch "
+                     "and prove it again before closing the card")
+
+
 def accept_product(args, permit, row, grant, persist, *, reviewed=False):
     """One bounded step. No waiting on a workflow while holding admission. A reviewed delivery
     (`reviewed`) is accepted on its reviewed head as it is: never through a forward merge and new CI."""
@@ -4613,6 +4667,8 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
             run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
             persist(status="PROVING", forward_run=run)
         return "waiting for integration proof"
+    # Whatever tip is accepted, the destination's head must be part of it.
+    require_destination_reached(spec, base, tip)
     if not args.execute:
         return "proposed acceptance, revalidate at execution"
     guard()
