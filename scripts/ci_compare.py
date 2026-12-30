@@ -14,9 +14,14 @@ run's jobs with env/baseline-diff.py, which also reads statuses from pytest's ve
 Jobs: only the base must cover the proof. A proof test job the base lacks is "proof-only" when the base ran no job
 of its family (name with shard numbers and a trailing "(os)" dropped), and is reported, its failures counting as
 no-baseline; it is a refusal when the base ran siblings of it (shard 1 of 8 against 8 of 8), or shares no test job
-with the proof. A candidate whose job never printed a test result — it stopped in setup, as when the proof workflow
+with the proof. A job group (name with shard numbers dropped, so "(ubuntu-latest)" and "(macos-latest)" stay apart)
+the proof ran is compared with EVERY base job of that same group, not only the shards the proof ran: a proof that ran
+shards 1-4 of 32 reads all 32 base shards of that group (and none of another OS's), because the tests move between
+shards. A base group that lacks a shard its own "n / total" names promise (a skipped, never-run or cancelled shard) is
+a refusal, never a smaller union that reports false "no baseline" ids. A candidate whose job never printed a test result — it stopped in setup, as when the proof workflow
 finds no `Proof:` trailer — has NO-RESULT for that job (green 3A) and is passed over for the next candidate rather
-than compared. Base jobs the proof did not run are not read, so they are never "missing". Skipped or never-run jobs
+than compared. A group the proof ran only some shards of is "partial": its tests are not assessed as missing (the base's other shards
+may hold them), and the partial group is listed and counted on the final line. Skipped or never-run jobs
 and unexpanded matrix names ("${{ matrix.x }}") count as absent.
 
 A job is a test job when its log holds pytest output, or its name is a shard ("unit shard 1 / 8 (...)"). Aggregate
@@ -134,11 +139,41 @@ def split_jobs(proof_names, base_run):
     return ([n for n in absent if family(n) in fams], [n for n in absent if family(n) not in fams])
 
 
+_SHARD_INDEX = re.compile(r"shard\s*(\d+)\s*/\s*(\d+)", re.I)
+
+
+def shard_gaps(proof_names, base_run):
+    """The sibling shards a base group's own names promise ("shard 3 / 32" promises shards 1..32 of its group, same
+    OS) that the base has no usable job for, for each proof test job group the base ran at all. A base that ran 28 of
+    32 shards of a group would otherwise be a quietly smaller union: tests that failed on a missing shard read as
+    "no baseline"."""
+    have = {j["name"] for j in base_run["jobs"] if _usable(j)}
+    ran = {job_key(n) for n in have}
+    gaps = set()
+    for name in proof_names:
+        m = _SHARD_INDEX.search(name)
+        if not m or job_key(name) not in ran:
+            continue
+        for i in range(1, int(m.group(2)) + 1):
+            sibling = name[:m.start(1)] + str(i) + name[m.end(1):]
+            if sibling not in have:
+                gaps.add(sibling)
+    return gaps
+
+
 def missing_jobs(proof_names, base_run):
+    """The proof's test jobs (and the sibling shards of their groups) the base has no usable job for."""
     gone, only = split_jobs(proof_names, base_run)
     if not set(proof_names) - set(only):
         return sorted(proof_names)  # nothing in common: the base is no baseline at all
-    return gone
+    return sorted(set(gone) | shard_gaps(proof_names, base_run))
+
+
+def group_jobs(proof_names, run):
+    """{job name: job} for the run's usable jobs in a job group (job_key) the proof ran: the proof's own jobs and the
+    sibling shards it did not run, of the same OS only."""
+    keys = {job_key(n) for n in proof_names}
+    return {j["name"]: j for j in run["jobs"] if _usable(j) and job_key(j["name"]) in keys}
 
 
 def no_result_jobs(gh, repo, run, proof_names, cache_root):
@@ -147,9 +182,8 @@ def no_result_jobs(gh, repo, run, proof_names, cache_root):
     never as a green run whose tests are missing, so the run is passed over for the next candidate base instead of
     ending the comparison. A job the run has no job of that name for at all is not one of these: that is
     `missing_jobs`' own case."""
-    jobs = {j["name"]: j for j in run["jobs"] if _usable(j)}
-    return sorted(n for n in proof_names
-                  if n in jobs and not _has_pytest(get_log(gh, repo, run, jobs[n], cache_root)))
+    jobs = group_jobs(proof_names, run)
+    return sorted(n for n, job in jobs.items() if not _has_pytest(get_log(gh, repo, run, job, cache_root)))
 
 
 def _candidates_for_sha(gh, repo, workflow_id, sha, exclude):
@@ -261,12 +295,11 @@ def proof_test_logs(gh, repo, run, cache_root):
 
 
 def base_test_logs(gh, repo, run, names, cache_root):
-    by_name = {j["name"]: j for j in run["jobs"] if _usable(j)}
+    """{job name: log path} for every base test job in a group the proof ran, including the shards the proof did
+    not run (see group_jobs). A proof-only job has no base job and is absent."""
     out = {}
-    for name in names:
-        if name not in by_name:
-            continue  # proof-only job
-        path = get_log(gh, repo, run, by_name[name], cache_root)
+    for name, job in sorted(group_jobs(names, run).items()):
+        path = get_log(gh, repo, run, job, cache_root)
         if not _has_pytest(path):
             raise Refusal(f"job {name!r} of base run {run['id']} has no pytest output")
         out[name] = path
@@ -325,14 +358,19 @@ def classify(base_logs, proof_logs, known):
 
     pooled = {k: set() for k in ("regression", "no-baseline", "preexisting", "fixed", "missing")}
     elsewhere = set()
+    partial = {}
     for key, names in groups.items():
         base = union(bkeys.get(key) or list(base_jobs), base_jobs)
         part = bd.sort_results({"base": base}, union(names, proof_jobs))
         if not bkeys.get(key):  # proof-only group: failing on the union means failing on some other base job group
             elsewhere.update(part["preexisting"])
             part = {**part, "preexisting": []}
+        # A group the proof ran only some shards of cannot lose a test: the base's other shards hold it. Report it.
+        assessed = bool(bkeys.get(key)) and set(bkeys[key]) <= set(names)
+        if bkeys.get(key) and not assessed:
+            partial[key] = {"proof_jobs": sorted(names), "base_jobs": sorted(bkeys[key])}
         for k, v in part.items():
-            if k != "missing" or bkeys.get(key):  # a proof-only group cannot lose a test of the base
+            if k != "missing" or assessed:
                 pooled[k].update(v)
     regression = sorted(pooled["regression"])
     nobase = sorted(pooled["no-baseline"] - pooled["regression"])
@@ -361,7 +399,7 @@ def classify(base_logs, proof_logs, known):
         for j in jobs["new"][n]:
             by_job[j] = by_job.get(j, 0) + 1
     return {"new": new, "known_red": red, "already_failing": failing, "fixed": fixed, "missing": missing,
-            "already_failing_elsewhere": away, "regression": [n for n in regression if n in new], "no_baseline": [n for n in nobase if n in new],
+            "already_failing_elsewhere": away, "partial_groups": dict(sorted(partial.items())), "regression": [n for n in regression if n in new], "no_baseline": [n for n in nobase if n in new],
             "jobs": jobs, "new_by_job": dict(sorted(by_job.items(), key=lambda kv: (-kv[1], kv[0])))}
 
 
@@ -370,6 +408,8 @@ def ruling_line(proof, base, reason, res, known_used):
             f"already failing {len(res['already_failing'])}, fixed {len(res['fixed'])}, missing {len(res['missing'])}")
     if res["already_failing_elsewhere"]:
         line += f", already failing elsewhere {len(res['already_failing_elsewhere'])}"
+    if res["partial_groups"]:
+        line += f", partial groups {len(res['partial_groups'])}"
     return line + (f", known red {len(res['known_red'])}" if known_used else "")
 
 
@@ -378,6 +418,9 @@ def render(proof, base, reason, res, known_used):
              f"base run  {base['id']} ({base['sha'][:8]}): {reason}"]
     if res.get("proof_only_jobs"):
         lines.append(f"proof-only jobs: {', '.join(res['proof_only_jobs'])} (compared with all the base's test jobs)")
+    for key, d in res["partial_groups"].items():
+        lines.append(f"partial group {key!r}: the proof ran {len(d['proof_jobs'])} of the base's {len(d['base_jobs'])} "
+                     "jobs; compared with all of them, missing tests not assessed")
     lines.append("")
     lines.append(f"new ({len(res['new'])}): regressions {len([n for n in res['new'] if n in res['regression']])}, "
                  f"no baseline {len([n for n in res['new'] if n in res['no_baseline']])}")
@@ -415,7 +458,8 @@ def run(args, gh, cache_root):
         require_done(base, "base")
         gone = missing_jobs(names, base)
         if gone:
-            raise Refusal(f"base run {base['id']} lacks the proof's test jobs: {', '.join(gone)}")
+            raise Refusal(f"base run {base['id']} lacks the proof's test jobs (or sibling shards of their groups): "
+                          f"{', '.join(gone)}")
         reason = "given with --base"
     else:
         base, reason = choose_base(gh, repo, proof, names, cache_root)
