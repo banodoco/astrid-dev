@@ -10,7 +10,7 @@
 
 **Estimate:** 12–20 engineering days including 2–3 for bundled sources and 3–5 for the Runtime connection to Settings
 
-**Waiting on:** Release 18 resumption and lane go. The Lead confirmed the astrid-runtime producer and the single-repository split for the PK-9 cards ([R257.5](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-7923147931), 21 Dec 2026). Only the installed H3 check needs Plan 141's release pin.
+**Waiting on:** `142/R1.13`'s PK-11 dependency pin onto `release/19/plan-142` — PK-11 landed into `release/18/main`, not Plan 142's `release/19/main` — and the `R` review row. The product landing pair (`banodoco/astrid-agent#1151`, `banodoco/astrid-app#593`) is on `release/19/main` (`18:31–18:32Z`, 30 Dec 2026), so `plan complete 142` is refused on unclosed rows `R`, `R1.13` (steerable-motion-orchestrator, 30 Dec 2026, [#4869](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8231359729)). Not "Release 18 resumption and lane go".
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
