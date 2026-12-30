@@ -58,6 +58,7 @@
         "scripts/test_dispatch_admission.py",
         "scripts/test_dispatch_bind.py",
         "scripts/test_dispatch_load.py",
+        "scripts/test_dispatch_permit.py",
         "scripts/test_dispatch_proof.py",
         "scripts/test_dispatch_refresh.py",
         "scripts/test_dispatch_workers.py",
