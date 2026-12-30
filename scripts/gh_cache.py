@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 _STATUS = re.compile(r"HTTP/\S+\s+(\d{3})")
@@ -257,6 +258,107 @@ def get_pages(endpoint: str):
     STATS["200"] += 1
     if elapsed >= 5:
         print(f"gh api GET {target} walked pages slow exit=0 elapsed={elapsed:.2f}s", file=sys.stderr)
+    return items
+
+
+COMMENTS_FULL_WALK_SECONDS = 600  # A deleted comment never shows in a `since` read; a full walk this often does.
+COMMENTS_SINCE_OVERLAP = timedelta(minutes=2)  # `since` has one-second grain; overlap and dedupe by id.
+
+
+def _comments_path(endpoint: str) -> Path:
+    return cache_dir() / ("comments-" + hashlib.sha256(endpoint.encode("utf-8")).hexdigest() + ".json")
+
+
+def _comment_time(value) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _load_comments(endpoint: str):
+    """The saved walk of `endpoint`, or None when absent or unusable."""
+    try:
+        entry = json.loads(_comments_path(endpoint).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    items = entry.get("items") if isinstance(entry, dict) else None
+    if (entry.get("endpoint") != endpoint or not isinstance(entry.get("full_at"), (int, float))
+            or not isinstance(items, list)
+            or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in items)):
+        return None
+    return entry
+
+
+def _store_comments(endpoint: str, items: list, full_at: float) -> None:
+    directory = cache_dir()
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as file:
+                json.dump({"endpoint": endpoint, "full_at": full_at, "items": items}, file)
+            os.replace(temporary, _comments_path(endpoint))
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+    except OSError:
+        return  # A cache that cannot be written only costs the next read a full walk.
+
+
+def _consistent(items: list, expected: int | None, board_updated) -> bool:
+    """Whether an incremental result agrees with the board's own comment count.
+
+    Fewer comments than the board counts means one was missed. More is fine only when the extras
+    were posted after the board was read."""
+    if expected is None:
+        return True
+    if len(items) == expected:
+        return True
+    if len(items) < expected:
+        return False
+    read_at = _comment_time(board_updated)
+    newer = sum(1 for item in items if read_at is not None
+                and (made := _comment_time(item.get("created_at"))) is not None and made > read_at)
+    return len(items) - expected <= newer
+
+
+def get_comment_pages(endpoint: str, *, expected: int | None = None, board_updated=None, now=time.time):
+    """Every comment of an issue, reading only what changed since the last walk.
+
+    A board of 1,253 comments is 13 pages; walking it whole on every guard of every attempt took
+    about 40 minutes a pass and starved the lane (#4932). The first read, an unreadable save, a save
+    older than `COMMENTS_FULL_WALK_SECONDS`, a failed or inconsistent incremental read, and a result
+    that disagrees with the issue's own comment count all walk the board whole, as before. Anything
+    else reads `since` the newest update seen (less a safety overlap) and merges by comment id, so
+    a new or edited comment is seen at once and the cost is one short page."""
+    endpoint = canonical_pages_endpoint(endpoint)
+    if not re.search(r"/issues/[0-9]+/comments\?", endpoint) or not endpoint.startswith(("/repos/", "repos/")):
+        return get_pages(endpoint)
+    saved = _load_comments(endpoint)
+    moment = now()
+    if saved is not None and saved["items"] and 0 <= moment - saved["full_at"] < COMMENTS_FULL_WALK_SECONDS:
+        newest = max((t for item in saved["items"] if (t := _comment_time(item.get("updated_at")))), default=None)
+        if newest is not None:
+            since = (newest - COMMENTS_SINCE_OVERLAP).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            try:
+                changed = get_pages(endpoint + f"&since={since}")
+            except ValueError:
+                changed = None
+            if changed is not None and all(isinstance(item, dict) and type(item.get("id")) is int
+                                           for item in changed):
+                merged = {item["id"]: item for item in saved["items"]}
+                merged.update((item["id"], item) for item in changed)
+                items = [merged[key] for key in sorted(merged)]
+                if _consistent(items, expected, board_updated):
+                    _store_comments(endpoint, items, saved["full_at"])
+                    return items
+    items = get_pages(endpoint)
+    if all(isinstance(item, dict) and type(item.get("id")) is int for item in items):
+        _store_comments(endpoint, items, moment)
     return items
 
 

@@ -239,6 +239,12 @@ A claim opens no PR: its RESERVATION post on the plan board is the claim, and `t
 
 Follow the [orchestrator’s programmatic check-in](../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). The scheduler must preserve stdout, exit codes and its own last-run time. A controller refresh that keeps moving can still defer to the next pass. Check the log for deferrals even when the last completed pass was green.
 
+### Schedule a pass that never disables itself
+
+Start each scheduled tick through `scripts/dispatch_once.py --lane "$LANE" --state-dir "$STATE" -- <task_dispatch arguments>`. It holds one launch lock per lane, so a tick that finds the previous one still running is skipped, not failed. It returns the dispatcher's own exit status and keeps the count of consecutive failures in `$STATE/$LANE.tick-failures.json`, cleared by the next pass that succeeds. It never disables a timer: the safety checks stay in the dispatcher, which still refuses on a dirty or stale controller, an expired or changed permit and a stale generation. A host launcher that disables its own schedule after two failed passes costs the lane every tick until someone notices (`#4869`, 30 Dec 2026); replace it with this one. Only the owner or the Lead turns a schedule off.
+
+A pass reads a board's comments incrementally (#4932): after one whole walk, each later guard reads only comments updated since the newest one seen and merges them by id, so a 1,253-comment board costs one short page instead of thirteen. The saved walk lives in the host's GitHub read cache. A missing or unreadable save, one older than ten minutes, a failed read, or a result that disagrees with the board's own comment count walks the board whole, as before. `ASTRID_GH_CACHE=0` turns it off.
+
 ### Admission under contention
 
 Detached executions queue automatically. For a scheduled foreground execution, add `--queue-admission`. Use the same state directory across ordinary and native passes. Let the dispatcher take its own lock. An outer lock that skips a timer before Python runs leaves no queuing opportunity.
@@ -287,6 +293,14 @@ A pass killed where it stood can leave its worker running: the omp worker of its
 The `DIED` receipt names the next action. To recover under the same reservation, keep `"holder": "<that holder>"` in the grant and run the pass: the board shows the holder as started, and the grant admits one more start under that holder, never a new one. The dead worker's checkout no longer holds the task branch. One it left exactly at its base is removed; any other is kept where it is and the receipt's `worktree` names it, so inspect unpushed work there before removing it. The recovery reserves the ledger and acknowledges the base again. If the recovery dies as well, its receipt is `DIED` again and the same holder recovers no further: release it on the board and grant [`retry_after`](#retry-a-released-attempt).
 
 An untaken native handoff can be recorded dead when the producer is verified gone and the original prompt has a matching, intact take journal with affirmative untaken evidence. Recovery closes the handoff under the take lock. Missing prompt files, an interrupted take or conflicting evidence leave the receipt and charge held. A `RUNNING` receipt from before receipts named their runner also requires reconciliation. Reconcile it, and every other `unverified` receipt, by hand as in [Recover a timer or transfer hosts](#recover-a-timer-or-transfer-hosts): check that nothing of it runs, settle any open ledger charge with the GLM runner's `reconcile`, then archive the receipt.
+
+### Keep a retry from repeating
+
+Failures are counted in `$STATE/breakers.json`, one record under its own lock that survives a restart, and it keeps only a fingerprint of each failure, never the provider's text. A worker route whose provider answers `HTTP 400` or `invalid_request_error` is quarantined at admission: no card starts on that provider and model until the cause is fixed. A card whose attempts fail the same way twice in a row (the fingerprint ignores ids, paths and numbers) is stopped on its own. Both appear as a refused card in the pass report and in `--status` under `breakers`; the lane's other cards and routes keep dispatching, and the pass still exits 0. A delivered result clears a card's streak. After fixing the cause, lift one with `--clear-breaker PLAN/CARD` or `--clear-breaker PROVIDER/MODEL`. An unreadable record refuses every card until it is repaired.
+
+### Recover an interrupted attempt without losing work
+
+`reconcile_recovery` retires a predecessor only when it is verifiably empty. Beyond the checks above, it holds when the recorded worktree or any worktree the clone still keeps on the card's task branch holds a staged, unstaged or untracked path or a commit no remote has, when such a checkout cannot be read, or when it is clean but still registered (release it first). The hold names the path, the changed-path count and the local-only commit count, and touches nothing. A worker that is still running at any age keeps the receipt an orphan.
 
 ### A card spanning two repositories
 

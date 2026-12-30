@@ -171,6 +171,31 @@ class DispatchLoadTests(unittest.TestCase):
                              [("C-1", "aws/us.anthropic.claude-sonnet-5-5", "default", "native"),
                               ("C-2", "gcp-native/gemini-4-neon", "high", "native")])
 
+    def test_provider_400_quarantines_the_route_and_repeats_stop_one_card_not_the_lane(self):
+        """A route the provider refuses is held at admission, with the lane's other routes untouched."""
+        args = self.lane("breaker", {101: "NN", 102: "N"})
+        args.limit = 1
+        started = []
+
+        def failing(*, plan, card, on_start, **kw):
+            on_start("a" * 40)
+            started.append(f"{plan}/{card}")
+            return dict(status="BLOCKED", reason="provider returned HTTP 400 invalid_request_error for request 8f3a9c1d")
+
+        self.stub(d.runner, "run_card", failing)
+        first = d.tick(args)
+        self.assertEqual([r["status"] for r in first["results"]], ["BLOCKED"])
+        route = f"{first['results'][0]['provider']}/{first['results'][0]['model']}"
+        self.assertEqual(list(d.dispatch_breaker.snapshot(self.state)["routes"]), [route])
+        second = d.tick(args)
+        self.assertEqual(second.get("results", []), [])
+        self.assertTrue(second["skipped"])
+        self.assertTrue(all("quarantined after a deterministic provider 400" in s["reason"] for s in second["skipped"]))
+        self.assertEqual(len(started), 1)
+        self.assertTrue(d.dispatch_breaker.clear(self.state, route))
+        third = d.tick(args)
+        self.assertEqual(len(started), 2, third)
+
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})
         permit = json.loads(args.execute.read_text())

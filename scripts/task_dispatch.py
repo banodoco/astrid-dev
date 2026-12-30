@@ -119,6 +119,7 @@ from otto.config import load_workspace
 from otto.transitions import invoke
 import otto.runtime.routing as otto_routing
 
+import dispatch_breaker
 import dispatch_guard
 import ember_runner as runner
 import glm_runner as modal
@@ -3309,8 +3310,8 @@ def check_recovery_evidence(row, clone, spec):
             raise ValueError("charge is unresolved, reconcile the spend ledger")
     if row.get("ledger_settled"):
         raise ValueError("check the prior estimated charge before recovery")
-    if row.get("worktree") and Path(row["worktree"]).exists():
-        raise ValueError("worktree is retained, inspect it before recovery")
+    if work := retained_work(clone, spec, row):
+        raise ValueError(f"worktree is retained, inspect it before recovery: {work}")
     if remote_task_tip(clone, spec):
         raise ValueError("task branch has a pushed head, inspect it for proof")
     if retained(clone, spec.plan, spec.card):
@@ -3776,6 +3777,42 @@ def retained(clone, plan, card):
     """Whether the base clone still has a local task branch, whose worktree must be recovered first."""
     return subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/task/{plan}/{card}"],
                           cwd=clone, capture_output=True, timeout=120).returncode == 0
+
+
+def retained_work(clone, spec, row):
+    """What a dead attempt left in its checkouts of this repository, or "" when it left none.
+
+    A checkout is the receipt's own `worktree`, or any worktree the clone still holds on the card's
+    task branch. Staged, unstaged and untracked paths count, and so does a commit no remote has: a
+    dead worker may have written all of that before it died, and only its holder may decide what to
+    keep. A checkout that cannot be read is retained work too, never an empty one."""
+    def git(*args, cwd):
+        found = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=120)
+        if found.returncode:
+            raise ValueError(f"git {args[0]} failed in a retained checkout")
+        return found.stdout
+
+    branch = f"refs/heads/task/{spec.plan}/{spec.card}"
+    paths = [row["worktree"]] if row.get("worktree") else []
+    try:
+        for block in git("worktree", "list", "--porcelain", cwd=clone).split("\n\n"):
+            fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
+            if fields.get("branch") == branch and Path(fields["worktree"]).resolve() != Path(clone).resolve():
+                paths.append(fields["worktree"])
+        found = []
+        for path in dict.fromkeys(paths):
+            if not Path(path).exists():
+                continue  # A registration whose directory is gone holds no files.
+            dirty = [line for line in git("status", "--porcelain=v1", "--untracked-files=all",
+                                          cwd=path).splitlines() if line]
+            ahead = int(git("rev-list", "--count", f"{row['base_sha']}..HEAD", cwd=path).strip() or 0)
+            if dirty or ahead:
+                found.append(f"{path} has {len(dirty)} changed paths and {ahead} local-only commits")
+            else:
+                found.append(f"{path} is a clean checkout still registered; release it first")
+        return "; ".join(found)
+    except (ValueError, OSError, subprocess.SubprocessError, KeyError) as exc:
+        return f"checkout unreadable ({type(exc).__name__})"
 
 
 def reaches(clone, older, newer):
@@ -6205,6 +6242,9 @@ def dispatch_tick(args, attempts):
                 key = plan + "/" + card
                 try:
                     job = prepare(key, target, permit, args)
+                    # A route the provider keeps refusing, or a card that keeps failing the same way, stops
+                    # here and nowhere else: the other cards of the lane still start.
+                    dispatch_breaker.check(folder, key, f"{job.provider}/{job.model}")
                     if job.native:
                         # A native card is reserved only while a fresh, eligible consumer can take it
                         # inside the take window (#6472). Otherwise the pass would publish work no
@@ -6316,6 +6356,9 @@ def dispatch_tick(args, attempts):
 
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         report["results"] = list(pool.map(launch, jobs))
+    for job, result in zip(jobs, report["results"]):
+        dispatch_breaker.observe(folder, f"{job.spec.plan}/{job.spec.card}", f"{job.provider}/{job.model}",
+                                 result.get("status"), result.get("reason"))
     return report
 
 
@@ -6415,6 +6458,9 @@ def main():
     scope_args.add_argument("--lane")
     scope_args.add_argument("--plan", type=int)
     scope_args.add_argument("--status", action="store_true", help="read local attempt receipts only")
+    scope_args.add_argument("--clear-breaker", metavar="TARGET",
+                            help="lift the retry breaker on one card (PLAN/CARD) or one route (PROVIDER/MODEL) "
+                                 "once its cause is fixed")
     scope_args.add_argument("--bind-proof", metavar="PLAN/CARD",
                             help="bind one RECONCILE receipt to an exact-head hosted proof run and publish it once")
     scope_args.add_argument("--take-native", metavar="HOLDER", help="assign one waiting prompt to --agent")
@@ -6521,6 +6567,8 @@ def main():
         parser.error("--native-astra requires a model and a lane or plan pass")
     if args.status and (args.execute or args.preflight or args.inspect):
         parser.error("--status only reads local state")
+    if args.clear_breaker and (args.execute or args.preflight or args.inspect or args.bind_proof):
+        parser.error("--clear-breaker is its own command, never combined with a pass")
     if args.native_parent and (args.native_astra is not None or args.status or args.inspect or args.bind_proof):
         parser.error("--native-parent requires a lane or plan pass without --native-astra")
     if args.native_relay_agent is not None or args.native_relay_wrapper is not None:
@@ -6561,6 +6609,9 @@ def main():
         elif args.supervise is not None:
             report = announce_consumer(args.state_dir, args.agent, lane=args.lane, model=args.supervise,
                                        next_wake=args.next_wake)
+        elif args.clear_breaker:
+            report = dict(cleared=dispatch_breaker.clear(args.state_dir, args.clear_breaker),
+                          target=args.clear_breaker)
         elif args.status:
             rows = receipts(args.state_dir)
             handoffs = native_handoffs(rows)
@@ -6575,7 +6626,7 @@ def main():
                       "admission_queue": admission_queue(args.state_dir),
                       "native": {"result_protocol": 1, "consumers": list(native_consumers(args.state_dir).values()),
                                  "handoffs": handoffs},
-                      "detached": detached_passes(passes)}
+                      "detached": detached_passes(passes), "breakers": dispatch_breaker.snapshot(args.state_dir)}
         elif args.renew_permit or args.revoke_renewal:
             report = change_renewal(args)
         elif args.inspect:

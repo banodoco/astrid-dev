@@ -2709,11 +2709,30 @@ def _dev_comments(ctx, board):
     command reads the board once however many cards, holder checks or acceptances consult it. The
     tuple is shared, so callers must treat it as read-only."""
     endpoint = f"/repos/{ctx.repository}/issues/{board['number']}/comments"
+
+    def walk():
+        return tuple(_dev_comment_pages(endpoint, board))
+
     reads = _DEV_READS
     if reads is None:
-        return tuple(_dev_pages(endpoint))
+        return walk()
     # Page reads have their own send budget. Never hold a send slot across a walk.
-    return _dev_shared_read(reads, ("comments", endpoint), lambda: tuple(_dev_pages(endpoint))).result()
+    return _dev_shared_read(reads, ("comments", endpoint), walk).result()
+
+
+def _dev_comment_pages(endpoint, board):
+    """A board's comments. On the stock reader, only what changed since the last walk (#4932): a
+    busy board of 13 pages is read whole on a miss and by one short page otherwise. A replaced
+    reader, or a host with the cache off, walks every page as `_dev_pages` does."""
+    import gh_cache
+    if _dev_api is not _DEV_API_READER or not gh_cache.enabled():
+        return _dev_pages(endpoint)
+    count = board.get("comments")
+    result = gh_cache.get_comment_pages(endpoint + "?per_page=100", expected=count if type(count) is int else None,
+                                        board_updated=board.get("updated_at"))
+    if not isinstance(result, list) or any(not isinstance(item, dict) for item in result):
+        raise ValueError("GitHub REST returned malformed evidence")
+    return result
 
 
 def _dev_parse_message(workspace, body):

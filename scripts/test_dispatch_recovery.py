@@ -8,6 +8,7 @@ import multiprocessing
 import os
 from dataclasses import replace
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -291,6 +292,8 @@ class InterruptedRecoveryTests(unittest.TestCase):
         self.stub(d, "remote_task_tip", return_value="")
         self.stub(d, "remote_base", return_value=self.base)
         self.stub(d, "retained", return_value=False)
+        self.real_retained_work = d.retained_work
+        self.stub(d, "retained_work", return_value="")
         self.stub(d, "check_upstream")
         self.stub(d, "resume_proof", return_value=None)
         self.stub(d, "rest", return_value={"content": base64.b64encode(brief).decode()})
@@ -435,12 +438,8 @@ class InterruptedRecoveryTests(unittest.TestCase):
     def test_dirty_work_pending_proof_and_foreign_live_runner_are_held(self):
         self.release()
         original = d.read_record(self.predecessor)
-        worktree = self.root / "dirty"
-        worktree.mkdir()
-        (worktree / "inputs.md").write_text("uncommitted")
         foreign = dict(original["runner"], host="foreign-worker")
         cases = [
-            ({"worktree": str(worktree)}, "worktree is retained"),
             ({"status": "PROOF_PENDING", "head_sha": "b" * 40}, "inspect existing work and proof"),
             ({"runner": foreign}, "live or unverified"),
         ]
@@ -451,7 +450,6 @@ class InterruptedRecoveryTests(unittest.TestCase):
                 self.assertTrue(any(reason in hold for hold in self.run_tick()["holds"]))
                 self.assertEqual(self.predecessor.read_bytes(), before)
                 self.assertFalse(self.journal.exists())
-        self.assertEqual((worktree / "inputs.md").read_text(), "uncommitted")
         self.claim.assert_not_called()
         self.launch.assert_not_called()
 
@@ -465,6 +463,111 @@ class InterruptedRecoveryTests(unittest.TestCase):
         self.assertEqual(self.ledger.read_bytes(), before)
         self.assertEqual(d.read_record(self.predecessor)["status"], "RUNNING")
         self.claim.assert_not_called()
+
+    def git(self, *args, cwd):
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.test",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.test")
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def real_checkout(self):
+        """A real clone of the card's repository with the card's task branch checked out beside it."""
+        clone = self.root / self.spec.repo.split("/")[1]
+        clone.mkdir()
+        self.git("init", "-q", "-b", "main", cwd=clone)
+        for name in ("kept-1.md", "kept-2.md"):
+            (clone / name).write_text("base\n")
+        self.git("add", ".", cwd=clone)
+        self.git("commit", "-qm", "base", cwd=clone)
+        base = self.git("rev-parse", "HEAD", cwd=clone)
+        worktree = self.root / "state" / "worktrees" / "attempt"
+        self.git("worktree", "add", "-q", "-b", f"task/{self.spec.plan}/{self.spec.card}", str(worktree), cwd=clone)
+        self.stub(d, "retained_work", side_effect=self.real_retained_work)
+        d.save(self.predecessor, dict(d.read_record(self.predecessor), base_sha=base))
+        self.stub(d, "remote_base", return_value=base)
+        return worktree
+
+    def test_dirty_zero_commit_worktree_is_held_across_staged_unstaged_and_untracked_paths(self):
+        """A worker killed with no commit can still have written six files, 98 lines: nothing retires it."""
+        self.release()
+        worktree = self.real_checkout()
+        (worktree / "staged-1.md").write_text("line\n" * 30)
+        (worktree / "staged-2.md").write_text("line\n" * 30)
+        self.git("add", "staged-1.md", "staged-2.md", cwd=worktree)
+        (worktree / "kept-1.md").write_text("base\n" + "edit\n" * 19)
+        (worktree / "kept-2.md").write_text("base\n" + "edit\n" * 9)
+        (worktree / "new-1.md").write_text("line\n" * 5)
+        (worktree / "new-2.md").write_text("line\n" * 5)
+        before = self.predecessor.read_bytes()
+        hold = self.run_tick()["holds"][0]
+        self.assertIn("worktree is retained", hold)
+        self.assertIn("6 changed paths and 0 local-only commits", hold)
+        self.assertEqual(self.predecessor.read_bytes(), before)
+        self.assertFalse(self.journal.exists())
+        self.assertEqual((worktree / "new-2.md").read_text(), "line\n" * 5)
+        self.assertEqual(len((worktree / "staged-1.md").read_text().splitlines()), 30)
+        self.claim.assert_not_called()
+        self.launch.assert_not_called()
+
+    def test_local_only_commit_and_unreleased_clean_checkout_are_held(self):
+        self.release()
+        worktree = self.real_checkout()
+        before = self.predecessor.read_bytes()
+        self.assertIn("clean checkout still registered", self.run_tick()["holds"][0])
+        (worktree / "kept-1.md").write_text("done\n")
+        self.git("commit", "-qam", "unpushed", cwd=worktree)
+        self.assertIn("0 changed paths and 1 local-only commits", self.run_tick()["holds"][0])
+        self.assertEqual(self.predecessor.read_bytes(), before)
+        self.assertFalse(self.journal.exists())
+        self.claim.assert_not_called()
+
+    def test_unreadable_checkout_is_retained_work_not_an_empty_one(self):
+        self.release()
+        self.real_checkout()
+        with patch.object(d.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 120)):
+            self.assertIn("checkout unreadable", self.real_retained_work(
+                self.root / "missing", self.spec, dict(d.read_record(self.predecessor), worktree=str(self.root))))
+
+    def test_live_orphan_worker_at_fifty_minutes_blocks_retirement_and_settlement(self):
+        """The pass is gone but the worker it launched still runs: nothing is archived, settled or replaced."""
+        self.release()
+        old = (datetime.now(timezone.utc) - timedelta(minutes=50)).isoformat()
+        d.save(self.predecessor, dict(d.read_record(self.predecessor), updated=old))
+        before, ledger = self.predecessor.read_bytes(), self.ledger.read_bytes()
+        with patch.object(d.modal, "open_attempts", return_value={"worker": d.modal.ALIVE}), \
+                patch.object(d.modal, "recover_dead") as settle:
+            held = self.run_tick()["holds"]
+        self.assertIn("runner or native take is live or unverified", held[0])
+        settle.assert_not_called()
+        self.assertEqual(self.predecessor.read_bytes(), before)
+        self.assertEqual(self.ledger.read_bytes(), ledger)
+        self.assertFalse(self.journal.exists())
+        self.claim.assert_not_called()
+        self.launch.assert_not_called()
+
+    def test_stale_generation_never_authorizes_recovery(self):
+        self.release()
+        original = d.read_record(self.ownership)
+        before = self.predecessor.read_bytes()
+        for label, change in (("local ownership", lambda: d.save(self.ownership, dict(original, generation="newer"))),
+                              ("grant", lambda: self.grant["reconcile_recovery"].update(generation="older"))):
+            with self.subTest(label):
+                change()
+                held = self.run_tick()["holds"]
+                self.assertTrue(any("generation" in hold for hold in held), held)
+                self.assertEqual(self.predecessor.read_bytes(), before)
+                self.assertFalse(self.journal.exists())
+                d.save(self.ownership, original)
+                self.grant["reconcile_recovery"]["generation"] = d.read_record(self.predecessor)["generation"]
+        self.claim.assert_not_called()
+
+    def test_one_continuation_or_one_replacement_never_both(self):
+        self.release()
+        self.grant["holder"] = self.job.holder  # A continuation and a replacement in one grant.
+        self.assertIn("one named holder", self.run_tick()["holds"][0])
+        self.assertFalse(self.journal.exists())
+        self.claim.assert_not_called()
+        self.launch.assert_not_called()
 
     def test_late_native_take_is_held_before_archive(self):
         self.release()
