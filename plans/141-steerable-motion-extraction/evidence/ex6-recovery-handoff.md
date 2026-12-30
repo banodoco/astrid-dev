@@ -100,8 +100,13 @@ Only the host differs from the EX-5 group: tree `791e37a72ae1346ec3533a9fd0d94a4
 and the EX-15 accessor); `nkd` and `dials` are unchanged. The EX-5 group `e22172…` stays the
 historical receipt and must not be read as, or substituted for, the EX-13 group.
 
-No flat distribution revision — a repository and commit whose root holds the three directories — is
-recorded yet (R1.1-agent); the rows above are targets for it, not an installable pin.
+**Recorded flat distribution.** The installable revision is `f21d8bc1bb88109a1c18d2d6762c09c528b84b93`
+(R1.1-agent, Agent `1383a7d4221d768f500ef510f9fac5e9fac41359`): one root commit holding only
+`steerable_motion/`, `nkd/` and `dials/`, tree `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, so it carries the
+EX-13 digests above (`3c09a048…`, `6762afcf…`, `6b68d1a6…`) and not the EX-5 host digest. The EX-5 group
+`e22172…` has no distribution commit and is the historical receipt only. Retrieve it with
+`python -m tests.packs.h3_av.stock_bundle DEST`; it is immutable by id and not yet hosted under a
+repository name ([installed-baseline.md](installed-baseline.md#revisions-and-at-commit-digests)).
 
 ## Hook revision
 
@@ -222,15 +227,21 @@ readable without the Agent checkout.
 - `tests/packs/h3_av/fixtures/installed-baseline.json` — the one published baseline
   (`astrid.installed-stock-baseline/v1`). At EX-5: sha256
   `f22bc1728097982e2a34878718b5349272a0515e7504c968958ab0c0aa3f26d5`, group tree
-  `e22172328990c17255025510acce0c9be94180df`. Now (EX-13): sha256
+  `e22172328990c17255025510acce0c9be94180df`. EX-13 (plan-branch head `e2a369ced`): sha256
   `f6003cfa50024bc6e6deec310da16814449c07f5857d46f0f1c60a96f8a454dd`, group tree
-  `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`.
-- `tests/packs/h3_av/stock_bundle.py` — `resolve(consumer)` and `pinned_manifest(source, consumer)`.
+  `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`. Now (R1.1-agent, Agent `1383a7d4`): sha256
+  `d964c327fde8dde630a7961cdebe26ce6a71250f6fbae13c9f7b0c1a30655ee6`, the same digests and group tree
+  plus the `distribution` block recording commit `f21d8bc1bb88109a1c18d2d6762c09c528b84b93`.
+- `tests/packs/h3_av/stock_bundle.py` — `resolve(consumer)`, `distribution_manifest(source, consumer)`
+  (the install manifest), `materialize(DEST)` (rebuilds the distribution) and `pinned_manifest(source,
+  consumer)` (scratch-commit scenarios only).
 
 The four Release 18 consumers resolve their rows from these files:
 `plan-140/SM-10a`, `plan-140/SM-17`, `plan-142/PK-4a`, `plan-143/RT-3a` — each the host, `nkd`
-and `dials` as flat distribution packs derived from `eb478967` (the source, not an installable
-commit). Plan 144 CP-8 reads the same pins through
+and `dials` as flat packs of the recorded distribution commit `f21d8bc1bb88109a1c18d2d6762c09c528b84b93`
+(tree `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, the EX-13 group), with `repo` and `commit` taken from
+`installed-baseline.json` `distribution` and never from a scratch `StockSource`. The reviewed source
+`eb478967` is its provenance, not an installable commit. Plan 144 CP-8 reads the same pins through
 [installed-baseline.md](installed-baseline.md#what-plan-144-cp-8-consumes) and stages Tessera as
 a fifth default; `ramp`, `context_smashing` and `tessera` stay excluded here.
 
@@ -244,5 +255,8 @@ a fifth default; `ramp`, `context_smashing` and `tessera` stay excluded here.
 - RAMP and Context Smashing pins are Plan 140's; Tessera is Plan 144's; the poms_packs flat
   release and the default bundle snapshot are PK-10's. Publication, the `legacy/comfyui` branch,
   the release tag and the Manager retirement are owner-only (EX-2a).
+- The recorded flat distribution `f21d8bc1bb88109a1c18d2d6762c09c528b84b93` is an immutable commit id,
+  rebuilt by `python -m tests.packs.h3_av.stock_bundle DEST` at Agent `1383a7d4`; it is not hosted under
+  a repository name. Hosting it must reproduce the same id.
 - The installed journey, the lane join and the plan's independent review (`R`, 0 of 1 rounds)
   remain with the orchestrator.

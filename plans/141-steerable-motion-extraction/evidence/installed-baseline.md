@@ -16,7 +16,9 @@ not the reviewed source commit `eb478967`; the source has no flat pack directori
 installed by the group installer. [Source and distribution](#source-and-distribution-are-different-objects)
 separates the two. The EX-5 receipt is kept as recorded; the current EX-13 group is
 `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, distinct from the EX-5 group
-`e22172328990c17255025510acce0c9be94180df`. No installable flat distribution commit is recorded yet.
+`e22172328990c17255025510acce0c9be94180df`. The installable flat distribution is the recorded commit
+`f21d8bc1bb88109a1c18d2d6762c09c528b84b93`, whose tree is the EX-13 group (R1.1-agent, Agent
+`1383a7d4`); it is reproducible by id but not yet hosted under a repository name.
 
 ## Where the pins come from
 
@@ -97,7 +99,8 @@ EX-5 group tree id: `e22172328990c17255025510acce0c9be94180df`.
 longer the `eb478967` projection and the group tree changed. The Agent's `installed-baseline.json` now
 carries it (sha256 `f6003cfa50024bc6e6deec310da16814449c07f5857d46f0f1c60a96f8a454dd`; first
 published at `320d31ec4`, base and overlays recorded separately at `1b030557e`, read at plan-branch
-head `e2a369ced`):
+head `e2a369ced`). At `1383a7d4` (R1.1-agent) the same packs, trees and digests are unchanged and the file
+(sha256 `d964c327fde8dde630a7961cdebe26ce6a71250f6fbae13c9f7b0c1a30655ee6`) adds the `distribution` block. The packs:
 
 | Pack | Source | Git tree id | `pack-tree-v1` digest | Files |
 | --- | --- | --- | --- | --- |
@@ -121,18 +124,23 @@ also carries `providers/contributions.py` and `docs/provider-example.md` changes
 those, and the base blobs it does carry are `eb478967`'s. That overlay is R1.7's record; this file only
 keeps the two group ids apart.
 
-**Where each distribution is retrievable today.** The trees are retrievable by object id from
-`banodoco/astrid-agent`: the EX-5 group at commit `3e4683a2a` (host
-`tests/fixtures/steerable_motion/steerable_motion`, children
-`tests/packs/h3_av/fixtures/stock_bundle/{nkd,dials}`), and the EX-13 group at `320d31ec4` and after,
-including `e2a369ced`. These are test fixtures in three separate directories of the Agent tree, so no
-Agent commit's root is the group tree, and the installer cannot take an Agent commit as `repo` and
-`commit` either. **No flat distribution revision — a published repository and commit whose root holds
-`steerable_motion/`, `nkd/` and `dials/` — is recorded yet.** Publishing one, resolving all four
-consumer rows and CP-8 from it and installing without substituting the fixture's scratch commit is
-the Agent half, R1.1-agent. Until it lands and its commit is recorded here, this file claims no
-installable consumer pin: the digests and group tree ids above are what that commit must reproduce
-and what a mixed revision must be refused against.
+**Where each distribution is retrievable.** The recorded flat distribution is the commit
+`f21d8bc1bb88109a1c18d2d6762c09c528b84b93`: one root commit whose root holds `steerable_motion/`, `nkd/`
+and `dials/` and nothing else, so its tree is the EX-13 group tree `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`.
+It is recorded in `installed-baseline.json` as `distribution` (schema `astrid.stock-distribution/v1`) at
+`banodoco/astrid-agent` `1383a7d4221d768f500ef510f9fac5e9fac41359` (R1.1-agent, on `release/19/plan-141`),
+and is a pure function of the committed bundle plus the recorded author, date and message. A consumer
+retrieves it with
+
+```
+python -m tests.packs.h3_av.stock_bundle DEST   # writes DEST as a bare repository, prints the commit
+```
+
+which exits non-zero unless the printed commit equals the recorded one. The commit is immutable by id
+but **not yet hosted under a repository name**; hosting it is a separate cutover step that must reproduce
+this id. The EX-5 group `e22172…` is retrievable only as trees at Agent commit `3e4683a2a` (host
+`tests/fixtures/steerable_motion/steerable_motion`, children `tests/packs/h3_av/fixtures/stock_bundle/{nkd,dials}`)
+and has no distribution commit; the EX-13 trees are at `320d31ec4` and after.
 
 Pinned node identities carried by the children (not part of the pack-tree digest):
 
@@ -146,19 +154,20 @@ Pinned node identities carried by the children (not part of the pack-tree digest
 
 CP-8 installs the group through one release-manifest transaction that pins every named pack to the same
 flat-distribution commit and the published digest. The `repo` and `commit` are those of the flat
-distribution revision — not `eb478967`, which has no `steerable_motion/`, `nkd/` or `dials/` directory —
-and the digests are the group's current rows above (shown here for the EX-5 receipt; the EX-13 group
-replaces the host digest with `3c09a0485b953f9a21208bcc3d2f9e29074d1b087f64b0a74912c5819a9714a1`):
+distribution revision — not `eb478967`, which has no `steerable_motion/`, `nkd/` or `dials/` directory.
+The recorded revision is `f21d8bc1bb88109a1c18d2d6762c09c528b84b93` (tree
+`ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, the EX-13 group) and the digests are the EX-13 group's
+rows above. The EX-5 receipt's host digest `c7ba194b…` has no distribution commit and is not a manifest pin:
 
 ```json
 {
   "agent": {"sha": "<candidate>"},
   "packs": {
-    "steerable_motion": {"repo": "<flat distribution repo>", "commit": "<flat distribution commit>",
-                         "digest_rule": "pack-tree-v1", "digest": "c7ba194b980654123244442120446f54a580890198496e65941a8c19f694cf90"},
-    "nkd":              {"repo": "<flat distribution repo>", "commit": "<flat distribution commit>",
+    "steerable_motion": {"repo": "<repository holding f21d8bc1…>", "commit": "f21d8bc1bb88109a1c18d2d6762c09c528b84b93",
+                         "digest_rule": "pack-tree-v1", "digest": "3c09a0485b953f9a21208bcc3d2f9e29074d1b087f64b0a74912c5819a9714a1"},
+    "nkd":              {"repo": "<repository holding f21d8bc1…>", "commit": "f21d8bc1bb88109a1c18d2d6762c09c528b84b93",
                          "digest_rule": "pack-tree-v1", "digest": "6762afcf0864eacce30c68268d5703d1e2d0626cc5cf0d75940bcc8122e57d32"},
-    "dials":            {"repo": "<flat distribution repo>", "commit": "<flat distribution commit>",
+    "dials":            {"repo": "<repository holding f21d8bc1…>", "commit": "f21d8bc1bb88109a1c18d2d6762c09c528b84b93",
                          "digest_rule": "pack-tree-v1", "digest": "6b68d1a6d93638e36651d2d2532c2f47030cb866c8fcac2f00ad840d25f7910c"}
   }
 }
@@ -221,15 +230,47 @@ Read back by `test_rollback_restores_the_baseline_pair_and_the_old_project_runs_
 - Resolve the rows through `tests/packs/h3_av/stock_bundle.py`: `resolve(consumer)` returns the published
   pins for the four consumer keys (`plan-140/SM-10a`, `plan-140/SM-17`, `plan-142/PK-4a`,
   `plan-143/RT-3a`), and `pinned_manifest(source, consumer)` turns them into the one-commit default
-  manifest above. At the EX-5 and EX-13 Agent commits `pinned_manifest` takes its `repo` and `commit`
-  from the scratch `StockSource`; CP-8 must instead take them from the recorded flat distribution
-  revision once R1.1-agent publishes it, and reject a manifest that mixes revisions.
+  manifest above for the scenarios that need a scratch repository beside the group. For an install,
+  `distribution_manifest(source, consumer)` takes `repo` and `commit` from the recorded distribution;
+  a manifest that mixes revisions is refused by the install. CP-8 resolves the same way and never uses
+  `StockSource.commit`.
 
 ## Focused proof
 
-The proof below is the historical EX-5 receipt, preserved as run. It proves the install from a scratch
-`StockSource` commit against the published baseline; it does not prove an install from the documented
-`eb478967` pin, which is not installable (see [Source and distribution](#source-and-distribution-are-different-objects)).
+**R1.1-agent (current).** Agent task `R1.1-agent` merged at `banodoco/astrid-agent`
+`1383a7d4221d768f500ef510f9fac5e9fac41359` (hosted run
+[52773189614](https://github.com/banodoco/astrid-agent/actions/runs/52773189614), green on
+`tests/test_installer_default_packs.py` and `tests/core/pack/test_release_manifest.py`). It adds, and the
+run proves:
+
+- `test_every_consumer_installs_the_recorded_flat_distribution_without_a_scratch_commit` — parametrized over
+  the four consumer keys: the distribution is built from the bundle and must equal the recorded commit and
+  tree, hold only `steerable_motion/`, `nkd/` and `dials/` and no `subpacks/`, and differ from `eb478967`;
+  the manifest pins that one commit and repository on every row; the install leaves every pack at its
+  published digest, with `PIN.commit` equal to the recorded commit and origin `default`.
+- `test_a_mixed_or_unretrievable_distribution_revision_is_refused_untouched` — one pack pinned to a later
+  revision of the same repository is refused whole as `invalid_release_manifest`; a wrong digest as
+  `pin_mismatch`; the reviewed source commit `eb478967` as `unreachable_revision`; none leaves a pack
+  installed, and the unchanged manifest then installs.
+- `test_the_stock_children_differ_from_the_reviewed_source_only_by_recorded_edits` — each child differs
+  from its `eb478967` upstream child exactly by the paths `source.json` names under `changes` and
+  `omitted` (blob ids in `upstream_blobs`, recomputed to the recorded upstream trees); a path that differs,
+  is missing or is added unnamed fails.
+- `test_stock_group_candidate_delivers_the_recorded_distribution_and_rolls_back` — the adapter path: the
+  group applies at the recorded commit and published digests, repeats unchanged, and rolls back.
+
+Read back in this workspace (R1.1-dev, 30 December 2026) without the Agent test environment: at that
+Agent revision `python -m tests.packs.h3_av.stock_bundle DEST` printed
+`f21d8bc1bb88109a1c18d2d6762c09c528b84b93`, equal to `installed-baseline.json` `distribution.commit`;
+`git rev-list --count` is 1, the commit's tree is `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, and
+`git ls-tree` of that commit lists only `steerable_motion/`, `nkd/` and `dials/` at trees
+`791e37a72ae1346ec3533a9fd0d94a4860c65b6a`, `b7e1c143a65e9e20b87cf18dbdb2d0f8bc3e9b88` and
+`da60c24d1a26aee50894c1fcf523c252ed60d89a`. `git ls-tree` of `f21d8bc…:steerable_motion`, `…:nkd` and
+`…:dials` each succeeds, where `eb478967:steerable_motion` exits 128.
+
+**Historical EX-5 receipt (preserved as run).** It proves the install from a scratch `StockSource`
+commit against the published baseline; it does not prove an install from the documented `eb478967` pin,
+which is not installable (see [Source and distribution](#source-and-distribution-are-different-objects)).
 The R1.1-dev edits to this file are records only: they were checked against the upstream clone and the
 Agent object database (`git rev-parse` of the cited trees, `git mktree` for both group ids, and
 `diff -rq` of each upstream child against its flat child), and this card's records PR proves on its
@@ -254,9 +295,12 @@ EX-5 hosted proof: run [51024075208](https://github.com/banodoco/astrid-agent/ac
 - RAMP and Context Smashing pins are Plan 140's; Tessera is Plan 144's. This file pins the stock host,
   `nkd` and `dials` only and never waits on Tessera or Plan 144.
 - No live, GPU or ComfyUI result is claimed. Every statement is an installed-fixture statement at the
-  EX-5 commit.
+  EX-5 commit, or at Agent `1383a7d4` for the recorded distribution.
 - The poms_packs flat release and the default bundle snapshot are PK-10's; EX-5 re-pins the group as a
   unit and this file records that unit.
-- No immutable, retrievable flat distribution revision is recorded. Until R1.1-agent publishes one and
-  resolves the four consumer rows and CP-8 from it, no consumer can reproduce the install from this
-  file alone, and the digests and group tree ids above are the targets, not an install pin.
+- The recorded flat distribution `f21d8bc1…` is not hosted under a repository name. It is an immutable,
+  reproducible commit id: any Agent revision carrying `installed-baseline.json` rebuilds it with
+  `python -m tests.packs.h3_av.stock_bundle DEST`. Hosting the same commit under a name is a separate
+  cutover step that must reproduce this id, and a published `repo` replaces the local bare path in the
+  manifest `repo` field. No consumer installs from `eb478967`, and the EX-5 group `e22172…` has no
+  distribution commit; it is the historical receipt only.
