@@ -1,0 +1,125 @@
+{
+  "card": "TF-2 open",
+  "scenario": {
+    "id": "open",
+    "title": "Open — until it can be used, and until the editor is quiet",
+    "kind": "measure",
+    "measures": [
+      "time to usable: navigation → the Render control is usable",
+      "time to quiet: usable → no DOM mutation and no in-flight request for the quiet window"
+    ]
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "quietWindowMs": 750,
+  "pollMs": 50,
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "phase": "open",
+      "timeToUsableMs": 12977,
+      "timeToQuietMs": 2022,
+      "quietMutations": 109,
+      "quietRequests": 13
+    },
+    {
+      "run": 1,
+      "phase": "open",
+      "timeToUsableMs": 13242,
+      "timeToQuietMs": 2324,
+      "quietMutations": 109,
+      "quietRequests": 13
+    },
+    {
+      "run": 2,
+      "phase": "open",
+      "timeToUsableMs": 13541,
+      "timeToQuietMs": 2174,
+      "quietMutations": 109,
+      "quietRequests": 11
+    },
+    {
+      "run": 3,
+      "phase": "open",
+      "timeToUsableMs": 13762,
+      "timeToQuietMs": 1591,
+      "quietMutations": 36,
+      "quietRequests": 7
+    },
+    {
+      "run": 4,
+      "phase": "open",
+      "timeToUsableMs": 13021,
+      "timeToQuietMs": 2060,
+      "quietMutations": 86,
+      "quietRequests": 6
+    }
+  ],
+  "summary": {
+    "medianUsableMs": 13242,
+    "medianQuietMs": 2060,
+    "usableSpreadMs": 785,
+    "quietSpreadMs": 733
+  },
+  "controls": {
+    "injectedBusy": {
+      "injectBusyMs": 4000,
+      "base": {
+        "timeToUsableMs": 12759,
+        "timeToQuietMs": 2241,
+        "quietMutations": 109,
+        "quietRequests": 9
+      },
+      "busy": {
+        "timeToUsableMs": 13265,
+        "timeToQuietMs": 4771,
+        "quietMutations": 336,
+        "quietRequests": 15
+      }
+    },
+    "unchanged": {
+      "runs": [
+        {
+          "timeToUsableMs": 12670,
+          "timeToQuietMs": 2011,
+          "quietMutations": 109,
+          "quietRequests": 12
+        },
+        {
+          "timeToUsableMs": 12291,
+          "timeToQuietMs": 2485,
+          "quietMutations": 109,
+          "quietRequests": 26
+        },
+        {
+          "timeToUsableMs": 12211,
+          "timeToQuietMs": 2315,
+          "quietMutations": 109,
+          "quietRequests": 20
+        }
+      ],
+      "medianUsableMs": 12291,
+      "medianQuietMs": 2315,
+      "usableSpreadMs": 459,
+      "quietSpreadMs": 474,
+      "closestUsable": {
+        "a": 12291,
+        "b": 12211,
+        "delta": 80
+      },
+      "closestQuiet": {
+        "a": 2485,
+        "b": 2315,
+        "delta": 170
+      },
+      "quietBandMs": 1157.5
+    }
+  },
+  "limitations": [
+    "time to usable is measured from document start to the Render control being usable; time to quiet is measured from that moment, so the two figures do not overlap",
+    "both figures are upper bounds at the poll cadence (50 ms): a mutation or request is seen at most one poll late",
+    "the quiet window (750 ms) is a measuring choice, not an app contract: it defines \"stopped changing\", and is stated so a reader can re-derive the figure",
+    "the first navigations after the dev server compiles are warm-up and are not part of the five measured runs; the spread guards are stated as a floor and a fraction of the median rather than an absolute band (usable: max(2000 ms, 35%); quiet: max(1000 ms, 50%)) because the quiet figure is the editor’s own settle tail and varies run to run on a shared runner — the hosted venue’s two unchanged control runs read 1453 ms and 2879 ms apart",
+    "documents, workers and the ServiceWorker are not counted; only the editor page’s DOM mutations and the page’s own requests are"
+  ]
+}

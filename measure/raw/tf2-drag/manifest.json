@@ -1,0 +1,262 @@
+{
+  "card": "TF-2 drag",
+  "scenario": {
+    "id": "drag",
+    "title": "Drag — redraws and their durations",
+    "kind": "measure",
+    "measures": [
+      "redraws: React commits during a clip drag (the shared redraw counter)",
+      "duration: the gesture’s wall time and the time to settle after release"
+    ],
+    "handler": "scripts/save-loop/edits.mjs gesture (clip drag), rendered by src/tools/video-editor/components/TimelineEditor/ClipAction.tsx"
+  },
+  "kind": "measure",
+  "measures": [
+    "redraws: React commits during a clip drag (the shared redraw counter)",
+    "duration: the gesture’s wall time and the time to settle after release"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "clip": "clip-hero",
+    "dragPx": 120
+  },
+  "runs": 5,
+  "records": [
+    {
+      "from": {
+        "x": 221,
+        "y": 701.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 701.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 701.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1508,
+      "settleMs": 2338,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 58,
+      "commitsPerSec": 33.24,
+      "rendersTotal": 9617,
+      "renderMsTotal": 780.3,
+      "rendersPerCommit": {
+        "p50": 141,
+        "p90": 332,
+        "max": 622
+      },
+      "secs": 1.7,
+      "run": 0,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1376,
+      "settleMs": 1913,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 31,
+      "commitsPerSec": 20.38,
+      "rendersTotal": 8664,
+      "renderMsTotal": 595.8,
+      "rendersPerCommit": {
+        "p50": 166,
+        "p90": 581,
+        "max": 670
+      },
+      "secs": 1.5,
+      "run": 1,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1493,
+      "settleMs": 2196,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 35,
+      "commitsPerSec": 20.61,
+      "rendersTotal": 10589,
+      "renderMsTotal": 703.2,
+      "rendersPerCommit": {
+        "p50": 183,
+        "p90": 622,
+        "max": 726
+      },
+      "secs": 1.7,
+      "run": 2,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1106,
+      "settleMs": 1705,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 30,
+      "commitsPerSec": 23.48,
+      "rendersTotal": 8353,
+      "renderMsTotal": 497,
+      "rendersPerCommit": {
+        "p50": 166,
+        "p90": 622,
+        "max": 670
+      },
+      "secs": 1.3,
+      "run": 3,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 2041,
+      "settleMs": 2587,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 40,
+      "commitsPerSec": 18.29,
+      "rendersTotal": 12707,
+      "renderMsTotal": 926.2,
+      "rendersPerCommit": {
+        "p50": 398,
+        "p90": 626,
+        "max": 739
+      },
+      "secs": 2.2,
+      "run": 4,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    }
+  ],
+  "summary": {
+    "medianCommits": 35,
+    "commitsSpread": 28,
+    "medianGestureMs": 1493,
+    "gestureSpreadMs": 935,
+    "medianSettleMs": 2196,
+    "settleSpreadMs": 882
+  },
+  "controls": {
+    "moved": {
+      "movedPx": 120.5,
+      "requestedPx": 120
+    },
+    "counterOff": {
+      "commits": 0
+    }
+  },
+  "limitations": [
+    "the gesture is `dragFrom` (press, one interpolated move per animation frame, release) from a point `pressPointOnClip` verified is on the clip; the commit count depends on how many pointer moves that gesture makes",
+    "the redraw count is React commits over the counter's window (start → stop), a React-DevTools-hook count, not frames painted",
+    "settle is \"the dragged box stopped changing for 200 ms\", an observable proxy for the editor going quiet, not an app contract",
+    "the control is the seeded demo timeline; the drag carries the hero clip 120 px along its row and is put back between runs by measurement, because this venue's Runtime refuses every commit and the App's own undo is therefore a no-op here",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

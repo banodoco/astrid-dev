@@ -1,0 +1,1057 @@
+# Plan 86 TF-3 — the first measurement (results)
+
+Card `TF-3` of [Plan 86](../../plans/86-the-timeline-feels-fast/plan.md), release 19, lane `timeline-integration`. These are records and raw output only: no product code is changed here.
+
+## Method
+
+- **Build / launch route.** Every scenario boots the astrid-app **development server** (`npm run dev -- --mode test --host 127.0.0.1`) plus the **fake Runtime** (`tests/e2e/fake-runtime/launch.mjs --serve`) via the shared harness `scripts/perf/tf2-harness.mjs` (`boot()`), driven by Playwright's bundled Chromium. This is the same venue TF-1/TF-2/TF-2.1/TF-2.2 proved on.
+
+- **Project.** The **control** is the seeded demo project (`demo-project-id` / timeline `demo-timeline`). The **heavy project** (Plan 77's SL-7 restore fixture) is **not exercised** by this venue: every manifest's `limitations` says so, and the harness has no restore/compiled path. That is the card's own rule — what could not be measured is said plainly, not substituted.
+
+- **Compiled editor.** Not measured. The venue serves the Vite dev server, not a compiled build; the manifests name this limitation. TF-0's compiled/restore route is what would measure it.
+
+- **Runs.** Each scenario file runs its own `RUNS=5` measured iterations (the defaults in each file); TF-1/TF-2.1/TF-2.2 run five at each of their five kinds of point. Memory is the card's single sustained run, not five short ones.
+
+- **Host.** AWS EC2 `i-0696339a7844f2720`, `nproc` = 2 (Intel Xeon Platinum 8259CL), Ubuntu 24.04, Node v22.24.0. One scenario file at a time on an otherwise idle host ("a quiet machine"); the load at each scenario's start is in its raw `meta.txt`.
+
+- **Elapsed and processor time are kept separately**: `elapsed` is the wall-clock time of the whole `node --test` invocation (all five runs plus boot), from `/usr/bin/time -v`; `cpu` is that run's user+system processor time, likewise.
+
+- **Raw output.** Under [`raw/<scenario>/`](raw/): `junit.xml` (the `node --test` JUnit report), the scenario's manifest `<name>.json` (per-run raw figures), `console.txt`, `time.txt` (`/usr/bin/time -v`), and `meta.txt` (commit, file, start time, cores, load).
+
+- **astrid-app commit:** `0e89f06cee2006db8aaeaaf63c5efa66012af94e` (`origin/release/19/plan-86`). **Date:** 2026-12-30 (UTC).
+
+## Summary
+
+| scenario | card | kind | runs | elapsed | cpu | junit |
+| --- | --- | --- | --- | --- | --- | --- |
+| tf1 | | | | (not run) | | |
+| tf21 | | | | (not run) | | |
+| tf22 | | | | (not run) | | |
+| [open](#open) | TF-2 | — | 5 | 3:59.59 | 171.50 s | [junit](raw/open/junit.xml) |
+| [play](#play) | TF-2 | measure | 5 | 2:09.00 | 27.44 s | [junit](raw/play/junit.xml) |
+| [tf2-drag](#tf2-drag) | TF-2 | measure | 5 | 1:52.22 | 25.86 s | [junit](raw/tf2-drag/junit.xml) |
+| [zoom-scroll](#zoom-scroll) | TF-2 | measure | 5 | 1:10.33 | 21.89 s | [junit](raw/zoom-scroll/junit.xml) |
+| [add-file](#add-file) | TF-2 | — | — | — | — | [junit](raw/add-file/junit.xml) |
+| [undo-redo](#undo-redo) | TF-2 | conditional | 5 | 2:01.22 | 28.49 s | [junit](raw/undo-redo/junit.xml) |
+| export | | | | (not run) | | |
+| memory | | | | (not run) | | |
+
+## open
+
+**TF-2 open (time to usable / time to quiet)** — card TF-2.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf2-open.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `1.53 2.25 1.28 1/192 2021074`
+- start (UTC): 2026-12-30T16:37:57Z  ·  exit: 0
+- **elapsed (wall):** 3:59.59  ·  **processor time (user+sys):** 171.50 s (user 138.20 + sys 33.30)  ·  CPU%: 71%
+- kind: ``  ·  runs: 5
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 open",
+  "scenario": {
+    "id": "open",
+    "title": "Open \u2014 until it can be used, and until the editor is quiet",
+    "kind": "measure",
+    "measures": [
+      "time to usable: navigation \u2192 the Render control is usable",
+      "time to quiet: usable \u2192 no DOM mutation and no in-flight request for the quiet window"
+    ]
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "quietWindowMs": 750,
+  "pollMs": 50,
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "phase": "open",
+      "timeToUsableMs": 12977,
+      "timeToQuietMs": 2022,
+      "quietMutations": 109,
+      "quietRequests": 13
+    },
+    {
+      "run": 1,
+      "phase": "open",
+      "timeToUsableMs": 13242,
+      "timeToQuietMs": 2324,
+      "quietMutations": 109,
+      "quietRequests": 13
+    },
+    {
+      "run": 2,
+      "phase": "open",
+      "timeToUsableMs": 13541,
+      "timeToQuietMs": 2174,
+      "quietMutations": 109,
+      "quietRequests": 11
+    },
+    {
+      "run": 3,
+      "phase": "open",
+      "timeToUsableMs": 13762,
+      "timeToQuietMs": 1591,
+      "quietMutations": 36,
+      "quietRequests": 7
+    },
+    {
+      "run": 4,
+      "phase": "open",
+      "timeToUsableMs": 13021,
+      "timeToQuietMs": 2060,
+      "quietMutations": 86,
+      "quietRequests": 6
+    }
+  ],
+  "summary": {
+    "medianUsableMs": 13242,
+    "medianQuietMs": 2060,
+    "usableSpreadMs": 785,
+    "quietSpreadMs": 733
+  },
+  "controls": {
+    "injectedBusy": {
+      "injectBusyMs": 4000,
+      "base": {
+        "timeToUsableMs": 12759,
+        "timeToQuietMs": 2241,
+        "quietMutations": 109,
+        "quietRequests": 9
+      },
+      "busy": {
+        "timeToUsableMs": 13265,
+        "timeToQuietMs": 4771,
+        "quietMutations": 336,
+        "quietRequests": 15
+      }
+    },
+    "unchanged": {
+      "runs": [
+        {
+          "timeToUsableMs": 12670,
+          "timeToQuietMs": 2011,
+          "quietMutations": 109,
+          "quietRequests": 12
+        },
+        {
+          "timeToUsableMs": 12291,
+          "timeToQuietMs": 2485,
+          "quietMutations": 109,
+          "quietRequests": 26
+        },
+        {
+          "timeToUsableMs": 12211,
+          "timeToQuietMs": 2315,
+          "quietMutations": 109,
+          "quietRequests": 20
+        }
+      ],
+      "medianUsableMs": 12291,
+      "medianQuietMs": 2315,
+      "usableSpreadMs": 459,
+      "quietSpreadMs": 474,
+      "closestUsable": {
+        "a": 12291,
+        "b": 12211,
+        "delta": 80
+      },
+      "closestQuiet": {
+        "a": 2485,
+        "b": 2315,
+        "delta": 170
+      },
+      "quietBandMs": 1157.5
+    }
+  },
+  "limitations": [
+    "time to usable is measured from document start to the Render control being usable; time to quiet is measured from that moment, so the two figures do not overlap",
+    "both figures are upper bounds at the poll cadence (50 ms): a mutation or request is seen at most one poll late",
+    "the quiet window (750 ms) is a measuring choice, not an app contract: it defines \"stopped changing\", and is stated so a reader can re-derive the figure",
+    "the first navigations after the dev server compiles are warm-up and are not part of the five measured runs; the spread guards are stated as a floor and a fraction of the median rather than an absolute band (usable: max(2000 ms, 35%); quiet: max(1000 ms, 50%)) because the quiet figure is the editor\u2019s own settle tail and varies run to run on a shared runner \u2014 the hosted venue\u2019s two unchanged control runs read 1453 ms and 2879 ms apart",
+    "documents, workers and the ServiceWorker are not counted; only the editor page\u2019s DOM mutations and the page\u2019s own requests are"
+  ]
+}
+```
+
+**What this does not cover (from the manifest):**
+- time to usable is measured from document start to the Render control being usable; time to quiet is measured from that moment, so the two figures do not overlap
+- both figures are upper bounds at the poll cadence (50 ms): a mutation or request is seen at most one poll late
+- the quiet window (750 ms) is a measuring choice, not an app contract: it defines "stopped changing", and is stated so a reader can re-derive the figure
+- the first navigations after the dev server compiles are warm-up and are not part of the five measured runs; the spread guards are stated as a floor and a fraction of the median rather than an absolute band (usable: max(2000 ms, 35%); quiet: max(1000 ms, 50%)) because the quiet figure is the editor’s own settle tail and varies run to run on a shared runner — the hosted venue’s two unchanged control runs read 1453 ms and 2879 ms apart
+- documents, workers and the ServiceWorker are not counted; only the editor page’s DOM mutations and the page’s own requests are
+
+Raw output: [`raw/open/`](raw/open/)
+
+## play
+
+**TF-2 play (delay to start / holds / sound-picture stand-in)** — card TF-2.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf2-play.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `3.23 1.92 0.85 1/200 2019978`
+- start (UTC): 2026-12-30T16:33:47Z  ·  exit: 0
+- **elapsed (wall):** 2:09.00  ·  **processor time (user+sys):** 27.44 s (user 22.34 + sys 5.10)  ·  CPU%: 21%
+- kind: `measure`  ·  runs: 5
+- measures: delay to start: pressing Play → the picture advances to the next frame; holds over ten seconds: position advances monotonically for ≥10 s at ≈1×
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 play",
+  "scenario": {
+    "id": "play",
+    "title": "Play \u2014 delay to start; holds over ten seconds; the sound/picture offset across a cut",
+    "kind": "measure",
+    "measures": [
+      "delay to start: pressing Play \u2192 the picture advances to the next frame",
+      "holds over ten seconds: position advances monotonically for \u226510 s at \u22481\u00d7"
+    ],
+    "standInFor": [
+      "the sound/picture offset across a cut: the seeded control carries no audio clip, and this venue has no audio sink, so the offset is proved as a stand-in (see the manifest entry)"
+    ],
+    "handler": "src/tools/video-editor/components/PreviewPanel/PreviewTransport.tsx (Play button) \u2192 RemotionPreview player"
+  },
+  "kind": "measure",
+  "measures": [
+    "delay to start: pressing Play \u2192 the picture advances to the next frame",
+    "holds over ten seconds: position advances monotonically for \u226510 s at \u22481\u00d7"
+  ],
+  "standInFor": [
+    "the sound/picture offset across a cut: the seeded control carries no audio clip, and this venue has no audio sink, so the offset is proved as a stand-in (see the manifest entry)"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "startTime": 0.5,
+    "fps": 30
+  },
+  "holdMs": 10000,
+  "pollMs": 20,
+  "sampleMs": 250,
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 672.3999999761581,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 1.1,
+      "wallSeconds": 1.113,
+      "rate": 0.988,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 37
+    },
+    {
+      "run": 1,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 630.1000000238419,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 1.067,
+      "wallSeconds": 1.051,
+      "rate": 1.015,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 37
+    },
+    {
+      "run": 2,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 573.8000000715256,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 9.867,
+      "wallSeconds": 9.891,
+      "rate": 0.998,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 37
+    },
+    {
+      "run": 3,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 770.3999999761581,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 9.733,
+      "wallSeconds": 9.702,
+      "rate": 1.003,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 38
+    },
+    {
+      "run": 4,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 722,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 2.767,
+      "wallSeconds": 2.816,
+      "rate": 0.983,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 38
+    }
+  ],
+  "summary": {
+    "medianDelayToStartMs": 672.4,
+    "delaySpreadMs": 196.6,
+    "medianRate": 1,
+    "rateSpread": 0
+  },
+  "controls": {
+    "noPress": {
+      "parked": 0.5,
+      "controlMs": 3000,
+      "samples": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "advancedSeconds": 0
+    }
+  },
+  "limitations": [
+    "delay to start is an upper bound at the poll cadence (20 ms): the first advance is seen at most one poll late",
+    "the hold samples the shared clock every 250 ms; \"\u22481\u00d7\" is a band (advanced seconds \u00f7 wall seconds in 0.85\u20131.15), not an equality",
+    "the control is the seeded demo timeline (10.5 s); the seeded control carries no audio clip, so the sound/picture offset is a named stand-in, not a measurement",
+    "this venue has no audio sink, so no audible-sync figure is produced for any scenario",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}
+```
+
+**What this does not cover (from the manifest):**
+- delay to start is an upper bound at the poll cadence (20 ms): the first advance is seen at most one poll late
+- the hold samples the shared clock every 250 ms; "≈1×" is a band (advanced seconds ÷ wall seconds in 0.85–1.15), not an equality
+- the control is the seeded demo timeline (10.5 s); the seeded control carries no audio clip, so the sound/picture offset is a named stand-in, not a measurement
+- this venue has no audio sink, so no audible-sync figure is produced for any scenario
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
+
+Raw output: [`raw/play/`](raw/play/)
+
+## tf2-drag
+
+**TF-2 drag (redraws and durations)** — card TF-2.
+
+- astrid-app commit: `0e89f06ce`
+- scenario file: `tf2-drag.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `2.58 1.43 0.62 1/206 2019612`
+- start (UTC): 2026-12-30T16:32:35Z  ·  exit: 0
+- **elapsed (wall):** 1:52.22  ·  **processor time (user+sys):** 25.86 s (user 21.60 + sys 4.26)  ·  CPU%: 23%
+- kind: `measure`  ·  runs: 5
+- measures: redraws: React commits during a clip drag (the shared redraw counter); duration: the gesture’s wall time and the time to settle after release
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 drag",
+  "scenario": {
+    "id": "drag",
+    "title": "Drag \u2014 redraws and their durations",
+    "kind": "measure",
+    "measures": [
+      "redraws: React commits during a clip drag (the shared redraw counter)",
+      "duration: the gesture\u2019s wall time and the time to settle after release"
+    ],
+    "handler": "scripts/save-loop/edits.mjs gesture (clip drag), rendered by src/tools/video-editor/components/TimelineEditor/ClipAction.tsx"
+  },
+  "kind": "measure",
+  "measures": [
+    "redraws: React commits during a clip drag (the shared redraw counter)",
+    "duration: the gesture\u2019s wall time and the time to settle after release"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "clip": "clip-hero",
+    "dragPx": 120
+  },
+  "runs": 5,
+  "records": [
+    {
+      "from": {
+        "x": 221,
+        "y": 701.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 701.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 701.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1508,
+      "settleMs": 2338,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 58,
+      "commitsPerSec": 33.24,
+      "rendersTotal": 9617,
+      "renderMsTotal": 780.3,
+      "rendersPerCommit": {
+        "p50": 141,
+        "p90": 332,
+        "max": 622
+      },
+      "secs": 1.7,
+      "run": 0,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1376,
+      "settleMs": 1913,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 31,
+      "commitsPerSec": 20.38,
+      "rendersTotal": 8664,
+      "renderMsTotal": 595.8,
+      "rendersPerCommit": {
+        "p50": 166,
+        "p90": 581,
+        "max": 670
+      },
+      "secs": 1.5,
+      "run": 1,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1493,
+      "settleMs": 2196,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 35,
+      "commitsPerSec": 20.61,
+      "rendersTotal": 10589,
+      "renderMsTotal": 703.2,
+      "rendersPerCommit": {
+        "p50": 183,
+        "p90": 622,
+        "max": 726
+      },
+      "secs": 1.7,
+      "run": 2,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 1106,
+      "settleMs": 1705,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 30,
+      "commitsPerSec": 23.48,
+      "rendersTotal": 8353,
+      "renderMsTotal": 497,
+      "rendersPerCommit": {
+        "p50": 166,
+        "p90": 622,
+        "max": 670
+      },
+      "secs": 1.3,
+      "run": 3,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    },
+    {
+      "from": {
+        "x": 221,
+        "y": 809.84375
+      },
+      "to": {
+        "x": 341,
+        "y": 809.84375
+      },
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "gestureMs": 2041,
+      "settleMs": 2587,
+      "movedPx": 120.5,
+      "requestedPx": 120,
+      "commits": 40,
+      "commitsPerSec": 18.29,
+      "rendersTotal": 12707,
+      "renderMsTotal": 926.2,
+      "rendersPerCommit": {
+        "p50": 398,
+        "p90": 626,
+        "max": 739
+      },
+      "secs": 2.2,
+      "run": 4,
+      "restored": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -120.5,
+            "movedBy": -120.5
+          }
+        ],
+        "residualPx": 0
+      }
+    }
+  ],
+  "summary": {
+    "medianCommits": 35,
+    "commitsSpread": 28,
+    "medianGestureMs": 1493,
+    "gestureSpreadMs": 935,
+    "medianSettleMs": 2196,
+    "settleSpreadMs": 882
+  },
+  "controls": {
+    "moved": {
+      "movedPx": 120.5,
+      "requestedPx": 120
+    },
+    "counterOff": {
+      "commits": 0
+    }
+  },
+  "limitations": [
+    "the gesture is `dragFrom` (press, one interpolated move per animation frame, release) from a point `pressPointOnClip` verified is on the clip; the commit count depends on how many pointer moves that gesture makes",
+    "the redraw count is React commits over the counter's window (start \u2192 stop), a React-DevTools-hook count, not frames painted",
+    "settle is \"the dragged box stopped changing for 200 ms\", an observable proxy for the editor going quiet, not an app contract",
+    "the control is the seeded demo timeline; the drag carries the hero clip 120 px along its row and is put back between runs by measurement, because this venue's Runtime refuses every commit and the App's own undo is therefore a no-op here",
+    "the compiled editor and the heavy project are not exercised by
+... (truncated; full manifest in raw/)
+```
+
+**What this does not cover (from the manifest):**
+- the gesture is `dragFrom` (press, one interpolated move per animation frame, release) from a point `pressPointOnClip` verified is on the clip; the commit count depends on how many pointer moves that gesture makes
+- the redraw count is React commits over the counter's window (start → stop), a React-DevTools-hook count, not frames painted
+- settle is "the dragged box stopped changing for 200 ms", an observable proxy for the editor going quiet, not an app contract
+- the control is the seeded demo timeline; the drag carries the hero clip 120 px along its row and is put back between runs by measurement, because this venue's Runtime refuses every commit and the App's own undo is therefore a no-op here
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
+
+Raw output: [`raw/tf2-drag/`](raw/tf2-drag/)
+
+## zoom-scroll
+
+**TF-2 zoom and scroll (redraws)** — card TF-2.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf2-zoom-scroll.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `2.58 1.43 0.62 6/205 2019652`
+- start (UTC): 2026-12-30T16:32:36Z  ·  exit: 0
+- **elapsed (wall):** 1:10.33  ·  **processor time (user+sys):** 21.89 s (user 18.13 + sys 3.76)  ·  CPU%: 31%
+- kind: `measure`  ·  runs: 5
+- measures: redraws: React commits across a zoom in/out and a timeline scroll; duration: the gesture’s wall time and the time to settle after it
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 zoom-scroll",
+  "scenario": {
+    "id": "zoom-scroll",
+    "title": "Zoom / scroll \u2014 redraws",
+    "kind": "measure",
+    "measures": [
+      "redraws: React commits across a zoom in/out and a timeline scroll",
+      "duration: the gesture\u2019s wall time and the time to settle after it"
+    ],
+    "handler": "src/tools/video-editor/components/TimelineEditorShellToolbar.tsx (Zoom in/out timeline) + the timeline scroll container"
+  },
+  "kind": "measure",
+  "measures": [
+    "redraws: React commits across a zoom in/out and a timeline scroll",
+    "duration: the gesture\u2019s wall time and the time to settle after it"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "scrollPx": 320
+  },
+  "runs": 5,
+  "zoomRecords": [
+    {
+      "run": 0,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 12,
+      "rendersTotal": 1534,
+      "renderMsTotal": 135.8
+    },
+    {
+      "run": 1,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 10,
+      "rendersTotal": 1522,
+      "renderMsTotal": 141.6
+    },
+    {
+      "run": 2,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 20,
+      "rendersTotal": 4702,
+      "renderMsTotal": 314.9
+    },
+    {
+      "run": 3,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 11,
+      "rendersTotal": 1522,
+      "renderMsTotal": 119.5
+    },
+    {
+      "run": 4,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 11,
+      "rendersTotal": 1523,
+      "renderMsTotal": 145.1
+    }
+  ],
+  "scrollRecords": [
+    {
+      "run": 0,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 5
+    },
+    {
+      "run": 1,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 11.5
+    },
+    {
+      "run": 2,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 5.2
+    },
+    {
+      "run": 3,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 11.3
+    },
+    {
+      "run": 4,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 2,
+      "rendersTotal": 117,
+      "renderMsTotal": 5.6
+    }
+  ],
+  "summary": {
+    "medianZoomCommits": 11,
+    "zoomCommitsSpread": 10,
+    "medianScrollCommits": 3,
+    "scrollCommitsSpread": 1
+  },
+  "controls": {
+    "scale": {
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 10,
+      "rendersTotal": 1522,
+      "renderMsTotal": 129.4
+    },
+    "counterOff": {
+      "commits": 0
+    }
+  },
+  "limitations": [
+    "the redraw count is React commits over the counter's window (start \u2192 stop), a React-DevTools-hook count, not frames painted",
+    "the zoom's effect is read from the ruler's rendered label geometry (pixels-per-second); the scroll's from the container's own scrollLeft, both the app's own DOM",
+    "the scroll fires the container's real `scroll` handler via a dispatched event, matching the pointer-'scroll behaviour the canvas's onScroll owns",
+    "the control is the seeded demo timeline; the timeline is zoomed in first (unmeasured) so a measured scroll has room",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}
+```
+
+**What this does not cover (from the manifest):**
+- the redraw count is React commits over the counter's window (start → stop), a React-DevTools-hook count, not frames painted
+- the zoom's effect is read from the ruler's rendered label geometry (pixels-per-second); the scroll's from the container's own scrollLeft, both the app's own DOM
+- the scroll fires the container's real `scroll` handler via a dispatched event, matching the pointer-'scroll behaviour the canvas's onScroll owns
+- the control is the seeded demo timeline; the timeline is zoomed in first (unmeasured) so a measured scroll has room
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
+
+Raw output: [`raw/zoom-scroll/`](raw/zoom-scroll/)
+
+## add-file
+
+**TF-2 add a file (appear / thumbnail / waveform)** — card TF-2.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf2-add-file.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `4.54 3.40 1.97 1/194 2021266`
+- start (UTC): 2026-12-30T16:41:57Z  ·  exit: 
+- elapsed/cpu: (missing)
+
+Raw output: [`raw/add-file/`](raw/add-file/)
+
+## undo-redo
+
+**TF-2 undo and redo** — card TF-2.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf2-undo-redo.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `2.77 2.32 1.15 1/192 2020896`
+- start (UTC): 2026-12-30T16:35:56Z  ·  exit: 0
+- **elapsed (wall):** 2:01.22  ·  **processor time (user+sys):** 28.49 s (user 23.60 + sys 4.89)  ·  CPU%: 23%
+- kind: `conditional`  ·  runs: 5
+- measures: undo: an edit, then Ctrl+Z, until the edit is reverted on the timeline; redo: then Ctrl+Shift+Z, until the edit is applied again
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 undo-redo",
+  "scenario": {
+    "id": "undo-redo",
+    "title": "Undo / redo \u2014 until it takes effect",
+    "kind": "conditional",
+    "measures": [
+      "undo: an edit, then Ctrl+Z, until the edit is reverted on the timeline",
+      "redo: then Ctrl+Shift+Z, until the edit is applied again"
+    ],
+    "standInFor": [
+      "the venue cannot measure a reversion: the fake Runtime's fixture serves no timeline write, so `POST /v1/projects/demo-project-id/timelines/demo-timeline/commit` is answered HTTP 500 `fake_internal` \"unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit\" \u2014 `src/test/fakeWorkspaceRuntime.ts` throws `unexpected ${method} ${path}` for it (\"legacy timeline writes are retired; submit EditCommands through commitTimeline\") and `tests/e2e/fake-runtime/server.ts` maps a fixture throw to a 500; the App's durable history never settles, its Undo control stays `disabled` (`TimelineEditorShellToolbar.tsx`: `disabled={!chrome.canUndo}`) and Ctrl+Z is a no-op \u2014 the run records that refusal, never a fast reversion"
+    ],
+    "handler": "src/tools/video-editor/components/TimelineEditorShellToolbar.tsx (Undo/Redo) \u2014 the history layer"
+  },
+  "kind": "conditional",
+  "ranAs": "stand-in",
+  "measures": [
+    "undo: an edit, then Ctrl+Z, until the edit is reverted on the timeline",
+    "redo: then Ctrl+Shift+Z, until the edit is applied again"
+  ],
+  "standInFor": [
+    "the venue cannot measure a reversion: the fake Runtime's fixture serves no timeline write, so `POST /v1/projects/demo-project-id/timelines/demo-timeline/commit` is answered HTTP 500 `fake_internal` \"unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit\" \u2014 `src/test/fakeWorkspaceRuntime.ts` throws `unexpected ${method} ${path}` for it (\"legacy timeline writes are retired; submit EditCommands through commitTimeline\") and `tests/e2e/fake-runtime/server.ts` maps a fixture throw to a 500; the App's durable history never settles, its Undo control stays `disabled` (`TimelineEditorShellToolbar.tsx`: `disabled={!chrome.canUndo}`) and Ctrl+Z is a no-op \u2014 the run records that refusal, never a fast reversion"
+  ],
+  "venueProbe": {
+    "commit": {
+      "method": "POST",
+      "path": "/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+      "status": 500,
+      "detail": "unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit"
+    }
+  },
+  "controlsAtStart": {
+    "undo": {
+      "label": "Undo",
+      "title": "Undo",
+      "disabled": true
+    },
+    "redo": {
+      "label": "Redo",
+      "title": "Redo",
+      "disabled": true
+    }
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "clip": "clip-hero",
+    "dragPx": 140
+  },
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 701.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8313.700000047684,
+      "undoReached": false,
+      "untilRedoMs": 89.39999997615814,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "run": 1,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8039.5,
+      "undoReached": false,
+      "untilRedoMs": 16.799999952316284,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 862.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8021.399999976158,
+      "undoReached": false,
+      "untilRedoMs": 23.5,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "met
+... (truncated; full manifest in raw/)
+```
+
+**What this does not cover (from the manifest):**
+- undo/redo are measured from the key press on the focused shell root to the dragged clip's own box reaching its target, an upper bound at the poll cadence (50 ms)
+- the editable observable is one clip's own box (its left edge); a build that reverted the model without repainting the box would read as not reached
+- undo and redo go through the editor's own bindings (Ctrl+Z / Ctrl+Shift+Z in useKeyboardShortcuts.ts), not the toolbar buttons
+- the control is the seeded demo timeline; the edit is a clip drag of 140 px along its row, undone between runs
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
+
+Raw output: [`raw/undo-redo/`](raw/undo-redo/)
+

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="TF-2 undo/redo: until the screen shows the edit reverted and applied again" time="119.919858" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five runs of undo then redo" time="56.783473" classname="test"/>
+		<testcase name="control: undo returns the box, redo carries it away again" time="11.111558" classname="test"/>
+	</testsuite>
+	<!-- manifest written to /tmp/tf3raw/undo-redo/tf2-undo-redo.json -->
+	<!-- tests 3 -->
+	<!-- suites 0 -->
+	<!-- pass 3 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 121158.768041 -->
+</testsuites>

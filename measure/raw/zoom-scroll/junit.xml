@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="TF-2 zoom and scroll: redraws across a zoom in/out and a scroll, with the two falsifiability controls" time="68.403152" disabled="0" errors="0" tests="4" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five zoom measurements: commits across a zoom in then out" time="4.224004" classname="test"/>
+		<testcase name="five scroll measurements: commits across a scroll" time="1.278028" classname="test"/>
+		<testcase name="control: the zoom changes the ruler scale in the right direction" time="0.699068" classname="test"/>
+		<testcase name="control: a gesture with counting never started reads zero commits" time="0.439535" classname="test"/>
+	</testsuite>
+	<!-- scrollable metrics: {"scrollWidth":1424,"clientWidth":887,"scrollLeft":0} -->
+	<!-- manifest written to /tmp/tf3raw/zoom-scroll/tf2-zoom-scroll.json -->
+	<!-- tests 5 -->
+	<!-- suites 0 -->
+	<!-- pass 5 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 70248.750989 -->
+</testsuites>

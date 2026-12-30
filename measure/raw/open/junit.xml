@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="TF-2 open: until usable and until quiet, with the two falsifiability controls" time="238.065720" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five runs of open: until usable and until quiet" time="77.280616" classname="test"/>
+		<testcase name="control: an open held busy on purpose reads a slower quiet figure" time="33.115172" classname="test"/>
+		<testcase name="control: two unchanged runs read the same" time="44.046467" classname="test"/>
+	</testsuite>
+	<!-- manifest written to /tmp/tf3raw/open/tf2-open.json -->
+	<!-- tests 4 -->
+	<!-- suites 0 -->
+	<!-- pass 4 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 239505.016405 -->
+</testsuites>

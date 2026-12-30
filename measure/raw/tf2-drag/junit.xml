@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="TF-2 drag: redraws and durations across a clip drag, with the two falsifiability controls" time="110.472295" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five runs of the drag: redraws and durations" time="24.655728" classname="test"/>
+		<testcase name="control: the drag moves the clip by the gesture delta" time="4.124247" classname="test"/>
+		<testcase name="control: a drag with counting never started reads zero commits" time="4.446213" classname="test"/>
+	</testsuite>
+	<!-- manifest written to /tmp/tf2-drag.json -->
+	<!-- tests 4 -->
+	<!-- suites 0 -->
+	<!-- pass 4 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 112142.223221 -->
+</testsuites>
