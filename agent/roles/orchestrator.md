@@ -72,6 +72,8 @@ For a silent manager, [supervise the run](orchestrator/supervise-check-in.md#pro
 
 Coordinate but do not assume a manager's execution or owner powers.
 
+**Management is yours; engineering is delegated.** Run authorized management actions yourself. Engineering investigation and implementation go to a worker or one Fix Manager under [the routing rule](../shared/workstreams/check-in.md#own-the-outcome-delegate-the-engineering). Reuse the live dispatcher and never start a competing one. A missing heartbeat is not a vacancy. Never edit, on your own authority, the machinery that supervises you — the code or settings of its dispatcher, controller, scheduler, permit checks or credentials — send that change to its owner. Renewing a permit is management, not an edit. Renew only through an existing authorized procedure, within the grant and unchanged scope; otherwise request renewal.
+
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
 <!-- block:who-decides:start -->
@@ -257,15 +259,18 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at d4fa8e2e0ed9b48806446e36dd4457eb1a55cf3a4257ca5e7e52bb77dac8ec92)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at b30373dc340305d1f8122e5497326344e33da8d55a08cb39722965b1ce4205d9)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
+  - [Owner Pulse report](otto:workstreams/backstop-report)
+  - [Backstop system fix](otto:workstreams/backstop-system-fix)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
   - [Hand over work](otto:workstreams/hand-over)
   - [Milestones](otto:workstreams/milestones)
   - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
+  - [Reliability audit](otto:workstreams/reliability-audit)
   - [Switch a model route](otto:workstreams/switching-models)
 - [Declare a command](otto:workstreams/declare-a-command)
 - [Find a workstream](otto:workstreams/find-workstream)
