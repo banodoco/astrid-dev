@@ -8,7 +8,7 @@
 
 **Status:** active
 
-**Owner:** core-orchestrator
+**Owner:** fixes-orchestrator
 
 **Estimate:** About 13–20 engineering days, including 3–6 days for history-read cost, an estimate based on #2603's L.
 
