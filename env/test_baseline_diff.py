@@ -206,6 +206,37 @@ def test_a_run_matching_its_result_line_is_read(tmp_path):
     good = _write(tmp_path, "good.log", _OUTER)
     assert bd.parse([str(good)]) == {"tests/test_a.py::test_one": bd.PASS, "tests/test_a.py::test_two": bd.FAIL}
 
+# One node that fails in call and errors in teardown prints two summary rows for one id, and the result line counts both.
+_FAIL_AND_ERROR = """\
+===== test session starts =====
+collected 2 items
+
+tests/test_a.py .FE                                                  [100%]
+
+=========================== short test summary info ============================
+PASSED tests/test_a.py::test_one
+FAILED tests/test_a.py::test_two
+ERROR tests/test_a.py::test_two
+1 passed, 1 failed, 1 error in 0.10s
+"""
+
+
+def test_a_node_that_fails_and_errors_is_read_with_both_rows(tmp_path):
+    log = _write(tmp_path, "fail_error.log", _FAIL_AND_ERROR)
+    assert sorted(bd._result_lines(str(log))) == [
+        ("ERROR", "tests/test_a.py::test_two"),
+        ("FAILED", "tests/test_a.py::test_two"),
+        ("PASSED", "tests/test_a.py::test_one"),
+    ]
+    assert bd.parse([str(log)]) == {"tests/test_a.py::test_one": bd.PASS, "tests/test_a.py::test_two": bd.FAIL}
+
+
+def test_a_fail_and_error_log_missing_a_row_is_still_refused(tmp_path):
+    short = _write(tmp_path, "short.log", _FAIL_AND_ERROR.replace("ERROR tests/test_a.py::test_two\n", ""))
+    with pytest.raises(bd.TruncatedLog):
+        list(bd._result_lines(str(short)))
+
+
 # Gap 3/4: --ceiling reads Phase 0's sealed known reds (job_family, id) as a failed side, so a candidate failure
 # not on the ceiling is a reintroduced red; --family keeps one platform's rows from excusing another's failure.
 _BASE_NONE = """\
