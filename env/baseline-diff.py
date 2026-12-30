@@ -15,7 +15,8 @@ Buckets for each test the candidate ran:
                Reported always; blocks only with --fail-on-missing (or --strict).
 An XFAIL counts as passing, because the test met its expectation; a strict XPASS is reported FAILED by pytest.
 What is read from a log: if it holds a "short test summary info" section, the last one before each of the log's own
-runs' final result lines (sequential runs, such as a GitHub job's several pytest steps or a repeat loop, are each read;
+runs' final result lines (sequential runs, such as a GitHub job's several pytest steps, one step's several sessions, with
+or without session headers or progress lines, or a repeat loop, are each read; a session that starts and has no result line is bad input;
 pytest output that a test prints from an inner run is not counted), plus the failed subtests, which
 pytest counts in "N failed" but gives no summary row; each is read from its SUBFAILED(...) progress line and keyed
 "<nodeid> SUBFAILED(<params>)". A failed subtest with no entry on a baseline takes its parent test's status there.
@@ -139,80 +140,60 @@ def _captured_lines(lines, a, b):
 
 
 def _run_spans(lines, a, b):
-    """The top-level pytest runs in lines[a:b] as [(start, summary_start or None, final)], and problems.
+    """Every top-level pytest session in lines[a:b] as [(start, summary_start or None, final)], and problems.
 
-    A GitHub job step can run several pytest selectors back to back, each its own top-level run: it starts at a
-    progress line and ends at its final result line. A run a test prints inside another run's captured output is
-    nested (it starts while an outer run is open, under a "Captured ..." banner) and is not a run of its own.
+    A GitHub job step can run several pytest sessions back to back (a focused proof runs one selector after another),
+    each with its own result line; every one is a run and every one is read. A session ends at its final result line
+    and starts at its "test session starts" header, or, when it printed none, right after the previous session's final
+    line (the step's first starts at a). A session a test prints inside another's output is not a run of its own:
+    it is nested under a "Captured ..." banner, or opens its own header while an outer header is still open. A
+    session with a header that never ends, or a "short test summary info" section with no final result line after
+    it, is a problem: the log was cut off, and nothing may be read from it as if complete.
     """
     captured = _captured_lines(lines, a, b)
-    finals = [i for i in range(a, b) if _FINAL.match(lines[i]) and i not in captured]
-    if not finals:
-        if any(_HEADER.match(lines[i]) or _SUMMARY.match(lines[i]) for i in range(a, b)):
-            return [], [f"a pytest run from line {a + 1} has no final result line"]
-        return [], []
-    stack, runs = [], []
+    stack, runs, problems = [], [], []
+    last_end = a - 1
     for i in range(a, b):
         if i in captured:  # a run a test printed inside its own captured output is not a run of this log
             continue
-        if _PROGRESS_LINE.search(lines[i]):
+        if _HEADER.match(lines[i]):
             stack.append(i)
-        elif _FINAL.match(lines[i]) and stack:
-            begin = stack.pop()
-            if not stack:
-                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k])]
-                runs.append((begin, starts[-1] if starts else None, i))
-    if not runs:  # no run start (e.g. a log with no progress lines): one run, its own last summary
-        starts = [i for i in range(a, finals[-1]) if _SUMMARY.match(lines[i])]
-        runs = [(a, starts[-1] if starts else None, finals[-1])]
-    return runs, []
+        elif _FINAL.match(lines[i]):
+            if stack:
+                begin = stack.pop()
+                if stack:  # an inner session printed inside an outer one
+                    continue
+            else:
+                begin = last_end + 1
+            starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k]) and k not in captured]
+            runs.append((begin, starts[-1] if starts else None, i))
+            last_end = i
+    if stack:
+        problems.append(f"a pytest session from line {stack[0] + 1} has no final result line")
+    tail = [k for k in range(last_end + 1, b) if k not in captured and _SUMMARY.match(lines[k])]
+    if tail:
+        problems.append(f"a short test summary section from line {tail[0] + 1} has no final result line after it")
+    return runs, problems
 
 
 def _top_level_runs(lines):
     """The log's own pytest runs as [(start, summary_start or None, end)], and problems.
 
-    A log can hold several sequential runs (a GitHub job's several pytest steps, a repeat loop, two runs pasted
-    together), and a test can print an inner run's output inside the outer one. A GitHub job log is cut at each
-    "##[group]Run" step line and each "===== selection i of n" repeat line; within a piece every top-level run is
-    read, each starting at its own progress line (a step often holds several pytest selectors back to back) and
-    ending at its final result line, and a run a test prints under a "Captured ..." banner is nested, not counted.
-    A plain log with no session header (pytest -q) is read the same way. A plain log pairs each "test session
-    starts" line with a final result line like a bracket: a top-level pair is a run, a pair inside another is an
-    inner run. A run that starts and never ends, or GitHub's cancel line, is a problem.
+    A log can hold several sequential runs (a GitHub job's several pytest steps or sessions, a repeat loop, two runs
+    pasted together), and a test can print an inner run's output inside the outer one. A GitHub job log is cut at each
+    "##[group]Run" step line and each "===== selection i of n" repeat line; every top-level session in a piece is a
+    run (see _run_spans), however many progress lines or headers it printed. GitHub's cancel line is a problem.
     """
     runs, problems = [], []
     if any(_CANCELLED.match(line) for line in lines):
         problems.append("the job was cancelled or timed out")
-    if any(_STEP.match(line) for line in lines):
-        bounds = [i for i, line in enumerate(lines) if _STEP.match(line) or _SELECTION.match(line)]
-        for a, b in zip([0] + bounds, bounds + [len(lines)]):
-            piece, probs = _run_spans(lines, a, b)
-            runs += piece
-            problems += probs
-        return runs, problems
-    captured = _captured_lines(lines, 0, len(lines))
-    if not any(_HEADER.match(line) for line in lines):
-        piece, probs = _run_spans(lines, 0, len(lines))
+    bounds = [i for i, line in enumerate(lines) if _STEP.match(line) or _SELECTION.match(line)]
+    if not any(_STEP.match(line) for line in lines):
+        bounds = []
+    for a, b in zip([0] + bounds, bounds + [len(lines)]):
+        piece, probs = _run_spans(lines, a, b)
         runs += piece
         problems += probs
-        finals = [i for i, line in enumerate(lines) if _FINAL.match(line) and i not in captured]
-        starts = [i for i, line in enumerate(lines) if _SUMMARY.match(line) and i not in captured]
-        if finals and starts and starts[-1] > finals[-1]:
-            problems.append("a short test summary section has no final result line after it")
-        return runs, problems
-    stack = []
-    for i, line in enumerate(lines):
-        if i in captured:  # a run a test printed inside its own captured output is not a run of this log
-            continue
-        if _HEADER.match(line):
-            stack.append(i)
-        elif _FINAL.match(line) and stack:
-            begin = stack.pop()
-            if not stack:
-                starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k]) and k not in captured]
-                runs.append((begin, starts[-1] if starts else None, i))
-    if stack:
-        problems.append(f"a pytest session from line {stack[0] + 1} has no final result line")
     return runs, problems
 
 

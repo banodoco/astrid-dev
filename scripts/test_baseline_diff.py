@@ -78,7 +78,8 @@ JOB = """\
 2026-11-24T08:00:04.1Z = 2 failed, 2 passed in 3.00s =
 """
 INNER = """\
-=========== short test summary info ===========
+=========== FAILURES ===========
+------- Captured stdout call -------
 FAILED test_case.py::test_inner - printed by a test that runs pytest
 = 1 failed in 0.1s =
 =========== short test summary info ===========
@@ -211,6 +212,54 @@ class SequentialRunTests(unittest.TestCase):
                 p.write_text(log)
                 with self.assertRaises(bd.TruncatedLog):
                     bd.parse([str(p)])
+
+    # The Astrid #5476 reader fault: one GitHub step ("focused-proof") ran three pytest sessions and printed no
+    # "test session starts" header and no progress lines, so the reader fell back to one run and read only the last
+    # summary: a red session before it was reported as 0 failures.
+    STEP = "##[group]Run python3 .github/focused-proof.py\n"
+
+    def _session(self, passed=(), failed=()):
+        rows = [self.SUM] + [f"PASSED {t}\n" for t in passed] + [f"FAILED {t} - boom\n" for t in failed]
+        counts = ", ".join(([f"{len(failed)} failed"] if failed else []) + ([f"{len(passed)} passed"] if passed else []))
+        return "".join(rows) + f"= {counts} in 0.1s =\n"
+
+    def test_every_headerless_session_in_one_step_is_read(self):
+        log = (self.STEP + self._session(["tests/a.py::ok"], ["tests/a.py::first"])
+               + self._session(["tests/b.py::ok"], ["tests/b.py::second"]) + self._session(["tests/c.py::ok"]))
+        got = self._parse(log)
+        self.assertEqual([t for t, s in sorted(got.items()) if s == "failed"],
+                         ["tests/a.py::first", "tests/b.py::second"])
+        self.assertEqual(len(got), 5)
+
+    def test_every_session_is_read_when_each_prints_many_progress_lines(self):
+        def session(label, failed):
+            ids = [f"tests/{label}.py::t{i}" for i in range(3)]
+            rows = [self.HEAD] + [f"{t} {'FAILED' if t == failed else 'PASSED'} [ {33 * (i + 1)}%]\n"
+                                  for i, t in enumerate(ids)]
+            rows += [self.SUM] + [f"{'FAILED' if t == failed else 'PASSED'} {t}\n" for t in ids]
+            return "".join(rows) + f"= {'1 failed, 2 passed' if failed else '3 passed'} in 0.1s =\n"
+        got = self._parse(self.STEP + session("a", "tests/a.py::t1") + session("b", None) + session("c", "tests/c.py::t2"))
+        self.assertEqual([t for t, s in sorted(got.items()) if s == "failed"], ["tests/a.py::t1", "tests/c.py::t2"])
+        self.assertEqual(len(got), 9)
+
+    def test_a_later_session_that_never_finishes_is_truncated_not_dropped(self):
+        for tail in (self.HEAD + "tests/b.py::two PASSED [ 50%]\n",
+                     self.SUM + "PASSED tests/b.py::two\n"):
+            log = self.STEP + self._session(["tests/a.py::one"]) + tail
+            with tempfile.TemporaryDirectory() as t:
+                p = Path(t, "x.log")
+                p.write_text(log)
+                with self.assertRaises(bd.TruncatedLog):
+                    bd.parse([str(p)])
+
+    def test_an_earlier_session_with_no_ids_is_refused_not_collapsed_into_the_last(self):
+        quiet = "tests/a.py ...   [100%]\n= 3 passed in 0.1s =\n"
+        log = self.STEP + quiet + self._session(["tests/b.py::one"])
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t, "x.log")
+            p.write_text(log)
+            with self.assertRaises(bd.TruncatedLog):
+                bd.parse([str(p)])
 
 
 class VerboseProgressTests(unittest.TestCase):

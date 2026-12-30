@@ -322,6 +322,62 @@ class CiCompareTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("missing 0", out)
 
+    # Astrid #5476 (8221981805): a proof that ran shards 1-N of a group read only base shards 1-N, so a test the base
+    # ran and failed on one of its other shards was reported "no baseline".
+    @staticmethod
+    def os_shards(os_name, total, by_shard, ran=None, skipped=()):
+        return [(f"unit shard {i} / {total} ({os_name})", "skipped" if i in skipped else "success",
+                 "" if i in skipped else by_shard.get(i, log([f"{os_name}{i}.py::ok"])))
+                for i in range(1, (ran or total) + 1)]
+
+    def test_a_shard_subset_proof_reads_every_base_shard_of_its_group(self):
+        red = "tests/a.py::red"
+        base = self.os_shards("ubuntu-latest", 4, {3: log(failed=[red]), 1: log(["tests/b.py::ok"])})
+        proof = self.os_shards("ubuntu-latest", 4, {1: log(failed=[red])}, ran=2)
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertEqual(code, 0)
+        self.assertIn("new 0, already failing 1, fixed 0, missing 0, partial groups 1", out)
+        self.assertIn("partial group 'unit shard (ubuntu-latest)': the proof ran 2 of the base's 4 jobs", out)
+
+    def test_a_shard_subset_never_pools_another_os_group(self):
+        t = "tests/a.py::t"
+        base = (self.os_shards("ubuntu-latest", 2, {2: log([t])}) + self.os_shards("macos-latest", 2, {2: log(failed=[t])}))
+        # ubuntu fails t where the base's ubuntu shard 2 passed it: a regression, though macOS failed t on the base
+        # (pooling every OS would call it already failing).
+        proof = (self.os_shards("ubuntu-latest", 2, {1: log(failed=[t])}, ran=1)
+                 + self.os_shards("macos-latest", 2, {1: log([t])}, ran=1))
+        code, out, _ = self.go(self.pair(base, proof), "2", "--json")
+        res = json.loads(out)["buckets"]
+        self.assertEqual(code, 1)
+        self.assertEqual(res["regression"], [t])
+        self.assertEqual(res["jobs"]["new"][t], ["unit shard 1 / 2 (ubuntu-latest)"])
+        self.assertEqual(res["already_failing"], [])
+
+    def test_a_clean_shard_subset_with_the_same_failures_exits_zero(self):
+        t = "tests/a.py::t"
+        base = self.os_shards("ubuntu-latest", 2, {2: log(failed=[t])}) + self.os_shards("macos-latest", 2, {1: log([t])})
+        proof = self.os_shards("ubuntu-latest", 2, {1: log(failed=[t])}, ran=1)
+        code, out, _ = self.go(self.pair(base, proof), "2")
+        self.assertEqual(code, 0)
+        self.assertIn("already failing 1", out)
+
+    def test_a_base_group_missing_one_of_its_shards_is_refused(self):
+        base = self.os_shards("ubuntu-latest", 4, {}, skipped=(4,))
+        proof = self.os_shards("ubuntu-latest", 4, {}, ran=2)
+        code, _, err = self.go(self.pair(base, proof), "2", "--base", "1")
+        self.assertEqual(code, 2)
+        self.assertIn("unit shard 4 / 4 (ubuntu-latest)", err)
+        code, _, err = self.go(self.pair(base, proof), "2")  # chosen base: the only candidate has the gap
+        self.assertEqual(code, 2)
+        self.assertIn("unit shard 4 / 4 (ubuntu-latest)", err)
+
+    def test_a_base_sibling_shard_with_no_pytest_output_is_refused(self):
+        base = self.os_shards("ubuntu-latest", 2, {2: SETUP_DEATH})
+        proof = self.os_shards("ubuntu-latest", 2, {}, ran=1)
+        code, _, err = self.go(self.pair(base, proof), "2", "--base", "1")
+        self.assertEqual(code, 2)
+        self.assertIn("unit shard 2 / 2 (ubuntu-latest)", err)
+
     def test_run_url_names_the_repo_and_bad_input_exits_2(self):
         gh = self.pair(shards(1, 1), shards(1, 1))
         with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()):
