@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** The owner's go, review count and release placement (D8 in [inputs.md](inputs.md#owner-decisions)); then Plans 126 and 142 for [two tasks](tasks.md#active-work-to-join).
+**Waiting on:** [Plan 142](../142-pack-relationships/plan.md) for K-5, unless it is stacked on that branch. Work after the first release waits for a later release and the owner's go.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -39,7 +39,7 @@ The editor panel host, installed-pack build, project documents, the manifest's `
 
 The kit is the first milestone, not a gate. A thin Recorder slice, script and pickups only, starts as soon as the shared example is agreed, so a poor fit shows early. The kit is done only when the outside-author test passes; the bundled Recorder cannot stand in for it. The riskiest Recorder work, safe long recordings and correct media length, starts early as separate pieces.
 
-It can ship in two steps. The [first release](tasks.md#first-release) is the kit plus the script, rehearsal and pickup panel; recording follows. No run is authorized. See [tasks.md](tasks.md).
+It can ship in two steps. The [first release](tasks.md#first-release) is the kit plus the script, rehearsal and pickup panel; recording follows. The first release is in Release 19 and authorized; see [inputs.md](inputs.md#owner-decisions) and [tasks.md](tasks.md).
 
 ## Interfaces and handoff
 

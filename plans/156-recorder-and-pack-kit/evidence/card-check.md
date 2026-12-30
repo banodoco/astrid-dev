@@ -1,6 +1,6 @@
 # Card check
 
-30 December 2026. Read-only helpers checked each card's paths, tests and commands in the Release 19 source. An independent reviewer then rated every card from the [rubric](../../../agent/shared/workstreams/assess-task-difficulty.md) before seeing these ratings, and returned **HOLD** on the cards. Its findings and results are in [sense-checks.md](sense-checks.md#third-check-the-tasks--hold). Every card also waits on D8 (go and placement).
+30 December 2026. Read-only helpers checked each card's paths, tests and commands in the Release 19 source. An independent reviewer then rated every card from the [rubric](../../../agent/shared/workstreams/assess-task-difficulty.md) before seeing these ratings, and returned **HOLD** on the cards. Its findings and results are in [sense-checks.md](sense-checks.md#third-check-the-tasks--hold). Cards outside the first release also wait for a later release and the owner's go.
 
 ## Routes
 
