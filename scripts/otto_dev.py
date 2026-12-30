@@ -8437,7 +8437,10 @@ def _dev_verified_review_record(workspace, ctx, board, row):
             or len({repo.casefold() for repo, _, _ in ranges}) != len(ranges)):
         raise ValueError(f"{row.task_id}: plan completion needs exact reviewed repository heads")
 
-    item = _dev_linked_comment(ctx, board, link)
+    # A plan that changed lanes after its review keeps the verdict on the board it left
+    # (`_dev_earlier_boards`); resolve it the same way the dependency path does, so the linked
+    # comment, the marker lookup and the run all read that carrier board.
+    item, board = _dev_verdict_post(ctx, board, link)
     message, verdict, findings = _dev_verdict_document(workspace, item.get("body") or "")
     run = _dev_board_run(workspace, board)
     marker = f"<!-- otto:plan:{ctx.number}:review:{row.task_id}:round:{used}:verdict -->"
