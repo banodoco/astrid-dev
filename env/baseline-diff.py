@@ -233,23 +233,23 @@ def _result_lines(path):
         raise TruncatedLog(f"{path}: " + ("; ".join(problems) or "no final result line")
                            + " (cancelled, timed out or truncated job)")
     for begin, summary, end in runs:
+        # The -rA summary rows are the count, kept verbatim: a test that fails in call and errors in teardown has a
+        # FAILED and an ERROR row, and the result line counts both. A summary without -rA lists only failures, so a
+        # verbose progress line is added only for an id the summary does not already list.
         got = []
-        # A summary without -rA lists only failures; passes come from the verbose progress lines.
-        got += list(_progress_lines(lines[begin:end]))
         if summary is not None:
             for line in lines[summary + 1:end]:
                 m = _LINE.match(line)
                 if m and _is_test_id(m.group(2)):
                     got.append((m.group(1), _node_id(m.group(2))))
+        listed = {i for _, i in got}
+        got += [row for row in _progress_lines(lines[begin:end]) if row[1] not in listed]
         seen = set()
         for line in lines[begin:end]:
             m = _SUBFAILED.match(line)
             if m and line not in seen:
                 seen.add(line)
                 got.append(("FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"))
-        # A row is a (status, id) pair: a test that fails in call and errors in teardown prints a FAILED and an ERROR
-        # row for one id and the result line counts both, while a pass read from both its progress line and its -rA
-        # summary row is one pair.
         rows = set(got)
         want = _counted_tests(lines[end])
         if len(rows) != want:
