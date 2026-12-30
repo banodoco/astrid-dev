@@ -1,2 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <testsuites>
+	<testsuite name="TF-2.1 keyboard seek: first and repeated key presses at five kinds of point, with the two falsifiability controls" time="186.573696" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five kinds of point, two arrow keys, FIRST then REPEATED" time="127.692002" classname="test"/>
+		<testcase name="control: a key press delayed on purpose reads slower" time="3.145240" classname="test"/>
+		<testcase name="control: a key the editor does not bind reads as UNCHANGED, not fast" time="6.129893" classname="test"/>
+	</testsuite>
+	<!-- manifest written to /tmp/tf3raw/tf21/tf21-keyboard-seek.json -->
+	<!-- tests 4 -->
+	<!-- suites 0 -->
+	<!-- pass 4 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 187786.860523 -->
+</testsuites>
