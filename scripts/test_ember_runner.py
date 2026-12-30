@@ -759,6 +759,58 @@ class EmberRunnerTests(unittest.TestCase):
             with self.subTest(suffix=suffix), self.assertRaises(ember_runner.ProofError):
                 ember_runner.check_push_trailer("Update\n\n" + suffix, selectors)
 
+    def test_two_proof_trailers_are_refused_before_the_branch_is_pushed(self):
+        """A worker commit carrying two `Proof:` trailers is refused locally, before the task branch
+        is pushed, so the doomed hosted `Focused proof` run is never started (RM#22/8227279451)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            remote_repo, _ = self._seed_remote(tmp_path, repo_short="astrid-agent")
+            spec = self._spec(repo="banodoco/astrid-agent", proof="tests/test_inputs.py")
+            real_run = subprocess.run
+            pushes, gh_calls = [], []
+
+            def fake(cmd, cwd=None, env=None, text=None, capture_output=None, timeout=None, check=False,
+                     input=None):
+                if cmd[0] == "git":
+                    if "push" in cmd:
+                        pushes.append(cmd)
+                    return real_run(cmd, cwd=cwd, env=env, text=text, capture_output=capture_output,
+                                    timeout=timeout, check=check, input=input)
+                if cmd[0] == "muse":
+                    wt = Path(cwd)
+                    real_run(["git", "-C", str(wt), "config", "user.email", "w@example.com"], check=True)
+                    real_run(["git", "-C", str(wt), "config", "user.name", "Worker"], check=True)
+                    (wt / "inputs.md").write_text("record, corrected\n", encoding="utf-8")
+                    real_run(["git", "-C", str(wt), "add", "inputs.md"], check=True)
+                    real_run(["git", "-C", str(wt), "commit", "-m",
+                              "RS1.18: record the stage-1 evidence\n\n"
+                              "Proof: tests/test_inputs.py\n"
+                              "Proof: tests/test_inputs.py::test_a"],
+                             check=True, capture_output=True)
+                    return subprocess.CompletedProcess(
+                        cmd, 0, stdout=json.dumps({"type": "step_start", "step": 1}) + "\n", stderr="")
+                gh_calls.append((cmd, input))
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            result = self._run_card(spec, tmp_path, fake)
+
+            self.assertEqual(result["status"], "BLOCKED", result)
+            self.assertIn("received tests/test_inputs.py | tests/test_inputs.py::test_a", result["reason"])
+            # No branch was published and no proof run was requested.
+            self.assertEqual(pushes, [])
+            self.assertEqual([c for c in gh_calls if "/runs?" in c[0][2] or c[0][2].endswith("/dispatches")], [])
+            missing = real_run(["git", "-C", str(remote_repo), "rev-parse", "--verify", "--quiet",
+                               "refs/heads/task/125/RS1.18"], check=False, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+
+    def test_proof_instruction_folds_a_rerun_onto_the_single_trailer_line(self):
+        """The worker prompt says to fold a rerun onto the one `Proof:` line, never a second trailer."""
+        spec = self._spec(repo="banodoco/astrid-agent", proof="tests/test_inputs.py")
+        prompt = ember_runner.build_task_start_message(spec, "holder", "abc", "task/125/R1.6", "125-x")
+        self.assertIn("fold its selectors onto this same single line", prompt)
+        self.assertIn("a second Proof trailer line", prompt)
+        self.assertEqual(prompt.count("Proof:"), 1)
+
     def test_app_card_does_not_narrow_an_invalid_selector_to_a_valid_file(self):
         repo = "banodoco/astrid-app"
         for invalid in ("nested/src/a.test.ts", "src/a.test.tsx::case", "tests/test_a.py",
