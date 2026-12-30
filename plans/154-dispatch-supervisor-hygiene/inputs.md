@@ -22,17 +22,23 @@
 - **Covers:** DH-1 through DH-6 including DH-3a through DH-3d and the two local review stops RS1 and R.
 - **Plan SHA:** `47d93967c2e88258510580efa028b920a99b9124`. Refresh the candidate against main before handoff.
 - **Accountable:** `reliability-20261229` is the local name for the existing Codex host session managing this plan in workspace-write mode. One starter coordinates shared dispatcher files and both Otto proofs.
-- **Workers:** Codex native workers in the same workspace. Codex reports a signed-in ChatGPT session. Use Luna for normal work, Terra for X, Sol for S and independent Astra Max for each local review.
+- **Workers:** Codex native workers in the same workspace. The initial Cloud session reported a ChatGPT login. Runtime access failed before a real Codex dispatcher run could be verified. Use Luna for normal work, Terra for X, Sol for S and independent Astra Max for each local review.
 - **Release and landing:** astrid-dev-only on `project/154-dispatch-supervisor-hygiene` from main. Submit any later promotion through the normal protected review process.
 - **May do alone:** Coordinate local attempts using the Otto ledger and Astrid admission and native handoff tools, implement scoped changes, run disposable tests and record evidence. The owner session is the only local launch authority.
 - **Needs the owner:** Any fleet launch, production change, new paid capacity or extension beyond the local window. Reconcile existing attempts before any transfer.
 - **Advisor:** none.
-- **Check-ins:** Hourly in the accountable session and on each material transition until local handoff or 22:15 UTC on 29 December 2026, whichever comes first. No additional service or live board claim.
+- **Check-ins:** Hourly in the accountable session and on each material transition during the original window through 22:15 UTC on 29 December 2026. The owner then requested continued manual dispatch in this session under D3. No additional service or live board claim.
 
 ## Owner decisions
 
 - D1 — **Decided 29 December 2026:** Prepare the complete engineering plans including supervisor and cleanup work, recovery and the evidence handoff, GitHub efficiency and one holistic planning review. The request covers planning only.
 - D2 — **Decided 29 December 2026:** Start the bounded local implementation with the existing Codex session acting as orchestrator. Use the dispatcher and native workers. Preserve external ownership and the separate deployment decision.
+
+- D3 — **Decided 29 December 2026:** Continue assigning bounded development tasks manually while the dispatcher is unavailable. The same starter keeps custody. Coordinate with [Otto reliability](https://github.com/banodoco/otto/issues/1243) and [the paired reader](https://github.com/banodoco/otto/pull/1239). Keep this plan outside product releases. Reconcile outstanding work before any transition to automatic starts.
+
+## Development evidence
+
+[The 24 test groups on `baa5ad71`](https://github.com/banodoco/astrid-dev/actions/runs/52627218458) passed after the RS1 corrections. The next candidate adds guarded reconciliation and a read-only cleanup inspection. Recovery requires a separate authorized board release for replacement. Uncertain launches and retained work stay held. Neither cleanup nor automatic recovery is enabled on a live host. The [late native reply fault](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8202054558) is routed separately and needs a fresh overlap check before integration.
 
 ## Planning history
 
@@ -51,6 +57,30 @@ Keep the carried mailbox run `r18-steerable-motion` distinct from managed run `r
 | banodoco/astrid-dev main | `12b8939c1bf90478115c1e25baa3a6696cb637c0` | Dispatcher, handoffs, permit and readiness checks at planning time |
 
 The original draft used [7ab24193](https://github.com/banodoco/astrid-dev/commit/7ab24193e600a06e14460b01dc32693849e4e706). Planning observations use Astrid Dev `12b8939c` with Otto `05ebd45e`. Capture the approved pin, catalogue, loaded interpreter, supervisor source location, ownership and revision before patching. The host script is unconfirmed. Escalate that portion through the Chairman if fleet-owned. Keep the worktree and log locations private.
+
+### DH-1 source readback
+
+| Source | Revision | Observation |
+| --- | --- | --- |
+| Astrid Dev | `9b9e24cd644bdf7194c491401df05a843a865508` | [Dispatcher, handoff and worker callbacks](../../scripts/task_dispatch.py), [worktree retention](../../scripts/ember_runner.py), [board admission and ACK](../../scripts/otto_dev.py), [host contract](../../docs/task-dispatch.md) |
+| Otto | `22f3d7493498bfac91f616be558d1e223836cf3c` | Declared by [otto.toml](../../otto.toml). The software catalogue is version `1` with SHA-256 `9381fe019a9b080d68798c8cfcc2ddfcd40d9d7dc4bd3402703798834920fb20`. |
+| Worker-host supervisor | Unverified | The [host report](https://github.com/peteromallet/2nd-Renaissance-Man/issues/22#issuecomment-8188487748) records a skipped checkout refresh on an active pass, followed by installation of the older Otto pin from the stale checkout. The [native fault](https://github.com/peteromallet/2nd-Renaissance-Man/issues/22#issuecomment-8189588306) names an external relay wrapper and a host cron wake. Neither identifies the active supervisor executable, interpreter, installed revision, catalogue readback or cleanup timer. |
+
+The worker-host schedule and parent wake have independent owners and evidence. The dispatcher installs neither. The lane orchestrator observes the authorized worker timer and its own wake. The Chairman owns the decision to identify the controller and cleanup schedule owners, obtain the active executable and deployed pin pair, and obtain an exact owner-side proof command or rule the fleet portion held. DH-2 and DH-4 can prove repository safeguards offline. Fleet proof remains open until that readback.
+
+A pass reads grants and board frontier, applies capacity and transport filters, checks the permit and native-consumer readiness, writes CLAIMING before posting the board reservation, then writes CLAIMED. Execution starts after admission unlocks. The worker ACK acknowledges its base, and the native producer publishes a fresh prompt and waits for take and reply. The relay takes once and journals the result. At the pinned baseline the producer reads the terminal journal only after a reply exists. A silent exit has no reply to trigger that check. The worker returns RECONCILE on a rejected handoff and retains its worktree. The prompt directory is disposable.
+
+The partial recoveries are independent obligations. Steerable Motion retained a board holder after local archive. Agent Green recorded board RELEASE while local RECONCILE still held admission. Read the expected holder and reservation from the board, then read the current local receipt and attempt evidence, before deciding which effect remains. The later regrant or deferral in either case supplies no matching worker start. See the [local archive](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8192288154), [remaining holder](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8192958876), [board release](https://github.com/banodoco/astrid-dev/issues/4932#issuecomment-8192757130), and [remaining receipt](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8194042760).
+
+Freeze the PRC-1 fixture with workspace, lane, plan and card, mailbox run, canonical board run, board, holder, authoritative generation, attempt and operation ID. The source must retain observation time, producer revision and original due time. For a missed start include the eligible frontier before filters, schedule state and last witnessed fire, grant and admission decision, and optional reservation, receipt and handoff evidence. Use the Steerable Motion 142/R1.12 priority deferral and a separate eligible card with no worker row. Keep evidence of process, charge, permission, working state, pushed head and proof optional when their sources are unavailable. Portable records use redacted evidence references and record the missing source, responsible owner and next recheck. Synchronize exact field names and digest with Otto PRC-1 before DH-5.
+
+The offline DH-1 command is `python3 -m unittest discover -s scripts -p 'test_task_dispatch.py' -k native_reply` from the exact checkout under its pinned interpreter. Repository readback is complete. Installed interpreter and host proof are unverified, and the offline command awaits an execution environment.
+
+## First implementation review
+
+The independent Astra Max review of [22120a02](https://github.com/banodoco/astrid-dev/commit/22120a027a7684f533b7ad03c839c77c526fe192) against [9b9e24cd](https://github.com/banodoco/astrid-dev/commit/9b9e24cd644bdf7194c491401df05a843a865508) returned **HOLD**. This read-only review used the one RS1 round. The four bounded corrections in [tasks](tasks.md) cover terminal output, the authoritative reservation across controllers, holder reuse and ambiguous handoffs. Record test evidence for each correction before enabling recovery. The final review remains separate.
+
+An isolated native relay probe on a different host reported a matching answer through Bedrock. A subsequent inventory attempt ended in a provider or client failure with exit code 1. Its execution effects remain unknown. Neither result proves subscription-backed dispatch or authorizes a duplicate launch. Reconcile the original attempt before retrying. No fleet recovery or rollout is enabled by this change.
 
 ## References
 

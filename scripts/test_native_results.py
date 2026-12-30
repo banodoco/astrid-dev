@@ -85,7 +85,7 @@ class NativeResultTests(unittest.TestCase):
         return d.remote_task_tip(self.clone, self.spec)
 
     def complete(self, *, status=0, message="COMMIT work.txt\nProof: tests/test_inputs.py", ledger=None,
-                 live=False, cleanup=False):
+                 live=False, cleanup=False, with_take_id=False):
         source = self.home / "temp" / "start.txt"
         source.parent.mkdir()
         source.write_text("test prompt")
@@ -94,6 +94,12 @@ class NativeResultTests(unittest.TestCase):
         with subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE, text=True) as publisher:
             row = d.record(self.state, self.job, "RUNNING", prompt=str(self.prompt), worktree=str(self.tree),
                            base_sha=self.base, native_offer=offer, dispatcher_pid=publisher.pid)
+            if with_take_id:
+                # The relay can take this offer before the parent sees the agent.
+                row["native_attempt"] = "a" * 32
+                d.save(d.handoff_journal(self.prompt), dict(
+                    native_attempt=row["native_attempt"], holder=self.holder, repo=row["repo"],
+                    take_state="offered"))
             row["runner"] = d.modal.process_identity(publisher.pid)
             d.save(self.target, row)
             relay = """
@@ -130,6 +136,25 @@ d.relay_native(Path(sys.argv[2]), sys.argv[3], 'author',
             if live:
                 publisher.communicate("\n", timeout=5)
         return d.read_record(self.target)
+
+    def test_dead_publisher_retains_bound_take_before_agent_reaches_receipt(self):
+        row = self.complete(with_take_id=True)
+        self.assertIsNone(row.get("native_agent"))
+        self.assertEqual(d.native_handoff(row)["outcome"], dict(saved=True, delivered=False, consumed=False))
+        d.tick(self.args)
+        d.tick(self.args)
+        self.proof.assert_called_once()
+        self.author.assert_not_called()
+        self.assertEqual(d.read_record(self.target)["status"], "READY-PROOF")
+
+    def test_late_result_with_replaced_take_cannot_enter_proof(self):
+        row = self.complete(with_take_id=True)
+        d.save(self.target, dict(row, native_attempt="b" * 32))
+        d.tick(self.args)
+        self.proof.assert_not_called()
+        self.author.assert_not_called()
+        self.assertTrue(self.tree.is_dir())
+        self.assertFalse(self.tip())
 
     def test_dead_publisher_late_worker_next_native_tick_proves_once(self):
         row = self.complete(cleanup=True)

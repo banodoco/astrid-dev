@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 _STATUS = re.compile(r"HTTP/\S+\s+(\d{3})")
@@ -257,6 +258,180 @@ def get_pages(endpoint: str):
     STATS["200"] += 1
     if elapsed >= 5:
         print(f"gh api GET {target} walked pages slow exit=0 elapsed={elapsed:.2f}s", file=sys.stderr)
+    return items
+
+
+COMMENTS_FULL_WALK_SECONDS = 600  # A deleted comment never shows in a `since` read; a full walk this often does.
+COMMENTS_SINCE_OVERLAP = timedelta(minutes=2)  # `since` has one-second grain; overlap and dedupe by id.
+
+
+def _comments_path(endpoint: str) -> Path:
+    return cache_dir() / ("comments-" + hashlib.sha256(endpoint.encode("utf-8")).hexdigest() + ".json")
+
+
+def _comment_time(value) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _load_comments(endpoint: str):
+    """The saved walk of `endpoint`, or None when absent or unusable."""
+    try:
+        entry = json.loads(_comments_path(endpoint).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(entry, dict):
+        return None  # Valid JSON that is not a saved walk: read the board whole.
+    items = entry.get("items")
+    if (entry.get("endpoint") != endpoint or not isinstance(entry.get("full_at"), (int, float))
+            or not isinstance(entry.get("since_at"), (int, float)) or not isinstance(items, list)
+            or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in items)):
+        return None
+    return entry
+
+
+def _store_comments(endpoint: str, items: list, full_at: float, since_at: float) -> None:
+    """Save a walk with the two instants it is read against. `since_at` is when the read that built
+    it STARTED, less the overlap: an edit made while it was being read is never older than that, so
+    the next incremental read, which asks for everything since then, cannot miss it."""
+    directory = cache_dir()
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as file:
+                json.dump({"endpoint": endpoint, "full_at": full_at, "since_at": since_at, "items": items}, file)
+            os.replace(temporary, _comments_path(endpoint))
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+    except OSError:
+        return  # A cache that cannot be written only costs the next read a full walk.
+
+
+def _consistent(items: list, expected: int | None, board_updated) -> bool:
+    """Whether an incremental result agrees with the board's own comment count.
+
+    Fewer comments than the board counts means one was missed. More is fine only when the extras
+    were posted after the board was read."""
+    if expected is None:
+        return True
+    if len(items) == expected:
+        return True
+    if len(items) < expected:
+        return False
+    read_at = _comment_time(board_updated)
+    newer = sum(1 for item in items if read_at is not None
+                and (made := _comment_time(item.get("created_at"))) is not None and made > read_at)
+    return len(items) - expected <= newer
+
+
+def _tail_matches(endpoint: str, items: list) -> bool:
+    """Whether the board's own last page, read now, is exactly the tail of `items`.
+
+    A deleted comment never shows in a `since` read and a count can be coincidentally right, but
+    deleting any comment moves every later one a place: the last page then differs from the
+    saved tail in length or in ids. One conditional page read (free when unchanged) settles it."""
+    if not items:
+        return True
+    page = (len(items) - 1) // 100 + 1
+    tail = get(f"{endpoint}&page={page}")
+    return (isinstance(tail, list) and all(isinstance(item, dict) for item in tail)
+            and [(item.get("id"), item.get("updated_at")) for item in tail]
+            == [(item["id"], item.get("updated_at")) for item in items[(page - 1) * 100:]])
+
+
+def _walk_backward(endpoint: str, expected: int) -> list:
+    """Every comment of an issue, read from its last page to its first.
+
+    A page-numbered list moves under a reader: deleting a comment on page 1 pulls the first
+    comment of page 2 into page 1, and a forward walk that has already read page 1 then skips it
+    while an append at the end keeps the total right. Read in the other order, a deletion can only
+    show a comment twice, which merging by id absorbs, and an append lands past what was read.
+    Nothing that survives the walk is missed. Pages are read one at a time because their order is
+    the guarantee."""
+    last = max(1, -(-expected // 100))
+    found: dict[int, dict] = {}
+
+    def read(number):
+        chunk = get(f"{endpoint}&page={number}")
+        if (not isinstance(chunk, list)
+                or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in chunk)):
+            raise ValueError(f"gh api GET {_target(endpoint)} page={number} is not a list of comments")
+        found.update((item["id"], item) for item in chunk)
+        return chunk
+
+    number, chunk = last, read(last)
+    while len(chunk) >= 100:  # Posted since the count was read: keep going to the true end.
+        number += 1
+        chunk = read(number)
+    for number in range(last - 1, 0, -1):
+        read(number)
+    return [found[key] for key in sorted(found)]
+
+
+def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None, now=time.time):
+    """Every comment of an issue, reading only what changed since the last walk.
+
+    A board of 1,253 comments is 13 pages; walking it whole on every guard of every attempt took
+    about 40 minutes a pass and starved the lane (#4932). A board reservation and its RELEASE are
+    custody, so a result is never trusted on the cache's word alone:
+
+    - `expected` is the issue's own comment count. Without it nothing can be checked, so the board
+      is walked whole and nothing is saved.
+    - An incremental read (`since` the newest update seen, less an overlap, merged by id) is used
+      only when it agrees with `expected` and the board's current last page equals the merged tail
+      (ids and update times), which also exposes a comment deleted after the count was read. It asks
+      for everything since the instant the saved walk began being read, never since the newest
+      comment it holds: an edit to a page read early in a long walk is newer than that instant.
+    - A first read, an unreadable or old save (`COMMENTS_FULL_WALK_SECONDS`), a failed read or any
+      disagreement walks the board whole, last page first (`_walk_backward`), so a deletion and an
+      append that cancel in the count cannot hide a comment that moved between pages. A whole walk
+      that still disagrees with `expected` is an incomplete read and raises: the caller never
+      decides custody from it."""
+    endpoint = canonical_pages_endpoint(endpoint)
+    if (not re.search(r"/issues/[0-9]+/comments\?", endpoint) or not endpoint.startswith(("/repos/", "repos/"))
+            or expected is None):
+        return get_pages(endpoint)
+    saved = _load_comments(endpoint)
+    moment = now()
+    if saved is not None and saved["items"] and 0 <= moment - saved["full_at"] < COMMENTS_FULL_WALK_SECONDS:
+        fetch_started = now()  # Before the request: nothing edited from here on can be older than it.
+        since = datetime.fromtimestamp(saved["since_at"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            changed = get_pages(endpoint + f"&since={since}")
+            valid = all(isinstance(item, dict) and type(item.get("id")) is int for item in changed)
+        except ValueError:
+            changed, valid = None, False
+        if valid:
+            merged = {item["id"]: item for item in saved["items"]}
+            merged.update((item["id"], item) for item in changed)
+            items = [merged[key] for key in sorted(merged)]
+            try:
+                trusted = _consistent(items, expected, board_updated) and _tail_matches(endpoint, items)
+            except ValueError:
+                trusted = False
+            if trusted:
+                _store_comments(endpoint, items, saved["full_at"], max(
+                    saved["since_at"], fetch_started - COMMENTS_SINCE_OVERLAP.total_seconds()))
+                return items
+    # The board can move while it is read; one more walk settles that. A second disagreement is not
+    # movement but a short read, and no custody decision is made from it.
+    for attempt in (1, 2):
+        items = _walk_backward(endpoint, expected)
+        if _consistent(items, expected, board_updated):
+            break
+    else:
+        raise ValueError(f"gh api GET {_target(endpoint)} incomplete walk: {len(items)} comments read, "
+                         f"{expected} on the issue")
+    if all(isinstance(item, dict) and type(item.get("id")) is int for item in items):
+        # `moment` was read before the first page: an edit during the walk, however long, is newer than it.
+        _store_comments(endpoint, items, moment, moment - COMMENTS_SINCE_OVERLAP.total_seconds())
     return items
 
 

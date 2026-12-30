@@ -12,6 +12,7 @@ import subprocess
 
 
 _current = ContextVar("dispatch_guard", default=None)
+_spawn = ContextVar("dispatch_spawn_guard", default=None)
 
 
 @contextmanager
@@ -21,6 +22,16 @@ def checking(authorize):
         yield
     finally:
         _current.reset(token)
+
+
+@contextmanager
+def spawning(guard):
+    """Bind a stricter check that runs only at the moment a worker process is about to start."""
+    token = _spawn.set(guard)
+    try:
+        yield
+    finally:
+        _spawn.reset(token)
 
 
 class Refused(ValueError):
@@ -36,6 +47,21 @@ def check():
             raise Refused(str(exc)) from exc
         except (OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             raise Refused(f"could not verify dispatch permission: {type(exc).__name__}") from exc
+
+
+def check_spawn():
+    """The check at the process start itself: the dispatch permission, then whatever else the
+    dispatcher bound to this moment (the attempt's own reservation generation). A worker never
+    starts on a check made earlier, before the start acknowledgement returned."""
+    check()
+    guard = _spawn.get()
+    if guard is not None:
+        try:
+            guard()
+        except ValueError as exc:
+            raise Refused(str(exc)) from exc
+        except (OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            raise Refused(f"could not verify the reservation: {type(exc).__name__}") from exc
 
 
 def guarded(effect):

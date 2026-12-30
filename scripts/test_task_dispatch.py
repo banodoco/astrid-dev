@@ -101,7 +101,8 @@ class TaskDispatchTests(unittest.TestCase):
         self.report["candidates"] = [("125", "RS1.18", "EMBER"), ("125", "R1.1", "START")]
         self.stub(d, "queue", self.report)
         jobs = iter((replace(self.job, holder="h-one", paths=("docs/one",)),
-                     replace(self.job, holder="h-two", paths=("docs/two",))))
+                     replace(self.job, holder="h-two", paths=("docs/two",),
+                             spec=replace(self.spec, card="R1.1"))))
         self.stub(d, "claim", "progress-url")
         self.stub(d, "run_one")
         self.args.limit = None
@@ -1326,14 +1327,16 @@ class TaskDispatchTests(unittest.TestCase):
         message = "COMMIT a\nProof: test_a.py"
 
         def parent(_):
-            self.assertEqual(d.relay(state, job.holder, "author")["instructions"], "test prompt")
+            take = d.relay(state, job.holder, "author")
+            self.assertEqual(take["instructions"], "test prompt")
+            attempt = take["native_attempt"]
             with self.assertRaises(FileExistsError):
                 d.relay(state, job.holder, "second")
             with self.assertRaises(ValueError):
-                d.relay(state, job.holder, "second", message)
-            d.relay(state, job.holder, "author", message)
+                d.relay(state, job.holder, "second", message, attempt=attempt)
+            d.relay(state, job.holder, "author", message, attempt=attempt)
             with self.assertRaises(FileExistsError):
-                d.relay(state, job.holder, "author", "duplicate")
+                d.relay(state, job.holder, "author", "duplicate", attempt=attempt)
 
         with patch.object(d.time, "sleep", side_effect=parent):
             result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30)
@@ -1440,10 +1443,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
     def test_relay_native_command_exits_non_zero_when_the_author_step_fails(self):
-        """A relay whose author exits non-zero is a failed relay. It still relays the author's final
-        message into the handoff, so the parent reconciles a broken run rather than an empty one, but
-        the command must exit non-zero: a scheduler that reads exit 0 as success must not be told a
-        broken relay ran (RM#22/8176423295)."""
+        """An older producer polls answer.txt directly. Failed edits must never reach that file."""
         job, prompt = self.native_job()
         author = shlex.join([sys.executable, "-c",
                              "print('COMMIT docs/a\\nProof: test_a.py'); raise SystemExit(7)"])
@@ -1454,32 +1454,108 @@ class TaskDispatchTests(unittest.TestCase):
             code = d.main()
         payload = json.loads(out.getvalue())
         self.assertEqual((code, payload["submitted"], payload["exit"], payload["failed"]),
-                         (1, True, 7, True))
-        # The relayed message is still the author's, so its pass reconciles a result, not a void.
-        self.assertEqual(prompt.with_name("answer.txt").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
+                         (1, False, 7, True))
+        self.assertFalse(prompt.with_name("answer.txt").exists())
+        self.assertEqual(d._journal(prompt)["exit"], 7)
+        self.assertEqual(prompt.with_name("author.log").read_text(), "COMMIT docs/a\nProof: test_a.py\n")
 
     def test_native_reply_refuses_a_failed_authors_reply_before_the_commit_path(self):
-        """A relayed author that exited non-zero may have left unfinished edits in this worktree; the
-        pass that consumed its reply would commit and push them, so `native_reply` refuses with the
-        established `ValueError` channel instead (#6579 fault 2). A manual reply records no exit and
-        a successful author records 0, so neither is affected."""
         job, prompt = self.native_job()
-        prompt.with_name("author.txt").write_text("worker")
-        prompt.with_name("answer.txt").write_text("COMMIT docs/a\nProof: test_a.py")
-        prompt.with_name("relay.json").write_text(json.dumps({"exit": 1}))
-        with self.assertRaisesRegex(ValueError, "native author exited 1"):
-            d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
-                           d.time.monotonic() + 30)
-        for journal in (None, {"started_at": "2026-12-29T00:00:00+00:00"}, {"exit": 0}):
-            with self.subTest(journal=journal):
-                if journal is None:
-                    prompt.with_name("relay.json").unlink(missing_ok=True)
-                else:
-                    prompt.with_name("relay.json").write_text(json.dumps(journal))
-                self.assertEqual(
-                    d.native_reply(job, self.args.state_dir, prompt, self.args.state_dir,
-                                   d.time.monotonic() + 30),
-                    "COMMIT docs/a\nProof: test_a.py")
+        state = self.args.state_dir
+        message = "COMMIT docs/a\nProof: test_a.py"
+
+        def fail_with_output(_):
+            result = d.relay_native(state, job.holder, "worker", [
+                sys.executable, "-c", f"print({message!r}); raise SystemExit(7)"])
+            self.assertFalse(result["submitted"])
+
+        with patch.object(d.time, "sleep", side_effect=fail_with_output):
+            with self.assertRaisesRegex(ValueError, "native author exited 7"):
+                d.native_reply(job, state, prompt, state, d.time.monotonic() + 30)
+        row = d.holder_row(state, job)
+        self.assertEqual(row["native_terminal"], {"exit": 7, "reply": False})
+        self.assertFalse(prompt.with_name("answer.txt").exists())
+        self.assertEqual(prompt.with_name("author.log").read_text().strip(), message)
+        self.assertEqual(d.native_handoff(row)["state"], "failed")
+        prompt.with_name("relay.json").unlink()
+        retained_receipt = d.record(state, job, "RECONCILE")
+        self.assertEqual(d.native_handoffs([retained_receipt])[0]["state"], "failed")
+        self.assertTrue(retained_receipt["native_terminal_at"])
+
+    def test_native_reply_observes_silent_exit_at_second_27(self):
+        for status in (1, 0):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                state = Path(tmp) / "state"
+                prompt = Path(tmp) / "start.txt"
+                prompt.write_text("test prompt")
+                worktree = Path(tmp) / "worktree"
+                worktree.mkdir()
+                retained = worktree / "unfinished.txt"
+                job = replace(self.job, native=True, provider=d.PARENT)
+                clock = [0.]
+
+                def advance(_):
+                    clock[0] += 1
+                    if clock[0] == 1:
+                        d.relay(state, job.holder, "worker", process=True)
+                        retained.write_text("unfinished work")
+                    if clock[0] == 27:
+                        with d.record_lock(prompt):
+                            d.record_take(prompt, exit=status, reply=False, checkpoint="author exited")
+
+                with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                        patch.object(d.time, "sleep", side_effect=advance):
+                    with self.assertRaisesRegex(ValueError, f"native author exited {status}"):
+                        d.native_reply(job, state, prompt, worktree, 2700, worker_budget=2700)
+                self.assertEqual(clock[0], 27)
+                self.assertFalse(prompt.with_name("answer.txt").exists())
+                self.assertEqual(retained.read_text(), "unfinished work")
+                row = d.holder_row(state, job)
+                self.assertEqual(row["native_terminal"], {"exit": status, "reply": False})
+                self.assertEqual(d.native_handoff(row)["state"], "failed")
+
+    def test_native_reply_waits_for_current_terminal_record_at_final_reply(self):
+        job, prompt = self.native_job()
+        state = self.args.state_dir
+        clock = [0]
+        journal = {}
+        message = "COMMIT docs/a\nProof: test_a.py"
+
+        def advance(_):
+            clock[0] += 1
+            if clock[0] == 1:
+                d.relay(state, job.holder, "worker", process=True)
+                journal.update(d._journal(prompt))
+                d.record_take(prompt, native_attempt="stale", exit=11, reply=False)
+            elif clock[0] == 2:
+                d.save(d.handoff_journal(prompt), journal)
+            elif clock[0] == 3:
+                with d.record_lock(prompt):
+                    d.record_take(prompt, exit=0, reply=True)
+            elif clock[0] == 4:
+                with d.record_lock(prompt):
+                    d.link_message(prompt, "answer.txt", message)
+
+        with patch.object(d.time, "monotonic", side_effect=lambda: clock[0]), \
+                patch.object(d.time, "sleep", side_effect=advance):
+            self.assertEqual(d.native_reply(job, state, prompt, state, 10, worker_budget=3), message)
+        self.assertEqual(clock[0], 4)
+        self.assertEqual(d.holder_row(state, job)["native_terminal"], {"exit": 0, "reply": True})
+
+    def test_native_reply_requires_matching_take_for_an_identified_handoff(self):
+        job, prompt = self.native_job()
+        message = "COMMIT docs/a\nProof: test_a.py"
+        state = self.args.state_dir
+
+        def take_and_reply(_):
+            handoff = d.relay(state, job.holder, "worker")
+            for old in (None, "prior-attempt"):
+                with self.assertRaisesRegex(ValueError, "another native attempt"):
+                    d.relay(state, job.holder, "worker", message, attempt=old)
+            d.relay(state, job.holder, "worker", message, attempt=handoff["native_attempt"])
+
+        with patch.object(d.time, "sleep", side_effect=take_and_reply):
+            self.assertEqual(d.native_reply(job, state, prompt, state, d.time.monotonic() + 30), message)
 
     def test_relay_native_command_requires_an_agent_and_an_author(self):
         for argv in (["task_dispatch.py", "--relay-native", "h"],
@@ -1730,16 +1806,18 @@ class TaskDispatchTests(unittest.TestCase):
         prompt = state.parent / "late-take.txt"
         prompt.write_text("test prompt", encoding="utf-8")
         message = "COMMIT docs/a\nProof: test_a.py"
+        take = {}
+
         def take_late(_):
-            d.relay(state, job.holder, "author")
-            d.relay(state, job.holder, "author", message)
+            take.update(d.relay(state, job.holder, "author"))
+            d.relay(state, job.holder, "author", message, attempt=take["native_attempt"])
         with patch.object(d.time, "sleep", side_effect=take_late):
             result = d.native_reply(job, state, prompt, state.parent, d.time.monotonic() + 30, worker_budget=0)
         self.assertEqual(result, message)
         handoff, = d.native_handoffs(d.receipts(state))
         self.assertEqual((handoff["state"], handoff["agent"]), ("replied", "author"))
         with self.assertRaises(FileExistsError):
-            d.relay(state, job.holder, "author", message)
+            d.relay(state, job.holder, "author", message, attempt=take["native_attempt"])
 
     def test_supervise_announces_the_lane_consumer_and_refreshes_it_on_the_next_wake(self):
         """#6472 item 1: the command a supervising session runs to announce itself, so a producer can
@@ -3165,6 +3243,28 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bind no separate proof"):
             d.bind_step(args, self.permit, dict(row, status="RECONCILE"))
 
+    def test_nested_native_handoff_cannot_borrow_a_new_attempt(self):
+        prompt = self.args.state_dir / "handoff" / "start.txt"
+        prompt.parent.mkdir(parents=True)
+        prompt.write_text("instructions")
+        repo = "banodoco/astrid-app"
+        child = dict(holder=self.job.holder, repo=repo, status="RUNNING", transport="native",
+                     prompt=str(prompt), dispatcher_pid=os.getpid())
+        row = dict(plan="125", card=self.spec.card, holder=self.job.holder, status="PROOF_PENDING",
+                   transport="cli", also={repo: child})
+        receipt = self.args.state_dir / (self.job.holder + ".json")
+        for bad in (dict(row, generation="new"),
+                    dict(row, also={repo: dict(child, card="other")}),
+                    dict(row, also={repo: dict(child, repo="other")})):
+            d.save(receipt, bad)
+            with self.assertRaisesRegex(ValueError, "different reservation"):
+                d.relay(self.args.state_dir, self.job.holder, "author")
+        d.save(receipt, row)
+        d.save(d.attempt_path(self.args.state_dir, row["plan"], row["card"]), dict(generation="new"))
+        with self.assertRaisesRegex(ValueError, "missing attempt generation"):
+            d.relay(self.args.state_dir, self.job.holder, "author")
+        self.assertFalse(prompt.with_name("author.txt").exists())
+
     def test_native_parent_retry_admits_the_same_way(self):
         binding = {"transport": "native", "model": "example-parent-model", "effort": "max"}
         self.retry_setup(route="S", chain=("dependable-125-RS1.18-1",), retry_after="dependable-125-RS1.18-1")
@@ -4033,8 +4133,10 @@ class TaskDispatchTests(unittest.TestCase):
         with patch.object(d, "command", side_effect=unserved), contextlib.redirect_stderr(io.StringIO()):
             report = d.tick(self.args)
         run.assert_called_once()
-        self.assertEqual(run.call_args.args[0], self.job)
+        running = run.call_args.args[0]
+        self.assertEqual(replace(running, generation=""), self.job)
         receipt, = d.receipts(self.args.state_dir)
+        self.assertEqual(receipt["generation"], running.generation)
         self.assertEqual((receipt["status"], receipt["holder"], receipt["progress"]),
                          ("CLAIMED", self.job.holder, RESERVATION))
         self.assertEqual((report["progress"], report["results"]), (RESERVATION, [dict(status="PROOF_PENDING")]))
@@ -4894,8 +4996,14 @@ class TaskDispatchTests(unittest.TestCase):
         handoff is never recorded DIED. A handoff no author took yet is dead."""
         state, base = self.args.state_dir, self.args.base_dir
         untaken = replace(self.job, holder="dependable-125-RS1.18-e1", native=True, provider="codex")
-        self.dead_receipt(untaken, prompt=str(state / "one.txt"), dispatcher_pid=1)
+        offered = state / "prompts" / "one.txt"
+        offered.parent.mkdir(parents=True)
+        offered.write_text("test prompt")
+        d.record_take(offered, native_attempt="intact", holder=untaken.holder, repo=untaken.spec.repo,
+                      take_state="offered")
+        self.dead_receipt(untaken, prompt=str(offered), dispatcher_pid=1, native_attempt="intact")
         self.assertEqual(d.recover_runners(state, base), ["125/RS1.18"])
+        self.assertEqual(offered.with_name("author.txt").read_text(), d.UNTAKEN_AUTHOR)
         taken = replace(untaken, holder="dependable-125-R1.1-e1", spec=replace(self.spec, card="R1.1"))
         prompt = state.parent / "handoff" / "start.txt"
         prompt.parent.mkdir()
@@ -5157,15 +5265,16 @@ class TaskDispatchTests(unittest.TestCase):
         prompt.write_text("test prompt")
         clock = [100.0]
         message = "COMMIT docs/a\nProof: test_a.py"
+        take = {}
 
         def advance(_):
             if clock[0] == 100.0:
                 clock[0] = 699.9
-                d.relay(state, job.holder, "worker")
+                take.update(d.relay(state, job.holder, "worker"))
                 clock[0] = 700.1
             elif clock[0] == 700.1:
                 clock[0] = 3200.0
-                d.relay(state, job.holder, "worker", message)
+                d.relay(state, job.holder, "worker", message, attempt=take["native_attempt"])
             else:
                 self.fail("the accepted reply was ignored")
 
@@ -5505,10 +5614,11 @@ class TaskDispatchTests(unittest.TestCase):
             return lines
 
         self.stub(d.dev, "_dev_task_ready_lines", side_effect=ready)
-        self.stub(d, "context", SimpleNamespace(rows=rows))
+        self.stub(d, "context", SimpleNamespace(rows=rows, workspace=object()))
         self.stub(d.dev, "_dev_dispatcher_plan", True)
         self.stub(d.dev, "_dev_dispatcher", {"session": "deploy"})
-        self.stub(d.dev, "_dev_board")
+        self.stub(d.dev, "_dev_board", {"number": self.spec.board_number})
+        self.stub(d.dev, "_dev_board_run", self.spec.run_id)
         self.stub(d.dev, "_dev_holder_chain", [])
         self.stub(d, "remote_base", "a" * 40)
         self.stub(d.shutil, "which", "/bin/worker")
@@ -6231,16 +6341,18 @@ class NativeBudgetAndAppSelectorTests(unittest.TestCase):
             def fake_monotonic():
                 return clock[0]
             taken_snapshot = {}
+            take = {}
 
             def fake_sleep(_):
                 step[0] += 1
                 if step[0] == 1:
                     clock[0] = 195.0
-                    d.relay(state, job.holder, "sm-ex5-x3")
+                    take.update(d.relay(state, job.holder, "sm-ex5-x3"))
                 elif step[0] == 2:
                     taken_snapshot.update(json.loads((state / f"{job.holder}.json").read_text()))
                     clock[0] = 260.0
-                    d.relay(state, job.holder, "sm-ex5-x3", "COMMIT docs/a\nProof: test_a.py")
+                    d.relay(state, job.holder, "sm-ex5-x3", "COMMIT docs/a\nProof: test_a.py",
+                            attempt=take["native_attempt"])
                 else:
                     clock[0] += 500.0
 

@@ -321,7 +321,8 @@ Proof: tests/test_inputs.py' -- inputs.md
             self.assertIn("Leave edits uncommitted", request["instructions"])
             self.assertEqual(request["base_sha"], worker_start)
             (Path(request["worktree"]) / "inputs.md").write_text(provider)
-            dispatch.relay(state, job.holder, "author", "COMMIT inputs.md\nProof: tests/test_inputs.py")
+            dispatch.relay(state, job.holder, "author", "COMMIT inputs.md\nProof: tests/test_inputs.py",
+                           attempt=request["native_attempt"])
 
         # The dispatcher module gets its own clock: the real monotonic time and a sleep that acts as
         # the supervising parent. The time module that subprocess uses to reap children is untouched.

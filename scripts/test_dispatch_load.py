@@ -43,11 +43,13 @@ class DispatchLoadTests(unittest.TestCase):
         self.stub(d.runner, "load_card_spec", lambda root, plan, card, **kw: self.specs[plan, card])
         self.stub(d.runner, "run_card", self.work)
         self.stub(d.dev, "_dev_context", lambda ws, args: self.plans[int(args.plan)])
-        self.stub(d.dev, "_dev_board", lambda ctx: dict(number=ctx.number))
+        self.stub(d.dev, "_dev_board", lambda ctx: dict(number=ctx.number, run=ctx.run_id))
+        self.stub(d.dev, "_dev_board_run", lambda workspace, board: board["run"])
+        self.stub(d.dev, "_dev_holder_reservations", self.reservations)
         self.stub(d.dev, "_dev_holder_chain", lambda *a: [])
         self.stub(d.dev, "_dev_open_reservation", lambda ctx, board, card:
                   self.boards[ctx.number].get(card, {}).get("holder"))
-        self.stub(d.dev, "_dev_plan_holders", lambda ws, n, now:
+        self.stub(d.dev, "_dev_plan_holders", lambda ws, n, now, **options:
                   (self.plans[n], [s.copy() for s in self.boards[n].values()]))
         self.stub(d.dev, "_dev_progress_holder", lambda *a: None)
         self.stub(d.dev, "_dev_task_ready_run", self.ready)
@@ -94,13 +96,16 @@ class DispatchLoadTests(unittest.TestCase):
             self.boards[n] = {}
             rows = []
             self.plans[n] = SimpleNamespace(number=n, rows=rows, release=16, lane_path=path,
+                                            workspace=SimpleNamespace(root=self.root), run_id=f"r16-{name}",
                                             fields={"Status": "active"}, lane_text=text,
                                             lane=dict(lane=name, state="running"))
             for i, route in enumerate(kinds):
                 card = f"C-{i}"
                 rows.append(SimpleNamespace(task_id=card, route=route, outcome="", scope="", depends_on="—"))
                 self.specs[str(n), card] = replace(template, lane=name, plan=str(n), card=card,
-                                                   route=route, board_number=n, brief_path=path.as_posix())
+                                                   route=route, board_number=n, run_id=self.plans[n].run_id,
+                                                   board_url=f"https://github.com/{template.repo}/issues/{n}",
+                                                   brief_path=path.as_posix())
                 key = f"{n}/{card}"
                 cards[key] = dict(repo=template.repo, paths=[(paths or {}).get(key, key)], claims_left="none")
         permit = self.root / f"{name}.permit"
@@ -110,13 +115,23 @@ class DispatchLoadTests(unittest.TestCase):
         return SimpleNamespace(plan=None, lane=name, state_dir=self.state, execute=permit,
                                base_dir=self.root, limit=4, muse_cli_login=True)
 
+    def reservations(self, ctx, board, card, holder):
+        row = self.boards[board["number"]].get(card)
+        if not row or row["holder"] != holder:
+            return []
+        return [({"id": row["ref"]}, None)]
+
     def claim(self, jobs, session, state):
         for job in jobs:
             s = job.spec
             board = self.boards[int(s.plan)]
             self.assertNotIn(s.card, board)
-            board[s.card] = dict(card=s.card, holder=job.holder, state="active", ref=1,
+            ref = int(s.plan) * 1000 + len(board) + 1
+            board[s.card] = dict(card=s.card, holder=job.holder, state="active", ref=ref,
                                  chat=None, base=None, deliver=None, resume=None)
+            if job.generation:
+                d.check_attempt_board(state, job, *d.check_holder(job), bind=True,
+                                      posted=f"{s.board_url}#issuecomment-{ref}")
         return "progress"
 
     def work(self, *, plan, card, on_start, **kw):
@@ -155,6 +170,61 @@ class DispatchLoadTests(unittest.TestCase):
                               for r in parent["results"]],
                              [("C-1", "aws/us.anthropic.claude-sonnet-5-5", "default", "native"),
                               ("C-2", "gcp-native/gemini-4-neon", "high", "native")])
+
+    def test_provider_400_quarantines_the_route_and_repeats_stop_one_card_not_the_lane(self):
+        """What a real runner result carries (`error_class`, a sanitized label) is what the breaker acts on."""
+        args = self.lane("breaker", {101: "NN", 102: "N"})
+        args.limit = 1
+        started = []
+        outcome = {}
+
+        def failing(*, plan, card, on_start, **kw):
+            on_start("a" * 40)
+            started.append(f"{plan}/{card}")
+            return dict(status="BLOCKED", **outcome)
+
+        self.stub(d.runner, "run_card", failing)
+        # A GitHub 400 in the reason, with no provider class: the model route is not quarantined.
+        outcome.update(reason="records proof failed (gh api exited 1: HTTP 400 Bad Request)")
+        github = d.tick(args)
+        self.assertEqual([r["status"] for r in github["results"]], ["BLOCKED"])
+        self.assertEqual(d.dispatch_breaker.snapshot(self.state)["routes"], {})
+        # The provider's own 400, as the runner types it.
+        outcome.clear()
+        outcome.update(reason="muse exec failed (exit 1, steps=0)", error_class=d.runner.PROVIDER_400)
+        first = d.tick(args)
+        route = f"{first['results'][0]['provider']}/{first['results'][0]['model']}"
+        self.assertEqual(first["results"][0]["error_class"], d.runner.PROVIDER_400)
+        self.assertEqual(list(d.dispatch_breaker.snapshot(self.state)["routes"]), [route])
+        count = len(started)
+        second = d.tick(args)
+        self.assertEqual(second.get("results", []), [])
+        self.assertTrue(second["skipped"])
+        self.assertTrue(all("quarantined after a deterministic provider 400" in s["reason"] for s in second["skipped"]))
+        self.assertEqual(len(started), count)
+        self.assertTrue(d.dispatch_breaker.clear(self.state, route))
+        self.assertGreater(len(d.tick(args).get("results", [])), 0)
+
+    def test_the_same_failure_twice_stops_that_card_while_another_route_and_card_progress(self):
+        args = self.lane("repeat", {101: "N", 102: "N"})
+        args.limit = 4
+        outcomes = {}
+
+        def worker(*, plan, card, on_start, **kw):
+            on_start("a" * 40)
+            return outcomes[f"{plan}/{card}"]
+
+        self.stub(d.runner, "run_card", worker)
+        stuck = dict(status="BLOCKED", reason="muse exec failed (exit 1, steps=0)")
+        outcomes.update({"101/C-0": stuck, "102/C-0": dict(status="READY-PROOF")})
+        d.dispatch_breaker.observe(self.state, "101/C-0", "any/route", "BLOCKED", stuck["reason"])
+        d.tick(args)  # The pass's own attempt is the second identical failure.
+        self.assertIn("101/C-0", d.dispatch_breaker.snapshot(self.state)["cards"])
+        self.assertEqual(d.dispatch_breaker.snapshot(self.state)["cards"]["101/C-0"]["count"], 2)
+        with self.assertRaises(d.dispatch_breaker.Tripped):
+            d.dispatch_breaker.check(self.state, "101/C-0", "any/route")
+        d.dispatch_breaker.check(self.state, "102/C-0", "any/route")
+        self.assertEqual(d.dispatch_breaker.snapshot(self.state)["routes"], {})
 
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})
@@ -286,7 +356,18 @@ echo '{json.dumps(self.read_brief(endpoint))}'
             on_start("a" * 40)
             prompt = self.root / "prompt.txt"
             prompt.write_text("offline prompt")
-            reply = native_handoff(prompt, self.root, time.monotonic() + 15)
+            # The relay is a fresh Python process. Give it the same disposable board
+            # as the producer so the real generation check never reaches GitHub.
+            snapshot = self.root / "motion-board.json"
+            snapshot.write_text(json.dumps(self.boards[142]))
+            launcher = self.root / "load-relay.py"
+            launcher.write_text(
+                "import sys\n"
+                f"sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+                "from test_dispatch_load import run_motion_relay\n"
+                f"raise SystemExit(run_motion_relay({str(snapshot)!r}))\n")
+            with patch.object(d, "__file__", str(launcher)):
+                reply = native_handoff(prompt, self.root, time.monotonic() + 15)
             self.assertEqual(reply.strip(), "offline reply")
             self.boards[int(plan)][card]["state"] = "proof"
             return dict(status="READY-PROOF")
@@ -590,3 +671,15 @@ echo '{json.dumps(self.read_brief(endpoint))}'
                 finish.set()
             self.assertEqual([r["status"] for r in running.result()["results"]], ["READY-PROOF"] * 2)
         self.assertEqual(len(d.receipts(self.state)), 3)
+
+
+def run_motion_relay(snapshot):
+    """Run the real relay command with the load fixture's independent board read."""
+    fixture = DispatchLoadTests()
+    try:
+        fixture.setUp()
+        fixture.lane("motion", {142: "X"})
+        fixture.boards[142] = json.loads(Path(snapshot).read_text())
+        return d.main()
+    finally:
+        fixture.doCleanups()

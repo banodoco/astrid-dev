@@ -58,13 +58,13 @@ class NativePickupTests(unittest.TestCase):
 
     def test_another_owner_can_win_before_the_child_takes(self):
         def manual_first(job, state, prompt):
-            d.relay(state, job.holder, "manual")
-            with patch.object(d.subprocess, "run") as author:
+            take = d.relay(state, job.holder, "manual")
+            with patch.object(d.subprocess, "Popen") as author:
                 result = d.relay_native(state, job.holder, self.agent, ["unused"],
                                         model=job.model, pickup_prompt=prompt)
             author.assert_not_called()
             self.assertTrue(result["already_taken"])
-            d.relay(state, job.holder, "manual", "already answered")
+            d.relay(state, job.holder, "manual", "already answered", attempt=take["native_attempt"])
         with patch.object(d, "start_native_pickup", side_effect=manual_first):
             self.assertEqual(self.publish(), "already answered")
         self.assertEqual(d.receipts(self.state)[0]["native_agent"], "manual")
@@ -121,7 +121,7 @@ class NativePickupTests(unittest.TestCase):
 
     def test_empty_author_is_reported_without_waiting_for_the_budget(self):
         self.wrapper.write_text("exit 7\n")
-        with self.assertRaisesRegex(ValueError, "native relay exited .* without a reply"):
+        with self.assertRaisesRegex(ValueError, "native author exited 7"):
             self.publish()
         self.assertEqual(d._journal(self.prompt)["exit"], 7)
         self.assertIn("no final message", self.prompt.with_name("pickup.log").read_text())
@@ -139,6 +139,34 @@ class NativePickupTests(unittest.TestCase):
         receipt = d.holder_row(self.state, parent)
         self.assertEqual(receipt["head_sha"], "parent proof")
         self.assertEqual(receipt["also"][sibling.spec.repo]["native_agent"], self.agent)
+
+    def test_a_manual_reply_cannot_follow_its_holder_to_the_next_repository(self):
+        sibling = replace(self.job, spec=replace(self.job.spec, repo="banodoco/astrid-app"), native_pickup=None)
+        parent = replace(self.job, also=(sibling,), native_pickup=None)
+        initial = {}
+
+        def first(_):
+            initial.update(d.relay(self.state, parent.holder, "author"))
+            d.relay(self.state, parent.holder, "author", "first",
+                    attempt=initial["native_attempt"])
+
+        with patch.object(d.time, "sleep", side_effect=first):
+            self.assertEqual(self.publish(parent), "first")
+        d.record(self.state, parent, "PROOF_PENDING", head_sha="parent proof")
+        self.prompt = self.prompt.parent / "second" / "start.txt"
+        self.prompt.parent.mkdir()
+        self.prompt.write_text("second repo prompt")
+
+        def second(_):
+            current = d.relay(self.state, parent.holder, "author")
+            for old in (None, initial["native_attempt"]):
+                with self.assertRaisesRegex(ValueError, "another native attempt"):
+                    d.relay(self.state, parent.holder, "author", "first", attempt=old)
+            d.relay(self.state, parent.holder, "author", "second", attempt=current["native_attempt"])
+
+        with patch.object(d.time, "sleep", side_effect=second):
+            self.assertEqual(self.publish(parent, child=sibling), "second")
+        self.assertEqual(d.holder_row(self.state, parent)["head_sha"], "parent proof")
 
     def test_expired_take_never_launches(self):
         with patch.object(d, "start_native_pickup") as start, self.assertRaisesRegex(ValueError, "expired"):
