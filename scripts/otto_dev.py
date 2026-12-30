@@ -2217,9 +2217,14 @@ def _dev_dependency_review(ctx, row, board, run):
     closed_on_rows = (_DEV_REVIEW_CLOSED_ON_ROWS.search(row.progress)
                       if row.progress.startswith("[x]") else None)
     if closed_on_rows:
-        pattern = re.escape(row.task_id) + r"\.\d+(?:-[A-Za-z0-9]+)?"
+        # A bare `R` review numbers its findings `R<round>.<n>` (`_dev_review_findings`), so its
+        # rows are not prefixed by the row id itself.
+        pattern = (r"R\d+\.\d+(?:-[A-Za-z0-9]+)?" if row.task_id == "R"
+                   else re.escape(row.task_id) + r"\.\d+(?:-[A-Za-z0-9]+)?")
         findings = [other for other in ctx.rows if re.fullmatch(pattern, other.task_id)]
-        if used == maximum and findings and all(_dev_closed(found, ctx) for found in findings):
+        if used == maximum and findings and all(
+                _dev_closed(found, ctx) for found in findings
+                if not _DEV_RESCOPED.sub("", found.outcome).rstrip().endswith(" (nonblocking)")):
             # The post is a hand-written verdict document, so its HOLD line stands on its own
             # (the header block precedes it); the link must still resolve on the plan's board.
             item, _ = _dev_verdict_post(ctx, board, closed_on_rows[1])
