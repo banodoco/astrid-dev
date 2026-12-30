@@ -8,8 +8,10 @@ name: Otto pin bump
 # trigger docs.yml natively (no dispatch) and it needs no protection bypass.
 # The bump merges itself: auto-merge is never enabled on it.
 on:
+  # Cadence (Option C, 2026-12-30): every 2 hours at :17, so a green upstream Otto
+  # reaches this workspace within one empirical-loop window.
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
       commit:
