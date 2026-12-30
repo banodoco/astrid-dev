@@ -1888,6 +1888,107 @@ class DevPlanCompleteMultiRepoRecordCorrectionTests(unittest.TestCase):
                         otto_dev._dev_dependency_record_correction(ctx, foreign_row)
 
 
+class DevPlanCompleteRecordsRepoSourcesTests(unittest.TestCase):
+    """Plan 125: a multi-repository plan whose records repository lands a row on `main` directly.
+
+    `plan complete` collected a source only for the repositories `_dev_branch_pairs` lists — the
+    plan's product repositories — so a closed row spelling its records landing
+    `landed banodoco/astrid-dev@<40-hex> on main` (RS1.15) was refused with "no recorded plan
+    branch for banodoco/astrid-dev" before its SHA was ever read. The records repository lands on
+    `main` and records no plan branch in `Plans and order`, so its collected sources must be
+    verified on `main` there instead (#4080/8234658689, item 2).
+    """
+
+    DEV = "banodoco/astrid-dev"
+    AGENT = "banodoco/astrid-agent"
+    RECORDS_SHA = "6bb40979ae781f17aeb5a6ee89c36cbd0e912bfc"  # RS1.15's landed row
+    AGENT_TIP = "2" * 40      # the product repository's reviewed head
+    AGENT_MERGE = "5" * 40    # the product plan PR's merge commit
+    MAIN_TIP = "6" * 40       # astrid-dev main after the records landing
+    PLAN = "# Demo\n\n**Status:** active\n\n## Completion\n\nProof.\n"
+
+    def complete(self, *, records_on_main):
+        """Run the plan-complete guard against Plan 125's recorded multi-repository shape."""
+        import otto_dev
+        from unittest import mock
+
+        calls = []
+
+        def api(method, path):
+            calls.append(path)
+            pull = re.fullmatch(r"/repos/([^/]+/[^/]+)/pulls/(\d+)", path)
+            if pull:
+                repository = pull[1]
+                return {"merged": True, "merge_commit_sha": self.AGENT_MERGE,
+                        "head": {"ref": "release/18/plan-125", "sha": self.AGENT_TIP,
+                                 "repo": {"full_name": repository}},
+                        "base": {"ref": "release/18/main", "repo": {"full_name": repository}}}
+            if path == f"/repos/{self.DEV}/git/ref/heads/main":
+                return {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.MAIN_TIP}}
+            comparison = re.fullmatch(
+                r"/repos/[^/]+/[^/]+/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1", path)
+            if comparison:
+                # The records repository's landed SHA is on main only in the first case.
+                base = comparison[1] if records_on_main else comparison[2]
+                return {"status": "ahead" if records_on_main else "diverged",
+                        "base_commit": {"sha": base}, "merge_base_commit": {"sha": base}}
+            comments = re.fullmatch(r"/repos/[^/]+/[^/]+/issues/\d+/comments\?per_page=100&page=1", path)
+            if comments:
+                # The plan's own board is readable and carries no MERGED post, so it closes
+                # nothing: `plan complete` only reads it for a close whose tick is not on main yet.
+                return []
+            raise AssertionError(f"unexpected API read {method} {path}")
+
+        ctx = SimpleNamespace(
+            workspace=SimpleNamespace(root=Path(".")), path=Path("plans/125-element-runtime-adapters"),
+            number=125, release=18, repository=self.DEV,
+            branch_record="banodoco/astrid-agent: release/18/plan-125 into release/18/main",
+            plan=self.PLAN, inputs="", tasks="", fields={"Status": "active"},
+            rows=[
+                SimpleNamespace(task_id="RS1.15",
+                                progress=f"[x] landed {self.DEV}@{self.RECORDS_SHA} on main; "
+                                         "proof https://github.com/banodoco/astrid-dev/actions/runs/1; "
+                                         "accepted receipt "
+                                         "https://github.com/banodoco/astrid-dev/issues/2795#issuecomment-1; "
+                                         "READY-PROOF none; claims left: record correction only; no code",
+                                outcome="", scope="plans/125-element-runtime-adapters/inputs.md"),
+                SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome="", scope=""),
+            ])
+        outcome = SimpleNamespace(error=None, calls=calls)
+        with mock.patch.object(otto_dev, "_dev_context", return_value=ctx), \
+                mock.patch.object(otto_dev, "_dev_board",
+                                  return_value={"number": 4088, "state": "open"}), \
+                mock.patch.object(otto_dev, "_dev_verified_review_record",
+                                  return_value=[(self.AGENT, self.AGENT_TIP)]), \
+                mock.patch.object(otto_dev, "_dev_api", side_effect=api):
+            try:
+                _, _, plan, evidence = otto_dev._dev_complete_state(
+                    SimpleNamespace(root=Path(".")),
+                    SimpleNamespace(pr=[f"https://github.com/{self.AGENT}/pull/901"]))
+            except ValueError as exc:
+                outcome.error = str(exc)
+            else:
+                outcome.plan, outcome.evidence = plan, evidence
+        return outcome
+
+    def test_a_records_repo_landed_row_on_main_completes(self):
+        # The row names the records repository, which is not in `Plans and order`; its landed SHA
+        # is verified on astrid-dev main and recorded as the same compare link.
+        outcome = self.complete(records_on_main=True)
+        self.assertIsNone(outcome.error)
+        self.assertIn(f"/repos/{self.DEV}/git/ref/heads/main", outcome.calls)
+        self.assertIn(f"https://github.com/{self.DEV}/compare/{self.RECORDS_SHA}...{self.MAIN_TIP}",
+                      outcome.evidence)
+        self.assertIn(f"https://github.com/{self.AGENT}/pull/901", outcome.evidence)
+        self.assertIn("**Status:** done", outcome.plan)
+
+    def test_a_records_repo_landed_sha_not_on_main_is_refused(self):
+        # A records SHA main does not hold still has to fail, not be waved through by the
+        # acceptance above.
+        outcome = self.complete(records_on_main=False)
+        self.assertIn("is not on main", outcome.error or "")
+
+
 class DevRetainedScratchTests(unittest.TestCase):
     def setUp(self):
         import otto_dev as dev

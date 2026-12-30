@@ -8636,12 +8636,19 @@ def _dev_complete_verify(workspace, args):
         raise ValueError(f"plan has unclosed rows: {', '.join(open_rows) or 'no task rows'}")
     board = _dev_board(ctx, allow_closed=True)
     pairs = _dev_branch_pairs(ctx)
+    records = ctx.repository.casefold()
     required = {repository: {} for repository in pairs}
 
     def require_source(repository, sha, description):
         repository = repository.casefold()
+        # A closed row may name the records repository (astrid-dev) directly: it lands its records
+        # on `main` and records no plan branch in `Plans and order` (`releases/<N>.md`: "astrid-dev
+        # records land on `main`"), so `pairs` lists only the plan's product repositories. Collect
+        # its source under its own key instead of refusing it; it is verified on `main` below.
         if repository not in required:
-            raise ValueError(f"{description}: no recorded plan branch for {repository}")
+            if repository != records:
+                raise ValueError(f"{description}: no recorded plan branch for {repository}")
+            required[repository] = {}
         required[repository].setdefault(sha, description)
 
     # Start every closed task's landing lookup together, then read each result in order below,
@@ -8776,6 +8783,15 @@ def _dev_complete_verify(workspace, args):
         tip = _dev_plan_contained_in(repository, branch, required[repository])
         links.append(f"https://github.com/{repository}/compare/"
                      f"{next(reversed(required[repository]))}...{tip}")
+    # A records-repository `landed <repo>@<40-hex> on main` row (RS1.15: `landed
+    # banodoco/astrid-dev@<sha> on main`) records no plan branch in `Plans and order`, so the loop
+    # above never reads it. When the plan records only product repositories, verify its collected
+    # sources on astrid-dev `main` directly and record the same compare link. A records repository
+    # already in `pairs` is handled above; a records SHA not on `main` still raises.
+    if records not in pairs and required.get(records):
+        tip = _dev_plan_contained_in(records, "main", required[records])
+        links.append(f"https://github.com/{records}/compare/"
+                     f"{next(reversed(required[records]))}...{tip}")
     # The CLI formerly required at least one plan PR. Only the Dev-only path above
     # can replace it with verified main ancestry. An empty evidence set cannot close.
     if not args.pr and (not dev_only or not links):
