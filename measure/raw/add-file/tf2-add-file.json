@@ -1,0 +1,348 @@
+{
+  "card": "TF-2 add-file",
+  "scenario": {
+    "id": "add-file",
+    "title": "Add file — until it appears; until its thumbnail and waveform show",
+    "kind": "conditional",
+    "measures": [
+      "until it appears: a real file drop → a new clip on the timeline",
+      "until its thumbnail shows: the dropped image’s <img data-loaded> inside its clip",
+      "until its waveform shows: the dropped audio’s [data-testid=\"timeline-audio-waveform\"]"
+    ],
+    "standInFor": [
+      "the venue cannot measure a landed drop: the fake Runtime serves no media route, so its fallback answers `GET /v1/projects/demo-project-id/media-selection` with HTTP 404 `not_found` (`src/test/fakeRuntimeRouter.ts`: \"It serves no timeline document\"; its last line is `No fake route for ${url.pathname}`), the dropped file's bytes never arrive, and the App shows its own `uploading-*` placeholder with no thumbnail and no waveform — the run records that refusal, never a number"
+    ],
+    "handler": "scripts/save-loop/drops.mjs gesture (dispatchFileDrop) → the fake Runtime media-import route"
+  },
+  "kind": "conditional",
+  "ranAs": "stand-in",
+  "measures": [
+    "until it appears: a real file drop → a new clip on the timeline",
+    "until its thumbnail shows: the dropped image’s <img data-loaded> inside its clip",
+    "until its waveform shows: the dropped audio’s [data-testid=\"timeline-audio-waveform\"]"
+  ],
+  "standInFor": [
+    "the venue cannot measure a landed drop: the fake Runtime serves no media route, so its fallback answers `GET /v1/projects/demo-project-id/media-selection` with HTTP 404 `not_found` (`src/test/fakeRuntimeRouter.ts`: \"It serves no timeline document\"; its last line is `No fake route for ${url.pathname}`), the dropped file's bytes never arrive, and the App shows its own `uploading-*` placeholder with no thumbnail and no waveform — the run records that refusal, never a number"
+  ],
+  "venueProbe": {
+    "mediaSelection": {
+      "method": "GET",
+      "path": "/v1/projects/demo-project-id/media-selection?asset=tf2-probe&generation_id=tf2-probe&variant_id=tf2-probe",
+      "status": 404,
+      "detail": "No fake route for /v1/projects/demo-project-id/media-selection"
+    }
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "image": "tf2-drop.jpg",
+    "audio": "tf2-drop.wav"
+  },
+  "runs": 5,
+  "records": [
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video"
+      ],
+      "addedIds": [
+        "uploading-1798648967523-tjb9",
+        "uploading-1798648967513-omto"
+      ],
+      "untilAppearsMs": 374.3000000715256,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30420.5,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60465.200000047684,
+      "run": 0,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ],
+      "removed": false
+    },
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798648967513-omto"
+      ],
+      "addedIds": [
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te"
+      ],
+      "untilAppearsMs": 293.2999999523163,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30315.600000023842,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60344.10000002384,
+      "run": 1,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ],
+      "removed": false
+    },
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798648967513-omto",
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te"
+      ],
+      "addedIds": [
+        "uploading-1798649089901-qw0d",
+        "uploading-1798649089899-cb3b"
+      ],
+      "untilAppearsMs": 280.39999997615814,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30287.899999976158,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60317.5,
+      "run": 2,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ],
+      "removed": false
+    },
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798648967513-omto",
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te",
+        "uploading-1798649089901-qw0d",
+        "uploading-1798649089899-cb3b"
+      ],
+      "addedIds": [
+        "uploading-1798649151029-wngu",
+        "uploading-1798649151027-gim8"
+      ],
+      "untilAppearsMs": 196.5,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30214,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60251,
+      "run": 3,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ],
+      "removed": false
+    },
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798649151029-wngu",
+        "uploading-1798648967513-omto",
+        "uploading-1798649151027-gim8",
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te",
+        "uploading-1798649089901-qw0d",
+        "uploading-1798649089899-cb3b"
+      ],
+      "addedIds": [
+        "uploading-1798649212204-5wov",
+        "uploading-1798649212201-7ics"
+      ],
+      "untilAppearsMs": 138.40000009536743,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30144.5,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60195.10000002384,
+      "run": 4,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ],
+      "removed": false
+    }
+  ],
+  "summary": {
+    "medianAppearsMs": 280.4,
+    "appearsSpreadMs": 235.9,
+    "medianThumbnailMs": null,
+    "thumbnailSpreadMs": null,
+    "medianWaveformMs": null,
+    "waveformSpreadMs": null,
+    "note": "stand-in: the thumbnail/waveform figures are the poll ceiling (ARRIVE_TIMEOUT_MS), not arrival times; even \"until it appears\" times the App's own optimistic uploading-* placeholder",
+    "pollCeilingMs": 30000
+  },
+  "controls": {
+    "noDrop": {
+      "before": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798649151029-wngu",
+        "uploading-1798649212204-5wov",
+        "uploading-1798648967513-omto",
+        "uploading-1798649151027-gim8",
+        "uploading-1798649212201-7ics",
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te",
+        "uploading-1798649089901-qw0d",
+        "uploading-1798649089899-cb3b"
+      ],
+      "after": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798649151029-wngu",
+        "uploading-1798649212204-5wov",
+        "uploading-1798648967513-omto",
+        "uploading-1798649151027-gim8",
+        "uploading-1798649212201-7ics",
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te",
+        "uploading-1798649089901-qw0d",
+        "uploading-1798649089899-cb3b"
+      ]
+    }
+  },
+  "limitations": [
+    "each arrival is measured from the drop, on the page clock, and is an upper bound at the poll cadence (50 ms)",
+    "the drop carries one JPEG (public/example-image1.jpg) and one WAV (public/audio-reactive-colour-tone.wav); the App decodes both, so a codec the bundled Chromium lacks would show as a timeout, not a number",
+    "the control is the seeded demo timeline; a fresh empty row is added (the toolbar's + Video) so the drop lands clear of the seeded clips, and the drop is undone between runs",
+    "the thumbnail figure is the dropped image's own load event (`img[data-loaded]`); the waveform figure is the audio's rendered overlay — neither is a paint time",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

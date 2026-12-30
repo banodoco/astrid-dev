@@ -24,17 +24,239 @@ Card `TF-3` of [Plan 86](../../plans/86-the-timeline-feels-fast/plan.md), releas
 
 | scenario | card | kind | runs | elapsed | cpu | junit |
 | --- | --- | --- | --- | --- | --- | --- |
-| tf1 | | | | (not run) | | |
-| tf21 | | | | (not run) | | |
+| [tf1](#tf1) | TF-1 | — | 5 | 2:10.55 | 64.25 s | [junit](raw/tf1/junit.xml) |
+| [tf21](#tf21) | TF-2.1 | — | — | — | — | [junit](raw/tf21/junit.xml) |
 | tf22 | | | | (not run) | | |
 | [open](#open) | TF-2 | — | 5 | 3:59.59 | 171.50 s | [junit](raw/open/junit.xml) |
 | [play](#play) | TF-2 | measure | 5 | 2:09.00 | 27.44 s | [junit](raw/play/junit.xml) |
 | [tf2-drag](#tf2-drag) | TF-2 | measure | 5 | 1:52.22 | 25.86 s | [junit](raw/tf2-drag/junit.xml) |
 | [zoom-scroll](#zoom-scroll) | TF-2 | measure | 5 | 1:10.33 | 21.89 s | [junit](raw/zoom-scroll/junit.xml) |
-| [add-file](#add-file) | TF-2 | — | — | — | — | [junit](raw/add-file/junit.xml) |
+| [add-file](#add-file) | TF-2 | conditional | 5 | 5:57.44 | 50.25 s | [junit](raw/add-file/junit.xml) |
 | [undo-redo](#undo-redo) | TF-2 | conditional | 5 | 2:01.22 | 28.49 s | [junit](raw/undo-redo/junit.xml) |
-| export | | | | (not run) | | |
+| [export](#export) | TF-2 | conditional | 5 | 0:51.87 | 18.57 s | [junit](raw/export/junit.xml) |
 | memory | | | | (not run) | | |
+
+## tf1
+
+**TF-1 playhead seek (ruler seek)** — card TF-1.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf1-playhead-seek.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `2.07 1.78 1.67 1/193 2021785`
+- start (UTC): 2026-12-30T16:48:46Z  ·  exit: 0
+- **elapsed (wall):** 2:10.55  ·  **processor time (user+sys):** 64.25 s (user 51.49 + sys 12.76)  ·  CPU%: 49%
+- kind: ``  ·  runs: 5
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-1 moving the playhead",
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "project": {
+    "id": "demo-project-id",
+    "timeline": "demo-timeline",
+    "note": "the small several-clip control"
+  },
+  "fps": 30,
+  "runs": 5,
+  "imageThreshold": 0.25,
+  "records": [
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 0,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 45223.89999997616,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 1013.3999999761581,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 0,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 46502.5,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 1050.1999999284744,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 1,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 48230.5,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 984.2999999523163,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 1,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 49466.699999928474,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 945.6000000238419,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 2,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 51095.799999952316,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 975.2999999523163,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 2,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 52325.699999928474,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 1137.7000000476837,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 3,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 54221.199999928474,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 1006.6000000238419,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 3,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 55492.699999928474,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 972.3999999761581,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 4,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 57238.59999990463,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 976.6000000238419,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 4,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 58530.59999990463,
+      "observedTime": 7,
+      "inputToPixelMatchMs": 1132.5,
+      "rmse": 0.07952888988623309,
+      "wrongRmse": 0.602767153135287,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 0,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 60437.799999952316,
+      "observedTime": 1,
+      "inputToPixelMatchMs": 887.1000000238419,
+      "rmse": 0.08081696532343813,
+      "wrongRmse": 0.6010577482027307,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "repeated",
+      "run": 0,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 61617.299999952316,
+      "observedTime": 1,
+      "inputToPixelMatchMs": 982.2000000476837,
+      "rmse": 0.08081696532343813,
+      "wrongRmse": 0.6010577482027307,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 1,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 63342.89999997616,
+      "observedTime": 1,
+      "inputToPixelMatchMs": 904.1999999284744,
+      "rmse": 0.08081696532343813,
+      "wrongRmse": 0.6010577482027307,
+ 
+... (truncated; full manifest in raw/)
+```
+
+**What this does not cover (from the manifest):**
+- inputToPixelMatchMs is an upper bound: the probe polls every 100 ms (the source probe's cadence)
+- the control is the seeded demo timeline; it carries no nested shot and no crossfade element, so those two kinds are exercised at the nearest representative media position (see each record's note)
+- the preview is image-only here: the demo's V2 clip is H.264, which Playwright's bundled Chromium cannot decode, so no target lands on it
+- references are decoded and compared with ffmpeg + a pure-JS RMSE; ImageMagick is not installed by focused-proof.yml
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
+
+Raw output: [`raw/tf1/`](raw/tf1/)
+
+## tf21
+
+**TF-2.1 keyboard seek** — card TF-2.1.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf21-keyboard-seek.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `2.26 2.02 1.78 1/195 2025291`
+- start (UTC): 2026-12-30T16:50:57Z  ·  exit: 
+- elapsed/cpu: (missing)
+
+Raw output: [`raw/tf21/`](raw/tf21/)
 
 ## open
 
@@ -834,8 +1056,167 @@ Raw output: [`raw/zoom-scroll/`](raw/zoom-scroll/)
 - build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
 - heavy project: **not exercised** (venue serves dev server + control only)
 - machine: `i-0696339a7844f2720`, nproc=2, load at start `4.54 3.40 1.97 1/194 2021266`
-- start (UTC): 2026-12-30T16:41:57Z  ·  exit: 
-- elapsed/cpu: (missing)
+- start (UTC): 2026-12-30T16:41:57Z  ·  exit: 0
+- **elapsed (wall):** 5:57.44  ·  **processor time (user+sys):** 50.25 s (user 42.26 + sys 7.99)  ·  CPU%: 14%
+- kind: `conditional`  ·  runs: 5
+- measures: until it appears: a real file drop → a new clip on the timeline; until its thumbnail shows: the dropped image’s <img data-loaded> inside its clip; until its waveform shows: the dropped audio’s [data-testid="timeline-audio-waveform"]
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 add-file",
+  "scenario": {
+    "id": "add-file",
+    "title": "Add file \u2014 until it appears; until its thumbnail and waveform show",
+    "kind": "conditional",
+    "measures": [
+      "until it appears: a real file drop \u2192 a new clip on the timeline",
+      "until its thumbnail shows: the dropped image\u2019s <img data-loaded> inside its clip",
+      "until its waveform shows: the dropped audio\u2019s [data-testid=\"timeline-audio-waveform\"]"
+    ],
+    "standInFor": [
+      "the venue cannot measure a landed drop: the fake Runtime serves no media route, so its fallback answers `GET /v1/projects/demo-project-id/media-selection` with HTTP 404 `not_found` (`src/test/fakeRuntimeRouter.ts`: \"It serves no timeline document\"; its last line is `No fake route for ${url.pathname}`), the dropped file's bytes never arrive, and the App shows its own `uploading-*` placeholder with no thumbnail and no waveform \u2014 the run records that refusal, never a number"
+    ],
+    "handler": "scripts/save-loop/drops.mjs gesture (dispatchFileDrop) \u2192 the fake Runtime media-import route"
+  },
+  "kind": "conditional",
+  "ranAs": "stand-in",
+  "measures": [
+    "until it appears: a real file drop \u2192 a new clip on the timeline",
+    "until its thumbnail shows: the dropped image\u2019s <img data-loaded> inside its clip",
+    "until its waveform shows: the dropped audio\u2019s [data-testid=\"timeline-audio-waveform\"]"
+  ],
+  "standInFor": [
+    "the venue cannot measure a landed drop: the fake Runtime serves no media route, so its fallback answers `GET /v1/projects/demo-project-id/media-selection` with HTTP 404 `not_found` (`src/test/fakeRuntimeRouter.ts`: \"It serves no timeline document\"; its last line is `No fake route for ${url.pathname}`), the dropped file's bytes never arrive, and the App shows its own `uploading-*` placeholder with no thumbnail and no waveform \u2014 the run records that refusal, never a number"
+  ],
+  "venueProbe": {
+    "mediaSelection": {
+      "method": "GET",
+      "path": "/v1/projects/demo-project-id/media-selection?asset=tf2-probe&generation_id=tf2-probe&variant_id=tf2-probe",
+      "status": 404,
+      "detail": "No fake route for /v1/projects/demo-project-id/media-selection"
+    }
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "image": "tf2-drop.jpg",
+    "audio": "tf2-drop.wav"
+  },
+  "runs": 5,
+  "records": [
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video"
+      ],
+      "addedIds": [
+        "uploading-1798648967523-tjb9",
+        "uploading-1798648967513-omto"
+      ],
+      "untilAppearsMs": 374.3000000715256,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30420.5,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60465.200000047684,
+      "run": 0,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ],
+      "removed": false
+    },
+    {
+      "beforeIds": [
+        "clip-hero",
+        "clip-title",
+        "clip-detail",
+        "clip-video",
+        "uploading-1798648967523-tjb9",
+        "uploading-1798648967513-omto"
+      ],
+      "addedIds": [
+        "uploading-1798649028734-17vu",
+        "uploading-1798649028739-13te"
+      ],
+      "untilAppearsMs": 293.2999999523163,
+      "thumbnailClipIds": [],
+      "untilThumbnailMs": 30315.600000023842,
+      "waveformClipIds": [],
+      "untilWaveformMs": 60344.10000002384,
+      "run": 1,
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Ab413d74459ce0f8ea10606be2a322e3c3c2bb100a54e61551783d4db2a83310b&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/runtime/v1/projects/demo-project-id/media-selection?asset=sha256%3Afa17b6d0dc1e6ca7aed9833b0ceded944644f12b22964f081d7a982427f8ac29&generation_id=generation-import-r3&variant_id=variant-import-r3",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1
+... (truncated; full manifest in raw/)
+```
+
+**What this does not cover (from the manifest):**
+- each arrival is measured from the drop, on the page clock, and is an upper bound at the poll cadence (50 ms)
+- the drop carries one JPEG (public/example-image1.jpg) and one WAV (public/audio-reactive-colour-tone.wav); the App decodes both, so a codec the bundled Chromium lacks would show as a timeout, not a number
+- the control is the seeded demo timeline; a fresh empty row is added (the toolbar's + Video) so the drop lands clear of the seeded clips, and the drop is undone between runs
+- the thumbnail figure is the dropped image's own load event (`img[data-loaded]`); the waveform figure is the audio's rendered overlay — neither is a paint time
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
 
 Raw output: [`raw/add-file/`](raw/add-file/)
 
@@ -1054,4 +1435,109 @@ Raw output: [`raw/add-file/`](raw/add-file/)
 - the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
 
 Raw output: [`raw/undo-redo/`](raw/undo-redo/)
+
+## export
+
+**TF-2 export (first frame / fps, conditional)** — card TF-2.
+
+- astrid-app commit: `0e89f06cee2006db8aaeaaf63c5efa66012af94e`
+- scenario file: `tf2-export.test.mjs`
+- build/launch: dev server (`npm run dev -- --mode test`) + fake Runtime; control project `demo-project-id` / timeline `demo-timeline`
+- heavy project: **not exercised** (venue serves dev server + control only)
+- machine: `i-0696339a7844f2720`, nproc=2, load at start `0.31 1.44 1.56 1/192 2021612`
+- start (UTC): 2026-12-30T16:47:54Z  ·  exit: 0
+- **elapsed (wall):** 0:51.87  ·  **processor time (user+sys):** 18.57 s (user 15.31 + sys 3.26)  ·  CPU%: 35%
+- kind: `conditional`  ·  runs: 5
+- measures: until the first frame: pressing Render → the renderer reports its first rendered frame; frames per second: rendered frames ÷ render seconds, from useClientRender.ts’s progress updates
+
+**Manifest (the five raw figures and the controls):**
+
+```json
+{
+  "card": "TF-2 export",
+  "scenario": {
+    "id": "export",
+    "title": "Export \u2014 until the first frame; frames per second for the renderer/codec/machine tested",
+    "kind": "conditional",
+    "measures": [
+      "until the first frame: pressing Render \u2192 the renderer reports its first rendered frame",
+      "frames per second: rendered frames \u00f7 render seconds, from useClientRender.ts\u2019s progress updates"
+    ],
+    "standInFor": [
+      "when the bundled Chromium exposes no H.264 WebCodecs encoder, the App\u2019s own renderer refuses the format; the run is recorded as a stand-in and the refusal message is quoted, not a silent pass"
+    ],
+    "handler": "src/tools/video-editor/hooks/useClientRender.ts (renderMediaOnWeb progress) \u2192 TimelineRenderControls.tsx"
+  },
+  "kind": "conditional",
+  "ranAs": "stand-in",
+  "measures": [
+    "until the first frame: pressing Render \u2192 the renderer reports its first rendered frame",
+    "frames per second: rendered frames \u00f7 render seconds, from useClientRender.ts\u2019s progress updates"
+  ],
+  "standInFor": [
+    "when the bundled Chromium exposes no H.264 WebCodecs encoder, the App\u2019s own renderer refuses the format; the run is recorded as a stand-in and the refusal message is quoted, not a silent pass"
+  ],
+  "venueProbe": {
+    "commit": {
+      "method": "POST",
+      "path": "/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+      "status": 500,
+      "detail": "unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit"
+    }
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline"
+  },
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "status": "stand-in",
+      "kind": "stand-in",
+      "reason": "the venue refuses the App's own timeline write: POST /v1/projects/demo-project-id/timelines/demo-timeline/commit \u2192 HTTP 500",
+      "control": {
+        "found": true,
+        "label": "Render",
+        "disabled": false,
+        "attributes": [],
+        "blocker": null
+      },
+      "refusal": "POST /v1/projects/demo-project-id/timelines/demo-timeline/commit \u2192 HTTP 500: unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit",
+      "venueProbe": {
+        "commit": {
+          "method": "POST",
+          "path": "/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500,
+          "detail": "unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit"
+        }
+      }
+    }
+  ],
+  "summary": {
+    "measured": 0,
+    "standIn": 1,
+    "indeterminate": 0,
+    "medianFps": null,
+    "fpsSpread": null
+  },
+  "limitations": [
+    "export is conditional: the App renders only when the bundled Chromium exposes an H.264 WebCodecs encoder; a venue without one records the App's own refusal as a named stand-in, not a number",
+    "progress is read from the Render control's own label (whole percent), so \"until the first frame\" is an upper bound at that granularity, and a very short render may report no intermediate percent at all",
+    "frames per second is the timeline's own frame count \u00f7 the render's wall seconds, for the renderer, codec and this machine only \u2014 it is not a cross-machine figure",
+    "the control is the seeded demo timeline; the renderer is @remotion/web-renderer in the bundled Chromium",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}
+```
+
+**What this does not cover (from the manifest):**
+- export is conditional: the App renders only when the bundled Chromium exposes an H.264 WebCodecs encoder; a venue without one records the App's own refusal as a named stand-in, not a number
+- progress is read from the Render control's own label (whole percent), so "until the first frame" is an upper bound at that granularity, and a very short render may report no intermediate percent at all
+- frames per second is the timeline's own frame count ÷ the render's wall seconds, for the renderer, codec and this machine only — it is not a cross-machine figure
+- the control is the seeded demo timeline; the renderer is @remotion/web-renderer in the bundled Chromium
+- the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control
+
+Raw output: [`raw/export/`](raw/export/)
 

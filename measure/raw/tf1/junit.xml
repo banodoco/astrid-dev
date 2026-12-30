@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="TF-1 moving the playhead: first and repeated seeks at five kinds of point, with the two falsifiability controls" time="129.314669" disabled="0" errors="0" tests="3" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five kinds of point, FIRST then REPEATED" time="74.200287" classname="test"/>
+		<testcase name="control: a deliberately slowed seek reads slower" time="3.672874" classname="test"/>
+		<testcase name="control: two unchanged runs read the same" time="3.233724" classname="test"/>
+	</testsuite>
+	<!-- manifest written to /tmp/tf3raw/tf1/tf1-playhead-seek.json -->
+	<!-- tests 4 -->
+	<!-- suites 0 -->
+	<!-- pass 4 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 130494.299503 -->
+</testsuites>
