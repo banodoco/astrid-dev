@@ -18,6 +18,10 @@ import subprocess
 from typing import Callable, Mapping
 from urllib.parse import urlsplit
 
+# The composition root: entering it wires the engine seams Otto's workspace reader
+# calls (``otto.core.engine_seams``). A library caller that never runs the CLI must
+# enter here first; it is an empty package on pins that predate the root.
+import otto.bootstrap  # noqa: F401
 from otto.config import DeclarationSourceMap, WorkspaceConfig, _read_validator
 from otto.ids import IdPolicy, _COMPONENT_PATTERNS, _IDENTITY_PATTERNS
 from otto.skills import SkillConfig
