@@ -10,7 +10,7 @@
 
 **Estimate:** 3–6 engineering days
 
-**Waiting on:** Release 18 lane launch, integrated shot contract and external host pins for the installed proof
+**Waiting on:** `RT-4`'s separately authorised real stock H3 job (Owner GPU gate). Its `$0` CPU integration proof is actionable now: `tests/integrations/test_retake_scene.py` is present on `banodoco/astrid-agent:release/19/plan-143` (blob `333f24d1e3a7bd3bc51c853a922d3db2fdcc069b`), with `RT-3b1`/`RT-3b2` landed as pack PRs `banodoco/poms_packs#9` and `banodoco/Steerable-Motion#127` (steerable-motion-orchestrator, 30 Dec 2026, [#4869](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8231359729)).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
