@@ -61,18 +61,21 @@ result; the full verbatim transcript is in [Legacy restore results](#legacy-rest
 
 ## Reviewed origin and distribution digests
 
-**Origin** — the upstream trees at `banodoco/Steerable-Motion@eb478967`, read with
-`git ls-tree`:
+**Origin** — the reviewed source, the upstream trees at `banodoco/Steerable-Motion@eb478967`, read with
+`git ls-tree`. The source is nested: the host is the repository root and the children sit under
+`subpacks/`. It has no `steerable_motion/`, `nkd/` or `dials/` directory, so it cannot be a group
+install's `commit`; see [source and distribution](installed-baseline.md#source-and-distribution-are-different-objects).
 
 | Origin subpath | Git tree id |
 | --- | --- |
+| repository root without `subpacks/`, `tests/` and `.gitignore` | `7e0ec79a147cf062f1d7b160725962a419d21ed1` |
 | `subpacks/nkd` | `f8ea78702a1ef97feb098185ab070ae8e271158b` |
 | `subpacks/dials` | `3f029d0d23af394c5cf00282ccb76767dec653e7` |
 
-**Distribution** — the flat snapshots the Agent installs, re-measured here with
+**Distribution (historical EX-5 receipt)** — the flat snapshots the Agent installs, re-measured here with
 `astrid.core.pack.identity.pack_digest` (`pack-tree-v1`) at the EX-5 commit
-`3e4683a2aed77e88105535ef8d39922dd29b9046` and compared to
-[installed-baseline.json](installed-baseline.md#revisions-and-at-commit-digests):
+`3e4683a2aed77e88105535ef8d39922dd29b9046` and compared to the baseline published there
+([installed-baseline.md](installed-baseline.md#revisions-and-at-commit-digests)):
 
 | Pack | Source | `pack-tree-v1` digest | Git tree id | Files | Matches baseline |
 | --- | --- | --- | --- | --- | --- |
@@ -80,10 +83,30 @@ result; the full verbatim transcript is in [Legacy restore results](#legacy-rest
 | `nkd` | `tests/packs/h3_av/fixtures/stock_bundle/nkd` | `6762afcf0864eacce30c68268d5703d1e2d0626cc5cf0d75940bcc8122e57d32` | `b7e1c143a65e9e20b87cf18dbdb2d0f8bc3e9b88` | 9 | yes |
 | `dials` | `tests/packs/h3_av/fixtures/stock_bundle/dials` | `6b68d1a6d93638e36651d2d2532c2f47030cb866c8fcac2f00ad840d25f7910c` | `da60c24d1a26aee50894c1fcf523c252ed60d89a` | 6 | yes |
 
-Group tree id (the same-commit pin over all three): `e22172328990c17255025510acce0c9be94180df`.
-The host digest excludes child source by construction; `nkd` and `dials` carry the two host
-admission changes recorded in `fixtures/stock_bundle/source.json`. Every digest above equals the
-published baseline, so the distribution is the reviewed origin at one commit.
+EX-5 group tree id (the group pin over all three): `e22172328990c17255025510acce0c9be94180df`.
+The host digest excludes child source by construction. `nkd` and `dials` are modified source: they
+differ from the origin trees in the pack-local tests they omit and in the admission changes recorded
+in `fixtures/stock_bundle/source.json` (`nkd.yaml` fields, and for `dials` the removed
+`comfy_nodes/` loader and its `pack.yaml` resource). Those are the only differences, so the children
+admit with no unrecorded edit. Every digest above equals the baseline published at EX-5; at that
+receipt the host is the origin root projection exactly, and the children are the origin
+trees with the recorded edits, not the origin trees themselves.
+
+**Current EX-13 group.** The Agent's baseline now publishes group tree
+`ee5b8b02e0aef42f06aa22ef899eac2d27d00c42` (`installed-baseline.json` sha256
+`f6003cfa50024bc6e6deec310da16814449c07f5857d46f0f1c60a96f8a454dd`, plan-branch head `e2a369ced`).
+Only the host differs from the EX-5 group: tree `791e37a72ae1346ec3533a9fd0d94a4860c65b6a`, digest
+`3c09a0485b953f9a21208bcc3d2f9e29074d1b087f64b0a74912c5819a9714a1` (EX-13 provider-schema overlay
+and the EX-15 accessor); `nkd` and `dials` are unchanged. The EX-5 group `e22172…` stays the
+historical receipt and must not be read as, or substituted for, the EX-13 group.
+
+**Recorded flat distribution.** The installable revision is `f21d8bc1bb88109a1c18d2d6762c09c528b84b93`
+(R1.1-agent, Agent `1383a7d4221d768f500ef510f9fac5e9fac41359`): one root commit holding only
+`steerable_motion/`, `nkd/` and `dials/`, tree `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, so it carries the
+EX-13 digests above (`3c09a048…`, `6762afcf…`, `6b68d1a6…`) and not the EX-5 host digest. The EX-5 group
+`e22172…` has no distribution commit and is the historical receipt only. Retrieve it with
+`python -m tests.packs.h3_av.stock_bundle DEST`; it is immutable by id and not yet hosted under a
+repository name ([installed-baseline.md](installed-baseline.md#revisions-and-at-commit-digests)).
 
 ## Hook revision
 
@@ -184,11 +207,13 @@ pins from [installed-baseline.json](installed-baseline.md#revisions-and-at-commi
 `tests/packs/h3_av/stock_bundle.py`; this file records the paths and digests so the handoff is
 readable without the Agent checkout.
 
-**The stock fixture** (the flat host snapshot a consumer installs):
+**The stock fixture** (the flat host snapshot a consumer installs), as recorded at EX-5:
 
 - `tests/fixtures/steerable_motion/steerable_motion` — 86 files, `pack-tree-v1`
   `c7ba194b980654123244442120446f54a580890198496e65941a8c19f694cf90`, tree
-  `7e0ec79a147cf062f1d7b160725962a419d21ed1`.
+  `7e0ec79a147cf062f1d7b160725962a419d21ed1`. At the current EX-13 baseline the same path is tree
+  `791e37a72ae1346ec3533a9fd0d94a4860c65b6a`, digest
+  `3c09a0485b953f9a21208bcc3d2f9e29074d1b087f64b0a74912c5819a9714a1`.
 
 **The fixtures its tests pin to** (the child snapshots and the published baseline):
 
@@ -198,16 +223,25 @@ readable without the Agent checkout.
 - `tests/packs/h3_av/fixtures/stock_bundle/dials` — 6 files, `pack-tree-v1`
   `6b68d1a6d93638e36651d2d2532c2f47030cb866c8fcac2f00ad840d25f7910c`, tree
   `da60c24d1a26aee50894c1fcf523c252ed60d89a`.
-- `tests/packs/h3_av/fixtures/stock_bundle/source.json` — the two child admission changes.
+- `tests/packs/h3_av/fixtures/stock_bundle/source.json` — the recorded child admission changes.
 - `tests/packs/h3_av/fixtures/installed-baseline.json` — the one published baseline
-  (`astrid.installed-stock-baseline/v1`), sha256
-  `f22bc1728097982e2a34878718b5349272a0515e7504c968958ab0c0aa3f26d5`; group tree
-  `e22172328990c17255025510acce0c9be94180df`.
-- `tests/packs/h3_av/stock_bundle.py` — `resolve(consumer)` and `pinned_manifest(source, consumer)`.
+  (`astrid.installed-stock-baseline/v1`). At EX-5: sha256
+  `f22bc1728097982e2a34878718b5349272a0515e7504c968958ab0c0aa3f26d5`, group tree
+  `e22172328990c17255025510acce0c9be94180df`. EX-13 (plan-branch head `e2a369ced`): sha256
+  `f6003cfa50024bc6e6deec310da16814449c07f5857d46f0f1c60a96f8a454dd`, group tree
+  `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`. Now (R1.1-agent, Agent `1383a7d4`): sha256
+  `d964c327fde8dde630a7961cdebe26ce6a71250f6fbae13c9f7b0c1a30655ee6`, the same digests and group tree
+  plus the `distribution` block recording commit `f21d8bc1bb88109a1c18d2d6762c09c528b84b93`.
+- `tests/packs/h3_av/stock_bundle.py` — `resolve(consumer)`, `distribution_manifest(source, consumer)`
+  (the install manifest), `materialize(DEST)` (rebuilds the distribution) and `pinned_manifest(source,
+  consumer)` (scratch-commit scenarios only).
 
 The four Release 18 consumers resolve their rows from these files:
 `plan-140/SM-10a`, `plan-140/SM-17`, `plan-142/PK-4a`, `plan-143/RT-3a` — each the host, `nkd`
-and `dials` at `eb478967`. Plan 144 CP-8 reads the same pins through
+and `dials` as flat packs of the recorded distribution commit `f21d8bc1bb88109a1c18d2d6762c09c528b84b93`
+(tree `ee5b8b02e0aef42f06aa22ef899eac2d27d00c42`, the EX-13 group), with `repo` and `commit` taken from
+`installed-baseline.json` `distribution` and never from a scratch `StockSource`. The reviewed source
+`eb478967` is its provenance, not an installable commit. Plan 144 CP-8 reads the same pins through
 [installed-baseline.md](installed-baseline.md#what-plan-144-cp-8-consumes) and stages Tessera as
 a fifth default; `ramp`, `context_smashing` and `tessera` stay excluded here.
 
@@ -221,5 +255,8 @@ a fifth default; `ramp`, `context_smashing` and `tessera` stay excluded here.
 - RAMP and Context Smashing pins are Plan 140's; Tessera is Plan 144's; the poms_packs flat
   release and the default bundle snapshot are PK-10's. Publication, the `legacy/comfyui` branch,
   the release tag and the Manager retirement are owner-only (EX-2a).
+- The recorded flat distribution `f21d8bc1bb88109a1c18d2d6762c09c528b84b93` is an immutable commit id,
+  rebuilt by `python -m tests.packs.h3_av.stock_bundle DEST` at Agent `1383a7d4`; it is not hosted under
+  a repository name. Hosting it must reproduce the same id.
 - The installed journey, the lane join and the plan's independent review (`R`, 0 of 1 rounds)
   remain with the orchestrator.
