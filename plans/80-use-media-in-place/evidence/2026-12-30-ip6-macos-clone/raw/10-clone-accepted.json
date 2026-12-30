@@ -1,0 +1,99 @@
+{
+  "clone_route": "accepted",
+  "exists": true,
+  "identity_after": {
+    "dev": 16777231,
+    "ino": 3155067,
+    "mtime_ns": 1798600237489305708,
+    "size": 69011
+  },
+  "identity_before": {
+    "dev": 16777231,
+    "ino": 3155067,
+    "mtime_ns": 1798600237489305708,
+    "size": 69011
+  },
+  "result": {
+    "data": {
+      "actor_id": "owner",
+      "asset_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+      "duration_seconds": 2.0,
+      "entry": {
+        "filename": "clip.mp4",
+        "media_type": "video/mp4",
+        "object_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+        "size": 69011
+      },
+      "filename": "clip.mp4",
+      "generation_id": "generation-task-7b1719c6150a4671accadb9391539b85",
+      "height": 240,
+      "import_operation_id": "ip6-macos-clone-probe-1",
+      "mime_type": "video/mp4",
+      "project": "b6420a194e3046a3b369d40a8f8f4a27",
+      "provenance": {
+        "actor_id": "owner",
+        "import_operation_id": "ip6-macos-clone-probe-1",
+        "origin": "imported",
+        "source": "external_upload"
+      },
+      "provider": "runtime",
+      "size": 69011,
+      "status": "completed",
+      "task_id": "7b1719c6150a4671accadb9391539b85",
+      "transfer": "cloned",
+      "variant_id": "initial-58794926305272bf09fa523eeabd16da4bb97f98def2025827ab43b3aefddaf4",
+      "width": 320
+    },
+    "receipt": {
+      "command_kind": "media.import",
+      "created_at": "2026-12-30T03:10:37.762+00:00",
+      "event_ids": [],
+      "idempotency_key": "ip6-macos-clone-probe-1",
+      "project_id": "b6420a194e3046a3b369d40a8f8f4a27",
+      "project_seq": [
+        27,
+        27
+      ],
+      "receipt_id": "txn-4428b4ba5d9b4c9b8d64814d3470c345",
+      "request_hash": "1a891ac20de7e785deb414e7959adabafda0e05426896f60f895ad1574e49757",
+      "result": {
+        "actor_id": "owner",
+        "asset_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+        "duration_seconds": 2.0,
+        "entry": {
+          "filename": "clip.mp4",
+          "media_type": "video/mp4",
+          "object_id": "sha256:44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+          "size": 69011
+        },
+        "filename": "clip.mp4",
+        "generation_id": "generation-task-7b1719c6150a4671accadb9391539b85",
+        "height": 240,
+        "import_operation_id": "ip6-macos-clone-probe-1",
+        "mime_type": "video/mp4",
+        "project": "b6420a194e3046a3b369d40a8f8f4a27",
+        "provenance": {
+          "actor_id": "owner",
+          "import_operation_id": "ip6-macos-clone-probe-1",
+          "origin": "imported",
+          "source": "external_upload"
+        },
+        "provider": "runtime",
+        "size": 69011,
+        "status": "completed",
+        "task_id": "7b1719c6150a4671accadb9391539b85",
+        "transfer": "cloned",
+        "variant_id": "initial-58794926305272bf09fa523eeabd16da4bb97f98def2025827ab43b3aefddaf4",
+        "width": 320
+      }
+    }
+  },
+  "source": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/probe/clip.mp4",
+  "source_sha256_after": "44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+  "source_sha256_before": "44aa29b75d25d484602280ef1bbf60e025c64dfb427dde7ea17521e33d12deb3",
+  "staging_after": [],
+  "staging_before": [],
+  "store_allocated_after_bytes": 360448,
+  "store_allocated_before_bytes": 290816,
+  "transfer": "cloned"
+}

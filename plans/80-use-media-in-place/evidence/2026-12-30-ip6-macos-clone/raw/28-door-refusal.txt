@@ -1,0 +1,7 @@
+$ curl -X POST http://127.0.0.1:49225/api/runtime/v1/projects/b6420a194e3046a3b369d40a8f8f4a27/media-imports/clones -H 'Origin: https://astrid.haus'  # clone route (deliberately off the door allowlist)
+HTTP 404
+{"error": "route_not_allowed"}
+
+$ curl -X GET http://127.0.0.1:49225/api/runtime/v1/realm -H 'Origin: https://astrid.haus'  # allow-listed route, for contrast
+HTTP 200
+{"created_at": "2026-12-30T03:10:21.684+00:00", "display_name": "Workspace", "lifecycle_version": 1, "realm_id": "a466826028ef4fc185b9daa30f882d38", "state": "active", "tombstoned_at": null, "version": 1}

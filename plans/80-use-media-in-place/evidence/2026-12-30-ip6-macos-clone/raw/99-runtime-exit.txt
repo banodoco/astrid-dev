@@ -1,0 +1,1 @@
+the Runtime was still serving when the pass ended; the harness then stopped it (exit 0)

@@ -1,0 +1,251 @@
+[
+  {
+    "case": "relative-path",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "validation_error",
+    "details": {},
+    "identity": {
+      "dev": 1,
+      "ino": 1,
+      "mtime_ns": 1,
+      "size": 1
+    },
+    "left_nothing_behind": true,
+    "message": "clone source must be an absolute path",
+    "path": "clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "missing-file",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 1,
+      "ino": 1,
+      "mtime_ns": 1,
+      "size": 1
+    },
+    "left_nothing_behind": true,
+    "message": "clone source is unreadable: No such file or directory",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/nope.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "directory",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155081,
+      "mtime_ns": 1798600237896598166,
+      "size": 64
+    },
+    "left_nothing_behind": true,
+    "message": "clone source must be a regular file",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/folder.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "symlink",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155079,
+      "mtime_ns": 1798600237896451666,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "clone source is unreadable: Too many levels of symbolic links",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/link.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "fifo",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155082,
+      "mtime_ns": 1798600237896683874,
+      "size": 0
+    },
+    "left_nothing_behind": true,
+    "message": "clone source must be a regular file",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/pipe.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "unreadable",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-unreadable",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155083,
+      "mtime_ns": 1798600237896805583,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "clone source is unreadable: Permission denied",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/denied.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "identity-mismatch",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "source-changed",
+    "details": {},
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155079,
+      "mtime_ns": 1798600237896451667,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "clone source changed since it was observed",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "too-large",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "too-large",
+    "details": {
+      "limit_bytes": 200000,
+      "size_bytes": 1406802
+    },
+    "identity": {
+      "dev": 16777231,
+      "ino": 3154934,
+      "mtime_ns": 1798600227560160999,
+      "size": 1406802
+    },
+    "left_nothing_behind": true,
+    "message": "clone source exceeds 200000 byte limit",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/media/big/clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  },
+  {
+    "case": "expected-digest",
+    "catalog_after": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "catalog_before": {
+      "generations": 5,
+      "objects": 6,
+      "variants": 5
+    },
+    "code": "conflict",
+    "details": {
+      "actual": "1d5646d579ebdc96d038492bf185c3f9dc7f3804ee93353656a6b7a085155de8",
+      "expected": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "identity": {
+      "dev": 16777231,
+      "ino": 3155079,
+      "mtime_ns": 1798600237896451666,
+      "size": 70054
+    },
+    "left_nothing_behind": true,
+    "message": "content hash does not match expected digest",
+    "path": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/boundary/clip.mp4",
+    "refused": true,
+    "staging_after": [],
+    "staging_before": []
+  }
+]
