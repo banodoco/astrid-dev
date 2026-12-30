@@ -2225,6 +2225,9 @@ class TaskDispatchTests(unittest.TestCase):
             d.free_window(7200)
 
     def test_preflight_then_one_pass_and_no_repeat_on_stale_queue(self):
+        self.permit["brief_sha256"] = self.report["brief_sha256"] = hashlib.sha256(b"").hexdigest()
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.stub(d, "rest", {"content": ""})
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         self.stub(d, "prepare", self.job)

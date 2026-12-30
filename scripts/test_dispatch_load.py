@@ -1,9 +1,11 @@
 """Offline load and contention tests for the shared dispatcher state directory."""
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 from threading import Barrier, Event
@@ -37,6 +39,7 @@ class DispatchLoadTests(unittest.TestCase):
         self.stub(d, "claim", self.claim)
         self.stub(d.shutil, "which", lambda name: name)
         self.stub(d, "command", self.models)
+        self.stub(d, "rest", self.read_brief)
         self.stub(d.runner, "load_card_spec", lambda root, plan, card, **kw: self.specs[plan, card])
         self.stub(d.runner, "run_card", self.work)
         self.stub(d.dev, "_dev_context", lambda ws, args: self.plans[int(args.plan)])
@@ -53,6 +56,12 @@ class DispatchLoadTests(unittest.TestCase):
         p = patch.object(module, name, value)
         p.start()
         self.addCleanup(p.stop)
+
+    def read_brief(self, endpoint):
+        prefix = f"repos/{d.runner.RECORDS_PROOF_REPO}/contents/"
+        self.assertTrue(endpoint.startswith(prefix) and endpoint.endswith("?ref=main"))
+        path = self.root / endpoint.removeprefix(prefix).removesuffix("?ref=main")
+        return {"content": base64.b64encode(path.read_bytes()).decode()}
 
     def models(self, *args):
         self.assertEqual(args, ("codex", "debug", "models"))
@@ -91,7 +100,7 @@ class DispatchLoadTests(unittest.TestCase):
                 card = f"C-{i}"
                 rows.append(SimpleNamespace(task_id=card, route=route, outcome="", scope="", depends_on="—"))
                 self.specs[str(n), card] = replace(template, lane=name, plan=str(n), card=card,
-                                                   route=route, board_number=n)
+                                                   route=route, board_number=n, brief_path=path.as_posix())
                 key = f"{n}/{card}"
                 cards[key] = dict(repo=template.repo, paths=[(paths or {}).get(key, key)], claims_left="none")
         permit = self.root / f"{name}.permit"
@@ -261,13 +270,28 @@ class DispatchLoadTests(unittest.TestCase):
         self.state.mkdir()
         d.announce_consumer(self.state, args.native_relay_agent, lane=args.lane, model="fixture-x")
 
-        def worker(*, native_handoff, **kwargs):
+        # The real relay runs outside the parent's patches. Only serve the live
+        # brief read, so this test never reaches the host's GitHub client.
+        endpoint = f"repos/{d.runner.RECORDS_PROOF_REPO}/contents/{self.plans[142].lane_path}?ref=main"
+        gh = self.root / "gh"
+        gh.write_text(f"""#!/bin/sh
+set -eu
+test "$*" = 'api {endpoint}'
+echo '{json.dumps(self.read_brief(endpoint))}'
+""")
+        gh.chmod(0o700)
+        self.enterContext(patch.dict(os.environ, PATH=f"{self.root}{os.pathsep}{os.environ['PATH']}"))
+
+        def worker(*, native_handoff, on_start, plan, card, **kwargs):
+            on_start("a" * 40)
             prompt = self.root / "prompt.txt"
             prompt.write_text("offline prompt")
             reply = native_handoff(prompt, self.root, time.monotonic() + 15)
             self.assertEqual(reply.strip(), "offline reply")
-            return self.work(**kwargs)
+            self.boards[int(plan)][card]["state"] = "proof"
+            return dict(status="READY-PROOF")
 
+        self.stub(d, "acknowledge", lambda *a: "reservation")
         self.stub(d.runner, "run_card", worker)
         # Reproduce the 20:16 collision, then let the previous pass finish. The worker is
         # a local shell fixture whose whole lifetime is within this test.
