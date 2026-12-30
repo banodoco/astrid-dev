@@ -247,15 +247,18 @@ def _result_lines(path):
             if m and line not in seen:
                 seen.add(line)
                 got.append(("FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"))
-        ids = {node for _, node in got}
+        # A row is a (status, id) pair: a test that fails in call and errors in teardown prints a FAILED and an ERROR
+        # row for one id and the result line counts both, while a pass read from both its progress line and its -rA
+        # summary row is one pair.
+        rows = set(got)
         want = _counted_tests(lines[end])
-        if len(ids) != want:
+        if len(rows) != want:
             # Gap 2: a run that reports tests on its result line but prints no id for them, or prints ids that
             # do not add up to its result line, is bad input: an id could be failing or missing unseen (for
             # example the installed-wheel step, lanes.yml:515, -q without -rA).
             raise TruncatedLog(
                 f"{path}: the run ending at line {end + 1} reports {want} test(s) on its result line but "
-                f"{len(ids)} id(s) were read \u2014 run pytest with -rA")
+                f"{len(rows)} id(s) were read \u2014 run pytest with -rA")
         yield from got
 
 
