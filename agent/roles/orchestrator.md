@@ -72,6 +72,8 @@ For a silent manager, [supervise the run](orchestrator/supervise-check-in.md#pro
 
 Coordinate but do not assume a manager's execution or owner powers.
 
+**Management is yours; engineering is delegated.** Run authorized management actions yourself. Engineering investigation and implementation go to a worker or one Fix Manager under [the routing rule](../shared/workstreams/check-in.md#own-the-outcome-delegate-the-engineering). Reuse the live dispatcher and never start a competing one. A missing heartbeat is not a vacancy. Never edit, on your own authority, the machinery that supervises you — the code or settings of its dispatcher, controller, scheduler, permit checks or credentials — send that change to its owner. Renewing a permit is management, not an edit. Renew only through an existing authorized procedure, within the grant and unchanged scope; otherwise request renewal.
+
 **Who decides what** (one table, for every level: decide what is yours and record it; send up only what is above you):
 
 <!-- block:who-decides:start -->
