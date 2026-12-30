@@ -1753,8 +1753,27 @@ def focus_result(spec, holder, branch, base, head, selectors, run_id, reason="",
                 post=format_board_post(spec, holder, kind, body), **({"reason": reason} if reason else {}))
 
 
+PROVIDER_400 = "provider-400"  # The worker's model provider refused the request itself, deterministically.
+_PROVIDER_400 = re.compile(
+    r"(?i)\b(?:http(?:/\d(?:\.\d)?)?|status(?: code)?|error(?: code)?)\b[\s:=\"']*400\b"
+    r"|\b400 bad request\b|\binvalid_request_error\b")
+
+
+def provider_answered_400(*texts) -> bool:
+    """Whether a worker's own output shows its model provider answering HTTP 400. Only a worker
+    process's output is read here, never a `gh` or `git` call's: a GitHub 400 says nothing of the
+    worker's model route."""
+    return any(_PROVIDER_400.search(text or "") for text in texts)
+
+
 class _WorkerBlocked(Exception):
-    """A safe, local reason for refusing to publish the worker's result."""
+    """A safe, local reason for refusing to publish the worker's result.
+
+    `error_class` is a fixed, sanitized label for a failure a later pass may act on, never text."""
+
+    def __init__(self, message="", error_class=None):
+        super().__init__(message)
+        self.error_class = error_class
 
 
 class _StartRefused(_WorkerBlocked):
@@ -2067,6 +2086,8 @@ def _run_deepseek_flash(worktree: Path, prompt_text: str, binding: dict, timeout
     if result.charge is None:
         raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
                              "before the next attempt")
+    if result.error and str(result.error.get("errorStatus")) == "400":
+        raise _WorkerBlocked("DeepSeek Flash provider answered HTTP 400", PROVIDER_400)
     if model == modal.MANAGED_DEEPSEEK_MODEL and result.models != [model]:
         raise _WorkerBlocked("missing or mismatched managed DeepSeek model in OMP events")
     return result.exit_code, result.final_text
@@ -2187,6 +2208,7 @@ def run_card(
     start_time = time.monotonic()
     stage = "fetch"
     base_sha = head_sha = ""
+    error_class = None
     created = pushed = awaiting_agent = retain = False
     steps = 0
     try:
@@ -2309,7 +2331,8 @@ def run_card(
                 if provider == "codex" and not steps and re.search(
                         r"\b401\s+Unauthorized\b", (proc.stderr or "") + "\n" + proc.stdout, re.I):
                     raise _WorkerBlocked("codex exec returned HTTP 401, verify worker sign-in before retrying")
-                raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})")
+                raise _WorkerBlocked(f"{stage} failed (exit {proc.returncode}, steps={steps})",
+                                     PROVIDER_400 if provider_answered_400(proc.stderr, proc.stdout) else None)
 
         stage = "checking worker changes"
         head_sha = _run([*git, "rev-parse", "HEAD"]).stdout.strip()
@@ -2430,6 +2453,7 @@ def run_card(
                     elapsed_seconds=round(time.monotonic() - start_time, 1))
     except _WorkerBlocked as exc:
         reason = str(exc)
+        error_class = exc.error_class
     except subprocess.TimeoutExpired:
         if stage in {"start acknowledgement", "rechecking reservation", "board post", "records proof or board post"}:
             raise
@@ -2469,6 +2493,8 @@ def run_card(
     result = {"status": "BLOCKED", "reason": reason, "steps": steps, "head_sha": head_sha,
               "base_sha": base_sha, "elapsed_seconds": round(time.monotonic() - start_time, 1),
               "post": post_text}
+    if error_class:
+        result["error_class"] = error_class
     if created and worktree_path.exists():
         result["worktree"] = str(worktree_path)
     return publish_result(spec, result, no_post, before_post)

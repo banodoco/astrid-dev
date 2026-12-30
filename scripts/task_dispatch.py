@@ -2453,7 +2453,7 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
                            holder=job, prior_work=prior_work(job, child, state_dir, base_dir))
     # The breaker judges the whole card: one finished attempt, whichever repository ended it.
     dispatch_breaker.observe(state_dir, f"{job.spec.plan}/{job.spec.card}", f"{job.provider}/{job.model}",
-                             result.get("status"), result.get("reason"))
+                             result.get("status"), result.get("reason"), error_class=result.get("error_class"))
     return result
 
 
@@ -2509,7 +2509,18 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             # A same-holder recovery continues under the open reservation whose first start already
             # acknowledged `fork_base` under the same marker; re-acknowledging `retry_tip` collides
             # with `_dev_comment`'s marker-content guard and disagrees with `state["base"]`.
-            reservation_id = acknowledge(job, job.fork_base if (job.recovery and job.fork_base) else sha)
+            # The ACK names the reservation it answers. Check the original attempt and reservation
+            # generation again at the post itself, not only at the guard above, and once more after
+            # it: a holder name released and reclaimed in between is a different reservation.
+            def bound():
+                authorize()
+                if holder.generation:
+                    guard_worker()
+
+            with dispatch_guard.checking(bound):
+                reservation_id = acknowledge(job, job.fork_base if (job.recovery and job.fork_base) else sha)
+            if holder.generation:
+                guard_worker()
         # This is per repository, including `also` workers with no ACK of their own.
         # The first ACK itself can take long enough for the grant to be withdrawn.
         dispatch_guard.check()
@@ -2616,7 +2627,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         status = "RECONCILE" if result.get("post_failed") else result["status"]
         fields = {k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree",
                                          "run_id", "run_url", "proof_event", "records_pr", "run_ids",
-                                         "post_failed", "comment", "scope_review") if k in result}
+                                         "post_failed", "comment", "scope_review", "error_class") if k in result}
     except Exception as exc:
         top = holder_row(state_dir, holder)
         prior = top if child is None else top.get("also", {}).get(spec.repo, {})
@@ -3308,9 +3319,14 @@ def check_recovery_evidence(row, clone, spec):
         entries = data.get("attempts") if isinstance(data, dict) else None
         if not isinstance(entries, dict) or any(not isinstance(entry, dict) for entry in entries.values()):
             raise ValueError("spend ledger is unverified")
-        if any(entry.get("label") == row["holder"] and entry.get("state") != "settled"
-               for entry in entries.values()):
+        # A ledger-bound worker proves it spent nothing more only by its own spend record, settled
+        # with a charge. An empty, unrelated or half-written ledger proves nothing.
+        own = [entry for entry in entries.values() if entry.get("label") == row["holder"]]
+        if any(entry.get("state") != "settled" for entry in own):
             raise ValueError("charge is unresolved, reconcile the spend ledger")
+        if not own or any(type(entry.get("charge")) not in (int, float) or entry["charge"] < 0
+                          or not math.isfinite(entry["charge"]) for entry in own):
+            raise ValueError("spend ledger holds no settled record of this attempt")
     if row.get("ledger_settled"):
         raise ValueError("check the prior estimated charge before recovery")
     if work := retained_work(clone, spec, row):
@@ -6124,6 +6140,7 @@ def dispatch_tick(args, attempts):
         snapshot = SimpleNamespace()
         report = queue(args, permit, snapshot=snapshot)
         recovery_holds = []
+        rejected = {}
         if args.execute and guarded and report.get("mode") == "programmatic" and report.get("session"):
             validate_permit(permit, report)
             check_permit(args, permit)
@@ -6144,6 +6161,9 @@ def dispatch_tick(args, attempts):
                         recovery_holds.append(f"{key}: verify the exact board RELEASE before replacement")
                 except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError) as exc:
                     recovery_holds.append(f"{key}: {reason(exc)}")
+                    # An earlier pass may have left this card's journal `ready`. Fresh evidence that
+                    # rejects the recovery outranks it: nothing may claim or launch the card now.
+                    rejected[key] = reason(exc)
             if changed:
                 report = queue(args, permit, snapshot=snapshot)
             report["holds"].extend(recovery_holds)
@@ -6244,6 +6264,8 @@ def dispatch_tick(args, attempts):
                 plan, card, target = report["candidates"][len(jobs)]
                 key = plan + "/" + card
                 try:
+                    if key in rejected:
+                        raise ValueError(f"guarded recovery was rejected this pass: {rejected[key]}")
                     job = prepare(key, target, permit, args)
                     # A route the provider keeps refusing, or a card that keeps failing the same way, stops
                     # here and nowhere else: the other cards of the lane still start.

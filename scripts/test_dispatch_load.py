@@ -172,29 +172,59 @@ class DispatchLoadTests(unittest.TestCase):
                               ("C-2", "gcp-native/gemini-4-neon", "high", "native")])
 
     def test_provider_400_quarantines_the_route_and_repeats_stop_one_card_not_the_lane(self):
-        """A route the provider refuses is held at admission, with the lane's other routes untouched."""
+        """What a real runner result carries (`error_class`, a sanitized label) is what the breaker acts on."""
         args = self.lane("breaker", {101: "NN", 102: "N"})
         args.limit = 1
         started = []
+        outcome = {}
 
         def failing(*, plan, card, on_start, **kw):
             on_start("a" * 40)
             started.append(f"{plan}/{card}")
-            return dict(status="BLOCKED", reason="provider returned HTTP 400 invalid_request_error for request 8f3a9c1d")
+            return dict(status="BLOCKED", **outcome)
 
         self.stub(d.runner, "run_card", failing)
+        # A GitHub 400 in the reason, with no provider class: the model route is not quarantined.
+        outcome.update(reason="records proof failed (gh api exited 1: HTTP 400 Bad Request)")
+        github = d.tick(args)
+        self.assertEqual([r["status"] for r in github["results"]], ["BLOCKED"])
+        self.assertEqual(d.dispatch_breaker.snapshot(self.state)["routes"], {})
+        # The provider's own 400, as the runner types it.
+        outcome.clear()
+        outcome.update(reason="muse exec failed (exit 1, steps=0)", error_class=d.runner.PROVIDER_400)
         first = d.tick(args)
-        self.assertEqual([r["status"] for r in first["results"]], ["BLOCKED"])
         route = f"{first['results'][0]['provider']}/{first['results'][0]['model']}"
+        self.assertEqual(first["results"][0]["error_class"], d.runner.PROVIDER_400)
         self.assertEqual(list(d.dispatch_breaker.snapshot(self.state)["routes"]), [route])
+        count = len(started)
         second = d.tick(args)
         self.assertEqual(second.get("results", []), [])
         self.assertTrue(second["skipped"])
         self.assertTrue(all("quarantined after a deterministic provider 400" in s["reason"] for s in second["skipped"]))
-        self.assertEqual(len(started), 1)
+        self.assertEqual(len(started), count)
         self.assertTrue(d.dispatch_breaker.clear(self.state, route))
-        third = d.tick(args)
-        self.assertEqual(len(started), 2, third)
+        self.assertGreater(len(d.tick(args).get("results", [])), 0)
+
+    def test_the_same_failure_twice_stops_that_card_while_another_route_and_card_progress(self):
+        args = self.lane("repeat", {101: "N", 102: "N"})
+        args.limit = 4
+        outcomes = {}
+
+        def worker(*, plan, card, on_start, **kw):
+            on_start("a" * 40)
+            return outcomes[f"{plan}/{card}"]
+
+        self.stub(d.runner, "run_card", worker)
+        stuck = dict(status="BLOCKED", reason="muse exec failed (exit 1, steps=0)")
+        outcomes.update({"101/C-0": stuck, "102/C-0": dict(status="READY-PROOF")})
+        d.dispatch_breaker.observe(self.state, "101/C-0", "any/route", "BLOCKED", stuck["reason"])
+        d.tick(args)  # The pass's own attempt is the second identical failure.
+        self.assertIn("101/C-0", d.dispatch_breaker.snapshot(self.state)["cards"])
+        self.assertEqual(d.dispatch_breaker.snapshot(self.state)["cards"]["101/C-0"]["count"], 2)
+        with self.assertRaises(d.dispatch_breaker.Tripped):
+            d.dispatch_breaker.check(self.state, "101/C-0", "any/route")
+        d.dispatch_breaker.check(self.state, "102/C-0", "any/route")
+        self.assertEqual(d.dispatch_breaker.snapshot(self.state)["routes"], {})
 
     def test_native_parent_and_timer_partition_one_permit_without_cli_fallback(self):
         args = self.lane("mixed", {101: "NXS"})

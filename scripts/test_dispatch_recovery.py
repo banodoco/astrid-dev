@@ -18,6 +18,9 @@ import task_dispatch as d
 import test_ember_runner as fixtures
 
 
+REAL_RUN_ONE = d.run_one
+
+
 def job_for(card="RS1.18"):
     spec = replace(fixtures.EmberRunnerTests()._spec(), card=card)
     return d.Job(spec, f"writer-125-{card}-1", "muse", d.runner.DEFAULT_MODEL,
@@ -257,6 +260,9 @@ class InterruptedRecoveryTests(unittest.TestCase):
         self.base = "a" * 40
         self.ledger = self.root / "ledger.json"
         d.save(self.ledger, {"attempts": {}})
+        # The attempt's own spend record, settled with a charge: the proof a dead worker spent no more.
+        spent = d.modal.reserve(self.ledger, 10.0, 3.0, self.job.holder)
+        d.modal.settle(self.ledger, spent, 0.5, {"input": 1}, note="the attempt before it died")
         with d.attempt_claim(self.state, self.job) as owned:
             d.activate_attempt(self.state, owned)
             row = d.record(self.state, owned, "RUNNING", base_sha=self.base, ledger=str(self.ledger))
@@ -568,6 +574,145 @@ class InterruptedRecoveryTests(unittest.TestCase):
         self.assertFalse(self.journal.exists())
         self.claim.assert_not_called()
         self.launch.assert_not_called()
+
+    def test_a_ledger_that_does_not_show_the_attempts_settled_spend_never_retires_it(self):
+        """Missing, empty, unrelated or half-written: none of them is evidence that nothing is owed."""
+        self.release()
+        before = self.predecessor.read_bytes()
+        other = d.modal.reserve(self.ledger, 10.0, 3.0, "someone-else")
+        d.modal.settle(self.ledger, other, 1.0, None)
+        settled = d.read_record(self.ledger)
+        mine = next(key for key, entry in settled["attempts"].items() if entry["label"] == self.job.holder)
+        cases = {
+            "empty": ({"attempts": {}}, "holds no settled record"),
+            "unrelated": ({"attempts": {k: v for k, v in settled["attempts"].items() if k != mine}},
+                          "holds no settled record"),
+            "no charge": ({"attempts": dict(settled["attempts"], **{mine: {
+                k: v for k, v in settled["attempts"][mine].items() if k != "charge"}})},
+                          "holds no settled record"),
+            "negative charge": ({"attempts": dict(settled["attempts"], **{mine: dict(
+                settled["attempts"][mine], charge=-1.0)})}, "holds no settled record"),
+            "still reserved": ({"attempts": dict(settled["attempts"], **{mine: dict(
+                settled["attempts"][mine], state="reserved")})}, "charge is unresolved"),
+        }
+        for label, (ledger, message) in cases.items():
+            with self.subTest(label):
+                d.save(self.ledger, ledger)
+                if label == "still reserved":
+                    d.modal.write_exit(self.ledger, mine, status="DIED")  # Closed, but never settled.
+                held = self.run_tick()["holds"]
+                self.assertTrue(any(message in hold for hold in held), held)
+                self.assertEqual(self.predecessor.read_bytes(), before)
+                self.assertFalse(self.journal.exists())
+        self.ledger.unlink()
+        self.assertTrue(any("unverified" in hold for hold in self.run_tick()["holds"]))
+        self.claim.assert_not_called()
+        self.launch.assert_not_called()
+
+    def ready_unstarted(self, *, replace=False):
+        """Leave a recovery journal `ready` with its successor not yet started, as an interrupted pass would."""
+        if replace:
+            self.release()
+        else:
+            self.grant["holder"] = self.grant.pop("retry_after")
+        report = dict(lane=self.spec.lane, attention=[])
+        d.save(self.args.execute, self.permit)
+        with patch.object(d, "check_permit"):
+            self.assertEqual(d.recover_interrupted_attempt(self.args, self.permit, report, self.key, self.grant),
+                             (True, False))
+        self.assertEqual(d.read_record(self.journal)["phase"], "ready")
+
+    def test_fresh_evidence_that_rejects_a_ready_recovery_leaves_the_card_unadmitted(self):
+        for replace_holder in (False, True):
+            for label in ("unresolved charge", "changed ownership"):
+                with self.subTest(replace=replace_holder, rejection=label):
+                    self.tearDown_state()
+                    self.ready_unstarted(replace=replace_holder)
+                    if label == "unresolved charge":
+                        attempt = d.modal.reserve(self.ledger, 10.0, 3.0, self.job.holder)
+                        d.modal.settle(self.ledger, attempt, None, None)
+                    else:
+                        d.save(self.ownership, dict(d.read_record(self.ownership), generation="newer"))
+                    report = self.run_tick()
+                    self.assertTrue(any(self.key in hold for hold in report["holds"]), report["holds"])
+                    self.assertTrue(any("guarded recovery was rejected" in s["reason"] for s in report["skipped"]),
+                                    report["skipped"])
+                    self.claim.assert_not_called()
+                    self.launch.assert_not_called()
+
+    def tearDown_state(self):
+        """Return the fixture's receipts, journal and ledger to their first state for the next subtest."""
+        self.journal.unlink(missing_ok=True)
+        d.save(self.ledger, {"attempts": {}})
+        spent = d.modal.reserve(self.ledger, 10.0, 3.0, self.job.holder)
+        d.modal.settle(self.ledger, spent, 0.5, {"input": 1})
+        d.save(self.predecessor, dict(d.read_record(self.predecessor), status="RUNNING"))
+        self.grant.pop("holder", None)
+        self.grant["retry_after"] = self.job.holder
+        self.comments[1:] = []
+        d.save(self.ownership, dict(d.read_record(self.ownership), generation=d.read_record(self.predecessor)["generation"]))
+        self.claim.reset_mock()
+        self.launch.reset_mock()
+
+    def start_through_the_real_runner(self, acknowledge):
+        """A same-holder restart whose worker, board ACK and launch run through `run_one`/`run_child`."""
+        self.grant["holder"] = self.grant.pop("retry_after")
+        self.launch.side_effect = REAL_RUN_ONE
+        spawned = []
+
+        def run_card(*, on_start, **kwargs):
+            on_start(self.base)
+            spawned.append(kwargs["holder"])
+            return dict(status="READY-PROOF")
+
+        self.stub(d.runner, "run_card", side_effect=run_card)
+        self.stub(d, "acknowledge", side_effect=acknowledge)
+        self.stub(d, "free_window")
+        return self.run_tick()["results"][0], spawned
+
+    def reclaim_under_the_same_name(self):
+        """The holder's reservation is released and the same name reserves again: a new generation."""
+        self.release()
+        self.post_reservation(self.job.holder)
+
+    def test_an_ack_and_a_launch_stay_bound_to_the_original_reservation(self):
+        posted = []
+
+        def intact(job, sha):
+            d.dispatch_guard.check()
+            posted.append(job.holder)
+            return "101"
+
+        result, spawned = self.start_through_the_real_runner(intact)
+        self.assertEqual((result["status"], posted, spawned), ("READY-PROOF", [self.job.holder], [self.job.holder]))
+
+    def test_a_reservation_replaced_before_the_ack_gets_no_ack_and_no_worker(self):
+        posted = []
+
+        def replaced_first(job, sha):
+            self.reclaim_under_the_same_name()
+            d.dispatch_guard.check()  # The ACK's own post-time check.
+            posted.append(job.holder)
+            return "103"
+
+        result, spawned = self.start_through_the_real_runner(replaced_first)
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("stale board reservation generation", result["reason"])
+        self.assertEqual((posted, spawned), ([], []))
+
+    def test_a_reservation_replaced_after_the_ack_still_starts_no_worker(self):
+        posted = []
+
+        def replaced_after(job, sha):
+            d.dispatch_guard.check()
+            posted.append(job.holder)
+            self.reclaim_under_the_same_name()
+            return "101"
+
+        result, spawned = self.start_through_the_real_runner(replaced_after)
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("stale board reservation generation", result["reason"])
+        self.assertEqual((posted, spawned), ([self.job.holder], []))
 
     def test_late_native_take_is_held_before_archive(self):
         self.release()

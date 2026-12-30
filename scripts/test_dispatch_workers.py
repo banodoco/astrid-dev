@@ -224,6 +224,60 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(list(self.trees.iterdir()), [])
         self.assertEqual(self.git(self.remote, "branch", "--list", self.branch), "")
 
+    def test_a_provider_400_from_the_worker_is_typed_without_publishing_its_text(self):
+        """The class is the sanitized label the breaker acts on; the provider's words never leave the worker."""
+        self.worker.return_value = subprocess.CompletedProcess(
+            ["codex"], 1, stdout='{"message":"unexpected status 400: invalid_request_error private-prompt"}',
+            stderr="sensitive details")
+        result = self.codex()
+        self.assertEqual((result["status"], result["error_class"]), ("BLOCKED", runner.PROVIDER_400))
+        self.assertNotIn("private", str(result))
+        self.assertNotIn("sensitive", str(result))
+        self.worker.return_value = subprocess.CompletedProcess([], 1, stdout="", stderr="HTTP 400 Bad Request")
+        result = runner.run_card(**self.options, spec=self.spec, provider="muse", model=runner.DEFAULT_MODEL)
+        self.assertEqual(result["error_class"], runner.PROVIDER_400)
+
+    def test_other_failures_carry_no_provider_class(self):
+        self.worker.return_value = subprocess.CompletedProcess(["codex"], 1, stdout="{}", stderr="segfault")
+        self.assertNotIn("error_class", self.codex())
+
+    def test_a_github_400_from_the_runners_own_git_or_gh_call_is_never_a_provider_class(self):
+        self.worker.return_value = subprocess.CompletedProcess(
+            ["codex"], 0, stdout='{"type":"turn.completed"}')
+        real = self.invoke
+
+        def github_refuses(cmd, **kwargs):
+            if cmd[0] == "git" and "fetch" in cmd:
+                raise subprocess.CalledProcessError(
+                    1, cmd, stderr="remote: HTTP 400 Bad Request invalid_request_error")
+            return real(cmd, **kwargs)
+
+        with mock.patch.object(subprocess, "run", side_effect=github_refuses):
+            result = runner.run_card(
+                **self.options, spec=replace(self.spec, route="X"), provider="codex", model="gpt-6-astra",
+                effort="high")
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("400", result["reason"])
+        self.assertNotIn("error_class", result)
+
+    def test_a_deepseek_provider_400_turn_is_typed_and_a_plain_exit_is_not(self):
+        expected = runner.modal.MANAGED_DEEPSEEK_MODEL
+        failed = runner.modal.RunResult(1, "", {}, 0.01, [expected], False,
+                                        {"event": "turn_end", "stopReason": "error", "errorStatus": 400})
+        binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
+
+        def attempt():
+            return runner._run_deepseek_flash(self.trees, "prompt", binding, 90, Path("events"),
+                                              model=expected, attempt="receipt")
+
+        with mock.patch.object(runner.modal, "run_attempt", return_value=failed):
+            with self.assertRaises(runner._WorkerBlocked) as raised:
+                attempt()
+        self.assertEqual(raised.exception.error_class, runner.PROVIDER_400)
+        with mock.patch.object(runner.modal, "run_attempt", return_value=replace(
+                failed, error={"event": "turn_end", "stopReason": "error", "errorStatus": 500})):
+            self.assertEqual(attempt(), (1, ""))
+
     def test_native_disconnect_preserves_even_a_clean_workspace(self):
         result = self.codex(native_handoff=mock.Mock(side_effect=TimeoutError()))
         self.assertEqual(result["status"], "RECONCILE")

@@ -34,9 +34,22 @@ class OnePassTests(unittest.TestCase):
         self.assertEqual(self.tick(0), 0)
         self.assertEqual(self.streak(), 0)
 
+    def test_the_failure_count_stays_out_of_the_receipt_directory(self):
+        self.tick(2)
+        self.assertEqual(list(self.state.glob("*.json")), [])
+        self.assertEqual(self.streak(), 1)
+
+    def test_a_detached_submission_says_nothing_of_the_pass(self):
+        self.tick(2)
+        self.exit_file.write_text("0")
+        code = once.run_once("alpha", self.state, ["--detach", str(self.exit_file)],
+                             command=[sys.executable, str(self.script)])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.streak(), 1)  # Neither cleared by the submission nor raised.
+
     def test_a_pass_still_running_makes_this_tick_a_skip_not_a_failure(self):
-        self.state.mkdir(parents=True)
-        with (self.state / "alpha.once.lock").open("a") as held:
+        once.aux_dir(self.state).mkdir(parents=True)
+        with (once.aux_dir(self.state) / "alpha.once.lock").open("a") as held:
             fcntl.flock(held, fcntl.LOCK_EX)
             self.assertEqual(self.tick(2), 0)
         self.assertEqual(self.streak(), 0)

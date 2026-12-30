@@ -326,17 +326,38 @@ def _consistent(items: list, expected: int | None, board_updated) -> bool:
     return len(items) - expected <= newer
 
 
-def get_comment_pages(endpoint: str, *, expected: int | None = None, board_updated=None, now=time.time):
+def _tail_matches(endpoint: str, items: list) -> bool:
+    """Whether the board's own last page, read now, is exactly the tail of `items`.
+
+    A deleted comment never shows in a `since` read and a count can be coincidentally right, but
+    deleting any comment moves every later one a place: the last page then differs from the
+    saved tail in length or in ids. One conditional page read (free when unchanged) settles it."""
+    if not items:
+        return True
+    page = (len(items) - 1) // 100 + 1
+    tail = get(f"{endpoint}&page={page}")
+    return (isinstance(tail, list) and all(isinstance(item, dict) for item in tail)
+            and [item.get("id") for item in tail] == [item["id"] for item in items[(page - 1) * 100:]])
+
+
+def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None, now=time.time):
     """Every comment of an issue, reading only what changed since the last walk.
 
     A board of 1,253 comments is 13 pages; walking it whole on every guard of every attempt took
-    about 40 minutes a pass and starved the lane (#4932). The first read, an unreadable save, a save
-    older than `COMMENTS_FULL_WALK_SECONDS`, a failed or inconsistent incremental read, and a result
-    that disagrees with the issue's own comment count all walk the board whole, as before. Anything
-    else reads `since` the newest update seen (less a safety overlap) and merges by comment id, so
-    a new or edited comment is seen at once and the cost is one short page."""
+    about 40 minutes a pass and starved the lane (#4932). A board reservation and its RELEASE are
+    custody, so a result is never trusted on the cache's word alone:
+
+    - `expected` is the issue's own comment count. Without it nothing can be checked, so the board
+      is walked whole and nothing is saved.
+    - An incremental read (`since` the newest update seen, less an overlap, merged by id) is used
+      only when it agrees with `expected` and the board's current last page equals the merged tail,
+      which also exposes a comment deleted after the count was read.
+    - A first read, an unreadable or old save (`COMMENTS_FULL_WALK_SECONDS`), a failed read or any
+      disagreement walks the board whole. A whole walk that still disagrees with `expected` is an
+      incomplete read and raises: the caller never decides custody from it."""
     endpoint = canonical_pages_endpoint(endpoint)
-    if not re.search(r"/issues/[0-9]+/comments\?", endpoint) or not endpoint.startswith(("/repos/", "repos/")):
+    if (not re.search(r"/issues/[0-9]+/comments\?", endpoint) or not endpoint.startswith(("/repos/", "repos/"))
+            or expected is None):
         return get_pages(endpoint)
     saved = _load_comments(endpoint)
     moment = now()
@@ -346,17 +367,24 @@ def get_comment_pages(endpoint: str, *, expected: int | None = None, board_updat
             since = (newest - COMMENTS_SINCE_OVERLAP).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             try:
                 changed = get_pages(endpoint + f"&since={since}")
+                valid = all(isinstance(item, dict) and type(item.get("id")) is int for item in changed)
             except ValueError:
-                changed = None
-            if changed is not None and all(isinstance(item, dict) and type(item.get("id")) is int
-                                           for item in changed):
+                changed, valid = None, False
+            if valid:
                 merged = {item["id"]: item for item in saved["items"]}
                 merged.update((item["id"], item) for item in changed)
                 items = [merged[key] for key in sorted(merged)]
-                if _consistent(items, expected, board_updated):
+                try:
+                    trusted = _consistent(items, expected, board_updated) and _tail_matches(endpoint, items)
+                except ValueError:
+                    trusted = False
+                if trusted:
                     _store_comments(endpoint, items, saved["full_at"])
                     return items
     items = get_pages(endpoint)
+    if not _consistent(items, expected, board_updated):
+        raise ValueError(f"gh api GET {_target(endpoint)} incomplete walk: {len(items)} comments read, "
+                         f"{expected} on the issue")
     if all(isinstance(item, dict) and type(item.get("id")) is int for item in items):
         _store_comments(endpoint, items, moment)
     return items
