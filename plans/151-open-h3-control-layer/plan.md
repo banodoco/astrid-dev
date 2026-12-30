@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** `151-RS1` is complete (`rounds used: 1 of 1`, verdict [#5817/8025608222](https://github.com/banodoco/astrid-dev/issues/5817#issuecomment-8025608222)) and Probe 2 met both frozen D5 ceilings (ruling `R19-OPENH3-PROBE2-FUSED-D5-CLEARED`); `OH3-6` is dependency-ready but waits on the owner's live-loader pins and a live GPU budget, and `OH3-3`/`OH3-4` wait on the owner's GPU-budget ruling ([#5140/8138796855](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8138796855)).
+**Waiting on:** `151-RS1` is complete (`rounds used: 1 of 1`, verdict [#5817/8025608222](https://github.com/banodoco/astrid-dev/issues/5817#issuecomment-8025608222)) and Probe 2 met both frozen D5 ceilings (ruling `R19-OPENH3-PROBE2-FUSED-D5-CLEARED`); with the shared `$50` Modal window granted (D5 GO) `OH3-3`'s installed/GPU half is integrated on `release/19/plan-151` (`d994bcc99`), and `OH3-4`'s installed half and `OH3-6` wait on the owner's live-loader pins ([#5678/8201605824](https://github.com/banodoco/astrid-dev/issues/5678#issuecomment-8201605824) §2, [#5140/8138796855](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8138796855)).
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Evidence and decisions](inputs.md) · [Tasks](tasks.md)
 
