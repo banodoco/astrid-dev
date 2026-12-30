@@ -84,10 +84,35 @@ def install_pinned_otto(root=None):
 
 
 # Checked before the `otto` imports: a pass on a checkout whose committed pin is not installed fails
-# with the exact remediation rather than an `ImportError` from code the pin moved.
-_OTTO_PIN = otto_pin_problem()
-if _OTTO_PIN:
-    raise SystemExit(_OTTO_PIN)
+# with the exact remediation rather than an `ImportError` from code the pin moved. It repairs itself
+# once first: the committed pin is installed and the same command re-run in a fresh process, so a
+# scheduled pass heals a checkout whose install lagged a pin bump instead of dying on every pass.
+BOOTSTRAP_PIN_REPAIR_ENV = "ASTRID_BOOTSTRAP_PIN_REPAIR"
+
+
+def bootstrap_pin_guard():
+    """Install this checkout's committed Otto pin and re-run the command, once, when the pin is not
+    the one installed for this interpreter. A pin that already matches is left alone.
+
+    The one-shot guard (`BOOTSTRAP_PIN_REPAIR_ENV`) bounds that to a single repair, so a re-run
+    whose pin is *still* stale exits loud rather than looping; a repair that fails exits loud with
+    the installer's reason. This mirrors `fast_forward`'s install-then-exec shape."""
+    problem = otto_pin_problem()
+    if not problem:
+        return
+    if os.environ.get(BOOTSTRAP_PIN_REPAIR_ENV):
+        raise SystemExit(problem)
+    print(f"{problem}; installing otto.toml's pin and rerunning", file=sys.stderr, flush=True)
+    if (reason := install_pinned_otto()):
+        raise SystemExit(f"{problem} (installing the pin failed: {reason})")
+    sys.stdout.flush()
+    # The same interpreter options, script and arguments: only the repair guard changes.
+    original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
+    os.execve(sys.executable, [sys.executable, *original[1:]],
+              dict(os.environ, **{BOOTSTRAP_PIN_REPAIR_ENV: "1"}))
+
+
+bootstrap_pin_guard()
 
 from otto.config import load_workspace
 from otto.transitions import invoke
@@ -1931,22 +1956,54 @@ PR_TO_OPEN = "pr-to-open"  # A pack-PR venue whose draft GitHub refused to creat
 PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
-def proof_authority(permit, spec, grant=None):
+def proof_authorities(permit, spec, grant=None):
+    """The two digests a receipt's stored `authority` may carry for this permit, spec and grant.
+
+    `[0]` is the current format. `[1]` is the legacy format a receipt written before the lane
+    brief digest left the identity carries: the same list with `brief_sha256` folded in between the
+    session and the activation. Binding that digest killed the authority of a receipt still in
+    flight the moment the lane brief or the permit moved — the receiving pass then needed hand
+    edits (receipt `portable-generation-125-R1.4-app-5.json`, run 52649287591). Session,
+    activation, grant, spec and the route/managed binding are still bound, so a change to any of
+    those is still refused.
+
+    One-release bridge: `proof_authority_matches` accepts either digest, so a receipt written
+    before this change keeps resuming. REMOVE `[1]` and the legacy comparison in
+    `proof_authority_matches` one release after this landed, once no in-flight receipt predates it.
+    """
     # Other cards and permit renewals may change between passes.
     # `grant` is the card's own: its explicit grant, or the one a `grant_ready` permit derives.
     if grant is None:
         grant = permit_cards(permit)[f"{spec.plan}/{spec.card}"]
-    identity = [permit["session"], permit["brief_sha256"], permit["activation"], grant, vars(spec)]
+    tail = []
     if "renewal" in permit:
-        identity.extend(["renewal", permit["renewal"]])
+        tail.extend(["renewal", permit["renewal"]])
     if "managed_profile" in permit:
-        identity.extend(["managed_profile", permit["managed_profile"]])
+        tail.extend(["managed_profile", permit["managed_profile"]])
     binding = route_binding(permit, spec.route)
     if binding is not None:
-        identity.extend(["routes", binding])
+        tail.extend(["routes", binding])
     elif spec.route in ("X", "S"):
-        identity.extend([permit["astra"], permit.get("astra_transport", "cli")])
-    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        tail.extend([permit["astra"], permit.get("astra_transport", "cli")])
+
+    def digest(identity):
+        return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+
+    session, activation = permit["session"], permit["activation"]
+    current = digest([session, activation, grant, vars(spec), *tail])
+    legacy = digest([session, permit.get("brief_sha256"), activation, grant, vars(spec), *tail])
+    return current, legacy
+
+
+def proof_authority(permit, spec, grant=None):
+    """This permit, spec and grant's current-format proof authority."""
+    return proof_authorities(permit, spec, grant)[0]
+
+
+def proof_authority_matches(stored, permit, spec, grant=None):
+    """Whether a receipt's stored `authority` was minted for this permit, spec and grant under
+    either the current format or the legacy brief-digest-bearing one."""
+    return stored in proof_authorities(permit, spec, grant)
 
 
 def check_managed_receipt(permit, spec, row):
@@ -4478,14 +4535,14 @@ def native_resume_job(args, permit, row):
         raise ValueError("reconcile multi-repository, retry or special proof manually")
     spec, = card_specs(plan, card, grant, ctx)
     spec = replace(spec, claims_left=check_claims_left(grant))
-    if derived and "holder" in grant and proof_authority(permit, spec, grant) != offer["authority"]:
+    if derived and "holder" in grant and not proof_authority_matches(offer["authority"], permit, spec, grant):
         grant = {k: v for k, v in grant.items() if k != "holder"}
     require_author_scope(spec, plan, card)
     check_managed_receipt(permit, spec, row)
     binding = route_binding(permit, spec.route)
     if (not binding or (binding["model"], binding["effort"]) != (row["model"], row["effort"])
             or not offer["reservation"] or not offer["authority"]
-            or proof_authority(permit, spec, grant) != offer["authority"]
+            or not proof_authority_matches(offer["authority"], permit, spec, grant)
             or (spec.repo, spec.lane, spec.plan_branch, spec.board_url) != (
                 row["repo"], row["lane"], row["plan_branch"], row["board"])
             or spec.route not in ("X", "S") or row["provider"] != PARENT
@@ -4614,7 +4671,7 @@ def resume_proof(args, permit, holder):
             if grant["holder"] != holder:
                 raise ValueError(f"{holder}: no matching active reservation")
             before_claim = {k: v for k, v in grant.items() if k != "holder"}
-            if proof_authority(permit, specs[0], before_claim) == row["authority"]:
+            if proof_authority_matches(row["authority"], permit, specs[0], before_claim):
                 grant = before_claim
         job = proof_job(permit, holder, row, grant, specs[0])
         others = []
@@ -4641,7 +4698,7 @@ def proof_job(permit, holder, row, part, spec, grant=None):
     check_managed_receipt(permit, spec, row)
     venue = row.get("proof_venue") == PACK_PR_VENUE
     selectors = runner.extract_proof_selectors("", spec.proof, spec.repo)
-    if (row["authority"] != proof_authority(permit, spec, grant if grant is not None else part)
+    if (not proof_authority_matches(row["authority"], permit, spec, grant if grant is not None else part)
             or holder != row["holder"]
             or spec.repo != row["repo"] or spec.lane != row["lane"] or spec.board_url != row["board"]
             or spec.plan_branch != row["plan_branch"] or part.get("paths", []) != row["paths"]
