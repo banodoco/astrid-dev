@@ -20,6 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import task_dispatch as dispatch
 import otto_dev
 import test_ember_runner
+from test_dispatch_permit import repeat_permit
 
 
 class DispatchIntegrationTests(unittest.TestCase):
@@ -394,7 +395,13 @@ class TwoRepositoryTests(unittest.TestCase):
         # The second worker and its proof outlast the first repository's 210-minute proof window.
         self.dispatch_two(hours=4)
 
-    def dispatch_two(self, failed=None, pending=None, hours=0):
+    def test_revocation_between_repositories_never_starts_the_second_worker(self):
+        self.dispatch_two(withdraw="revoke")
+
+    def test_generation_transfer_between_repositories_never_starts_the_second_worker(self):
+        self.dispatch_two(withdraw="transfer")
+
+    def dispatch_two(self, failed=None, pending=None, hours=0, withdraw=None):
         phase = ["run"]
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -414,23 +421,28 @@ class TwoRepositoryTests(unittest.TestCase):
                 repo=f"banodoco/{name}", proof=dispatch.repository_proof(self.PROOF, f"banodoco/{name}")),
                 scope="`inputs.md`", route="X", claims_left="joined proof")
         agent, app = specs["astrid-agent"], specs["astrid-app"]
-        permit = dict(session="deploy", brief_sha256="hash", activation="approved",
+        permit = dict(session="deploy", brief_sha256=hashlib.sha256(b"").hexdigest(), activation="approved",
                       expires="2099-01-01T00:00:00Z", astra="gpt-6-astra", cards={"125/RS1.18": dict(
                           repo=agent.repo, paths=["inputs.md"], claims_left="joined proof",
                           also={"astrid-app": {"paths": ["inputs.md"]}})})
         holder = "dependable-125-RS1.18-e1"
+        state = root / "state"
+        now = [datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)]
+        args = SimpleNamespace(state_dir=state, base_dir=base, execute=root / "permit")
+        if withdraw:
+            permit, _ = repeat_permit(state, args.execute, agent.lane, permit, now=now[0])
+        else:
+            dispatch.save(args.execute, permit)
 
         def job_for(spec):
             return dispatch.Job(spec, holder, "codex", "gpt-6-astra", "high", ("inputs.md",),
                                 authority=dispatch.proof_authority(permit, spec))
 
         job = replace(job_for(agent), also=(job_for(app),))
-        state = root / "state"
         branch, ids = self.BRANCH, {agent.repo: 45, app.repo: 46}
         repos = {name: f"banodoco/{name}" for name in remotes}
         prompts, comments = [], []
         # The dispatcher's clock: the second repository's worker takes `hours` hours.
-        now = [datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)]
         clock = SimpleNamespace(now=lambda tz: now[0], fromisoformat=datetime.fromisoformat)
 
         def git(name, *args):
@@ -496,7 +508,21 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
             return subprocess.CompletedProcess(cmd, 0, stdout=reply, stderr="")
 
         identity = lambda clone: repos[Path(clone).name]
-        args = SimpleNamespace(state_dir=state, base_dir=base)
+
+        original_prior = dispatch.prior_work
+
+        def between_workers(*args):
+            if withdraw:
+                self.assertEqual(dispatch.holder_row(state, job)["proof_state"], "success")
+                dispatch.change_renewal(SimpleNamespace(
+                    state_dir=state, lane=agent.lane, custody=["gp-sess-lead-2", "2"],
+                    renew_permit=None, revoke_renewal=True))
+                if withdraw == "transfer":
+                    target = dispatch._grant_path(state, agent.lane)
+                    grant = dispatch.read_record(target)
+                    grant["permit"]["renewal"]["generation"] += 1
+                    dispatch.save(target, dict(grant, status="active"))
+            return original_prior(*args)
         with mock.patch.object(subprocess, "run", run), \
                 mock.patch.object(dispatch, "time", SimpleNamespace(monotonic=time.monotonic,
                                                                      sleep=lambda s: None)), \
@@ -504,14 +530,26 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
                 mock.patch.object(dispatch, "repository_identity", side_effect=identity), \
                 mock.patch.object(dispatch, "_origin_identity",
                                   side_effect=lambda url: repos[Path(url).name[:-4]]), \
-                mock.patch.object(dispatch, "check_holder"), mock.patch.object(dispatch, "authorize_refresh"), \
+                mock.patch.object(dispatch, "check_holder"), mock.patch.object(dispatch, "rest", return_value={"content": ""}), \
+                mock.patch.object(dispatch, "prior_work", side_effect=between_workers), \
                 mock.patch.object(dispatch, "card_specs", side_effect=lambda *a, **k: [
                     replace(s, claims_left="joined proof") for s in (agent, app)]), \
                 mock.patch.object(dispatch, "acknowledge",
                                   side_effect=lambda *_: (root / "ack").touch()) as ack:
-            result = dispatch.run_one(job, state, base)
+            result = dispatch.run_one(job, state, base, authorize=lambda: dispatch.authorize_refresh(args, permit, agent))
             row = dispatch.holder_row(state, job)
             app_row = row["also"][app.repo]
+            if withdraw:
+                self.assertEqual((row["status"], app_row["status"]), ("RECONCILE", "RECONCILE"))
+                self.assertIn("stale renewal holder" if withdraw == "transfer" else "no active renewable grant",
+                              result["reason"])
+                self.assertEqual((row["run_id"], row["head_sha"]), (45, git("astrid-agent", "rev-parse", branch)))
+                self.assertEqual(len(prompts), 1)
+                self.assertIn(agent.repo, prompts[0])
+                self.assertEqual(git("astrid-app", "branch", "--list", branch), "")
+                self.assertEqual(comments, [])
+                ack.assert_called_once()
+                return
             self.assertEqual((row["proof_event"], app_row["proof_event"]), ("push", "push"))
             self.assertEqual((result["status"], result["proof_state"], row["run_id"]),
                              ("PROOF_PENDING", "success", 45))

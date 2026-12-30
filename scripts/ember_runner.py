@@ -25,6 +25,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import dispatch_guard  # noqa: E402
 import glm_runner as modal  # noqa: E402
 import otto.runtime.routing as otto_routing  # noqa: E402
 from workspace import ROOT, get_workspace, pin_notice  # noqa: E402
@@ -357,6 +358,7 @@ def _open_pr_via_gh(repo: str, payload: dict, deadline: float) -> dict:
     ]
     if payload.get("draft"):
         cmd.append("--draft")
+    dispatch_guard.check()
     result = _run(cmd, check=False, timeout=_remaining(deadline))
     if result.returncode:
         raise _request_error(result, "pulls")
@@ -409,6 +411,7 @@ def close_ephemeral_pr(repo: str, number: int, reason: str, *, timeout: float = 
     )
     for cmd, payload in requests:
         try:
+            dispatch_guard.check()
             done = _run(cmd, check=False, timeout=timeout, input_text=payload)
             if done.returncode:
                 print(f"warning: ephemeral PR #{number} cleanup failed: "
@@ -1029,6 +1032,7 @@ def prove_on_records_pr(
     try:
         pr = find_records_pr(spec.repo, task_branch, head_sha, deadline, refresh=refresh)
         if pr is None and create_records_pr and not refresh:
+            dispatch_guard.check()
             try:
                 opened = _proof_api(spec.repo, "pulls", deadline, payload={
                     "head": task_branch, "base": "main", "draft": True,
@@ -1158,6 +1162,7 @@ def open_pack_pr(spec: CardSpec, branch: str, head_sha: str, deadline: float) ->
         pr = find_pack_pr(spec.repo, branch, head_sha, deadline)
         if pr is not None:
             return pr
+        dispatch_guard.check()
         _proof_api(spec.repo, "pulls", deadline, payload={
             "head": branch, "base": base, "draft": True,
             "title": f"{spec.card} pack proof", "body": f"{spec.board_url}\n\nHead: {head_sha}"})
@@ -1662,6 +1667,7 @@ def publish_result(spec, result, no_post, before_post):
         except (OSError, subprocess.SubprocessError):
             # `gh issue comment` is porcelain and is refused in Claude Code cloud sessions (REST only):
             # post the same body through the REST comments endpoint instead.
+            dispatch_guard.check()
             try:
                 url = _post_comment_rest(spec, result["post"])
                 if url:
@@ -1842,6 +1848,7 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
     staged = _run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=worktree)
     staged_paths = [p for p in staged.stdout.split("\0") if p]
     if staged_paths:
+        dispatch_guard.check()
         _run(["git", "--literal-pathspecs", "commit", "-m", f"{spec.card} ({spec.plan})",
               *rationale, "-m", proof_line, "--", *paths], cwd=worktree)
         return
@@ -1855,6 +1862,7 @@ def _commit_requested_files(worktree: Path, response: Path, spec: CardSpec,
             or (spec.repo == "banodoco/astrid-app"
                 and not all(_APP_SELECTOR_RE.fullmatch(w) for w in trailer_selectors.split()))):
         return
+    dispatch_guard.check()
     _run(["git", "commit", "--allow-empty", "-m", f"{spec.card} ({spec.plan})",
           "-m", proof_line], cwd=worktree)
 
@@ -1878,6 +1886,7 @@ def _controller_commit(worktree: Path, spec: CardSpec, allowed: tuple[str, ...] 
     except _WorkerBlocked:
         _run(["git", "reset", "-q"], cwd=worktree)
         return False
+    dispatch_guard.check()
     _run(["git", "commit", "-q", "-m", f"{spec.card} ({spec.plan})", "-m", f"Proof: {selectors}"],
          cwd=worktree)
     return True
@@ -1967,6 +1976,7 @@ def run_worker(cmd: list[str], stdin: str, worktree_path: Path, *, provider: str
                 if not os.environ.get(key_env):
                     raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
                 worker_env[key_env] = os.environ[key_env]
+        dispatch_guard.check()
         return subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
                                input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
     finally:
@@ -2249,6 +2259,7 @@ def run_card(
         if provider == "deepseek-flash":
             # The ledger reserves before the start acknowledgement: a refused reserve starts no
             # worker, and a holder acknowledged as started with none could never start again.
+            dispatch_guard.check()
             attempt = _reserve_deepseek_flash(holder, modal_binding)
         if on_start:
             stage = "start acknowledgement"
@@ -2389,6 +2400,7 @@ def run_card(
                 if event == "push":
                     run_id = push_focus(spec.repo, task_branch, head_sha, selectors, deadline)
                 else:
+                    dispatch_guard.check()
                     run_id = dispatch_focus(spec.repo, task_branch, selectors, deadline, proof_workflow)
                 while not focus_green(spec.repo, task_branch, head_sha, selectors, run_id, deadline, path, event=event):
                     time.sleep(min(max(1, poll_interval), _remaining(deadline)))

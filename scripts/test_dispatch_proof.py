@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 
 import task_dispatch as d
 import test_ember_runner
+from test_dispatch_permit import repeat_permit
 
 
 class HostedProofTests(unittest.TestCase):
@@ -121,6 +122,142 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(result["status"], "PROOF_PENDING", result)
         self.run.update(status="completed", conclusion="success")
         return result
+
+    def _repeat(self):
+        self.permit, self.renewed = repeat_permit(
+            self.args.state_dir, self.args.execute, self.spec.lane, self.permit, now=self.now)
+        self.job = replace(self.job, authority=d.proof_authority(self.permit, self.spec))
+
+    def _withdraw(self):
+        d.change_renewal(SimpleNamespace(state_dir=self.args.state_dir, lane=self.spec.lane,
+                                         custody=["gp-sess-lead-2", "2"], renew_permit=None, revoke_renewal=True))
+
+    def test_revocation_after_claim_stops_the_first_worker(self):
+        self._repeat()
+        self.claim.side_effect = lambda *args, **kwargs: self._withdraw()
+        result, = d.tick(self.args)["results"]
+        self.claim.assert_called_once()
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("no active renewable grant", result["reason"])
+        self.assertEqual(d.read_record(self.args.execute), self.permit)
+        for action in (self.ack, self.worker, self.api, self.post):
+            action.assert_not_called()
+
+    def test_revocation_during_start_acknowledgement_stops_launch(self):
+        self._repeat()
+        launched = []
+        self.ack.side_effect = lambda *args: self._withdraw()
+
+        def run(on_start, **kwargs):
+            on_start(self.base)
+            launched.append(self.holder)
+            return dict(status="BLOCKED")
+
+        self.worker.side_effect = run
+        result, = d.tick(self.args)["results"]
+        self.ack.assert_called_once()
+        self.assertEqual(launched, [])
+        self.assertIn("no active renewable grant", result["reason"])
+        self.post.assert_not_called()
+
+    def test_generation_transfer_during_before_push_read_stops_the_write(self):
+        self._repeat()
+        writes = []
+
+        def run(on_start, before_push, **kwargs):
+            on_start(self.base)
+            target = d._grant_path(self.args.state_dir, self.spec.lane)
+            grant = d.read_record(target)
+            grant["permit"]["renewal"]["generation"] += 1
+            self.remote.side_effect = lambda *args: d.save(target, grant) or self.base
+            before_push()
+            writes.append(self.head)
+            return dict(status="PROOF_PENDING")
+
+        self.worker.side_effect = run
+        result, = d.tick(self.args)["results"]
+        self.ack.assert_called_once()
+        self.assertEqual(writes, [])
+        self.assertIn("stale renewal holder", result["reason"])
+        self.assertEqual(result["status"], "RECONCILE")
+        self.post.assert_not_called()
+
+    def test_withdrawal_during_final_brief_read_prevents_a_blocked_post(self):
+        self._repeat()
+        writes = []
+
+        def run(on_start, before_post, **kwargs):
+            on_start(self.base)
+            self.command.side_effect = lambda *args, **kwargs: self._withdraw() or json.dumps({"content": ""})
+            before_post(dict(status="BLOCKED"))
+            writes.append("BLOCKED")
+            return dict(status="BLOCKED")
+
+        self.worker.side_effect = run
+        result, = d.tick(self.args)["results"]
+        self.assertEqual(writes, [])
+        self.assertIn("no active renewable grant", result["reason"])
+
+    def test_revocation_after_native_take_stops_the_process_relay(self):
+        self._repeat()
+        self.job = replace(self.job, native=True, provider=d.PARENT, model="example/native", effort="high")
+        self.ack.return_value = "reservation"
+        d.announce_consumer(self.args.state_dir, "supervisor", lane=self.spec.lane, model=self.job.model)
+        prompt = self.args.base_dir / "start.txt"
+        prompt.write_text("test prompt")
+
+        def take(_):
+            d.relay_native(self.args.state_dir, self.holder, "author", ["author", "{prompt}"])
+
+        def run(on_start, native_handoff, **kwargs):
+            on_start(self.base)
+            with patch.object(d, "time", SimpleNamespace(monotonic=lambda: 0, sleep=take)):
+                native_handoff(prompt, self.args.base_dir, 60)
+            return dict(status="BLOCKED")
+
+        self.worker.side_effect = run
+        env = self.stub(d, "native_author_env", side_effect=lambda model: self._withdraw() or {})
+        with patch.object(d.subprocess, "run") as process:
+            result, = d.tick(self.args)["results"]
+        env.assert_called_once()
+        process.assert_not_called()
+        self.assertIn("no active renewable grant", result["reason"])
+
+    def test_replacing_the_grant_to_extend_its_ceiling_cannot_continue_the_claim(self):
+        self._repeat()
+        target = d._grant_path(self.args.state_dir, self.spec.lane)
+        changed = dict(d.read_record(target), renew_until=(self.now + timedelta(hours=2)).isoformat())
+        self.claim.side_effect = lambda *a, **k: d.save(target, changed)
+        result, = d.tick(self.args)["results"]
+        self.assertIn("original renewal window changed", result["reason"])
+        self.worker.assert_not_called()
+
+    def test_changed_live_brief_after_claim_prevents_launch(self):
+        self._repeat()
+
+        def move_brief(*args, **kwargs):
+            self.stub(d, "rest", {"content": "bmV3"})
+
+        self.claim.side_effect = move_brief
+        result, = d.tick(self.args)["results"]
+        self.assertIn("brief changed", result["reason"])
+        self.worker.assert_not_called()
+
+    def test_authorized_renewal_during_worker_allows_its_proof(self):
+        self._repeat()
+
+        def run(on_start, before_push, focused_handoff, **kwargs):
+            on_start(self.base)
+            d.save(self.args.execute, self.renewed)
+            self.now += timedelta(minutes=15)
+            before_push()
+            return focused_handoff(self.base, self.head, self.spec.proof, self.args.base_dir/"worktree")
+
+        self.worker.side_effect = run
+        self.start()
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.post.assert_called_once()
 
     def test_delayed_proof_preserves_review_evidence_and_claims(self):
         def author(on_start, before_push, focused_handoff, **kwargs):

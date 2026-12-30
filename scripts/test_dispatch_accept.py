@@ -42,11 +42,11 @@ class DispatchAcceptTests(unittest.TestCase):
     def install(self, session, worker, base, head, comment):
         spec = self.spec
         self.args.plan = int(spec.plan)
-        self.report = dict(lane=spec.lane, mode="programmatic", session=session, brief_sha256="hash",
+        self.report = dict(lane=spec.lane, mode="programmatic", session=session, brief_sha256=hashlib.sha256(b"").hexdigest(),
                            candidates=[], attention=[], holds=[])
         self.grant = dict(repo=spec.repo, paths=["demo.py"], claims_left="none",
                           integration="clean", accept_sha=head)
-        self.permit = dict(session=session, brief_sha256="hash", activation="approved",
+        self.permit = dict(session=session, brief_sha256=self.report["brief_sha256"], activation="approved",
                            expires="2099-01-01T00:00:00Z", cards={f"{spec.plan}/{spec.card}": self.grant})
         self.args.execute.write_text(json.dumps(self.permit))
         job = d.Job(spec, worker, "muse", d.runner.DEFAULT_MODEL, None, ("demo.py",))
@@ -62,6 +62,7 @@ class DispatchAcceptTests(unittest.TestCase):
     def synthetic(self, *, real_proof=False):
         spec = self.spec
         self.stub(d, "current")
+        self.stub(d, "command", json.dumps({"content": ""}))
         self.stub(d, "queue", self.report)
         self.stub(d.runner, "load_card_spec", spec)
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=125), {}))
@@ -91,6 +92,8 @@ class DispatchAcceptTests(unittest.TestCase):
         d.progress_pr.side_effect = PROGRESS_PR
 
         def command(*argv, cwd=None):
+            if argv[:2] == ("gh", "api") and "/contents/" in argv[2]:
+                return json.dumps({"content": ""})
             if argv[:2] == ("gh", "api") and argv[2].startswith(f"repos/{d.runner.RECORDS_PROOF_REPO}/pulls?"):
                 raise failure
             return ""  # No real git: the clone, branch, commit and push are no-ops.
@@ -265,6 +268,7 @@ class DispatchAcceptTests(unittest.TestCase):
         self.stub(d.runner, "focus_green", True)
         self.stub(d, "remote_base", f.base)
         self.stub(d, "current")
+        self.stub(d, "rest", {"content": ""})
         self.stub(d, "queue", self.report)
         pr = self.stub(d, "progress_pr", side_effect=lambda jobs, title, do, state_dir: do(f.workspace, "branch") or "pr")
         d.tick(self.args)

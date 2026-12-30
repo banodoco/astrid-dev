@@ -81,7 +81,7 @@ python3 scripts/task_dispatch.py --lane alpha --state-dir "$STATE" --custody gp-
 
 If the prelude quarantined an expired permit, run the same command against its **missing canonical path**. Only its newest `.expired.<timestamp>` copy is eligible. A different brief, scope, session or generation requires a new grant, never a digest edit.
 
-**Withdraw before removing copies or transferring custody.** Run the following once for the lane. It serializes with renewal, blocks further use of all copies at the next authority check and leaves a revoked record. Check queued turns and existing workers separately. To transfer, after withdrawal stop old writers, provision the new grant and permit with a new generation and update the supervisor's assignment. Do not copy private grants into the repository or a board post.
+**Withdraw before removing copies or transferring custody.** Run the following once for the lane. It serializes with renewal and leaves a revoked record. The dispatcher checks the grant, generation, original time limit and live brief again before each worker starts (including another repository on the same card or a delayed native take), push and board write. Withdrawal blocks further use of every copy; it does not kill a worker or undo a write already in flight. Check queued turns and retained work before releasing a reservation. To transfer, stop old writers, provision the new grant and permit with a new generation and update the supervisor's assignment. Do not copy private grants into the repository or a board post.
 
 ```sh
 python3 scripts/task_dispatch.py --lane alpha --state-dir "$STATE" --custody gp-sess-lead-2 2 --revoke-renewal

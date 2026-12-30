@@ -29,6 +29,7 @@ from otto.relationships import Relationship as _Relationship
 # Adapter readers are imported as modules and their declaration-derived names
 # read lazily, so importing this adapter performs no config load. Otto binds
 # the workspace it already validated in each entrypoint below.
+import dispatch_guard
 import gap_relationships as goal_links
 import landing_scope
 import project_contract
@@ -4800,7 +4801,7 @@ def _dev_task_claim_effects(workspace, args):
     body = f"RESERVATION {row.task_id} holder: {args.holder}" + (f"\nnotes: {notes}" if notes else "")
     if marker != holder_marker:
         body += f"\n\n{holder_marker}"
-    return (record, _dev_post(workspace, ctx, board, args, "STATUS", body, marker))
+    return (record, dispatch_guard.guarded(_dev_post(workspace, ctx, board, args, "STATUS", body, marker)))
 
 
 def _dev_release_role(workspace, ctx, session):
@@ -7033,7 +7034,7 @@ def _dev_task_accept_effects(workspace, args):
         raise ValueError("\n".join(problems))
     if state["done"]:
         # A close whose MERGED post failed after its record: post it now (a no-op once it is there).
-        return (_dev_accept_merged_post(workspace, args, state),)
+        return (dispatch_guard.guarded(_dev_accept_merged_post(workspace, args, state)),)
     ctx, row, board = state["ctx"], state["row"], state["board"]
     sha = state["sha"]
 
@@ -7047,11 +7048,13 @@ def _dev_task_accept_effects(workspace, args):
         def apply():
             if not needed():
                 return None
+            dispatch_guard.check()
             try:
                 _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
             except ValueError as exc:
                 # A cloud session's proxy may refuse REST ref writes while `git push` works
                 # (h3-orchestrator, #3149 TOOL-FAULT, 7 Dec 2026): push the same fast-forward.
+                dispatch_guard.check()
                 try:
                     _dev_git_push_ref(repository, branch, sha)
                 except ValueError as pushed:
@@ -7069,7 +7072,7 @@ def _dev_task_accept_effects(workspace, args):
         *(fast_forward(item["repository"], item["branch"], item["sha"]) for item in state["also"]),
         update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER, row.task_id,
                          {"Progress": progress}, task_id=True),
-        _dev_accept_merged_post(workspace, args, dict(state, claims=claims, also_text=also)),
+        dispatch_guard.guarded(_dev_accept_merged_post(workspace, args, dict(state, claims=claims, also_text=also))),
     )
 
 
