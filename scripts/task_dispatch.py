@@ -2451,6 +2451,9 @@ def run_one(job, state_dir, base_dir, *, muse_cli_login=False, authorize=lambda:
             break
         result = run_child(child, state_dir, base_dir, muse_cli_login=muse_cli_login, authorize=authorize,
                            holder=job, prior_work=prior_work(job, child, state_dir, base_dir))
+    # The breaker judges the whole card: one finished attempt, whichever repository ended it.
+    dispatch_breaker.observe(state_dir, f"{job.spec.plan}/{job.spec.card}", f"{job.provider}/{job.model}",
+                             result.get("status"), result.get("reason"))
     return result
 
 
@@ -6356,9 +6359,6 @@ def dispatch_tick(args, attempts):
 
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         report["results"] = list(pool.map(launch, jobs))
-    for job, result in zip(jobs, report["results"]):
-        dispatch_breaker.observe(folder, f"{job.spec.plan}/{job.spec.card}", f"{job.provider}/{job.model}",
-                                 result.get("status"), result.get("reason"))
     return report
 
 
