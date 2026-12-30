@@ -10,7 +10,7 @@
 
 **Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the open format spec and conformance oracle in Plan 129 and the Rust+WASM production core and authoritative edit cutover in Plan 102 (Release 20). See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
 
-**Waiting on:** Plan 129's accepted versioned specification, tooling and conformance evidence; exact Astrid baseline and independent migration scope review; coordinate Plan 102's provider cutover before integrated qualification; owner run authority and an agreed Release 19 base.
+**Waiting on:** exact Astrid baseline and independent migration scope review; coordinate Plan 102's provider cutover before integrated qualification; owner run authority and an agreed Release 19 base.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
