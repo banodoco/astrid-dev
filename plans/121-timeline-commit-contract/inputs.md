@@ -16,7 +16,7 @@
 
 **Review rounds:** RS1 at most 1 round after DS-4 and CC-4 protects downstream work from outcome contract rework; R at most 1 round on the integrated result. Total at most 2 rounds, Lead-directed for this split. Owner confirmed the declared limits on 3 Dec 2026 and pre-approved one additional round for this plan; the Lead may approve further rounds ([source](https://claude.ai/code/session_011EzfVzwqZJRctZ5jAQnQc9)).
 
-**Run start:** Lane [core](../../releases/17/briefs/core.md): the brief records the owner's go, authority and limits. **Check-ins:** Every 30 min, at the core brief's staggered minutes; additions: none; until plan closes.
+**Run start:** Lane [fixes](../../releases/18/briefs/fixes.md): the brief records the owner's go, authority and limits. Carried Release 17 → 18 into **Release 19 lane `fixes`** (owner-approved [#6098/8127783753](https://github.com/banodoco/astrid-dev/issues/6098#issuecomment-8127783753)). **Check-ins:** Every 30 min, at the fixes brief's staggered minutes; additions: none; until plan closes.
 
 **Readiness:** 2026-12-03 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:e2d6573030d476bf6ed7239ee2763c3072273a7b237e521906f61b089ab5fcce
 ## Owner decisions

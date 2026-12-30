@@ -1,0 +1,37 @@
+UP {"endpoint": "http://127.0.0.1:49224", "door_endpoint": "http://127.0.0.1:49225", "realm_id": "a466826028ef4fc185b9daa30f882d38", "actor_id": "owner", "credential_file": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/support/credentials/owner.token", "runtime_instance_id": "c9395313ac2f4632b8f9525809c9d2cd", "schema_digest": "sha256:e8aa4991de8f2102f9e66dc64f23fa4a22ba8107122c6cb5b8849a1cda8dd42e", "runtime_checkout": "/Users/runner/work/astrid-runtime/astrid-runtime", "agent_checkout": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent"}
+SERVING
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PAUSE-RETURNED
+PS   305     1   305 Ss   /System/Library/PrivateFrameworks/ModelCatalogRuntime.framework/Versions/A/modelcatalogd
+PS   698     1   698 S    /System/Library/PrivateFrameworks/GenerativeExperiencesRuntime.framework/Versions/A/generativeexperiencesd
+PS  1162     1  1162 S    /System/Library/PrivateFrameworks/ModelCatalogRuntime.framework/Versions/A/ModelCatalogAgent
+PS  2623  2622   991 S<   /Library/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python -m pytest -q -m darwin_native
+PS  3136  2623   991 S<   /Library/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-dev/.github/ip6-macos/stack_up.py
+PS  3202  2623   991 S<   /Library/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-dev/.github/ip6-macos/run_mac_proof.py
+PS  3523  3202   991 R<   /Library/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python -m pytest -q tests/test_media_clone_import.py
+STOP-SIGNAL signum=15 pid=3136 ppid=2623 pgrp=991
+  File "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-dev/.github/ip6-macos/stack_up.py", line 120, in <module>
+    signal.pause()
+STOP-SIGNAL process table:
+  305     1   305 Ss   /System/Library/PrivateFrameworks/ModelCatalogRuntime.framework/Versions/A/modelcatalogd
+  698     1   698 S    /System/Library/PrivateFrameworks/GenerativeExperiencesRuntime.framework/Versions/A/generativeexperiencesd
+ 1162     1  1162 S    /System/Library/PrivateFrameworks/ModelCatalogRuntime.framework/Versions/A/ModelCatalogAgent
+ 2623  2622   991 S<   /Library/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python -m pytest -q -m darwin_native
+ 3136  2623   991 S<   /Library/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-dev/.github/ip6-macos/stack_up.py
+STOP-SIGNAL daemon stopped
+ATEXIT

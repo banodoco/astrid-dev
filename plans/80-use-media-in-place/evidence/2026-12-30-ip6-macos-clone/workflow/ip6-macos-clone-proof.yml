@@ -1,0 +1,123 @@
+name: IP-6 macOS clone proof
+
+# Test-only proof workflow for Plan 80 IP-6's macOS clone half (case 8) and the
+# Mac row of case 7. It lives ONLY on the proof branch (proof/19-ip6-macos-clone)
+# and is never merged to main. It clones the two public repositories at the
+# pinned plan-branch commits, installs them for CPython on an APFS volume, starts
+# the Runtime in-process (`stack_up.py`), then drives the Agent CLI (`astrid media
+# import`, place, reopen) and the clone/boundary probes. Every artifact is printed
+# to stdout between `===== BEGIN raw/<name> =====` markers and also uploaded.
+#
+# Free on a public repository: GitHub-hosted macos-latest runners cost nothing.
+
+on:
+  push:
+    branches: [proof/19-ip6-macos-clone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ip6-macos-clone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      IP6_RUNTIME: ${{ github.workspace }}/astrid-runtime
+      IP6_AGENT: ${{ github.workspace }}/astrid-agent
+      IP6_SCRATCH: ${{ github.workspace }}/scratch
+      IP6_PY: ${{ github.workspace }}/venv/bin/python
+      IP6_HARNESS: ${{ github.workspace }}/.github/ip6-macos
+      RUNTIME_MAX_OBJECT_BYTES: "200000"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Checkout the proof branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Host facts
+        run: |
+          set -x
+          sw_vers
+          uname -a
+          python3 -V
+          df -h /
+          mount | head -8
+          stat -f 'fstype=%T' /
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Clone the pinned checkouts
+        run: |
+          set -euxo pipefail
+          git clone --quiet https://github.com/banodoco/astrid-runtime "$IP6_RUNTIME"
+          git -C "$IP6_RUNTIME" checkout --quiet cd577e90d7c0d0ae37469015839bcdb5fedd46b1
+          git clone --quiet https://github.com/banodoco/astrid-agent "$IP6_AGENT"
+          git -C "$IP6_AGENT" checkout --quiet 9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+          test "$(git -C "$IP6_RUNTIME" rev-parse HEAD)" = cd577e90d7c0d0ae37469015839bcdb5fedd46b1
+          test "$(git -C "$IP6_AGENT" rev-parse HEAD)" = 9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+
+      - name: Install both checkouts for CPython
+        run: |
+          set -euxo pipefail
+          python3 -m venv "$GITHUB_WORKSPACE/venv"
+          "$GITHUB_WORKSPACE/venv/bin/pip" install --quiet --upgrade pip
+          "$GITHUB_WORKSPACE/venv/bin/pip" install --quiet -e "$IP6_RUNTIME" -e "$IP6_AGENT" \
+            pytest pytest-timeout
+          PYTHONPATH="$IP6_RUNTIME:$IP6_AGENT" "$GITHUB_WORKSPACE/venv/bin/python" - <<'PY'
+          import astrid, astrid_runtime_client, runtime_protocol
+          print("imports ok:", astrid.__file__, runtime_protocol.__file__, astrid_runtime_client.__file__)
+          PY
+
+      - name: Ensure ffmpeg
+        run: |
+          set -euxo pipefail
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            brew install ffmpeg
+          fi
+          ffmpeg -version | head -2
+
+      - name: Start the Runtime on an APFS scratch root
+        run: |
+          set -euxo pipefail
+          mkdir -p "$IP6_SCRATCH"
+          cd "$IP6_SCRATCH"
+          PYTHONPATH="$IP6_RUNTIME:$IP6_AGENT" "$GITHUB_WORKSPACE/venv/bin/python" \
+            "$IP6_HARNESS/stack_up.py" > "$IP6_SCRATCH/stack.log" 2>&1 &
+          for _ in $(seq 1 90); do
+            [ -s "$IP6_SCRATCH/connection.json" ] && break
+            sleep 1
+          done
+          test -s "$IP6_SCRATCH/connection.json"
+          cat "$IP6_SCRATCH/stack.log"
+
+      - name: Run the ordered pass
+        run: |
+          set -euxo pipefail
+          cd "$IP6_SCRATCH"
+          PYTHONPATH="$IP6_RUNTIME:$IP6_AGENT" "$GITHUB_WORKSPACE/venv/bin/python" \
+            "$IP6_HARNESS/run_mac_proof.py"
+
+      - name: Runtime log
+        if: always()
+        run: cat "$IP6_SCRATCH/stack.log" 2>/dev/null || true
+
+      - name: Bag the raw artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ip6-macos-raw
+          path: |
+            scratch/raw/**
+            scratch/connection.json
+            scratch/stack.log
+          if-no-files-found: warn

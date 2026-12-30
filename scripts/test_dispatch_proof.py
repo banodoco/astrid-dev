@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 
 import task_dispatch as d
 import test_ember_runner
+from test_dispatch_permit import repeat_permit
 
 
 class HostedProofTests(unittest.TestCase):
@@ -42,7 +43,8 @@ class HostedProofTests(unittest.TestCase):
                            expires="2099-01-01T00:00:00Z", cards={self.key: grant})
         self.args.execute.write_text(json.dumps(self.permit))
         self.job = d.Job(s, self.holder, "muse", d.runner.DEFAULT_MODEL, None, ("src",), self.base,
-                         authority=d.proof_authority(self.permit, s))
+                         authority=d.proof_authority(self.permit, s),
+                         brief_sha256=self.permit["brief_sha256"])
         self.report = dict(lane=s.lane, mode="programmatic", session="deploy",
                            brief_sha256=self.permit["brief_sha256"], attention=[], holds=[], candidates=[])
         self.stub(d, "current")
@@ -126,6 +128,142 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(result["status"], "PROOF_PENDING", result)
         self.run.update(status="completed", conclusion="success")
         return result
+
+    def _repeat(self):
+        self.permit, self.renewed = repeat_permit(
+            self.args.state_dir, self.args.execute, self.spec.lane, self.permit, now=self.now)
+        self.job = replace(self.job, authority=d.proof_authority(self.permit, self.spec))
+
+    def _withdraw(self):
+        d.change_renewal(SimpleNamespace(state_dir=self.args.state_dir, lane=self.spec.lane,
+                                         custody=["gp-sess-lead-2", "2"], renew_permit=None, revoke_renewal=True))
+
+    def test_revocation_after_claim_stops_the_first_worker(self):
+        self._repeat()
+        self.claim.side_effect = lambda *args, **kwargs: self._withdraw()
+        result, = d.tick(self.args)["results"]
+        self.claim.assert_called_once()
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("no active renewable grant", result["reason"])
+        self.assertEqual(d.read_record(self.args.execute), self.permit)
+        for action in (self.ack, self.worker, self.api, self.post):
+            action.assert_not_called()
+
+    def test_revocation_during_start_acknowledgement_stops_launch(self):
+        self._repeat()
+        launched = []
+        self.ack.side_effect = lambda *args: self._withdraw()
+
+        def run(on_start, **kwargs):
+            on_start(self.base)
+            launched.append(self.holder)
+            return dict(status="BLOCKED")
+
+        self.worker.side_effect = run
+        result, = d.tick(self.args)["results"]
+        self.ack.assert_called_once()
+        self.assertEqual(launched, [])
+        self.assertIn("no active renewable grant", result["reason"])
+        self.post.assert_not_called()
+
+    def test_generation_transfer_during_before_push_read_stops_the_write(self):
+        self._repeat()
+        writes = []
+
+        def run(on_start, before_push, **kwargs):
+            on_start(self.base)
+            target = d._grant_path(self.args.state_dir, self.spec.lane)
+            grant = d.read_record(target)
+            grant["permit"]["renewal"]["generation"] += 1
+            self.remote.side_effect = lambda *args: d.save(target, grant) or self.base
+            before_push()
+            writes.append(self.head)
+            return dict(status="PROOF_PENDING")
+
+        self.worker.side_effect = run
+        result, = d.tick(self.args)["results"]
+        self.ack.assert_called_once()
+        self.assertEqual(writes, [])
+        self.assertIn("stale renewal holder", result["reason"])
+        self.assertEqual(result["status"], "RECONCILE")
+        self.post.assert_not_called()
+
+    def test_withdrawal_during_final_brief_read_prevents_a_blocked_post(self):
+        self._repeat()
+        writes = []
+
+        def run(on_start, before_post, **kwargs):
+            on_start(self.base)
+            self.command.side_effect = lambda *args, **kwargs: self._withdraw() or json.dumps({"content": ""})
+            before_post(dict(status="BLOCKED"))
+            writes.append("BLOCKED")
+            return dict(status="BLOCKED")
+
+        self.worker.side_effect = run
+        result, = d.tick(self.args)["results"]
+        self.assertEqual(writes, [])
+        self.assertIn("no active renewable grant", result["reason"])
+
+    def test_revocation_after_native_take_stops_the_process_relay(self):
+        self._repeat()
+        self.job = replace(self.job, native=True, provider=d.PARENT, model="example/native", effort="high")
+        self.ack.return_value = "reservation"
+        d.announce_consumer(self.args.state_dir, "supervisor", lane=self.spec.lane, model=self.job.model)
+        prompt = self.args.base_dir / "start.txt"
+        prompt.write_text("test prompt")
+
+        def take(_):
+            d.relay_native(self.args.state_dir, self.holder, "author", ["author", "{prompt}"])
+
+        def run(on_start, native_handoff, **kwargs):
+            on_start(self.base)
+            with patch.object(d, "time", SimpleNamespace(monotonic=lambda: 0, sleep=take)):
+                native_handoff(prompt, self.args.base_dir, 60)
+            return dict(status="BLOCKED")
+
+        self.worker.side_effect = run
+        env = self.stub(d, "native_author_env", side_effect=lambda model: self._withdraw() or {})
+        with patch.object(d.subprocess, "run") as process:
+            result, = d.tick(self.args)["results"]
+        env.assert_called_once()
+        process.assert_not_called()
+        self.assertIn("no active renewable grant", result["reason"])
+
+    def test_replacing_the_grant_to_extend_its_ceiling_cannot_continue_the_claim(self):
+        self._repeat()
+        target = d._grant_path(self.args.state_dir, self.spec.lane)
+        changed = dict(d.read_record(target), renew_until=(self.now + timedelta(hours=2)).isoformat())
+        self.claim.side_effect = lambda *a, **k: d.save(target, changed)
+        result, = d.tick(self.args)["results"]
+        self.assertIn("original renewal window changed", result["reason"])
+        self.worker.assert_not_called()
+
+    def test_changed_live_brief_after_claim_prevents_launch(self):
+        self._repeat()
+
+        def move_brief(*args, **kwargs):
+            self.stub(d, "rest", {"content": "bmV3"})
+
+        self.claim.side_effect = move_brief
+        result, = d.tick(self.args)["results"]
+        self.assertIn("brief changed", result["reason"])
+        self.worker.assert_not_called()
+
+    def test_authorized_renewal_during_worker_allows_its_proof(self):
+        self._repeat()
+
+        def run(on_start, before_push, focused_handoff, **kwargs):
+            on_start(self.base)
+            d.save(self.args.execute, self.renewed)
+            self.now += timedelta(minutes=15)
+            before_push()
+            return focused_handoff(self.base, self.head, self.spec.proof, self.args.base_dir/"worktree")
+
+        self.worker.side_effect = run
+        self.start()
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.post.assert_called_once()
 
     def test_delayed_proof_preserves_review_evidence_and_claims(self):
         def author(on_start, before_push, focused_handoff, **kwargs):
@@ -563,6 +701,68 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.receipt()["status"], "RECONCILE")
         self.assertIn(initial["run_url"], self.receipt()["reason"])
         self.post.assert_not_called()
+
+    def test_a_brief_free_authority_from_the_6684_window_still_resumes(self):
+        """#6684 one-release bridge: a receipt minted during its brief-free window (`[1]`) still
+        resumes rather than reconciling."""
+        self.start()
+        _, brief_free = d.proof_authorities(self.permit, self.spec, None)
+        self.assertNotEqual(brief_free, d.proof_authority(self.permit, self.spec))
+        d.save(self.args.state_dir/(self.holder + ".json"), dict(self.receipt(), authority=brief_free))
+        self.run.update(status="completed", conclusion="success")
+        d.tick(self.args)
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.post.assert_called_once()
+
+    def test_a_permit_restamped_onto_an_amended_brief_does_not_orphan_the_receipt(self):
+        """D-A4: the proof authority binds the lane-brief digest the receipt recorded at mint, not
+        the permit's current one, so a permit re-stamped to track an amended brief (`validate_permit`)
+        cannot orphan a receipt already in flight (receipt `portable-generation-125-R1.4-app-5.json`,
+        run 52649287591, whose permit moved `abe92300…`→`0dc1c0cd…` between mint and resume)."""
+        import base64
+        self.start()
+        row = self.receipt()
+        self.assertEqual(row["brief_sha256"], self.permit["brief_sha256"])  # recorded at mint
+        minted = row["brief_sha256"]
+        amended_text = b"amended lane brief\n"
+        amended = hashlib.sha256(amended_text).hexdigest()
+        self.assertNotEqual(amended, minted)
+        # The amended brief is the lane's now, and the permit tracks it (so `validate_permit` passes).
+        self.permit["brief_sha256"] = self.report["brief_sha256"] = amended
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.command.side_effect = lambda *argv, **kw: (
+            json.dumps({"content": base64.b64encode(amended_text).decode()})
+            if argv[:2] == ("gh", "api") else "")
+        # The moved permit alone cannot reproduce the receipt's authority...
+        self.assertFalse(d.proof_authority_matches(row["authority"], self.permit, self.spec))
+        # ...but the receipt's own mint-time digest does, so its proof still resumes.
+        self.assertTrue(d.proof_authority_matches(row["authority"], self.permit, self.spec, brief=minted))
+        self.run.update(status="completed", conclusion="success")
+        d.tick(self.args)
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.assertEqual(self.receipt()["brief_sha256"], minted)
+        self.post.assert_called_once()
+
+    def test_a_receipt_authority_refuses_a_changed_session_activation_grant_or_route(self):
+        """Session, activation, grant and route bind the receipt under either accepted format — only
+        the lane-brief digest moved, and it is taken from the receipt, never the permit."""
+        spec, grant = self.spec, self.permit["cards"][self.key]
+        bound, brief_free = d.proof_authorities(self.permit, spec, grant)
+        for stored in (bound, brief_free):
+            self.assertTrue(d.proof_authority_matches(stored, self.permit, spec, grant))
+        self.assertFalse(d.proof_authority_matches("0" * 64, self.permit, spec, grant))
+        for changed in (dict(self.permit, session="other"), dict(self.permit, activation="other")):
+            for stored in (bound, brief_free):
+                self.assertFalse(d.proof_authority_matches(stored, changed, spec, grant))
+        self.assertFalse(d.proof_authority_matches(brief_free, self.permit, spec, dict(grant, paths=["other"])))
+        binding = {"transport": "cli", "model": "example-x", "effort": "high"}
+        routed, routed_spec = dict(self.permit, routes={"X": binding}), replace(spec, route="X")
+        minted = d.proof_authority(routed, routed_spec, grant)
+        self.assertTrue(d.proof_authority_matches(minted, routed, routed_spec, grant))
+        self.assertFalse(d.proof_authority_matches(
+            minted, dict(routed, routes={"X": dict(binding, effort="low")}), routed_spec, grant))
 
     def test_different_permit_expired_changed_or_paused_no_writes(self):
         initial = self.start()

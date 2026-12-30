@@ -1,0 +1,20 @@
+{
+  "operations": [
+    {
+      "op": "add",
+      "source": "variant:initial-fcd35313cb9cda039de3e7e69430fe58de0723c2070b47159e2bd56304cfd75d",
+      "at": 0,
+      "hold": 2,
+      "track": "V1",
+      "id": "a"
+    },
+    {
+      "op": "add",
+      "source": "variant:initial-e7e52eb0f719bb3b392b1d1084a4dcb346953ec08f63dc78bdac8494a383e46b",
+      "at": 2,
+      "hold": 2,
+      "track": "V1",
+      "id": "b"
+    }
+  ]
+}

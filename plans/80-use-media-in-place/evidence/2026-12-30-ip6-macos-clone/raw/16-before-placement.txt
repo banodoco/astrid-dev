@@ -1,0 +1,12 @@
+store_allocated_before_placement_bytes=221184
+# staging files before placement
+
+# media (source) files before placement
+.DS_Store
+.hidden.mp4
+a/clip.mp4
+b/clip.mp4
+big/clip.mp4
+corrupt.mp4
+notes.txt
+sub/clip.mp4

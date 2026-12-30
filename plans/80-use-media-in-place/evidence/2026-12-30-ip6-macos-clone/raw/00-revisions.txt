@@ -1,0 +1,43 @@
+$ git -C /Users/runner/work/astrid-runtime/astrid-runtime rev-parse HEAD
+db2086f5f6073ac29cb3549ff33921e640b3db34
+$ git -C /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent rev-parse HEAD
+9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+
+# RUNTIME_MAX_OBJECT_BYTES=200000 (lowered for this proof)
+# expected runtime sha cd577e90d7c0d0ae37469015839bcdb5fedd46b1 / agent sha 9dccfcd5184a5608a4f02bc785c8b8cfb8e7f73b
+
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+$ uname -a
+Darwin iad20-gt1019-5458d053-7820-4480-afa7-8291fcf572de-66F1BBD072B6.local 25.6.0 Darwin Kernel Version 25.6.0: Mon Oct 12 00:39:04 PDT 2026; root:xnu-12377.161.15.701.48~2/RELEASE_ARM64_VMAPPLE arm64
+$ sysctl -n machdep.cpu.brand_string
+Apple M1 (Virtual)
+$ df -h /
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk2s1s1   320Gi    12Gi    94Gi    12%    459k  991M    0%   /
+$ mount | head -5
+/dev/disk2s1s1 on / (apfs, sealed, local, read-only, journaled)
+devfs on /dev (devfs, local, nobrowse)
+/dev/disk2s6 on /System/Volumes/VM (apfs, local, noexec, journaled, noatime, nobrowse)
+/dev/disk2s2 on /System/Volumes/Preboot (apfs, local, journaled, nobrowse)
+/dev/disk2s4 on /System/Volumes/Update (apfs, local, journaled, nobrowse)
+$ diskutil info /
+File System Personality:   APFS
+Type (Bundle):             apfs
+$ python -V
+Python 3.11.9
+
+$ connection.json
+{
+  "endpoint": "http://127.0.0.1:49224",
+  "door_endpoint": "http://127.0.0.1:49225",
+  "realm_id": "a466826028ef4fc185b9daa30f882d38",
+  "actor_id": "owner",
+  "credential_file": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/scratch/support/credentials/owner.token",
+  "runtime_instance_id": "c9395313ac2f4632b8f9525809c9d2cd",
+  "schema_digest": "sha256:e8aa4991de8f2102f9e66dc64f23fa4a22ba8107122c6cb5b8849a1cda8dd42e",
+  "runtime_checkout": "/Users/runner/work/astrid-runtime/astrid-runtime",
+  "agent_checkout": "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/pytest-of-runner/pytest-0/test_ip6_macos_clone_half0/astrid-agent"
+}

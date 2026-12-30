@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import sys
 import threading
+from functools import cache
 from datetime import datetime, timezone
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
@@ -25,21 +26,36 @@ from otto.pipelines import Pipeline, load_pipeline
 from otto.records import Record, RecordBatch, RelationshipRow
 from otto.relationships import Relationship as _Relationship
 
+# Adapter readers are imported as modules and their declaration-derived names
+# read lazily, so importing this adapter performs no config load. Otto binds
+# the workspace it already validated in each entrypoint below.
+import dispatch_guard
 import gap_relationships as goal_links
 import landing_scope
+import project_contract
+import records as dev_records
+import relationships
 from gap_relationships import gap_metadata
-from project_contract import (
-    GAP_LINK, PLAN_FOLDER, VISION_GAPS, VISION_ROLE, plan_gap_links, project_number,
-)
-from records import (GAP_ID, GAPS, PROJECTS, RELEASES, VISION, RELEASE_ID,
-                     LANE_PLAN_FILE, RELEASE_PLAN_LINE, RELEASE_TITLE, is_lane_brief,
-                     issue_row_pattern, lane_brief, release_brief)
-from workspace import CheckedPattern, get_workspace
-from relationships import RecordRef, Relationship, RelationshipError, _SCHEMA
+from project_contract import VISION_GAPS, VISION_ROLE, plan_gap_links, project_number
+from records import is_lane_brief, issue_row_pattern, lane_brief, release_brief
+from workspace import CheckedPattern, bind_workspace, get_workspace
+from relationships import RecordRef, Relationship, RelationshipError
 from vision_subject import CHARACTERISTIC, SECTION, parse_subject
 
 
-GAP_FILE = CheckedPattern(r"^([^/\s-]+-\d+)-[a-z0-9-]+\.md$", {1: GAP_ID})
+@cache
+def _gap_file() -> CheckedPattern:
+    """The gap-filename reader, resolved from the declaration on first use."""
+    return CheckedPattern(r"^([^/\s-]+-\d+)-[a-z0-9-]+\.md$", {1: dev_records.GAP_ID})
+
+
+def __getattr__(name: str):
+    """Expose the gap-filename reader lazily, so importing this module loads no config."""
+    if name.startswith("__") and name.endswith("__"):
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    if name == "GAP_FILE":
+        return _gap_file()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _line(text: str, offset: int) -> int:
@@ -165,16 +181,16 @@ def _collect_delivery(root: Path) -> tuple[
         raise RelationshipError(f"delivery root is not an existing directory: {root}")
     # A real (possibly partial) authored tree needs at least one canonical
     # source area; an unrelated existing directory is not a valid empty graph.
-    if not any((root / name).is_dir() for name in (VISION, PROJECTS, RELEASES, GAPS)):
+    if not any((root / name).is_dir() for name in (dev_records.VISION, dev_records.PROJECTS, dev_records.RELEASES, dev_records.GAPS)):
         raise RelationshipError(
-            f"delivery root contains no canonical {VISION}/, {PROJECTS}/, or {RELEASES}/ "
+            f"delivery root contains no canonical {dev_records.VISION}/, {dev_records.PROJECTS}/, or {dev_records.RELEASES}/ "
             f"directories: {root}")
     canonical_root = root.resolve()
 
     # An empty symlinked source area may contain no files for the per-file
     # containment check to examine; refuse escaped and dangling directories.
-    for source_name in (VISION, f"{VISION}/pillars", f"{VISION}/principles",
-                        GAPS, PROJECTS, RELEASES):
+    for source_name in (dev_records.VISION, f"{dev_records.VISION}/pillars", f"{dev_records.VISION}/principles",
+                        dev_records.GAPS, dev_records.PROJECTS, dev_records.RELEASES):
         source_area = root / source_name
         if source_area.is_symlink():
             if not source_area.is_dir():
@@ -200,7 +216,7 @@ def _collect_delivery(root: Path) -> tuple[
 
     # The existing subject reader owns goal parsing, including stable slug IDs.
     for directory, kind in (("pillars", "pillar"), ("principles", "principle")):
-        for path in sorted((root / VISION / directory).glob("*.md")):
+        for path in sorted((root / dev_records.VISION / directory).glob("*.md")):
             require_authored_source(path)
             text = path.read_text(encoding="utf-8")
             subject = parse_subject(text, path.as_posix())
@@ -212,9 +228,9 @@ def _collect_delivery(root: Path) -> tuple[
 
     # The existing gap parser validates the *actual* subject and heading,
     # and determines the unique primary aspiration.
-    for path in sorted((root / GAPS).glob("*.md")):
+    for path in sorted((root / dev_records.GAPS).glob("*.md")):
         require_authored_source(path)
-        matched = GAP_FILE.fullmatch(path.name)
+        matched = _gap_file().fullmatch(path.name)
         if not matched:
             raise RelationshipError(f"{path}: gap filename lacks stable ID")
         text = path.read_text(encoding="utf-8")
@@ -240,7 +256,7 @@ def _collect_delivery(root: Path) -> tuple[
             parse_goals = goal_links.parse_gap_aspirations  # Pending PR #1059
         try:
             metadata = gap_metadata(text)
-            aspirations, primary = parse_goals(metadata, root / VISION)
+            aspirations, primary = parse_goals(metadata, root / dev_records.VISION)
         except ValueError as exc:
             raise RelationshipError(f"{provenance} ({gap}): {exc}") from exc
         metadata_line = next(i for i, line in enumerate(text.splitlines(), 1)
@@ -254,8 +270,8 @@ def _collect_delivery(root: Path) -> tuple[
     # Plan number is stable even when the folder's title changes.
     # Its own plan.md owns the gap relationship and enabler exception.
     project_folders: dict[str, str] = {}
-    for path in sorted((root / PROJECTS).glob("*/plan.md")):
-        if not PLAN_FOLDER.fullmatch(path.parent.name):
+    for path in sorted((root / dev_records.PROJECTS).glob("*/plan.md")):
+        if not project_contract.PLAN_FOLDER.fullmatch(path.parent.name):
             continue  # Existing catalog-path check owns malformed folder names.
         require_authored_source(path)
         project = RecordRef("project", project_number(path))
@@ -264,7 +280,7 @@ def _collect_delivery(root: Path) -> tuple[
         if first_folder is not None:
             raise RelationshipError(
                 f"{provenance} ({project}): duplicate project number {project.id}: "
-                f"{PROJECTS}/{first_folder}/plan.md and {provenance}")
+                f"{dev_records.PROJECTS}/{first_folder}/plan.md and {provenance}")
         project_folders[project.id] = path.parent.name
         plan_text = path.read_text(encoding="utf-8")
         try:
@@ -304,7 +320,7 @@ def _collect_delivery(root: Path) -> tuple[
                         f"does not name canonical source {canonical_path}")
             # Locate the already parsed links using the canonical reader's
             # match spans, including any leading whitespace in its value.
-            positions = GAP_LINK.finditer(declaration.group(1))
+            positions = project_contract.GAP_LINK.finditer(declaration.group(1))
             for (gap_id, role, _), match in zip(declared_links, positions, strict=True):
                 line = _line(plan_text, declaration.start(1) + match.start())
                 links.append(Relationship(
@@ -313,8 +329,8 @@ def _collect_delivery(root: Path) -> tuple[
 
     # A release explicitly includes projects; a project marked done doesn't
     # imply a release. Draft issue snapshots are deliberately *not* proof.
-    for path in sorted((root / RELEASES).glob("*.md")):
-        if not re.fullmatch(RELEASE_ID, path.stem):
+    for path in sorted((root / dev_records.RELEASES).glob("*.md")):
+        if not re.fullmatch(dev_records.RELEASE_ID, path.stem):
             continue
         require_authored_source(path)
         provenance = path.relative_to(root).as_posix()
@@ -331,7 +347,7 @@ def _collect_delivery(root: Path) -> tuple[
                 f"**Release:** {brief['number'] or '<missing>'} must match "
                 f"Release {path.stem} from the filename")
         # The strict reader accepted one matching release title and field.
-        heading = RELEASE_TITLE.search(text)
+        heading = dev_records.RELEASE_TITLE.search(text)
         # Otto's delivery guards read an opened Draft release as the current one.
         state = brief["state"]
         if state == "Draft" and re.match(r"\d", brief["opened"] or ""):
@@ -351,7 +367,7 @@ def _collect_delivery(root: Path) -> tuple[
         records.append(Record(
             release, SourceLocation(provenance, _line(text, heading.start())),
             title=brief["title"], status=state, fields=fields, field_locations=field_locations))
-        membership_lines = _section_lines(text, "Included plans", RELEASE_PLAN_LINE)
+        membership_lines = _section_lines(text, "Included plans", dev_records.RELEASE_PLAN_LINE)
         for membership, line in zip(brief["plans"], membership_lines, strict=True):
             number, folder = membership["number"], membership["folder"]
             if project_folders.get(number) != folder:
@@ -375,7 +391,7 @@ def _collect_delivery(root: Path) -> tuple[
     # owns the brief's shape, so a brief naming no known release or plan is left out.
     release_states = {record.ref: record.status for record in records if record.ref.kind == "release"}
     numbers = {folder: number for number, folder in project_folders.items()}
-    for path in sorted((root / RELEASES).glob("*/briefs/*.md")):
+    for path in sorted((root / dev_records.RELEASES).glob("*/briefs/*.md")):
         require_authored_source(path)
         text = path.read_text(encoding="utf-8")
         if not is_lane_brief(text):
@@ -386,7 +402,7 @@ def _collect_delivery(root: Path) -> tuple[
                     if (ref := RecordRef("release", str(number))) in release_states]
         folders = dict.fromkeys(
             matched.group(1) for row in brief["plans"]
-            if row["path"] and (matched := LANE_PLAN_FILE.fullmatch(row["path"]))
+            if row["path"] and (matched := dev_records.LANE_PLAN_FILE.fullmatch(row["path"]))
             and matched.group(1) in numbers)
         if not brief["lane"] or not releases or not folders:
             continue
@@ -421,6 +437,9 @@ def _collect_delivery(root: Path) -> tuple[
 
 def load_dev_records(workspace: Workspace) -> RecordBatch:
     """Registered Otto loader: one batch, no second registry or implicit edges."""
+    # Reuse the declaration Otto already validated rather than re-reading
+    # otto.toml, which would refuse a read-only catalogue skew Otto verified.
+    bind_workspace(workspace)
     records, links, _ = _collect_delivery(workspace.root)
     # Otto validates every returned source location against the workspace's
     # discovered sources, which are snapshotted when the workspace is
@@ -455,7 +474,7 @@ def load_dev_pipeline(name: str) -> Pipeline:
         raise ValueError(f"unknown Dev pipeline {name!r}")
     settings = get_workspace()
     relative = (settings.relative_path("pipelines") / f"{name}.toml").as_posix()
-    return load_pipeline(settings.root / relative, _SCHEMA, display_path=relative)
+    return load_pipeline(settings.root / relative, relationships._SCHEMA, display_path=relative)
 
 
 def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:
@@ -465,6 +484,7 @@ def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:
     IDs and presentation. This factory is only for Otto's strict workspace
     assembly; it never replaces or disables a generic check.
     """
+    bind_workspace(workspace)
     import checks
 
     record_ids = {
@@ -508,6 +528,7 @@ def register_dev_checks(workspace: Workspace) -> tuple[Check, ...]:
 
 def register_dev_views(workspace: Workspace):
     """Keep Dev-specific views; Otto owns equivalent built-in agent indexes."""
+    bind_workspace(workspace)
     from otto import views as otto_views
     import views
 
@@ -591,7 +612,7 @@ def _dev_project_folders(workspace):
     if root.is_symlink() or not root.is_dir():
         raise ValueError("projects root must be a normal workspace directory")
     return tuple(sorted(p.name for p in root.iterdir()
-                        if PLAN_FOLDER.fullmatch(p.name)
+                        if project_contract.PLAN_FOLDER.fullmatch(p.name)
                         and (p.is_dir() or p.is_symlink())))
 
 
@@ -4988,7 +5009,7 @@ def _dev_task_claim_effects(workspace, args):
     body = f"RESERVATION {row.task_id} holder: {args.holder}" + (f"\nnotes: {notes}" if notes else "")
     if marker != holder_marker:
         body += f"\n\n{holder_marker}"
-    return (record, _dev_post(workspace, ctx, board, args, "STATUS", body, marker))
+    return (record, dispatch_guard.guarded(_dev_post(workspace, ctx, board, args, "STATUS", body, marker)))
 
 
 def _dev_release_role(workspace, ctx, session):
@@ -7221,7 +7242,7 @@ def _dev_task_accept_effects(workspace, args):
         raise ValueError("\n".join(problems))
     if state["done"]:
         # A close whose MERGED post failed after its record: post it now (a no-op once it is there).
-        return (_dev_accept_merged_post(workspace, args, state),)
+        return (dispatch_guard.guarded(_dev_accept_merged_post(workspace, args, state)),)
     ctx, row, board = state["ctx"], state["row"], state["board"]
     sha = state["sha"]
 
@@ -7235,11 +7256,13 @@ def _dev_task_accept_effects(workspace, args):
         def apply():
             if not needed():
                 return None
+            dispatch_guard.check()
             try:
                 _dev_api("PATCH", endpoint, {"sha": sha, "force": False})
             except ValueError as exc:
                 # A cloud session's proxy may refuse REST ref writes while `git push` works
                 # (h3-orchestrator, #3149 TOOL-FAULT, 7 Dec 2026): push the same fast-forward.
+                dispatch_guard.check()
                 try:
                     _dev_git_push_ref(repository, branch, sha)
                 except ValueError as pushed:
@@ -7257,7 +7280,7 @@ def _dev_task_accept_effects(workspace, args):
         *(fast_forward(item["repository"], item["branch"], item["sha"]) for item in state["also"]),
         update_table_row(workspace.root, ctx.path / "tasks.md", _DEV_TASK_HEADER, row.task_id,
                          {"Progress": progress}, task_id=True),
-        _dev_accept_merged_post(workspace, args, dict(state, claims=claims, also_text=also)),
+        dispatch_guard.guarded(_dev_accept_merged_post(workspace, args, dict(state, claims=claims, also_text=also))),
     )
 
 

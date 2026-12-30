@@ -22,7 +22,7 @@ Only running lanes with a named dispatcher and a standalone `- **Programmatic di
 For [managed projects](#managed-projects), use the profile's model checks and permit fields in steps 3 and 4.
 
 1. Confirm the owner go, [session authority](../agent/shared/workstreams/start-session.md), active plans, named dispatcher, open boards and any explicit ACTIVATE after a restart. Confirm that the card, target, tests, budget and proof venue still match the approved scope. The operator verifies the activation reference. The program checks its presence and the recorded lane state.
-2. Use a dedicated Linux or macOS worker host with Git identity, authenticated `gh`, push access and a clean astrid-dev checkout at current main. Refresh that checkout between passes. Keep a separate full clone per target under `~/ember/base/<repository>` or `--base-dir`. Use a single host and shared `--state-dir` for all overlapping lanes. The default is `~/.local/state/astrid-dispatch`. A local lock cannot serialize two machines.
+2. Use a dedicated Linux or macOS worker host with Git identity, authenticated `gh`, push access and a clean astrid-dev checkout at current main. Refresh that checkout between passes. Make records, brief and other controller edits in a linked `git worktree` (`git worktree add ../<name> -b <branch> origin/main`), never in this checkout: a pass whose HEAD is on a branch or whose tree is dirty cannot read `current()`, so a pass with an acceptance pending holds new admissions for that tick (`new admissions wait for the next pass: run in a clean astrid-dev checkout at the current main SHA`, 30 Dec 2026). Keep a separate full clone per target under `~/ember/base/<repository>` or `--base-dir`. Use a single host and shared `--state-dir` for all overlapping lanes. The default is `~/.local/state/astrid-dispatch`. A local lock cannot serialize two machines.
 3. Check each provider independently. N requires `Ember: on`, Muse Ember Standard with Contributor mode off, and an approved environment or explicitly confirmed `--muse-cli-login`. The programmatic dispatcher checks the full granted worker timeout at preparation and start, with a minimum 45-minute buffer before the [free window](../agent/shared/run-contract.md#muse-ember-route-for-n) ends. Once the window no longer fits, new N starts use the DeepSeek Flash route instead (below); that owner-ruled switch is the only automatic substitution. For X and S follow the brief’s [explicit route bindings](#bind-x-and-s-per-route) first. Only the shared Astra defaults require high and xhigh respectively. Confirm both in `codex debug models` for CLI workers or use the [native parent handoff](#use-native-codex-subagents). A model listing cannot establish quota or sign-in. Keep credentials out of permits and logs.
 4. Save an expiring local permit outside the checkout. Copy the brief hash from preview. The following example is deliberately inactive. Optionally forecast literal repository-relative files or directories for each approved card. Omitted or empty `paths` reserve the repository for one writer. Declare any proof still owed after hosted tests in `claims_left`. Use `none` only if that test covers the entire claim. A card that already had a holder also needs [`retry_after`](#retry-a-released-attempt).
 
@@ -65,6 +65,27 @@ python3 scripts/task_dispatch.py --lane "$LANE" --state-dir "$STATE" --execute "
 Preflight creates local state as needed, takes the admission lock and may fast-forward a clean dedicated main. It never claims, posts or runs a model. An empty queue can return before the permit checks. Verify the intended candidate and target. A permit whose `cards` map is empty while `task ready` lists READY cards on the lane's plans prints `EMPTY PERMIT: N READY cards not granted (R70)` with their names and `advisory, not a fault: execute proceeds`, to stderr and in `attention`. The warning holds nothing. The pass still succeeds: write a grant for every READY card. A permit that sets `grant_ready` is not warned. A READY card whose latest receipt in the state directory shows a spent delivery, any receipt but one that only claimed it (a holder since released or expired unstarted), is not new work: the warning leaves it out, `grant_ready` never grants it, and `attention` names it `spent delivery awaiting review/reconcile: not new work`. Reconcile that receipt; only an explicit grant takes the card. Execution reserves through Otto, pushes a progress branch with the changed task records, opens its PR, verifies the holder and acknowledges the base before launch. The runner gives each author a new worktree and reports differences from the forecast across all outgoing commits. Worktrees isolate edits. They do not sandbox a process with host access. Use a dedicated host for unattended Muse execution.
 
 A product card needs explicit focused test selectors on the row and a supported hosted workflow. A records card needs a draft PR against main and the documentation checks on that PR. The runner reports the exact tested head and preserves the outstanding claims. Joined builds, visual acceptance, installed behavior, live data and independent review need their own evidence. The parent must check the actual evidence before accepting anything.
+
+## Renew or withdraw a repeat permit
+
+An ordinary permit has a fixed expiry. A timer may renew one only under a separate grant from the authorized operator. Use the same host and `--state-dir` for every copy, including native passes and plan filters. Stop any old expiry-restamping or quarantine-restore scripts.
+
+1. After verifying the [first-pass authority](#prepare-a-supervised-first-pass), the operator adds `"renewal": {"lane": "alpha", "session": "gp-sess-lead-2", "generation": 2}` to the original permit, using the actual lane, accountable **custody session** and generation. The top-level `session` remains the brief's named dispatcher.
+2. The operator installs **one** private `$STATE/permit-grants/alpha.json` with `status` set to `"active"`, `renewable` set to `true`, `issued_at` and `renew_until` set to absolute ISO timestamps with time zones, and `permit` set to the entire approved original permit object, including its initial expiry and `renewal`. The initial expiry must fall strictly between issue and ceiling. Set the ceiling no later than six hours from issue, or earlier if required. The supervisor never creates this record or moves its ceiling.
+3. On each approved wake, use the session and generation from the supervisor's assignment, **not** from whatever file it finds. Run renewal on current main before execution; on refusal report the error and do not dispatch. This example requests 30 minutes from now. The new expiry must extend the term and stay strictly below the ceiling.
+
+```sh
+python3 scripts/task_dispatch.py --lane alpha --state-dir "$STATE" --custody gp-sess-lead-2 2 \
+  --renew-permit "$PERMIT" --renew-minutes 30
+```
+
+If the prelude quarantined an expired permit, run the same command against its **missing canonical path**. Only its newest `.expired.<timestamp>` copy is eligible. A different brief, scope, session or generation requires a new grant, never a digest edit.
+
+**Withdraw before removing copies or transferring custody.** Run the following once for the lane. It serializes with renewal and leaves a revoked record. The dispatcher checks the grant, generation, original time limit and live brief again before each worker starts (including another repository on the same card or a delayed native take), push and board write. Withdrawal blocks further use of every copy; it does not kill a worker or undo a write already in flight. Check queued turns and retained work before releasing a reservation. To transfer, stop old writers, provision the new grant and permit with a new generation and update the supervisor's assignment. Do not copy private grants into the repository or a board post.
+
+```sh
+python3 scripts/task_dispatch.py --lane alpha --state-dir "$STATE" --custody gp-sess-lead-2 2 --revoke-renewal
+```
 
 ## Use native Codex subagents
 
@@ -408,7 +429,7 @@ A malformed `grant_ready` or `grant_defaults` fails the pass before anything sta
 ## Offline verification
 
 ```sh
-PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof test_dispatch_bind
+PYTHONPATH=scripts python3 -m unittest test_task_dispatch test_task_dispatch_e2e test_dispatch_load test_dispatch_workers test_ember_runner test_dispatch_refresh test_dispatch_accept test_dispatch_proof test_dispatch_bind test_dispatch_admission test_dispatch_permit
 ```
 
 The tests use disposable Git repositories, a simulated board and stub provider commands. A real provider run still requires a supervised canary after activation.

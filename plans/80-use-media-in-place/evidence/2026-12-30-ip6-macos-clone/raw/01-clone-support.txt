@@ -1,0 +1,4 @@
+descriptor_clone_supported=True
+has_fclonefileat='fclonefileat'
+platform=darwin
+mac_ver=('26.7.3', ('', '', ''), 'arm64')

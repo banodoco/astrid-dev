@@ -1,0 +1,7 @@
+after fixtures                               alive (active)
+after project create                         alive (active)
+after absolute folder import                 alive (active)
+after placement                              alive (active)
+after the relative-path folder import        alive (active)
+after the clone probe                        alive (active)
+after the boundary probe                     alive (active)

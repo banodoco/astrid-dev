@@ -12,7 +12,7 @@
 
 **Estimate:** 2–3
 
-**Waiting on:** Nothing for the `$0` CPU cards. Plan 54 `SP-0a`, the shared Move D execution request / content-digest / receipt / lifecycle contract, landed at `banodoco/astrid-agent@3ebb3f7f2` (20 Dec 2026). Live GPU proof (LS-1, LS-13, LS-14) and any re-pin stay owner-gated.
+**Waiting on:** Nothing for the `$0` CPU cards. Plan 54 `SP-0a`, the shared Move D execution request / content-digest / receipt / lifecycle contract, landed at `banodoco/astrid-agent@3ebb3f7f2` (20 Dec 2026), and the `$0` `LS-14` CPU warm-path budget gate landed at `banodoco/astrid-agent@4fb90c0ee` (29 Dec 2026). The Owner's single shared `$50` window ([#5142/8201574644](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8201574644)) carried the Linux halves: `LS-1`'s warm-model floor (29 Dec) and `LS-14`'s image + video (29–30 Dec). Still owner-gated: `LS-1`'s Windows cells, `LS-13`/`LS-14`'s Windows halves, the `LS-2.1` required-check wiring (`workflows` permission) and any re-pin.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each, then run `python3 scripts/astrid_dev.py sync`. Its priority is its place in [priority.md](../../plans/priority.md).
 

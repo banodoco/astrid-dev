@@ -24,6 +24,7 @@ import venv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
+from test_dispatch_permit import repeat_permit
 import test_ember_runner as fixtures
 
 DETACHED_PASS = "ASTRID_TEST_DETACHED_PASS"  # Names the config of the pass `detached_pass` runs.
@@ -519,12 +520,9 @@ class TaskDispatchTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_an_expiry_only_restamp_mid_pass_is_the_same_permit(self):
-        """`renew-permit.py` rewrites the canonical permit every scheduler tick, moving only its
-        expiry. A pass must not die because a restamp landed while it was already admitted and
-        running: the agent-green permit-restamp kill (#1/7962677223). An expiry-only change is the
-        same permit; a changed authority still refuses."""
+        """An authorized restamp must not kill a live pass (#1/7962677223)."""
         source = self.args.execute
-        restamped = dict(self.permit, expires="2099-06-01T00:00:00Z")
+        self.permit, restamped = repeat_permit(self.args.state_dir, source, self.spec.lane, self.permit)
         self.assertNotEqual(self.permit["expires"], restamped["expires"])
 
         def queue(args, permit=None, *, snapshot=None):
@@ -556,14 +554,16 @@ class TaskDispatchTests(unittest.TestCase):
         """The rerun carries the permit's identity, not its bytes: `ASTRID_DISPATCH_PERMIT_SHA256`
         is honoured for an expiry-only restamp and rejected for a changed authority."""
         self.stub(d, "current")
+        self.permit, restamped = repeat_permit(self.args.state_dir, self.args.execute, self.spec.lane, self.permit)
         identity = d.permit_identity(self.permit)
         digest = d.permit_identity_digest(identity)
         with patch.dict(d.os.environ, {d.REFRESH_PERMIT_ENV: digest}):
             # A restamped body with the same authority is the same permit.
-            d.current_or_refresh(json.dumps(dict(self.permit, expires="2099-06-01T00:00:00Z")).encode())
+            d.current_or_refresh(json.dumps(restamped).encode(), state_dir=self.args.state_dir)
             # A different authority under the same digest refuses.
             with self.assertRaisesRegex(ValueError, "permission changed or expired"):
-                d.current_or_refresh(json.dumps(dict(self.permit, session="other")).encode())
+                d.current_or_refresh(json.dumps(dict(self.permit, session="other")).encode(),
+                                     state_dir=self.args.state_dir)
 
     def test_preview_stays_unchecked(self):
         self.args.execute = None
@@ -2303,6 +2303,9 @@ class TaskDispatchTests(unittest.TestCase):
             d.free_window(7200)
 
     def test_preflight_then_one_pass_and_no_repeat_on_stale_queue(self):
+        self.permit["brief_sha256"] = self.report["brief_sha256"] = hashlib.sha256(b"").hexdigest()
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.stub(d, "rest", {"content": ""})
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         self.stub(d, "prepare", self.job)
@@ -5840,14 +5843,20 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reservation|authority"):
             d.resume_proof(self.args, permit, job.holder)
         reservation.return_value = job.holder
-        # Explicit holder grants still bind exactly. A changed route, scope or permit still refuses.
+        # Explicit holder grants still bind exactly. A changed route, scope, session or activation
+        # still refuses. The lane brief digest no longer binds the authority (D-A1), so it is not a
+        # refusal here.
         for change in (dict(cards={"125/RS1.19": dict(self.DERIVED["125/RS1.19"], holder=job.holder)}),
                        dict(routes={"X": dict(binding, effort="high")}),
                        dict(grant_defaults=dict(permit["grant_defaults"], paths={"astrid-agent": ["tests/"]})),
-                       dict(session="other"), dict(brief_sha256="changed"), dict(activation="other")):
+                       dict(session="other"), dict(activation="other")):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "authority"):
                 d.resume_proof(self.args, dict(permit, **change), job.holder)
         poll.assert_not_called()
+        # D-A1: a permit restamped onto a new brief still resumes the same receipt, so an in-flight
+        # receipt survives the brief edit that killed its authority before.
+        d.resume_proof(self.args, dict(permit, brief_sha256="changed"), job.holder)
+        self.assertEqual(poll.call_args.args[0].authority, job.authority)
 
     def test_grant_ready_takes_each_cards_paths_from_its_own_scope(self):
         permit = self.grant_ready()
@@ -6575,6 +6584,55 @@ assert before == dict(os.environ)
         execve.assert_called_once()
         self.assertIn("Otto stale", stderr.getvalue())
         self.assertIn("installing otto.toml's pin", stderr.getvalue())
+
+    def test_a_stale_pin_repairs_itself_once_then_reruns(self):
+        """D-A2: a scheduled pass on a checkout whose committed pin is not installed installs that
+        pin and re-runs the same command, carrying a one-shot guard so the repair cannot loop."""
+        with patch.dict(d.os.environ):
+            d.os.environ.pop(d.BOOTSTRAP_PIN_REPAIR_ENV, None)
+            stderr = io.StringIO()
+            with patch.object(d, "otto_pin_problem", return_value="Otto stale"), \
+                 patch.object(d, "install_pinned_otto", return_value=None) as install, \
+                 patch.object(d.os, "execve") as execve, contextlib.redirect_stderr(stderr):
+                d.bootstrap_pin_guard()
+        install.assert_called_once_with()
+        execve.assert_called_once()
+        argv, exec_env = execve.call_args.args[1], execve.call_args.args[2]
+        self.assertEqual(argv[0], sys.executable)
+        self.assertEqual(exec_env[d.BOOTSTRAP_PIN_REPAIR_ENV], "1")
+        self.assertIn("Otto stale", stderr.getvalue())
+        self.assertIn("installing otto.toml's pin", stderr.getvalue())
+
+    def test_a_matching_bootstrap_pin_is_left_alone(self):
+        with patch.object(d, "otto_pin_problem", return_value=None), \
+             patch.object(d, "install_pinned_otto") as install, \
+             patch.object(d.os, "execve") as execve:
+            d.bootstrap_pin_guard()
+        install.assert_not_called()
+        execve.assert_not_called()
+
+    def test_a_repaired_pin_still_stale_exits_loud_without_reinstalling(self):
+        with patch.dict(d.os.environ, {d.BOOTSTRAP_PIN_REPAIR_ENV: "1"}), \
+             patch.object(d, "otto_pin_problem", return_value="Otto stale"), \
+             patch.object(d, "install_pinned_otto") as install, \
+             patch.object(d.os, "execve") as execve:
+            with self.assertRaises(SystemExit) as caught:
+                d.bootstrap_pin_guard()
+        self.assertEqual(str(caught.exception), "Otto stale")
+        install.assert_not_called()
+        execve.assert_not_called()
+
+    def test_a_failed_bootstrap_repair_exits_loud_with_the_installers_reason(self):
+        with patch.dict(d.os.environ):
+            d.os.environ.pop(d.BOOTSTRAP_PIN_REPAIR_ENV, None)
+            with patch.object(d, "otto_pin_problem", return_value="Otto stale"), \
+                 patch.object(d, "install_pinned_otto", return_value="otto-setup.sh exited 23"), \
+                 patch.object(d.os, "execve") as execve:
+                with self.assertRaises(SystemExit) as caught:
+                    d.bootstrap_pin_guard()
+        self.assertIn("Otto stale", str(caught.exception))
+        self.assertIn("otto-setup.sh exited 23", str(caught.exception))
+        execve.assert_not_called()
 
 
 if __name__ == "__main__":

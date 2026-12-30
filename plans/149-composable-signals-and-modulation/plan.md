@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** `149-RS1` is complete (`rounds used: 1 of 1`, verdict [#5816/8011489070](https://github.com/banodoco/astrid-dev/issues/5816#issuecomment-8011489070)) and the host-neutral resource contract is frozen; the remaining rows (`MOD-7`, `MOD-9a`, `MOD-9b`, `MOD-11a`, `MOD-11b`) wait on a real Dial loader with an approved asset (SM-17 installed-loader proof) and a separate owner GPU budget ([#5140/8138796855](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8138796855)).
+**Waiting on:** `149-RS1` is complete (`rounds used: 1 of 1`, verdict [#5816/8011489070](https://github.com/banodoco/astrid-dev/issues/5816#issuecomment-8011489070)) and the host-neutral resource contract is frozen. The owner granted the shared `$50` Modal window (D5 GO, [#5678/8201575056](https://github.com/banodoco/astrid-dev/issues/5678#issuecomment-8201575056)) but withholds the live-loader pins ([#5678/8201605824](https://github.com/banodoco/astrid-dev/issues/5678#issuecomment-8201605824) §2), so `MOD-9a`, `MOD-11a` and their dependents `MOD-9b`/`MOD-11b` wait on that grant; `MOD-7` additionally waits on SM-17 installed-loader evidence ([#5678/8174536965](https://github.com/banodoco/astrid-dev/issues/5678#issuecomment-8174536965)).
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Evidence and decisions](inputs.md) · [Tasks](tasks.md)
 

@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
+from test_dispatch_permit import repeat_permit
 import test_ember_runner as fixtures
 
 
@@ -228,10 +229,21 @@ class AdmissionTests(unittest.TestCase):
                 self.assertFalse((self.root / "checked").exists())
                 self.assertFalse((self.root / "claims").exists())
 
-    def test_restamp_allowed_but_consumer_checked_after_admission(self):
+    def test_revocation_stops_a_queued_turn_even_when_its_permit_file_is_unchanged(self):
+        repeat_permit(self.state, self.permit, "sm", self.grant)
         waiter = self.start("--detached", "--native-parent")
         self.waiting(waiter)
-        d.save(self.permit, dict(self.grant, expires="2099-02-01T00:00:00Z"))
+        self.local(["--state-dir", str(self.state), "--lane", "sm", "--revoke-renewal",
+                    "--custody", "gp-sess-lead-2", "2"])
+        self.release()
+        self.assertIn("no active renewable grant", self.result(waiter, 2)["error"])
+        self.assertFalse((self.root / "claims").exists())
+
+    def test_restamp_allowed_but_consumer_checked_after_admission(self):
+        _, restamped = repeat_permit(self.state, self.permit, "sm", self.grant)
+        waiter = self.start("--detached", "--native-parent")
+        self.waiting(waiter)
+        d.save(self.permit, restamped)
         (self.root / "offline").touch()
         self.release()
         self.assertIn("consumer offline", self.result(waiter)["skipped"][0]["reason"])

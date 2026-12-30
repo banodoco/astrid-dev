@@ -386,6 +386,30 @@ class WorkerTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.assertEqual(list(self.trees.iterdir()), [])
 
+    def test_revoked_after_ack_never_spawns_a_cli_worker(self):
+        def authorize():
+            if started:
+                raise ValueError("withdrawn")
+
+        started = []
+        with runner.dispatch_guard.checking(authorize), self.assertRaisesRegex(ValueError, "withdrawn"):
+            self.codex(on_start=started.append)
+        self.worker.assert_not_called()
+        self.assertEqual(list(self.trees.iterdir()), [])
+
+    def test_revoked_before_modal_spawn_releases_the_unspent_reserve(self):
+        ledger = self.trees.parent / "ledger.json"
+        binding = dict(ledger=str(ledger), ceiling=25)
+        with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}):
+            attempt = runner._reserve_deepseek_flash("author", binding)
+            with runner.dispatch_guard.checking(mock.Mock(side_effect=ValueError("withdrawn"))), \
+                    mock.patch.object(subprocess, "Popen") as spawn, self.assertRaisesRegex(ValueError, "withdrawn"):
+                runner._run_deepseek_flash(self.trees, "prompt", binding, 90, ledger.with_suffix(".events"),
+                                           model=runner.modal.MANAGED_DEEPSEEK_MODEL, attempt=attempt)
+        spawn.assert_not_called()
+        self.assertEqual(runner.modal.ledger_totals(json.loads(ledger.read_text())),
+                         dict(settled=0.0, reserved=0.0, uncertain=[]))
+
     def test_timeout_preserves_dirty_tree_and_excludes_second_writer(self):
         def interrupted(cmd, cwd, **kwargs):
             (Path(cwd) / "draft").write_text("unfinished")
