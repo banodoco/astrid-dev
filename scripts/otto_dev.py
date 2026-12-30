@@ -2647,6 +2647,9 @@ def _dev_pages(endpoint, *, issues=False):
     return result
 
 
+_DEV_PAGES_READER = _dev_pages
+
+
 def _dev_board_title(ctx):
     prefix = f"lane {ctx.lane['lane']}" if ctx.lane else f"release {ctx.release}"
     return f"board: {prefix} plan {ctx.path.name.split(chr(45), 1)[0]}"
@@ -2723,9 +2726,9 @@ def _dev_comments(ctx, board):
 def _dev_comment_pages(endpoint, board):
     """A board's comments. On the stock reader, only what changed since the last walk (#4932): a
     busy board of 13 pages is read whole on a miss and by one short page otherwise. A replaced
-    reader, or a host with the cache off, walks every page as `_dev_pages` does."""
+    reader or page walk, or a host with the cache off, walks every page as `_dev_pages` does."""
     import gh_cache
-    if _dev_api is not _DEV_API_READER or not gh_cache.enabled():
+    if _dev_api is not _DEV_API_READER or _dev_pages is not _DEV_PAGES_READER or not gh_cache.enabled():
         return _dev_pages(endpoint)
     count = board.get("comments")
     result = gh_cache.get_comment_pages(endpoint + "?per_page=100", expected=count if type(count) is int else None,
