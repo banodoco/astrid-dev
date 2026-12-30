@@ -192,7 +192,8 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "pushes_nothing_card", side_effect=lambda ws, number, card: (int(number), card) == (91, "AG-B15d"))
         self.args.plan = None
         permit = dict(self.permit, grant_ready=True,
-                      grant_defaults={"claims_left": "focused tests only", "paths": {"astrid-agent": ["tests/"]}},
+                      grant_defaults={"claims_left": "focused tests only", "paths": {"astrid-agent": ["tests/"]},
+                                      "whole_repo": True},
                       cards={})
 
         def ready(ws, args):
@@ -214,7 +215,8 @@ class TaskDispatchTests(unittest.TestCase):
     def test_proof_scope_blocks_authors_without_authorizing_receipt_closure(self):
         head = "| Task / outcome | Route | Depends on | Scope | Focused proof | Progress |\n| --- | --- | --- | --- | --- | --- |\n"
         permit = dict(self.permit, grant_ready=True, cards={},
-                      grant_defaults={"claims_left": "tests only", "paths": {"astrid-agent": ["tests/"]}})
+                      grant_defaults={"claims_left": "tests only", "paths": {"astrid-agent": ["tests/"]},
+                                      "whole_repo": True})
         for scope in ("Proof only, orchestrator. Use scripts/save-loop/start-isolated-linux.sh",
                       "proof only, no code; failures go to Plan 38's manager", "Proof-only.", "proof only"):
             with self.subTest(scope=scope):
@@ -3129,7 +3131,8 @@ class TaskDispatchTests(unittest.TestCase):
     def test_explicit_repository_grants_need_no_exhaustive_file_lists(self):
         grant = self.two_repositories()
         del grant["paths"]
-        grant["also"] = {"astrid-app": {}}
+        grant["also"] = {"astrid-app": {"whole_repo": True}}
+        grant["whole_repo"] = True
         agent, app = d.prepare("125/RS1.18", "EMBER", self.permit, self.args).repositories
         self.assertEqual((agent.paths, app.paths), ((), ()))
         self.assertTrue(d.overlaps(agent.paths, ["astrid/a.py"]))
@@ -5629,7 +5632,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d.dev, "_dev_open_reservation", None)  # No hand claim holds a card of this lane.
         permit = dict(self.permit, brief_sha256=hashlib.sha256(b"## Roles\n\n- **Programmatic dispatch:** on").hexdigest(),
                       cards=cards or {}, grant_ready=True, grant_defaults=dict(
-                          claims_left="independent inspection of the records",
+                          claims_left="independent inspection of the records", whole_repo=True,
                           paths={"astrid-dev": ["plans/125-element-runtime-adapters/"],
                                  "astrid-agent": ["astrid/", "tests/"]}))
         permit.update(changes)
@@ -5765,6 +5768,84 @@ class TaskDispatchTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "permit cards must be a mapping"):
                 d.tick(self.args)
 
+    def test_a_grant_that_reserves_a_whole_repository_must_say_so(self):
+        """Live receipt #4869/8213565931: omitted or bare top-level paths reserved all of `astrid/` and idled
+        independent plans on the lane. A new start names files or subdirectories, or opts in."""
+        grant = self.two_repositories()
+        grant["also"] = {"astrid-app": {"paths": ["src/b.ts"]}}
+        for paths in ([], ["astrid/"], ["astrid"], ["astrid/a.py", "tests/"]):
+            with self.subTest(paths=paths):
+                grant.update(paths=paths)
+                grant.pop("whole_repo", None)
+                with self.assertRaisesRegex(ValueError, "banodoco/astrid-agent: the grant reserves the whole "
+                                                        "repository.*whole_repo true"):
+                    d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+                grant["whole_repo"] = True
+                self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).paths, tuple(paths))
+        grant.pop("whole_repo")
+        for paths in (["astrid/a.py"], ["astrid/core/"], ["README.md"]):
+            with self.subTest(paths=paths):
+                grant.update(paths=paths)
+                self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).paths, tuple(paths))
+        # Each other repository of the card is held to the same rule, with its own opt-in.
+        grant.update(paths=["astrid/a.py"], also={"astrid-app": {}})
+        with self.assertRaisesRegex(ValueError, "banodoco/astrid-app: the grant reserves the whole repository"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["also"] = {"astrid-app": {"whole_repo": True}}
+        d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        grant["whole_repo"] = "yes"
+        with self.assertRaisesRegex(ValueError, "whole_repo is true or false"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_scoped_sibling_plans_reserve_side_by_side_and_a_catch_all_idles_them(self):
+        def holds(*paths):
+            return SimpleNamespace(repositories=[SimpleNamespace(
+                spec=SimpleNamespace(repo="banodoco/astrid-agent"), forecast=tuple(paths))])
+
+        def active(*paths):
+            return [dict(repo="banodoco/astrid-agent", paths=list(paths), holder="h", status="RUNNING")]
+
+        running = active("astrid/packs/h3_av/shared/compile.py")
+        self.assertIsNone(d.reservation_conflict(holds("astrid/core/timeline/"), running))
+        self.assertIsNone(d.reservation_conflict(holds("astrid/packs/h3_av/shared/generation.py"), running))
+        self.assertEqual(d.reservation_conflict(holds("astrid/packs/h3_av/"), running)["reserved"],
+                         "astrid/packs/h3_av/shared/compile.py")
+        # The reservation the guard refuses unless opted in: it blocks every sibling.
+        self.assertIsNotNone(d.reservation_conflict(holds("astrid/"), running))
+        self.assertTrue(d.catch_all(["astrid/"]) and d.catch_all([]) and not d.catch_all(["astrid/core/"]))
+
+    def test_a_native_parent_pass_drains_disjoint_handoffs_and_serializes_overlapping_ones(self):
+        """Without --limit one `--native-parent` pass admits every disjoint ready X and S handoff; a
+        handoff whose paths another holds waits for it, and `--limit 1` stays the supervised first pass."""
+        self.stub(d, "current")
+        self.use_mode("preflight")
+        self.stub(d, "native_readiness", dict(ready=True, reason=None, next_actor=""))
+
+        def native(card, route, *paths):
+            return replace(self.job, holder=f"timeline-fit-125-{card}-1", paths=tuple(paths), native=True,
+                           provider=d.PARENT, spec=replace(self.spec, card=card, route=route))
+
+        jobs = {"125/R1.1": native("R1.1", "X", "docs/one"), "125/R1.2": native("R1.2", "S", "docs/two"),
+                "125/R1.3": native("R1.3", "X", "docs/one/sub")}
+        candidates = [("125", card.split("/")[1], "EMBER") for card in jobs]
+
+        def queue(args, permit=None, *, snapshot=None):
+            snapshot.limits = (args.plan, None, None, [], candidates)
+            snapshot.select = lambda excluded: []
+            return dict(self.report, candidates=list(candidates), holds=[], skipped=[])
+
+        self.stub(d, "queue", side_effect=queue)
+        self.stub(d, "prepare", side_effect=lambda key, *a: jobs[key])
+        self.args.limit = None
+        report = d.tick(self.args)
+        self.assertEqual([p["card"] for p in report["prepared"]], ["R1.1", "R1.2"])
+        self.assertEqual([p["transport"] for p in report["prepared"]], ["native", "native"])
+        self.assertEqual(report["skipped"], [dict(task="125/R1.3", reason="reserved path overlap")])
+        self.assertEqual(report["reservation_conflicts"]["125/R1.3"]["holder"], jobs["125/R1.1"].holder)
+        self.args.limit = 1
+        report = d.tick(self.args)
+        self.assertEqual([p["card"] for p in report["prepared"]], ["R1.1"])
+
     def test_tick_prepare_reads_each_plan_board_once_across_candidates(self):
         """Agent Green 20 Dec 2026: preparing many READY cards on one plan re-read the same board
         and comments endpoint once per card because `tick` ran `prepare` outside `_dev_reads_once`."""
@@ -5878,7 +5959,7 @@ class TaskDispatchTests(unittest.TestCase):
                                paths=["plans/125-element-runtime-adapters/evidence"])})
         self.assertEqual(sorted(p["card"] for p in report["prepared"]), ["RS1.18", "RS1.19", "RS1.22"])
         # A card naming a path another holds still reserves it.
-        self.rows[2].scope = "astrid-dev `evidence/` and `plans/125-element-runtime-adapters/inputs.md`"
+        self.rows[2].scope = "astrid-dev `evidence/run.md` and `plans/125-element-runtime-adapters/inputs.md`"
         report = d.tick(self.args)
         self.assertEqual(report["skipped"], [dict(task="125/RS1.22", reason="reserved path overlap")])
         # A Scope's paths belong to the repository it names before them.

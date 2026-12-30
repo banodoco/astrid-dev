@@ -147,6 +147,7 @@ class BindProofTests(unittest.TestCase):
         self.stub(d, "command", side_effect=lambda *a, **k: (
             self.message if a[0] == "git" else json.dumps({"content": ""})))
         self.remote = self.stub(d, "remote_base", self.base)
+        self.stub(d, "require_destination_reached")
         self.stub(d.runner, "load_card_spec", s)
         self.stub(d.runner, "_fetch_origin")
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=125), {}))
