@@ -63,7 +63,7 @@ When this is done:
 
 A core completion hook (P3) is **rejected**: the pack reconciles from durable task state whenever ideas are read.
 
-**Shared with [Plan 155](../155-recorder-and-pack-kit/plan.md) (proposed):** it would own finding a pack's declared format and checking document writes. IP-2 would reuse that and add subjects, filters and archive rules.
+**Shared with [Plan 156](../156-recorder-and-pack-kit/plan.md) (proposed):** it would own finding a pack's declared format and checking document writes. IP-2 would reuse that and add subjects, filters and archive rules.
 
 **Storage:** no new table or database for now. Records are Runtime project documents, typed by the manifest. When [Plan 57](../57-pack-database-extensions/plan.md) gives packs their own tables, the pack moves its records there through Plan 57's documents-to-tables import, keeping ids, versions and references (decision D1; [design.md § 3](design.md#how-the-move-to-tables-works)). Shot metadata stays only as a compatibility read. The comparison is in [design.md § 3](design.md#3-storage-options-and-recommendation).
 

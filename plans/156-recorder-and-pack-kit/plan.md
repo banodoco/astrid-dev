@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** The owner's go and release placement (D8 in [inputs.md](inputs.md#owner-decisions)).
+**Waiting on:** The owner's go, review count and release placement (D8 in [inputs.md](inputs.md#owner-decisions)); then Plans 126 and 142 for [two tasks](tasks.md#active-work-to-join).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
@@ -37,13 +37,13 @@ The editor panel host, installed-pack build, project documents, the manifest's `
 
 ## Sequence and readiness
 
-The kit is the first milestone, not a gate. A thin Recorder slice, script and pickups only, starts as soon as the shared example is agreed, so a poor fit shows early. The kit is done only when the outside-author test passes; the bundled Recorder cannot stand in for it. The riskiest Recorder work, safe long recordings and correct media length, starts straight away.
+The kit is the first milestone, not a gate. A thin Recorder slice, script and pickups only, starts as soon as the shared example is agreed, so a poor fit shows early. The kit is done only when the outside-author test passes; the bundled Recorder cannot stand in for it. The riskiest Recorder work, safe long recordings and correct media length, starts early as separate pieces.
 
-No run is authorized. See [tasks.md](tasks.md).
+It can ship in two steps. The [first release](tasks.md#first-release) is the kit plus the script, rehearsal and pickup panel; recording follows. No run is authorized. See [tasks.md](tasks.md).
 
 ## Interfaces and handoff
 
-**Consumes:** the admitted pack build and inventory route, project documents with expected versions, media import with a caller-supplied key, and the editor's verified media placement.
+**Consumes:** the admitted pack build and inventory route, project documents with expected versions, the Runtime's exact replay of a media import, and the editor's verified media placement.
 
 **Produces:** declared-format lookup and checked document writes for Plan 139 IP-2; a schema check for panels; a supported source-install build; the starter and guide; recoverable panel media import and whole-take placement; a populated example that Plan 57 can use to test its import.
 
@@ -55,4 +55,6 @@ No run is authorized. See [tasks.md](tasks.md).
 - **Negative cases for the kit.** Malformed data, a stale edit, an unknown format version, a changed build tool and a wrong host are each refused with a useful reason.
 - **Recorder journey.** The agent drafts a script and a pickup. The owner records with a real camera and mic, recovers from an interrupted take, adds one take to Astrid, places it on a different timeline with the right length, undoes it in one step, and finds everything after a reload.
 - **No lost or doubled takes.** Interrupting any step of Add to Astrid and retrying leaves one gallery item and one take.
-- One independent review of consent, ownership, recovery and placement before shipping.
+- An independent review before each release ships.
+
+Cards prove their own part. The joined build, the 20-minute recording and the real camera and mic are proved in [release qualification](tasks.md#left-for-release-qualification).
