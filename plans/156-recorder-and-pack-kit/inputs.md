@@ -43,6 +43,8 @@
 - **Check-ins:** Hourly while the session is open and at each finished group of cards, until the first release is ready for RS1.
 
 **Readiness:** 2026-12-30 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:538ee3dba50a3b923b65d496b8003b3b53d229c2ddd2c3f5f0f78c0713eda220
+- **Board:** https://github.com/banodoco/astrid-dev/issues/6711
+
 ## Owner decisions
 
 - **D1: Shape.** Decided 30 December 2026: a panel in the video editor with full screen, not a separate app.
