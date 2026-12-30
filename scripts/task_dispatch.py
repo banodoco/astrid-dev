@@ -2488,6 +2488,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
 
     tip = job.retry_tip or None
     reservation_id = ""
+    spend = {}  # The ledger attempt this run reserved, named before anything runs under it.
 
     def guard_worker():
         check_attempt(state_dir, holder, require_active=True, require_receipt=True)
@@ -2525,7 +2526,8 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         # The first ACK itself can take long enough for the grant to be withdrawn.
         dispatch_guard.check()
         # The spend ledger this attempt reserves: a runner that dies leaves its reservation open there.
-        ledger = {"ledger": job.modal_binding["ledger"]} if job.modal_binding else {}
+        ledger = {"ledger": job.modal_binding["ledger"], "ledger_attempt": spend.get("attempt")} \
+            if job.modal_binding else {}
         record(state_dir, holder, "RUNNING", child=child, base_sha=sha, **ledger)
     def guard_push():
         guard_worker()
@@ -2605,6 +2607,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             options["codex_binding"] = dict(config=job.codex_config, key_env=job.key_env)
         if job.modal_binding:
             options["modal_binding"] = dict(job.modal_binding)
+            options["on_reserve"] = lambda attempt: spend.update(attempt=attempt)
         if job.retry_tip:
             options["task_tip"] = job.retry_tip
             options["review_base"] = job.fork_base
@@ -2612,7 +2615,10 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             options["timeout_seconds"] = job.timeout_seconds
         if prior_work:
             options["prior_work"] = prior_work
-        with dispatch_guard.checking(authorize):
+        # The worker process itself starts only after the attempt's own reservation generation is
+        # checked again, past the start acknowledgement and every step between it and the exec.
+        with dispatch_guard.checking(authorize), \
+                dispatch_guard.spawning(guard_worker if holder.generation else None):
             dispatch_guard.check()  # Authority first: a withdrawn grant is the reason, not a custody symptom.
             guard_worker()
             result = runner.run_card(
@@ -3319,13 +3325,16 @@ def check_recovery_evidence(row, clone, spec):
         entries = data.get("attempts") if isinstance(data, dict) else None
         if not isinstance(entries, dict) or any(not isinstance(entry, dict) for entry in entries.values()):
             raise ValueError("spend ledger is unverified")
-        # A ledger-bound worker proves it spent nothing more only by its own spend record, settled
-        # with a charge. An empty, unrelated or half-written ledger proves nothing.
-        own = [entry for entry in entries.values() if entry.get("label") == row["holder"]]
-        if any(entry.get("state") != "settled" for entry in own):
+        # A ledger-bound worker proves it spent nothing more only by the exact spend record this
+        # attempt reserved (`ledger_attempt`), settled with a charge. An earlier settlement under
+        # the same holder name, an empty or unrelated ledger or a half-written record proves nothing.
+        if any(entry.get("label") == row["holder"] and entry.get("state") != "settled"
+               for entry in entries.values()):
             raise ValueError("charge is unresolved, reconcile the spend ledger")
-        if not own or any(type(entry.get("charge")) not in (int, float) or entry["charge"] < 0
-                          or not math.isfinite(entry["charge"]) for entry in own):
+        own = entries.get(row.get("ledger_attempt"))
+        if (not isinstance(own, dict) or own.get("label") != row["holder"] or own.get("state") != "settled"
+                or type(own.get("charge")) not in (int, float) or own["charge"] < 0
+                or not math.isfinite(own["charge"])):
             raise ValueError("spend ledger holds no settled record of this attempt")
     if row.get("ledger_settled"):
         raise ValueError("check the prior estimated charge before recovery")

@@ -1995,7 +1995,7 @@ def run_worker(cmd: list[str], stdin: str, worktree_path: Path, *, provider: str
                 if not os.environ.get(key_env):
                     raise _WorkerBlocked(f"{key_env} is not set for the Codex worker")
                 worker_env[key_env] = os.environ[key_env]
-        dispatch_guard.check()
+        dispatch_guard.check_spawn()
         return subprocess.run(cmd, cwd=str(worktree_path), env=worker_env,
                                input=stdin, text=True, capture_output=True, timeout=timeout_seconds)
     finally:
@@ -2083,10 +2083,13 @@ def _run_deepseek_flash(worktree: Path, prompt_text: str, binding: dict, timeout
     result = modal.run_attempt(
         worktree, prompt_text, binding.get("base_url") or modal.default_base_url("deepseek-flash"),
         model, timeout, Path(binding["ledger"]), attempt, route="deepseek-flash", events_path=events_path)
+    answered_400 = bool(result.error) and str(result.error.get("errorStatus")) == "400"
     if result.charge is None:
+        # An uncertain charge holds the card either way; a provider 400 on top of it still has to reach
+        # the breaker, or the route keeps spending uncertain attempts on a request it always refuses.
         raise _WorkerBlocked("DeepSeek Flash charge uncertain; reconcile the Modal ledger "
-                             "before the next attempt")
-    if result.error and str(result.error.get("errorStatus")) == "400":
+                             "before the next attempt", PROVIDER_400 if answered_400 else None)
+    if answered_400:
         raise _WorkerBlocked("DeepSeek Flash provider answered HTTP 400", PROVIDER_400)
     if model == modal.MANAGED_DEEPSEEK_MODEL and result.models != [model]:
         raise _WorkerBlocked("missing or mismatched managed DeepSeek model in OMP events")
@@ -2123,6 +2126,7 @@ def run_card(
     spec: CardSpec | None = None,
     allowed_paths: tuple[str, ...] | None = None,
     on_start: Callable[[str], None] | None = None,
+    on_reserve: Callable[[str], None] | None = None,
     integrate: Callable | None = None,
     focused_handoff: Callable | None = None,
     review_base: str = "",
@@ -2283,6 +2287,8 @@ def run_card(
             # worker, and a holder acknowledged as started with none could never start again.
             dispatch_guard.check()
             attempt = _reserve_deepseek_flash(holder, modal_binding)
+            if on_reserve:
+                on_reserve(attempt)  # Name the spend record before anything can run under it.
         if on_start:
             stage = "start acknowledgement"
             try:

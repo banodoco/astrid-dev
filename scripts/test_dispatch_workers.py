@@ -278,6 +278,40 @@ class WorkerTests(unittest.TestCase):
                 failed, error={"event": "turn_end", "stopReason": "error", "errorStatus": 500})):
             self.assertEqual(attempt(), (1, ""))
 
+    def test_a_provider_400_with_an_uncertain_charge_keeps_both_the_hold_and_the_class(self):
+        """Usage is unknown after a refused request, so the charge is uncertain: that hold stays, and the
+        route is quarantined all the same instead of spending another uncertain attempt on it."""
+        import dispatch_breaker
+        ledger = self.trees.parent / "ledger.json"
+        binding = dict(ledger=str(ledger), ceiling=25)
+        options = dict(self.options, spec=self.spec, provider="deepseek-flash",
+                       model=runner.modal.MANAGED_DEEPSEEK_MODEL, modal_binding=binding)
+        refused = runner.modal.RunResult(1, "", None, None, [], False,
+                                         {"event": "turn_end", "stopReason": "error", "errorStatus": 400})
+        reserved = []
+        with mock.patch.dict(os.environ, {"MODAL_PROXY_TOKEN": "sentinel"}), \
+                mock.patch.object(runner.modal, "run_attempt", return_value=refused):
+            result = runner.run_card(**options, on_start=lambda sha: None, on_reserve=reserved.append)
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertIn("charge uncertain; reconcile the Modal ledger", result["reason"])
+        self.assertEqual(result["error_class"], runner.PROVIDER_400)
+        self.assertEqual(len(reserved), 1)
+        state = self.trees.parent / "state"
+        dispatch_breaker.observe(state, "125/RS1.18", "deepseek-flash/model", result["status"], result["reason"],
+                                 error_class=result.get("error_class"))
+        with self.assertRaisesRegex(dispatch_breaker.Tripped, "quarantined"):
+            dispatch_breaker.check(state, "126/OTHER", "deepseek-flash/model")
+
+    def test_an_uncertain_charge_without_a_provider_400_carries_no_class(self):
+        refused = runner.modal.RunResult(1, "", None, None, [], False,
+                                         {"event": "turn_end", "stopReason": "error", "errorStatus": 500})
+        binding = dict(base_url="https://example.invalid", ledger="ledger", ceiling=25)
+        with mock.patch.object(runner.modal, "run_attempt", return_value=refused):
+            with self.assertRaises(runner._WorkerBlocked) as raised:
+                runner._run_deepseek_flash(self.trees, "prompt", binding, 90, Path("events"),
+                                           model=runner.modal.MANAGED_DEEPSEEK_MODEL, attempt="receipt")
+        self.assertIsNone(raised.exception.error_class)
+
     def test_native_disconnect_preserves_even_a_clean_workspace(self):
         result = self.codex(native_handoff=mock.Mock(side_effect=TimeoutError()))
         self.assertEqual(result["status"], "RECONCILE")

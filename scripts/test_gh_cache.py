@@ -305,7 +305,7 @@ def comment(number, *, made="2026-12-30T10:00:00Z", changed=None):
 
 class BoardCommentWalkTests(unittest.TestCase):
     """#4932: a 1,253-comment board must not be walked whole by every guard of every attempt, and a
-    saved walk must never keep a comment GitHub no longer has."""
+    saved walk must never keep a comment GitHub no longer has or lose one it still has."""
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -313,38 +313,41 @@ class BoardCommentWalkTests(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": directory.name})
         env.start()
         self.addCleanup(env.stop)
-        # What GitHub holds now. `walk` serves whole walks, `since` reads and single pages from it.
+        # What GitHub holds now. `since` reads and single pages are served from it.
         self.truth = [comment(n, made=f"2026-12-{10 + n // 400:02d}T{n // 100 % 24:02d}:{n % 60:02d}:00Z")
                       for n in range(1, 1254)]
         self.clock = 1000.0
         self.calls = []
+        self.during_page = None  # Called with each page number just before that page is served.
 
-    def pages(self, endpoint):
-        self.calls.append(("pages", endpoint))
-        if "&since=" in endpoint:
-            since = endpoint.rsplit("&since=", 1)[1]
-            return [c for c in self.truth if c["updated_at"] >= since]
-        return list(self.truth)
+    def since(self, endpoint):
+        self.calls.append(("since", endpoint))
+        stamp = endpoint.rsplit("&since=", 1)[1]
+        return [c for c in self.truth if c["updated_at"] >= stamp]
 
     def page(self, endpoint):
         self.calls.append(("page", endpoint))
         number = int(endpoint.rsplit("&page=", 1)[1])
+        if self.during_page:
+            self.during_page(number)
         return self.truth[(number - 1) * 100:number * 100]
 
-    def walk(self, *, expected, board_updated=None, at=0.0, pages=None):
+    def walk(self, *, expected, board_updated=None, at=0.0, since=None):
         self.calls.clear()
-        with mock.patch.object(gh_cache, "get_pages", side_effect=pages or self.pages), \
+        with mock.patch.object(gh_cache, "get_pages", side_effect=since or self.since), \
                 mock.patch.object(gh_cache, "get", side_effect=self.page):
-            result = gh_cache.get_comment_pages(COMMENTS + "?per_page=100", expected=expected,
-                                                board_updated=board_updated, now=lambda: self.clock + at)
-        return result
+            return gh_cache.get_comment_pages(COMMENTS + "?per_page=100", expected=expected,
+                                              board_updated=board_updated, now=lambda: self.clock + at)
 
     def kinds(self):
-        return [("since" if "since" in endpoint else kind) for kind, endpoint in self.calls]
+        return [kind for kind, _ in self.calls]
+
+    def pages_read(self):
+        return [int(endpoint.rsplit("&page=", 1)[1]) for kind, endpoint in self.calls if kind == "page"]
 
     def prime(self):
         self.assertEqual(len(self.walk(expected=1253)), 1253)
-        self.assertEqual(self.kinds(), ["pages"])
+        self.assertEqual(self.pages_read(), list(range(13, 0, -1)))  # Last page first.
 
     def test_the_next_read_fetches_only_what_changed_and_merges_it_by_id(self):
         self.prime()
@@ -366,23 +369,23 @@ class BoardCommentWalkTests(unittest.TestCase):
         self.assertEqual(stamp[:10], newest[:10])
 
     def test_a_missing_count_walks_whole_and_saves_nothing(self):
-        for _ in range(2):
-            self.assertEqual(len(self.walk(expected=None)), 1253)
-            self.assertEqual(self.kinds(), ["pages"])
+        with mock.patch.object(gh_cache, "get_pages", return_value=list(self.truth)) as pages:
+            for _ in range(2):
+                self.assertEqual(len(gh_cache.get_comment_pages(COMMENTS + "?per_page=100", expected=None)), 1253)
+        self.assertEqual(pages.call_count, 2)
         self.assertFalse(gh_cache._comments_path(gh_cache.canonical_pages_endpoint(COMMENTS + "?per_page=100")).exists())
 
     def test_a_comment_missing_from_the_incremental_read_falls_back_to_a_whole_walk(self):
         self.prime()
         self.truth.append(comment(1254, made="2026-12-31T00:01:00Z"))
-        # The incremental read misses it; the issue says 1254. The whole walk finds it.
-        def missed(endpoint):
-            if "&since=" in endpoint:
-                self.calls.append(("pages", endpoint))
-                return []
-            return self.pages(endpoint)
 
-        self.assertEqual(len(self.walk(expected=1254, at=10, pages=missed)), 1254)
-        self.assertEqual(self.kinds(), ["since", "pages"])
+        def missed(endpoint):
+            self.calls.append(("since", endpoint))
+            return []
+
+        self.assertEqual(len(self.walk(expected=1254, at=10, since=missed)), 1254)
+        self.assertEqual(self.kinds()[:2], ["since", "page"])
+        self.assertEqual(self.pages_read(), list(range(13, 0, -1)))
 
     def test_a_comment_deleted_after_the_count_was_read_cannot_stay_cached(self):
         """An old RELEASE deleted, a new comment posted, and the count read between the two: the count
@@ -391,7 +394,8 @@ class BoardCommentWalkTests(unittest.TestCase):
         deleted = self.truth.pop(40)
         self.truth.append(comment(1254, made="2026-12-31T00:01:00Z"))
         result = self.walk(expected=1253, board_updated="2026-12-30T23:00:00Z", at=10)
-        self.assertEqual(self.kinds(), ["since", "page", "pages"])
+        self.assertEqual(self.kinds()[:2], ["since", "page"])
+        self.assertGreater(len(self.pages_read()), 1)
         self.assertNotIn(deleted["id"], [c["id"] for c in result])
         self.assertEqual(len(result), 1253)
         self.walk(expected=1253, board_updated="2026-12-31T00:02:00Z", at=20)
@@ -402,7 +406,7 @@ class BoardCommentWalkTests(unittest.TestCase):
         deleted = self.truth.pop(7)
         result = self.walk(expected=1252, at=10)
         self.assertNotIn(deleted["id"], [c["id"] for c in result])
-        self.assertEqual(self.kinds(), ["since", "pages"])
+        self.assertEqual(self.kinds()[:2], ["since", "page"])
 
     def test_an_extra_posted_after_the_board_was_read_is_not_a_mismatch(self):
         self.prime()
@@ -410,33 +414,57 @@ class BoardCommentWalkTests(unittest.TestCase):
         result = self.walk(expected=1253, board_updated="2026-12-31T00:00:00Z", at=10)
         self.assertEqual((len(result), self.kinds()), (1254, ["since", "page"]))
 
+    def test_a_delete_on_page_one_balanced_by_an_append_cannot_hide_a_comment_between_pages(self):
+        """While the board is read page by page, comment 5 is deleted and a new one posted: the count is
+        unchanged, and a forward walk that had read page 1 would skip comment 101, which moved into
+        page 1. Reading from the last page keeps it, and the deleted one is not kept."""
+        reservation = self.truth[100]  # The first comment of page 2.
+        assert reservation["id"] == 101
+
+        def balanced(number):
+            if number == 12 and not any(c["id"] == 1254 for c in self.truth):
+                self.truth.pop(4)
+                self.truth.append(comment(1254, made="2026-12-31T00:01:00Z"))
+
+        self.during_page = balanced
+        result = self.walk(expected=1253)
+        ids = [c["id"] for c in result]
+        self.assertIn(101, ids)  # Never lost to the shift.
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids, sorted(ids))
+        self.assertTrue({c["id"] for c in self.truth} - {5} <= set(ids))
+        self.assertEqual(self.pages_read()[:2], [13, 12])
+        self.assertEqual(len(self.pages_read()), 26)  # The first walk saw the board move, so it was read again.
+
     def test_an_incomplete_whole_walk_is_refused_not_returned(self):
-        short = lambda endpoint: self.truth[:1250]
+        del self.truth[1250:]
         with self.assertRaisesRegex(ValueError, "incomplete walk: 1250 comments read, 1253 on the issue"):
-            self.walk(expected=1253, pages=short)
+            self.walk(expected=1253)
         # Nothing incomplete was saved for the next read to build on.
         self.assertFalse(gh_cache._comments_path(gh_cache.canonical_pages_endpoint(COMMENTS + "?per_page=100")).exists())
 
     def test_a_failed_incremental_read_or_an_old_save_walks_the_board_whole(self):
         self.prime()
+
         def failing(endpoint):
-            if "&since=" in endpoint:
-                raise ValueError("rate limited")
-            return self.pages(endpoint)
-        self.assertEqual(len(self.walk(expected=1253, at=10, pages=failing)), 1253)
+            raise ValueError("rate limited")
+
+        self.assertEqual(len(self.walk(expected=1253, at=10, since=failing)), 1253)
+        self.assertEqual(self.pages_read(), list(range(13, 0, -1)))
         self.walk(expected=1253, at=10 + gh_cache.COMMENTS_FULL_WALK_SECONDS)
-        self.assertEqual(self.kinds(), ["pages"])
+        self.assertEqual(self.kinds(), ["page"] * 13)
 
     def test_a_malformed_save_is_a_whole_walk(self):
         self.prime()
-        path = gh_cache._comments_path(gh_cache.canonical_pages_endpoint(COMMENTS + "?per_page=100"))
-        for damage in ("{bad", json.dumps({"endpoint": "other", "full_at": 1, "items": []}),
-                       json.dumps({"endpoint": gh_cache.canonical_pages_endpoint(COMMENTS + "?per_page=100"),
-                                   "full_at": 1000.0, "items": [{"id": "x"}]})):
-            with self.subTest(damage=damage[:20]):
+        endpoint = gh_cache.canonical_pages_endpoint(COMMENTS + "?per_page=100")
+        path = gh_cache._comments_path(endpoint)
+        for damage in ("{bad", "[]", '"x"', "123", "null", json.dumps({"endpoint": "other", "full_at": 1, "items": []}),
+                       json.dumps({"endpoint": endpoint, "full_at": 1000.0, "items": [{"id": "x"}]}),
+                       json.dumps({"endpoint": endpoint, "full_at": 1000.0, "items": "x"})):
+            with self.subTest(damage=damage[:24]):
                 path.write_text(damage)
                 self.assertEqual(len(self.walk(expected=1253, at=10)), 1253)
-                self.assertEqual(self.kinds(), ["pages"])
+                self.assertEqual(self.kinds(), ["page"] * 13)
 
     def test_other_endpoints_are_never_cached(self):
         with mock.patch.object(gh_cache, "get_pages", return_value=[{"id": 1}]) as pages:

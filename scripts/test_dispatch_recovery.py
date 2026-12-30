@@ -265,7 +265,8 @@ class InterruptedRecoveryTests(unittest.TestCase):
         d.modal.settle(self.ledger, spent, 0.5, {"input": 1}, note="the attempt before it died")
         with d.attempt_claim(self.state, self.job) as owned:
             d.activate_attempt(self.state, owned)
-            row = d.record(self.state, owned, "RUNNING", base_sha=self.base, ledger=str(self.ledger))
+            row = d.record(self.state, owned, "RUNNING", base_sha=self.base, ledger=str(self.ledger),
+                           ledger_attempt=spent)
         runner = dict(row["runner"], started="departed")
         d.save(self.predecessor, dict(row, runner=runner))
         d.save(self.ownership, dict(d.read_record(self.ownership), runner=runner))
@@ -582,7 +583,7 @@ class InterruptedRecoveryTests(unittest.TestCase):
         other = d.modal.reserve(self.ledger, 10.0, 3.0, "someone-else")
         d.modal.settle(self.ledger, other, 1.0, None)
         settled = d.read_record(self.ledger)
-        mine = next(key for key, entry in settled["attempts"].items() if entry["label"] == self.job.holder)
+        mine = d.read_record(self.predecessor)["ledger_attempt"]
         cases = {
             "empty": ({"attempts": {}}, "holds no settled record"),
             "unrelated": ({"attempts": {k: v for k, v in settled["attempts"].items() if k != mine}},
@@ -592,6 +593,10 @@ class InterruptedRecoveryTests(unittest.TestCase):
                           "holds no settled record"),
             "negative charge": ({"attempts": dict(settled["attempts"], **{mine: dict(
                 settled["attempts"][mine], charge=-1.0)})}, "holds no settled record"),
+            # An older settled attempt under the same holder name is not this attempt's own record.
+            "only an older attempt": ({"attempts": dict(
+                {k: v for k, v in settled["attempts"].items() if k != mine},
+                **{"older-attempt": dict(settled["attempts"][mine], started=1.0)})}, "holds no settled record"),
             "still reserved": ({"attempts": dict(settled["attempts"], **{mine: dict(
                 settled["attempts"][mine], state="reserved")})}, "charge is unresolved"),
         }
@@ -646,7 +651,7 @@ class InterruptedRecoveryTests(unittest.TestCase):
         d.save(self.ledger, {"attempts": {}})
         spent = d.modal.reserve(self.ledger, 10.0, 3.0, self.job.holder)
         d.modal.settle(self.ledger, spent, 0.5, {"input": 1})
-        d.save(self.predecessor, dict(d.read_record(self.predecessor), status="RUNNING"))
+        d.save(self.predecessor, dict(d.read_record(self.predecessor), status="RUNNING", ledger_attempt=spent))
         self.grant.pop("holder", None)
         self.grant["retry_after"] = self.job.holder
         self.comments[1:] = []
@@ -713,6 +718,74 @@ class InterruptedRecoveryTests(unittest.TestCase):
         self.assertEqual(result["status"], "RECONCILE")
         self.assertIn("stale board reservation generation", result["reason"])
         self.assertEqual((posted, spawned), ([self.job.holder], []))
+
+    def spawn_after_replacement(self, spawn):
+        """A worker whose process start comes after `on_start` returned and the reservation was replaced."""
+        self.grant["holder"] = self.grant.pop("retry_after")
+        self.launch.side_effect = REAL_RUN_ONE
+        outcome = {}
+
+        def run_card(*, on_start, **kwargs):
+            on_start(self.base)
+            self.reclaim_under_the_same_name()  # After the ACK and the pre-launch guard, before the exec.
+            try:
+                spawn()
+            except d.dispatch_guard.Refused as exc:
+                outcome["refused"] = str(exc)
+                raise
+            outcome["started"] = True
+            return dict(status="READY-PROOF")
+
+        self.stub(d.runner, "run_card", side_effect=run_card)
+        self.stub(d, "acknowledge", side_effect=lambda job, sha: "101")
+        self.stub(d, "free_window")
+        result = self.run_tick()["results"][0]
+        return result, outcome
+
+    def test_a_replaced_reservation_stops_the_cli_worker_at_its_exec(self):
+        with patch.object(d.runner.subprocess, "run") as execute:
+            result, outcome = self.spawn_after_replacement(lambda: d.runner.run_worker(
+                ["codex", "exec"], "prompt", self.root, provider="codex", cache_dir=self.root / "cache",
+                timeout_seconds=5))
+        execute.assert_not_called()
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("stale board reservation generation", outcome["refused"])
+        self.assertNotIn("started", outcome)
+
+    def test_a_replaced_reservation_stops_the_omp_worker_at_its_exec(self):
+        real, started = subprocess.Popen, []
+
+        def popen(cmd, *args, **kwargs):
+            if cmd[0] == "omp":
+                started.append(cmd)
+            return real(cmd, *args, **kwargs)  # Liveness probes (`ps`) still run.
+
+        with patch.object(d.modal.subprocess, "Popen", side_effect=popen), \
+                patch.dict(os.environ, {d.modal.KEY_ENV: "sentinel"}), \
+                patch.object(d.modal, "require_token"):
+            result, outcome = self.spawn_after_replacement(lambda: d.modal.run_omp(
+                self.root, "prompt", "https://example.invalid", "model", 5))
+        self.assertEqual(started, [])
+        self.assertEqual(result["status"], "RECONCILE")
+        self.assertIn("stale board reservation generation", outcome["refused"])
+
+    def test_an_unreplaced_reservation_lets_the_cli_worker_exec(self):
+        self.grant["holder"] = self.grant.pop("retry_after")
+        self.launch.side_effect = REAL_RUN_ONE
+        ran = []
+
+        def run_card(*, on_start, **kwargs):
+            on_start(self.base)
+            d.runner.run_worker(["codex", "exec"], "prompt", self.root, provider="codex",
+                                cache_dir=self.root / "cache", timeout_seconds=5)
+            return dict(status="READY-PROOF")
+
+        self.stub(d.runner, "run_card", side_effect=run_card)
+        self.stub(d, "acknowledge", side_effect=lambda job, sha: "101")
+        self.stub(d, "free_window")
+        with patch.object(d.runner.subprocess, "run", side_effect=lambda *a, **k: ran.append(a)):
+            self.assertEqual(self.run_tick()["results"][0]["status"], "READY-PROOF")
+        self.assertEqual(len(ran), 1)
 
     def test_late_native_take_is_held_before_archive(self):
         self.release()

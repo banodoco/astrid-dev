@@ -495,7 +495,7 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         with (open(events_path, "w+", encoding="utf-8") if events_path
               else tempfile.TemporaryFile(mode="w+", encoding="utf-8")) as events, \
              tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors:
-            dispatch_guard.check()
+            dispatch_guard.check_spawn()
             with subprocess.Popen(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
                                   stdout=events, stderr=errors, text=True,
                                   start_new_session=True) as proc:

@@ -282,7 +282,9 @@ def _load_comments(endpoint: str):
         entry = json.loads(_comments_path(endpoint).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    items = entry.get("items") if isinstance(entry, dict) else None
+    if not isinstance(entry, dict):
+        return None  # Valid JSON that is not a saved walk: read the board whole.
+    items = entry.get("items")
     if (entry.get("endpoint") != endpoint or not isinstance(entry.get("full_at"), (int, float))
             or not isinstance(items, list)
             or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in items)):
@@ -340,6 +342,35 @@ def _tail_matches(endpoint: str, items: list) -> bool:
             and [item.get("id") for item in tail] == [item["id"] for item in items[(page - 1) * 100:]])
 
 
+def _walk_backward(endpoint: str, expected: int) -> list:
+    """Every comment of an issue, read from its last page to its first.
+
+    A page-numbered list moves under a reader: deleting a comment on page 1 pulls the first
+    comment of page 2 into page 1, and a forward walk that has already read page 1 then skips it
+    while an append at the end keeps the total right. Read in the other order, a deletion can only
+    show a comment twice, which merging by id absorbs, and an append lands past what was read.
+    Nothing that survives the walk is missed. Pages are read one at a time because their order is
+    the guarantee."""
+    last = max(1, -(-expected // 100))
+    found: dict[int, dict] = {}
+
+    def read(number):
+        chunk = get(f"{endpoint}&page={number}")
+        if (not isinstance(chunk, list)
+                or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in chunk)):
+            raise ValueError(f"gh api GET {_target(endpoint)} page={number} is not a list of comments")
+        found.update((item["id"], item) for item in chunk)
+        return chunk
+
+    number, chunk = last, read(last)
+    while len(chunk) >= 100:  # Posted since the count was read: keep going to the true end.
+        number += 1
+        chunk = read(number)
+    for number in range(last - 1, 0, -1):
+        read(number)
+    return [found[key] for key in sorted(found)]
+
+
 def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None, now=time.time):
     """Every comment of an issue, reading only what changed since the last walk.
 
@@ -353,8 +384,10 @@ def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None
       only when it agrees with `expected` and the board's current last page equals the merged tail,
       which also exposes a comment deleted after the count was read.
     - A first read, an unreadable or old save (`COMMENTS_FULL_WALK_SECONDS`), a failed read or any
-      disagreement walks the board whole. A whole walk that still disagrees with `expected` is an
-      incomplete read and raises: the caller never decides custody from it."""
+      disagreement walks the board whole, last page first (`_walk_backward`), so a deletion and an
+      append that cancel in the count cannot hide a comment that moved between pages. A whole walk
+      that still disagrees with `expected` is an incomplete read and raises: the caller never
+      decides custody from it."""
     endpoint = canonical_pages_endpoint(endpoint)
     if (not re.search(r"/issues/[0-9]+/comments\?", endpoint) or not endpoint.startswith(("/repos/", "repos/"))
             or expected is None):
@@ -381,8 +414,13 @@ def get_comment_pages(endpoint: str, *, expected: int | None, board_updated=None
                 if trusted:
                     _store_comments(endpoint, items, saved["full_at"])
                     return items
-    items = get_pages(endpoint)
-    if not _consistent(items, expected, board_updated):
+    # The board can move while it is read; one more walk settles that. A second disagreement is not
+    # movement but a short read, and no custody decision is made from it.
+    for attempt in (1, 2):
+        items = _walk_backward(endpoint, expected)
+        if _consistent(items, expected, board_updated):
+            break
+    else:
         raise ValueError(f"gh api GET {_target(endpoint)} incomplete walk: {len(items)} comments read, "
                          f"{expected} on the issue")
     if all(isinstance(item, dict) and type(item.get("id")) is int for item in items):
