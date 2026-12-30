@@ -1408,7 +1408,9 @@ def _proof_instruction(spec: CardSpec, *, native: bool) -> str:
     instruction = (
         f"{action} exactly one trailer line, `Proof: {selectors or '<selectors>'}`. "
         "Include all and only the declared test files, separated by spaces. "
-        "Never include the command, options or prose in the trailer.")
+        "Never include the command, options or prose in the trailer. "
+        "If a rerun or a second selector set is needed, fold its selectors onto this same single line, "
+        "space-separated, rather than emitting a second Proof trailer line.")
     if not selectors:
         instruction += " Replace <selectors> with the focused test paths."
     if spec.repo != "banodoco/astrid-app":
@@ -2365,26 +2367,7 @@ def run_card(
         _check_worker_paths(changed_paths)
         review = _scope_review(changed_paths, allowed_paths or ())
         commit_msg = _run([*git, "log", "-1", "--format=%B", head_sha]).stdout
-        if before_push:
-            stage = "rechecking reservation"
-            try:
-                before_push()
-            except Exception:
-                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
-                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
-        stage = "push"
-        # An empty expected value makes creation atomic. Even a competing
-        # branch that points at our own base must not be fast-forwarded.
-        # A retry replaces only the exact preserved tip it started from.
-        lease = [f"--force-with-lease=refs/heads/{task_branch}:{task_tip}"] if before_push else []
-        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
-        pushed = True
-        stage = "proof or reporting"
         selectors = extract_proof_selectors(commit_msg, spec.proof, spec.repo)
-
-        deadline = start_time + timeout_seconds
-        stage = "board post"
-
         event = "push" if automatic_focus(spec.repo, task_branch, proof_workflow) else "workflow_dispatch"
 
         def verify_selectors():
@@ -2398,7 +2381,41 @@ def run_card(
             if event == "push":
                 check_push_trailer(commit_msg, selectors, repo=spec.repo)
 
-        if focused_handoff and not records_proof_route(spec.repo):
+        if before_push:
+            stage = "rechecking reservation"
+            try:
+                before_push()
+            except Exception:
+                return dict(status="RECONCILE", reason="reservation or base could not be revalidated before push",
+                            base_sha=base_sha, head_sha=head_sha, worktree=str(worktree_path))
+        # A dispatcher callback publishes this repo's proof, so its malformed-trailer outcome is RECONCILE;
+        # every other repo blocks, so its author is re-run.
+        handoff_route = bool(focused_handoff and not records_proof_route(spec.repo))
+        # Refuse the commit the stock focused-proof workflow would itself reject, before publishing the
+        # branch. Its trailer parser accepts exactly one `Proof:` trailer, so a second one (a file-level
+        # set plus a node-id rerun set) burns a hosted run at the `Run focused proof` step, before any
+        # test, with no diagnostic (RM#22/8227279451). Both paths below need a published branch, so the
+        # check belongs here, ahead of the push.
+        try:
+            verify_selectors()
+        except ProofError as exc:
+            if handoff_route:
+                return dict(status="RECONCILE", reason=str(exc), base_sha=base_sha, head_sha=head_sha,
+                            worktree=str(worktree_path))
+            raise _WorkerBlocked(str(exc))
+        stage = "push"
+        # An empty expected value makes creation atomic. Even a competing
+        # branch that points at our own base must not be fast-forwarded.
+        # A retry replaces only the exact preserved tip it started from.
+        lease = [f"--force-with-lease=refs/heads/{task_branch}:{task_tip}"] if before_push else []
+        _run([*git, "push", *lease, "origin", f"{head_sha}:refs/heads/{task_branch}"], timeout=timeout_seconds)
+        pushed = True
+        stage = "proof or reporting"
+
+        deadline = start_time + timeout_seconds
+        stage = "board post"
+
+        if handoff_route:
             # The dispatcher owns publication after this point. Keep the checkout
             # until it confirms ownership and the exact remote tip.
             retain = True
