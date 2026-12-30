@@ -1,0 +1,145 @@
+{
+  "card": "TF-2 zoom-scroll",
+  "scenario": {
+    "id": "zoom-scroll",
+    "title": "Zoom / scroll — redraws",
+    "kind": "measure",
+    "measures": [
+      "redraws: React commits across a zoom in/out and a timeline scroll",
+      "duration: the gesture’s wall time and the time to settle after it"
+    ],
+    "handler": "src/tools/video-editor/components/TimelineEditorShellToolbar.tsx (Zoom in/out timeline) + the timeline scroll container"
+  },
+  "kind": "measure",
+  "measures": [
+    "redraws: React commits across a zoom in/out and a timeline scroll",
+    "duration: the gesture’s wall time and the time to settle after it"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "scrollPx": 320
+  },
+  "runs": 5,
+  "zoomRecords": [
+    {
+      "run": 0,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 12,
+      "rendersTotal": 1534,
+      "renderMsTotal": 135.8
+    },
+    {
+      "run": 1,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 10,
+      "rendersTotal": 1522,
+      "renderMsTotal": 141.6
+    },
+    {
+      "run": 2,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 20,
+      "rendersTotal": 4702,
+      "renderMsTotal": 314.9
+    },
+    {
+      "run": 3,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 11,
+      "rendersTotal": 1522,
+      "renderMsTotal": 119.5
+    },
+    {
+      "run": 4,
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 11,
+      "rendersTotal": 1523,
+      "renderMsTotal": 145.1
+    }
+  ],
+  "scrollRecords": [
+    {
+      "run": 0,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 5
+    },
+    {
+      "run": 1,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 11.5
+    },
+    {
+      "run": 2,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 5.2
+    },
+    {
+      "run": 3,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 3,
+      "rendersTotal": 117,
+      "renderMsTotal": 11.3
+    },
+    {
+      "run": 4,
+      "scrollLeftBefore": 0,
+      "scrollLeftAfter": 320,
+      "target": 320,
+      "commits": 2,
+      "rendersTotal": 117,
+      "renderMsTotal": 5.6
+    }
+  ],
+  "summary": {
+    "medianZoomCommits": 11,
+    "zoomCommitsSpread": 10,
+    "medianScrollCommits": 3,
+    "scrollCommitsSpread": 1
+  },
+  "controls": {
+    "scale": {
+      "before": 32,
+      "mid": 44.8,
+      "after": 32,
+      "commits": 10,
+      "rendersTotal": 1522,
+      "renderMsTotal": 129.4
+    },
+    "counterOff": {
+      "commits": 0
+    }
+  },
+  "limitations": [
+    "the redraw count is React commits over the counter's window (start → stop), a React-DevTools-hook count, not frames painted",
+    "the zoom's effect is read from the ruler's rendered label geometry (pixels-per-second); the scroll's from the container's own scrollLeft, both the app's own DOM",
+    "the scroll fires the container's real `scroll` handler via a dispatched event, matching the pointer-'scroll behaviour the canvas's onScroll owns",
+    "the control is the seeded demo timeline; the timeline is zoomed in first (unmeasured) so a measured scroll has room",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

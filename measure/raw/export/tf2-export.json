@@ -1,0 +1,77 @@
+{
+  "card": "TF-2 export",
+  "scenario": {
+    "id": "export",
+    "title": "Export — until the first frame; frames per second for the renderer/codec/machine tested",
+    "kind": "conditional",
+    "measures": [
+      "until the first frame: pressing Render → the renderer reports its first rendered frame",
+      "frames per second: rendered frames ÷ render seconds, from useClientRender.ts’s progress updates"
+    ],
+    "standInFor": [
+      "when the bundled Chromium exposes no H.264 WebCodecs encoder, the App’s own renderer refuses the format; the run is recorded as a stand-in and the refusal message is quoted, not a silent pass"
+    ],
+    "handler": "src/tools/video-editor/hooks/useClientRender.ts (renderMediaOnWeb progress) → TimelineRenderControls.tsx"
+  },
+  "kind": "conditional",
+  "ranAs": "stand-in",
+  "measures": [
+    "until the first frame: pressing Render → the renderer reports its first rendered frame",
+    "frames per second: rendered frames ÷ render seconds, from useClientRender.ts’s progress updates"
+  ],
+  "standInFor": [
+    "when the bundled Chromium exposes no H.264 WebCodecs encoder, the App’s own renderer refuses the format; the run is recorded as a stand-in and the refusal message is quoted, not a silent pass"
+  ],
+  "venueProbe": {
+    "commit": {
+      "method": "POST",
+      "path": "/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+      "status": 500,
+      "detail": "unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit"
+    }
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline"
+  },
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "status": "stand-in",
+      "kind": "stand-in",
+      "reason": "the venue refuses the App's own timeline write: POST /v1/projects/demo-project-id/timelines/demo-timeline/commit → HTTP 500",
+      "control": {
+        "found": true,
+        "label": "Render",
+        "disabled": false,
+        "attributes": [],
+        "blocker": null
+      },
+      "refusal": "POST /v1/projects/demo-project-id/timelines/demo-timeline/commit → HTTP 500: unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit",
+      "venueProbe": {
+        "commit": {
+          "method": "POST",
+          "path": "/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500,
+          "detail": "unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit"
+        }
+      }
+    }
+  ],
+  "summary": {
+    "measured": 0,
+    "standIn": 1,
+    "indeterminate": 0,
+    "medianFps": null,
+    "fpsSpread": null
+  },
+  "limitations": [
+    "export is conditional: the App renders only when the bundled Chromium exposes an H.264 WebCodecs encoder; a venue without one records the App's own refusal as a named stand-in, not a number",
+    "progress is read from the Render control's own label (whole percent), so \"until the first frame\" is an upper bound at that granularity, and a very short render may report no intermediate percent at all",
+    "frames per second is the timeline's own frame count ÷ the render's wall seconds, for the renderer, codec and this machine only — it is not a cross-machine figure",
+    "the control is the seeded demo timeline; the renderer is @remotion/web-renderer in the bundled Chromium",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

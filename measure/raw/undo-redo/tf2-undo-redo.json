@@ -1,0 +1,326 @@
+{
+  "card": "TF-2 undo-redo",
+  "scenario": {
+    "id": "undo-redo",
+    "title": "Undo / redo — until it takes effect",
+    "kind": "conditional",
+    "measures": [
+      "undo: an edit, then Ctrl+Z, until the edit is reverted on the timeline",
+      "redo: then Ctrl+Shift+Z, until the edit is applied again"
+    ],
+    "standInFor": [
+      "the venue cannot measure a reversion: the fake Runtime's fixture serves no timeline write, so `POST /v1/projects/demo-project-id/timelines/demo-timeline/commit` is answered HTTP 500 `fake_internal` \"unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit\" — `src/test/fakeWorkspaceRuntime.ts` throws `unexpected ${method} ${path}` for it (\"legacy timeline writes are retired; submit EditCommands through commitTimeline\") and `tests/e2e/fake-runtime/server.ts` maps a fixture throw to a 500; the App's durable history never settles, its Undo control stays `disabled` (`TimelineEditorShellToolbar.tsx`: `disabled={!chrome.canUndo}`) and Ctrl+Z is a no-op — the run records that refusal, never a fast reversion"
+    ],
+    "handler": "src/tools/video-editor/components/TimelineEditorShellToolbar.tsx (Undo/Redo) — the history layer"
+  },
+  "kind": "conditional",
+  "ranAs": "stand-in",
+  "measures": [
+    "undo: an edit, then Ctrl+Z, until the edit is reverted on the timeline",
+    "redo: then Ctrl+Shift+Z, until the edit is applied again"
+  ],
+  "standInFor": [
+    "the venue cannot measure a reversion: the fake Runtime's fixture serves no timeline write, so `POST /v1/projects/demo-project-id/timelines/demo-timeline/commit` is answered HTTP 500 `fake_internal` \"unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit\" — `src/test/fakeWorkspaceRuntime.ts` throws `unexpected ${method} ${path}` for it (\"legacy timeline writes are retired; submit EditCommands through commitTimeline\") and `tests/e2e/fake-runtime/server.ts` maps a fixture throw to a 500; the App's durable history never settles, its Undo control stays `disabled` (`TimelineEditorShellToolbar.tsx`: `disabled={!chrome.canUndo}`) and Ctrl+Z is a no-op — the run records that refusal, never a fast reversion"
+  ],
+  "venueProbe": {
+    "commit": {
+      "method": "POST",
+      "path": "/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+      "status": 500,
+      "detail": "unexpected POST /v1/projects/demo-project-id/timelines/demo-timeline/commit"
+    }
+  },
+  "controlsAtStart": {
+    "undo": {
+      "label": "Undo",
+      "title": "Undo",
+      "disabled": true
+    },
+    "redo": {
+      "label": "Redo",
+      "title": "Redo",
+      "disabled": true
+    }
+  },
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "clip": "clip-hero",
+    "dragPx": 140
+  },
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 701.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8313.700000047684,
+      "undoReached": false,
+      "untilRedoMs": 89.39999997615814,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "run": 1,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8039.5,
+      "undoReached": false,
+      "untilRedoMs": 16.799999952316284,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 862.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8021.399999976158,
+      "undoReached": false,
+      "untilRedoMs": 23.5,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 862.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8100.5,
+      "undoReached": false,
+      "untilRedoMs": 33.60000002384186,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 809.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8039,
+      "undoReached": false,
+      "untilRedoMs": 18.199999928474426,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      },
+      "kind": "stand-in",
+      "venueRefusals": [
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        },
+        {
+          "method": "POST",
+          "path": "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit",
+          "status": 500
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "medianUndoMs": 8039.5,
+    "undoSpreadMs": 292.3,
+    "medianRedoMs": 23.5,
+    "redoSpreadMs": 72.6,
+    "note": "stand-in: the undo figures are the SHOW_TIMEOUT_MS ceiling, not a reversion time — the App's history never settles while the venue refuses the write; the drag itself is a real measure (movedBy)",
+    "showCeilingMs": 8000
+  },
+  "controls": {
+    "direction": {
+      "parkedLeft": 157,
+      "movedLeft": 296.7,
+      "movedBy": 139.7,
+      "pressTries": [
+        {
+          "x": 221,
+          "y": 862.84375,
+          "onClip": true
+        }
+      ],
+      "dragAttempts": [
+        139.7
+      ],
+      "untilUndoMs": 8067.299999952316,
+      "undoReached": false,
+      "untilRedoMs": 18.100000023841858,
+      "redoReached": true,
+      "reset": {
+        "restored": true,
+        "closes": [
+          {
+            "dx": -139.7,
+            "movedBy": -139.7
+          }
+        ],
+        "residualPx": 0
+      }
+    }
+  },
+  "limitations": [
+    "undo/redo are measured from the key press on the focused shell root to the dragged clip's own box reaching its target, an upper bound at the poll cadence (50 ms)",
+    "the editable observable is one clip's own box (its left edge); a build that reverted the model without repainting the box would read as not reached",
+    "undo and redo go through the editor's own bindings (Ctrl+Z / Ctrl+Shift+Z in useKeyboardShortcuts.ts), not the toolbar buttons",
+    "the control is the seeded demo timeline; the edit is a clip drag of 140 px along its row, undone between runs",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

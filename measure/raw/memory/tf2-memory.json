@@ -1,0 +1,147 @@
+{
+  "card": "TF-2 memory",
+  "scenario": {
+    "id": "memory",
+    "title": "Ten minutes of editing — whether memory keeps growing",
+    "kind": "measure",
+    "measures": [
+      "heap growth across a sustained edit loop of the configured length (default ten minutes)",
+      "growth pattern: the slope of the JS heap after warm-up, sampled with forced GC"
+    ],
+    "handler": "repeated timeline-space React commits over the edit loop, sampled with CDP Performance.getMetrics"
+  },
+  "kind": "measure",
+  "measures": [
+    "heap growth across a sustained edit loop of the configured length (default ten minutes)",
+    "growth pattern: the slope of the JS heap after warm-up, sampled with forced GC"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "clip": "clip-hero",
+    "dragPx": 40
+  },
+  "editMs": 600000,
+  "sampleMs": 30000,
+  "warmupSamples": 2,
+  "maxMbPerMin": 8,
+  "samples": [
+    {
+      "ms": 0,
+      "heapMb": 73,
+      "edits": 0
+    },
+    {
+      "ms": 30169,
+      "heapMb": 80.06,
+      "edits": 7
+    },
+    {
+      "ms": 61570,
+      "heapMb": 83.63,
+      "edits": 16
+    },
+    {
+      "ms": 94128,
+      "heapMb": 86.94,
+      "edits": 25
+    },
+    {
+      "ms": 125893,
+      "heapMb": 86.01,
+      "edits": 35
+    },
+    {
+      "ms": 158223,
+      "heapMb": 90.52,
+      "edits": 45
+    },
+    {
+      "ms": 193073,
+      "heapMb": 90.67,
+      "edits": 54
+    },
+    {
+      "ms": 227634,
+      "heapMb": 89.32,
+      "edits": 60
+    },
+    {
+      "ms": 261540,
+      "heapMb": 90.35,
+      "edits": 67
+    },
+    {
+      "ms": 294144,
+      "heapMb": 92.02,
+      "edits": 75
+    },
+    {
+      "ms": 327380,
+      "heapMb": 96.6,
+      "edits": 83
+    },
+    {
+      "ms": 361653,
+      "heapMb": 92.25,
+      "edits": 91
+    },
+    {
+      "ms": 394281,
+      "heapMb": 98.94,
+      "edits": 98
+    },
+    {
+      "ms": 426452,
+      "heapMb": 92.97,
+      "edits": 105
+    },
+    {
+      "ms": 459834,
+      "heapMb": 93.2,
+      "edits": 112
+    },
+    {
+      "ms": 494010,
+      "heapMb": 93.71,
+      "edits": 119
+    },
+    {
+      "ms": 529146,
+      "heapMb": 98.49,
+      "edits": 126
+    },
+    {
+      "ms": 560398,
+      "heapMb": 94.33,
+      "edits": 132
+    },
+    {
+      "ms": 594325,
+      "heapMb": 94.42,
+      "edits": 139
+    },
+    {
+      "ms": 600286,
+      "heapMb": 94.22,
+      "edits": 140
+    }
+  ],
+  "summary": {
+    "samples": 20,
+    "edits": 140,
+    "heapSlopeMbPerMin": 1.085,
+    "growthMb": 10.59,
+    "minHeapMb": 73,
+    "medianHeapMb": 92.1,
+    "maxHeapMb": 98.94
+  },
+  "limitations": [
+    "memory is the card's single sustained run, not five short ones; the \"stable result\" is the slope across the run's own samples, and this manifest says so",
+    "the figure is JSHeapUsedSize after a forced GC (HeapProfiler.collectGarbage), so it is retained heap, not garbage awaiting collection",
+    "the edit loop is a net-zero clip drag carried out and back; it keeps the editor committing and the history growing without changing the control",
+    "the bound asserted (8 MB/min after 2 warm-up samples) is a stated measuring choice, not an app contract",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

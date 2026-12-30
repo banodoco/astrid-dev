@@ -1,0 +1,7 @@
+commit=0e89f06cee2006db8aaeaaf63c5efa66012af94e
+file=tf21-keyboard-seek.test.mjs
+start=2026-12-30T17:46:37Z
+nproc=2
+loadavg=2.52 2.11 1.55 1/188 2068600
+exit=0
+end=2026-12-30T17:49:45Z

@@ -1,0 +1,147 @@
+{
+  "card": "TF-2 play",
+  "scenario": {
+    "id": "play",
+    "title": "Play — delay to start; holds over ten seconds; the sound/picture offset across a cut",
+    "kind": "measure",
+    "measures": [
+      "delay to start: pressing Play → the picture advances to the next frame",
+      "holds over ten seconds: position advances monotonically for ≥10 s at ≈1×"
+    ],
+    "standInFor": [
+      "the sound/picture offset across a cut: the seeded control carries no audio clip, and this venue has no audio sink, so the offset is proved as a stand-in (see the manifest entry)"
+    ],
+    "handler": "src/tools/video-editor/components/PreviewPanel/PreviewTransport.tsx (Play button) → RemotionPreview player"
+  },
+  "kind": "measure",
+  "measures": [
+    "delay to start: pressing Play → the picture advances to the next frame",
+    "holds over ten seconds: position advances monotonically for ≥10 s at ≈1×"
+  ],
+  "standInFor": [
+    "the sound/picture offset across a cut: the seeded control carries no audio clip, and this venue has no audio sink, so the offset is proved as a stand-in (see the manifest entry)"
+  ],
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "control": {
+    "project": "demo-project-id",
+    "timeline": "demo-timeline",
+    "startTime": 0.5,
+    "fps": 30
+  },
+  "holdMs": 10000,
+  "pollMs": 20,
+  "sampleMs": 250,
+  "runs": 5,
+  "records": [
+    {
+      "run": 0,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 672.3999999761581,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 1.1,
+      "wallSeconds": 1.113,
+      "rate": 0.988,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 37
+    },
+    {
+      "run": 1,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 630.1000000238419,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 1.067,
+      "wallSeconds": 1.051,
+      "rate": 1.015,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 37
+    },
+    {
+      "run": 2,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 573.8000000715256,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 9.867,
+      "wallSeconds": 9.891,
+      "rate": 0.998,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 37
+    },
+    {
+      "run": 3,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 770.3999999761581,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 9.733,
+      "wallSeconds": 9.702,
+      "rate": 1.003,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 38
+    },
+    {
+      "run": 4,
+      "startTime": 0.5,
+      "startFrame": 15,
+      "firstAdvanceFrame": 16,
+      "delayToStartMs": 722,
+      "reachedEnd": false,
+      "durationSeconds": null,
+      "advancedSeconds": 2.767,
+      "wallSeconds": 2.816,
+      "rate": 0.983,
+      "monotonic": true,
+      "backwardCount": 0,
+      "samples": 38
+    }
+  ],
+  "summary": {
+    "medianDelayToStartMs": 672.4,
+    "delaySpreadMs": 196.6,
+    "medianRate": 1,
+    "rateSpread": 0
+  },
+  "controls": {
+    "noPress": {
+      "parked": 0.5,
+      "controlMs": 3000,
+      "samples": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "advancedSeconds": 0
+    }
+  },
+  "limitations": [
+    "delay to start is an upper bound at the poll cadence (20 ms): the first advance is seen at most one poll late",
+    "the hold samples the shared clock every 250 ms; \"≈1×\" is a band (advanced seconds ÷ wall seconds in 0.85–1.15), not an equality",
+    "the control is the seeded demo timeline (10.5 s); the seeded control carries no audio clip, so the sound/picture offset is a named stand-in, not a measurement",
+    "this venue has no audio sink, so no audible-sync figure is produced for any scenario",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testsuite name="TF-2 add-file: until it appears, until its thumbnail and waveform show, with the no-drop control" time="356.167530" disabled="0" errors="0" tests="2" failures="0" skipped="0" hostname="ip-172-31-14-219">
+		<testcase name="five runs of a drop: until it appears, thumbnail, waveform" time="306.011093" classname="test"/>
+		<testcase name="control: a run with no drop adds no clips" time="1.050230" classname="test"/>
+	</testsuite>
+	<!-- manifest written to /tmp/tf3raw/add-file/tf2-add-file.json -->
+	<!-- tests 3 -->
+	<!-- suites 0 -->
+	<!-- pass 3 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 357358.563905 -->
+</testsuites>
