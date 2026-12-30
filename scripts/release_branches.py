@@ -8,6 +8,16 @@ without either, a row is "not verified", never passed or failed.
 A `release/N/plan-PP` branch missing from the table is reported "carried (to release M)", not
 flagged, when Plan PP was moved whole out of release N (a `release_carry` move record): `plan move`
 removes the source rows and leaves the old plan branch where it is.
+
+Two report-only commands read open plan branches from a fetched clone (`--clone repository=path`) and
+never hold or serialise anything on their own:
+
+- `freshness N`: per open plan branch, the exact release and plan heads, ahead/behind counts, whether the
+  branch contains the current release head, the commit date it last synchronised to, and the files the
+  release changed since that overlap the plan's own changes (the daily forward-merge policy in release.md).
+- `intersections N`: the plans of each repository compared pairwise by their real deltas
+  (`lane_intersections`), with optional `--forecast PLAN=SCOPE`, `--successor PREFIX=PLAN` and
+  `--simulate-merge`.
 """
 from __future__ import annotations
 
@@ -18,15 +28,18 @@ import subprocess
 import sys
 import urllib.error
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from contribution_api import request
 from workspace import get_workspace, repository_identity
 from records import BRANCH_FIRST_RELEASE, BRANCH_REPOSITORIES, release_branch_errors, release_brief
 from otto.markdown import section_by_heading as section, split_table_row
+import lane_intersections
 
 NOT_CUT = "not yet cut"
 PLAN_BRANCH = re.compile(r"release/\d+/plan-(\d+)")
+FORWARD_MERGE_WITHIN = timedelta(days=1)  # release.md, "Land continuously": forward-merge at least daily
 
 
 class NotVerified(Exception):
@@ -240,6 +253,140 @@ def parse_clones(values: list[str]) -> dict[str, Path]:
     return clones
 
 
+@dataclass
+class Freshness:
+    repo: str
+    branch: str
+    release_head: str
+    plan_head: str
+    ahead: int
+    behind: int
+    synced_at: str          # committer date of the newest release-main commit the plan contains
+    oldest_unmerged: str | None  # committer date of the oldest release-main commit the plan lacks
+    overlap: list[str]      # paths the release changed since the plan's base that the plan also changed
+    overdue: bool           # an unmerged release commit is older than the daily forward-merge window
+
+    @property
+    def contains_release_head(self) -> bool:
+        return self.behind == 0
+
+    @property
+    def status(self) -> str:
+        if self.behind == 0:
+            return "fresh"
+        parts = ["behind"]
+        if self.overlap:
+            parts.append("overlapping release changes")
+        if self.overdue:
+            parts.append("past the daily forward-merge")
+        return ", ".join(parts)
+
+    def lines(self) -> list[str]:
+        head = (f"{self.repo} {self.branch}: {self.status}; plan {short(self.plan_head)} release "
+                f"{short(self.release_head)}; ahead {self.ahead}, behind {self.behind}; contains release head: "
+                f"{'yes' if self.contains_release_head else 'no'}; synced to release main as of {self.synced_at}")
+        lines = [head]
+        if self.oldest_unmerged:
+            lines.append(f"    oldest release commit not merged: {self.oldest_unmerged}")
+        if self.overlap:
+            shown = ", ".join(self.overlap[:8]) + (f" (+{len(self.overlap) - 8} more)" if len(self.overlap) > 8 else "")
+            lines.append(f"    changed on both sides since the base: {shown}")
+        return lines
+
+
+def touched(changes: list[lane_intersections.Change]) -> set[str]:
+    """Every path a delta touches: destinations, and the source of a rename or copy."""
+    return {c.path for c in changes} | {c.old for c in changes if c.old}
+
+
+def branch_freshness(clone: Path, repo: str, branch: str, release_head: str, plan_head: str,
+                     now: datetime | None = None) -> Freshness:
+    """How far one plan branch has drifted from release main, and where they overlap. Read-only."""
+    git = lane_intersections.git
+    for sha in (release_head, plan_head):
+        if subprocess.run(["git", "-C", str(clone), "cat-file", "-e", sha + "^{commit}"],
+                          capture_output=True).returncode != 0:
+            raise lane_intersections.NotVerified(f"{sha[:8]} is not in the clone at {clone}; fetch it first")
+    behind, ahead = (int(n) for n in git(clone, "rev-list", "--left-right", "--count",
+                                         f"{release_head}...{plan_head}").split())
+    base = git(clone, "merge-base", release_head, plan_head).strip()
+    synced = git(clone, "show", "-s", "--format=%cI", base).strip()
+    unmerged = git(clone, "log", "--reverse", "--format=%cI", f"{plan_head}..{release_head}").splitlines()
+    oldest = unmerged[0] if unmerged else None
+    overlap: list[str] = []
+    if behind:
+        parse = lane_intersections.parse_name_status
+        release_side = touched(parse(git(clone, "diff", "--name-status", "-M", "-z", f"{plan_head}...{release_head}")))
+        plan_side = touched(parse(git(clone, "diff", "--name-status", "-M", "-z", f"{release_head}...{plan_head}")))
+        overlap = sorted(release_side & plan_side)
+    now = now or datetime.now(timezone.utc)
+    overdue = bool(oldest) and now - datetime.fromisoformat(oldest) > FORWARD_MERGE_WITHIN
+    return Freshness(repo, branch, release_head, plan_head, ahead, behind, synced, oldest, overlap, overdue)
+
+
+def open_plan_rows(rows: list[dict]) -> dict[str, list[dict]]:
+    """Open plan rows by repository, each with the release head of its repository as row["release_head"]."""
+    release = {row["repo"]: row["head"] for row in rows if row["role"] == "release"}
+    by_repo: dict[str, list[dict]] = {}
+    for row in rows:
+        if row["role"].startswith("plan ") and row["state"] == "open":
+            by_repo.setdefault(row["repo"], []).append({**row, "release_head": release.get(row["repo"])})
+    return by_repo
+
+
+def lane_reports(rows: list[dict], clones: dict[str, Path], now: datetime | None = None,
+                 forecasts: dict[str, list[str]] | None = None, successors: dict[str, str] | None = None,
+                 simulate_merge: bool = False) -> tuple[list[Freshness], list[tuple[str, lane_intersections.Finding]],
+                                                         list[str]]:
+    """Freshness of every open plan branch and the sibling intersections per repository, with what could not be read."""
+    fresh: list[Freshness] = []
+    found: list[tuple[str, lane_intersections.Finding]] = []
+    unverified: list[str] = []
+    for repo, plan_rows in open_plan_rows(rows).items():
+        release_head = plan_rows[0]["release_head"]
+        if release_head is None:
+            unverified.append(f"{repo}: release main is missing, plan branches not compared")
+            continue
+        if repo not in clones:
+            unverified.append(f"{repo}: no --clone, {len(plan_rows)} open plan branch(es) not compared")
+            continue
+        deltas, heads = [], {}
+        for row in plan_rows:
+            label = f"{repo} {row['branch']}"
+            if row["head"] is None:
+                unverified.append(f"{label}: branch is missing on GitHub")
+                continue
+            plan = row["role"].split()[1]
+            try:
+                fresh.append(branch_freshness(clones[repo], repo, row["branch"], release_head, row["head"], now))
+                deltas.append(lane_intersections.plan_delta(clones[repo], plan, release_head, row["head"]))
+                heads[plan] = row["head"]
+            except lane_intersections.NotVerified as exc:
+                unverified.append(f"{label}: not verified ({exc})")
+        conflicts = {}
+        if simulate_merge:
+            for i, first in enumerate(deltas):
+                for second in deltas[i + 1:]:
+                    try:
+                        conflicts[(first.plan, second.plan)] = lane_intersections.merge_conflicts(
+                            clones[repo], heads[first.plan], heads[second.plan])
+                    except lane_intersections.NotVerified as exc:
+                        unverified.append(f"{repo} plan {first.plan} + plan {second.plan}: merge simulation not run ({exc})")
+        found.extend((repo, finding) for finding in lane_intersections.intersections(
+            deltas, forecasts, successors, conflicts))
+    return fresh, found, unverified
+
+
+def pairs(values: list[str], what: str) -> list[tuple[str, str]]:
+    result = []
+    for value in values:
+        left, sep, right = value.partition("=")
+        if not sep or not left or not right:
+            raise ValueError(f"{what}: expected LEFT=RIGHT, got {value!r}")
+        result.append((left, right))
+    return result
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -249,6 +396,19 @@ def main(argv=None) -> int:
                            help="a local clone for ancestry checks (repeatable)")
     list_cmd = commands.add_parser("list", help="print the release's branches and heads")
     list_cmd.add_argument("number", type=int)
+    for name, text in (("freshness", "report each open plan branch's drift from release main"),
+                       ("intersections", "report where the open plan branches write the same ground")):
+        cmd = commands.add_parser(name, help=text)
+        cmd.add_argument("number", type=int)
+        cmd.add_argument("--clone", action="append", default=[], metavar="REPOSITORY=PATH",
+                         help="a fetched local clone holding the branch heads (repeatable)")
+        if name == "intersections":
+            cmd.add_argument("--forecast", action="append", default=[], metavar="PLAN=SCOPE",
+                             help="a path, directory or glob a plan forecasts in its tasks.md Scope (repeatable)")
+            cmd.add_argument("--successor", action="append", default=[], metavar="PREFIX=PLAN",
+                             help="the plan that owns the replacement for a removed path prefix (repeatable)")
+            cmd.add_argument("--simulate-merge", action="store_true",
+                             help="run a disposable git merge-tree per plan pair to find unresolved shared writes")
     args = parser.parse_args(argv)
     try:
         if args.number < BRANCH_FIRST_RELEASE:
@@ -263,6 +423,32 @@ def main(argv=None) -> int:
             rows = release_rows(text, args.number)
             read_heads(rows, ls_remote)
             print(table(rows))
+            return 0
+        if args.command in ("freshness", "intersections"):
+            rows = release_rows(text, args.number)
+            read_heads(rows, ls_remote)
+            forecasts: dict[str, list[str]] = {}
+            successors: dict[str, str] = {}
+            if args.command == "intersections":
+                for plan, scope in pairs(args.forecast, "--forecast PLAN=SCOPE"):
+                    forecasts.setdefault(plan, []).append(scope)
+                successors = dict(pairs(args.successor, "--successor PREFIX=PLAN"))
+            fresh, found, unverified = lane_reports(
+                rows, parse_clones(args.clone), forecasts=forecasts, successors=successors,
+                simulate_merge=getattr(args, "simulate_merge", False))
+            if args.command == "freshness":
+                for item in fresh:
+                    print("\n".join(item.lines()))
+                print(f"\nChecked {len(fresh)} open plan branch(es): "
+                      f"{sum(1 for item in fresh if item.behind)} behind, {sum(1 for item in fresh if item.overdue)} "
+                      f"past the daily forward-merge, {len(unverified)} not verified.")
+            else:
+                for repo, finding in found:
+                    print(f"{repo}: {finding.line()}")
+                print(f"\nCompared {len(fresh)} open plan branch(es): {len(found)} finding(s), "
+                      f"{sum(1 for _, finding in found if finding.hold)} holding, {len(unverified)} not verified.")
+            for line in unverified:
+                print(f"not verified: {line}")
             return 0
         api = request if os.environ.get("GH_TOKEN") else None
         report = verify(text, args.number, check=ancestor_check(parse_clones(args.clone), api),

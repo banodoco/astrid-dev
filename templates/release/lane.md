@@ -20,7 +20,7 @@ This brief is the orchestrator's master document ([orchestrator](../../agent/rol
 | --- | --- | --- | --- |
 | <PP> <title>, `plans/<PP>-<slug>/plan.md` | <N> | <Now, or the joins: the units that must merge first> | <repository and branch `release/<N>/plan-<PP>`, at `<SHA>`, with its base> |
 
-<Name the independent first starts and critical handoffs. For each join give the artifact, first consumer and focused replay. Link the [lane rehearsal](../../agent/shared/workstreams/sense-check.md#rehearse-a-lane) and any [early work ruling](../../agent/shared/workstreams/scope-release.md#decide-what-can-start-early).>
+<Name the independent first starts and critical handoffs. For each join give the artifact, first consumer and focused replay. Link the [lane rehearsal](../../agent/shared/workstreams/sense-check.md#rehearse-a-lane) and any [early work ruling](../../agent/shared/workstreams/scope-release.md#decide-what-can-start-early). Answer the four rehearsal questions here in a line each: what survives when everything lands, what can start if the slowest plan disappears, what the lane integrates against (the exact release and plan heads), and what happens when the last review returns HOLD or the expensive proof is unavailable. Rerun the affected answers as a [delta rehearsal](../../agent/shared/workstreams/scope-release.md#rehearse-a-change-to-the-lane) when a plan is added or carried, the base changes or shared ownership moves.>
 
 ## Queue
 
