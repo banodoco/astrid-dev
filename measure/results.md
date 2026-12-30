@@ -1,6 +1,6 @@
 # Plan 86 TF-3 — the first measurement (results)
 
-Card `TF-3` of [Plan 86](../../plans/86-the-timeline-feels-fast/plan.md), release 19, lane `timeline-integration`. These are records and raw output only: no product code is changed here.
+Card `TF-3` of [Plan 86](../plans/86-the-timeline-feels-fast/plan.md), release 19, lane `timeline-integration`. These are records and raw output only: no product code is changed here.
 
 ## Method
 
