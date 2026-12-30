@@ -559,6 +559,38 @@ class HostedProofTests(unittest.TestCase):
         self.assertIn(initial["run_url"], self.receipt()["reason"])
         self.post.assert_not_called()
 
+    def test_a_legacy_brief_digest_bearing_receipt_still_resumes(self):
+        """D-A1 one-release bridge: a receipt minted before the lane brief digest left the proof
+        authority carries the legacy digest, and it still resumes rather than reconciling."""
+        self.start()
+        _, legacy = d.proof_authorities(self.permit, self.spec, None)
+        self.assertNotEqual(legacy, d.proof_authority(self.permit, self.spec))
+        d.save(self.args.state_dir/(self.holder + ".json"), dict(self.receipt(), authority=legacy))
+        self.run.update(status="completed", conclusion="success")
+        d.tick(self.args)
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.post.assert_called_once()
+
+    def test_a_receipt_authority_refuses_a_changed_session_activation_grant_or_route(self):
+        """D-A1: dropping the brief digest from the authority binds nothing else loose — a changed
+        session, activation, grant or route binding is refused under either accepted format."""
+        spec, grant = self.spec, self.permit["cards"][self.key]
+        current, legacy = d.proof_authorities(self.permit, spec, grant)
+        for stored in (current, legacy):
+            self.assertTrue(d.proof_authority_matches(stored, self.permit, spec, grant))
+        self.assertFalse(d.proof_authority_matches("0" * 64, self.permit, spec, grant))
+        for changed in (dict(self.permit, session="other"), dict(self.permit, activation="other")):
+            for stored in (current, legacy):
+                self.assertFalse(d.proof_authority_matches(stored, changed, spec, grant))
+        self.assertFalse(d.proof_authority_matches(legacy, self.permit, spec, dict(grant, paths=["other"])))
+        binding = {"transport": "cli", "model": "example-x", "effort": "high"}
+        routed, routed_spec = dict(self.permit, routes={"X": binding}), replace(spec, route="X")
+        minted = d.proof_authority(routed, routed_spec, grant)
+        self.assertTrue(d.proof_authority_matches(minted, routed, routed_spec, grant))
+        self.assertFalse(d.proof_authority_matches(
+            minted, dict(routed, routes={"X": dict(binding, effort="low")}), routed_spec, grant))
+
     def test_different_permit_expired_changed_or_paused_no_writes(self):
         initial = self.start()
         for change in (dict(cards={}), dict(activation="other"), dict(expires="2020-01-01T00:00:00Z")):
