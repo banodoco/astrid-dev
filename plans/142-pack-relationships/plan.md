@@ -10,7 +10,7 @@
 
 **Estimate:** 12–20 engineering days including 2–3 for bundled sources and 3–5 for the Runtime connection to Settings
 
-**Waiting on:** `142/R1.13`'s PK-11 dependency pin onto `release/19/plan-142` — PK-11 landed into `release/18/main`, not Plan 142's `release/19/main` — and the `R` review row. The product landing pair (`banodoco/astrid-agent#1151`, `banodoco/astrid-app#593`) is on `release/19/main` (`18:31–18:32Z`, 30 Dec 2026), so `plan complete 142` is refused on unclosed rows `R`, `R1.13` (steerable-motion-orchestrator, 30 Dec 2026, [#4869](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8231359729)). Not "Release 18 resumption and lane go".
+**Waiting on:** The last open row, `142/R1.13` — its PK-11 VibeComfy pin onto `release/19/plan-142` (currently behind `banodoco/VibeComfy:release/19/main`) — per Lead RULING `R19-SM-PLAN142-CLOSE-R-NOW-AND-R113-PK11-PIN` ([#4869/8231760583](https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8231760583)). The `R` review row closed on its rows (steerable-motion-orchestrator, 30 Dec 2026); the product landing pair (`banodoco/astrid-agent#1151`, `banodoco/astrid-app#593`) is on `release/19/main` (30 Dec 2026). Not "Release 18 resumption and lane go".
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
