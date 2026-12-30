@@ -12,7 +12,7 @@
 
 **Estimate:** 7–12 engineering days provisionally, including 1–2 for installed capability checks and 2–3 for local render, transfer and recovery proof. Re-estimate after PG-1 measures the host. Queue time for a shared machine is separate.
 
-**Waiting on:** Release 19 · [timeline-integration](../../releases/19/briefs/timeline-integration.md). Only R19-CC1 after Plan 128 and 125/EA-2f land. The 34 closed tasks stay closed.
+**Waiting on:** none — R19-CC1 deps now hold (Plan 128 `Status: done`; Plan 125/EA-2f landed via astrid-agent#1152 + astrid-app#599); R19-CC1 is the active R19 row in lane [timeline-integration](../../releases/19/briefs/timeline-integration.md). The 34 closed tasks stay closed.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [tasks](tasks.md) and [planning evidence](inputs.md).
 
