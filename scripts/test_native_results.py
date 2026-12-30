@@ -1,6 +1,7 @@
 """Late native replies, real process lifetimes and an offline Git origin."""
 from dataclasses import replace
 import fcntl
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -35,7 +36,7 @@ class NativeResultTests(unittest.TestCase):
             repo="banodoco/astrid-agent", proof="tests/test_inputs.py"), route="X", claims_left="none")
         self.branch = f"task/{s.plan}/{s.card}"
         self.key = f"{s.plan}/{s.card}"
-        self.permit = dict(session="deploy", brief_sha256="hash", activation="approved",
+        self.permit = dict(session="deploy", brief_sha256=hashlib.sha256(b"").hexdigest(), activation="approved",
                            expires="2099-01-01T00:00:00Z",
                            routes=dict(X=dict(transport="native", model="example/native", effort="high")),
                            cards={self.key: dict(repo=s.repo, paths=["forecast"], claims_left="none")})
@@ -58,7 +59,7 @@ class NativeResultTests(unittest.TestCase):
         self.target = self.state / (self.holder + ".json")
         self.stub(d, "current")
         self.stub(d, "queue", side_effect=lambda *a, **k: dict(
-            lane=s.lane, mode="programmatic", session="deploy", brief_sha256="hash",
+            lane=s.lane, mode="programmatic", session="deploy", brief_sha256=self.permit["brief_sha256"],
             attention=[], holds=[], skipped=[], candidates=[]))
         self.stub(d, "context", SimpleNamespace(workspace=None))
         self.stub(d, "card_specs", [s])
@@ -66,7 +67,7 @@ class NativeResultTests(unittest.TestCase):
         self.reservation = self.stub(d.dev, "_dev_reservation_message_id", "original")
         self.stub(d, "check_upstream")
         self.check_holder = self.stub(d, "check_holder")
-        self.stub(d, "authorize_refresh")
+        self.stub(d, "rest", {"content": ""})
         self.stub(d, "_check_base_clone")
         self.proof = self.stub(d, "proof_step", side_effect=self.prove)
         self.author = self.stub(d.runner, "run_card", side_effect=AssertionError("second author"))

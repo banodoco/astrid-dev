@@ -5,6 +5,7 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import copy
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -118,6 +119,7 @@ from otto.config import load_workspace
 from otto.transitions import invoke
 import otto.runtime.routing as otto_routing
 
+import dispatch_guard
 import ember_runner as runner
 import glm_runner as modal
 import native_results
@@ -154,6 +156,7 @@ class Job:
     recovery: int = 0  # Same-holder recoveries before this start: 1 once the holder's earlier runner died.
     reservation_paths: tuple[str, ...] = ()  # Optional plan refinement. Proof still binds the original paths.
     native_pickup: tuple[str, Path] | None = None  # Host CLI only. Never read an author command from a card.
+    launch_permit: dict | None = None  # Original permit binding for a separate native taker process.
 
     @property
     def forecast(self):
@@ -883,6 +886,7 @@ def acknowledge(job, base_sha):
     effect = dev._dev_post(ctx.workspace, ctx, board, SimpleNamespace(session=actor),
                            "ACK", body, tag, role="dispatcher", reply_to=reply)
     if effect.needed():
+        dispatch_guard.check()
         effect.apply()
     return reply
 
@@ -1090,6 +1094,7 @@ def relay(state_dir, holder, agent, message=None, ledger=None, *, model=None, pi
                 ready = native_readiness(state_dir, lane=row["lane"], model=model, agent=agent, holder=holder)
                 if not ready["ready"]:
                     raise ValueError(ready["reason"])
+            _authorize_native(state_dir, row)
             expiry = row.get("take_until_monotonic")
             if expiry is not None and time.monotonic() >= expiry:
                 raise ValueError("native handoff expired before take, check the supervising pass")
@@ -1132,6 +1137,7 @@ def start_native_pickup(job, state_dir, prompt):
                "--state-dir", str(state_dir.absolute()), "--pickup-prompt", str(prompt),
                "--author", shlex.join(author)]
     with prompt.with_name("pickup.log").open("w", encoding="utf-8") as log:
+        dispatch_guard.check()
         process = subprocess.Popen([sys.executable, "-B", str(Path(__file__).resolve()), *command],
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
@@ -1158,12 +1164,15 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     extra = {}
     if reservation is not None:
         prompt, offer = native_results.publish(state_dir, prompt, child or job, reservation)
+        if job.launch_permit is not None:
+            offer["launch_permit"] = job.launch_permit
         extra["native_offer"] = offer
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
     entered = time.monotonic()
     budget = worker_budget if worker_budget is not None else max(deadline - entered, 0.0)
     take_until = min(deadline, entered + NATIVE_TAKE_GRACE)
+    dispatch_guard.check()
     record(state_dir, job, "RUNNING", child=child, prompt=str(prompt), worktree=str(worktree), **extra,
            dispatcher_pid=os.getpid(), waiting_since=datetime.now(timezone.utc).isoformat(),
            # The take deadline as both clocks read it: the monotonic one bounds this wait, the wall
@@ -1343,11 +1352,12 @@ def relay_native(state_dir, holder, agent, author, *, ledger=None, model=None, p
                           resolve_local=pickup_prompt is None)
     # The author writes straight into its own output file, so a reader can see it working while it
     # runs rather than inferring progress from elapsed time, or from a process table (#6472).
-    record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
+    env = native_author_env(handoff.get("model") or model)
     with open(log, "w", encoding="utf-8") as out, open(errs, "w", encoding="utf-8") as err:
+        _authorize_native(state_dir, handoff)
+        record_take(prompt, started_at=datetime.now(timezone.utc).isoformat())
         completed = subprocess.run(argv, cwd=str(worktree), input=handoff["instructions"],
-                                   stdout=out, stderr=err, text=True,
-                                   env=native_author_env(handoff.get("model") or model))
+                                   stdout=out, stderr=err, text=True, env=env)
     if handoff.get("native_offer"):
         return finish_native(state_dir, handoff, agent, completed.returncode, final, log, pickup_prompt)
     produced = log.read_text()
@@ -1732,6 +1742,7 @@ def _check_live_grant(state_dir, permit, *, lane=None, previous=None):
     lane = lane or _custody(permit).get("lane")
     grant = _read_grant(_grant_path(state_dir, lane), lane)
     _check_grant(grant, permit, datetime.now(timezone.utc), previous=previous)
+    return grant
 
 
 def _renewal_source(path):
@@ -1786,15 +1797,29 @@ def check_permit(args, permit, *, lane=None):
               or getattr(args, "preflight", None))
     if source is None:
         raise ValueError("permission changed or expired")
-    try:
-        current = json.loads(source.read_text())
-    except (OSError, ValueError):
-        raise ValueError("permission changed or expired") from None
-    if permit_identity(current) != permit_identity(permit) or permit_expired(current):
-        raise ValueError("permission changed or expired")
-    # Every reader observes withdrawal or transfer, even if its own permit file hasn't changed.
-    _check_live_grant(args.state_dir, current, lane=lane or getattr(args, "lane", None), previous=permit)
-    permit["expires"] = current["expires"]
+    lane = lane or getattr(args, "lane", None)
+    if "renewal" in permit:
+        lane = lane or _custody(permit).get("lane")
+    # Serialize the copy, the independent grant and the expiry high-water mark with
+    # renewal and withdrawal. Never hold this lock over a GitHub read or a worker.
+    lock = record_lock(_grant_path(args.state_dir, lane)) if "renewal" in permit else contextlib.nullcontext()
+    with lock:
+        try:
+            current = json.loads(source.read_text())
+        except (OSError, ValueError):
+            raise ValueError("permission changed or expired") from None
+        if (not isinstance(current, dict) or permit_expired(current)
+                or permit_identity_digest(permit_identity(current)) != permit_identity_digest(permit_identity(permit))):
+            raise ValueError("permission changed or expired")
+        grant = _check_live_grant(args.state_dir, current, lane=lane, previous=permit)
+        if grant is not None:
+            # Even a replacement with the same custody and a still-legal *longer*
+            # window is not the grant this pass was admitted on.
+            window = [grant["issued_at"], grant["permit"]["expires"], grant["renew_until"]]
+            if getattr(args, "_grant_window", window) != window:
+                raise ValueError("original renewal window changed")
+            args._grant_window = window
+        permit["expires"] = current["expires"]
 
 
 def permit_changes(permit, report):
@@ -1838,11 +1863,29 @@ def permit_cards(permit):
 
 
 def authorize_refresh(args, permit, spec):
-    # The reservation PR can advance main. Check the actual brief, not the controller SHA.
-    check_permit(args, permit)
+    # Main can advance during a worker. Check the actual brief, then re-read the
+    # grant: revocation, transfer or expiry during the remote read must win too.
+    check_permit(args, permit, lane=spec.lane)
     contents = rest(f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main")
     if hashlib.sha256(base64.b64decode(contents["content"])).hexdigest() != permit["brief_sha256"]:
-        raise ValueError("lane brief changed, verify authority before integration")
+        raise ValueError("lane brief changed, verify authority before dispatch")
+    check_permit(args, permit, lane=spec.lane)
+
+
+def _authorize_native(state_dir, row):
+    """A take can lag the offer by minutes. Never adopt a replacement permit from its path."""
+    binding = (row.get("native_offer") or {}).get("launch_permit")
+    if binding is None:
+        if row.get("lane") and _grant_path(state_dir, row["lane"]).exists():
+            raise ValueError("native handoff lacks its original permit binding")
+        return  # Legacy handoff outside a renewable lane.
+    source = Path(binding["source"])
+    permit = read_record(source)
+    if permit_identity_digest(permit_identity(permit)) != binding["identity"]:
+        raise ValueError("permission changed or expired")
+    permit["expires"] = binding["expires"]
+    args = SimpleNamespace(state_dir=state_dir, execute=source, _grant_window=binding["window"])
+    authorize_refresh(args, permit, SimpleNamespace(lane=row["lane"], brief_path=binding["brief_path"]))
 
 
 def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
@@ -1903,7 +1946,6 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
         runner.check_push_trailer(head_msg, selectors, repo=spec.repo)
         message += f"\n\nProof: {selectors}"
     merge = git("commit-tree", tree, "-p", target, "-p", head, "-m", message)
-    guard()
     refresh = None
     if runner.records_proof_route(spec.repo):
         pr = runner.find_records_pr(spec.repo, branch.removeprefix("refs/heads/"), head, time.monotonic() + 30)
@@ -1916,6 +1958,7 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
             refresh = runner.RecordsRefresh(pr["number"], head, pr["base"]["sha"])
     if remote_base(clone, spec, head) != target:
         raise ValueError("destination advanced again before integration")
+    guard()
     # Compare-and-swap only. The previous tip is always the second parent.
     git("push", f"--force-with-lease={branch}:{head}", "origin", f"{merge}:{branch}")
     return merge, refresh
@@ -1924,8 +1967,8 @@ def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
 def prove_current(job, clone, base, head, prove, *, authorize):
     """One clean refresh per worker, within its original proof deadline."""
     def guard():
-        authorize()
         check_holder(job)
+        authorize()
 
     original = head
     refresh = None
@@ -2045,8 +2088,9 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                        action="Check the original dispatch, board, holder and remote heads before retrying.")
 
     def guard():
+        comment = check_holder(job, proof=row)
         authorize()
-        return check_holder(job, proof=row)
+        return comment
 
     def destination():
         return remote_base(clone, spec, row["head_sha"])
@@ -2141,7 +2185,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                                                          draft_at=head))
 
                 try:
-                    pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
+                    with dispatch_guard.checking(authorize):
+                        pr = runner.open_pack_pr(spec, branch, head, time.monotonic() + 30)
                 except runner.PrRefused as exc:
                     return waiting(exc)
                 except Exception as exc:
@@ -2153,6 +2198,7 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
             elif dispatch:
                 persist("DISPATCHING", attempt=uuid.uuid4().hex, proof_event="workflow_dispatch")
                 pushed = False
+                authorize()
                 try:
                     run_id = runner.dispatch_focus(spec.repo, branch, row["selectors"], time.monotonic() + 30)
                 except runner.ProofRefused as refused:
@@ -2219,16 +2265,17 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
         def before_post(_):
             if not settled:  # A settled green proof (above) is not held to its deadline here either.
                 check_deadline()
-            guard()
             for other in others:
                 if remote_base(other["clone"], other["job"].spec, other["row"]["head_sha"]) != other["row"]["base_sha"]:
                     raise ValueError(f"destination changed before publication: {other['job'].spec.repo}")
             if destination() != row["base_sha"]:
                 raise ValueError("destination changed before publication")
+            guard()
             persist("PUBLISHING", publication=result["status"], post=result["post"],
                     proof_state="failure" if failure else "success")
 
-        sent = runner.publish_result(spec, result, False, before_post)
+        with dispatch_guard.checking(authorize):
+            sent = runner.publish_result(spec, result, False, before_post)
         if sent["status"] == "RECONCILE":
             return reconcile(sent["reason"])
         if not sent.get("comment"):
@@ -2315,6 +2362,9 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             # acknowledged `fork_base` under the same marker; re-acknowledging `retry_tip` collides
             # with `_dev_comment`'s marker-content guard and disagrees with `state["base"]`.
             reservation_id = acknowledge(job, job.fork_base if (job.recovery and job.fork_base) else sha)
+        # This is per repository, including `also` workers with no ACK of their own.
+        # The first ACK itself can take long enough for the grant to be withdrawn.
+        dispatch_guard.check()
         # The spend ledger this attempt reserves: a runner that dies leaves its reservation open there.
         ledger = {"ledger": job.modal_binding["ledger"]} if job.modal_binding else {}
         record(state_dir, holder, "RUNNING", child=child, base_sha=sha, **ledger)
@@ -2330,6 +2380,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
                     native_results.write(directory / "push.json", dict(
                         head=command("git", "rev-parse", "HEAD", cwd=original["worktree"]),
                         base=original["base_sha"], branch=f"task/{spec.plan}/{spec.card}"))
+        dispatch_guard.check()
 
     def handoff(base, head, selectors, worktree, review=None):
         # A retry's worker starts on the preserved tip (the acknowledged base). Proof and any clean
@@ -2362,6 +2413,7 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         if (job.expected_base and result["status"] == "READY-PROOF"
                 and remote_base(clone, spec, result["head_sha"]) != (result["base_sha"] if job.integrate else job.expected_base)):
             raise ValueError("base advanced during proof, integrate and retest")
+        dispatch_guard.check()
 
     try:
         check_holder(job)
@@ -2386,12 +2438,14 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
             options["timeout_seconds"] = job.timeout_seconds
         if prior_work:
             options["prior_work"] = prior_work
-        result = runner.run_card(
-            root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
-            provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.forecast,
-            muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
-            before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
-            base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
+        with dispatch_guard.checking(authorize):
+            dispatch_guard.check()
+            result = runner.run_card(
+                root=ROOT, plan=spec.plan, card=spec.card, holder=job.holder, spec=spec,
+                provider=job.provider, model=job.model, effort=job.effort, allowed_paths=job.forecast,
+                muse_cli_login=muse_cli_login, on_start=start, create_records_pr=True,
+                before_push=guard_push, before_post=guard_post, focused_handoff=handoff,
+                base_dir=base_dir, worktree_dir=state_dir / "worktrees", cache_dir=state_dir / "cache", **options)
         if "authority" in result:
             # The handoff already persisted this receipt under the holder lock.
             return result if holder is job else holder_row(state_dir, holder)
@@ -2399,22 +2453,25 @@ def run_child(job, state_dir, base_dir, *, muse_cli_login, authorize, holder=Non
         fields = {k: result[k] for k in ("head_sha", "worker_sha", "base_sha", "selectors", "reason", "worktree",
                                          "run_id", "run_url", "proof_event", "records_pr", "run_ids",
                                          "post_failed", "comment", "scope_review") if k in result}
-        if holder is job:
-            return record(state_dir, job, status, **fields)
-        # Another repository of the holder stopped before its proof: its row says why, and the
-        # receipt keeps the first repository's proof while the holder stops with it.
-        row = record(state_dir, holder, status, child=job, **fields)
-        top = holder_row(state_dir, holder)
-        top.update(status=status, reason=f"{spec.repo}: {row.get('reason', status)}", updated=row["updated"],
-                   escalate_to=row["escalate_to"], action=row["action"])
-        save(receipt_path(state_dir, holder), top)
-        return top
     except Exception as exc:
-        target = state_dir / (holder.holder + ".json")
-        if target.exists() and json.loads(target.read_text()).get("status") in PROOF_STATES:
+        top = holder_row(state_dir, holder)
+        prior = top if child is None else top.get("also", {}).get(spec.repo, {})
+        if prior.get("status") in PROOF_STATES:
             raise
-        return record(state_dir, holder, "RECONCILE", child=child, reason=reason(exc),
+        status = "RECONCILE"
+        fields = dict(reason=reason(exc),
                       action="Check the reservation, worker, retained workspace and remote head before release.")
+
+    row = record(state_dir, holder, status, child=child, **fields)
+    if child is None:
+        return row
+    # A refused later start is not a crash in the first repository's proof.
+    # Preserve its run and head, and stop the whole card from being published.
+    top = holder_row(state_dir, holder)
+    top.update(status=status, reason=f"{spec.repo}: {row.get('reason', status)}", updated=row["updated"],
+               escalate_to=row["escalate_to"], action=row["action"])
+    save(receipt_path(state_dir, holder), top)
+    return top
 
 
 def scope(args):
@@ -3894,6 +3951,7 @@ def progress_pr(jobs, change, transition, state_dir):
         files = {str(context(j.spec.plan).path / "tasks.md") for j in jobs}
         command("git", "add", "--", *sorted(files), cwd=path)
         command("git", "commit", "-m", f"Record {lane} task {change}", cwd=path)
+        dispatch_guard.check()
         command("git", "push", "origin", f"HEAD:refs/heads/{branch}", cwd=path)
         if existing:
             remembered.unlink(missing_ok=True)
@@ -3934,6 +3992,7 @@ def create_progress_pr(repo, branch, title, body, path):
     too, it raises `ProofRefused`, naming both calls. Any other outcome at either step — a 5xx answer,
     a timeout or an answer that is no PR URL — may have opened a PR: it raises as it is, and no second
     creation follows it."""
+    dispatch_guard.check()
     try:
         return rest(f"repos/{repo}/pulls", "--method", "POST", "-f", "base=main", "-f", f"head={branch}",
                     "-f", f"title={title}", "-f", f"body={body}", cwd=path)["html_url"]
@@ -3941,6 +4000,7 @@ def create_progress_pr(repo, branch, title, body, path):
         if not runner.refused(exc):
             raise
         first = exc
+    dispatch_guard.check()
     try:
         url = command("gh", "pr", "create", "--repo", repo, "--base", "main", "--head", branch,
                       "--title", title, "--body", body, cwd=path).strip()
@@ -4019,8 +4079,8 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
 
     def guard():
         current()
-        check_permit(args, permit)
         check_holder(job)
+        authorize_refresh(args, permit, spec)
 
     if "forward_sha" in row:
         event = row.get("forward_event", "workflow_dispatch")
@@ -4048,6 +4108,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
         if runner.automatic_focus(spec.repo, branch):
             persist(status="PROVING", forward_event="push", forward_run=None)
         else:
+            guard()
             run = runner.dispatch_focus(spec.repo, branch, selectors, deadline)
             persist(status="PROVING", forward_run=run)
         return "waiting for integration proof"
@@ -4060,10 +4121,14 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
 
     def accept(ws, progress_branch):
         persist(closure_branch=progress_branch)
+        guard()
         outcome = invoke(ws, "task-accept", argv)
         if not outcome.ok:
             raise ValueError("task accept refused: " + outcome.render()[-240:])
-    pr = progress_pr([job], "acceptance", accept, args.state_dir)
+    # After task-accept the reservation is closed. Progress still requires the
+    # original permit, but cannot require the now-consumed reservation.
+    with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+        pr = progress_pr([job], "acceptance", accept, args.state_dir)
     persist(status="ACCEPTED", landing=tip, closure_pr=pr)
     return "accepted, confirm closure PR lands"
 
@@ -4599,7 +4664,6 @@ def resume_native(args, permit, original):
             raise ValueError("expected original task worktree in the approved clone")
 
         def guard():
-            authorize_refresh(args, permit, spec)
             check_late_charge(row, result)
             if read_record(target) != row:
                 raise ValueError("native receipt changed during recovery")
@@ -4621,11 +4685,12 @@ def resume_native(args, permit, original):
                     (tip and (not (directory / "push.json").is_file()
                               or read_record(directory / "push.json").get("head") != tip))):
                 raise ValueError("base or remote task branch changed during recovery")
-            check_permit(args, permit)
+            authorize_refresh(args, permit, spec)
             return tip
 
         guard()
-        head, selectors, review = native_results.prepare_commit(job, row, result, directory, runner)
+        with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+            head, selectors, review = native_results.prepare_commit(job, row, result, directory, runner)
         if not guard():
             # Creation only. A timeout after this push is resolved by reading the exact tip next pass.
             command("git", "push", f"--force-with-lease=refs/heads/{branch}:", "origin",
@@ -4834,6 +4899,7 @@ def try_lock(lock):
 def bind_proof(args):
     """Bind one RECONCILE receipt to a separately dispatched hosted proof of its exact head and
     publish it once. Same lock order as a pass: admission, then the holder's proof lock."""
+    args = copy.copy(args)  # Grant window belongs to this pass, not the next one.
     folder = args.state_dir
     key = args.bind_proof
     plan, _, card = key.partition("/")
@@ -4897,11 +4963,11 @@ def bind_step(args, permit, row):
         dispatcher = plan_dispatcher(reservation(job)[0])
         if not dispatcher or dispatcher["session"] != permit["session"]:
             raise ValueError("wrong dispatcher for binding an external proof")
+        checked = (dict(proof, status="PUBLISHING", post=published["post"], publication=published["publication"])
+                   if published is not None else proof)
+        comment = check_holder(job, proof=checked)
         authorize_refresh(args, permit, spec)
-        if published is not None:
-            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
-                                                publication=published["publication"]))
-        return check_holder(job, proof=proof)
+        return comment
 
     def save_binding(status, **changes):
         binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
@@ -4946,12 +5012,13 @@ def bind_step(args, permit, row):
         result = runner.note_scope(result, spec.repo, row.get("scope_review"))
 
     def before_post(_):
-        guard()
         if remote_base(clone, spec, head) != base:
             raise ValueError("destination changed before publication")
+        guard()
         save_binding("PUBLISHING", publication=result["status"], post=result["post"])
 
-    sent = runner.publish_result(spec, result, False, before_post)
+    with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+        sent = runner.publish_result(spec, result, False, before_post)
     if sent["status"] == "RECONCILE":
         raise ValueError("proof not published: " + sent["reason"])
     if not sent.get("comment"):
@@ -5079,11 +5146,11 @@ def bind_reviewed(args, permit, row, grant):
         dispatcher = plan_dispatcher(reservation(job)[0])
         if not dispatcher or dispatcher["session"] != permit["session"]:
             raise ValueError("wrong dispatcher for binding a reviewed delivery")
+        checked = (dict(proof, status="PUBLISHING", post=published["post"], publication=published["publication"])
+                   if published is not None else proof)
+        comment = check_holder(job, proof=checked)
         authorize_refresh(args, permit, spec)
-        if published is not None:
-            return check_holder(job, proof=dict(proof, status="PUBLISHING", post=published["post"],
-                                                publication=published["publication"]))
-        return check_holder(job, proof=proof)
+        return comment
 
     def save_binding(status, **changes):
         binding.update(changes, status=status, updated=datetime.now(timezone.utc).isoformat())
@@ -5126,12 +5193,13 @@ def bind_reviewed(args, permit, row, grant):
         result = runner.note_scope(result, spec.repo, row.get("scope_review"))
 
     def before_post(_):
-        guard()
         if remote_base(clone, spec, head) != tip:
             raise ValueError("destination changed before publication")
+        guard()
         save_binding("PUBLISHING", publication=result["status"], post=result["post"])
 
-    sent = runner.publish_result(spec, result, False, before_post)
+    with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+        sent = runner.publish_result(spec, result, False, before_post)
     if sent["status"] == "RECONCILE":
         raise ValueError("proof not published: " + sent["reason"])
     if not sent.get("comment"):
@@ -5270,6 +5338,7 @@ def tick(args):
         # Require the same clean checkout at the current main the execute path already requires.
         current()
         return queue(args)
+    args = copy.copy(args)  # Grant window belongs to this pass, not the next one.
     pickup_agent = getattr(args, "native_relay_agent", None)
     if pickup_agent is not None and args.execute:
         modal.refuse_detach_under_seccomp()
@@ -5498,13 +5567,16 @@ def tick(args):
             except RefreshDeferred as exc:
                 if not unrelated_landings(args, exc.changed, jobs):
                     raise
-        check_permit(args, permit)
+        check_permit(args, permit, lane=report["lane"])
         outcome = {"tracked": False, "touched": []}
         try:
-            if "outcome" in inspect.signature(claim).parameters:
-                published = claim(jobs, report["session"], folder, outcome=outcome)
-            else:
-                published = claim(jobs, report["session"], folder)
+            # Claims share one lane brief. Otto applies each reservation separately,
+            # after planning its effects in the scratch checkout.
+            with dispatch_guard.checking(lambda: authorize_refresh(args, permit, jobs[0].spec)):
+                if "outcome" in inspect.signature(claim).parameters:
+                    published = claim(jobs, report["session"], folder, outcome=outcome)
+                else:
+                    published = claim(jobs, report["session"], folder)
             if published:
                 report["progress"] = published
             for job in jobs:
@@ -5513,10 +5585,20 @@ def tick(args):
             for job in (outcome["touched"] if outcome["tracked"] else jobs):
                 record(folder, job, "RECONCILE", reason=reason(exc))
             raise
+
+    def launch(job):
+        if job.native:
+            # A relay may take this offer from another process. Keep a fingerprint,
+            # not a copy of the permission or an invitation to adopt a successor.
+            job = replace(job, launch_permit=dict(
+                source=str(args.execute.absolute()), brief_path=str(job.spec.brief_path),
+                identity=permit_identity_digest(permit_identity(permit)), expires=permit["expires"],
+                window=getattr(args, "_grant_window", None)))
+        return run_one(job, folder, args.base_dir, muse_cli_login=args.muse_cli_login,
+                       authorize=lambda: authorize_refresh(args, permit, job.spec))
+
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-        report["results"] = list(pool.map(lambda j: run_one(j, folder, args.base_dir,
-                                                            muse_cli_login=args.muse_cli_login,
-                                                            authorize=lambda: authorize_refresh(args, permit, j.spec)), jobs))
+        report["results"] = list(pool.map(launch, jobs))
     return report
 
 

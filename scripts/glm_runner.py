@@ -43,6 +43,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+import dispatch_guard
+
 KEY_ENV = "MODAL_PROXY_TOKEN"
 CATALOG = json.loads((Path(__file__).resolve().parents[1] / "env/codex/modal-models.json").read_text())["providers"]
 
@@ -493,6 +495,7 @@ def run_omp(worktree: Path, prompt: str, base_url: str, model: str, timeout: int
         with (open(events_path, "w+", encoding="utf-8") if events_path
               else tempfile.TemporaryFile(mode="w+", encoding="utf-8")) as events, \
              tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors:
+            dispatch_guard.check()
             with subprocess.Popen(cmd, env=env, cwd=worktree, stdin=subprocess.DEVNULL,
                                   stdout=events, stderr=errors, text=True,
                                   start_new_session=True) as proc:
@@ -563,6 +566,11 @@ def run_attempt(worktree: Path, prompt: str, base_url: str, model: str, timeout:
         result = run_omp(worktree, prompt, base_url, model, timeout,
                          omp=omp, events_path=events_path, route=route,
                          on_spawn=lambda worker: name_worker(ledger, attempt, worker))
+    except dispatch_guard.Refused as exc:
+        # Only the pre-spawn guard can refuse here. No provider process started.
+        settle(ledger, attempt, 0.0, None, note="dispatch authority withdrawn before launch")
+        write_exit(ledger, attempt, exit=None, error=type(exc).__name__, usage=None, charge=0.0)
+        raise
     except BaseException as exc:
         # The reservation settles first: a stop between the two leaves an open charge with no
         # record, which is what a dead runner leaves, and `recover_dead` settles that at the reserve.
