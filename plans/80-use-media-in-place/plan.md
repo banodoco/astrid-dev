@@ -20,7 +20,7 @@
 
 Point Astrid at a file or folder through the CLI, a path in the creator’s chat message, or a chat drop: each media file imports once, is checked as real media, and is ready to place. Report skipped or refused files and reasons, continue after failures, prevent duplicates and leave originals untouched. Plan 79 already provides streaming, placeable handles and collision-safe folder keys; see the [scope review](evidence/2026-12-02-scope-review.md).
 
-**Must:** IP-1 validates and imports media with content-derived keys, returns placeable ids, skips hidden and non-media files with reasons, continues after failures and strips Windows copy-path quotes; preserve `import_file` and single-file result fields. IP-5 imports paths only from the creator’s own message. IP-4a handles folder drops in the chat composer. Prove the outcome on a real Linux stack. No Runtime change or pin move is required for must work.
+**Must:** IP-1 validates and imports media with an identity-derived default idempotency key (`dev`, `ino`, `size`, `mtime_ns`, `path`; the Runtime carries the content digest as `expected_digest`), returns placeable ids, skips hidden and non-media files with reasons, continues after failures and strips Windows copy-path quotes; preserve `import_file` and single-file result fields. IP-5 imports paths only from the creator’s own message. IP-4a handles folder drops in the chat composer. Prove the outcome on a real Linux stack. No Runtime change or pin move is required for must work.
 
 **Should:** IP-4b handles folder drops on the timeline — landed inside `IP-4` on `release/19/plan-80` (`astrid-app#544`, 23 Dec 2026), no longer gated by Plan 63 `DS-6`.
 
@@ -43,6 +43,6 @@ Completion is Plan 79's streaming and placement path plus this plan's in-place i
 - A composer folder drop gives one gallery item per media file, with hidden and non-media files counted and skipped before any import.
 - `import_file` and the single-file result fields keep their existing behavior; trim, crop, mask and generation callers are unaffected.
 - Windows copy-path quotes are stripped; the optional owner checks cover a Mac Finder folder including `.DS_Store`.
-- Phase 2 adds the real Mac clone proof and its boundary cases in the existing cards. Network drives, cloud placeholder files (iCloud, OneDrive) and long Windows paths stay explicitly unproven.
+- Phase 2 adds the real Mac clone proof and its boundary cases in the existing cards. Network drives, cloud placeholder files (iCloud, OneDrive) and long Windows paths stay explicitly unproven. Two Completion cases are proved only indirectly on this head (IP-6): the creator-message-vs-tool-result path (case 4) is covered by the IP-5 docs-alignment tests, and a live composer folder drop (case 5) by the App unit drop tests.
 
 See [inputs](inputs.md) for decisions and [tasks](tasks.md) for existing cards to be rewritten.
