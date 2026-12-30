@@ -4,9 +4,9 @@
 
 **Goal:** Anyone, or their agent, can make an Astrid pack with an editor panel and its own project data by adapting a working starter, and creators get a Recorder panel for scripts, takes and pickups built on the same path.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** recorder-pack-kit-20261230
 
 **Estimate:** TBD
 
