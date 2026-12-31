@@ -16,7 +16,7 @@ from unittest.mock import patch
 import task_dispatch as d
 
 AUTHORITY = dict(lane="test", board="banodoco/astrid-dev#1", release="19", principal="ec2:i-0123456789abcdef0",
-                 session="test-orchestrator", generation=1, digest="a" * 64, brief_path="releases/16/briefs/test.md",
+                 session="test-orchestrator", generation=1, digest="a" * 64, brief_path="briefs/test.md",
                  main="b" * 40)
 
 
