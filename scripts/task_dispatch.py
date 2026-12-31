@@ -164,6 +164,7 @@ class Job:
     launch_authority: dict | None = None  # The admitted assignment tuple a separate native taker re-verifies live.
     brief_sha256: str = ""  # The assignment digest this job's authority binds, frozen on the receipt.
     approval: str = ""  # The single-use RULING this job's grant came from, recorded so it can never be used twice.
+    one_off: dict | None = None  # That ruling's own grant: the exact attempt-bound grant a later tick continues under.
 
     @property
     def forecast(self):
@@ -749,7 +750,7 @@ def card_paths(row, repo):
     return found
 
 
-def ready_grant(permit, plan, card, ctx, *, start=False):
+def ready_grant(permit, plan, card, ctx, *, start=False, continuing=None):
     """The grant a `grant_ready` permit gives a card it does not grant explicitly (its defaults are
     checked, `check_grant_ready`): each repository its outcome and scope name, the first as `repo` and
     every other under `also`, as a hand-written grant of a card spanning several; the paths its own
@@ -794,7 +795,30 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
     holder = dev._dev_open_reservation(ctx, dev._dev_board(ctx), card)
     if holder and start and not dispatcher_claim(ctx, plan, card, holder, permit["session"]):
         raise ValueError("reserved by another session")
-    return dict(grant, holder=holder) if holder else grant
+    grant = dict(grant, holder=holder) if holder else grant
+    # A single-use ruling's own fields (`{"retry_after": holder}`) ride on this bounded grant: the attempt that
+    # spent it (`continuing`, from its receipt) or the unspent one this pass admitted.
+    overlay = continuing if continuing is not None else (permit.get("overlays") or {}).get(f"{plan}/{card}")
+    if overlay:
+        if "retry_after" in overlay:
+            grant.pop("holder", None)  # a retry starts on a released holder, never under an open reservation
+        grant = {**grant, **overlay}
+    return grant
+
+
+def continuing_grant(permit, row):
+    """What a later tick may continue an attempt under: the single-use grant its receipt recorded, as
+    (whole grant, overlay). A whole grant must still lie within the lane's repositories. Continuing is not
+    starting: it exists only for a holder whose receipt names it, never for another writer."""
+    one = row.get("one_off")
+    if not one:
+        return None, None
+    if "repo" in one:
+        repos = grant_repositories(one) - {None}
+        if "allowed_repos" in permit and not repos <= set(permit["allowed_repos"]):
+            raise ValueError("the attempt's recorded grant names a repository outside the lane assignment")
+        return dict(one), None
+    return None, dict(one)
 
 
 def dispatcher_claim(ctx, plan, card, holder, session):
@@ -1062,6 +1086,14 @@ def _receipt_entry(job, status, child, fields, operation, previous):
         entry["brief_sha256"] = minted
     if used := (job.approval or prior.get("approval")):
         entry["approval"] = used
+    # Every ruling this holder consumed stays recorded, whichever came first: a retry's id is never overwritten
+    # by the acceptance that follows it.
+    spent = {str(item) for item in prior.get("consumed", ())}
+    spent |= {str(item) for item in (prior.get("approval"), job.approval) if item}
+    if spent:
+        entry["consumed"] = sorted(spent)
+    if attempt := (job.one_off or prior.get("one_off")):
+        entry["one_off"] = attempt
     if job.native_pickup:
         entry["pickup_agent"] = job.native_pickup[0]
     if (child or job).reservation_paths:
@@ -1878,6 +1910,10 @@ AUTHORITY_SNAPSHOT_TRIES = 3
 ONCE_KEYS = ("retry_after", "holder", "accept_sha", "proof_run", "review", "integration", "base_sha",
              "reconcile_recovery", "uncertain_override", "repo", "paths", "claims_left", "also", "whole_repo",
              "timeout_minutes", "proof_venue")
+#: The one-off fields that ride on a card's bounded READY grant: they change how an attempt starts, never where or
+#: what it writes. Anything that names a repository, paths or claims is a whole grant and stands alone.
+OVERLAY_KEYS = ("retry_after", "holder", "integration", "base_sha", "reconcile_recovery", "uncertain_override",
+                "timeout_minutes", "proof_venue")
 #: Hosted tests leave this unproved for every card the lane's assignment grants.
 DEFAULT_CLAIMS_LEFT = ("hosted focused proof covers the card's own selectors only; installed, hardware and "
                        "cross-repository behaviour stay unproved")
@@ -1892,6 +1928,11 @@ class AuthorityRefused(ValueError):
     def __init__(self, code, reason):
         super().__init__(reason)
         self.code = code
+
+
+class PlanRefused(AuthorityRefused):
+    """A refusal that belongs to one card's plan or single-use ruling alone: its siblings are authorized as
+    before, so a batch drops this job and goes on. Every other refusal is lane-wide and stops the batch."""
 
 
 def authority_scope(text, path):
@@ -2107,7 +2148,11 @@ def consumed_approvals(state_dir):
     """The single-use RULING ids a receipt in `state_dir` already records: each is spent."""
     if state_dir is None:
         return set()
-    return {str(row["approval"]) for row in receipts(state_dir) if row.get("approval")}
+    spent = set()
+    for row in receipts(state_dir):
+        spent |= {str(row["approval"])} if row.get("approval") else set()
+        spent |= {str(item) for item in row.get("consumed", ())}
+    return spent
 
 
 def verify_live_authority(admitted, *, session=None, state_dir=None, snapshot=None, comments=None,
@@ -2254,16 +2299,28 @@ def grant_from_scope(scope_, live):
     admitted tuple every later live check binds."""
     routes = {alias: {key: binding[key] for key in ("transport", "model", "effort")}
               for alias, binding in scope_["routes"].items() if alias in ("X", "S") and "transport" in binding}
-    cards, approvals = {}, {}
+    cards, overlays, approvals, oneoffs = {}, {}, {}, {}
     allowed = set(scope_["repos"])
     for key, item in sorted(live["approvals"].items()):
-        repos = grant_repositories(item["grant"]) - {None}
-        if not repos <= allowed or (len(repos) > 1 and key not in scope_["exceptions"]):
+        one = item["grant"]
+        if "repo" in one or "also" in one or "paths" in one:
+            # A whole grant for one card: it names its own repositories, held to what READY is, and its
+            # claims. (Acceptance and its kin are whole grants: they repeat the receipt's own scope.)
+            repos = grant_repositories(one) - {None}
+            if ("repo" not in one or "claims_left" not in one or not repos <= allowed
+                    or (len(repos) > 1 and key not in scope_["exceptions"])):
+                continue
+            cards[key] = dict(one)
+        elif set(one) <= set(OVERLAY_KEYS):
+            # `{"retry_after": holder}` and its kin ride on the card's bounded READY grant, so the assignment's
+            # repositories, paths and claims still bound it (`ready_grant`).
+            overlays[key] = dict(one)
+        else:
             continue
-        cards[key], approvals[key] = dict(item["grant"]), item["approval"]
+        approvals[key], oneoffs[key] = item["approval"], dict(one)
     grant = dict(session=scope_["dispatcher"], activation=" ".join(scope_["activation"]), brief_sha256=scope_["digest"],
                  routes=routes, grant_ready=True, grant_defaults=dict(claims_left=DEFAULT_CLAIMS_LEFT),
-                 cards=cards, approvals=approvals, allowed_repos=sorted(allowed),
+                 cards=cards, overlays=overlays, approvals=approvals, oneoffs=oneoffs, allowed_repos=sorted(allowed),
                  allowed_routes=sorted(alias for alias, binding in scope_["routes"].items()
                                        if not binding.get("pending") and (alias not in ("X", "S") or alias in routes)),
                  approved_routes=routes, n_kinds=list(scope_["routes"].get("N", {}).get("kinds", ())),
@@ -2311,12 +2368,44 @@ def require_actions(permit, *actions):
         raise AuthorityRefused("action", "the lane assignment does not permit " + ", ".join(missing))
 
 
+#: The live actions each stage of a product acceptance writes with: the forward merge pushes and reruns proof; the
+#: acceptance itself pushes the merge and lands its closure by a progress PR.
+ACCEPTANCE_ACTIONS = dict(forward=("push", "proof"), accept=("push", "pr"))
+
+
+def require_acceptance(permit, stage):
+    require_actions(permit, *ACCEPTANCE_ACTIONS[stage])
+
+
+def consume_approval(state_dir, holder, approval):
+    """Record, on the holder's receipt, a single-use ruling it just acted on, beside any it consumed before."""
+    if not approval:
+        return
+    target = Path(state_dir) / (holder + ".json")
+    with record_lock(target):
+        row = read_record(target)
+        save(target, dict(row, consumed=sorted({*map(str, row.get("consumed", ())), str(approval)})))
+
+
+def check_resumed_scope(permit, row):
+    """A resumed write lands only on repositories the live assignment still holds: the receipt's own and each
+    `also`, and a holder that wrote several stays one the assignment admits by name."""
+    if "allowed_repos" not in permit:
+        return
+    repos = {item["repo"] for item in attempt_rows(row)}
+    if outside := sorted(repos - set(permit["allowed_repos"])):
+        raise AuthorityRefused("scope", f"the attempt's repositories {outside} are outside the lane assignment")
+    if len(repos) > 1 and f"{row['plan']}/{row['card']}" not in permit.get("named_multi", ()):
+        raise AuthorityRefused("scope", f"{row['plan']}/{row['card']} wrote {len(repos)} repositories and the "
+                                        "assignment does not admit it by name")
+
+
 def attempt_started(state_dir, approval):
     """Whether a receipt that recorded the single-use `approval` has gone past its claim: the attempt is then
     continuing, and no longer needs the ruling to stand."""
     return state_dir is not None and any(
-        str(row.get("approval")) == str(approval) and row.get("status") not in ("CLAIMING", "CLAIMED")
-        for row in receipts(state_dir))
+        str(approval) in {str(row.get("approval")), *map(str, row.get("consumed", ()))}
+        and row.get("status") not in ("CLAIMING", "CLAIMED") for row in receipts(state_dir))
 
 
 def check_live(args, permit, spec=None, *, lane=None, action=None):
@@ -2340,12 +2429,12 @@ def check_live(args, permit, spec=None, *, lane=None, action=None):
     state_dir = getattr(args, "state_dir", None)
     receipt = verify_live_authority(authority, state_dir=state_dir, keep=(admitted,) if admitted else ())
     if plan is not None and str(plan) in receipt["stopped_plans"]:
-        raise AuthorityRefused("stop", f"a RULING stops plan {plan} of this lane")
+        raise PlanRefused("stop", f"a RULING stops plan {plan} of this lane")
     if admitted and not attempt_started(state_dir, admitted):
         found = receipt["approvals"].get(key)
-        if found is None or found["approval"] != str(admitted) or found["grant"] != permit["cards"].get(key):
-            raise AuthorityRefused("approval", f"the single-use approval {admitted} for {key} is withdrawn, "
-                                               "edited or ambiguous")
+        if found is None or found["approval"] != str(admitted) or found["grant"] != (permit.get("oneoffs") or {}).get(key):
+            raise PlanRefused("approval", f"the single-use approval {admitted} for {key} is withdrawn, "
+                                          "edited or ambiguous")
     return receipt
 
 
@@ -2405,7 +2494,7 @@ def _authorize_native(state_dir, row):
     if "relay" not in receipt["actions"]:
         raise AuthorityRefused("action", "the lane assignment does not permit relay")
     if str(row.get("plan")) in receipt["stopped_plans"]:
-        raise AuthorityRefused("stop", f"a RULING stops plan {row.get('plan')} of this lane")
+        raise PlanRefused("stop", f"a RULING stops plan {row.get('plan')} of this lane")
     if row.get("provider") == PARENT:
         # The binding the offer was made under, not what a profile or a routing file resolves to today.
         bound = {(item["model"], item["effort"]) for item in receipt["routes"].values() if "transport" in item}
@@ -4028,7 +4117,7 @@ def bind_named_ledger(name, ledger):
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
     if plan in {str(stopped) for stopped in permit.get("stopped_plans", ())}:
-        raise AuthorityRefused("stop", f"a RULING stops plan {plan} of this lane")
+        raise PlanRefused("stop", f"a RULING stops plan {plan} of this lane")
     if "managed_profile" in permit:
         check_routes(permit)
         if dev._DEV_REVIEW.fullmatch(card):
@@ -4210,7 +4299,8 @@ def prepare(key, admission, permit, args):
                             proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
                             child_fork, card_timeout(grant), permit.get("managed_profile", ""),
                             brief_sha256=permit.get("brief_sha256", ""),
-                            approval=(permit.get("approvals") or {}).get(key, "")))
+                            approval=(permit.get("approvals") or {}).get(key, ""),
+                            one_off=(permit.get("oneoffs") or {}).get(key)))
     # Apply a checked-in file list only at the first start. Retried, retained and already
     # claimed work keeps its original coordination boundary.
     forecast = (plan_reservations(ctx, spec, paths)
@@ -4226,7 +4316,8 @@ def prepare(key, admission, permit, args):
                recovery, reservation_paths=forecast,
                board_chain_tip=tuple(chain[-1]) if chain else (),
                board_reservation=str(chain[-1][1]) if reserved else "", recovery_basis=basis,
-               brief_sha256=permit.get("brief_sha256", ""), approval=(permit.get("approvals") or {}).get(key, ""))
+               brief_sha256=permit.get("brief_sha256", ""), approval=(permit.get("approvals") or {}).get(key, ""),
+               one_off=(permit.get("oneoffs") or {}).get(key))
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -4693,18 +4784,43 @@ def claim(jobs, session, state_dir, *, outcome=None, authorize=None):
     A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass only
     verifies the reservation the board already holds, and writes nothing anywhere.
 
-    `authorize(job)` runs before each job's own effects, so a stop on one job's plan refuses that job and no
-    later one, never judged by the first job of the batch."""
+    `authorize(job)` runs before each job's own effects and again, bound to that job alone, at the moment its
+    reservation is applied (`dispatch_guard`), so a stop or a withdrawn ruling that lands after planning still
+    reaches the write. A refusal that belongs to one job's plan or ruling (`PlanRefused`) drops that job
+    (`outcome["refused"]`) and leaves its siblings; any other refusal, and any write whose outcome is not
+    known, stops the batch."""
     if outcome is not None:
         outcome["tracked"] = True
+        outcome.setdefault("refused", [])
     reservations = []
     if len({job.holder for job in jobs}) != len(jobs):
         raise ValueError("duplicate holder across claims")
 
+    local = {}
+
+    def judged(job):
+        """The check bound to `job` while its reservation is applied; its plan-local refusal is kept apart."""
+        def check():
+            try:
+                return authorize(job)
+            except PlanRefused as exc:
+                local[job.holder] = exc
+                raise
+        return check
+
+    def drop(job, exc):
+        if outcome is None:
+            raise exc
+        outcome["refused"].append((job, exc))
+
     def reserve(ws):
         for job in jobs:
             if authorize is not None:
-                authorize(job)
+                try:
+                    authorize(job)
+                except PlanRefused as exc:
+                    drop(job, exc)
+                    continue
             s = job.spec
             target = receipt_path(state_dir, job)
             existed = target.exists()
@@ -4728,12 +4844,16 @@ def claim(jobs, session, state_dir, *, outcome=None, authorize=None):
             if outcome is not None:
                 outcome["touched"].append(job)
             if not job.reserved:
-                receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
+                with (dispatch_guard.checking(judged(job)) if authorize is not None else contextlib.nullcontext()):
+                    receipt = invoke(ws, "task-claim", [s.plan, s.card, "--session", session, "--holder", job.holder])
                 if not receipt.ok:
                     if not getattr(receipt, "posted", None) and not existed:
                         target.unlink(missing_ok=True)
                         if outcome is not None and job in outcome["touched"]:
                             outcome["touched"].remove(job)
+                    if job.holder in local and not getattr(receipt, "posted", None):
+                        drop(job, local[job.holder])  # refused at the write itself: nothing was posted
+                        continue
                     raise ValueError(f"claim refused for {s.plan}/{s.card}: {_claim_refusal_summary(receipt)}")
                 reservations.extend(receipt.posted)
                 posted = next(iter(receipt.posted), None) if len(receipt.posted) == 1 else None
@@ -5065,6 +5185,9 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
             raise ValueError("cannot move a pinned proof")
         if not args.execute:
             return "proposed integration and focused rerun"
+        # The forward merge is a push and its rerun a proof dispatch: the live assignment must permit both.
+        require_acceptance(permit, "forward")
+        consume_approval(args.state_dir, row["holder"], (permit.get("approvals") or {}).get(f"{plan}/{card}"))
         persist(status="INTEGRATING", forward_base=base)
         tip, _ = clean_forward(clone, spec, row["base_sha"], head, base, guard)
         persist(forward_sha=tip)
@@ -5080,8 +5203,11 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
     if not args.execute:
         return "proposed acceptance, revalidate at execution"
     guard()
+    # The acceptance merges the task branch (a push) and lands its closure by a progress PR.
+    require_acceptance(permit, "accept")
     if remote_base(clone, spec, tip) != base:
         raise ValueError("destination changed before acceptance")
+    consume_approval(args.state_dir, row["holder"], (permit.get("approvals") or {}).get(f"{plan}/{card}"))
     persist(status="INTEGRATING")
 
     def accept(ws, progress_branch):
@@ -5183,6 +5309,10 @@ def integrate_ready(args, permit, report):
             action = accept_product(args, permit, row, grant, persist,
                                     reviewed=binding is not None and binding.get("kind") == REVIEWED_DELIVERY)
         except Exception as exc:
+            if isinstance(exc, AuthorityRefused) and exc.code == "action":
+                # The live assignment no longer permits this effect. Nothing was written; custody stays as it is.
+                entries.append(f"{key}: orchestrator: {reason(exc)}")
+                continue
             action = "orchestrator: reconcile holder, remote heads, proof and progress before retry"
             if args.execute:
                 persist(status="RECONCILE", reason=reason(exc), action=action, escalate_to="orchestrator")
@@ -5568,9 +5698,11 @@ def native_resume_job(args, permit, row):
     offer = row["native_offer"]
     ctx = context(plan)
     grant = permit_cards(permit).get(f"{plan}/{card}")
+    whole, overlay = (None, None) if grant else continuing_grant(permit, row)
+    grant = grant or whole
     derived = grant is None
     if derived:
-        grant = ready_grant(permit, plan, card, ctx)
+        grant = ready_grant(permit, plan, card, ctx, continuing=overlay)
     if (row.get("also") or grant.get("also") or offer["retry"] or offer["venue"]
             or "accept_sha" in grant or grant.get("holder", holder) != holder):
         raise ValueError("reconcile multi-repository, retry or special proof manually")
@@ -5627,6 +5759,10 @@ def resume_native(args, permit, original):
         row = read_record(target)
         if row != original or not native_stranded(row):
             return
+        # The saved result is read freely; pushing it and dispatching its proof are effects the live assignment
+        # must still permit, on repositories it still holds. A refusal here leaves the receipt exactly as it is.
+        require_actions(permit, "push", "proof")
+        check_resumed_scope(permit, row)
         operation = check_attempt_row(folder, row)
         if operation and (operation["runner"] != row.get("runner")
                           or modal.liveness(operation["runner"]) != modal.GONE):
@@ -5716,11 +5852,17 @@ def resume_proof(args, permit, holder):
         key = f"{row['plan']}/{row['card']}"
         grant = permit_cards(permit).get(key)
         ctx = context(row["plan"])
+        whole, overlay = (None, None) if grant else continuing_grant(permit, row)
+        grant = grant or whole
         derived = grant is None and permit.get("grant_ready") is True
         if derived:
-            grant = ready_grant(permit, row["plan"], row["card"], ctx)
+            grant = ready_grant(permit, row["plan"], row["card"], ctx, continuing=overlay)
         if not grant or "accept_sha" in grant:
             raise ValueError("need the original proof grant")
+        # Reading what the attempt left is free; writing on it (a proof dispatch, the READY-PROOF or BLOCKED post,
+        # a pack PR) needs the live assignment to permit it still.
+        require_actions(permit, "proof", *(("pr",) if row.get("proof_venue") == PACK_PR_VENUE else ()))
+        check_resumed_scope(permit, row)
         specs = [replace(spec, claims_left=grant["claims_left"])
                  for spec in card_specs(row["plan"], row["card"], grant, ctx)]
         if derived and "holder" in grant:
@@ -6819,7 +6961,7 @@ def dispatch_tick(args, attempts):
         check_live(args, permit, lane=report["lane"])
         for job in jobs:
             activate_attempt(folder, job)
-        outcome = {"tracked": False, "touched": []}
+        outcome = {"tracked": False, "touched": [], "refused": []}
         try:
             # Claims share one lane brief. Otto applies each reservation separately,
             # after planning its effects in the scratch checkout.
@@ -6833,8 +6975,15 @@ def dispatch_tick(args, attempts):
                 published = claim(jobs, report["session"], folder, **options)
             if published:
                 report["progress"] = published
+            refused = {job.holder: exc for job, exc in outcome["refused"]}
             for job in jobs:
-                record(folder, job, "CLAIMED", **({"progress": published} if published else {}))
+                if job.holder in refused:
+                    report.setdefault("skipped", []).append(refusal(f"{job.spec.plan}/{job.spec.card}", refused[job.holder]))
+                else:
+                    record(folder, job, "CLAIMED", **({"progress": published} if published else {}))
+            jobs = [job for job in jobs if job.holder not in refused]
+            if not jobs:
+                return report
         except Exception as exc:
             for job in (outcome["touched"] if outcome["tracked"] else jobs):
                 record(folder, job, "RECONCILE", reason=reason(exc))

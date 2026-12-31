@@ -616,7 +616,8 @@ class OnceApprovalTests(unittest.TestCase):
         live = self.receipt(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}),
                             once(9301, "66/C-2", {"repo": "banodoco/astrid-runtime", "accept_sha": "c" * 40}))
         grant = d.grant_from_scope(self.scope, live)
-        self.assertEqual(grant["cards"], {"66/C-1": {"retry_after": "alpha-66-C-1-e1"}})
+        # A retry rides on the card's bounded READY grant; only a whole grant stands alone.
+        self.assertEqual((grant["cards"], grant["overlays"]), ({}, {"66/C-1": {"retry_after": "alpha-66-C-1-e1"}}))
         self.assertEqual(grant["approvals"], {"66/C-1": "9300"})
 
     def test_the_approval_is_recorded_on_the_receipt_so_it_cannot_be_used_twice(self):
@@ -1179,10 +1180,14 @@ class AssignmentLimitsAreEnforcedTests(unittest.TestCase):
         text = lane(repos="banodoco/astrid-dev, banodoco/Steerable-Motion, banodoco/astrid-app", exceptions="66/C-9")
         scope = scope_of(text)
         comments = [approval(scope),
-                    once(9301, "66/C-1", {"repo": "banodoco/astrid-dev", "also": {"Steerable-Motion": {"paths": ["a"]}}}),
-                    once(9302, "66/C-2", {"repo": "banodoco/astrid-dev", "also": {"astrid-runtime": {"paths": ["a"]}}}),
-                    once(9303, "66/C-9", {"repo": "banodoco/astrid-dev", "also": {"astrid-app": {"paths": ["a"]}}}),
-                    once(9304, "66/C-3", {"repo": "banodoco/astrid-dev", "retry_after": "alpha-66-C-3-e1"})]
+                    once(9301, "66/C-1", {"repo": "banodoco/astrid-dev", "claims_left": "none",
+                                          "also": {"Steerable-Motion": {"paths": ["a"]}}}),
+                    once(9302, "66/C-2", {"repo": "banodoco/astrid-dev", "claims_left": "none",
+                                          "also": {"astrid-runtime": {"paths": ["a"]}}}),
+                    once(9303, "66/C-9", {"repo": "banodoco/astrid-dev", "claims_left": "none",
+                                          "also": {"astrid-app": {"paths": ["a"]}}}),
+                    once(9304, "66/C-3", {"repo": "banodoco/astrid-dev", "claims_left": "none",
+                                          "retry_after": "alpha-66-C-3-e1"})]
         live = Live(text, comments=comments).verify(admitted_of(scope))
         grant = d.grant_from_scope(scope, live)
         # allowed: one repository, and a card of several admitted by name.
@@ -1281,6 +1286,221 @@ class SpentApprovalsDoNotSuppressLaterOnesTests(unittest.TestCase):
         # A second pass can never admit it again: the receipt spent it.
         self.live.board.append(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}))
         self.assertEqual(self.approvals(), {})
+
+
+class ResumedEffectsFollowTheLiveAssignmentTests(unittest.TestCase):
+    """A fresh pass reads what an attempt left freely, but writes on it only as far as the live assignment permits."""
+
+    ALL = "claim, reserve, spawn, relay, push, pr, proof, reap"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        self.args = SimpleNamespace(state_dir=self.state, base_dir=self.state / "base", native_parent=True, execute=True, plan=None)
+        self.spec = replace_spec()
+        self.row = dict(plan=self.spec.plan, card=self.spec.card, holder="alpha-66-C-1-1", repo=self.spec.repo,
+                        status="PROOF_PENDING", lane=self.spec.lane)
+
+    def permit(self, *, actions=None, repos="banodoco/astrid-dev, banodoco/Steerable-Motion", **over):
+        scope = scope_of(actions=actions or self.ALL, repos=repos)
+        return dict(d.grant_from_scope(scope, dict(main="a" * 40, approvals={})), **over)
+
+    def receipt(self, **over):
+        row = dict(self.row, **over)
+        d.save(self.state / (row["holder"] + ".json"), row)
+        return (self.state / (row["holder"] + ".json")).read_bytes()
+
+    def test_a_pending_proof_progresses_once_under_unchanged_rights_and_not_without_proof(self):
+        before = self.receipt()
+        reached = []
+        with patch.object(d, "context"), patch.object(d, "ready_grant", return_value=dict(repo=self.spec.repo, claims_left="none")), \
+                patch.object(d, "card_specs", side_effect=lambda *a: reached.append("proof") or (_ for _ in ()).throw(RuntimeError("progressed"))):
+            with self.assertRaisesRegex(RuntimeError, "progressed"):
+                d.resume_proof(self.args, self.permit(), self.row["holder"])
+            self.assertEqual(reached, ["proof"])
+            # A prose-only edit of the brief moves no right: the same digest, the same progress.
+            same = self.permit()
+            with self.assertRaisesRegex(RuntimeError, "progressed"):
+                d.resume_proof(self.args, same, self.row["holder"])
+            # `proof` removed: this exact effect is suppressed and the receipt stays whole.
+            with self.assertRaisesRegex(d.AuthorityRefused, "does not permit proof"):
+                d.resume_proof(self.args, self.permit(actions="claim, reserve, spawn, relay, push, pr, reap"), self.row["holder"])
+        self.assertEqual(reached, ["proof", "proof"])
+        self.assertEqual((self.state / (self.row["holder"] + ".json")).read_bytes(), before)
+
+    def test_a_pending_pack_pr_proof_also_needs_pr(self):
+        before = self.receipt(proof_venue=d.PACK_PR_VENUE)
+        with patch.object(d, "context"), patch.object(d, "ready_grant", return_value=dict(repo=self.spec.repo, claims_left="none")), \
+                patch.object(d, "card_specs", side_effect=RuntimeError("progressed")):
+            with self.assertRaisesRegex(RuntimeError, "progressed"):
+                d.resume_proof(self.args, self.permit(), self.row["holder"])
+            with self.assertRaisesRegex(d.AuthorityRefused, "does not permit pr"):
+                d.resume_proof(self.args, self.permit(actions="claim, reserve, spawn, relay, push, proof, reap"), self.row["holder"])
+        self.assertEqual((self.state / (self.row["holder"] + ".json")).read_bytes(), before)
+
+    def test_a_pending_proof_on_a_repository_the_lane_no_longer_holds_is_not_resumed(self):
+        self.receipt()
+        with patch.object(d, "context"), patch.object(d, "ready_grant", return_value=dict(repo=self.spec.repo, claims_left="none")), \
+                patch.object(d, "card_specs", side_effect=RuntimeError("progressed")):
+            with self.assertRaisesRegex(d.AuthorityRefused, "outside the lane assignment"):
+                d.resume_proof(self.args, self.permit(repos="banodoco/Steerable-Motion"), self.row["holder"])
+
+    def test_a_saved_native_result_is_pushed_once_under_unchanged_rights_and_not_without_push_or_proof(self):
+        row = dict(self.row, status="RUNNING", native_offer={"id": "x"})
+        d.save(self.state / (row["holder"] + ".json"), row)
+        before = (self.state / (row["holder"] + ".json")).read_bytes()
+        with patch.object(d, "native_stranded", return_value=True), \
+                patch.object(d, "check_attempt_row", side_effect=RuntimeError("progressed")):
+            with self.assertRaisesRegex(RuntimeError, "progressed"):
+                d.resume_native(self.args, self.permit(), row)
+            for omitted in ("push", "proof"):
+                narrow = ", ".join(a for a in self.ALL.split(", ") if a != omitted)
+                with self.subTest(omitted), self.assertRaisesRegex(d.AuthorityRefused, f"does not permit {omitted}"):
+                    d.resume_native(self.args, self.permit(actions=narrow), row)
+        self.assertEqual((self.state / (row["holder"] + ".json")).read_bytes(), before)
+
+    def test_an_acceptance_missing_push_proof_or_pr_writes_nothing_and_keeps_custody(self):
+        row = dict(self.row, status="READY-PROOF", head_sha="c" * 40, holder="alpha-66-C-1-1")
+        self.receipt(status="READY-PROOF", head_sha="c" * 40, comment="x", selectors="t", run_url="u", run_id=1)
+        grant = dict(repo=self.spec.repo, paths=[], claims_left="none", accept_sha="c" * 40, integration="clean")
+        key = f"{self.spec.plan}/{self.spec.card}"
+        for stage, actions in d.ACCEPTANCE_ACTIONS.items():
+            for omitted in actions:
+                narrow = ", ".join(a for a in self.ALL.split(", ") if a != omitted)
+                with self.subTest(stage=stage, omitted=omitted):
+                    with self.assertRaisesRegex(d.AuthorityRefused, f"does not permit {omitted}"):
+                        d.require_acceptance(self.permit(actions=narrow), stage)
+            d.require_acceptance(self.permit(), stage)
+        # The pass reports the suppressed effect and leaves the receipt READY-PROOF: nothing is reconciled away.
+        holder_file = self.state / (self.row["holder"] + ".json")
+        report = dict(lane=self.spec.lane, attention=[])
+        permit = dict(self.permit(), cards={key: grant})
+        with patch.object(d, "unacted", return_value=None), patch.object(d, "read_binding", return_value=None), \
+                patch.object(d, "accept_product", side_effect=d.AuthorityRefused("action", "the lane assignment does not permit push")):
+            before = holder_file.read_bytes()
+            entries = d.integrate_ready(self.args, permit, report)
+        self.assertEqual((holder_file.read_bytes(), report.get("skipped")), (before, None))
+        self.assertTrue(entries and "does not permit push" in entries[0], entries)
+
+
+class OneOffLifecycleAcrossPassesTests(unittest.TestCase):
+    """Finding 3: the documented `{"retry_after": holder}` runs; an attempt continues on a fresh tick under exactly the
+    grant it started with; every consumed ruling stays recorded."""
+
+    def setUp(self):
+        self.scope = scope_of()
+        self.live = Live(comments=[approval(self.scope)])
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        for name, value in (("_main_snapshot", self.live.snapshot), ("_board_comments", lambda board: list(self.live.board)),
+                            ("host_identity", lambda: HOST)):
+            patcher = patch.object(d, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        types = patch.object(d, "load_workspace", return_value=SimpleNamespace(config=SimpleNamespace(board_type_extensions=TYPES)))
+        types.start()
+        self.addCleanup(types.stop)
+        self.spec = replace_spec()
+        self.key = f"{self.spec.plan}/{self.spec.card}"
+
+    def pass_grant(self):
+        return d.grant_from_scope(self.scope, d.verify_live_authority(d.admitted_tuple(self.scope), state_dir=self.state))
+
+    def ready(self, grant, *, open_holder=None, continuing=None):
+        """`ready_grant` for the card with its board and card readers replaced by plain data."""
+        with patch.object(d.dev, "_dev_task_row", return_value=SimpleNamespace(task_id=self.spec.card)), \
+                patch.object(d, "require_author_scope"), patch.object(d, "card_repositories", return_value=["banodoco/astrid-dev"]), \
+                patch.object(d, "card_paths", return_value=["src"]), patch.object(d.dev, "_dev_board"), \
+                patch.object(d.dev, "_dev_open_reservation", return_value=open_holder):
+            return d.ready_grant(grant, int(self.spec.plan), self.spec.card, object(), continuing=continuing)
+
+    def test_the_documented_retry_only_ruling_rides_on_the_cards_bounded_grant(self):
+        self.live.board.append(once(9300, self.key, {"retry_after": "alpha-66-C-1-e1"}))
+        grant = self.pass_grant()
+        self.assertEqual((grant["cards"], grant["overlays"][self.key]), ({}, {"retry_after": "alpha-66-C-1-e1"}))
+        got = self.ready(grant, open_holder="alpha-66-C-1-e2")
+        # bounded by READY (repository, paths, claims), carrying the retry and not the open reservation's holder
+        self.assertEqual((got["repo"], got["paths"], got["retry_after"], "holder" in got),
+                         ("banodoco/astrid-dev", ["src"], "alpha-66-C-1-e1", False))
+        self.assertIn("claims_left", got)
+        # a card with no ruling is the plain READY grant, with its reservation's holder
+        self.assertEqual(self.ready(self.pass_grant() | dict(overlays={}), open_holder="h")["holder"], "h")
+
+    def test_a_ruling_that_names_repositories_or_paths_must_be_a_whole_grant(self):
+        self.live.board += [once(9301, "66/C-2", {"repo": "banodoco/astrid-dev"}),          # no claims_left
+                            once(9302, "66/C-3", {"retry_after": "h", "paths": ["a"]}),    # a path is a whole grant's
+                            once(9303, "66/C-4", {"repo": "banodoco/astrid-dev", "claims_left": "none", "paths": ["a"]})]
+        grant = self.pass_grant()
+        self.assertEqual((sorted(grant["cards"]), grant["overlays"]), (["66/C-4"], {}))
+
+    def test_a_retry_completes_on_a_fresh_tick_after_its_ruling_is_gone_and_only_that_attempt_continues(self):
+        self.live.board.append(once(9300, self.key, {"retry_after": "alpha-66-C-1-e1"}))
+        admitted = self.pass_grant()
+        job = d.Job(self.spec, "alpha-66-C-1-e2", "muse", "m", None, ("a",), approval=admitted["approvals"][self.key],
+                    one_off=admitted["oneoffs"][self.key])
+        first = self.ready(admitted)
+        d.record(self.state, job, "CLAIMING")
+        d.record(self.state, job, "PROOF_PENDING")
+        row = d.holder_receipt(self.state, job)
+        self.assertEqual((row["approval"], row["consumed"], row["one_off"]), ("9300", ["9300"], {"retry_after": "alpha-66-C-1-e1"}))
+        # tick 2: the ruling is gone from the board and spent on the receipt
+        self.live.board.pop()
+        tick2 = self.pass_grant()
+        self.assertEqual((tick2["approvals"], tick2["overlays"]), ({}, {}))
+        whole, overlay = d.continuing_grant(tick2, row)
+        self.assertEqual((whole, overlay), (None, {"retry_after": "alpha-66-C-1-e1"}))
+        again = self.ready(tick2, continuing=overlay)
+        self.assertEqual(again, first)  # the exact grant the proof authority was bound to
+        # ... which is what a proof receipt binds, so a changed holder or scope no longer matches
+        authority = d.proof_authority(admitted, self.spec, first)
+        self.assertTrue(d.proof_authority_matches(authority, tick2, self.spec, again, brief=admitted["brief_sha256"]))
+        for changed in (self.ready(tick2, continuing={"retry_after": "someone-else-e9"}),
+                        dict(again, paths=["other"]), self.ready(tick2)):
+            self.assertFalse(d.proof_authority_matches(authority, tick2, self.spec, changed, brief=admitted["brief_sha256"]))
+
+    def test_a_whole_grants_attempt_continues_but_only_inside_the_lane(self):
+        whole = {"repo": "banodoco/astrid-dev", "claims_left": "none", "retry_after": "alpha-66-C-1-e1", "paths": ["src"]}
+        row = dict(one_off=whole)
+        self.assertEqual(d.continuing_grant(self.pass_grant(), row), (whole, None))
+        with self.assertRaisesRegex(ValueError, "outside the lane assignment"):
+            d.continuing_grant(self.pass_grant() | dict(allowed_repos=["banodoco/Steerable-Motion"]), row)
+        self.assertEqual(d.continuing_grant(self.pass_grant(), {}), (None, None))
+
+    def test_every_consumed_ruling_stays_recorded_and_a_spent_acceptance_never_pollutes_the_next_pass(self):
+        job = d.Job(self.spec, "alpha-66-C-1-e2", "muse", "m", None, ("a",), approval="9300")
+        d.record(self.state, job, "CLAIMING")
+        d.record(self.state, job, "READY-PROOF")
+        d.consume_approval(self.state, job.holder, "9301")    # the acceptance acted on the same holder's receipt
+        d.record(self.state, job, "ACCEPTED")                  # a later write keeps both
+        row = d.holder_receipt(self.state, job)
+        self.assertEqual((row["approval"], row["consumed"]), ("9300", ["9300", "9301"]))
+        self.assertEqual(d.consumed_approvals(self.state), {"9300", "9301"})
+        # a fresh acceptance ruling of the same card is unambiguous once the spent two are subtracted
+        self.live.board += [once(9300, self.key, {"retry_after": "h"}), once(9301, self.key, {"accept_sha": "c" * 40}),
+                            once(9302, self.key, {"repo": "banodoco/astrid-dev", "claims_left": "none", "accept_sha": "d" * 40,
+                                                  "integration": "clean", "paths": ["src"]})]
+        live = d.verify_live_authority(d.admitted_tuple(self.scope), state_dir=self.state)
+        self.assertEqual({k: v["approval"] for k, v in live["approvals"].items()}, {self.key: "9302"})
+        # ... while two rulings nobody spent still conflict
+        self.live.board.append(once(9303, self.key, {"repo": "banodoco/astrid-dev", "claims_left": "none", "accept_sha": "e" * 40,
+                                                     "integration": "clean", "paths": ["src"]}))
+        self.assertEqual(d.verify_live_authority(d.admitted_tuple(self.scope), state_dir=self.state)["approvals"], {})
+
+    def test_a_ruling_withdrawn_before_the_attempt_starts_is_refused_but_not_after(self):
+        ruling_ = once(9300, self.key, {"retry_after": "alpha-66-C-1-e1"})
+        self.live.board.append(ruling_)
+        grant = self.pass_grant()
+        spec = SimpleNamespace(lane="alpha", plan=self.spec.plan, card=self.spec.card)
+        args = SimpleNamespace(state_dir=self.state)
+        self.assertEqual(d.check_live(args, grant, spec)["generation"], 1)
+        self.live.board.remove(ruling_)
+        with self.assertRaises(d.PlanRefused):
+            d.check_live(args, grant, spec)
+        job = d.Job(self.spec, "alpha-66-C-1-e2", "muse", "m", None, ("a",), approval="9300", one_off=grant["oneoffs"][self.key])
+        d.record(self.state, job, "RUNNING")
+        self.assertEqual(d.check_live(args, grant, spec)["generation"], 1)  # the attempt that spent it continues
 
 
 if __name__ == "__main__":

@@ -658,5 +658,112 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
             self.assertEqual(dispatch.queue(args, permit)["candidates"], [])
 
 
+
+class GuardedBatchClaimTests(unittest.TestCase):
+    """A batch of three cards is applied through the real Otto apply boundary on a scratch board. A refusal that
+    lands after planning is judged where the reservation is written, for that card alone."""
+
+    def setUp(self):
+        from test_dev_transitions import DevWorkflowTransitionsTests
+
+        self.fixture = fixture = DevWorkflowTransitionsTests()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        self.home = fixture.root.parent
+        remote = self.home / "records.git"
+        env = {
+            "GIT_ALLOW_PROTOCOL": "file", "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": f"url.{remote}.pushInsteadOf",
+            "GIT_CONFIG_VALUE_0": f"https://github.com/{fixture.REPOSITORY}.git",
+            "GIT_AUTHOR_NAME": "Test", "GIT_COMMITTER_NAME": "Test",
+            "GIT_AUTHOR_EMAIL": "test@example.invalid", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+        }
+        command = dispatch.command
+        patches = (mock.patch.dict(os.environ, env), mock.patch.object(dispatch, "ROOT", fixture.root),
+                   mock.patch.object(dispatch, "command", lambda *args, cwd=fixture.root: command(*args, cwd=cwd)))
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        fixture.define()
+        fixture.tasks.write_text(fixture.tasks.read_text().replace(
+            "| R Review rounds",
+            "| D-2 Second demo | N | — | demo2.py | python3 -m unittest test_demo | [ ] |\n"
+            "| D-3 Third demo | N | — | demo3.py | python3 -m unittest test_demo | [ ] |\n| R Review rounds"))
+        fixture.lane(plans=f"{fixture.plan}. At most 3 open writers and 3 new starts per tick.\n"
+                     "- **Programmatic dispatch:** on\n- **Ember:** on")
+        fixture.accepted("plan-claim", fixture.plan, "--session", fixture.ORCHESTRATOR)
+        fixture.git("add", "-A")
+        fixture.git("commit", "-qm", "Activate lane")
+        fixture.git("clone", "--bare", "--local", ".", str(remote))
+        self.state = self.home / "state"
+        self.jobs = [dispatch.Job(dispatch.runner.load_card_spec(fixture.root, fixture.plan, card), f"dp-{card}-e1", "muse",
+                                  dispatch.runner.DEFAULT_MODEL, None, (f"demo{'' if card == 'D-1' else card[-1]}.py",))
+                     for card in ("D-1", "D-2", "D-3")]
+
+    def reservations(self):
+        board = self.fixture.state()["comments"][str(self.jobs[0].spec.board_number)]
+        return sorted(job.spec.card for job in self.jobs
+                      if sum(f"RESERVATION {job.spec.card} holder: {job.holder}" in post["body"] for post in board) == 1)
+
+    def run_claim(self, check):
+        """`check(card, call)` is the live check: `call` counts that card's checks, the entry one first."""
+        calls = {}
+
+        def authorize(job):
+            card = job.spec.card
+            calls[card] = calls.get(card, 0) + 1
+            return check(card, calls[card])
+
+        outcome = {"tracked": False, "touched": [], "refused": []}
+        try:
+            dispatch.claim(self.jobs, self.fixture.DISPATCHER, self.state, outcome=outcome, authorize=authorize)
+            raised = None
+        except ValueError as exc:
+            raised = exc
+        return outcome, calls, raised
+
+    def statuses(self):
+        return {row["card"]: row["status"] for row in dispatch.receipts(self.state)}
+
+    def test_an_authorized_batch_posts_each_reservation_once(self):
+        outcome, calls, raised = self.run_claim(lambda card, call: None)
+        self.assertIsNone(raised)
+        self.assertEqual((self.reservations(), outcome["refused"]), (["D-1", "D-2", "D-3"], []))
+        self.assertEqual(calls, {"D-1": 2, "D-2": 2, "D-3": 2})  # at the entry and again at the write
+        self.assertEqual(self.statuses(), {"D-1": "CLAIMING", "D-2": "CLAIMING", "D-3": "CLAIMING"})
+
+    def test_a_withdrawal_after_planning_stops_that_write_and_only_that_write(self):
+        def check(card, call):
+            if card == "D-2" and call == 2:  # the second check of D-2 is the guard at its own apply
+                raise dispatch.PlanRefused("approval", "the single-use approval 9300 for 164/D-2 is withdrawn")
+
+        outcome, calls, raised = self.run_claim(check)
+        self.assertIsNone(raised)
+        self.assertEqual(self.reservations(), ["D-1", "D-3"])  # zero D-2 post; A and C once each
+        self.assertEqual([(job.spec.card, exc.code) for job, exc in outcome["refused"]], [("D-2", "approval")])
+        self.assertEqual(self.statuses(), {"D-1": "CLAIMING", "D-3": "CLAIMING"})  # no spurious RECONCILE, no D-2 receipt
+        self.assertNotIn(self.jobs[1], outcome["touched"])
+
+    def test_a_plan_stop_before_the_write_drops_the_job_without_stranding_its_siblings(self):
+        def check(card, call):
+            if card == "D-2":
+                raise dispatch.PlanRefused("stop", "a RULING stops plan 164 of this lane")
+
+        outcome, calls, raised = self.run_claim(check)
+        self.assertIsNone(raised)
+        self.assertEqual((self.reservations(), calls["D-2"]), (["D-1", "D-3"], 1))
+        self.assertEqual(self.statuses(), {"D-1": "CLAIMING", "D-3": "CLAIMING"})
+
+    def test_a_lane_wide_stop_after_planning_still_stops_every_remaining_write(self):
+        def check(card, call):
+            if card == "D-2" and call == 2:
+                raise dispatch.AuthorityRefused("stop", "a RULING stops this lane at epoch 1")
+
+        outcome, calls, raised = self.run_claim(check)
+        self.assertIsInstance(raised, ValueError)
+        self.assertEqual(self.reservations(), ["D-1"])  # D-1 was claimed before the stop; D-2 and D-3 never post
+        self.assertEqual(calls.get("D-3", 0), 0)
+        self.assertEqual(outcome["refused"], [])
+
 if __name__ == "__main__":
     unittest.main()
