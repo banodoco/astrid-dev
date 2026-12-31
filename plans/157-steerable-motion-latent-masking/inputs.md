@@ -6,7 +6,7 @@
 
 **Scope decision:** Accepted — owner approved D1=(a) bounded projection contract and D2=(a) one final independent review round on 31 December 2026 ([`#5140/8239283628`](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8239283628)), preferring Release 19 before the joined default-bundle qualification (or independent prep + R20 landing if it would jeopardize freeze), `$0` CPU only, no additional GPU spend or publication authority.
 
-**Prior art:** Traced on 31 December 2026 in [Steerable Motion `29cd2d7b`](https://github.com/banodoco/Steerable-Motion/tree/29cd2d7b89576b235fc6ad025d087ef9a7e6f152) and [the pinned H3 donor](#source-identities).
+**Prior art:** Traced on 31 December 2026 in Steerable Motion `29cd2d7b89576b235fc6ad025d087ef9a7e6f152` (historical pre-`LM-1` anchor) and [the pinned H3 donor](#source-identities).
 
 - **Plan 141** already gathered the mask evidence this plan builds on: [latent masks](../141-steerable-motion-extraction/evidence/latent-masks.md) records the paired AV setters, the eight-tick audio feather and the provider-continuation refusals, and its inputs reserve mask-semantic changes for a separate proposal.
 - **The pinned H3 donor** supplies the pieces to reuse: the fractional V2V encoder, the paired writer and the backed-keyframe nodes named in [Source identities](#source-identities). None of them projects a creator's intent onto the model grid by itself.
@@ -38,7 +38,11 @@
 
 ## Source identities
 
-- Steerable Motion `29cd2d7b89576b235fc6ad025d087ef9a7e6f152` — `h3/generation.py:742-780,1191-1229,1551-1624,2164-2290`; `generation/compile.py:305-455,1267-1340,1853-1924`; `generation/take.py:54-74`; `extensions/vibecomfy.workflows/hooks.py:398-435,526-537`.
+| Repository | Active pack-PR pin (`release/19/main` post-`LM-1`, `Steerable-Motion#135`) |
+| --- | --- |
+| `Steerable-Motion` | `9d6d4b2a841a797fcaace32fca0b0122129fabe2` |
+
+- Historical pre-`LM-1` anchor `29cd2d7b89576b235fc6ad025d087ef9a7e6f152` — `h3/generation.py:742-780,1191-1229,1551-1624,2164-2290`; `generation/compile.py:305-455,1267-1340,1853-1924`; `generation/take.py:54-74`; `extensions/vibecomfy.workflows/hooks.py:398-435,526-537`.
 - Pinned H3 donor `361624fb406b63eb6694442eac6c895fc1533a70` — [fractional V2V](https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef/blob/361624fb406b63eb6694442eac6c895fc1533a70/h3_v2v_fractional.py#L191-L250), [paired writer](https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef/blob/361624fb406b63eb6694442eac6c895fc1533a70/existing_video_extension.py#L1105-L1240), [backed keyframes](https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef/blob/361624fb406b63eb6694442eac6c895fc1533a70/nodes.py#L1563-L1700).
 - astrid-dev: the plan branch is `plan/steerable-motion-default-latent-masking`, cut from `368fe3945bb1e828b835e13239f0a117ebe2f779`. Steerable Motion changes land by pack pull request once the owner authorizes a base. Existing parity fixture anchors: `tests/test_h3_pack_parity.py:236-245,535-549,595-643,682-750`.
 
