@@ -436,11 +436,29 @@ class AdapterDeclaresBoardStatusOwnerAndWaitTests(unittest.TestCase):
         self.assertIn("generation-speed-orchestrator", fields["Orchestrator"])
 
     def test_a_release_that_has_not_opened_a_board_declares_none(self):
-        # Releases 12-15 keep no ## Lanes table and 20-22 name "not opened", so
-        # no retired or unopened release board can be read as active work.
-        for ref in ("release:12", "release:13", "release:14", "release:15",
-                    "release:20", "release:21", "release:22"):
+        # Releases 12-15 have no Lanes table. R20's Lead row says "not opened".
+        for ref in ("release:12", "release:13", "release:14", "release:15", "release:20"):
             self.assertNotIn("Board", self.record(ref).fields, ref)
+
+    def test_scope_preparation_identifies_boards_without_starting_work(self):
+        # The two proposals can land in either order. Check each authored state.
+        issues = "https://github.com/banodoco/astrid-dev/issues"
+        for number, lead, lane, board in (
+            (21, 6896, "native-rust-runtime", 6898),
+            (22, 6897, "cloud-activation", 6899),
+        ):
+            with self.subTest(release=number):
+                release = self.record(f"release:{number}").fields
+                brief = self.record(f"lane:{lane}").fields
+                if release["Release lead"] == "not yet named":
+                    self.assertNotIn("Board", release)
+                else:
+                    self.assertEqual(release["Owner"], f"release-{number}-lead")
+                    self.assertEqual(release["Board"], f"[#{lead}]({issues}/{lead})")
+                    self.assertIn(f"]({issues}/{board})", brief["Board"])
+                if release["Opened"] == "not yet set":
+                    self.assertEqual(release["Status"], "Draft")
+                    self.assertEqual(brief["Status"], "queued")
 
     def test_project_declares_status_owner_and_wait(self):
         fields = self.record("project:39").fields
