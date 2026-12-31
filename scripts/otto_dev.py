@@ -4643,6 +4643,33 @@ def _dev_inactive_plan_flag(inactive):
             "before any claim. Stay on standby without authorization.")
 
 
+def _dev_note_skipped_plan(number, exc, lane_name, lines, attention):
+    """Name one plan the lane read could not use, in the pass's lines, attention and stderr."""
+    note = f"SKIPPED [{number}] plan not read, the rest of lane {lane_name} continues: {exc}"
+    lines.append(f"FLAG {note}")
+    if attention is not None:
+        attention.append(note)
+    print(note, file=sys.stderr, flush=True)
+
+
+def _dev_skip_unreadable_plans(plans, skipped, lane_name, lines, attention):
+    """The lane's plans minus those whose board, branches or context could not be read.
+
+    One unboarded or malformed plan must not halt every healthy plan beside it (Plan 157 before its
+    board, #6775, stopped the whole Steerable Motion lane): each skipped plan is named with its
+    reason in the pass's lines and attention, then the lane goes on without it. A lane with no
+    readable plan left refuses, naming each reason."""
+    for number, exc in skipped.items():
+        _dev_note_skipped_plan(number, exc, lane_name, lines, attention)
+    remaining = [number for number in plans if number not in skipped]
+    if not skipped:
+        return plans
+    if not remaining:
+        raise ValueError(f"lane {lane_name!r} has no readable plan: "
+                         + "; ".join(f"{number}: {exc}" for number, exc in skipped.items()))
+    return remaining
+
+
 def _dev_plan_holders(workspace, number, now, *, resume_dispatcher=None):
     ctx = _dev_context(workspace, SimpleNamespace(plan=str(number)))
     board = _dev_board(ctx)
@@ -4787,12 +4814,20 @@ def _dev_task_holder_lines(workspace, args):
     resume_dispatcher = getattr(args, "resume_dispatcher", None)
     holder_options = dict(resume_dispatcher=resume_dispatcher) if resume_dispatcher else {}
     holders = _dev_concurrently(lambda number: _dev_plan_holders(workspace, number, now, **holder_options), plans)
+    skipped = {}
     for number, outcome in zip(plans, holders):
-        ctx, found = outcome.result()
+        try:
+            ctx, found = outcome.result()
+        except (ValueError, OSError, RuntimeError) as exc:
+            if not prefixed:
+                raise
+            skipped[number] = exc
+            continue
         posts[number] = getattr(ctx, "posts", None)
         for state in found:
             state["plan"], state["ctx"] = number, ctx
             states.append(state)
+    plans = _dev_skip_unreadable_plans(plans, skipped, lane_name, lines, getattr(args, "attention", None))
     proving = getattr(args, "proof_holders", ())
     one_shots = set(getattr(args, "dispatch_one_shots", ()))
     for state in states:
@@ -4857,15 +4892,22 @@ def _dev_task_holder_lines(workspace, args):
         room, account = account_cap - account_open, f", account cap {account_cap}, account open {account_open}"
     candidates, checks = [], []
     for number, ready_lines in zip(plans, readies):
-        ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
-            workspace, SimpleNamespace(plan=str(number)))
         attention = getattr(args, "attention", None)
+        try:
+            ctx = next((s["ctx"] for s in states if s["plan"] == number), None) or _dev_context(
+                workspace, SimpleNamespace(plan=str(number)))
+            ready_lines = ready_lines.result()
+        except (ValueError, OSError, RuntimeError) as exc:
+            if not prefixed:
+                raise
+            _dev_note_skipped_plan(number, exc, lane_name, lines, attention)
+            continue
         if attention is not None:
             for row in ctx.rows:
                 if (_DEV_REVIEW.fullmatch(row.task_id) and _DEV_REVIEW_STARTED.search(row.progress)
                         and not _dev_closed(row, ctx)):
                     attention.append(f"REVIEW [{number}] {row.task_id} {row.progress}")
-        for ready in ready_lines.result():
+        for ready in ready_lines:
             if attention is not None and ready.startswith(("REVIEW ", "CHECK ", "WAITING ")):
                 kind, _, detail = ready.partition(" ")
                 attention.append(f"{kind} [{number}] {detail}")

@@ -1,6 +1,8 @@
 """Small, policy-driven readers for Astrid's Markdown and Git records."""
 from __future__ import annotations
 
+import hashlib
+import json
 import posixpath
 import re
 import subprocess  # compatibility binding for the existing records.subprocess patch target
@@ -568,6 +570,62 @@ def lane_brief(text: str, path: str) -> dict:
 
     return {"path": path, "lane": fields["Lane"], "releases": releases, "state": state,
             "go": fields["Go"], "plans": plans, "errors": errors}
+
+
+#: The brief lines dispatch itself reads and acts on, found by the key each parser looks for
+#: (`lane_dispatcher`, `dispatch_mode`, `_dev_lane_limits`, `_dev_lane_ember`, the managed profile,
+#: the pack-PR venue and the route policy). Every other word of a brief is for people.
+LANE_OPERATIVE_LINE = re.compile(
+    r"^(?:[-*]\s+)?\*{0,2}(?:Dispatcher|Deployer|Programmatic dispatch|Managed profile|Execution mode"
+    r"|Dispatch routes|Pack-PR proof venue|Ember|ChatGPT account):\*{0,2}.*$", re.M)
+
+
+def lane_operative_text(text: str) -> str:
+    """The canonical operative policy of a lane brief: its lane, state keyword and go, plus each line
+    that names the dispatcher and its plans, caps, dispatch mode, managed profile, routes, proof venue
+    and Ember switch, whitespace-normalized. Editing prose, notes, links or history anywhere else in
+    the brief leaves it unchanged."""
+    values = {key: value for key, separator, value in key_value_lines(lane_header(text), style="bold")
+              if separator and key in ("Lane", "State", "Go")}
+    state = re.match(r"[A-Za-z]+", values.get("State", ""))
+    canonical = {"lane": values.get("Lane"), "state": state[0] if state else values.get("State"),
+                 "go": " ".join((values.get("Go") or "").split()),
+                 "policy": [" ".join(line.split()) for line in LANE_OPERATIVE_LINE.findall(text)]}
+    return json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+
+
+def lane_operative_sha256(text: str) -> str:
+    """The digest a dispatch permit binds for its lane brief (`lane_operative_text`)."""
+    return hashlib.sha256(lane_operative_text(text).encode()).hexdigest()
+
+
+def lane_brief_bridged(root, path: str, bound: str, operative: str, *, limit: int = 60) -> bool:
+    """Whether a permit bound to a whole-brief digest, from before the operative digest existed, still
+    covers the brief: the revision it was bound to is one of the brief's last `limit` commits, and
+    that revision has the same operative digest as the brief now. A permit therefore survives a prose
+    edit of its brief, and refuses at once when the dispatcher, plans, caps, routes, state or go moved."""
+    try:
+        revisions = subprocess.run(["git", "-C", str(root), "rev-list", "-n", str(limit), "HEAD", "--", path],
+                                   capture_output=True, text=True, check=True).stdout.split()
+        if not revisions:
+            return False
+        batch = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"],
+                               input="".join(f"{revision}:{path}\n" for revision in revisions).encode(),
+                               capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    at = 0
+    while at < len(batch):
+        end = batch.index(b"\n", at)
+        header = batch[at:end].split()
+        at = end + 1
+        if len(header) != 3 or header[1] != b"blob":
+            continue  # a revision that has no such file
+        size = int(header[2])
+        blob, at = batch[at:at + size], at + size + 1
+        if hashlib.sha256(blob).hexdigest() == bound:
+            return lane_operative_sha256(blob.decode("utf-8")) == operative
+    return False
 
 
 LANE_DISPATCHER_LINE = re.compile(r"^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*\s*(.*)$", re.M)

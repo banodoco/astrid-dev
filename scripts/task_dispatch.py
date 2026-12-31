@@ -126,7 +126,7 @@ import glm_runner as modal
 import native_results
 import landing_scope
 import otto_dev as dev
-from records import lane_brief, lane_dispatcher, section
+from records import lane_brief, lane_brief_bridged, lane_dispatcher, lane_operative_sha256, section
 
 lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
@@ -1844,8 +1844,10 @@ def native_handoffs(rows, *, now=None):
                  (r.get("native_offer") or failed_native_terminal(r.get("native_terminal"))))]
 
 
-# Release 18's standing unblock ruling: a repeat permit lasts at most six hours from issue.
-MAX_RENEWAL_WINDOW = timedelta(hours=6)
+# A repeat permit lasts at most this long from the operator's grant. Release 18 first set six hours, which
+# halted every active lane four times a day on a manual re-grant; the grant stays the operator's, explicit,
+# active and revocable at every launch and write, with a fixed ceiling and no supervisor-made extension.
+MAX_RENEWAL_WINDOW = timedelta(hours=24)
 
 
 def permit_identity(permit):
@@ -1989,6 +1991,15 @@ def check_permit(args, permit, *, lane=None):
         permit["expires"] = current["expires"]
 
 
+def brief_bound(bound, operative, whole, path):
+    """Whether a permit's `brief_sha256` covers a brief whose operative digest is `operative` and whose
+    whole-text digest is `whole`. New permits bind the operative digest, so prose edits never move it. A
+    permit minted before that bound the whole text; it stays valid while the brief's operative policy is
+    what it was when that text was current. Drop the legacy forms once no such permit can still be live."""
+    return bool(bound) and (bound in (operative, whole)
+                            or bool(path) and lane_brief_bridged(ROOT, path, bound, operative))
+
+
 def permit_changes(permit, report):
     """Each field of the permit that no longer matches the lane being dispatched, named for the
     authorized owner. A stale grant stopped two scheduled routes with no word of what moved
@@ -1998,9 +2009,11 @@ def permit_changes(permit, report):
         changes.append("renewal grant is for another lane")
     if permit.get("session") != report.get("session"):
         changes.append(f"session {permit.get('session')!r} is not the dispatcher's {report.get('session')!r}")
-    if permit.get("brief_sha256") != report.get("brief_sha256"):
-        changes.append(f"brief digest {str(permit.get('brief_sha256'))[:12]} is not the lane's "
-                       f"{str(report.get('brief_sha256'))[:12]}")
+    if not brief_bound(permit.get("brief_sha256"), report.get("brief_sha256"), report.get("brief_sha256_legacy"),
+                       report.get("brief_path")):
+        changes.append(f"operative brief digest {str(permit.get('brief_sha256'))[:12]} is not the lane's "
+                       f"{str(report.get('brief_sha256'))[:12]}: its dispatcher, plans, caps, routes, state "
+                       "or go changed")
     if not permit.get("activation"):
         changes.append("no activation reference")
     if permit_expired(permit):
@@ -2034,7 +2047,9 @@ def authorize_refresh(args, permit, spec):
     # grant: revocation, transfer or expiry during the remote read must win too.
     check_permit(args, permit, lane=spec.lane)
     contents = rest(f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main")
-    if hashlib.sha256(base64.b64decode(contents["content"])).hexdigest() != permit["brief_sha256"]:
+    brief = base64.b64decode(contents["content"])
+    if not brief_bound(permit["brief_sha256"], lane_operative_sha256(brief.decode("utf-8")),
+                       hashlib.sha256(brief).hexdigest(), spec.brief_path):
         raise ValueError("lane brief changed, verify authority before dispatch")
     check_permit(args, permit, lane=spec.lane)
 
@@ -2788,7 +2803,10 @@ def _dispatch_scope(args):
     path, text, brief = scope(args)
     dispatcher = lane_dispatcher(text)
     result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[],
-                  holds=[], skipped=[], attention=[], brief_sha256=hashlib.sha256(text.encode()).hexdigest())
+                  holds=[], skipped=[], attention=[], brief_sha256=lane_operative_sha256(text),
+                  # A permit bound to the whole brief, before the operative digest, keeps working while
+                  # no operative field has changed since the revision it was bound to (`brief_bound`).
+                  brief_sha256_legacy=hashlib.sha256(text.encode()).hexdigest(), brief_path=path.as_posix())
     if brief.get("release_hold"):
         result["holds"].append(brief["release_hold"])
     elif brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):

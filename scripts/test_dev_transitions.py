@@ -5691,6 +5691,44 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         lines = _dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
         self.assertEqual(lines[-2], f"ADMIT START [{self.other}] D-1", lines)
 
+    def test_one_unreadable_plan_is_skipped_by_name_and_the_rest_of_the_lane_dispatches(self):
+        """Plan 157 without a board stopped the whole Steerable Motion lane (exit 2). A plan the lane
+        read cannot use is named and skipped; its healthy neighbours are admitted as before."""
+        import otto_dev
+        from unittest import mock
+
+        self.two_plan_lane()
+        real = otto_dev._dev_board
+
+        def board(ctx, *args, **kwargs):
+            if ctx.number == int(self.other):
+                raise ValueError(f"plan {self.other} has no board issue")
+            return real(ctx, *args, **kwargs)
+
+        attention = []
+        with mock.patch.object(otto_dev, "_dev_board", board):
+            lines = otto_dev._dev_task_ready_lines(
+                self.workspace, SimpleNamespace(lane="dp", free=5, attention=attention))
+        skipped = f"SKIPPED [{self.other}] plan not read, the rest of lane dp continues: plan {self.other} has no board issue"
+        self.assertIn(f"FLAG {skipped}", lines)
+        self.assertIn(skipped, attention)
+        self.assertEqual(lines[-2:], [f"ADMIT START [{self.plan}] D-1",
+                                      "0 held, chatgpt open 0 of 3, ember running 0; free 5, 1 admitted"], lines)
+
+    def test_a_lane_with_no_readable_plan_still_refuses_and_names_each_reason(self):
+        import otto_dev
+        from unittest import mock
+
+        self.two_plan_lane()
+
+        def board(ctx, *args, **kwargs):
+            raise ValueError(f"plan {ctx.number} has no board issue")
+
+        with mock.patch.object(otto_dev, "_dev_board", board):
+            with self.assertRaisesRegex(ValueError, rf"no readable plan: .*{self.other}: plan {self.other} has no board issue"
+                                                   rf".*{self.plan}: plan {self.plan} has no board issue"):
+                otto_dev._dev_task_ready_lines(self.workspace, SimpleNamespace(lane="dp", free=5))
+
     def test_task_ready_lane_keeps_a_holder_a_duplicate_claims_release_does_not_drop(self):
         """The lane reader reads the plan board alone, so a duplicate RESERVATION on it and that
         claimant's own RELEASE must not drop the held card: `--held` still lists it under the real

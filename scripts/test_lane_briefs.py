@@ -5,7 +5,7 @@ from unittest import mock
 from pathlib import Path
 
 import checks
-from records import is_lane_brief, lane_brief
+from records import is_lane_brief, lane_brief, lane_operative_sha256
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_START_UNSET = "# Inputs\n\n**Run start:** Pending — no run is authorized.\n"
@@ -393,6 +393,46 @@ class RunStartPointerTests(unittest.TestCase):
             errors = self.active_errors(root)
             self.assertEqual(len(errors), 1, errors)
             self.assertIn("a Run start pointer to a running lane brief", errors[0])
+
+
+class OperativeDigestTests(unittest.TestCase):
+    """What a permit binds: the policy dispatch reads, never the prose around it."""
+
+    def text(self):
+        return brief("alpha", state="running", go="Given on 6 Dec 2026").replace(
+            "## Roles", "## Roles\n\n- **Dispatcher:** `deploy`. Plans: 66. At most 2 open writers and 1 new starts.\n"
+                        "- **Programmatic dispatch:** on\n- **Dispatch routes:** N on Ember, X native.\n"
+                        "- **Ember:** on, within the shared limits.")
+
+    def test_prose_notes_links_and_whitespace_leave_the_digest_alone(self):
+        text = self.text()
+        digest = lane_operative_sha256(text)
+        for name, edited in {
+            "outcome": text.replace("A fixture lane.", "A fixture lane, now with a typo fixed."),
+            "orchestrator": text.replace("the fixture orchestrator", "the fixture orchestrator on host i-1"),
+            "ruling": text.replace("None yet.", "- **Note:** a new standing ruling about something else."),
+            "state prose": text.replace("running; fixture", "running; fixture, resumed on 31 Dec"),
+            "policy whitespace": text.replace("Plans: 66.", "Plans:   66.  "),
+            "appended": text + "\nA late note.\n",
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(lane_operative_sha256(edited), digest)
+
+    def test_every_operative_field_moves_the_digest(self):
+        text = self.text()
+        digest = lane_operative_sha256(text)
+        for name, edited in {
+            "plans": text.replace("Plans: 66.", "Plans: 66, 67."),
+            "cap": text.replace("At most 2 open writers", "At most 3 open writers"),
+            "dispatch mode": text.replace("**Programmatic dispatch:** on", "**Programmatic dispatch:** off"),
+            "routes": text.replace("X native", "X on Ember"),
+            "ember": text.replace("**Ember:** on", "**Ember:** off"),
+            "state": text.replace("**State:** running", "**State:** paused"),
+            "go": text.replace("Given on 6 Dec 2026", "Revoked on 7 Dec 2026"),
+            "lane": text.replace("**Lane:** alpha", "**Lane:** beta"),
+        }.items():
+            with self.subTest(name):
+                self.assertNotEqual(lane_operative_sha256(edited), digest)
 
 
 if __name__ == "__main__":

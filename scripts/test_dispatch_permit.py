@@ -7,11 +7,13 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import task_dispatch as d
+from records import lane_operative_sha256
 from test_lane_briefs import brief
 
 
@@ -212,3 +214,83 @@ class PermitRenewalTests(unittest.TestCase):
                     d.check_permit(self.args, stale)
                 self.assertEqual(d.read_record(self.path), stale)
         self.assertEqual(d.read_record(self.target), self.grant)
+
+    def test_a_grant_runs_up_to_24_hours_and_no_longer(self):
+        """The grant was capped at six hours, which halted an active lane four times a day on a manual
+        re-grant. The ceiling is still the operator's, fixed, and still never exceeds the maximum."""
+        self.assertEqual(d.MAX_RENEWAL_WINDOW, timedelta(hours=24))
+        d.save(self.target, dict(self.grant, renew_until=(self.now + timedelta(hours=24)).isoformat()))
+        self.cli(minutes=30)
+        d.save(self.path, self.original)
+        d.save(self.target, dict(self.grant, renew_until=(self.now + timedelta(hours=24, minutes=1)).isoformat()))
+        self.cli(error="window")
+        with self.assertRaisesRegex(ValueError, "window"):
+            d.check_permit(self.args, self.original)
+        self.assertEqual(d.read_record(self.path), self.original)
+        # A withdrawn grant still stops every launch inside the wider window.
+        d.save(self.target, dict(self.grant, renew_until=(self.now + timedelta(hours=24)).isoformat(),
+                                 status="revoked"))
+        with self.assertRaisesRegex(ValueError, "no active renewable grant"):
+            d.check_permit(self.args, self.original)
+
+
+def lane_report(text, path="releases/16/briefs/alpha.md"):
+    return dict(session="deploy", brief_sha256=lane_operative_sha256(text),
+                brief_sha256_legacy=hashlib.sha256(text.encode()).hexdigest(), brief_path=path)
+
+
+class ScopedBriefDigestTests(unittest.TestCase):
+    """A permit binds the brief's operative policy, so prose edits never lock a lane out."""
+
+    PATH = "releases/16/briefs/alpha.md"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.text = brief(state="running", go="granted").replace(
+            "## Roles", "## Roles\n\n- **Dispatcher:** `deploy`. Plans: 66. No cap on open writers and no cap on new starts.\n"
+                        "- **Programmatic dispatch:** on")
+        self.prose = self.text.replace("A fixture lane.", "A fixture lane, with a note and a fixed typo.")
+        self.operative = self.text.replace("Plans: 66.", "Plans: 66, 67.")
+        self.assertNotEqual(self.text, self.prose)
+        self.assertNotEqual(self.text, self.operative)
+        self.enterContext(patch.object(d, "ROOT", self.root))
+
+    def permit(self, digest):
+        return dict(session="deploy", brief_sha256=digest, activation="gp-12", expires="2099-01-01T00:00:00Z", cards={})
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True)
+
+    def commit(self, text, message):
+        (self.root / self.PATH).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / self.PATH).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", message)
+
+    def test_a_prose_edit_keeps_a_permit_and_an_operative_edit_names_what_moved(self):
+        permit = self.permit(lane_operative_sha256(self.text))
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.validate_permit(permit, lane_report(self.prose))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), self.assertRaisesRegex(ValueError, "brief"):
+                d.validate_permit(permit, lane_report(self.operative))
+        self.assertIn("dispatcher, plans, caps, routes, state or go changed", err.getvalue())
+
+    def test_a_permit_bound_to_the_whole_brief_survives_prose_edits_but_not_operative_ones(self):
+        self.git("init", "-q")
+        self.commit(self.text, "bind")
+        legacy = self.permit(hashlib.sha256(self.text.encode()).hexdigest())
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.validate_permit(legacy, lane_report(self.text))  # unchanged: the whole-text form still matches
+            self.commit(self.prose, "typo")
+            d.validate_permit(legacy, lane_report(self.prose))  # bridged through the revision it was bound to
+            self.commit(self.operative, "scope")
+            with self.assertRaisesRegex(ValueError, "brief"):
+                d.validate_permit(legacy, lane_report(self.operative))
+            # A permit bound to a digest no revision of the brief ever had is never bridged.
+            with self.assertRaisesRegex(ValueError, "brief"):
+                d.validate_permit(self.permit("0" * 64), lane_report(self.prose))
+
