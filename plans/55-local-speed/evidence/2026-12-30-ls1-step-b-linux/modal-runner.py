@@ -127,6 +127,57 @@ finally:
         server.kill()
 '''
 
+# CPU-only proof (run by preflight) that the throwaway pack the GPU facets author is
+# ADMITTED by the product loader inside the built image. The facets run driver.py,
+# which writes the pack with driver.write_pack and discovers it with
+# GenericPackHost(...).discover(); a pack the loader quarantines yields an empty
+# discover() and the facet dies with "IndexError: tuple index out of range". This
+# probe reproduces that admission on CPU and prints BOTH the discovered capability
+# ids/digests AND the loader's per-manifest error for anything skipped.
+_DISCOVERY_CHECK = r'''
+import json, os, sys
+from pathlib import Path
+
+sys.path.insert(0, "/opt/astrid-runtime")
+sys.path.insert(0, "/opt/ls1b")
+import driver  # noqa: E402  (the facet's own pack authoring + capture selection)
+
+report = {}
+root = Path("/root/ls1b-preflight")
+root.mkdir(parents=True, exist_ok=True)
+os.chmod(root, 0o700)
+os.environ.setdefault("ASTRID_RUNTIME_DATA_ROOT", str(root / "astrid-data"))
+
+pack = driver.write_pack(root, ext="png", artifact_type="image/png")
+report["pack_dir"] = str(pack)
+report["pack_files"] = sorted(path.relative_to(pack).as_posix() for path in pack.rglob("*"))
+
+from astrid.core.pack.loader import scan_pack_roots  # noqa: E402
+from astrid.core.execution.generic_host import (  # noqa: E402
+    GenericPackHost, component_load_failures,
+)
+
+scan = scan_pack_roots((pack,))
+report["scan_pack_ids"] = [p.id for p in scan.packs]
+report["scan_quarantined"] = [
+    {"pack_id": q.pack_id, "pack_dir": str(q.pack_dir), "error": q.error,
+     "import_violations": [
+         {"path": v.path, "line": v.line, "module": v.module, "code": v.code, "fix": v.fix}
+         for v in getattr(q, "import_violations", ())]}
+    for q in scan.quarantined
+]
+report["component_load_failures"] = component_load_failures([pack])
+
+capture_kind, capture = driver.select_pack_capture(pack)
+report["pack_capture"] = capture_kind
+host = GenericPackHost(pack_roots=[pack], pack_capture=capture)
+records = host.discover()
+report["discovered_ids"] = [r.id for r in records]
+report["capability_digests"] = {r.id: r.capability_digest for r in records}
+report["admitted"] = bool(records)
+print(json.dumps(report, indent=2, default=str))
+'''
+
 _common = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("git", "curl", "ffmpeg", "libgl1", "libglib2.0-0")
@@ -227,6 +278,13 @@ def preflight() -> str:
         report["conversion_rc"] = conv.returncode
         report["conversion"] = conv.stdout.strip()
         report["conversion_stderr_tail"] = conv.stderr.strip().splitlines()[-25:]
+        # CPU-only admission proof: the throwaway pack the facets author must be
+        # admitted by the loader, or every facet dies with an empty discover().
+        disc = subprocess.run([sys.executable, "-c", _DISCOVERY_CHECK],
+                              capture_output=True, text=True)
+        report["discovery_rc"] = disc.returncode
+        report["discovery"] = disc.stdout.strip()
+        report["discovery_stderr_tail"] = disc.stderr.strip().splitlines()[-25:]
     except BaseException:  # noqa: BLE001
         report["error"] = traceback.format_exc()
     text = json.dumps(report, indent=2)

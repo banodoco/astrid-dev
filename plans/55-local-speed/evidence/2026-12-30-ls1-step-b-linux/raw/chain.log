@@ -1,4 +1,4 @@
-=== chain start 2026-12-31T01:27:28Z pid=3004186 ===
+=== chain start 2026-12-31T03:44:34Z pid=3024144 ===
 --- step preflight (attempt 1): omp-modal-python modal-runner.py --preflight-only ---
 --- credential probe ok (attempt 1) ---
 {
@@ -7,12 +7,25 @@
   "probe_stderr_tail": [],
   "comfyui_revision": "6bfaacc67c2103481e5f0c84d75257cd0581d86a",
   "vibecomfy_revision": "5ec3c25fb5641e12d2a2ca29dfd9915563ef4902",
-  "astrid_runtime_revision": "e3abe421799b78b65800594d7ac1c266b172e768"
+  "astrid_runtime_revision": "e3abe421799b78b65800594d7ac1c266b172e768",
+  "conversion_rc": 0,
+  "conversion": "{\"object_info_classes\": 960, \"image\": {\"nodes\": 7, \"sample_class_types\": [\"CLIPTextEncode\", \"CheckpointLoaderSimple\", \"EmptyLatentImage\", \"KSampler\", \"SaveImage\", \"VAEDecode\"], \"unnamed_widget_inputs\": []}, \"video\": {\"nodes\": 11, \"sample_class_types\": [\"CLIPLoader\", \"CLIPTextEncode\", \"CreateVideo\", \"EmptyHunyuanLatentVideo\", \"KSampler\", \"ModelSamplingSD3\"], \"unnamed_widget_inputs\": []}, \"prompt_accepted\": true}",
+  "conversion_stderr_tail": [],
+  "discovery_rc": 0,
+  "discovery": "{\n  \"pack_dir\": \"/root/ls1b-preflight/ls1b\",\n  \"pack_files\": [\n    \"actions\",\n    \"actions/comfy_runner.py\",\n    \"pack.yaml\"\n  ],\n  \"scan_pack_ids\": [\n    \"ls1b\"\n  ],\n  \"scan_quarantined\": [],\n  \"component_load_failures\": [],\n  \"pack_capture\": \"portable\",\n  \"discovered_ids\": [\n    \"ls1b.run\"\n  ],\n  \"capability_digests\": {\n    \"ls1b.run\": \"sha256:31ee0d281334441afd890e0e6c36fe31ee2d70db2b53d4c4f3b17cef603ef650\"\n  },\n  \"admitted\": true\n}",
+  "discovery_stderr_tail": []
 }
 --- step preflight attempt=1 exit=0 ---
 --- step image (attempt 1): omp-modal-python modal-runner.py --facet image --out raw/image.json ---
 --- credential probe ok (attempt 1) ---
-{"wrote": "raw/image.json", "bytes": 15667}
+{"wrote": "raw/image.json", "bytes": 157669}
 --- step image attempt=1 exit=0 ---
 --- step video (attempt 1): omp-modal-python modal-runner.py --facet video --out raw/video.json ---
 --- credential probe ok (attempt 1) ---
+{"wrote": "raw/video.json", "bytes": 157994}
+--- step video attempt=1 exit=0 ---
+--- step image2 (attempt 1): omp-modal-python modal-runner.py --facet image --out raw/image2.json ---
+--- credential probe ok (attempt 1) ---
+{"wrote": "raw/image2.json", "bytes": 157673}
+--- step image2 attempt=1 exit=0 ---
+=== chain done 2026-12-31T03:53:53Z ===
