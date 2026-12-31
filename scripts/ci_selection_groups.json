@@ -351,6 +351,7 @@
         "scripts/test_baseline_diff.py",
         "scripts/test_ci_compare.py",
         "scripts/test_codex_cloud.py",
+        "scripts/test_otto_setup_repin.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_sweep_check.py"
       ]
