@@ -526,6 +526,90 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["candidates"], report["attention"]),
                          ([("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], [note]))
 
+    def test_a_short_retry_ruling_drives_the_real_queue_and_dispatch_to_exactly_one_successor(self):
+        """The documented `{"retry_after": holder}` rides on the card's READY grant, so the card must clear the spent
+        delivery fence on that explicit intent alone, and on nothing looser."""
+        holder = "dependable-125-RS1.18-e1"
+        self.retry_setup()
+        permit = self.grant_ready()
+        self.stub(d.dev, "_dev_holder_chain", [(holder, 1)])  # the board released the predecessor
+        d.record(self.args.state_dir, self.job, "BLOCKED", head_sha="b" * 40)  # the released, spent predecessor
+        note = f"SPENT [125] RS1.18: spent delivery awaiting review/reconcile: not new work ({holder} BLOCKED)"
+
+        def queued(**overlays):
+            report = d.queue(self.args, dict(permit, overlays=overlays))
+            return [card for _, card, _ in report["candidates"]], report["attention"]
+
+        # no ruling, an overlay of another holder, or one that is not a retry: the delivery stays spent
+        for overlays in ({}, {"125/RS1.18": {"retry_after": "dependable-125-RS1.18-e9"}},
+                         {"125/RS1.18": {"timeout_minutes": 30}}, {"125/RS1.19": {"retry_after": holder}}):
+            with self.subTest(overlays=overlays):
+                cards, attention = queued(**overlays)
+                self.assertNotIn("RS1.18", cards)
+                self.assertIn(note, attention)
+        # the short retry that names the very holder that spent it
+        cards, attention = queued(**{"125/RS1.18": {"retry_after": holder}})
+        self.assertIn("RS1.18", cards)
+        self.assertNotIn(note, attention)
+
+        # dispatch: exactly one successor, started under the next holder number
+        permit = dict(permit, overlays={"125/RS1.18": {"retry_after": holder}}, approvals={"125/RS1.18": "9300"},
+                      oneoffs={"125/RS1.18": {"retry_after": holder}})
+        job = d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        self.assertEqual((job.holder, job.approval, job.one_off), ("dependable-125-RS1.18-e2", "9300", {"retry_after": holder}))
+        # an active predecessor refuses, and a withdrawn ruling leaves a plain READY grant that no retry can use
+        d.record(self.args.state_dir, replace(self.job, holder="dependable-125-RS1.18-e2"), "RUNNING")
+        with self.assertRaisesRegex(ValueError, "archive it before a retry"):
+            d.prepare("125/RS1.18", "EMBER", permit, self.args)
+        (self.args.state_dir / "dependable-125-RS1.18-e2.json").unlink()
+        withdrawn = dict(permit, overlays={}, approvals={}, oneoffs={})
+        self.assertNotIn("RS1.18", [c for _, c, _ in d.queue(self.args, withdrawn)["candidates"]])
+
+    def test_a_retry_started_by_a_tick_is_continued_by_the_next_tick_after_its_ruling_is_gone(self):
+        holder = "dependable-125-RS1.18-e1"
+        self.retry_setup()
+        base = self.grant_ready()
+        self.stub(d.dev, "_dev_holder_chain", [(holder, 1)])
+        d.record(self.args.state_dir, self.job, "BLOCKED", head_sha="b" * 40)
+        self.args.plan = None
+        ruling = dict(base, overlays={"125/RS1.18": {"retry_after": holder}}, approvals={"125/RS1.18": "9300"},
+                      oneoffs={"125/RS1.18": {"retry_after": holder}})
+        # tick 1: the real queue admits the short retry and the real dispatch claims exactly one successor
+        claim = self.stub(d, "claim", "progress-url")
+        run = self.stub(d, "run_one", side_effect=lambda job, *a, **k: dict(status="PROOF_PENDING", holder=job.holder))
+        self.args.execute.write_text(json.dumps(ruling))
+        self.args.limit = 1
+        with contextlib.redirect_stderr(io.StringIO()):
+            report = d.tick(self.args)
+        claim.assert_called_once()
+        started, = claim.call_args.args[0]
+        self.assertEqual((started.holder, started.approval, started.one_off, report["skipped"]),
+                         ("dependable-125-RS1.18-e2", "9300", {"retry_after": holder}, []))
+        # that attempt reached PROOF_PENDING; its ruling is spent and gone from the board
+        d.record(self.args.state_dir, started, "PROOF_PENDING", worker_base=started.expected_base, worker_sha="b" * 40,
+                 base_sha=started.expected_base, head_sha="b" * 40, branch="task/125/RS1.18",
+                 selectors="test_check_docs.py", workflow=".github/workflows/focused-proof.yml", run_attempt=1,
+                 run_id=7, run_url=f"https://github.com/{started.spec.repo}/actions/runs/7",
+                 proof_deadline="2099-01-01T00:00:00+00:00", authority=started.authority)
+        poll = self.stub(d, "proof_step", dict(status="READY-PROOF", proof_state="success"))
+        claim.reset_mock()
+        self.args.execute.write_text(json.dumps(base))  # tick 2: no ruling, nothing overlaid
+        with contextlib.redirect_stderr(io.StringIO()):
+            report = d.tick(self.args)
+        # only the recorded attempt continues, under exactly the grant it started with; nothing new starts
+        poll.assert_called_once()
+        self.assertEqual(poll.call_args.args[0].authority, started.authority)
+        claim.assert_not_called()
+        self.assertEqual(report["proofs"], [dict(status="READY-PROOF", proof_state="success")])
+        # a receipt of another holder does not borrow it: its recorded grant names someone else's retry
+        other = d.holder_receipt(self.args.state_dir, started)
+        d.save(self.args.state_dir / (started.holder + ".json"), dict(other, one_off={"retry_after": "dependable-125-RS1.18-e9"}))
+        poll.reset_mock()
+        with contextlib.redirect_stderr(io.StringIO()):
+            report = d.tick(self.args)
+        poll.assert_not_called()
+        self.assertTrue(any("original authority, card or proof scope changed" in hold for hold in report["holds"]), report["holds"])
+
     def test_empty_queue_changed_assignment_refuses(self):
         self.stub(d, "current")
 
