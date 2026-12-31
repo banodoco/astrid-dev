@@ -67,6 +67,86 @@ def report_line(text):
     return fields, line
 
 
+# Compact typed handoff deltas. One line per receipt of the two handoffs Core's `otto pulse` measures
+# (`dispatch`, `decision`), carried in the hourly lane STATUS so a manager board Pulse does not read is still
+# seen through the lane board. The fields are `otto.pulse_events.HandoffReceipt`'s, one for one:
+#   handoff: <task:plan/card> <stage> <phase> <UTC> [ref=<URL>] [by=<actor>] [run=..] [chain=..] [head=<sha>]
+#            [after=<UTC>] [deadline=<UTC>] [pause=<kind>] [draft] [edited]
+# `at` is the original provider's time, `ref` the original comment, `after` the instant a conditional order's
+# stated prerequisites cleared, `draft` an inspection-less draft (`qualifies` false) and `edited` an unverified
+# receipt (`verified` false). A mirror is a *reported* projection of receipts the lane already read; it is never
+# an independent verification and the original `ref` stays the evidence.
+HANDOFF_STAGES = ("dispatch", "decision")
+HANDOFF_PHASES = ("open", "close", "end", "pause", "resume")
+PAUSE_KINDS = ("dependency", "authorization", "custody", "deferral", "gpu", "review")
+HANDOFF_LIMIT = 6
+HANDOFF_TASK = r"task:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*"
+HANDOFF = re.compile(rf"^handoff: ({HANDOFF_TASK}) ({'|'.join(HANDOFF_STAGES)}) "
+                     rf"({'|'.join(HANDOFF_PHASES)}) ({UTC})((?: (?:[a-z]+=\S+|draft|edited))*)$")
+_HANDOFF_KEYS = {"ref": "ref", "by": "actor", "run": "run", "chain": "chain", "head": "head",
+                 "after": "after", "deadline": "deadline", "pause": "pause"}
+
+
+def _handoff(line):
+    match = HANDOFF.fullmatch(line)
+    if not match:
+        raise ValueError(f"invalid handoff delta: {line[:80]!r}")
+    task, stage, phase, at, rest = match.groups()
+    found = dict(task=task, stage=stage, phase=phase, at=_utc(at), ref="", actor="", run="", chain="",
+                 head="", pause="", after="", deadline="", qualifies=True, verified=True)
+    for token in rest.split():
+        if token == "draft":
+            found["qualifies"] = False
+        elif token == "edited":
+            found["verified"] = False
+        else:
+            key, _, value = token.partition("=")
+            if key not in _HANDOFF_KEYS or found[_HANDOFF_KEYS[key]]:
+                raise ValueError(f"invalid or repeated handoff field {key!r}")
+            found[_HANDOFF_KEYS[key]] = value
+    for key in ("after", "deadline"):
+        if found[key]:
+            found[key] = _utc(found[key])
+    if found["ref"] and not re.fullmatch(URL, found["ref"]):
+        raise ValueError("handoff ref must be the original comment's https URL")
+    if found["pause"] and (found["phase"] not in ("pause", "resume") or found["pause"] not in PAUSE_KINDS):
+        raise ValueError(f"handoff pause must be one of {', '.join(PAUSE_KINDS)} on a pause or resume")
+    if (found["after"] or found["deadline"]) and found["phase"] != "open":
+        raise ValueError("after and deadline belong to an opening handoff receipt")
+    if not found["qualifies"] and not (found["stage"] == "decision" and found["phase"] == "open"):
+        raise ValueError("draft marks only a decision opening")
+    return found
+
+
+def _utc(value):
+    return instant(value).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_handoffs(text):
+    """The typed handoff deltas of a STATUS, as `HandoffReceipt` keyword arguments, in written order.
+
+    A malformed, repeated or surplus line is refused, never skipped: the STATUS must say what it means."""
+    lines = [line for line in text.splitlines() if line.startswith("handoff:")]
+    if len(lines) > HANDOFF_LIMIT:
+        raise ValueError(f"at most {HANDOFF_LIMIT} handoff deltas per STATUS, carry the rest to the next hour")
+    found = [_handoff(line) for line in lines]
+    keys = [(item["task"], item["stage"], item["phase"], item["ref"] or item["at"], item["head"]) for item in found]
+    if len(set(keys)) != len(keys):
+        raise ValueError("duplicate handoff delta")
+    return found
+
+
+def render_handoff(task, stage, phase, at, *, ref="", actor="", run="", chain="", head="", pause="",
+                   after="", deadline="", qualifies=True, verified=True, **_):
+    """The one STATUS line for a receipt, parseable by `parse_handoffs` back to the same fields."""
+    fields = [("ref", ref), ("by", actor), ("run", run), ("chain", chain), ("head", head),
+              ("after", after and _utc(after)), ("deadline", deadline and _utc(deadline)), ("pause", pause)]
+    tail = "".join(f" {key}={value}" for key, value in fields if value)
+    line = f"handoff: {task} {stage} {phase} {_utc(at)}{tail}{'' if qualifies else ' draft'}{'' if verified else ' edited'}"
+    _handoff(line)
+    return line
+
+
 def receipts(text):
     """Return one attributable result per task, stage and artifact."""
     evidence = parse_evidence(text)
@@ -99,10 +179,15 @@ def prepare(text, *, slot=None, state=None, next_at=None, ack=None):
                               ack=[] if ack in (None, "none") else ack.split(","), next_at=minute(next_at))
         text = f"{line}\n{text}"
     fields, line = report_line(text)
+    handoff_problems = []
+    try:
+        parse_handoffs(text)
+    except ValueError as error:
+        handoff_problems.append(str(error))
     if not text.startswith("check-in:"):
         raise ValueError("put the terminal check-in line first, before any CLAIM or prose")
     text = line + text[len(text.splitlines()[0]):]
-    problems = lint_checkin(text)
+    problems = lint_checkin(text) + handoff_problems
     if fields["did"] != len(refs):
         problems.append("did must equal distinct did-ref entries")
     if fields["blocked"] != len(blockers):

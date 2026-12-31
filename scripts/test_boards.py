@@ -718,6 +718,162 @@ class ScheduledReportTest(unittest.TestCase):
         self.assertEqual(git("rev-parse", "HEAD"), sha)
 
 
+HOLDER = "steerable-motion-157-LM-1-1"
+LANE = "https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-"
+CARD = "https://github.com/banodoco/astrid-dev/issues/6775#issuecomment-"
+
+
+def board_comment(cid, when, kind, sender, *, reply_to="", message_id="", body=""):
+    """A mailbox comment as GitHub returns it, with its own native comment id and provider time."""
+    header = (f"run: r18-steerable-motion\nfrom: {sender}\nfrom_session: {sender}\nto: all\ntype: {kind}\n"
+              + (f"reply_to: {reply_to}\n" if reply_to else "") + (f"message_id: {message_id}\n" if message_id else ""))
+    return {"id": cid, "created_at": when, "html_url": f"{CARD}{cid}", "body": f"{header}\n{body}"}
+
+
+def lm1_board():
+    """Plan 157's manager board #6775, as read (31 Dec 2026): reservation -> READY-PROOF (no message_id,
+    a draft held for the lane join) -> ACCEPT, each replying to its predecessor by native comment id."""
+    return [
+        board_comment(8251746983, "2026-12-31T10:44:56Z", "STATUS", "steerable-motion-orchestrator", message_id="m-157-1",
+                      body=f"RESERVATION LM-1 holder: {HOLDER}\n\n<!-- otto:plan:157:task:LM-1:holder:{HOLDER} -->"),
+        board_comment(8251991500, "2026-12-31T10:55:52Z", "READY-PROOF", HOLDER, reply_to="8251746983",
+                      body="READY-PROOF LM-1\n\nhead: a57e555f0a1b2c3d4e5f60718293a4b5c6d7e8f9\ndraft: #135\nhandoff: lane join"),
+        board_comment(8254222674, "2026-12-31T12:39:39Z", "ACCEPT", "steerable-motion-orchestrator", reply_to="8251991500",
+                      body="ACCEPT LM-1"),
+    ]
+
+
+class HandoffDeltaTest(unittest.TestCase):
+    """Compact typed handoff deltas in the hourly lane STATUS: Core Pulse sees a manager board through #4869."""
+
+    ORDER = dict(task="task:157/LM-1", stage="dispatch", phase="open", at="2026-12-31T02:30:21Z",
+                 ref=f"{LANE}8241874282", actor="release-19-lead", after="2026-12-31T02:35:46Z")
+    STATUS = ("RIGHT: LM-1 reserved, proof submitted and accepted\nWRONG: none\nNOW: LM-2 next\nLAST: 12:39 ACCEPT\n"
+              "0-1h window · healthy\n")
+
+    def posts(self, comments=None):
+        import otto_dev
+
+        return otto_dev._dev_board_posts(comments if comments is not None else lm1_board())
+
+    def status(self, receipts):
+        import board_progress
+
+        lines = "\n".join(board_progress.render_handoff(**item) for item in receipts)
+        return board_progress.prepare(f"{self.STATUS}{lines}\n", slot="steerable-motion@2026-12-31T12:00Z",
+                                      state="ok", next_at="2026-12-31T13:00:00Z")
+
+    def test_the_real_6775_chain_projects_through_4869_with_exact_clocks(self):
+        import board_progress
+        import task_flow
+
+        # Ordinary Pulse never reads the manager board: #6775 is in no review binding.
+        self.assertNotIn("6775", (Path(__file__).resolve().parents[1] / "pulse-reviews.toml").read_text())
+        projected = task_flow.project_handoffs(self.posts(), 157)
+        self.assertEqual([(i["stage"], i["phase"], i["ref"][-10:], i["at"]) for i in projected],
+                         [("dispatch", "close", "8251746983", "2026-12-31T10:44:56Z"),
+                          ("decision", "open", "8251991500", "2026-12-31T10:55:52Z"),
+                          ("decision", "close", "8254222674", "2026-12-31T12:39:39Z")])
+        self.assertEqual({i["chain"] for i in projected}, {"8251746983"})
+        self.assertEqual(projected[1]["head"], "a57e555f0a1b2c3d4e5f60718293a4b5c6d7e8f9")
+        self.assertTrue(projected[1]["qualifies"], "a draft with an explicit inspection handoff qualifies")
+        self.assertEqual({i["actor"] for i in projected}, {"steerable-motion-orchestrator", HOLDER})
+
+        # The lane's STATUS carries the lead order it read from #4869 plus those deltas, and its writer accepts them.
+        text = self.status([self.ORDER, *projected])
+        parsed = board_progress.parse_handoffs(text)
+        self.assertEqual(len(parsed), 4)
+        self.assertEqual([i["ref"] for i in parsed][:2], [f"{LANE}8241874282", f"{CARD}8251746983"])
+        clocks = {(task, stage): text for task, stage, text in task_flow.handoff_clocks(parsed)}
+        self.assertTrue(clocks[("task:157/LM-1", "dispatch")].startswith("8:09:10 (released 2026-12-31T02:35:46Z"))
+        self.assertTrue(clocks[("task:157/LM-1", "decision")].startswith("1:43:47 "))
+        # Measured from the order itself instead of its conditional release it is 8:14:35.
+        unconditional = [dict(i, after="") for i in parsed]
+        self.assertTrue(dict(((t, s), x) for t, s, x in task_flow.handoff_clocks(unconditional))
+                        [("task:157/LM-1", "dispatch")].startswith("8:14:35 "))
+
+    def test_the_status_lines_are_core_handoff_receipts_one_for_one(self):
+        import board_progress
+        import task_flow
+
+        try:
+            from otto.pulse_events import HandoffReceipt
+            from otto.pulse_flow import drag_bottlenecks
+        except ImportError:
+            self.skipTest("the pinned Otto predates HandoffReceipt (otto#1372)")
+        parsed = board_progress.parse_handoffs(self.status([self.ORDER, *task_flow.project_handoffs(self.posts(), 157)]))
+        receipts = [HandoffReceipt(**item) for item in parsed]
+        end = datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc)
+        found = {row.drag.stage: row.drag for row in drag_bottlenecks(receipts, end=end)}
+        self.assertEqual((found["dispatch"].gross_s, found["decision"].gross_s), (29350, 6227))
+
+    def test_an_unprojected_or_half_projected_board_is_unknown_never_invented_precision(self):
+        import task_flow
+
+        self.assertEqual(task_flow.project_handoffs(self.posts([]), 157), [])
+        self.assertEqual(task_flow.handoff_clocks([]), [])
+        projected = task_flow.project_handoffs(self.posts(), 157)
+        # No order projected: dispatch has an exit and no opening, so no clock.
+        rows = {stage: text for _, stage, text in task_flow.handoff_clocks(projected)}
+        self.assertEqual(rows["dispatch"], "unknown (no verified opening projected)")
+        # The proof without its verdict is open to the read, never a number it never measured.
+        proof = [i for i in projected if i["phase"] != "close" or i["stage"] == "dispatch"]
+        self.assertEqual(dict((s, t) for _, s, t in task_flow.handoff_clocks(proof))["decision"],
+                         "unknown (no exit projected)")
+        now = datetime(2026, 12, 31, 12, 55, 52, tzinfo=timezone.utc)
+        self.assertEqual(dict((s, t) for _, s, t in task_flow.handoff_clocks(proof, now))["decision"],
+                         "open 2:00:00 (no exit projected)")
+        # A bare draft opens nothing, and an edited receipt counts for nothing it asserts.
+        draft = [dict(i, qualifies=False) if i["phase"] == "open" and i["stage"] == "decision" else i for i in projected]
+        self.assertEqual(dict((s, t) for _, s, t in task_flow.handoff_clocks(draft))["decision"],
+                         "unknown (no verified opening projected)")
+        edited = [dict(i, verified=False) for i in projected]
+        self.assertTrue(all("unknown" in t for _, _, t in task_flow.handoff_clocks(edited)))
+        # A post with no URL, a prose verdict and an unrelated reply project nothing.
+        comments = lm1_board()
+        comments[2]["body"] = comments[2]["body"].replace("type: ACCEPT", "type: STATUS")
+        comments[1].pop("html_url")
+        kinds = [(i["stage"], i["phase"]) for i in task_flow.project_handoffs(self.posts(comments), 157)]
+        self.assertEqual(kinds, [("dispatch", "close")])
+
+    def test_a_malformed_surplus_or_duplicate_delta_is_refused_by_the_status_writer(self):
+        import board_progress
+
+        good = board_progress.render_handoff(**self.ORDER)
+        for name, extra in {
+                "a bad stage": "handoff: task:157/LM-1 merge open 2026-12-31T02:30:21Z",
+                "a bad time": "handoff: task:157/LM-1 dispatch open yesterday",
+                "a free-text ref": "handoff: task:157/LM-1 dispatch close 2026-12-31T10:44:56Z ref=see-board",
+                "a pause that is no kind": "handoff: task:157/LM-1 dispatch pause 2026-12-31T10:44:56Z pause=lunch",
+                "an after on an exit": "handoff: task:157/LM-1 dispatch close 2026-12-31T10:44:56Z after=2026-12-31T10:00:00Z",
+                "a duplicate": good,
+                "seven lines": "\n".join(f"handoff: task:157/LM-{n} dispatch open 2026-12-31T02:30:2{n}Z" for n in range(7))}.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                board_progress.prepare(f"{self.STATUS}{good}\n{extra}\n", slot="s@2026-12-31T12:00Z", state="ok",
+                                       next_at="2026-12-31T13:00:00Z")
+        # A STATUS with no deltas is unchanged, and a hold names its kind.
+        self.assertTrue(board_progress.prepare(self.STATUS, slot="s@2026-12-31T12:00Z", state="ok",
+                                               next_at="2026-12-31T13:00:00Z").startswith("check-in:"))
+        hold = board_progress.render_handoff("task:157/LM-1", "dispatch", "pause", "2026-12-31T05:00:00Z",
+                                             ref=f"{LANE}1", pause="dependency")
+        self.assertEqual(board_progress.parse_handoffs(hold)[0]["pause"], "dependency")
+
+    def test_task_flow_renders_the_reported_projection_for_a_lane_from_boards_already_read(self):
+        import task_flow
+
+        lane = {"name": "steerable-motion", "free": 0, "ready": 0, "cap": 3, "states": [], "plans": {},
+                "last_start": None, "last_accept": None, "started": 0, "proofs": 0, "accepted": 0,
+                "released": 0, "claim_to_proof": [], "proof_to_merge": [], "proof_waits": [], "open": 0,
+                "handoffs": task_flow.project_handoffs(self.posts(), 157)}
+        now = datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc)
+        text = "\n".join(task_flow.render_lane(lane, now, 3))
+        self.assertIn("reported projection, not independently verified", text)
+        self.assertIn("decision: 1:43:47", text.replace("task:157/LM-1 ", ""))
+        self.assertIn("handoff: task:157/LM-1 decision close 2026-12-31T12:39:39Z", text)
+        quiet = "\n".join(task_flow.render_lane(dict(lane, handoffs=[]), now, 3))
+        self.assertNotIn("handoff", quiet)
+
+
 class ResetReservedTest(unittest.TestCase):
     """`reset-reserved` clears exactly the orphan a send left between reserve and attempt (#5476)."""
 
