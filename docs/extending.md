@@ -30,7 +30,8 @@ Test shared fixes in Otto and run the affected Astrid-dev checks in this environ
 Record both Git revisions and any local changes with the evidence.
 
 Use a separate clean environment and `bash env/otto-setup.sh` without arguments for the version in
-`otto.toml`. CI, live dispatch and installed qualification keep that pinned path.
+`otto.toml`. That shared venv refuses a commit change from a sibling checkout: pass `--allow-repin` deliberately.
+CI, live dispatch and installed qualification keep that pinned path.
 Editable checks do not qualify a release or change the consumer pin.
 
 ## Add a check
