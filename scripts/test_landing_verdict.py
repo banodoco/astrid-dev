@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import re
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -17,8 +18,13 @@ HERE = Path(__file__).resolve().parent
 
 
 def load(name, path):
+    """Load a script once per process, as the scripts load each other, so one module family serves them all."""
+    known = sys.modules.get(name)
+    if known is not None and Path(known.__file__).resolve() == Path(path).resolve():
+        return known
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -112,7 +118,7 @@ class FakeGh:
         q = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
         parts = bare.split("/")
         w = self.w
-        if bare == f"repos/{REPO}/pulls/7":
+        if bare in (f"repos/{REPO}/pulls/7", f"repos/{REPO}/pulls/8"):
             return {"state": w.get("state", "open"), "draft": False, "base": {"ref": "release/19/main", "sha": OLD},
                     "head": {"sha": H}}
         if bare == f"repos/{REPO}/git/ref/heads/release/19/main":
@@ -127,8 +133,13 @@ class FakeGh:
                 raise cc.GhError("gh api: HTTP 404 Not Found")
             return {"content": base64.b64encode(w["contents"][key].encode()).decode()}
         if bare == f"repos/{REPO}/actions/runs":
-            return {"workflow_runs": [self.run(i) for i, r in w["runs"].items() if r["sha"] == q["head_sha"]
-                                      and (not q.get("branch") or r.get("branch") == q["branch"])]}
+            # newest first and paged, as GitHub lists them
+            found = sorted((self.run(i) for i, r in w["runs"].items() if r["sha"] == q["head_sha"]
+                            and (not q.get("branch") or r.get("branch") == q["branch"])),
+                           key=lambda r: (r["created_at"], r["id"]), reverse=True)
+            per, page = int(q.get("per_page", 30)), int(q.get("page", 1))
+            return {"total_count": len(found) + w.get("unreadable_runs", 0),
+                    "workflow_runs": found[(page - 1) * per: page * per]}
         if parts[3:5] == ["actions", "runs"] and parts[-1] == "artifacts":
             rid = int(parts[5])
             return {"artifacts": [{"id": rid * 1000 + i, "name": n, "expired": False,
@@ -1035,6 +1046,28 @@ class Findings(unittest.TestCase):
         w["runs"][202] = dict(w["runs"][200], sha=OLD)
         self.refused(self.verdict(w, base_runs=(202,)), "missing_coverage", "not the pinned")
 
+    def fillers(self, w, n, *, sha, event, branch=None, created="2026-12-31T12:00:00Z", first=300):
+        """`n` newer, job-less runs of another workflow for `sha`: they fill the first pages of GitHub's newest-first list."""
+        for i in range(first, first + n):
+            w["runs"][i] = {"sha": sha, "event": event, "workflow_file": "filler.yml", "workflow": 77, "created": created,
+                            "jobs": [], **({"branch": branch} if branch else {})}
+
+    def test_a_passing_witness_on_the_second_page_of_the_base_runs_still_defeats_inheritance(self):
+        w = self.base_with_witness()  # run 200 passed t::bad; run 201 failed it
+        self.fillers(w, 101, sha=B, event="push", branch="release/19/main")  # 101 newer runs: 200 and 201 are on page 2
+        listing = FakeGh(w).api(f"repos/{REPO}/actions/runs?head_sha={B}&per_page=100&page=1")["workflow_runs"]
+        self.assertNotIn(200, [r["id"] for r in listing])  # the witness really is past the first page
+        ev = self.verdict(w)
+        self.refused(ev, "new_failure")
+        self.assertEqual(ev["comparison"]["unit shard (ubuntu-latest)"]["new"], ["t::bad"])
+        self.assertIn(200, ev["tuple"]["run_ids"]["base"])
+
+    def test_a_run_listing_larger_than_what_could_be_read_is_refused_never_used_short(self):
+        w = self.base_with_witness()
+        w["unreadable_runs"] = 3
+        with self.assertRaisesRegex(lv.Refusal, "lists .* runs .* could be read"):
+            self.verdict(w)
+
     def test_an_earlier_attempt_of_the_same_base_run_is_a_witness_too(self):
         w = world(candidate=candidate_jobs(failed=("t::bad",)), base=base_jobs(failed=("t::bad",)))
         w["runs"][201]["attempt"] = 2
@@ -1245,6 +1278,24 @@ class Publish(unittest.TestCase):
                                        "workflow": 555, "workflow_file": "unrelated.yml", "jobs": []}
         self.assertEqual(pub.publish(FakePublisherApi(B, H, runs=other_workflow), evidence)["conclusion"], "success")
 
+    def test_a_newer_run_on_the_second_page_of_the_head_runs_still_supersedes_the_evidence(self):
+        evidence = self.evidence()
+        w = world()
+        for i in range(300, 401):  # 101 newest runs of another workflow push the newer same-workflow run to page 2
+            w["runs"][i] = {"sha": H, "event": "pull_request", "workflow_file": "filler.yml", "workflow": 77,
+                            "created": "2026-12-31T12:00:00Z", "jobs": []}
+        w["runs"][105] = {"sha": H, "event": "pull_request", "created": "2026-12-31T11:00:00Z", "workflow": 101,
+                          "jobs": candidate_jobs(failed=("t::bad",))}
+        first_page = FakeGh(w).api(f"repos/{REPO}/actions/runs?head_sha={H}&per_page=100&page=1")["workflow_runs"]
+        self.assertNotIn(105, [r["id"] for r in first_page])
+        api = FakePublisherApi(B, H, runs=w)
+        body = pub.publish(api, evidence)
+        self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]),
+                         ("failure", "verdict_reason=waiting_for_evidence"))
+        w["unreadable_runs"] = 2
+        with self.assertRaises(lv.Refusal):
+            pub.publish(FakePublisherApi(B, H, runs=w), evidence)  # a truncated listing is never taken as "nothing newer"
+
     def test_evidence_that_does_not_describe_one_consistent_run_set_is_refused(self):
         good = self.evidence()
         forged = copy.deepcopy(good)
@@ -1437,7 +1488,6 @@ class Sweep(unittest.TestCase):
 
     def setUp(self):
         self.sweeper = load("sweep_landing_verdicts", HERE / "sweep_landing_verdicts.py")
-        self.sweeper.lv, self.sweeper.pub = lv, pub  # one module family, so the fakes' error classes are the script's
         self.policy = copy.deepcopy(POLICY)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -1517,6 +1567,56 @@ class Sweep(unittest.TestCase):
                            "external_id": "forged", "output": {"summary": "verdict_reason=ok"}})
         self.assertIsNone(self.latest(api))
         self.assertEqual(self.run_sweep(api)[0]["action"], "posted")
+
+    def test_the_scripts_share_one_module_family_so_one_scripts_errors_are_the_others(self):
+        self.assertIs(self.sweeper.lv, lv)
+        self.assertIs(self.sweeper.pub, pub)
+        self.assertIs(pub.lv, lv)
+        self.assertIs(self.sweeper.pub.lv.cc.GhError, self.sweeper.lv.cc.GhError)
+        import subprocess  # a fresh process loading the script alone, as the workflow runs it
+        code = ("import importlib.util, sys; sys.path.insert(0, %r)\n"
+                "spec = importlib.util.spec_from_file_location('sweep', %r); m = importlib.util.module_from_spec(spec)\n"
+                "spec.loader.exec_module(m)\n"
+                "assert m.pub.lv is m.lv and m.pub.lv.cc.GhError is m.lv.cc.GhError, 'dual module copies'\n"
+                % (str(HERE), str(HERE / "sweep_landing_verdicts.py")))
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_failed_publisher_read_on_one_pull_request_does_not_stop_a_stale_success_on_another_being_withdrawn(self):
+        api = FakePublisherApi(B, H)
+        api.listing = [{"number": 7, "draft": False, "head": {"sha": H}, "base": {"ref": "release/19/main"}}]
+        self.assertEqual(self.run_sweep(api)[0]["action"], "posted")
+        self.assertEqual(self.latest(api)["conclusion"], "success")
+        # pull request 8 is read first and the publisher's own read of it fails; 7's success is now stale
+        api.listing = [{"number": 8, "draft": False, "head": {"sha": H}, "base": {"ref": "release/19/main"}},
+                       {"number": 7, "draft": False, "head": {"sha": H}, "base": {"ref": "release/19/main"}}]
+        get = api.get
+
+        def failing(path):
+            if path == f"repos/{REPO}/pulls/8":
+                raise self.sweeper.pub.lv.cc.GhError("HTTP 502 reading pull request 8 (publisher side)")
+            return get(path)
+        api.get = failing
+        records = self.run_sweep(api, world(candidate=candidate_jobs(failed=("t::bad", "t::fresh"))))
+        by_pr = {r["pr"]: r for r in records}
+        self.assertIn("HTTP 502", by_pr[8]["action"])
+        self.assertEqual((by_pr[7]["action"], by_pr[7]["verdict_reason"]), ("posted", "new_failure"))
+        self.assertEqual(self.latest(api)["conclusion"], "failure")  # the stale success is withdrawn
+        api.get = get
+        # anything else that goes wrong with one pull request is also that pull request's error, not the sweep's
+        api.get = lambda path: (_ for _ in ()).throw(RuntimeError("boom")) if path == f"repos/{REPO}/pulls/8" else get(path)
+        records = self.run_sweep(api, world(candidate=candidate_jobs(failed=("t::bad", "t::fresh"))))
+        self.assertEqual([(r["pr"], r["action"].split(":")[0]) for r in records], [(8, "error"), (7, "unchanged")])
+        self.assertIn("RuntimeError: boom", records[0]["action"])
+
+    def test_one_repositorys_failed_pull_request_listing_does_not_hide_the_others(self):
+        self.policy["repositories"]["o/other"] = copy.deepcopy(self.policy["repositories"][REPO])
+        api = FakePublisherApi(B, H)
+        get = api.get
+        api.get = lambda path: (_ for _ in ()).throw(lv.cc.GhError("HTTP 500 listing o/other")) \
+            if path.startswith("repos/o/other/pulls?") else get(path)
+        records = self.run_sweep(api)
+        self.assertEqual([(r["repo"], r["action"].split(":")[0]) for r in records], [("o/other", "error"), (REPO, "posted")])
 
     def test_only_open_non_draft_pull_requests_into_a_landing_branch_are_swept_and_one_failure_does_not_stop_the_rest(self):
         api = FakePublisherApi(B, H)

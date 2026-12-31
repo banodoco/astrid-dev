@@ -47,8 +47,15 @@ _HERE = Path(__file__).resolve().parent
 
 
 def _load(name, path):
+    """Load a sibling script once per process: every script that needs `name` gets the same module object, so the exception
+    classes one raises are the ones another catches."""
+    path = Path(path).resolve()
+    known = sys.modules.get(name)
+    if known is not None and Path(getattr(known, "__file__", "") or "").resolve() == path:
+        return known
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -197,11 +204,31 @@ def _with_earlier_attempts(gh, repo, run):
     return [read_run(gh, repo, run["id"], n) for n in range(1, run["attempt"])] + [run]
 
 
-def _runs_for(gh, repo, sha, *, branch=None):
+def paged_runs(get, repo, sha, *, branch=None):
+    """Every workflow run of `repo` for `sha` (on `branch` when given), all pages. `get` reads one API path as JSON.
+
+    A same-commit run on a later page is as much evidence as one on the first: dropping it could hide a pass that defeats
+    inheritance, or a newer run that supersedes a result. A listing GitHub reports as larger than what was returned is
+    refused, never used short."""
     q = f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100"
     if branch:
         q += f"&branch={branch}"
-    return cc._api(gh, q).get("workflow_runs", [])
+    runs, page = [], 1
+    while True:
+        got = get(f"{q}&page={page}")
+        batch = got.get("workflow_runs", [])
+        runs += batch
+        if len(batch) < 100:
+            break
+        page += 1
+    total = got.get("total_count")
+    if total is not None and len({r["id"] for r in runs}) < int(total):
+        raise Refusal(f"GitHub lists {total} runs for {sha[:12]} but only {len({r['id'] for r in runs})} could be read")
+    return runs
+
+
+def _runs_for(gh, repo, sha, *, branch=None):
+    return paged_runs(lambda path: cc._api(gh, path), repo, sha, branch=branch)
 
 
 def _newest(runs):
