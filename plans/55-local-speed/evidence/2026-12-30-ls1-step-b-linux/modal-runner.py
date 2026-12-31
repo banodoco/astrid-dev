@@ -146,7 +146,7 @@ def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str, t
     import sys
     argv = [sys.executable, "/opt/ls1b/driver.py", "--facet", facet, "--workflow", workflow,
             "--prompt", prompt, "--ext", ext, "--artifact-type", artifact_type,
-            "--out", f"/tmp/ls1b-{facet}",
+            "--out", f"/root/ls1b-{facet}",
             # Return a real report well before this function's own timeout; the host's
             # run loop never returns while a task is failing, so an unbounded driver
             # would be killed with no JSON at all.

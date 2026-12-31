@@ -390,7 +390,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--prompt", default="a red cube on a white table")
     ap.add_argument("--ext", default="png")
     ap.add_argument("--artifact-type", default="image/png")
-    ap.add_argument("--out", default="/tmp/ls1b")
+    ap.add_argument("--out", default="/root/ls1b")
     ap.add_argument("--deadline-s", type=float, default=0.0,
                     help="return a JSON report before this many seconds elapse (0 = unbounded)")
     args = ap.parse_args()
@@ -402,7 +402,12 @@ def main(argv: list[str]) -> int:
     report: dict = {"kind": "ls1b-step-b", "facet": args.facet, "argv": argv,
                     "deadline_s": args.deadline_s}
     out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    # ASTRID_RUNTIME_DATA_ROOT lives under here, and the product host refuses a
+    # private attempt base whose ancestor chain is group/world-writable without a
+    # sticky bit (2026-12-31 run: "private default attempt base refused at /tmp").
+    # Keep the whole tree out of /tmp and owner-only.
+    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(out_dir, 0o700)
     workflow = Path(args.workflow)
     driver_dir = Path(__file__).resolve().parent
 
