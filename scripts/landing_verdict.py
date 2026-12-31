@@ -868,7 +868,7 @@ def summary_text(evidence, limit=60000):
 def main(argv=None, gh=None, cache_root=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", required=True, metavar="owner/name")
-    ap.add_argument("--pr", required=True, type=int)
+    ap.add_argument("--pr", type=int, help="required unless --match-only")
     ap.add_argument("--policy", default=str(DEFAULT_POLICY))
     ap.add_argument("--candidate-run", action="append", type=int, default=[], metavar="RUN_ID",
                     help="pin a candidate run (repeat for a full run beside a PR subset); default: the newest per workflow")
@@ -885,10 +885,12 @@ def main(argv=None, gh=None, cache_root=None):
         return 2 if e.code else 0
     try:
         policy = load_policy(args.policy)
-        if args.match_only:
-            return 0 if args.base_ref and landing_branch(policy, args.base_ref) else 1
         if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
             raise Refusal(f"bad --repo {args.repo!r}")
+        if args.match_only:
+            return 0 if args.base_ref and landing_branch(policy, args.base_ref) else 1
+        if args.pr is None:
+            raise Refusal("--pr is required unless --match-only")
         gh = gh or cc.Gh()
         cache_root = cache_root or os.environ.get("TMPDIR") or tempfile.gettempdir()
         facts = collect(gh, policy, args.repo, args.pr, candidate_runs=args.candidate_run, base_runs=args.base_run)

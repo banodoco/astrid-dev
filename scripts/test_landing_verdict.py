@@ -498,6 +498,14 @@ class Evaluate(unittest.TestCase):
                                       "--policy", str(policy)]), 0)
             self.assertEqual(lv.main(["--match-only", "--base-ref", "main", "--repo", REPO, "--pr", "1",
                                       "--policy", str(policy)]), 1)
+            # release.md#day-0-release-branch-cut-checklist item 1 documents --match-only *without* --pr
+            self.assertEqual(lv.main(["--match-only", "--base-ref", "release/20/main", "--repo", REPO,
+                                      "--policy", str(policy)]), 0)
+            self.assertEqual(lv.main(["--match-only", "--base-ref", "main", "--repo", REPO,
+                                      "--policy", str(policy)]), 1)
+            # a malformed repository is refused in --match-only too, never silently ignored
+            self.assertEqual(lv.main(["--match-only", "--base-ref", "release/20/main", "--repo", "bad",
+                                      "--policy", str(policy)]), 2)
 
 
 def zip_of(**files):
