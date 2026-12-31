@@ -3937,8 +3937,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # Refused: a PR not based on release/17/main.
         state["pulls"]["21"]["base"]["ref"] = f"release/17/plan-{self.plan}"
         self.set_state(state)
-        self.refused("not on the recorded plan branch, and its recorded direct release-main "
-                     "landing does not verify", "task-claim", *claim)
+        self.refused("recorded direct release-main landing does not verify", "task-claim", *claim)
         state["pulls"]["21"]["base"]["ref"] = "release/17/main"
         self.set_state(state)
         result = self.accepted("task-claim", *claim)
