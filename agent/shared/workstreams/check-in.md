@@ -175,6 +175,16 @@ The only proof kinds an `expect:` names are `pr:<owner/repo#N>` (merged after th
 
 Never post another `INTERVENTION` to say one is still running or has worked. The pulse shows both.
 
+**Retire an invalid intervention.** If the premise for a recorded intervention was wrong, the original human author in the same role or a human explicitly trusted as the workspace owner can post a separate `DECISION` on the same board and run. Use `to: all` and `reply_to: none`. Give the exact comment URL and the original set of scopes. The body has three lines.
+
+```text
+void-intervention: <full URL of the current intervention comment>
+on: <original scopes>
+reason: <why the premise was wrong>
+```
+
+Leave both posts unedited. A shared bot identity cannot authorize retirement. When carrying a record older than the read window, carry the retirement URL on its own `intervention:` line alongside the original. Check the next read. Retiring the exact record leaves any newer attempt, open loop, missed start or independent request in force. Only evidence from the work can establish recovery.
+
 #### Own the outcome, delegate the engineering
 
 When the pulse exposes a stall that is yours, you own the outcome until it recovers. The engineering goes to whoever can do it properly. Take the first row that fits; a reserved action or a [hold](otto:settings#owner-holds) overrides every other row for the part it covers.
@@ -271,17 +281,19 @@ Start each on its own line, with no bullet or label before it, or the pulse cann
 1. **The launcher carries the loop.** The role that launched the unblock carries it **even when someone else must act** — a loop is never handed off by naming a different holder in `owner`. Only a confirmed custody transfer moves it, and then the new holder carries it.
 2. **Only the `expect` artifact closes it.** Partial movement stays `PENDING` with a **new** `expect`; a nudge, a re-ping or a promise is **never** a receipt and never closes a loop.
 3. **First missed `expect` → change holder or mechanism. Second missed `expect` → escalate one level.** A third nudge on the same loop is never the answer; the state becomes `RE_STALLED` and the change or the escalation is recorded in the same line.
-4. **Omitting an open loop counts as `DROPPED`.** A loop you opened and did not carry is read as abandoned, not as closed — an unreported loop is a finding against you, and the reader counts loops from the lines, never from the prose.
+4. **Omitting an open loop from a ledger you repost counts as `DROPPED`.** A loop you opened and left out of the next full ledger is read as abandoned, not as closed — an unreported loop is a finding against you, and the reader counts loops from the lines, never from the prose.
+
+**Repost cadence.** Repost the **full** `LOOP:` ledger — every open loop in one post, with a `resolved:` line for each one closed — **when a loop changes or comes due, and at least every 12 hours while any loop is open**. A `STATUS` that carries `LOOP:` lines is your whole ledger for that run on that board; a `STATUS` that carries none (an hourly heartbeat, a check-in with nothing to add) leaves the ledger as last posted: it neither closes a loop nor reads as dropping one, each loop keeps its first due time, and an overdue loop stays loud as `LATE` on every read. Pulse reads ledgers up to 24 hours old, so reposting at least every 12 hours means one missed slot never lets a live loop fall out of the read.
 
 **Closing a loop: write the `resolved:` line.** A loop lives in its `LOOP:` line, so a loop whose work is done and which is then dropped from the next ledger you post is indistinguishable from one you walked away from. Close it explicitly, on its own line in the same post, with no bullet or label before it: `resolved: <repo#N>`. `otto/pulse_events.py` reads that line with `^\W{0,4}resolved:\s*(.+)$`, case-insensitively, taking the ref up to the first `|` exactly as it does on a `LOOP:` line, and canonicalises the ref it captures exactly as it canonicalises a `LOOP:` ref, so the spelling matters:
 
 - **Write the ref exactly as the `LOOP:` line carried it.** A loop opened against a topic keeps the topic: `resolved: my-org/app#41:deploy` closes `LOOP: my-org/app#41:deploy`, while `resolved: my-org/app#41` closes nothing, because the two refs canonicalise to different keys.
 - **Write it full enough to canonicalise back.** A bare `app#41` resolves to the one declared repository so named; where more than one could match, name the repository yourself (`my-org/app#41`).
-- **Put the ref first on the line.** The ref runs to the first `|` exactly as on a `LOOP:` line; a trailing receipt URL is dropped (`resolved: <ref> https://...`), so a ref carrying spaces still closes its loop.
+- **Keep the full ref, including spaces.** The first `|` ends the ref, just as on a `LOOP:` line. For `LOOP: my-org/app#41:ship today | …`, write `resolved: my-org/app#41:ship today | verified`. A final receipt URL separated by whitespace is also allowed. Other prose before the first `|` becomes part of the ref and can leave the loop open.
 
 **What the parser does is not authoritative closure.** Pulse clears the ref for every ledger on a `resolved:` line that no confirmed custody transfer has outdated, checking no proof; once the board shows a handover the successor acknowledged, only the holder of record's line (role, session and generation together) clears it, and a former holder's or a stale session's is only a request to verify. A loop cleared this way stops being an ask and is no longer reported when a later ledger omits it. Without the line, a `STATUS` that carries a new `LOOP:` ledger and leaves an open loop out of it reads `loop DROPPED: <role> left N unresolved out of its ledger: …` in `GAPS`, unless the pull request the loop named has since merged and its `expect` asked for nothing past that merge. A `STATUS` carrying no `LOOP:` line at all is not read as a ledger: it closes nothing, and the loop stays open as an ask. The line is only a request for verification: closure is the **current accountable holder's**, under [the closure rule](#own-the-outcome-delegate-the-engineering) — it checks the `expect` artifact itself, a former holder's `resolved:` after custody has moved is only a request for it to check, and if the artifact is not there it carries the `LOOP:` line again. As the current accountable holder, write `resolved:` whenever you drop a line whose artifact you have verified.
 
-**Spam control.** While **one or more** loops are open, post **one comment per hour** — the carry-over is the pulse, so an open loop exempts you from "unchanged posts nothing". With **zero** open loops **and** nothing changed, post nothing.
+**Spam control.** An open loop does not make an unchanged pulse speak: post the ledger only on the [repost cadence](#closed-loop-carry-over) — when a loop changes or comes due, and at least every 12 hours while any loop is open. With **zero** open loops **and** nothing changed, post nothing.
 
 ### Choose the evidence
 

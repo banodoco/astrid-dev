@@ -137,7 +137,7 @@ With two or more releases open, one Lead works at workspace scope as Initiative 
 11. **When most release work has landed, qualify the candidate** using [release qualification](../shared/workstreams/release-qualification.md).
 12. **After publishing, run the [retrospective](leader/retrospective.md)** before your session retires: what the release taught about the process, filed where it gets fixed, and every unshipped item handed to a live owner.
 13. **Unblock it yourself, and route the fault to its owner.** When a tool refuses work that was proven, suspect the tool first, and never edit the record to pass. A fix inside your release — a stamp, a record, a lane's own configuration — is yours: make it and tell the lanes. Otto core, the dispatcher, the AWS fleet, host adapters and shared workstreams are not a lane's or a release's to patch: report each as one `TOOL-FAULT` to the **Chairman** (`peteromallet/2nd-Renaissance-Man#1`) with the exact command, the revision, the raw output and the smallest reproduction, and name that issue in any local workaround so it goes at the next pin bump. Spend, machines, access, credentials, plan scope and publication go to the **Owner** (`@peteromallet`). Before calling a lane idle, read its dispatcher's latest STATUS: cards usually became ready after its last tick. Then ask what made the blockage possible, and route that.
-14. **Report deltas, and gate on throughput.** A Lead STATUS is delta-only — the hour's changes, at most 15 lines — never a repeated multi-screen ledger of the release. When two consecutive check-ins show **0 merged product PRs in an active lane**, or an unrecovered dead session in one, the next tick must be a **binding lane redirect** — a ruling that changes what the lane runs, re-allocates its slots or replaces its holder — or a **Chairman/Owner escalation**. Repeating a status post is not a response to a stalled lane.
+14. **Report deltas, and gate on throughput.** A Lead STATUS is delta-only — what changed since your last post, within the [status size](otto:settings#status-size) — never a repeated multi-screen ledger of the release. Carry your open loops by the [repost rule](../shared/workstreams/check-in.md#closed-loop-carry-over): the full ledger when a loop changes or comes due, and at least every 12 hours. When two consecutive check-ins show **0 merged product PRs in an active lane**, or an unrecovered dead session in one, the next tick must be a **binding lane redirect** — a ruling that changes what the lane runs, re-allocates its slots or replaces its holder — or a **Chairman/Owner escalation**. Repeating a status post is not a response to a stalled lane.
 
 They apply in every workstream. Only the named Otto rules are incorporated; the division of plan and release responsibility above, the local [run contract](../shared/run-contract.md#who-answers-for-a-run), and the owner's active permissions prevail over older conflicting Otto guidance.
 
@@ -223,18 +223,19 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at b30373dc340305d1f8122e5497326344e33da8d55a08cb39722965b1ce4205d9)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at b0b489271e64c923da0abfd5527f74662ae3dad7f501439ba1baf01a69686926)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
-  - [Owner Pulse report](otto:workstreams/backstop-report)
+  - [Owner report](otto:workstreams/backstop-report)
   - [Backstop system fix](otto:workstreams/backstop-system-fix)
+  - [Speed and throughput audit](otto:workstreams/backstop-throughput)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
   - [Hand over work](otto:workstreams/hand-over)
   - [Milestones](otto:workstreams/milestones)
   - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
-  - [Reliability audit](otto:workstreams/reliability-audit)
+  - [Unblocking deep dive](otto:workstreams/reliability-audit)
   - [Switch a model route](otto:workstreams/switching-models)
 - [Declare a command](otto:workstreams/declare-a-command)
 - [Find a workstream](otto:workstreams/find-workstream)

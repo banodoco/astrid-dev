@@ -53,7 +53,7 @@ When moving your lane to another machine, [hand over the lane](../shared/workstr
 
 **Steerable Motion.** On a claimed wake use the [managed lane check-in](../shared/workstreams/check-in.md#steerable-motion-managed-check-in) for the Pulse read and scheduled STATUS below. Keep the existing slot and native handoff requirements.
 
-**Start with the pulse.** Run `otto pulse lane:<id> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). **At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards.
+**Start with the pulse.** Run `otto pulse lane:<id> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). **At each wake** [work the GitHub boards](../shared/workstreams/check-in.md#coordinate-on-github) first. Read your lane and Lead issues, reply where asked and follow your escalations on the Lead issue through recovery. Then use the [check-in tools](../shared/workstreams/check-in.md#choose-the-evidence). Use pulse for the last hour, flow for current capacity and ready for the card or reply. For a programmatic lane also check [the host and receipts](orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). For manager lanes read the managers’ own boards. Carry every unblock you launched as a `LOOP:` line under `LAST`, and repost the **full ledger when a loop changes or comes due, and at least every 12 hours** ([repost rule](../shared/workstreams/check-in.md#closed-loop-carry-over)); an hourly `STATUS` that carries no `LOOP:` lines leaves your ledger as last posted.
 
 **First, identify who dispatches.** From current main run `python3 scripts/task_dispatch.py --inspect --lane <lane>` or use `--plan <number>` for one project in a lane. Read the linked brief, its Go, Roles, exceptions and latest activation or stop before acting. A prepared or paused lane admits no workers. Continue authorized supervision.
 
@@ -259,18 +259,19 @@ Choose from the [shared workstream index](../README.md#shared-workstreams) only 
 - [Run a calibration campaign](otto:workstreams/calibration-run)
 - [Codebase and consumer semantic inventory](otto:workstreams/codebase-inventory)
 - [Coordinate a run](otto:workstreams/coordination)
-  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at b30373dc340305d1f8122e5497326344e33da8d55a08cb39722965b1ce4205d9)
+  - [Check-in](../shared/workstreams/check-in.md) (masks [otto:workstreams/check-in](otto:workstreams/check-in) at b0b489271e64c923da0abfd5527f74662ae3dad7f501439ba1baf01a69686926)
   - [Hand over a lane](../shared/workstreams/hand-over-a-lane.md)
   - [Start a session](../shared/workstreams/start-session.md) (masks [otto:workstreams/start-session](otto:workstreams/start-session) at 3baa343b804c56d9c46172f61be83937fd1a5bbd49c306a33eb47b8ef77f4e36)
   - [Take a role](../shared/workstreams/take-a-role.md)
-  - [Owner Pulse report](otto:workstreams/backstop-report)
+  - [Owner report](otto:workstreams/backstop-report)
   - [Backstop system fix](otto:workstreams/backstop-system-fix)
+  - [Speed and throughput audit](otto:workstreams/backstop-throughput)
   - [Coordinate through boards](otto:workstreams/boards)
   - [Chairman meta check-in](otto:workstreams/chairman-meta-checkin)
   - [Hand over work](otto:workstreams/hand-over)
   - [Milestones](otto:workstreams/milestones)
   - [Record decisions when the owner is unavailable](otto:workstreams/owner-unavailable)
-  - [Reliability audit](otto:workstreams/reliability-audit)
+  - [Unblocking deep dive](otto:workstreams/reliability-audit)
   - [Switch a model route](otto:workstreams/switching-models)
 - [Declare a command](otto:workstreams/declare-a-command)
 - [Find a workstream](otto:workstreams/find-workstream)
