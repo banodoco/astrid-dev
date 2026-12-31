@@ -1236,9 +1236,8 @@ class Publish(unittest.TestCase):
                     pub.publish(api, forged)
                 self.assertEqual(api.posts, [])
 
-    def test_a_moved_head_base_or_closed_pull_request_never_publishes_the_recorded_success(self):
-        for api in (FakePublisherApi(B, OLD), FakePublisherApi(OLD, H), FakePublisherApi(B, H, state="closed"),
-                    FakePublisherApi(B, H, base_ref="main")):
+    def test_a_moved_head_or_base_never_publishes_the_recorded_success(self):
+        for api in (FakePublisherApi(B, OLD), FakePublisherApi(OLD, H), FakePublisherApi(B, H, base_ref="main")):
             with self.subTest(vars(api)):
                 body = pub.publish(api, self.evidence())
                 self.assertEqual(body["conclusion"], "failure")
@@ -1259,9 +1258,68 @@ class Publish(unittest.TestCase):
         self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]), ("failure", "verdict_reason=authority"))
         self.assertIn("no longer the one evaluated", body["output"]["summary"])
         self.assertEqual(len(api.posts), 1)
+        # An unreadable policy never leaves the success standing: the newest run is an authority refusal.
+        api = FakePublisherApi(B, H)
         api.get = lambda path: (_ for _ in ()).throw(lv.cc.GhError("HTTP 404")) if "required-checks" in path else FakePublisherApi.get(api, path)
-        with self.assertRaises(lv.cc.GhError):
-            pub.publish(api, evidence)  # an unreadable policy is never published over
+        body = pub.publish(api, evidence)
+        self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]), ("failure", "verdict_reason=authority"))
+        self.assertIn("cannot be read", body["output"]["summary"])
+        self.assertEqual(len(api.posts), 1)
+
+    def test_the_policy_is_read_again_as_the_last_read_before_the_post(self):
+        """Old evidence, a policy withdrawn after the drift read, and a newer refusal on the fixed base and head: the
+        success evaluated earlier cannot become the newest check run."""
+        evidence = self.evidence()
+        revoked = copy.deepcopy(POLICY)
+        revoked["repositories"][REPO]["checks"].append({"class": "hard", "workflow_file": "ci.yml", "job": "new gate"})
+        for how in ("changed", "unreadable"):
+            with self.subTest(how):
+                api = FakePublisherApi(B, H)
+                get, reads = api.get, []
+
+                def racing(path):
+                    if "required-checks" in path:
+                        reads.append(path)
+                        if len(reads) > 1:  # the first read is the drift check, the second the last read
+                            if how == "unreadable":
+                                raise lv.cc.GhError("HTTP 502")
+                            api.policy = revoked
+                    return get(path)
+                api.get = racing
+                body = pub.publish(api, evidence)
+                self.assertEqual(len(reads), 2)
+                self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]),
+                                 ("failure", "verdict_reason=authority"))
+                (_, posted), = api.posts
+                self.assertEqual(posted["conclusion"], "failure")
+        # Unchanged policy at both reads still publishes the success.
+        self.assertEqual(pub.publish(FakePublisherApi(B, H), evidence)["conclusion"], "success")
+
+    def test_a_concluded_pull_request_is_never_published_or_answered_by_a_refusal(self):
+        evidence = self.evidence()
+        for state in ("closed", "merged"):
+            api = FakePublisherApi(B, H, state=state)
+            with self.assertRaises(pub.Concluded):
+                pub.publish(api, evidence)
+            self.assertEqual(api.posts, [])
+        # It merges between the drift read and the post: the last read stops the post.
+        api = FakePublisherApi(B, H)
+        get, reads = api.get, []
+
+        def merging(path):
+            if path == f"repos/{REPO}/pulls/7":
+                reads.append(path)
+                if len(reads) > 1:
+                    api.state = "closed"
+            return get(path)
+        api.get = merging
+        with self.assertRaises(pub.Concluded):
+            pub.publish(api, evidence)
+        self.assertEqual(api.posts, [])
+        path = Path(self.cache) / "e.json"
+        path.write_text(json.dumps(evidence))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(pub.main(["--evidence", str(path)], api=FakePublisherApi(B, H, state="closed")), 0)
 
     def test_a_rerun_or_a_newer_run_supersedes_the_evidence_and_is_never_published_as_a_success(self):
         evidence = self.evidence()
@@ -1660,6 +1718,41 @@ class Sweep(unittest.TestCase):
         record, = self.run_sweep(api)
         self.assertEqual((record["action"], record["verdict_reason"]), ("posted", "authority"))
         self.assertEqual(self.latest(api)["conclusion"], "failure")
+
+    def test_a_pull_request_that_merges_during_the_sweep_is_not_answered_by_a_refusal(self):
+        api = FakePublisherApi(B, H)
+        self.assertEqual(self.run_sweep(api)[0]["action"], "posted")  # open and green: the merge broker may merge it
+        api.state = "closed"  # merged after the sweep listed it; the base tip has moved with the merge
+        api.tip = "e" * 40
+        record, = self.run_sweep(api)
+        self.assertTrue(record["action"].startswith("skipped:"), record)
+        self.assertEqual((len(api.posts), self.latest(api)["conclusion"]), (1, "success"))
+        # A refusal while it is still open does supersede the green.
+        api = FakePublisherApi(B, H)
+        self.run_sweep(api)
+        record, = self.run_sweep(api, world(candidate=candidate_jobs(failed=("t::bad", "t::fresh"))))
+        self.assertEqual((record["action"], self.latest(api)["conclusion"]), ("posted", "failure"))
+
+    def test_a_policy_withdrawn_after_the_sweep_read_it_publishes_a_refusal_not_a_stale_success(self):
+        for how in ("changed", "unreadable"):
+            with self.subTest(how):
+                api = FakePublisherApi(B, H)
+                get, reads = api.get, []
+                revoked = copy.deepcopy(POLICY)
+                revoked["repositories"][REPO]["checks"].append({"class": "hard", "workflow_file": "ci.yml", "job": "new gate"})
+
+                def racing(path):
+                    if "required-checks" in path:
+                        reads.append(path)
+                        if len(reads) > 1:
+                            if how == "unreadable":
+                                raise lv.cc.GhError("HTTP 502")
+                            api.policy = revoked
+                    return get(path)
+                api.get = racing
+                record, = self.run_sweep(api)
+                self.assertEqual((record["action"], record["verdict_reason"]), ("posted", "authority"))
+                self.assertEqual(self.latest(api)["conclusion"], "failure")
 
     def test_a_refusal_is_published_and_a_later_pass_replaces_it(self):
         api = FakePublisherApi(B, H)
