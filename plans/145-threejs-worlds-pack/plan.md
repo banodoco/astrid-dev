@@ -48,6 +48,8 @@ Use the [existing renderer work](../128-pack-renderers-assembled/plan.md) and [p
 
 Follow the [code map and two-pack acceptance matrix](architecture.md). Before moving Three.js, demonstrate that the Python example needs only pack files and normal catalog generation on the pinned host. Prove installed removal separately from source discovery. Keep clip preview capability independent of the delivery renderer.
 
+**Ref-only scenes, readers first (owner, 31 Dec 2026).** A live scene is a **reference plus declared authored parameters or hashes**, never a copy of the authored bytes carried inside a timeline edit. `TH-3a` proves the App browser author, the Agent SDK `prepared_scene.py`, the Runtime fence at `runtime_protocol/store.py:2424-2480`, playback `runtime.ts` and the `timeline_live_scenes.py` archives all accept a ref-only scene **before any writer emits one**, with missing, corrupt and wrong-project objects refused rather than silently substituted, legacy inline scenes byte-equivalent through read/render/archive/restore, and a clip byte cap on newly authored content. Legacy inline clips stay editable, movable and deletable. The evidence behind it is [the R19 live-scene investigation](../../releases/19/evidence/2026-12-31-live-scene-save-failure.md).
+
 The pack owns world registration, capture composition, shared scene surface, editor, sample, docs and exclusive dependencies. Regenerate the browser catalog and refresh the App build. The host retains FFmpeg assembly, shared capture, validation and caching. Preserve `haus.astrid.liveScene`, `haus.astrid.threejs-live-editor` and the public `rendering.threejs` assembly alias. Supply a missing-world fixture to [138](../138-portable-producers-in-the-stage/plan.md) for reuse.
 
 ## Completion

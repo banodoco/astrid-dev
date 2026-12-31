@@ -44,7 +44,7 @@ Standalone editor / CLI / Python / TypeScript       Astrid App / Agent / CLI
                compositor               adapter            engine adapters
 ```
 
-Local App and Agent queries, validation and optimistic previews may invoke the same pure engine directly without obtaining write authority. Runtime admits typed batches with a revision basis and idempotency key, obtains or verifies a pure result, commits atomically and returns an authoritative receipt/event. A stale local preview is reconciled, never independently persisted. The independent library does not own application storage, permissions, history, process execution or media catalogs; it can return deterministic changes/diffs and help derive inverses without storing history.
+Local App and Agent queries, validation and optimistic previews may invoke the same pure engine directly without obtaining write authority. Runtime admits typed batches with a revision basis and idempotency key, **executes the engine**, commits atomically and returns an authoritative receipt/event; it does **not** "obtain or verify", re-derive or re-prove a result the engine already produced, so no replay-proof machinery is carried into the cutover (see [Plan 102 `TE-6d`](../102-one-timeline-engine/tasks.md)). A stale local preview is reconciled, never independently persisted. The independent library does not own application storage, permissions, history, process execution or media catalogs; it can return deterministic changes/diffs and help derive inverses without storing history.
 
 ### Proposed standalone codebase
 
