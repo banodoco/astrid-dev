@@ -18,9 +18,9 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import task_dispatch as dispatch
+import authority_fixture
 import otto_dev
 import test_ember_runner
-from test_dispatch_permit import repeat_permit
 
 
 class DispatchIntegrationTests(unittest.TestCase):
@@ -430,10 +430,8 @@ class TwoRepositoryTests(unittest.TestCase):
         state = root / "state"
         now = [datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)]
         args = SimpleNamespace(state_dir=state, base_dir=base, execute=root / "permit")
-        if withdraw:
-            permit, _ = repeat_permit(state, args.execute, agent.lane, permit, now=now[0])
-        else:
-            dispatch.save(args.execute, permit)
+        dispatch.save(args.execute, permit)
+        live = authority_fixture.install(self, args.execute)
 
         def job_for(spec):
             return dispatch.Job(spec, holder, "codex", "gpt-6-astra", "high", ("inputs.md",),
@@ -515,14 +513,9 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
         def between_workers(*args):
             if withdraw:
                 self.assertEqual(dispatch.holder_row(state, job)["proof_state"], "success")
-                dispatch.change_renewal(SimpleNamespace(
-                    state_dir=state, lane=agent.lane, custody=["gp-sess-lead-2", "2"],
-                    renew_permit=None, revoke_renewal=True))
-                if withdraw == "transfer":
-                    target = dispatch._grant_path(state, agent.lane)
-                    grant = dispatch.read_record(target)
-                    grant["permit"]["renewal"]["generation"] += 1
-                    dispatch.save(target, dict(grant, status="active"))
+                live.failure = (dispatch.AuthorityRefused("generation", "generation 1 is superseded by the assigned generation 2")
+                                if withdraw == "transfer" else
+                                dispatch.AuthorityRefused("stop", "a RULING stops this lane"))
             return original_prior(*args)
         with mock.patch.object(subprocess, "run", run), \
                 mock.patch.object(dispatch, "time", SimpleNamespace(monotonic=time.monotonic,
@@ -537,13 +530,12 @@ Proof: $(cat "${0%/*}/proof")" -- inputs.md
                     replace(s, claims_left="joined proof") for s in (agent, app)]), \
                 mock.patch.object(dispatch, "acknowledge",
                                   side_effect=lambda *_: (root / "ack").touch()) as ack:
-            result = dispatch.run_one(job, state, base, authorize=lambda: dispatch.authorize_refresh(args, permit, agent))
+            result = dispatch.run_one(job, state, base, authorize=lambda: dispatch.check_live(args, permit, agent))
             row = dispatch.holder_row(state, job)
             app_row = row["also"][app.repo]
             if withdraw:
                 self.assertEqual((row["status"], app_row["status"]), ("RECONCILE", "RECONCILE"))
-                self.assertIn("stale renewal holder" if withdraw == "transfer" else "no active renewable grant",
-                              result["reason"])
+                self.assertIn("superseded" if withdraw == "transfer" else "stops this lane", result["reason"])
                 self.assertEqual((row["run_id"], row["head_sha"]), (45, git("astrid-agent", "rev-parse", branch)))
                 self.assertEqual(len(prompts), 1)
                 self.assertIn(agent.repo, prompts[0])

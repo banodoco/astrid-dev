@@ -2,10 +2,10 @@
 """One scheduled dispatcher pass that never turns its own schedule off.
 
 A host launcher once counted consecutive failed passes and disabled its own timer after two. A
-dirty checkout, a permit past its expiry or an unlucky network read then silenced a whole lane
+dirty checkout, a lapsed permit or an unlucky network read then silenced a whole lane
 until a person noticed (`#4869`, 30 Dec 2026: a 13:30Z permit expiry cost the lane an hour).
 The failures themselves are the safety check and they stay: `task_dispatch.py` still refuses on
-a dirty or stale controller, an expired or changed permit and a stale generation, and this
+a dirty or stale controller, a stopped or changed lane assignment and a stale generation, and this
 launcher still exits with its status. What it no longer does is decide for the scheduler.
 Consecutive failures are kept as evidence for a report (`<state>/aux/<lane>.tick-failures.json`,
 outside the receipts the dispatcher scans), cleared by the next pass that succeeds, and only the

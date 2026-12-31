@@ -34,7 +34,7 @@ DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_MAX_STEPS = 80
 DEFAULT_BASE_DIR = Path.home() / "ember" / "base"
 # A supervising parent on this host (for example a cloud orchestrator) runs the author itself
-# and relays its final message through the native handoff. Its exact binding comes from the permit.
+# and relays its final message through the native handoff. Its exact binding comes from the lane assignment.
 PARENT_PROVIDER = "parent"
 MANAGED_PROFILE = "modal-v1"
 _CODEX_WORKER = re.compile(r"^codex(?:[/-]|$)")
@@ -2181,7 +2181,7 @@ def run_card(
         if not modal_binding.get("base_url") and not modal.default_base_url("deepseek-flash"):
             raise ValueError("missing catalog endpoint for the DeepSeek Flash route")
     elif provider == "codex" and codex_binding:
-        # A permit-bound Codex route, such as GLM on a private provider. Its config names the key.
+        # An assignment-bound Codex route, such as GLM on a private provider. Its config names the key.
         if spec.route not in {"X", "S"} or native_handoff or not parent_binding_ok(model, effort):
             raise ValueError("a bound Codex route requires an X or S card and an exact model and effort")
         check_codex_config(codex_binding["config"], codex_binding.get("key_env", ""))

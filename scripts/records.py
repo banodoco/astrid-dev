@@ -595,37 +595,8 @@ def lane_operative_text(text: str) -> str:
 
 
 def lane_operative_sha256(text: str) -> str:
-    """The digest a dispatch permit binds for its lane brief (`lane_operative_text`)."""
+    """The digest of a lane brief's operative policy (`lane_operative_text`): a change detector, never approval."""
     return hashlib.sha256(lane_operative_text(text).encode()).hexdigest()
-
-
-def lane_brief_bridged(root, path: str, bound: str, operative: str, *, limit: int = 60) -> bool:
-    """Whether a permit bound to a whole-brief digest, from before the operative digest existed, still
-    covers the brief: the revision it was bound to is one of the brief's last `limit` commits, and
-    that revision has the same operative digest as the brief now. A permit therefore survives a prose
-    edit of its brief, and refuses at once when the dispatcher, plans, caps, routes, state or go moved."""
-    try:
-        revisions = subprocess.run(["git", "-C", str(root), "rev-list", "-n", str(limit), "HEAD", "--", path],
-                                   capture_output=True, text=True, check=True).stdout.split()
-        if not revisions:
-            return False
-        batch = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"],
-                               input="".join(f"{revision}:{path}\n" for revision in revisions).encode(),
-                               capture_output=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return False
-    at = 0
-    while at < len(batch):
-        end = batch.index(b"\n", at)
-        header = batch[at:end].split()
-        at = end + 1
-        if len(header) != 3 or header[1] != b"blob":
-            continue  # a revision that has no such file
-        size = int(header[2])
-        blob, at = batch[at:at + size], at + size + 1
-        if hashlib.sha256(blob).hexdigest() == bound:
-            return lane_operative_sha256(blob.decode("utf-8")) == operative
-    return False
 
 
 LANE_DISPATCHER_LINE = re.compile(r"^[-*]\s+\*\*(?:Deployer|Dispatcher):\*\*\s*(.*)$", re.M)

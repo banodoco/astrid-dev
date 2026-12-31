@@ -2,7 +2,7 @@
 
 Otto applies effects after planning, often from an adapter loaded by path in a
 scratch clone. Bind the check in the calling context, not on an adapter module
-or in the environment. Standalone tools have no dispatcher permit. Each worker
+or in the environment. Standalone tools have no dispatcher authority. Each worker
 thread binds its own check; a native process must rebind from its offer.
 """
 from contextlib import contextmanager

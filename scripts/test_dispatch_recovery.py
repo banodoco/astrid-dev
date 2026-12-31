@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner as fixtures
 
 
@@ -29,6 +30,7 @@ def job_for(card="RS1.18"):
 
 def run_pass(root, lane, started, release, duplicate=False):
     """Run real tick, lock and receipt code with a disposable board and author."""
+    authority_fixture.serve()  # A spawned interpreter keeps none of the parent's patches.
     first = job_for()
     cards = [first.spec.card, "R1.19"] if lane else [first.spec.card]
     args = SimpleNamespace(state_dir=root / "state", execute=root / "permit.json", base_dir=root,
@@ -56,8 +58,8 @@ def run_pass(root, lane, started, release, duplicate=False):
         job = job_for(key.split("/")[1])
         return replace(job, holder=first.holder) if duplicate else job
 
-    with patch.object(d, "check_permit"), patch.object(d, "admit_or_defer", return_value=None), \
-            patch.object(d, "validate_permit"), patch.object(d, "queue", side_effect=queue), \
+    with patch.object(d, "check_live"), patch.object(d, "admit_or_defer", return_value=None), \
+            patch.object(d, "validate_grant"), patch.object(d, "queue", side_effect=queue), \
             patch.object(d, "prepare", side_effect=prepare), \
             patch.object(d, "check_holder", return_value=None), patch.object(d, "run_one", side_effect=run):
         report = d.tick(args)
@@ -77,6 +79,7 @@ def crash_in_claim(root):
 
 class DispatchRecoveryTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -247,6 +250,7 @@ class DispatchRecoveryTests(unittest.TestCase):
 
 class InterruptedRecoveryTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -622,7 +626,7 @@ class InterruptedRecoveryTests(unittest.TestCase):
             self.grant["holder"] = self.grant.pop("retry_after")
         report = dict(lane=self.spec.lane, attention=[])
         d.save(self.args.execute, self.permit)
-        with patch.object(d, "check_permit"):
+        with patch.object(d, "check_live"):
             self.assertEqual(d.recover_interrupted_attempt(self.args, self.permit, report, self.key, self.grant),
                              (True, False))
         self.assertEqual(d.read_record(self.journal)["phase"], "ready")
@@ -810,10 +814,10 @@ class InterruptedRecoveryTests(unittest.TestCase):
         self.assertEqual(prompt.with_name("author.txt").read_text(), "late")
         self.claim.assert_not_called()
 
-    def test_expired_authority_does_not_mutate_guarded_receipt(self):
-        self.permit["expires"] = "2000-01-01T00:00:00+00:00"
+    def test_a_stopped_lane_does_not_mutate_a_guarded_receipt(self):
+        self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
         before = self.predecessor.read_bytes()
-        with self.assertRaisesRegex(ValueError, "unexpired permission"):
+        with self.assertRaisesRegex(ValueError, "stops this lane"):
             self.run_tick()
         self.assertEqual(self.predecessor.read_bytes(), before)
         self.assertFalse(self.journal.exists())
@@ -860,6 +864,7 @@ class AdmittedResumeTests(unittest.TestCase):
     head = "a" * 40
 
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         self.comments = []
         self.reserve = self.post("STATUS", "parent", text="<!-- otto:plan:66:task:A-1:holder:worker -->")
         self.post("ACK", "parent", self.reserve, f"chat: {self.chat}\nbase: {'b' * 40}")

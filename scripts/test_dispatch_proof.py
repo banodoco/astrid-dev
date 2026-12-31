@@ -13,8 +13,8 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner
-from test_dispatch_permit import repeat_permit
 
 
 class HostedProofTests(unittest.TestCase):
@@ -24,6 +24,7 @@ class HostedProofTests(unittest.TestCase):
         return mock.start()
 
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -129,30 +130,22 @@ class HostedProofTests(unittest.TestCase):
         self.run.update(status="completed", conclusion="success")
         return result
 
-    def _repeat(self):
-        self.permit, self.renewed = repeat_permit(
-            self.args.state_dir, self.args.execute, self.spec.lane, self.permit, now=self.now)
-        self.job = replace(self.job, authority=d.proof_authority(self.permit, self.spec))
+    def _stop(self, code="stop", reason="a RULING stops this lane"):
+        """The lane's live assignment refuses from now on: a stop, a pause, a handover or a change of rights."""
+        self.live.failure = d.AuthorityRefused(code, reason)
 
-    def _withdraw(self):
-        d.change_renewal(SimpleNamespace(state_dir=self.args.state_dir, lane=self.spec.lane,
-                                         custody=["gp-sess-lead-2", "2"], renew_permit=None, revoke_renewal=True))
-
-    def test_revocation_after_claim_stops_the_first_worker(self):
-        self._repeat()
-        self.claim.side_effect = lambda *args, **kwargs: self._withdraw()
+    def test_a_stop_after_claim_stops_the_first_worker(self):
+        self.claim.side_effect = lambda *args, **kwargs: self._stop()
         result, = d.tick(self.args)["results"]
         self.claim.assert_called_once()
         self.assertEqual(result["status"], "RECONCILE")
-        self.assertIn("no active renewable grant", result["reason"])
-        self.assertEqual(d.read_record(self.args.execute), self.permit)
+        self.assertIn("stops this lane", result["reason"])
         for action in (self.ack, self.worker, self.api, self.post):
             action.assert_not_called()
 
-    def test_revocation_during_start_acknowledgement_stops_launch(self):
-        self._repeat()
+    def test_a_stop_during_start_acknowledgement_stops_launch(self):
         launched = []
-        self.ack.side_effect = lambda *args: self._withdraw()
+        self.ack.side_effect = lambda *args: self._stop()
 
         def run(on_start, **kwargs):
             on_start(self.base)
@@ -163,19 +156,16 @@ class HostedProofTests(unittest.TestCase):
         result, = d.tick(self.args)["results"]
         self.ack.assert_called_once()
         self.assertEqual(launched, [])
-        self.assertIn("no active renewable grant", result["reason"])
+        self.assertIn("stops this lane", result["reason"])
         self.post.assert_not_called()
 
-    def test_generation_transfer_during_before_push_read_stops_the_write(self):
-        self._repeat()
+    def test_a_generation_transfer_during_the_before_push_read_stops_the_write(self):
         writes = []
 
         def run(on_start, before_push, **kwargs):
             on_start(self.base)
-            target = d._grant_path(self.args.state_dir, self.spec.lane)
-            grant = d.read_record(target)
-            grant["permit"]["renewal"]["generation"] += 1
-            self.remote.side_effect = lambda *args: d.save(target, grant) or self.base
+            self.remote.side_effect = lambda *args: self._stop(
+                "generation", "generation 1 is superseded by the assigned generation 2") or self.base
             before_push()
             writes.append(self.head)
             return dict(status="PROOF_PENDING")
@@ -184,17 +174,16 @@ class HostedProofTests(unittest.TestCase):
         result, = d.tick(self.args)["results"]
         self.ack.assert_called_once()
         self.assertEqual(writes, [])
-        self.assertIn("stale renewal holder", result["reason"])
+        self.assertIn("superseded", result["reason"])
         self.assertEqual(result["status"], "RECONCILE")
         self.post.assert_not_called()
 
-    def test_withdrawal_during_final_brief_read_prevents_a_blocked_post(self):
-        self._repeat()
+    def test_a_pause_during_the_final_read_prevents_a_blocked_post(self):
         writes = []
 
         def run(on_start, before_post, **kwargs):
             on_start(self.base)
-            self.command.side_effect = lambda *args, **kwargs: self._withdraw() or json.dumps({"content": ""})
+            self._stop("paused", "Release 19 is paused")
             before_post(dict(status="BLOCKED"))
             writes.append("BLOCKED")
             return dict(status="BLOCKED")
@@ -202,10 +191,9 @@ class HostedProofTests(unittest.TestCase):
         self.worker.side_effect = run
         result, = d.tick(self.args)["results"]
         self.assertEqual(writes, [])
-        self.assertIn("no active renewable grant", result["reason"])
+        self.assertIn("is paused", result["reason"])
 
-    def test_revocation_after_native_take_stops_the_process_relay(self):
-        self._repeat()
+    def test_a_stop_after_a_native_take_stops_the_process_relay(self):
         self.job = replace(self.job, native=True, provider=d.PARENT, model="example/native", effort="high")
         self.ack.return_value = "reservation"
         d.announce_consumer(self.args.state_dir, "supervisor", lane=self.spec.lane, model=self.job.model)
@@ -222,40 +210,25 @@ class HostedProofTests(unittest.TestCase):
             return dict(status="BLOCKED")
 
         self.worker.side_effect = run
-        env = self.stub(d, "native_author_env", side_effect=lambda model: self._withdraw() or {})
+        # The taking process verifies the offer's own admitted tuple, not the pass's grant.
+        env = self.stub(d, "native_author_env", side_effect=lambda model: self._stop() or {})
         with patch.object(d.subprocess, "run") as process:
             result, = d.tick(self.args)["results"]
         env.assert_called_once()
         process.assert_not_called()
-        self.assertIn("no active renewable grant", result["reason"])
+        self.assertIn("stops this lane", result["reason"])
 
-    def test_replacing_the_grant_to_extend_its_ceiling_cannot_continue_the_claim(self):
-        self._repeat()
-        target = d._grant_path(self.args.state_dir, self.spec.lane)
-        changed = dict(d.read_record(target), renew_until=(self.now + timedelta(hours=2)).isoformat())
-        self.claim.side_effect = lambda *a, **k: d.save(target, changed)
+    def test_a_change_of_rights_after_the_claim_prevents_launch(self):
+        self.claim.side_effect = lambda *a, **k: self._stop("changed", "the lane's rights changed since this pass was admitted")
         result, = d.tick(self.args)["results"]
-        self.assertIn("original renewal window changed", result["reason"])
+        self.assertIn("rights changed", result["reason"])
         self.worker.assert_not_called()
 
-    def test_changed_live_brief_after_claim_prevents_launch(self):
-        self._repeat()
-
-        def move_brief(*args, **kwargs):
-            self.stub(d, "rest", {"content": "bmV3"})
-
-        self.claim.side_effect = move_brief
-        result, = d.tick(self.args)["results"]
-        self.assertIn("brief changed", result["reason"])
-        self.worker.assert_not_called()
-
-    def test_authorized_renewal_during_worker_allows_its_proof(self):
-        self._repeat()
-
+    def test_an_unchanged_assignment_needs_no_renewal_during_a_long_worker(self):
+        """The worker runs 36 minutes; a day could pass. Nothing is restamped, nothing expires."""
         def run(on_start, before_push, focused_handoff, **kwargs):
             on_start(self.base)
-            d.save(self.args.execute, self.renewed)
-            self.now += timedelta(minutes=15)
+            self.now += timedelta(hours=30)
             before_push()
             return focused_handoff(self.base, self.head, self.spec.proof, self.args.base_dir/"worktree")
 
@@ -264,6 +237,7 @@ class HostedProofTests(unittest.TestCase):
         d.tick(self.args)
         self.assertEqual(self.receipt()["status"], "READY-PROOF")
         self.post.assert_called_once()
+        self.assertGreater(len(self.live.checks), 3)
 
     def test_delayed_proof_preserves_review_evidence_and_claims(self):
         def author(on_start, before_push, focused_handoff, **kwargs):
@@ -764,17 +738,17 @@ class HostedProofTests(unittest.TestCase):
         self.assertFalse(d.proof_authority_matches(
             minted, dict(routed, routes={"X": dict(binding, effort="low")}), routed_spec, grant))
 
-    def test_different_permit_expired_changed_or_paused_no_writes(self):
+    def test_a_different_grant_or_a_stop_writes_nothing(self):
         initial = self.start()
-        for change in (dict(cards={}), dict(activation="other"), dict(expires="2020-01-01T00:00:00Z")):
+        for change in (dict(cards={}), dict(activation="other")):
             self.args.execute.write_text(json.dumps(self.permit | change))
-            if "expires" in change:
-                with self.assertRaisesRegex(ValueError, "unexpired"):
-                    d.tick(self.args)
-            else:
-                report = d.tick(self.args)
-                self.assertEqual(bool(report["holds"]), "activation" in change)
+            report = d.tick(self.args)
+            self.assertEqual(bool(report["holds"]), "activation" in change)
         self.args.execute.write_text(json.dumps(self.permit))
+        self._stop()
+        with self.assertRaisesRegex(ValueError, "stops this lane"):
+            d.tick(self.args)
+        self.live.failure = None
         self.report["mode"] = "chat dispatcher"
         d.tick(self.args)
         self.report["mode"] = "programmatic"
@@ -834,12 +808,12 @@ class HostedProofTests(unittest.TestCase):
         self.assertIn("base advanced", self.receipt()["reason"])
         self.post.assert_not_called()
 
-    def test_changed_brief(self):
-        self.start()
-        self.command.side_effect = lambda *argv, **kw: (
-            json.dumps({"content": "bmV3"}) if argv[:2] == ("gh", "api") else "")
-        d.tick(self.args)
-        self.assertIn("brief changed", self.receipt()["reason"])
+    def test_a_changed_assignment_blocks_the_post(self):
+        initial = self.start()
+        self._stop("changed", "the lane's rights changed since this pass was admitted")
+        with self.assertRaisesRegex(d.AuthorityRefused, "rights changed"):
+            d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], initial["status"])   # retained, never discarded
         self.post.assert_not_called()
 
     def test_failure_is_a_single_real_block(self):

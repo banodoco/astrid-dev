@@ -13,11 +13,13 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner as fixtures
 
 
 class NativePickupTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)

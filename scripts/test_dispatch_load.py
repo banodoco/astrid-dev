@@ -15,12 +15,14 @@ import unittest
 from unittest.mock import patch
 
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner
 from test_lane_briefs import brief
 
 
 class DispatchLoadTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)

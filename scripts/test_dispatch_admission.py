@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
-from test_dispatch_permit import repeat_permit
+import authority_fixture
 import test_ember_runner as fixtures
 
 
@@ -41,9 +41,9 @@ def timer():
         until(lambda: not (root / "hold-scan").exists())
         if (root / "refresh").exists() and not d.refresh_count():
             # A fast-forward replaces this interpreter and drops the open flocks.
-            digest = d.permit_identity_digest(d.permit_identity(permit))
+            digest = permit["authority"]["digest"]
             os.execve(sys.executable, [sys.executable, *sys.orig_argv[1:]],
-                      dict(os.environ, **{d.REFRESH_ENV: "1", d.REFRESH_PERMIT_ENV: digest}))
+                      dict(os.environ, **{d.REFRESH_ENV: "1", d.REFRESH_AUTHORITY_ENV: digest}))
         candidates = [("142", "R1.12", "START")] if args.native_parent else []
         return dict(lane="sm", session="dispatcher", brief_sha256="hash", holds=[], skipped=[],
                     candidates=candidates)
@@ -57,6 +57,7 @@ def timer():
         until(lambda: not (root / "hold-worker").exists())
         return dict(status="READY-PROOF")
 
+    authority_fixture.serve()
     d.current = lambda: (root / "checked").touch()
     d.refreshed = lambda done: {"controller": {"refreshed": done}} if done else {}
     d.queue = scan
@@ -70,6 +71,7 @@ def timer():
 
 class AdmissionTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -218,32 +220,29 @@ class AdmissionTests(unittest.TestCase):
         self.release()
         self.assertEqual(self.result(self.start("--detached"))["admission_turn"]["since"], pending["since"])
 
-    def test_expired_or_replaced_permission_cannot_start_a_queued_turn(self):
-        for changes in (dict(expires="2000-01-01T00:00:00Z"), dict(cards={})):
+    def test_a_changed_assignment_cannot_start_a_queued_turn(self):
+        for changes in (dict(session="other"), dict(cards={})):
             with self.subTest(changes=changes):
                 d.save(self.permit, self.grant)
                 waiter = self.start("--detached", "--native-parent")
                 self.waiting(waiter)
                 d.save(self.permit, dict(self.grant, **changes))
-                self.assertIn("permission changed or expired", self.result(waiter, 2)["error"])
+                self.assertIn("assignment changed while this pass waited", self.result(waiter, 2)["error"])
                 self.assertFalse((self.root / "checked").exists())
                 self.assertFalse((self.root / "claims").exists())
 
-    def test_revocation_stops_a_queued_turn_even_when_its_permit_file_is_unchanged(self):
-        repeat_permit(self.state, self.permit, "sm", self.grant)
+    def test_a_stop_ends_a_queued_turn_with_no_file_to_edit_or_restore(self):
         waiter = self.start("--detached", "--native-parent")
         self.waiting(waiter)
-        self.local(["--state-dir", str(self.state), "--lane", "sm", "--revoke-renewal",
-                    "--custody", "gp-sess-lead-2", "2"])
+        (self.root / "revoked").touch()
         self.release()
-        self.assertIn("no active renewable grant", self.result(waiter, 2)["error"])
+        self.assertIn("stops this lane", self.result(waiter, 2)["error"])
         self.assertFalse((self.root / "claims").exists())
+        self.assertEqual(sorted(p.name for p in self.state.rglob("*") if "permit-grant" in str(p)), [])
 
-    def test_restamp_allowed_but_consumer_checked_after_admission(self):
-        _, restamped = repeat_permit(self.state, self.permit, "sm", self.grant)
+    def test_consumer_is_checked_after_admission(self):
         waiter = self.start("--detached", "--native-parent")
         self.waiting(waiter)
-        d.save(self.permit, restamped)
         (self.root / "offline").touch()
         self.release()
         self.assertIn("consumer offline", self.result(waiter)["skipped"][0]["reason"])
