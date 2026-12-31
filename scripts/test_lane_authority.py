@@ -669,6 +669,18 @@ class GrantTests(unittest.TestCase):
         self.assertEqual(len(attention), 2)
         self.assertIn("is not bound by the lane assignment", attention[0])
 
+    def test_an_x_route_bound_to_glm_is_not_a_route_the_pass_can_start(self):
+        """Portable Generation binds X=glm: no native binding approves it, so the pass skips its X cards by name
+        instead of reaching a start with no model to run (a KeyError on the first preflight, 31 Dec 2026)."""
+        grant = d.grant_from_scope(scope_of(routes="N=ember; X=glm; S=pending",
+                                            spend="ledger=shared; glm_ceiling=100; paid_gpu=none; publication=none"),
+                                   dict(main="a" * 40, approvals={}))
+        self.assertEqual(grant["allowed_routes"], ["N"])
+        attention = []
+        self.assertFalse(d.takes_route(SimpleNamespace(native_parent=False, native_astra=None), grant, 66, "C-1", "X",
+                                       attention))
+        self.assertIn("route X is not bound by the lane assignment", attention[0])
+
     def test_ready_is_confined_to_the_assignments_repositories(self):
         scope = scope_of(exceptions="66/C-9")
         grant = d.grant_from_scope(scope, dict(main="a" * 40, approvals={}))
