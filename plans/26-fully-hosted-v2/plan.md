@@ -41,7 +41,7 @@ V1 ([Plan 25](../25-cloud-assist-v1/plan.md)) is intentionally local-first with 
 3. Implement hosted persistence and asset APIs with versioned project identity and access control, verified no cross-account data leakage.
 4. Adapt the cloud-agent/generation/render path from V1 to operate against cloud-owned project state and durable cloud assets.
 5. Test new-user signup/open, project edits/reopen across devices, storage reliability, billing/quotas and stop/retry.
-6. Test backup/restore, privacy, deletion, export/migration to local custody, and security/load evidence. Publish only supported cells.
+6. Begin backup, restore, deletion and editable local export on synthetic data after step 3. Run this in parallel with steps 4–5. Repeat on the rendered project at the join and check security and load evidence. Publish only supported cells.
 
 ## Project interface and handoff
 

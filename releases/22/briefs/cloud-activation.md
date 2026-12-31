@@ -25,10 +25,12 @@ No real creator data reaches the hosted path until the owner accepts the tenancy
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [105 One local and cloud runtime](../../../plans/105-one-local-cloud-runtime/plan.md) | 22 | `LC-1` needs Plan 100's contract; `LC-3` needs Release 21's `103` headless Rust core. Read-only preparation can run now. | `banodoco/astrid-runtime: release/22/plan-105`; `banodoco/astrid-agent: release/22/plan-105`; `banodoco/astrid-dev: release/22/plan-105` |
+| [105 One local and cloud runtime](../../../plans/105-one-local-cloud-runtime/plan.md) | 22 | `LC-1` needs Plan 100's contract; `LC-3` needs Release 21's `103` headless Rust core. Read-only preparation can run now. | `banodoco/astrid-runtime: release/22/plan-105`; `banodoco/astrid-agent: release/22/plan-105`; `banodoco/astrid-app: release/22/plan-105`, `banodoco/astrid-dev: release/22/plan-105` |
 | [26 Fully hosted Astrid V2](../../../plans/26-fully-hosted-v2/plan.md) | 22 | `C26-01` needs accepted Plan 25 receipts. C26-02 and its review can proceed alongside LC-2. C26-03 needs the accepted placement contract. C26-04 needs landed 105. | `banodoco/astrid-app: release/22/plan-26`; `banodoco/astrid-agent: release/22/plan-26`; `banodoco/astrid-runtime: release/22/plan-26`; `banodoco/astrid-dev: release/22/plan-26` |
 
 Plan 105 owns the runtime placement, custody, permission and verification seam; Plan 26 owns the hosted persistence, tenancy, accounts, rendering and export seam. Revalidate the Plan 25 evidence on the actual pins. Plan 26 consumes the placement contract from 105 and never adds another scheduler.
+
+Plan 105 owns the [pin sequence](../../22.md#branches) through the App. The Lead verifies the installer against an aligned candidate and orders all later lock updates. Keep release publication under the Lead and owner.
 
 ## Queue
 
@@ -40,7 +42,7 @@ Plan 105 owns the runtime placement, custody, permission and verification seam; 
 **Option:** hosted with one supervised [managed dispatcher](../../../docs/task-dispatch.md#managed-projects), subject to approval. The S orchestrator owns custody, deployment pins, isolation and cost enforcement. No per-plan managers. Read the [handoff](../handoff.md) before activation.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). The lane is `prepared`: nothing starts until the owner names the orchestrator, records `**Opened:**` on [Release 22](../../22.md), closes the four hosted decisions (identity/auth, database and object storage, tenancy and privacy, spend), confirms Release 21 published `103`'s frozen interfaces, and sends the launch. Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability, and update the existing board with artifact hashes, product pins, the spend ceiling and the recovery owner.
-- **Dispatch.** Follow the [dispatcher procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) after the owner launches. With the R22-0 rewrites and prerequisites verified, prove one supervised admission first. Run LC-1 and C26-01 together within approved capacity, then LC-2 and C26-02 on their respective evidence. Require independent policy review before real data. C26-03 can prepare storage cases during LC-3/4. Production integration consumes the accepted 105 contract. C26-04 joins hosted custody with landed 105 before C26-05. Serialize shared manifest and permissions edits.
+- **Dispatch.** Follow the [dispatcher procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) after the owner launches. With the R22-0 rewrites and prerequisites verified, prove one supervised admission first. Run LC-1 and C26-01 together within approved capacity, then LC-2 and C26-02 on their respective evidence. Require independent policy review before real data. C26-03 can prepare storage cases during LC-3/4. Production integration consumes the accepted 105 contract. C26-04 joins hosted custody with landed 105 before C26-05. C26-06 can exercise recovery after C26-03 in isolation. Join both paths and replay export on the rendered project before R. Serialize shared manifest and permissions edits.
 - **Proof.** The orchestrator verifies each focused case on the merged task tree, proves the same core runs locally and remotely, and proves the hosted candidate on the installed environment. Permission, tenancy, spend and export claims need measured evidence with a stated limit; a demo is not proof. Give the release qualifier the exact pins and claims for custody, isolation, cost, recovery and export.
 - **Reviews.** A separate review covers the tenancy, privacy and spend position before any real creator data is hosted; `105 R` closes the two-placement runtime and `26 R` the hosted workspace. At most one `RS1` round and at most two `R` rounds per plan, independent of the authors. Reopen affected evidence on any changed pin or provider.
 - **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). The orchestrator merges task branches into their plan branch; the Lead lands `105`, then `26`, into `release/22/main`, with no unreviewed staging branch landing to unblock a test.
@@ -51,6 +53,7 @@ Plan 105 owns the runtime placement, custody, permission and verification seam; 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Parent check-in | 15 min after launch, parent only | Current candidate pins, spend against the ceiling, next join and any recovery risk | Lane closes or pauses |
+| Hourly report | 60 min after launch, on the parent wake | STATUS and unresolved decisions to the Lead | Lane closes or pauses |
 | Programmatic dispatch | Off, schedule pending approval | Dedicated R22 host and state held by the appointed dispatcher | Stop on pause, revocation or expiry |
 | Zoom-out | off | none | — |
 
