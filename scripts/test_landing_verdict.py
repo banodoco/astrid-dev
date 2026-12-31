@@ -1295,6 +1295,35 @@ class Publish(unittest.TestCase):
         # Unchanged policy at both reads still publishes the success.
         self.assertEqual(pub.publish(FakePublisherApi(B, H), evidence)["conclusion"], "success")
 
+    MALFORMED_POLICIES = ({"landing": {}, "repositories": None}, {"version": 2, "landing": [], "repositories": {}},
+                          {"version": 2, "landing": {}, "repositories": []}, [], {"version": 2, "landing": None})
+
+    def test_a_malformed_protected_policy_container_is_an_authority_refusal_never_an_exception(self):
+        evidence = self.evidence()
+        for policy in self.MALFORMED_POLICIES:
+            with self.subTest(policy):
+                api = FakePublisherApi(B, H, policy=policy)
+                body = pub.publish(api, evidence)
+                self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]),
+                                 ("failure", "verdict_reason=authority"))
+                self.assertEqual(len(api.posts), 1)
+                self.assertRaises(ValueError, lv.policy_sha, policy, REPO)
+        # Malformed only at the last read, after the drift read saw the real policy.
+        api = FakePublisherApi(B, H)
+        get, reads = api.get, []
+
+        def racing(path):
+            if "required-checks" in path:
+                reads.append(path)
+                if len(reads) > 1:
+                    api.policy = self.MALFORMED_POLICIES[0]
+            return get(path)
+        api.get = racing
+        body = pub.publish(api, evidence)
+        self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]),
+                         ("failure", "verdict_reason=authority"))
+        self.assertEqual([posted["conclusion"] for _, posted in api.posts], ["failure"])
+
     def test_a_concluded_pull_request_is_never_published_or_answered_by_a_refusal(self):
         evidence = self.evidence()
         for state in ("closed", "merged"):
@@ -1753,6 +1782,31 @@ class Sweep(unittest.TestCase):
                 record, = self.run_sweep(api)
                 self.assertEqual((record["action"], record["verdict_reason"]), ("posted", "authority"))
                 self.assertEqual(self.latest(api)["conclusion"], "failure")
+
+    def test_a_malformed_protected_policy_withdraws_a_success_as_authority_in_a_sweep(self):
+        for policy in Publish.MALFORMED_POLICIES:
+            with self.subTest(policy):
+                api = FakePublisherApi(B, H)
+                self.run_sweep(api)
+                self.assertEqual(self.latest(api)["conclusion"], "success")
+                api.policy = policy
+                record, = self.run_sweep(api)
+                self.assertEqual((record["action"], record["verdict_reason"]), ("posted", "authority"), record)
+                self.assertEqual(self.latest(api)["conclusion"], "failure")
+        # Malformed between the sweep's drift read and its last read before the post.
+        api = FakePublisherApi(B, H)
+        get, reads = api.get, []
+
+        def racing(path):
+            if "required-checks" in path:
+                reads.append(path)
+                if len(reads) > 1:
+                    api.policy = Publish.MALFORMED_POLICIES[0]
+            return get(path)
+        api.get = racing
+        record, = self.run_sweep(api)
+        self.assertEqual((record["action"], record["verdict_reason"]), ("posted", "authority"))
+        self.assertEqual(self.latest(api)["conclusion"], "failure")
 
     def test_a_refusal_is_published_and_a_later_pass_replaces_it(self):
         api = FakePublisherApi(B, H)
