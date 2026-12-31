@@ -4,9 +4,9 @@
 
 ## Planning evidence
 
-**Scope decision:** Accepted — on 31 December 2026, in the Plan 156 session, the owner asked for this project, usable by other packs and one "that includes migrating our recorder pack as well". That accepts the outcome, not a start; see [D1](#owner-decisions) to [D3](#owner-decisions).
+**Scope decision:** Accepted — on 31 December 2026, in the Plan 156 session, the owner asked for [this project](https://github.com/banodoco/astrid-dev/pull/6744), usable by other packs and one "that includes migrating our recorder pack as well". That accepts the outcome, not a start; see [D1](#owner-decisions) to [D3](#owner-decisions).
 
-**Prior art:** Traced on 31 December 2026 in Plan 156's working branches; [design.md](design.md#1-what-exists) has the table.
+**Prior art:** Traced on 31 December 2026 in Plan 156's joined local branches, which build on the published [astrid-agent `b05c2da4`](https://github.com/banodoco/astrid-agent/commit/b05c2da457c85a5f41f6a4a382f7276372abcb7c) and [astrid-app `64349443`](https://github.com/banodoco/astrid-app/commit/6434944389d3bbd1cdb0379b6f501769382757d2); [design.md](design.md#1-what-exists) has the table.
 
 - Three packs hand-write versioned saves: the Recorder, the pack starter and World Explorer. Their rules differ, and only the Recorder recognises its own save after a lost reply.
 - The Recorder's review on 30 December 2026 found ways to lose or overwrite an edit. The fixes and their tests are the behaviour this plan keeps.
@@ -22,7 +22,7 @@
 - *One automatic merge for everything:* it would silently change what a pack means.
 - *Copyable example code only:* fixes would not reach packs already made.
 
-**Challenge:** Reviewed — an earlier [platform judgment](evidence/platform-judgment.md) returned HOLD on a larger proposal and recommended this narrow piece. A separate [check of this plan](evidence/sense-check.md) returned HOLD with seven blocking findings. All eight findings are applied; the changed plan has not been reviewed again.
+**Challenge:** Reviewed — an earlier [platform judgment](evidence/platform-judgment.md) returned HOLD on a larger proposal and recommended this narrow piece. A separate [check of this plan](https://github.com/banodoco/astrid-dev/blob/471144f71cf9d8b05619529acbbead09ddbb59d2/plans/158-shared-pack-saving/evidence/sense-check.md) returned HOLD with seven blocking findings. All eight findings are applied; the changed plan has not been reviewed again.
 
 **Proof and limits:** Completion is in [plan.md](plan.md#completion). The size of the saving is an estimate: 350 to 600 fewer lines in the Recorder, before counting what the SDK gains. The stand-in store shows that the interface does not depend on whole documents, not that SQLite or Plan 57's design works. Hosted Astrid is not covered.
 
