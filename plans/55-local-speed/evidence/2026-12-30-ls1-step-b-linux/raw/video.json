@@ -1,0 +1,3676 @@
+{
+  "kind": "ls1b-step-b",
+  "facet": "video",
+  "argv": [
+    "--facet",
+    "video",
+    "--workflow",
+    "/opt/ls1b/workflow-wan21-t2v.json",
+    "--prompt",
+    "a red cube on a white table",
+    "--ext",
+    "mp4",
+    "--artifact-type",
+    "video/mp4",
+    "--out",
+    "/root/ls1b-video",
+    "--deadline-s",
+    "2760.0"
+  ],
+  "deadline_s": 2760.0,
+  "comfy": {
+    "kind": "ls1b-comfy",
+    "object_info_classes": 960,
+    "ready": true,
+    "boot_ms": 15763.932934999999,
+    "gpu": "Tesla T4, 15360 MiB, 620.70.10"
+  },
+  "runtime_endpoint": "http://127.0.0.1:65331",
+  "pack_capture": "portable",
+  "capability_id": "ls1b.run",
+  "hosts_registered": [
+    "ls1b-host-1",
+    "ls1b-host-2"
+  ],
+  "warm_up": {
+    "cell": {
+      "label": "warm-up",
+      "mode": "sdk",
+      "caller_count": 1,
+      "callers": [
+        {
+          "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+          "state": "succeeded",
+          "marks": {
+            "import_ms": 0.005333000000717902,
+            "handshake_ms": 5.372119000000453,
+            "project_ms": 7.246113999997306,
+            "create_ms": 66.87860499999942,
+            "wait_ms": 308643.028474,
+            "fetch_hash_ms": 26.64899499995954
+          },
+          "outputs": [
+            {
+              "name": "generated_media",
+              "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+              "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+              "match": true,
+              "bytes": 65296
+            },
+            {
+              "name": "job.stdout",
+              "declared_digest": "sha256:d9745bd9cccb65edc47bddd022adab68cd18bed740594ab33c62099cb4f4d27a",
+              "reexport_digest": "sha256:d9745bd9cccb65edc47bddd022adab68cd18bed740594ab33c62099cb4f4d27a",
+              "match": true,
+              "bytes": 250
+            },
+            {
+              "name": "job.stderr",
+              "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "match": true,
+              "bytes": 0
+            }
+          ],
+          "entry_perf": 24.907471721
+        }
+      ],
+      "wall_ms": 308751.264301
+    },
+    "host": [
+      [
+        {
+          "attempt_id": "d9f56d0b0792423da0d90f601be16f80",
+          "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+          "capability_id": "ls1b.run",
+          "created_at": "2026-12-31T03:47:09.827+00:00",
+          "idempotency_key": "warm-up-0-1798688829755147259",
+          "input_object_ids": [],
+          "lease_fence": 1,
+          "progress": {
+            "phase": "execution"
+          },
+          "project_id": "504e510d9f344567ba97064d65c37d0b",
+          "result": {
+            "adapter_family": "cpu",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+            "execution_guards": {
+              "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-a865df5f6132909e52fa293ec7ede0dd",
+              "collection_seconds": null,
+              "deadline_seconds": 3600.0,
+              "evidence": {
+                "attempt_delta_bytes": 0,
+                "cap_bytes": 4563402752,
+                "generated_file_count": 2,
+                "immutable_file_count": 0,
+                "immutable_input_bytes": 0,
+                "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "largest_paths": [
+                  {
+                    "bytes": 65296,
+                    "classification": "generated",
+                    "path": "outputs/out.mp4"
+                  },
+                  {
+                    "bytes": 367,
+                    "classification": "generated",
+                    "path": "outputs/manifest.json"
+                  }
+                ],
+                "largest_paths_truncated": false,
+                "observed_bytes": 65663,
+                "path_classes": {
+                  "outputs": {
+                    "bytes": 65663,
+                    "files": 2
+                  }
+                },
+                "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-a865df5f6132909e52fa293ec7ede0dd",
+                "run_observed_bytes": 65663,
+                "vanished_file_count": 0
+              },
+              "evidence_budget": {
+                "cap_bytes": 2147483648,
+                "run_observed_bytes": 65663
+              },
+              "lifetime": "bounded",
+              "retained_bytes": 0,
+              "retained_owner": "generic-pack-host",
+              "scratch_disposition": "cleanup_pending",
+              "setup_seconds": 3600.0,
+              "storage_envelope": {
+                "estimated_output_bytes": 268435456,
+                "estimated_scratch_bytes": 4294967296,
+                "estimated_total_bytes": 4563402752,
+                "output_bytes": 65663,
+                "scratch_bytes": 0,
+                "total_bytes": 65663
+              },
+              "warm_expectation": {
+                "listener_port": null,
+                "port_independent": true,
+                "warm_reuse_expected": false
+              }
+            },
+            "managed_tool_session": {
+              "admission_token": "e2cf21e128da4eddac5ce23b0686ccfe",
+              "binding": {
+                "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                "endpoint": "http://127.0.0.1:65331",
+                "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                "execution_identity": "",
+                "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                "runtime_epoch": 1,
+                "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                "session_id": "ls1b.run:b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+                "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+              },
+              "capability": {
+                "admission_capacity": "serial",
+                "cancellation_strength": "fenced",
+                "capability_id": "ls1b.run",
+                "ownership_mode": "manager_owned",
+                "residency_support": "unsupported",
+                "resources_claimed": [
+                  "cpu",
+                  "gpu"
+                ],
+                "terminate_authority": "generic_pack_host",
+                "uncertain_cancellation": "reconcile_before_settlement",
+                "warm_reuse_expected": false
+              },
+              "generation": 1,
+              "manager": "ls1b-host-1",
+              "schema_version": "astrid.managed-tool-session.v1",
+              "state": "settled",
+              "terminal": {
+                "invocation_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4:d9f56d0b0792423da0d90f601be16f80:1",
+                "kind": "settled"
+              }
+            },
+            "outputs": [
+              {
+                "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "filename": "out.mp4",
+                "is_primary": true,
+                "kind": "object",
+                "media_type": "video/mp4",
+                "name": "generated_media",
+                "ordinal": 0,
+                "role": "result",
+                "size": 65296
+              },
+              {
+                "digest": "sha256:d9745bd9cccb65edc47bddd022adab68cd18bed740594ab33c62099cb4f4d27a",
+                "filename": "job.stdout.log",
+                "kind": "object",
+                "media_type": "text/plain",
+                "name": "job.stdout",
+                "output_port": "logs",
+                "role": "log",
+                "size": 250,
+                "variant_key": "job.stdout"
+              },
+              {
+                "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "filename": "job.stderr.log",
+                "kind": "object",
+                "media_type": "text/plain",
+                "name": "job.stderr",
+                "output_port": "logs",
+                "role": "log",
+                "size": 0,
+                "variant_key": "job.stderr"
+              }
+            ],
+            "process_evidence": {
+              "attempt_id": "d9f56d0b0792423da0d90f601be16f80",
+              "capability_id": "ls1b.run",
+              "child_boundary": "subprocess",
+              "fence": 1,
+              "process_id": 88,
+              "returncode": 0
+            },
+            "process_id": 88,
+            "returncode": 0,
+            "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+          },
+          "run_id": "3a82de240a964f8d87aeb43640d76b2d",
+          "runtime_epoch": 1,
+          "schema_version": "1",
+          "spec": {
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "input_object_ids": [],
+            "schema_version": "1",
+            "spec": {
+              "family": "ls1b.run",
+              "output_policy": {
+                "artifact_count": 1
+              },
+              "params": {
+                "artifact_type": "video/mp4",
+                "ext": "mp4",
+                "prompt": "a red cube on a white table",
+                "seed": 1234,
+                "timeout_s": 1800,
+                "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+              }
+            },
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            }
+          },
+          "state": "succeeded",
+          "storage_estimate": {
+            "output_bytes": 268435456,
+            "scratch_bytes": 4294967296
+          },
+          "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+          "updated_at": "2026-12-31T03:52:18.464+00:00",
+          "version": 2,
+          "receipt": {
+            "command_kind": "attempt.settle",
+            "created_at": "2026-12-31T03:52:18.464+00:00",
+            "event_ids": [
+              "4"
+            ],
+            "idempotency_key": "settle-d9f56d0b0792423da0d90f601be16f80-1",
+            "project_id": "504e510d9f344567ba97064d65c37d0b",
+            "project_seq": [
+              52,
+              52
+            ],
+            "receipt_id": "txn-59c92327dc7a42ea8faf0b745ddab8e5",
+            "request_hash": "a3854c3234259bdbd56cede6a63c6dca797ee2fb9f7bf4f6ad6980def1125b98",
+            "result": {
+              "attempt_id": "d9f56d0b0792423da0d90f601be16f80",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "capability_id": "ls1b.run",
+              "created_at": "2026-12-31T03:47:09.827+00:00",
+              "idempotency_key": "warm-up-0-1798688829755147259",
+              "input_object_ids": [],
+              "lease_fence": 1,
+              "progress": {
+                "phase": "execution"
+              },
+              "project_id": "504e510d9f344567ba97064d65c37d0b",
+              "result": {
+                "adapter_family": "cpu",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                "execution_guards": {
+                  "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-a865df5f6132909e52fa293ec7ede0dd",
+                  "collection_seconds": null,
+                  "deadline_seconds": 3600.0,
+                  "evidence": {
+                    "attempt_delta_bytes": 0,
+                    "cap_bytes": 4563402752,
+                    "generated_file_count": 2,
+                    "immutable_file_count": 0,
+                    "immutable_input_bytes": 0,
+                    "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                    "largest_paths": [
+                      {
+                        "bytes": 65296,
+                        "classification": "generated",
+                        "path": "outputs/out.mp4"
+                      },
+                      {
+                        "bytes": 367,
+                        "classification": "generated",
+                        "path": "outputs/manifest.json"
+                      }
+                    ],
+                    "largest_paths_truncated": false,
+                    "observed_bytes": 65663,
+                    "path_classes": {
+                      "outputs": {
+                        "bytes": 65663,
+                        "files": 2
+                      }
+                    },
+                    "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-a865df5f6132909e52fa293ec7ede0dd",
+                    "run_observed_bytes": 65663,
+                    "vanished_file_count": 0
+                  },
+                  "evidence_budget": {
+                    "cap_bytes": 2147483648,
+                    "run_observed_bytes": 65663
+                  },
+                  "lifetime": "bounded",
+                  "retained_bytes": 0,
+                  "retained_owner": "generic-pack-host",
+                  "scratch_disposition": "cleanup_pending",
+                  "setup_seconds": 3600.0,
+                  "storage_envelope": {
+                    "estimated_output_bytes": 268435456,
+                    "estimated_scratch_bytes": 4294967296,
+                    "estimated_total_bytes": 4563402752,
+                    "output_bytes": 65663,
+                    "scratch_bytes": 0,
+                    "total_bytes": 65663
+                  },
+                  "warm_expectation": {
+                    "listener_port": null,
+                    "port_independent": true,
+                    "warm_reuse_expected": false
+                  }
+                },
+                "managed_tool_session": {
+                  "admission_token": "e2cf21e128da4eddac5ce23b0686ccfe",
+                  "binding": {
+                    "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                    "endpoint": "http://127.0.0.1:65331",
+                    "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                    "execution_identity": "",
+                    "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                    "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                    "runtime_epoch": 1,
+                    "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                    "session_id": "ls1b.run:b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+                    "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                  },
+                  "capability": {
+                    "admission_capacity": "serial",
+                    "cancellation_strength": "fenced",
+                    "capability_id": "ls1b.run",
+                    "ownership_mode": "manager_owned",
+                    "residency_support": "unsupported",
+                    "resources_claimed": [
+                      "cpu",
+                      "gpu"
+                    ],
+                    "terminate_authority": "generic_pack_host",
+                    "uncertain_cancellation": "reconcile_before_settlement",
+                    "warm_reuse_expected": false
+                  },
+                  "generation": 1,
+                  "manager": "ls1b-host-1",
+                  "schema_version": "astrid.managed-tool-session.v1",
+                  "state": "settled",
+                  "terminal": {
+                    "invocation_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4:d9f56d0b0792423da0d90f601be16f80:1",
+                    "kind": "settled"
+                  }
+                },
+                "outputs": [
+                  {
+                    "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                    "filename": "out.mp4",
+                    "is_primary": true,
+                    "kind": "object",
+                    "media_type": "video/mp4",
+                    "name": "generated_media",
+                    "ordinal": 0,
+                    "role": "result",
+                    "size": 65296
+                  },
+                  {
+                    "digest": "sha256:d9745bd9cccb65edc47bddd022adab68cd18bed740594ab33c62099cb4f4d27a",
+                    "filename": "job.stdout.log",
+                    "kind": "object",
+                    "media_type": "text/plain",
+                    "name": "job.stdout",
+                    "output_port": "logs",
+                    "role": "log",
+                    "size": 250,
+                    "variant_key": "job.stdout"
+                  },
+                  {
+                    "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                    "filename": "job.stderr.log",
+                    "kind": "object",
+                    "media_type": "text/plain",
+                    "name": "job.stderr",
+                    "output_port": "logs",
+                    "role": "log",
+                    "size": 0,
+                    "variant_key": "job.stderr"
+                  }
+                ],
+                "process_evidence": {
+                  "attempt_id": "d9f56d0b0792423da0d90f601be16f80",
+                  "capability_id": "ls1b.run",
+                  "child_boundary": "subprocess",
+                  "fence": 1,
+                  "process_id": 88,
+                  "returncode": 0
+                },
+                "process_id": 88,
+                "returncode": 0,
+                "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+              },
+              "run_id": "3a82de240a964f8d87aeb43640d76b2d",
+              "runtime_epoch": 1,
+              "schema_version": "1",
+              "spec": {
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "input_object_ids": [],
+                "schema_version": "1",
+                "spec": {
+                  "family": "ls1b.run",
+                  "output_policy": {
+                    "artifact_count": 1
+                  },
+                  "params": {
+                    "artifact_type": "video/mp4",
+                    "ext": "mp4",
+                    "prompt": "a red cube on a white table",
+                    "seed": 1234,
+                    "timeout_s": 1800,
+                    "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                  }
+                },
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                }
+              },
+              "state": "succeeded",
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              },
+              "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+              "updated_at": "2026-12-31T03:52:18.464+00:00",
+              "version": 2
+            }
+          }
+        }
+      ]
+    ],
+    "host_marks": [
+      {
+        "op": "claim",
+        "t_start": 24.999807901,
+        "t_end": 25.016341641,
+        "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4"
+      },
+      {
+        "op": "settle",
+        "t_start": 333.610542112,
+        "t_end": 333.630145348,
+        "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4"
+      }
+    ]
+  },
+  "measured": [
+    {
+      "cell": {
+        "label": "one-caller-sdk",
+        "mode": "sdk",
+        "caller_count": 1,
+        "callers": [
+          {
+            "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+            "state": "succeeded",
+            "marks": {
+              "import_ms": 0.0071350000325764995,
+              "handshake_ms": 7.426140999996278,
+              "project_ms": 10.258901000042897,
+              "create_ms": 20.761629999981324,
+              "wait_ms": 1950.5888439999808,
+              "fetch_hash_ms": 25.17469899999014
+            },
+            "outputs": [
+              {
+                "name": "generated_media",
+                "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "match": true,
+                "bytes": 65296
+              },
+              {
+                "name": "job.stdout",
+                "declared_digest": "sha256:8255d1455db0bfd76eb74c684f34f1fe09bef6dcb92cd3e5cc8d8dbc4d833218",
+                "reexport_digest": "sha256:8255d1455db0bfd76eb74c684f34f1fe09bef6dcb92cd3e5cc8d8dbc4d833218",
+                "match": true,
+                "bytes": 256
+              },
+              {
+                "name": "job.stderr",
+                "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "match": true,
+                "bytes": 0
+              }
+            ],
+            "entry_perf": 24.907471721
+          }
+        ],
+        "wall_ms": 2014.5445889999678
+      },
+      "served": [
+        [
+          {
+            "attempt_id": "707daa0d0bc1460d9d43fc8704e10ca3",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "capability_id": "ls1b.run",
+            "created_at": "2026-12-31T03:52:18.539+00:00",
+            "idempotency_key": "one-caller-sdk-0-1798689138507051702",
+            "input_object_ids": [],
+            "lease_fence": 1,
+            "project_id": "504e510d9f344567ba97064d65c37d0b",
+            "result": {
+              "adapter_family": "cpu",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+              "execution_guards": {
+                "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-52868d225ba163cf0499950292d92156",
+                "collection_seconds": null,
+                "deadline_seconds": 3600.0,
+                "evidence": {
+                  "attempt_delta_bytes": 0,
+                  "cap_bytes": 4563402752,
+                  "generated_file_count": 2,
+                  "immutable_file_count": 0,
+                  "immutable_input_bytes": 0,
+                  "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "largest_paths": [
+                    {
+                      "bytes": 65296,
+                      "classification": "generated",
+                      "path": "outputs/out.mp4"
+                    },
+                    {
+                      "bytes": 367,
+                      "classification": "generated",
+                      "path": "outputs/manifest.json"
+                    }
+                  ],
+                  "largest_paths_truncated": false,
+                  "observed_bytes": 65663,
+                  "path_classes": {
+                    "outputs": {
+                      "bytes": 65663,
+                      "files": 2
+                    }
+                  },
+                  "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-52868d225ba163cf0499950292d92156",
+                  "run_observed_bytes": 65663,
+                  "vanished_file_count": 0
+                },
+                "evidence_budget": {
+                  "cap_bytes": 2147483648,
+                  "run_observed_bytes": 65663
+                },
+                "lifetime": "bounded",
+                "retained_bytes": 0,
+                "retained_owner": "generic-pack-host",
+                "scratch_disposition": "cleanup_pending",
+                "setup_seconds": 3600.0,
+                "storage_envelope": {
+                  "estimated_output_bytes": 268435456,
+                  "estimated_scratch_bytes": 4294967296,
+                  "estimated_total_bytes": 4563402752,
+                  "output_bytes": 65663,
+                  "scratch_bytes": 0,
+                  "total_bytes": 65663
+                },
+                "warm_expectation": {
+                  "listener_port": null,
+                  "port_independent": true,
+                  "warm_reuse_expected": false
+                }
+              },
+              "managed_tool_session": {
+                "admission_token": "1ff78143e8c24d2b8c9a69964eb62284",
+                "binding": {
+                  "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                  "endpoint": "http://127.0.0.1:65331",
+                  "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "execution_identity": "",
+                  "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "runtime_epoch": 1,
+                  "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                  "session_id": "ls1b.run:0f4ebe51a5db48a29aa8a9bf837c3ec1",
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "capability": {
+                  "admission_capacity": "serial",
+                  "cancellation_strength": "fenced",
+                  "capability_id": "ls1b.run",
+                  "ownership_mode": "manager_owned",
+                  "residency_support": "unsupported",
+                  "resources_claimed": [
+                    "cpu",
+                    "gpu"
+                  ],
+                  "terminate_authority": "generic_pack_host",
+                  "uncertain_cancellation": "reconcile_before_settlement",
+                  "warm_reuse_expected": false
+                },
+                "generation": 3,
+                "manager": "ls1b-host-1",
+                "schema_version": "astrid.managed-tool-session.v1",
+                "state": "settled",
+                "terminal": {
+                  "invocation_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1:707daa0d0bc1460d9d43fc8704e10ca3:1",
+                  "kind": "settled"
+                }
+              },
+              "outputs": [
+                {
+                  "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                  "filename": "out.mp4",
+                  "is_primary": true,
+                  "kind": "object",
+                  "media_type": "video/mp4",
+                  "name": "generated_media",
+                  "ordinal": 0,
+                  "role": "result",
+                  "size": 65296
+                },
+                {
+                  "digest": "sha256:8255d1455db0bfd76eb74c684f34f1fe09bef6dcb92cd3e5cc8d8dbc4d833218",
+                  "filename": "job.stdout.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stdout",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 256,
+                  "variant_key": "job.stdout"
+                },
+                {
+                  "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "filename": "job.stderr.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stderr",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 0,
+                  "variant_key": "job.stderr"
+                }
+              ],
+              "process_evidence": {
+                "attempt_id": "707daa0d0bc1460d9d43fc8704e10ca3",
+                "capability_id": "ls1b.run",
+                "child_boundary": "subprocess",
+                "fence": 1,
+                "process_id": 13051,
+                "returncode": 0
+              },
+              "process_id": 13051,
+              "returncode": 0,
+              "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+            },
+            "run_id": "7d2a8042ae1a44a494ca2863a0c78ae4",
+            "runtime_epoch": 1,
+            "schema_version": "1",
+            "spec": {
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "input_object_ids": [],
+              "schema_version": "1",
+              "spec": {
+                "family": "ls1b.run",
+                "output_policy": {
+                  "artifact_count": 1
+                },
+                "params": {
+                  "artifact_type": "video/mp4",
+                  "ext": "mp4",
+                  "prompt": "a red cube on a white table",
+                  "seed": 1234,
+                  "timeout_s": 1800,
+                  "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                }
+              },
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              }
+            },
+            "state": "succeeded",
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            },
+            "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+            "updated_at": "2026-12-31T03:52:20.370+00:00",
+            "version": 2,
+            "receipt": {
+              "command_kind": "attempt.settle",
+              "created_at": "2026-12-31T03:52:20.370+00:00",
+              "event_ids": [
+                "7"
+              ],
+              "idempotency_key": "settle-707daa0d0bc1460d9d43fc8704e10ca3-1",
+              "project_id": "504e510d9f344567ba97064d65c37d0b",
+              "project_seq": [
+                54,
+                54
+              ],
+              "receipt_id": "txn-6212f251161a4957a622954c9ebd0b50",
+              "request_hash": "560ec86de4fe65d666f8e826fc40ead3867de172e7fdea4abf82c7883467fd36",
+              "result": {
+                "attempt_id": "707daa0d0bc1460d9d43fc8704e10ca3",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "capability_id": "ls1b.run",
+                "created_at": "2026-12-31T03:52:18.539+00:00",
+                "idempotency_key": "one-caller-sdk-0-1798689138507051702",
+                "input_object_ids": [],
+                "lease_fence": 1,
+                "project_id": "504e510d9f344567ba97064d65c37d0b",
+                "result": {
+                  "adapter_family": "cpu",
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                  "execution_guards": {
+                    "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-52868d225ba163cf0499950292d92156",
+                    "collection_seconds": null,
+                    "deadline_seconds": 3600.0,
+                    "evidence": {
+                      "attempt_delta_bytes": 0,
+                      "cap_bytes": 4563402752,
+                      "generated_file_count": 2,
+                      "immutable_file_count": 0,
+                      "immutable_input_bytes": 0,
+                      "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "largest_paths": [
+                        {
+                          "bytes": 65296,
+                          "classification": "generated",
+                          "path": "outputs/out.mp4"
+                        },
+                        {
+                          "bytes": 367,
+                          "classification": "generated",
+                          "path": "outputs/manifest.json"
+                        }
+                      ],
+                      "largest_paths_truncated": false,
+                      "observed_bytes": 65663,
+                      "path_classes": {
+                        "outputs": {
+                          "bytes": 65663,
+                          "files": 2
+                        }
+                      },
+                      "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-52868d225ba163cf0499950292d92156",
+                      "run_observed_bytes": 65663,
+                      "vanished_file_count": 0
+                    },
+                    "evidence_budget": {
+                      "cap_bytes": 2147483648,
+                      "run_observed_bytes": 65663
+                    },
+                    "lifetime": "bounded",
+                    "retained_bytes": 0,
+                    "retained_owner": "generic-pack-host",
+                    "scratch_disposition": "cleanup_pending",
+                    "setup_seconds": 3600.0,
+                    "storage_envelope": {
+                      "estimated_output_bytes": 268435456,
+                      "estimated_scratch_bytes": 4294967296,
+                      "estimated_total_bytes": 4563402752,
+                      "output_bytes": 65663,
+                      "scratch_bytes": 0,
+                      "total_bytes": 65663
+                    },
+                    "warm_expectation": {
+                      "listener_port": null,
+                      "port_independent": true,
+                      "warm_reuse_expected": false
+                    }
+                  },
+                  "managed_tool_session": {
+                    "admission_token": "1ff78143e8c24d2b8c9a69964eb62284",
+                    "binding": {
+                      "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                      "endpoint": "http://127.0.0.1:65331",
+                      "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "execution_identity": "",
+                      "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "runtime_epoch": 1,
+                      "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                      "session_id": "ls1b.run:0f4ebe51a5db48a29aa8a9bf837c3ec1",
+                      "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                    },
+                    "capability": {
+                      "admission_capacity": "serial",
+                      "cancellation_strength": "fenced",
+                      "capability_id": "ls1b.run",
+                      "ownership_mode": "manager_owned",
+                      "residency_support": "unsupported",
+                      "resources_claimed": [
+                        "cpu",
+                        "gpu"
+                      ],
+                      "terminate_authority": "generic_pack_host",
+                      "uncertain_cancellation": "reconcile_before_settlement",
+                      "warm_reuse_expected": false
+                    },
+                    "generation": 3,
+                    "manager": "ls1b-host-1",
+                    "schema_version": "astrid.managed-tool-session.v1",
+                    "state": "settled",
+                    "terminal": {
+                      "invocation_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1:707daa0d0bc1460d9d43fc8704e10ca3:1",
+                      "kind": "settled"
+                    }
+                  },
+                  "outputs": [
+                    {
+                      "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                      "filename": "out.mp4",
+                      "is_primary": true,
+                      "kind": "object",
+                      "media_type": "video/mp4",
+                      "name": "generated_media",
+                      "ordinal": 0,
+                      "role": "result",
+                      "size": 65296
+                    },
+                    {
+                      "digest": "sha256:8255d1455db0bfd76eb74c684f34f1fe09bef6dcb92cd3e5cc8d8dbc4d833218",
+                      "filename": "job.stdout.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stdout",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 256,
+                      "variant_key": "job.stdout"
+                    },
+                    {
+                      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "filename": "job.stderr.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stderr",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 0,
+                      "variant_key": "job.stderr"
+                    }
+                  ],
+                  "process_evidence": {
+                    "attempt_id": "707daa0d0bc1460d9d43fc8704e10ca3",
+                    "capability_id": "ls1b.run",
+                    "child_boundary": "subprocess",
+                    "fence": 1,
+                    "process_id": 13051,
+                    "returncode": 0
+                  },
+                  "process_id": 13051,
+                  "returncode": 0,
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "run_id": "7d2a8042ae1a44a494ca2863a0c78ae4",
+                "runtime_epoch": 1,
+                "schema_version": "1",
+                "spec": {
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "input_object_ids": [],
+                  "schema_version": "1",
+                  "spec": {
+                    "family": "ls1b.run",
+                    "output_policy": {
+                      "artifact_count": 1
+                    },
+                    "params": {
+                      "artifact_type": "video/mp4",
+                      "ext": "mp4",
+                      "prompt": "a red cube on a white table",
+                      "seed": 1234,
+                      "timeout_s": 1800,
+                      "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                    }
+                  },
+                  "storage_estimate": {
+                    "output_bytes": 268435456,
+                    "scratch_bytes": 4294967296
+                  }
+                },
+                "state": "succeeded",
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                },
+                "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+                "updated_at": "2026-12-31T03:52:20.370+00:00",
+                "version": 2
+              }
+            }
+          }
+        ]
+      ],
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 333.711167021,
+          "t_end": 333.726046419,
+          "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1"
+        },
+        {
+          "op": "settle",
+          "t_start": 335.51279933,
+          "t_end": 335.639042439,
+          "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1"
+        }
+      ]
+    },
+    {
+      "cell": {
+        "label": "one-caller-cli",
+        "mode": "cli",
+        "caller_count": 1,
+        "callers": [
+          {
+            "task_id": "0566e86411694782a6d3e3e13aa74455",
+            "state": "succeeded",
+            "marks": {
+              "import_ms": 101.93447800003241,
+              "handshake_ms": 65.0705229999744,
+              "project_ms": 84.0694809999718,
+              "create_ms": 7.672276999983296,
+              "wait_ms": 1915.955935999989,
+              "fetch_hash_ms": 16.295806000016455
+            },
+            "outputs": [
+              {
+                "name": "generated_media",
+                "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "match": true,
+                "bytes": 65296
+              },
+              {
+                "name": "job.stdout",
+                "declared_digest": "sha256:e9b54f1e67ef11ec136f2372e049534fb110a156f3d00395c170a14cfe74a1cf",
+                "reexport_digest": "sha256:e9b54f1e67ef11ec136f2372e049534fb110a156f3d00395c170a14cfe74a1cf",
+                "match": true,
+                "bytes": 255
+              },
+              {
+                "name": "job.stderr",
+                "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "match": true,
+                "bytes": 0
+              }
+            ],
+            "entry_perf": 336.245018089,
+            "ok": true,
+            "process_start_overhead_ms": 2246.2902069091797
+          }
+        ],
+        "wall_ms": 2262.367611000002
+      },
+      "served": [
+        [
+          {
+            "attempt_id": "cbc8202c76234f56a449bf0d4054d742",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "capability_id": "ls1b.run",
+            "created_at": "2026-12-31T03:52:21.355+00:00",
+            "idempotency_key": "one-caller-cli-0-1798689141044000980",
+            "input_object_ids": [],
+            "lease_fence": 1,
+            "project_id": "823e7cc640504db58d41a76a63393a50",
+            "result": {
+              "adapter_family": "cpu",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+              "execution_guards": {
+                "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-b318701a067a5ad29d513c5de87c22af",
+                "collection_seconds": null,
+                "deadline_seconds": 3600.0,
+                "evidence": {
+                  "attempt_delta_bytes": 0,
+                  "cap_bytes": 4563402752,
+                  "generated_file_count": 2,
+                  "immutable_file_count": 0,
+                  "immutable_input_bytes": 0,
+                  "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "largest_paths": [
+                    {
+                      "bytes": 65296,
+                      "classification": "generated",
+                      "path": "outputs/out.mp4"
+                    },
+                    {
+                      "bytes": 367,
+                      "classification": "generated",
+                      "path": "outputs/manifest.json"
+                    }
+                  ],
+                  "largest_paths_truncated": false,
+                  "observed_bytes": 65663,
+                  "path_classes": {
+                    "outputs": {
+                      "bytes": 65663,
+                      "files": 2
+                    }
+                  },
+                  "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-b318701a067a5ad29d513c5de87c22af",
+                  "run_observed_bytes": 65663,
+                  "vanished_file_count": 0
+                },
+                "evidence_budget": {
+                  "cap_bytes": 2147483648,
+                  "run_observed_bytes": 65663
+                },
+                "lifetime": "bounded",
+                "retained_bytes": 0,
+                "retained_owner": "generic-pack-host",
+                "scratch_disposition": "cleanup_pending",
+                "setup_seconds": 3600.0,
+                "storage_envelope": {
+                  "estimated_output_bytes": 268435456,
+                  "estimated_scratch_bytes": 4294967296,
+                  "estimated_total_bytes": 4563402752,
+                  "output_bytes": 65663,
+                  "scratch_bytes": 0,
+                  "total_bytes": 65663
+                },
+                "warm_expectation": {
+                  "listener_port": null,
+                  "port_independent": true,
+                  "warm_reuse_expected": false
+                }
+              },
+              "managed_tool_session": {
+                "admission_token": "95602238192d46fdb239bdf044dd4db0",
+                "binding": {
+                  "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                  "endpoint": "http://127.0.0.1:65331",
+                  "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "execution_identity": "",
+                  "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "runtime_epoch": 1,
+                  "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                  "session_id": "ls1b.run:0566e86411694782a6d3e3e13aa74455",
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "capability": {
+                  "admission_capacity": "serial",
+                  "cancellation_strength": "fenced",
+                  "capability_id": "ls1b.run",
+                  "ownership_mode": "manager_owned",
+                  "residency_support": "unsupported",
+                  "resources_claimed": [
+                    "cpu",
+                    "gpu"
+                  ],
+                  "terminate_authority": "generic_pack_host",
+                  "uncertain_cancellation": "reconcile_before_settlement",
+                  "warm_reuse_expected": false
+                },
+                "generation": 5,
+                "manager": "ls1b-host-1",
+                "schema_version": "astrid.managed-tool-session.v1",
+                "state": "settled",
+                "terminal": {
+                  "invocation_id": "0566e86411694782a6d3e3e13aa74455:cbc8202c76234f56a449bf0d4054d742:1",
+                  "kind": "settled"
+                }
+              },
+              "outputs": [
+                {
+                  "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                  "filename": "out.mp4",
+                  "is_primary": true,
+                  "kind": "object",
+                  "media_type": "video/mp4",
+                  "name": "generated_media",
+                  "ordinal": 0,
+                  "role": "result",
+                  "size": 65296
+                },
+                {
+                  "digest": "sha256:e9b54f1e67ef11ec136f2372e049534fb110a156f3d00395c170a14cfe74a1cf",
+                  "filename": "job.stdout.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stdout",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 255,
+                  "variant_key": "job.stdout"
+                },
+                {
+                  "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "filename": "job.stderr.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stderr",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 0,
+                  "variant_key": "job.stderr"
+                }
+              ],
+              "process_evidence": {
+                "attempt_id": "cbc8202c76234f56a449bf0d4054d742",
+                "capability_id": "ls1b.run",
+                "child_boundary": "subprocess",
+                "fence": 1,
+                "process_id": 13152,
+                "returncode": 0
+              },
+              "process_id": 13152,
+              "returncode": 0,
+              "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+            },
+            "run_id": "dbdb49baa62e4dafaed1785c0e222b3e",
+            "runtime_epoch": 1,
+            "schema_version": "1",
+            "spec": {
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "input_object_ids": [],
+              "schema_version": "1",
+              "spec": {
+                "family": "ls1b.run",
+                "output_policy": {
+                  "artifact_count": 1
+                },
+                "params": {
+                  "artifact_type": "video/mp4",
+                  "ext": "mp4",
+                  "prompt": "a red cube on a white table",
+                  "seed": 1234,
+                  "timeout_s": 1800,
+                  "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                }
+              },
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              }
+            },
+            "state": "succeeded",
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            },
+            "task_id": "0566e86411694782a6d3e3e13aa74455",
+            "updated_at": "2026-12-31T03:52:23.240+00:00",
+            "version": 2,
+            "receipt": {
+              "command_kind": "attempt.settle",
+              "created_at": "2026-12-31T03:52:23.240+00:00",
+              "event_ids": [
+                "10"
+              ],
+              "idempotency_key": "settle-cbc8202c76234f56a449bf0d4054d742-1",
+              "project_id": "823e7cc640504db58d41a76a63393a50",
+              "project_seq": [
+                3,
+                3
+              ],
+              "receipt_id": "txn-d3d754ffda6f4a528c393ecb6fe44314",
+              "request_hash": "f953ba2a7ef64c953148b2fc83b09f93b46f5bc9569206395e9977424c26fe6e",
+              "result": {
+                "attempt_id": "cbc8202c76234f56a449bf0d4054d742",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "capability_id": "ls1b.run",
+                "created_at": "2026-12-31T03:52:21.355+00:00",
+                "idempotency_key": "one-caller-cli-0-1798689141044000980",
+                "input_object_ids": [],
+                "lease_fence": 1,
+                "project_id": "823e7cc640504db58d41a76a63393a50",
+                "result": {
+                  "adapter_family": "cpu",
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                  "execution_guards": {
+                    "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-b318701a067a5ad29d513c5de87c22af",
+                    "collection_seconds": null,
+                    "deadline_seconds": 3600.0,
+                    "evidence": {
+                      "attempt_delta_bytes": 0,
+                      "cap_bytes": 4563402752,
+                      "generated_file_count": 2,
+                      "immutable_file_count": 0,
+                      "immutable_input_bytes": 0,
+                      "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "largest_paths": [
+                        {
+                          "bytes": 65296,
+                          "classification": "generated",
+                          "path": "outputs/out.mp4"
+                        },
+                        {
+                          "bytes": 367,
+                          "classification": "generated",
+                          "path": "outputs/manifest.json"
+                        }
+                      ],
+                      "largest_paths_truncated": false,
+                      "observed_bytes": 65663,
+                      "path_classes": {
+                        "outputs": {
+                          "bytes": 65663,
+                          "files": 2
+                        }
+                      },
+                      "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-b318701a067a5ad29d513c5de87c22af",
+                      "run_observed_bytes": 65663,
+                      "vanished_file_count": 0
+                    },
+                    "evidence_budget": {
+                      "cap_bytes": 2147483648,
+                      "run_observed_bytes": 65663
+                    },
+                    "lifetime": "bounded",
+                    "retained_bytes": 0,
+                    "retained_owner": "generic-pack-host",
+                    "scratch_disposition": "cleanup_pending",
+                    "setup_seconds": 3600.0,
+                    "storage_envelope": {
+                      "estimated_output_bytes": 268435456,
+                      "estimated_scratch_bytes": 4294967296,
+                      "estimated_total_bytes": 4563402752,
+                      "output_bytes": 65663,
+                      "scratch_bytes": 0,
+                      "total_bytes": 65663
+                    },
+                    "warm_expectation": {
+                      "listener_port": null,
+                      "port_independent": true,
+                      "warm_reuse_expected": false
+                    }
+                  },
+                  "managed_tool_session": {
+                    "admission_token": "95602238192d46fdb239bdf044dd4db0",
+                    "binding": {
+                      "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                      "endpoint": "http://127.0.0.1:65331",
+                      "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "execution_identity": "",
+                      "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "runtime_epoch": 1,
+                      "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                      "session_id": "ls1b.run:0566e86411694782a6d3e3e13aa74455",
+                      "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                    },
+                    "capability": {
+                      "admission_capacity": "serial",
+                      "cancellation_strength": "fenced",
+                      "capability_id": "ls1b.run",
+                      "ownership_mode": "manager_owned",
+                      "residency_support": "unsupported",
+                      "resources_claimed": [
+                        "cpu",
+                        "gpu"
+                      ],
+                      "terminate_authority": "generic_pack_host",
+                      "uncertain_cancellation": "reconcile_before_settlement",
+                      "warm_reuse_expected": false
+                    },
+                    "generation": 5,
+                    "manager": "ls1b-host-1",
+                    "schema_version": "astrid.managed-tool-session.v1",
+                    "state": "settled",
+                    "terminal": {
+                      "invocation_id": "0566e86411694782a6d3e3e13aa74455:cbc8202c76234f56a449bf0d4054d742:1",
+                      "kind": "settled"
+                    }
+                  },
+                  "outputs": [
+                    {
+                      "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                      "filename": "out.mp4",
+                      "is_primary": true,
+                      "kind": "object",
+                      "media_type": "video/mp4",
+                      "name": "generated_media",
+                      "ordinal": 0,
+                      "role": "result",
+                      "size": 65296
+                    },
+                    {
+                      "digest": "sha256:e9b54f1e67ef11ec136f2372e049534fb110a156f3d00395c170a14cfe74a1cf",
+                      "filename": "job.stdout.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stdout",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 255,
+                      "variant_key": "job.stdout"
+                    },
+                    {
+                      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "filename": "job.stderr.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stderr",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 0,
+                      "variant_key": "job.stderr"
+                    }
+                  ],
+                  "process_evidence": {
+                    "attempt_id": "cbc8202c76234f56a449bf0d4054d742",
+                    "capability_id": "ls1b.run",
+                    "child_boundary": "subprocess",
+                    "fence": 1,
+                    "process_id": 13152,
+                    "returncode": 0
+                  },
+                  "process_id": 13152,
+                  "returncode": 0,
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "run_id": "dbdb49baa62e4dafaed1785c0e222b3e",
+                "runtime_epoch": 1,
+                "schema_version": "1",
+                "spec": {
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "input_object_ids": [],
+                  "schema_version": "1",
+                  "spec": {
+                    "family": "ls1b.run",
+                    "output_policy": {
+                      "artifact_count": 1
+                    },
+                    "params": {
+                      "artifact_type": "video/mp4",
+                      "ext": "mp4",
+                      "prompt": "a red cube on a white table",
+                      "seed": 1234,
+                      "timeout_s": 1800,
+                      "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                    }
+                  },
+                  "storage_estimate": {
+                    "output_bytes": 268435456,
+                    "scratch_bytes": 4294967296
+                  }
+                },
+                "state": "succeeded",
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                },
+                "task_id": "0566e86411694782a6d3e3e13aa74455",
+                "updated_at": "2026-12-31T03:52:23.240+00:00",
+                "version": 2
+              }
+            }
+          }
+        ]
+      ],
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 336.517924614,
+          "t_end": 336.532206414,
+          "task_id": "0566e86411694782a6d3e3e13aa74455"
+        },
+        {
+          "op": "settle",
+          "t_start": 338.384586937,
+          "t_end": 338.408384183,
+          "task_id": "0566e86411694782a6d3e3e13aa74455"
+        }
+      ]
+    },
+    {
+      "cell": {
+        "label": "two-caller-sdk",
+        "mode": "sdk",
+        "caller_count": 2,
+        "callers": [
+          {
+            "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+            "state": "succeeded",
+            "marks": {
+              "import_ms": 0.006847999998171872,
+              "handshake_ms": 16.674600000044393,
+              "project_ms": 16.28391299999521,
+              "create_ms": 37.91776700001037,
+              "wait_ms": 2753.6959709999564,
+              "fetch_hash_ms": 42.22827599994616
+            },
+            "outputs": [
+              {
+                "name": "generated_media",
+                "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "match": true,
+                "bytes": 65296
+              },
+              {
+                "name": "job.stdout",
+                "declared_digest": "sha256:13529c4df06ef944b0f5f0b811e4c2c5246f03b273f7be28766ba9918e6d82e7",
+                "reexport_digest": "sha256:13529c4df06ef944b0f5f0b811e4c2c5246f03b273f7be28766ba9918e6d82e7",
+                "match": true,
+                "bytes": 256
+              },
+              {
+                "name": "job.stderr",
+                "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "match": true,
+                "bytes": 0
+              }
+            ],
+            "entry_perf": 24.907471721
+          },
+          {
+            "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+            "state": "succeeded",
+            "marks": {
+              "import_ms": 0.003993999996509956,
+              "handshake_ms": 23.65993799998023,
+              "project_ms": 23.005791000002773,
+              "create_ms": 45.24151999999049,
+              "wait_ms": 2740.1703689999977,
+              "fetch_hash_ms": 35.69148999997651
+            },
+            "outputs": [
+              {
+                "name": "generated_media",
+                "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "match": true,
+                "bytes": 65296
+              },
+              {
+                "name": "job.stdout",
+                "declared_digest": "sha256:739a63eacf364eebef220a452a65b24e562acdc402f5bd46384903eec07148d8",
+                "reexport_digest": "sha256:739a63eacf364eebef220a452a65b24e562acdc402f5bd46384903eec07148d8",
+                "match": true,
+                "bytes": 254
+              },
+              {
+                "name": "job.stderr",
+                "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "match": true,
+                "bytes": 0
+              }
+            ],
+            "entry_perf": 24.907471721
+          }
+        ],
+        "wall_ms": 2869.6768030000044
+      },
+      "served": [
+        [
+          {
+            "attempt_id": "7fc73e5a99dd4962a8ae319329cf1627",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "capability_id": "ls1b.run",
+            "created_at": "2026-12-31T03:52:23.432+00:00",
+            "idempotency_key": "two-caller-sdk-0-1798689143366114515",
+            "input_object_ids": [],
+            "lease_fence": 1,
+            "project_id": "504e510d9f344567ba97064d65c37d0b",
+            "result": {
+              "adapter_family": "cpu",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+              "execution_guards": {
+                "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-6e194665f2a5df4d7bd151b2a35e2ff4",
+                "collection_seconds": null,
+                "deadline_seconds": 3600.0,
+                "evidence": {
+                  "attempt_delta_bytes": 0,
+                  "cap_bytes": 4563402752,
+                  "generated_file_count": 2,
+                  "immutable_file_count": 0,
+                  "immutable_input_bytes": 0,
+                  "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "largest_paths": [
+                    {
+                      "bytes": 65296,
+                      "classification": "generated",
+                      "path": "outputs/out.mp4"
+                    },
+                    {
+                      "bytes": 367,
+                      "classification": "generated",
+                      "path": "outputs/manifest.json"
+                    }
+                  ],
+                  "largest_paths_truncated": false,
+                  "observed_bytes": 65663,
+                  "path_classes": {
+                    "outputs": {
+                      "bytes": 65663,
+                      "files": 2
+                    }
+                  },
+                  "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-6e194665f2a5df4d7bd151b2a35e2ff4",
+                  "run_observed_bytes": 65663,
+                  "vanished_file_count": 0
+                },
+                "evidence_budget": {
+                  "cap_bytes": 2147483648,
+                  "run_observed_bytes": 65663
+                },
+                "lifetime": "bounded",
+                "retained_bytes": 0,
+                "retained_owner": "generic-pack-host",
+                "scratch_disposition": "cleanup_pending",
+                "setup_seconds": 3600.0,
+                "storage_envelope": {
+                  "estimated_output_bytes": 268435456,
+                  "estimated_scratch_bytes": 4294967296,
+                  "estimated_total_bytes": 4563402752,
+                  "output_bytes": 65663,
+                  "scratch_bytes": 0,
+                  "total_bytes": 65663
+                },
+                "warm_expectation": {
+                  "listener_port": null,
+                  "port_independent": true,
+                  "warm_reuse_expected": false
+                }
+              },
+              "managed_tool_session": {
+                "admission_token": "e46048825ee84910bb38eb913c2f1ccf",
+                "binding": {
+                  "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                  "endpoint": "http://127.0.0.1:65331",
+                  "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "execution_identity": "",
+                  "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "runtime_epoch": 1,
+                  "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                  "session_id": "ls1b.run:2fc67091c14a4b49aba1fc0bd2283c33",
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "capability": {
+                  "admission_capacity": "serial",
+                  "cancellation_strength": "fenced",
+                  "capability_id": "ls1b.run",
+                  "ownership_mode": "manager_owned",
+                  "residency_support": "unsupported",
+                  "resources_claimed": [
+                    "cpu",
+                    "gpu"
+                  ],
+                  "terminate_authority": "generic_pack_host",
+                  "uncertain_cancellation": "reconcile_before_settlement",
+                  "warm_reuse_expected": false
+                },
+                "generation": 7,
+                "manager": "ls1b-host-1",
+                "schema_version": "astrid.managed-tool-session.v1",
+                "state": "settled",
+                "terminal": {
+                  "invocation_id": "2fc67091c14a4b49aba1fc0bd2283c33:7fc73e5a99dd4962a8ae319329cf1627:1",
+                  "kind": "settled"
+                }
+              },
+              "outputs": [
+                {
+                  "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                  "filename": "out.mp4",
+                  "is_primary": true,
+                  "kind": "object",
+                  "media_type": "video/mp4",
+                  "name": "generated_media",
+                  "ordinal": 0,
+                  "role": "result",
+                  "size": 65296
+                },
+                {
+                  "digest": "sha256:13529c4df06ef944b0f5f0b811e4c2c5246f03b273f7be28766ba9918e6d82e7",
+                  "filename": "job.stdout.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stdout",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 256,
+                  "variant_key": "job.stdout"
+                },
+                {
+                  "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "filename": "job.stderr.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stderr",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 0,
+                  "variant_key": "job.stderr"
+                }
+              ],
+              "process_evidence": {
+                "attempt_id": "7fc73e5a99dd4962a8ae319329cf1627",
+                "capability_id": "ls1b.run",
+                "child_boundary": "subprocess",
+                "fence": 1,
+                "process_id": 13281,
+                "returncode": 0
+              },
+              "process_id": 13281,
+              "returncode": 0,
+              "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+            },
+            "run_id": "bd93526ce2c14999b4bf28cbe201c715",
+            "runtime_epoch": 1,
+            "schema_version": "1",
+            "spec": {
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "input_object_ids": [],
+              "schema_version": "1",
+              "spec": {
+                "family": "ls1b.run",
+                "output_policy": {
+                  "artifact_count": 1
+                },
+                "params": {
+                  "artifact_type": "video/mp4",
+                  "ext": "mp4",
+                  "prompt": "a red cube on a white table",
+                  "seed": 1234,
+                  "timeout_s": 1800,
+                  "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                }
+              },
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              }
+            },
+            "state": "succeeded",
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            },
+            "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+            "updated_at": "2026-12-31T03:52:26.015+00:00",
+            "version": 2,
+            "receipt": {
+              "command_kind": "attempt.settle",
+              "created_at": "2026-12-31T03:52:26.015+00:00",
+              "event_ids": [
+                "15"
+              ],
+              "idempotency_key": "settle-7fc73e5a99dd4962a8ae319329cf1627-1",
+              "project_id": "504e510d9f344567ba97064d65c37d0b",
+              "project_seq": [
+                57,
+                57
+              ],
+              "receipt_id": "txn-4ee71d1b10d742e7a398eec38fb38d2f",
+              "request_hash": "85a436ff84771d770806b82c2e265a3dc8240632cf4549d3ac9df7f97531e80a",
+              "result": {
+                "attempt_id": "7fc73e5a99dd4962a8ae319329cf1627",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "capability_id": "ls1b.run",
+                "created_at": "2026-12-31T03:52:23.432+00:00",
+                "idempotency_key": "two-caller-sdk-0-1798689143366114515",
+                "input_object_ids": [],
+                "lease_fence": 1,
+                "project_id": "504e510d9f344567ba97064d65c37d0b",
+                "result": {
+                  "adapter_family": "cpu",
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                  "execution_guards": {
+                    "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-6e194665f2a5df4d7bd151b2a35e2ff4",
+                    "collection_seconds": null,
+                    "deadline_seconds": 3600.0,
+                    "evidence": {
+                      "attempt_delta_bytes": 0,
+                      "cap_bytes": 4563402752,
+                      "generated_file_count": 2,
+                      "immutable_file_count": 0,
+                      "immutable_input_bytes": 0,
+                      "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "largest_paths": [
+                        {
+                          "bytes": 65296,
+                          "classification": "generated",
+                          "path": "outputs/out.mp4"
+                        },
+                        {
+                          "bytes": 367,
+                          "classification": "generated",
+                          "path": "outputs/manifest.json"
+                        }
+                      ],
+                      "largest_paths_truncated": false,
+                      "observed_bytes": 65663,
+                      "path_classes": {
+                        "outputs": {
+                          "bytes": 65663,
+                          "files": 2
+                        }
+                      },
+                      "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-6e194665f2a5df4d7bd151b2a35e2ff4",
+                      "run_observed_bytes": 65663,
+                      "vanished_file_count": 0
+                    },
+                    "evidence_budget": {
+                      "cap_bytes": 2147483648,
+                      "run_observed_bytes": 65663
+                    },
+                    "lifetime": "bounded",
+                    "retained_bytes": 0,
+                    "retained_owner": "generic-pack-host",
+                    "scratch_disposition": "cleanup_pending",
+                    "setup_seconds": 3600.0,
+                    "storage_envelope": {
+                      "estimated_output_bytes": 268435456,
+                      "estimated_scratch_bytes": 4294967296,
+                      "estimated_total_bytes": 4563402752,
+                      "output_bytes": 65663,
+                      "scratch_bytes": 0,
+                      "total_bytes": 65663
+                    },
+                    "warm_expectation": {
+                      "listener_port": null,
+                      "port_independent": true,
+                      "warm_reuse_expected": false
+                    }
+                  },
+                  "managed_tool_session": {
+                    "admission_token": "e46048825ee84910bb38eb913c2f1ccf",
+                    "binding": {
+                      "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                      "endpoint": "http://127.0.0.1:65331",
+                      "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "execution_identity": "",
+                      "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "runtime_epoch": 1,
+                      "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                      "session_id": "ls1b.run:2fc67091c14a4b49aba1fc0bd2283c33",
+                      "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                    },
+                    "capability": {
+                      "admission_capacity": "serial",
+                      "cancellation_strength": "fenced",
+                      "capability_id": "ls1b.run",
+                      "ownership_mode": "manager_owned",
+                      "residency_support": "unsupported",
+                      "resources_claimed": [
+                        "cpu",
+                        "gpu"
+                      ],
+                      "terminate_authority": "generic_pack_host",
+                      "uncertain_cancellation": "reconcile_before_settlement",
+                      "warm_reuse_expected": false
+                    },
+                    "generation": 7,
+                    "manager": "ls1b-host-1",
+                    "schema_version": "astrid.managed-tool-session.v1",
+                    "state": "settled",
+                    "terminal": {
+                      "invocation_id": "2fc67091c14a4b49aba1fc0bd2283c33:7fc73e5a99dd4962a8ae319329cf1627:1",
+                      "kind": "settled"
+                    }
+                  },
+                  "outputs": [
+                    {
+                      "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                      "filename": "out.mp4",
+                      "is_primary": true,
+                      "kind": "object",
+                      "media_type": "video/mp4",
+                      "name": "generated_media",
+                      "ordinal": 0,
+                      "role": "result",
+                      "size": 65296
+                    },
+                    {
+                      "digest": "sha256:13529c4df06ef944b0f5f0b811e4c2c5246f03b273f7be28766ba9918e6d82e7",
+                      "filename": "job.stdout.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stdout",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 256,
+                      "variant_key": "job.stdout"
+                    },
+                    {
+                      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "filename": "job.stderr.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stderr",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 0,
+                      "variant_key": "job.stderr"
+                    }
+                  ],
+                  "process_evidence": {
+                    "attempt_id": "7fc73e5a99dd4962a8ae319329cf1627",
+                    "capability_id": "ls1b.run",
+                    "child_boundary": "subprocess",
+                    "fence": 1,
+                    "process_id": 13281,
+                    "returncode": 0
+                  },
+                  "process_id": 13281,
+                  "returncode": 0,
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "run_id": "bd93526ce2c14999b4bf28cbe201c715",
+                "runtime_epoch": 1,
+                "schema_version": "1",
+                "spec": {
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "input_object_ids": [],
+                  "schema_version": "1",
+                  "spec": {
+                    "family": "ls1b.run",
+                    "output_policy": {
+                      "artifact_count": 1
+                    },
+                    "params": {
+                      "artifact_type": "video/mp4",
+                      "ext": "mp4",
+                      "prompt": "a red cube on a white table",
+                      "seed": 1234,
+                      "timeout_s": 1800,
+                      "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                    }
+                  },
+                  "storage_estimate": {
+                    "output_bytes": 268435456,
+                    "scratch_bytes": 4294967296
+                  }
+                },
+                "state": "succeeded",
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                },
+                "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+                "updated_at": "2026-12-31T03:52:26.015+00:00",
+                "version": 2
+              }
+            }
+          }
+        ],
+        [
+          {
+            "attempt_id": "37775a60c9da4e6a9cf3ad5819368532",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "capability_id": "ls1b.run",
+            "created_at": "2026-12-31T03:52:23.455+00:00",
+            "idempotency_key": "two-caller-sdk-1-1798689143367425587",
+            "input_object_ids": [],
+            "lease_fence": 1,
+            "project_id": "504e510d9f344567ba97064d65c37d0b",
+            "result": {
+              "adapter_family": "cpu",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+              "execution_guards": {
+                "cleanup_path": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-b383ec05ef8c2ef64bf53f5d44f8e3df",
+                "collection_seconds": null,
+                "deadline_seconds": 3600.0,
+                "evidence": {
+                  "attempt_delta_bytes": 0,
+                  "cap_bytes": 4563402752,
+                  "generated_file_count": 2,
+                  "immutable_file_count": 0,
+                  "immutable_input_bytes": 0,
+                  "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "largest_paths": [
+                    {
+                      "bytes": 65296,
+                      "classification": "generated",
+                      "path": "outputs/out.mp4"
+                    },
+                    {
+                      "bytes": 367,
+                      "classification": "generated",
+                      "path": "outputs/manifest.json"
+                    }
+                  ],
+                  "largest_paths_truncated": false,
+                  "observed_bytes": 65663,
+                  "path_classes": {
+                    "outputs": {
+                      "bytes": 65663,
+                      "files": 2
+                    }
+                  },
+                  "root": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-b383ec05ef8c2ef64bf53f5d44f8e3df",
+                  "run_observed_bytes": 65663,
+                  "vanished_file_count": 0
+                },
+                "evidence_budget": {
+                  "cap_bytes": 2147483648,
+                  "run_observed_bytes": 65663
+                },
+                "lifetime": "bounded",
+                "retained_bytes": 0,
+                "retained_owner": "generic-pack-host",
+                "scratch_disposition": "cleanup_pending",
+                "setup_seconds": 3600.0,
+                "storage_envelope": {
+                  "estimated_output_bytes": 268435456,
+                  "estimated_scratch_bytes": 4294967296,
+                  "estimated_total_bytes": 4563402752,
+                  "output_bytes": 65663,
+                  "scratch_bytes": 0,
+                  "total_bytes": 65663
+                },
+                "warm_expectation": {
+                  "listener_port": null,
+                  "port_independent": true,
+                  "warm_reuse_expected": false
+                }
+              },
+              "managed_tool_session": {
+                "admission_token": "ccb29c8b09da4ece840337eb485af2a0",
+                "binding": {
+                  "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                  "endpoint": "http://127.0.0.1:65331",
+                  "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "execution_identity": "",
+                  "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "runtime_epoch": 1,
+                  "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                  "session_id": "ls1b.run:2cbf6810475d4e1f84bbba2ddcb687bb",
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "capability": {
+                  "admission_capacity": "serial",
+                  "cancellation_strength": "fenced",
+                  "capability_id": "ls1b.run",
+                  "ownership_mode": "manager_owned",
+                  "residency_support": "unsupported",
+                  "resources_claimed": [
+                    "cpu",
+                    "gpu"
+                  ],
+                  "terminate_authority": "generic_pack_host",
+                  "uncertain_cancellation": "reconcile_before_settlement",
+                  "warm_reuse_expected": false
+                },
+                "generation": 1,
+                "manager": "ls1b-host-2",
+                "schema_version": "astrid.managed-tool-session.v1",
+                "state": "settled",
+                "terminal": {
+                  "invocation_id": "2cbf6810475d4e1f84bbba2ddcb687bb:37775a60c9da4e6a9cf3ad5819368532:1",
+                  "kind": "settled"
+                }
+              },
+              "outputs": [
+                {
+                  "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                  "filename": "out.mp4",
+                  "is_primary": true,
+                  "kind": "object",
+                  "media_type": "video/mp4",
+                  "name": "generated_media",
+                  "ordinal": 0,
+                  "role": "result",
+                  "size": 65296
+                },
+                {
+                  "digest": "sha256:739a63eacf364eebef220a452a65b24e562acdc402f5bd46384903eec07148d8",
+                  "filename": "job.stdout.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stdout",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 254,
+                  "variant_key": "job.stdout"
+                },
+                {
+                  "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "filename": "job.stderr.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stderr",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 0,
+                  "variant_key": "job.stderr"
+                }
+              ],
+              "process_evidence": {
+                "attempt_id": "37775a60c9da4e6a9cf3ad5819368532",
+                "capability_id": "ls1b.run",
+                "child_boundary": "subprocess",
+                "fence": 1,
+                "process_id": 13290,
+                "returncode": 0
+              },
+              "process_id": 13290,
+              "returncode": 0,
+              "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+            },
+            "run_id": "42f48a2ca43b4fa88a0a10b41e950880",
+            "runtime_epoch": 1,
+            "schema_version": "1",
+            "spec": {
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "input_object_ids": [],
+              "schema_version": "1",
+              "spec": {
+                "family": "ls1b.run",
+                "output_policy": {
+                  "artifact_count": 1
+                },
+                "params": {
+                  "artifact_type": "video/mp4",
+                  "ext": "mp4",
+                  "prompt": "a red cube on a white table",
+                  "seed": 1234,
+                  "timeout_s": 1800,
+                  "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                }
+              },
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              }
+            },
+            "state": "succeeded",
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            },
+            "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+            "updated_at": "2026-12-31T03:52:26.151+00:00",
+            "version": 2,
+            "receipt": {
+              "command_kind": "attempt.settle",
+              "created_at": "2026-12-31T03:52:26.151+00:00",
+              "event_ids": [
+                "16"
+              ],
+              "idempotency_key": "settle-37775a60c9da4e6a9cf3ad5819368532-1",
+              "project_id": "504e510d9f344567ba97064d65c37d0b",
+              "project_seq": [
+                58,
+                58
+              ],
+              "receipt_id": "txn-daf798efeca34efe9e9348dff89c6640",
+              "request_hash": "dc32f9b101dbc298fbdbbc7a137f8f6e31dc9e084d5c1d8f8cd824357220b0a4",
+              "result": {
+                "attempt_id": "37775a60c9da4e6a9cf3ad5819368532",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "capability_id": "ls1b.run",
+                "created_at": "2026-12-31T03:52:23.455+00:00",
+                "idempotency_key": "two-caller-sdk-1-1798689143367425587",
+                "input_object_ids": [],
+                "lease_fence": 1,
+                "project_id": "504e510d9f344567ba97064d65c37d0b",
+                "result": {
+                  "adapter_family": "cpu",
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                  "execution_guards": {
+                    "cleanup_path": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-b383ec05ef8c2ef64bf53f5d44f8e3df",
+                    "collection_seconds": null,
+                    "deadline_seconds": 3600.0,
+                    "evidence": {
+                      "attempt_delta_bytes": 0,
+                      "cap_bytes": 4563402752,
+                      "generated_file_count": 2,
+                      "immutable_file_count": 0,
+                      "immutable_input_bytes": 0,
+                      "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "largest_paths": [
+                        {
+                          "bytes": 65296,
+                          "classification": "generated",
+                          "path": "outputs/out.mp4"
+                        },
+                        {
+                          "bytes": 367,
+                          "classification": "generated",
+                          "path": "outputs/manifest.json"
+                        }
+                      ],
+                      "largest_paths_truncated": false,
+                      "observed_bytes": 65663,
+                      "path_classes": {
+                        "outputs": {
+                          "bytes": 65663,
+                          "files": 2
+                        }
+                      },
+                      "root": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-b383ec05ef8c2ef64bf53f5d44f8e3df",
+                      "run_observed_bytes": 65663,
+                      "vanished_file_count": 0
+                    },
+                    "evidence_budget": {
+                      "cap_bytes": 2147483648,
+                      "run_observed_bytes": 65663
+                    },
+                    "lifetime": "bounded",
+                    "retained_bytes": 0,
+                    "retained_owner": "generic-pack-host",
+                    "scratch_disposition": "cleanup_pending",
+                    "setup_seconds": 3600.0,
+                    "storage_envelope": {
+                      "estimated_output_bytes": 268435456,
+                      "estimated_scratch_bytes": 4294967296,
+                      "estimated_total_bytes": 4563402752,
+                      "output_bytes": 65663,
+                      "scratch_bytes": 0,
+                      "total_bytes": 65663
+                    },
+                    "warm_expectation": {
+                      "listener_port": null,
+                      "port_independent": true,
+                      "warm_reuse_expected": false
+                    }
+                  },
+                  "managed_tool_session": {
+                    "admission_token": "ccb29c8b09da4ece840337eb485af2a0",
+                    "binding": {
+                      "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                      "endpoint": "http://127.0.0.1:65331",
+                      "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "execution_identity": "",
+                      "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "runtime_epoch": 1,
+                      "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                      "session_id": "ls1b.run:2cbf6810475d4e1f84bbba2ddcb687bb",
+                      "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                    },
+                    "capability": {
+                      "admission_capacity": "serial",
+                      "cancellation_strength": "fenced",
+                      "capability_id": "ls1b.run",
+                      "ownership_mode": "manager_owned",
+                      "residency_support": "unsupported",
+                      "resources_claimed": [
+                        "cpu",
+                        "gpu"
+                      ],
+                      "terminate_authority": "generic_pack_host",
+                      "uncertain_cancellation": "reconcile_before_settlement",
+                      "warm_reuse_expected": false
+                    },
+                    "generation": 1,
+                    "manager": "ls1b-host-2",
+                    "schema_version": "astrid.managed-tool-session.v1",
+                    "state": "settled",
+                    "terminal": {
+                      "invocation_id": "2cbf6810475d4e1f84bbba2ddcb687bb:37775a60c9da4e6a9cf3ad5819368532:1",
+                      "kind": "settled"
+                    }
+                  },
+                  "outputs": [
+                    {
+                      "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                      "filename": "out.mp4",
+                      "is_primary": true,
+                      "kind": "object",
+                      "media_type": "video/mp4",
+                      "name": "generated_media",
+                      "ordinal": 0,
+                      "role": "result",
+                      "size": 65296
+                    },
+                    {
+                      "digest": "sha256:739a63eacf364eebef220a452a65b24e562acdc402f5bd46384903eec07148d8",
+                      "filename": "job.stdout.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stdout",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 254,
+                      "variant_key": "job.stdout"
+                    },
+                    {
+                      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "filename": "job.stderr.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stderr",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 0,
+                      "variant_key": "job.stderr"
+                    }
+                  ],
+                  "process_evidence": {
+                    "attempt_id": "37775a60c9da4e6a9cf3ad5819368532",
+                    "capability_id": "ls1b.run",
+                    "child_boundary": "subprocess",
+                    "fence": 1,
+                    "process_id": 13290,
+                    "returncode": 0
+                  },
+                  "process_id": 13290,
+                  "returncode": 0,
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "run_id": "42f48a2ca43b4fa88a0a10b41e950880",
+                "runtime_epoch": 1,
+                "schema_version": "1",
+                "spec": {
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "input_object_ids": [],
+                  "schema_version": "1",
+                  "spec": {
+                    "family": "ls1b.run",
+                    "output_policy": {
+                      "artifact_count": 1
+                    },
+                    "params": {
+                      "artifact_type": "video/mp4",
+                      "ext": "mp4",
+                      "prompt": "a red cube on a white table",
+                      "seed": 1234,
+                      "timeout_s": 1800,
+                      "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                    }
+                  },
+                  "storage_estimate": {
+                    "output_bytes": 268435456,
+                    "scratch_bytes": 4294967296
+                  }
+                },
+                "state": "succeeded",
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                },
+                "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+                "updated_at": "2026-12-31T03:52:26.151+00:00",
+                "version": 2
+              }
+            }
+          }
+        ]
+      ],
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 338.59927358,
+          "t_end": 338.648033909,
+          "task_id": "2fc67091c14a4b49aba1fc0bd2283c33"
+        },
+        {
+          "op": "claim",
+          "t_start": 338.676623531,
+          "t_end": 338.722956421,
+          "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb"
+        },
+        {
+          "op": "settle",
+          "t_start": 341.107501515,
+          "t_end": 341.2756142,
+          "task_id": "2fc67091c14a4b49aba1fc0bd2283c33"
+        },
+        {
+          "op": "settle",
+          "t_start": 341.123303239,
+          "t_end": 341.332786033,
+          "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb"
+        }
+      ]
+    },
+    {
+      "cell": {
+        "label": "two-caller-cli",
+        "mode": "cli",
+        "caller_count": 2,
+        "callers": [
+          {
+            "task_id": "56a17bfb7331497eb4117167e4a06105",
+            "state": "succeeded",
+            "marks": {
+              "import_ms": 118.73060400000668,
+              "handshake_ms": 8.781745000021601,
+              "project_ms": 10.518325000020923,
+              "create_ms": 33.71395900001062,
+              "wait_ms": 3140.110452999977,
+              "fetch_hash_ms": 38.42626799996651
+            },
+            "outputs": [
+              {
+                "name": "generated_media",
+                "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "match": true,
+                "bytes": 65296
+              },
+              {
+                "name": "job.stdout",
+                "declared_digest": "sha256:2a62d45de2724c604475acbeadc8ac2984fd46d4f2bab2339f9a0b785283abf6",
+                "reexport_digest": "sha256:2a62d45de2724c604475acbeadc8ac2984fd46d4f2bab2339f9a0b785283abf6",
+                "match": true,
+                "bytes": 254
+              },
+              {
+                "name": "job.stderr",
+                "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "match": true,
+                "bytes": 0
+              }
+            ],
+            "entry_perf": 343.406905236,
+            "ok": true,
+            "process_start_overhead_ms": 3408.0498218536377
+          },
+          {
+            "task_id": "b13b422c6c954688a1db58add47b4d5c",
+            "state": "succeeded",
+            "marks": {
+              "import_ms": 119.94876200003546,
+              "handshake_ms": 11.833837000040148,
+              "project_ms": 10.30589599997711,
+              "create_ms": 37.740883999958896,
+              "wait_ms": 3138.9348980000022,
+              "fetch_hash_ms": 29.908969000018715
+            },
+            "outputs": [
+              {
+                "name": "generated_media",
+                "declared_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "reexport_digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                "match": true,
+                "bytes": 65296
+              },
+              {
+                "name": "job.stdout",
+                "declared_digest": "sha256:b79c73bccaaa4a0c5b86dce3dadfaedb6bf3fa5eff3c72efbe3d687a2a4802d7",
+                "reexport_digest": "sha256:b79c73bccaaa4a0c5b86dce3dadfaedb6bf3fa5eff3c72efbe3d687a2a4802d7",
+                "match": true,
+                "bytes": 254
+              },
+              {
+                "name": "job.stderr",
+                "declared_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "reexport_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "match": true,
+                "bytes": 0
+              }
+            ],
+            "entry_perf": 343.407073538,
+            "ok": true,
+            "process_start_overhead_ms": 3403.3358097076416
+          }
+        ],
+        "wall_ms": 3456.461504999993
+      },
+      "served": [
+        [
+          {
+            "attempt_id": "994e2385b7b748f38c9318ab78d3f68c",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "capability_id": "ls1b.run",
+            "created_at": "2026-12-31T03:52:28.438+00:00",
+            "idempotency_key": "two-caller-cli-1-1798689148208096637",
+            "input_object_ids": [],
+            "lease_fence": 1,
+            "project_id": "823e7cc640504db58d41a76a63393a50",
+            "result": {
+              "adapter_family": "cpu",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+              "execution_guards": {
+                "cleanup_path": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-c375d3f6a8b92a8d8218ebc21001efb3",
+                "collection_seconds": null,
+                "deadline_seconds": 3600.0,
+                "evidence": {
+                  "attempt_delta_bytes": 0,
+                  "cap_bytes": 4563402752,
+                  "generated_file_count": 2,
+                  "immutable_file_count": 0,
+                  "immutable_input_bytes": 0,
+                  "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "largest_paths": [
+                    {
+                      "bytes": 65296,
+                      "classification": "generated",
+                      "path": "outputs/out.mp4"
+                    },
+                    {
+                      "bytes": 367,
+                      "classification": "generated",
+                      "path": "outputs/manifest.json"
+                    }
+                  ],
+                  "largest_paths_truncated": false,
+                  "observed_bytes": 65663,
+                  "path_classes": {
+                    "outputs": {
+                      "bytes": 65663,
+                      "files": 2
+                    }
+                  },
+                  "root": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-c375d3f6a8b92a8d8218ebc21001efb3",
+                  "run_observed_bytes": 65663,
+                  "vanished_file_count": 0
+                },
+                "evidence_budget": {
+                  "cap_bytes": 2147483648,
+                  "run_observed_bytes": 65663
+                },
+                "lifetime": "bounded",
+                "retained_bytes": 0,
+                "retained_owner": "generic-pack-host",
+                "scratch_disposition": "cleanup_pending",
+                "setup_seconds": 3600.0,
+                "storage_envelope": {
+                  "estimated_output_bytes": 268435456,
+                  "estimated_scratch_bytes": 4294967296,
+                  "estimated_total_bytes": 4563402752,
+                  "output_bytes": 65663,
+                  "scratch_bytes": 0,
+                  "total_bytes": 65663
+                },
+                "warm_expectation": {
+                  "listener_port": null,
+                  "port_independent": true,
+                  "warm_reuse_expected": false
+                }
+              },
+              "managed_tool_session": {
+                "admission_token": "81bbe874b22b49eeae6f01b6855db938",
+                "binding": {
+                  "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                  "endpoint": "http://127.0.0.1:65331",
+                  "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "execution_identity": "",
+                  "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "runtime_epoch": 1,
+                  "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                  "session_id": "ls1b.run:b13b422c6c954688a1db58add47b4d5c",
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "capability": {
+                  "admission_capacity": "serial",
+                  "cancellation_strength": "fenced",
+                  "capability_id": "ls1b.run",
+                  "ownership_mode": "manager_owned",
+                  "residency_support": "unsupported",
+                  "resources_claimed": [
+                    "cpu",
+                    "gpu"
+                  ],
+                  "terminate_authority": "generic_pack_host",
+                  "uncertain_cancellation": "reconcile_before_settlement",
+                  "warm_reuse_expected": false
+                },
+                "generation": 3,
+                "manager": "ls1b-host-2",
+                "schema_version": "astrid.managed-tool-session.v1",
+                "state": "settled",
+                "terminal": {
+                  "invocation_id": "b13b422c6c954688a1db58add47b4d5c:994e2385b7b748f38c9318ab78d3f68c:1",
+                  "kind": "settled"
+                }
+              },
+              "outputs": [
+                {
+                  "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                  "filename": "out.mp4",
+                  "is_primary": true,
+                  "kind": "object",
+                  "media_type": "video/mp4",
+                  "name": "generated_media",
+                  "ordinal": 0,
+                  "role": "result",
+                  "size": 65296
+                },
+                {
+                  "digest": "sha256:b79c73bccaaa4a0c5b86dce3dadfaedb6bf3fa5eff3c72efbe3d687a2a4802d7",
+                  "filename": "job.stdout.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stdout",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 254,
+                  "variant_key": "job.stdout"
+                },
+                {
+                  "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "filename": "job.stderr.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stderr",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 0,
+                  "variant_key": "job.stderr"
+                }
+              ],
+              "process_evidence": {
+                "attempt_id": "994e2385b7b748f38c9318ab78d3f68c",
+                "capability_id": "ls1b.run",
+                "child_boundary": "subprocess",
+                "fence": 1,
+                "process_id": 13487,
+                "returncode": 0
+              },
+              "process_id": 13487,
+              "returncode": 0,
+              "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+            },
+            "run_id": "9c5dc82779d84ed9a44292bdabaa2155",
+            "runtime_epoch": 1,
+            "schema_version": "1",
+            "spec": {
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "input_object_ids": [],
+              "schema_version": "1",
+              "spec": {
+                "family": "ls1b.run",
+                "output_policy": {
+                  "artifact_count": 1
+                },
+                "params": {
+                  "artifact_type": "video/mp4",
+                  "ext": "mp4",
+                  "prompt": "a red cube on a white table",
+                  "seed": 1234,
+                  "timeout_s": 1800,
+                  "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                }
+              },
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              }
+            },
+            "state": "succeeded",
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            },
+            "task_id": "b13b422c6c954688a1db58add47b4d5c",
+            "updated_at": "2026-12-31T03:52:31.541+00:00",
+            "version": 2,
+            "receipt": {
+              "command_kind": "attempt.settle",
+              "created_at": "2026-12-31T03:52:31.541+00:00",
+              "event_ids": [
+                "22"
+              ],
+              "idempotency_key": "settle-994e2385b7b748f38c9318ab78d3f68c-1",
+              "project_id": "823e7cc640504db58d41a76a63393a50",
+              "project_seq": [
+                7,
+                7
+              ],
+              "receipt_id": "txn-9cb89ce499784159be73c80c5df00a90",
+              "request_hash": "59c67b7f6025f94672db2492868f08642aaca7a70336211d776b1af69bf08c54",
+              "result": {
+                "attempt_id": "994e2385b7b748f38c9318ab78d3f68c",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "capability_id": "ls1b.run",
+                "created_at": "2026-12-31T03:52:28.438+00:00",
+                "idempotency_key": "two-caller-cli-1-1798689148208096637",
+                "input_object_ids": [],
+                "lease_fence": 1,
+                "project_id": "823e7cc640504db58d41a76a63393a50",
+                "result": {
+                  "adapter_family": "cpu",
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                  "execution_guards": {
+                    "cleanup_path": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-c375d3f6a8b92a8d8218ebc21001efb3",
+                    "collection_seconds": null,
+                    "deadline_seconds": 3600.0,
+                    "evidence": {
+                      "attempt_delta_bytes": 0,
+                      "cap_bytes": 4563402752,
+                      "generated_file_count": 2,
+                      "immutable_file_count": 0,
+                      "immutable_input_bytes": 0,
+                      "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "largest_paths": [
+                        {
+                          "bytes": 65296,
+                          "classification": "generated",
+                          "path": "outputs/out.mp4"
+                        },
+                        {
+                          "bytes": 367,
+                          "classification": "generated",
+                          "path": "outputs/manifest.json"
+                        }
+                      ],
+                      "largest_paths_truncated": false,
+                      "observed_bytes": 65663,
+                      "path_classes": {
+                        "outputs": {
+                          "bytes": 65663,
+                          "files": 2
+                        }
+                      },
+                      "root": "/root/ls1b-video/astrid-data/attempts/fff0c87edd9b2d42/astrid-attempt-c375d3f6a8b92a8d8218ebc21001efb3",
+                      "run_observed_bytes": 65663,
+                      "vanished_file_count": 0
+                    },
+                    "evidence_budget": {
+                      "cap_bytes": 2147483648,
+                      "run_observed_bytes": 65663
+                    },
+                    "lifetime": "bounded",
+                    "retained_bytes": 0,
+                    "retained_owner": "generic-pack-host",
+                    "scratch_disposition": "cleanup_pending",
+                    "setup_seconds": 3600.0,
+                    "storage_envelope": {
+                      "estimated_output_bytes": 268435456,
+                      "estimated_scratch_bytes": 4294967296,
+                      "estimated_total_bytes": 4563402752,
+                      "output_bytes": 65663,
+                      "scratch_bytes": 0,
+                      "total_bytes": 65663
+                    },
+                    "warm_expectation": {
+                      "listener_port": null,
+                      "port_independent": true,
+                      "warm_reuse_expected": false
+                    }
+                  },
+                  "managed_tool_session": {
+                    "admission_token": "81bbe874b22b49eeae6f01b6855db938",
+                    "binding": {
+                      "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                      "endpoint": "http://127.0.0.1:65331",
+                      "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "execution_identity": "",
+                      "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "runtime_epoch": 1,
+                      "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                      "session_id": "ls1b.run:b13b422c6c954688a1db58add47b4d5c",
+                      "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                    },
+                    "capability": {
+                      "admission_capacity": "serial",
+                      "cancellation_strength": "fenced",
+                      "capability_id": "ls1b.run",
+                      "ownership_mode": "manager_owned",
+                      "residency_support": "unsupported",
+                      "resources_claimed": [
+                        "cpu",
+                        "gpu"
+                      ],
+                      "terminate_authority": "generic_pack_host",
+                      "uncertain_cancellation": "reconcile_before_settlement",
+                      "warm_reuse_expected": false
+                    },
+                    "generation": 3,
+                    "manager": "ls1b-host-2",
+                    "schema_version": "astrid.managed-tool-session.v1",
+                    "state": "settled",
+                    "terminal": {
+                      "invocation_id": "b13b422c6c954688a1db58add47b4d5c:994e2385b7b748f38c9318ab78d3f68c:1",
+                      "kind": "settled"
+                    }
+                  },
+                  "outputs": [
+                    {
+                      "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                      "filename": "out.mp4",
+                      "is_primary": true,
+                      "kind": "object",
+                      "media_type": "video/mp4",
+                      "name": "generated_media",
+                      "ordinal": 0,
+                      "role": "result",
+                      "size": 65296
+                    },
+                    {
+                      "digest": "sha256:b79c73bccaaa4a0c5b86dce3dadfaedb6bf3fa5eff3c72efbe3d687a2a4802d7",
+                      "filename": "job.stdout.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stdout",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 254,
+                      "variant_key": "job.stdout"
+                    },
+                    {
+                      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "filename": "job.stderr.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stderr",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 0,
+                      "variant_key": "job.stderr"
+                    }
+                  ],
+                  "process_evidence": {
+                    "attempt_id": "994e2385b7b748f38c9318ab78d3f68c",
+                    "capability_id": "ls1b.run",
+                    "child_boundary": "subprocess",
+                    "fence": 1,
+                    "process_id": 13487,
+                    "returncode": 0
+                  },
+                  "process_id": 13487,
+                  "returncode": 0,
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "run_id": "9c5dc82779d84ed9a44292bdabaa2155",
+                "runtime_epoch": 1,
+                "schema_version": "1",
+                "spec": {
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "input_object_ids": [],
+                  "schema_version": "1",
+                  "spec": {
+                    "family": "ls1b.run",
+                    "output_policy": {
+                      "artifact_count": 1
+                    },
+                    "params": {
+                      "artifact_type": "video/mp4",
+                      "ext": "mp4",
+                      "prompt": "a red cube on a white table",
+                      "seed": 1234,
+                      "timeout_s": 1800,
+                      "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                    }
+                  },
+                  "storage_estimate": {
+                    "output_bytes": 268435456,
+                    "scratch_bytes": 4294967296
+                  }
+                },
+                "state": "succeeded",
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                },
+                "task_id": "b13b422c6c954688a1db58add47b4d5c",
+                "updated_at": "2026-12-31T03:52:31.541+00:00",
+                "version": 2
+              }
+            }
+          }
+        ],
+        [
+          {
+            "attempt_id": "bb05aa0e71eb4c2fb74527bb35a6eeeb",
+            "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+            "capability_id": "ls1b.run",
+            "created_at": "2026-12-31T03:52:28.428+00:00",
+            "idempotency_key": "two-caller-cli-0-1798689148204864868",
+            "input_object_ids": [],
+            "lease_fence": 1,
+            "project_id": "823e7cc640504db58d41a76a63393a50",
+            "result": {
+              "adapter_family": "cpu",
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+              "execution_guards": {
+                "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-c9059965c43f525145e5c66a93954b3d",
+                "collection_seconds": null,
+                "deadline_seconds": 3600.0,
+                "evidence": {
+                  "attempt_delta_bytes": 0,
+                  "cap_bytes": 4563402752,
+                  "generated_file_count": 2,
+                  "immutable_file_count": 0,
+                  "immutable_input_bytes": 0,
+                  "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "largest_paths": [
+                    {
+                      "bytes": 65296,
+                      "classification": "generated",
+                      "path": "outputs/out.mp4"
+                    },
+                    {
+                      "bytes": 367,
+                      "classification": "generated",
+                      "path": "outputs/manifest.json"
+                    }
+                  ],
+                  "largest_paths_truncated": false,
+                  "observed_bytes": 65663,
+                  "path_classes": {
+                    "outputs": {
+                      "bytes": 65663,
+                      "files": 2
+                    }
+                  },
+                  "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-c9059965c43f525145e5c66a93954b3d",
+                  "run_observed_bytes": 65663,
+                  "vanished_file_count": 0
+                },
+                "evidence_budget": {
+                  "cap_bytes": 2147483648,
+                  "run_observed_bytes": 65663
+                },
+                "lifetime": "bounded",
+                "retained_bytes": 0,
+                "retained_owner": "generic-pack-host",
+                "scratch_disposition": "cleanup_pending",
+                "setup_seconds": 3600.0,
+                "storage_envelope": {
+                  "estimated_output_bytes": 268435456,
+                  "estimated_scratch_bytes": 4294967296,
+                  "estimated_total_bytes": 4563402752,
+                  "output_bytes": 65663,
+                  "scratch_bytes": 0,
+                  "total_bytes": 65663
+                },
+                "warm_expectation": {
+                  "listener_port": null,
+                  "port_independent": true,
+                  "warm_reuse_expected": false
+                }
+              },
+              "managed_tool_session": {
+                "admission_token": "f88212cac20349ba8edaa15e7799b1fe",
+                "binding": {
+                  "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                  "endpoint": "http://127.0.0.1:65331",
+                  "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "execution_identity": "",
+                  "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                  "runtime_epoch": 1,
+                  "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                  "session_id": "ls1b.run:56a17bfb7331497eb4117167e4a06105",
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "capability": {
+                  "admission_capacity": "serial",
+                  "cancellation_strength": "fenced",
+                  "capability_id": "ls1b.run",
+                  "ownership_mode": "manager_owned",
+                  "residency_support": "unsupported",
+                  "resources_claimed": [
+                    "cpu",
+                    "gpu"
+                  ],
+                  "terminate_authority": "generic_pack_host",
+                  "uncertain_cancellation": "reconcile_before_settlement",
+                  "warm_reuse_expected": false
+                },
+                "generation": 9,
+                "manager": "ls1b-host-1",
+                "schema_version": "astrid.managed-tool-session.v1",
+                "state": "settled",
+                "terminal": {
+                  "invocation_id": "56a17bfb7331497eb4117167e4a06105:bb05aa0e71eb4c2fb74527bb35a6eeeb:1",
+                  "kind": "settled"
+                }
+              },
+              "outputs": [
+                {
+                  "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                  "filename": "out.mp4",
+                  "is_primary": true,
+                  "kind": "object",
+                  "media_type": "video/mp4",
+                  "name": "generated_media",
+                  "ordinal": 0,
+                  "role": "result",
+                  "size": 65296
+                },
+                {
+                  "digest": "sha256:2a62d45de2724c604475acbeadc8ac2984fd46d4f2bab2339f9a0b785283abf6",
+                  "filename": "job.stdout.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stdout",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 254,
+                  "variant_key": "job.stdout"
+                },
+                {
+                  "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "filename": "job.stderr.log",
+                  "kind": "object",
+                  "media_type": "text/plain",
+                  "name": "job.stderr",
+                  "output_port": "logs",
+                  "role": "log",
+                  "size": 0,
+                  "variant_key": "job.stderr"
+                }
+              ],
+              "process_evidence": {
+                "attempt_id": "bb05aa0e71eb4c2fb74527bb35a6eeeb",
+                "capability_id": "ls1b.run",
+                "child_boundary": "subprocess",
+                "fence": 1,
+                "process_id": 13484,
+                "returncode": 0
+              },
+              "process_id": 13484,
+              "returncode": 0,
+              "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+            },
+            "run_id": "09e9f77b2f9a4046a4075baec128367d",
+            "runtime_epoch": 1,
+            "schema_version": "1",
+            "spec": {
+              "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+              "input_object_ids": [],
+              "schema_version": "1",
+              "spec": {
+                "family": "ls1b.run",
+                "output_policy": {
+                  "artifact_count": 1
+                },
+                "params": {
+                  "artifact_type": "video/mp4",
+                  "ext": "mp4",
+                  "prompt": "a red cube on a white table",
+                  "seed": 1234,
+                  "timeout_s": 1800,
+                  "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                }
+              },
+              "storage_estimate": {
+                "output_bytes": 268435456,
+                "scratch_bytes": 4294967296
+              }
+            },
+            "state": "succeeded",
+            "storage_estimate": {
+              "output_bytes": 268435456,
+              "scratch_bytes": 4294967296
+            },
+            "task_id": "56a17bfb7331497eb4117167e4a06105",
+            "updated_at": "2026-12-31T03:52:31.484+00:00",
+            "version": 2,
+            "receipt": {
+              "command_kind": "attempt.settle",
+              "created_at": "2026-12-31T03:52:31.484+00:00",
+              "event_ids": [
+                "21"
+              ],
+              "idempotency_key": "settle-bb05aa0e71eb4c2fb74527bb35a6eeeb-1",
+              "project_id": "823e7cc640504db58d41a76a63393a50",
+              "project_seq": [
+                6,
+                6
+              ],
+              "receipt_id": "txn-9de230637a694127af159f9681f3ab92",
+              "request_hash": "b9460c8164e96cb4f70a984454158c21eda5b113525212cf8b437b0be5292035",
+              "result": {
+                "attempt_id": "bb05aa0e71eb4c2fb74527bb35a6eeeb",
+                "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                "capability_id": "ls1b.run",
+                "created_at": "2026-12-31T03:52:28.428+00:00",
+                "idempotency_key": "two-caller-cli-0-1798689148204864868",
+                "input_object_ids": [],
+                "lease_fence": 1,
+                "project_id": "823e7cc640504db58d41a76a63393a50",
+                "result": {
+                  "adapter_family": "cpu",
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "dependency_digest": "84f7d1e6b94ac7124f7f324e43d4ca96f148d6d00d4ac8dbf7939b6c3eb8ad18",
+                  "execution_guards": {
+                    "cleanup_path": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-c9059965c43f525145e5c66a93954b3d",
+                    "collection_seconds": null,
+                    "deadline_seconds": 3600.0,
+                    "evidence": {
+                      "attempt_delta_bytes": 0,
+                      "cap_bytes": 4563402752,
+                      "generated_file_count": 2,
+                      "immutable_file_count": 0,
+                      "immutable_input_bytes": 0,
+                      "immutable_input_manifest_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "largest_paths": [
+                        {
+                          "bytes": 65296,
+                          "classification": "generated",
+                          "path": "outputs/out.mp4"
+                        },
+                        {
+                          "bytes": 367,
+                          "classification": "generated",
+                          "path": "outputs/manifest.json"
+                        }
+                      ],
+                      "largest_paths_truncated": false,
+                      "observed_bytes": 65663,
+                      "path_classes": {
+                        "outputs": {
+                          "bytes": 65663,
+                          "files": 2
+                        }
+                      },
+                      "root": "/root/ls1b-video/astrid-data/attempts/f6f04fef798f83f7/astrid-attempt-c9059965c43f525145e5c66a93954b3d",
+                      "run_observed_bytes": 65663,
+                      "vanished_file_count": 0
+                    },
+                    "evidence_budget": {
+                      "cap_bytes": 2147483648,
+                      "run_observed_bytes": 65663
+                    },
+                    "lifetime": "bounded",
+                    "retained_bytes": 0,
+                    "retained_owner": "generic-pack-host",
+                    "scratch_disposition": "cleanup_pending",
+                    "setup_seconds": 3600.0,
+                    "storage_envelope": {
+                      "estimated_output_bytes": 268435456,
+                      "estimated_scratch_bytes": 4294967296,
+                      "estimated_total_bytes": 4563402752,
+                      "output_bytes": 65663,
+                      "scratch_bytes": 0,
+                      "total_bytes": 65663
+                    },
+                    "warm_expectation": {
+                      "listener_port": null,
+                      "port_independent": true,
+                      "warm_reuse_expected": false
+                    }
+                  },
+                  "managed_tool_session": {
+                    "admission_token": "f88212cac20349ba8edaa15e7799b1fe",
+                    "binding": {
+                      "config_digest": "136e89bccc48fc5f2af87727291e48af9eed6b25e850ebeeb00e4ea1e23915dc",
+                      "endpoint": "http://127.0.0.1:65331",
+                      "engine_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "execution_identity": "",
+                      "launch_generation": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "process_birth_id": "proc-start-ticks:146;boot:9a25fc87-2f70-4e1a-900c-c4ccc8df3bc8;pidns:5",
+                      "runtime_epoch": 1,
+                      "runtime_instance_id": "b3036930a5ff483d8ded53af2fc94968",
+                      "session_id": "ls1b.run:56a17bfb7331497eb4117167e4a06105",
+                      "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                    },
+                    "capability": {
+                      "admission_capacity": "serial",
+                      "cancellation_strength": "fenced",
+                      "capability_id": "ls1b.run",
+                      "ownership_mode": "manager_owned",
+                      "residency_support": "unsupported",
+                      "resources_claimed": [
+                        "cpu",
+                        "gpu"
+                      ],
+                      "terminate_authority": "generic_pack_host",
+                      "uncertain_cancellation": "reconcile_before_settlement",
+                      "warm_reuse_expected": false
+                    },
+                    "generation": 9,
+                    "manager": "ls1b-host-1",
+                    "schema_version": "astrid.managed-tool-session.v1",
+                    "state": "settled",
+                    "terminal": {
+                      "invocation_id": "56a17bfb7331497eb4117167e4a06105:bb05aa0e71eb4c2fb74527bb35a6eeeb:1",
+                      "kind": "settled"
+                    }
+                  },
+                  "outputs": [
+                    {
+                      "digest": "sha256:69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+                      "filename": "out.mp4",
+                      "is_primary": true,
+                      "kind": "object",
+                      "media_type": "video/mp4",
+                      "name": "generated_media",
+                      "ordinal": 0,
+                      "role": "result",
+                      "size": 65296
+                    },
+                    {
+                      "digest": "sha256:2a62d45de2724c604475acbeadc8ac2984fd46d4f2bab2339f9a0b785283abf6",
+                      "filename": "job.stdout.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stdout",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 254,
+                      "variant_key": "job.stdout"
+                    },
+                    {
+                      "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "filename": "job.stderr.log",
+                      "kind": "object",
+                      "media_type": "text/plain",
+                      "name": "job.stderr",
+                      "output_port": "logs",
+                      "role": "log",
+                      "size": 0,
+                      "variant_key": "job.stderr"
+                    }
+                  ],
+                  "process_evidence": {
+                    "attempt_id": "bb05aa0e71eb4c2fb74527bb35a6eeeb",
+                    "capability_id": "ls1b.run",
+                    "child_boundary": "subprocess",
+                    "fence": 1,
+                    "process_id": 13484,
+                    "returncode": 0
+                  },
+                  "process_id": 13484,
+                  "returncode": 0,
+                  "source_digest": "89d6402bd4d658b991248972c9e9f30ecebe7a457ffbefe23d398a88e9cb61e1"
+                },
+                "run_id": "09e9f77b2f9a4046a4075baec128367d",
+                "runtime_epoch": 1,
+                "schema_version": "1",
+                "spec": {
+                  "capability_digest": "sha256:01fa22a88a60db57aa46bd234bff414b37dc33cb5e6b27f08ed31f9592de32ed",
+                  "input_object_ids": [],
+                  "schema_version": "1",
+                  "spec": {
+                    "family": "ls1b.run",
+                    "output_policy": {
+                      "artifact_count": 1
+                    },
+                    "params": {
+                      "artifact_type": "video/mp4",
+                      "ext": "mp4",
+                      "prompt": "a red cube on a white table",
+                      "seed": 1234,
+                      "timeout_s": 1800,
+                      "workflow": "/opt/ls1b/workflow-wan21-t2v.json"
+                    }
+                  },
+                  "storage_estimate": {
+                    "output_bytes": 268435456,
+                    "scratch_bytes": 4294967296
+                  }
+                },
+                "state": "succeeded",
+                "storage_estimate": {
+                  "output_bytes": 268435456,
+                  "scratch_bytes": 4294967296
+                },
+                "task_id": "56a17bfb7331497eb4117167e4a06105",
+                "updated_at": "2026-12-31T03:52:31.484+00:00",
+                "version": 2
+              }
+            }
+          }
+        ]
+      ],
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 343.621343549,
+          "t_end": 343.668155207,
+          "task_id": "56a17bfb7331497eb4117167e4a06105"
+        },
+        {
+          "op": "claim",
+          "t_start": 343.63438858,
+          "t_end": 343.689261923,
+          "task_id": "b13b422c6c954688a1db58add47b4d5c"
+        },
+        {
+          "op": "settle",
+          "t_start": 346.60011869,
+          "t_end": 346.661137138,
+          "task_id": "56a17bfb7331497eb4117167e4a06105"
+        },
+        {
+          "op": "settle",
+          "t_start": 346.625715646,
+          "t_end": 346.722842056,
+          "task_id": "b13b422c6c954688a1db58add47b4d5c"
+        }
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "label": "one-caller-sdk",
+      "mode": "sdk",
+      "callers": 1,
+      "phases_ms": {
+        "create": 20.762,
+        "claim": 14.879,
+        "execution": 1786.753,
+        "settle": 126.243,
+        "fetch+hash": 25.175,
+        "wall": 2014.545,
+        "unaccounted": 40.733
+      },
+      "tasks": [
+        {
+          "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+          "claim_ms": 14.87939800000504,
+          "execution_ms": 1786.7529110000078,
+          "settle_ms": 126.24310899997226
+        }
+      ]
+    },
+    {
+      "label": "one-caller-cli",
+      "mode": "cli",
+      "callers": 1,
+      "phases_ms": {
+        "create": 7.672,
+        "claim": 14.282,
+        "execution": 1852.381,
+        "settle": 23.797,
+        "fetch+hash": 16.296,
+        "wall": 2262.368,
+        "unaccounted": 347.94
+      },
+      "tasks": [
+        {
+          "task_id": "0566e86411694782a6d3e3e13aa74455",
+          "claim_ms": 14.281799999992018,
+          "execution_ms": 1852.380523000022,
+          "settle_ms": 23.797246000015093
+        }
+      ]
+    },
+    {
+      "label": "two-caller-sdk",
+      "mode": "sdk",
+      "callers": 2,
+      "phases_ms": {
+        "create": 83.159,
+        "claim": 95.093,
+        "execution": 4859.814,
+        "settle": 377.595,
+        "fetch+hash": 77.92,
+        "wall": 2869.677,
+        "unaccounted": -2623.905
+      },
+      "tasks": [
+        {
+          "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+          "claim_ms": 48.76032900000382,
+          "execution_ms": 2459.4676060000324,
+          "settle_ms": 168.11268499998278
+        },
+        {
+          "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+          "claim_ms": 46.33288999997376,
+          "execution_ms": 2400.3468180000027,
+          "settle_ms": 209.48279399999592
+        }
+      ]
+    },
+    {
+      "label": "two-caller-cli",
+      "mode": "cli",
+      "callers": 2,
+      "phases_ms": {
+        "create": 71.455,
+        "claim": 101.685,
+        "execution": 5868.417,
+        "settle": 158.145,
+        "fetch+hash": 68.335,
+        "wall": 3456.462,
+        "unaccounted": -2811.576
+      },
+      "tasks": [
+        {
+          "task_id": "56a17bfb7331497eb4117167e4a06105",
+          "claim_ms": 46.81165799996734,
+          "execution_ms": 2931.963483000004,
+          "settle_ms": 61.01844800002709
+        },
+        {
+          "task_id": "b13b422c6c954688a1db58add47b4d5c",
+          "claim_ms": 54.87334299999702,
+          "execution_ms": 2936.4537229999996,
+          "settle_ms": 97.12640999998712
+        }
+      ]
+    }
+  ],
+  "phases_ms": {
+    "one-caller-sdk": {
+      "create": 20.762,
+      "claim": 14.879,
+      "execution": 1786.753,
+      "settle": 126.243,
+      "fetch+hash": 25.175,
+      "wall": 2014.545,
+      "unaccounted": 40.733
+    },
+    "one-caller-cli": {
+      "create": 7.672,
+      "claim": 14.282,
+      "execution": 1852.381,
+      "settle": 23.797,
+      "fetch+hash": 16.296,
+      "wall": 2262.368,
+      "unaccounted": 347.94
+    },
+    "two-caller-sdk": {
+      "create": 83.159,
+      "claim": 95.093,
+      "execution": 4859.814,
+      "settle": 377.595,
+      "fetch+hash": 77.92,
+      "wall": 2869.677,
+      "unaccounted": -2623.905
+    },
+    "two-caller-cli": {
+      "create": 71.455,
+      "claim": 101.685,
+      "execution": 5868.417,
+      "settle": 158.145,
+      "fetch+hash": 68.335,
+      "wall": 3456.462,
+      "unaccounted": -2811.576
+    }
+  },
+  "runtime_events": [
+    {
+      "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:47:09.828+00:00"
+    },
+    {
+      "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:47:09.859+00:00"
+    },
+    {
+      "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+      "kind": "task.progress",
+      "created_at": "2026-12-31T03:48:40.340+00:00"
+    },
+    {
+      "task_id": "b1f5b0a05f8f4c7eb0ccf0167a1c3cb4",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:18.464+00:00"
+    },
+    {
+      "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:52:18.540+00:00"
+    },
+    {
+      "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:52:18.569+00:00"
+    },
+    {
+      "task_id": "0f4ebe51a5db48a29aa8a9bf837c3ec1",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:20.370+00:00"
+    },
+    {
+      "task_id": "0566e86411694782a6d3e3e13aa74455",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:52:21.355+00:00"
+    },
+    {
+      "task_id": "0566e86411694782a6d3e3e13aa74455",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:52:21.376+00:00"
+    },
+    {
+      "task_id": "0566e86411694782a6d3e3e13aa74455",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:23.240+00:00"
+    },
+    {
+      "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:52:23.433+00:00"
+    },
+    {
+      "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:52:23.456+00:00"
+    },
+    {
+      "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:52:23.490+00:00"
+    },
+    {
+      "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:52:23.562+00:00"
+    },
+    {
+      "task_id": "2fc67091c14a4b49aba1fc0bd2283c33",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:26.015+00:00"
+    },
+    {
+      "task_id": "2cbf6810475d4e1f84bbba2ddcb687bb",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:26.151+00:00"
+    },
+    {
+      "task_id": "56a17bfb7331497eb4117167e4a06105",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:52:28.429+00:00"
+    },
+    {
+      "task_id": "b13b422c6c954688a1db58add47b4d5c",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T03:52:28.439+00:00"
+    },
+    {
+      "task_id": "56a17bfb7331497eb4117167e4a06105",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:52:28.510+00:00"
+    },
+    {
+      "task_id": "b13b422c6c954688a1db58add47b4d5c",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T03:52:28.531+00:00"
+    },
+    {
+      "task_id": "56a17bfb7331497eb4117167e4a06105",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:31.484+00:00"
+    },
+    {
+      "task_id": "b13b422c6c954688a1db58add47b4d5c",
+      "kind": "task.completed",
+      "created_at": "2026-12-31T03:52:31.541+00:00"
+    }
+  ],
+  "media": [
+    {
+      "path": "/root/ls1b-video/ls1b/actions/comfy_runner.py",
+      "bytes": 480,
+      "sha256": "e572625010b2eafc00216cbc242b012b05eb37f27d98c720449e06ed38828bd6"
+    },
+    {
+      "path": "/root/ls1b-video/ls1b/pack.yaml",
+      "bytes": 927,
+      "sha256": "fd4f6ddebc4224fdcf70dcf56c24bf8154f1651a8b39dcbaede5bf6dca2c4a6a"
+    },
+    {
+      "path": "/root/ls1b-video/realm/admission-state.json",
+      "bytes": 406,
+      "sha256": "b330a7a0c5c5554b3b7be1e9761d5406bc69b3835721c460bd475fb9bd9e4524"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/13/529c4df06ef944b0f5f0b811e4c2c5246f03b273f7be28766ba9918e6d82e7",
+      "bytes": 256,
+      "sha256": "13529c4df06ef944b0f5f0b811e4c2c5246f03b273f7be28766ba9918e6d82e7"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/2a/62d45de2724c604475acbeadc8ac2984fd46d4f2bab2339f9a0b785283abf6",
+      "bytes": 254,
+      "sha256": "2a62d45de2724c604475acbeadc8ac2984fd46d4f2bab2339f9a0b785283abf6"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/69/403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052",
+      "bytes": 65296,
+      "sha256": "69403c2f858a19caa3e639254424abdb9dc6ac58616d705c34434b70fdb01052"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/73/9a63eacf364eebef220a452a65b24e562acdc402f5bd46384903eec07148d8",
+      "bytes": 254,
+      "sha256": "739a63eacf364eebef220a452a65b24e562acdc402f5bd46384903eec07148d8"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/82/55d1455db0bfd76eb74c684f34f1fe09bef6dcb92cd3e5cc8d8dbc4d833218",
+      "bytes": 256,
+      "sha256": "8255d1455db0bfd76eb74c684f34f1fe09bef6dcb92cd3e5cc8d8dbc4d833218"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/b7/9c73bccaaa4a0c5b86dce3dadfaedb6bf3fa5eff3c72efbe3d687a2a4802d7",
+      "bytes": 254,
+      "sha256": "b79c73bccaaa4a0c5b86dce3dadfaedb6bf3fa5eff3c72efbe3d687a2a4802d7"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/d9/745bd9cccb65edc47bddd022adab68cd18bed740594ab33c62099cb4f4d27a",
+      "bytes": 250,
+      "sha256": "d9745bd9cccb65edc47bddd022adab68cd18bed740594ab33c62099cb4f4d27a"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/e3/b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/ls1b-video/realm/cas/sha256/e9/b54f1e67ef11ec136f2372e049534fb110a156f3d00395c170a14cfe74a1cf",
+      "bytes": 255,
+      "sha256": "e9b54f1e67ef11ec136f2372e049534fb110a156f3d00395c170a14cfe74a1cf"
+    },
+    {
+      "path": "/root/ls1b-video/realm/owner.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/ls1b-video/realm/realm.sqlite3",
+      "bytes": 811008,
+      "sha256": "c3898179ff41a074a64dc3c0a27711977bf742a69fc4798bd4b18885286341ee"
+    },
+    {
+      "path": "/root/ls1b-video/realm/realm.sqlite3-shm",
+      "bytes": 32768,
+      "sha256": "5960b510e037539b94f8ede82f678fccaa8bb851b7d550f2d3bb263079ee0491"
+    },
+    {
+      "path": "/root/ls1b-video/realm/realm.sqlite3-wal",
+      "bytes": 4169472,
+      "sha256": "e7c9dad275fe36d6be1ad526fb9656125a47e05d152cc17e9f61afa055b21166"
+    },
+    {
+      "path": "/root/ls1b-video/support/catalog.json",
+      "bytes": 417,
+      "sha256": "2157276d515681c3720734f26c086b17f23622af8e8d58b75f3da840439d3e97"
+    },
+    {
+      "path": "/root/ls1b-video/support/catalog.json.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/astrid-pack-host.commit",
+      "bytes": 230,
+      "sha256": "7872963a330e27bcd00dd5fd91c5f3d2922259656668b337aa7074fb9ccc3ce0"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/astrid-pack-host.json",
+      "bytes": 155,
+      "sha256": "51070f9d771b955e3011799cfe55f1f1067a5c9ba8dc09c157b542ae2a253d95"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/astrid-pack-host.token",
+      "bytes": 43,
+      "sha256": "eb8bb2622c74020b9e94fdf55d80ac7efd6e6911546042d2efb965b211659f81"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/ls1b-host-1.commit",
+      "bytes": 230,
+      "sha256": "51b2daa4dbde7b2a61665e8af1e5e889ccfc472126338cd15980afe844c6a550"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/ls1b-host-1.json",
+      "bytes": 150,
+      "sha256": "8b8f22d97082c763485c4ce5249c4d4e69ecc32546cda7c92c3cc6f1c5eac171"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/ls1b-host-1.token",
+      "bytes": 43,
+      "sha256": "708b4eb778d791d736b2895c3b141946b4886163cb600f91a8efd1921453b62c"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/ls1b-host-2.commit",
+      "bytes": 230,
+      "sha256": "85d8ca141b85a75c18524a6df12edef920ec8afeaf9af3edbff65ff22daa837e"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/ls1b-host-2.json",
+      "bytes": 150,
+      "sha256": "ccd43144035da9f624154cf4ca5631f950c6eb7b98a9f6f50592c1a755c91a3d"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/ls1b-host-2.token",
+      "bytes": 43,
+      "sha256": "2a08ab90baeadf8e35400c803f716cfbb6231c8790123ce7019325b0093771f7"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/owner.commit",
+      "bytes": 230,
+      "sha256": "ba53e282a0c2f52875a0cc55e8a645de849e7016e8e235338d2dbdab8ad9880f"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/owner.json",
+      "bytes": 211,
+      "sha256": "2d323bd530d99b66f18943fd5ca7b8b77c5d6ffbcb7c362da0749f43619a00d0"
+    },
+    {
+      "path": "/root/ls1b-video/support/credentials/owner.token",
+      "bytes": 43,
+      "sha256": "e91c1ad641973d6667e3908799f09512c3fc7022da5b5397b439bf4bcac182b5"
+    },
+    {
+      "path": "/root/ls1b-video/support/discovery.json",
+      "bytes": 933,
+      "sha256": "404af13e5ad17606d631cd6e7d316d98d45b01f28bbcb7f1ad6d51dde44fffd3"
+    },
+    {
+      "path": "/root/ls1b-video/support/runtime-epoch-floor.json",
+      "bytes": 54,
+      "sha256": "18e89dba6a9b734d4f3bb89428cfa9a3f8e7d7e584d46d546ba44d9571ca4746"
+    }
+  ],
+  "comfyui_exit": -15,
+  "comfyui_log_tail": [
+    " 77%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258b  | 23/30 [03:30<01:06,  9.51s/it]",
+    " 80%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  | 24/30 [03:40<00:57,  9.51s/it]",
+    " 83%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258e | 25/30 [03:49<00:47,  9.51s/it]",
+    " 87%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258b | 26/30 [03:59<00:38,  9.52s/it]",
+    " 90%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588 | 27/30 [04:08<00:28,  9.52s/it]",
+    " 93%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258e| 28/30 [04:18<00:19,  9.52s/it]",
+    " 97%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u258b| 29/30 [04:27<00:09,  9.52s/it]",
+    "100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 30/30 [04:45<00:00, 11.98s/it]",
+    "100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 30/30 [04:45<00:00,  9.52s/it]",
+    "\u001b[32m[INFO]\u001b[0m Requested to load WanVAE",
+    "\u001b[32m[INFO]\u001b[0m 0 models unloaded.",
+    "\u001b[32m[INFO]\u001b[0m Model WanVAE prepared for dynamic VRAM loading. 241MB Staged. 0 patches attached. Force pre-loaded 60 weights: 61 KB.",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 306.35 seconds\u001b[0m",
+    "\u001b[32m[INFO]\u001b[0m got prompt",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 0.00 seconds\u001b[0m",
+    "\u001b[32m[INFO]\u001b[0m got prompt",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 0.00 seconds\u001b[0m",
+    "\u001b[32m[INFO]\u001b[0m got prompt",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 0.01 seconds\u001b[0m",
+    "\u001b[32m[INFO]\u001b[0m got prompt",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 0.00 seconds\u001b[0m",
+    "\u001b[32m[INFO]\u001b[0m got prompt",
+    "\u001b[32m[INFO]\u001b[0m got prompt",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 0.01 seconds\u001b[0m",
+    "\u001b[32m[INFO]\u001b[0m \u001b[32mPrompt executed in 0.00 seconds\u001b[0m"
+  ]
+}
