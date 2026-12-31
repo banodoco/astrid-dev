@@ -2,7 +2,7 @@
 
 31 Dec 2026 · [Master page](../../../22.md) · [Brief](../../briefs/cloud-activation.md) · [Handoff](../../handoff.md) · [Qualification](../../qualification.md)
 
-**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. Use the independent review record below to check the corrected proposal. No operational readiness is implied.
+**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. The [fresh convergence verdict](#fresh-convergence-verdict) accepts the corrected proposal for owner review. No operational readiness is implied.
 
 ## Intake
 
@@ -73,3 +73,21 @@ For C26-05 make the hosted path reachable without the local permission prompt. E
 - **Hosted witnesses.** LC-4 covers an independent remote authority. C26-03 tests foreign ranges, cursors and revocation. C26-04 accounts for ambiguous provider acceptance. C26-05 covers import and agent direction. C26-06 protects a sibling during restore.
 - **Role and run records.** Point every Run start to the prepared lane with its check-in schedule. Distinguish the PR from main, return the assessment in chat, establish parent supervision before rewriting and claiming plans, and verify issuer, generation and digest before worker admission.
 - **UX and handover.** Use the live App walkthrough above as a baseline only. Rehearse the four read-only messages in the isolated agent-test checkout. The first sender flagged an ambiguous pilot link and missing proposal references in the lane orientations. Name the PR and the source of each decision explicitly.
+
+
+### Sender and receiver replay
+
+Exported [the corrected proposal](https://github.com/banodoco/astrid-dev/commit/a389a759abe013ef5125fec0ce3980928e224d24) with `python3 scripts/astrid_dev.py agent-test checkout`. Adapted the first-Lead, prepared-lane and programmatic check-in scenarios to these boards. A fresh sender read the records. A separate reader received the verbatim messages, the main records and simulated events. No worker, timer or board action ran in the exercise.
+
+- With the gate closed for an hour the Lead and lane each returned one read-only response. The reader distinguished the verified appointment from missing host identity and the proposed start order from authority on main. The receiver recovered the R19 Plan 25 dependency and the four policy choices. It identified the signed 103 build and four versioned interfaces as missing. The main brief started with LC-1 alone. This proposal permits parallel C26-01 on its own evidence, holds C26-03 for accepted contracts and C26-04 for landed 105.
+- With an unreachable predecessor the reader preserved work, reservations and controller state and required evidence of exclusive custody. On continuation the reader retained the healthy wake and cursors.
+- In the simulated open shift, the reader established supervision and STATUS first, then checked bounded cards, active claims, live authority and a supervised delivery. It traced four 15-minute wakes and one hourly report, preserved supervision on a failed pass and escalated a repeated failure with the affected cards, proof, owner and deadline. Verify the actual host, run limits, current head and first receipts again at launch.
+
+**Local validation.** The corrected scopes passed Astrid Dev and Otto checks, 133 lane tests and 24 release status tests per checkout. A separate generated-view refresh and check passed. The focused R19 App run also passed all 10 `EditorConnectionLocal.test.tsx` cases, including recovery guidance. Retain the [R19 hosted failure](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8264790482) as an upstream question. A focused local pass does not clear a full hosted suite.
+
+
+### Fresh convergence verdict
+
+**ACCEPT for owner scope review · Operational HOLD.** A second independent GPT-6.3 Astra Max reader with no prior conversation reviewed [this corrected head](https://github.com/banodoco/astrid-dev/commit/a389a759abe013ef5125fec0ce3980928e224d24) and the companion proposal on 31 Dec 2026 using `plan_judgment`, lens 6. The review found no remaining scope blockers. 105 and 26 can start their inventories independently. C26-03 consumes reviewed LC-2. C26-04 requires landed 105. Final review joins the rendered project and its editable restore. Without 26, only placement parity could be proposed for a narrower release. Adopt the reviewer clarification naming Plan 26 RS1 as the pre-data policy review. No extra round is implied.
+
+The sender and receiver simulation above is separate from the independent scope review. Neither counts as product qualification. The owner still decides scope, opening and the lane go. The Lead must verify the live appointment and reconcile actual heads, dependencies, shared writers, protection and capacity before operation.
