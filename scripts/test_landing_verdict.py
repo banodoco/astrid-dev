@@ -1104,8 +1104,8 @@ class Findings(unittest.TestCase):
         with self.subTest("class not allowed"):
             self.assertEqual(self.with_decision([good], allowed=())["verdict_reason"], "authority")
         shipped = lv.load_policy()["landing"]["inherited_red"]
-        self.assertIsNone(shipped["decision"])
         self.assertEqual(shipped["allowed_classes"], ["completed_base_failure"])
+        self.assertTrue(all(set(e) == lv.DECISION_KEYS for e in shipped["decision"]))
 
     def test_incomplete_coverage_surfaces_before_the_inherited_red_is_judged(self):
         self.policy["landing"]["inherited_red"]["decision"] = None
@@ -1825,8 +1825,19 @@ class Policy(unittest.TestCase):
             if e["workflow_file"] == "windows-runtime-retention.yml":
                 self.assertIn("workflow_dispatch", e["base_events"])  # a base run can be dispatched when the path filter skipped it
 
-    def test_the_shipped_policy_records_no_inherited_red_decision_so_a_shared_red_is_an_authority_refusal(self):
-        self.assertIsNone(self.policy["landing"]["inherited_red"]["decision"])
+    def test_the_shipped_policy_records_the_owners_release_19_decision_for_exactly_the_four_repositories(self):
+        decision = self.policy["landing"]["inherited_red"]["decision"]
+        self.assertEqual([(e["repository"], e["base_ref"], e["scope"]) for e in decision],
+                         [(r, "release/19/main", "completed_base_failure") for r in (
+                             "banodoco/astrid-agent", "banodoco/astrid-runtime", "banodoco/astrid-app", "banodoco/VibeComfy")])
+        for e in decision:  # each cites the owner's recorded ruling on the Release 19 Lead board
+            self.assertRegex(e["authority"], r"^https://github\.com/banodoco/astrid-dev/issues/5140#issuecomment-\d+$")
+        for repo in self.policy["repositories"]:
+            self.assertEqual(lv.inherited_red_covers(self.policy, repo, "release/19/main"), (True, None), repo)
+            # only release/19/main: the next release, a feature branch and any other repository stay an authority refusal
+            for ref in ("release/20/main", "release/19/plan-91", "main"):
+                self.assertFalse(lv.inherited_red_covers(self.policy, repo, ref)[0], (repo, ref))
+        self.assertFalse(lv.inherited_red_covers(self.policy, "banodoco/astrid-dev", "release/19/main")[0])
         self.assertEqual(self.policy["landing"]["check"], "landing / no-regressions")
 
 
