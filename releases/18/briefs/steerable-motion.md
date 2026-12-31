@@ -100,7 +100,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Authority principal:** `ec2:i-0329d7a543e566939`
 - **Authority session:** `steerable-motion-orchestrator`
 - **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725039336, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725108259, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
-- **Authority approval:** pending
+- **Authority approval:** https://github.com/banodoco/astrid-dev/issues/4869#issuecomment-8259816491
 - **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-app, banodoco/Steerable-Motion, banodoco/poms_packs
 - **Authority routes:** N=ember+deepseek-flash; X=native:aws/us.anthropic.claude-sonnet-5-5@default; S=native:gcp/google/gemini-4-neon@high; review=native:aws/us.openai.gpt-6.3-astra@high
 - **Authority spend:** ledger=steerable-motion; deepseek_ceiling=100000; paid_gpu=none; publication=none

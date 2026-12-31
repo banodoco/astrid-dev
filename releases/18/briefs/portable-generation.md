@@ -94,7 +94,7 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 - **Authority principal:** `ec2:i-0eb425a4bb5107795`
 - **Authority session:** `portable-generation-orchestrator`
 - **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7724674864, https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
-- **Authority approval:** pending
+- **Authority approval:** https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-8259816869
 - **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-runtime, banodoco/astrid-app
 - **Authority routes:** N=ember+deepseek-flash; X=glm; S=pending; review=native:aws/us.openai.gpt-6.3-astra@high
 - **Authority spend:** ledger=portable-generation; deepseek_ceiling=100000; glm_ceiling=pending; paid_gpu=none; publication=none

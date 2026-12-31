@@ -95,7 +95,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Authority principal:** `ec2:i-08f6c995931bfd254`
 - **Authority session:** `fixes-orchestrator`
 - **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725014835, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725104579, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
-- **Authority approval:** pending
+- **Authority approval:** https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-8259817186
 - **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-app, banodoco/astrid-runtime
 - **Authority routes:** N=ember+deepseek-flash; X=glm; S=pending; review=pending
 - **Authority spend:** ledger=fixes; deepseek_ceiling=100000; glm_ceiling=pending; paid_gpu=none; publication=none
