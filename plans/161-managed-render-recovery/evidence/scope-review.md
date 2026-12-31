@@ -1,6 +1,6 @@
 # Scope review — Managed Render Recovery (F54)
 
-31 December 2026 · [Plan](../plan.md) · [Inputs](../inputs.md)
+31 December 2026 · [Plan](../plan.md) · [Inputs](../inputs.md) · B: [Plan 162 — Dependable Execution Across Astrid](../../162-dependable-execution/plan.md) · C: [Plan 163 — Process Ownership Architecture](../../163-process-ownership-architecture/plan.md)
 
 **What this is.** Two things, kept distinct. **Part 1** records two independent simplification reviews of the **earlier 27-card draft** (AstraCut, OpusCut), commissioned before the owner asked for a standalone staged project; neither read this revision. **Part 2** records the later **scope recheck** of this checkout (`ScopeGate` and `DocJoin`), which read the current `plan.md`, `inputs.md`, `tasks.md` and this file. Their findings are dispositioned into the eight work cards (RR-1 to RR-8) plus `RS1` and `R`. Nothing below approves a card, gate, budget, venue, feasibility or execution, and no finding is closed by this text. The recheck's three corrections are resolved, and a fresh independent review (`ScopeReceipt`, Astra Max) accepts the queued proposal only — no execution, readiness or release approval.
 
@@ -43,6 +43,7 @@ Read source, ran no tests; line numbers below are from the incident pair and mus
 - **Card count.** OpusCut proposed seven work cards; the accepted structure is eight. OpusCut's single final card splits into RR-6 (installed smoke, the receipt the window and closure depend on) and RR-8 (frozen regression and elegance audit, after deletion, before `R`).
 - **Lifecycle split.** AstraCut wanted MR-8–11 collapsed into one contract and MR-12/13 into the caller migrations. The accepted structure keeps every element of that list but splits by concern: RR-4 is launch and settlement, RR-5 is cancellation, shutdown and refusal.
 - **Placement options are superseded.** The earlier draft's A/B/C were placement choices (standalone project, rows on Plans 38/87, or an issue plus a contribution request). Placement is settled by the owner's request — a standalone staged project — and **B/C now name expansion triggers**, not placements. No placement, lane, release membership or contribution request is claimed here.
+- **The three records.** The owner later asked that B and C also exist as their own records, and they do: [Plan 162 — Dependable Execution Across Astrid](../../162-dependable-execution/plan.md) and [Plan 163 — Process Ownership Architecture](../../163-process-ownership-architecture/plan.md), both `queued`, `Unassigned`, with their own estimates and no entry in priority.md. Recording them is not a placement, an activation or an approval, and it changes no verdict on this page: the triggers in **B** and **C** above and in the crosswalk below are still the only way either opens, and each still needs the owner's decision.
 
 ## Part 2 — scope recheck of this checkout
 
@@ -58,6 +59,8 @@ Read-only, at base `e2ed57f7c`; read `plan.md`, `inputs.md`, `tasks.md` and this
 **`DocJoin` — cross-check.** Items touching these two files, all applied: the decision ids carry the date their default applies (D1–D6, 31 December 2026); the roles written as "F55 owner" and "custody contract owner" name the real holder or say no holder is chosen — the shared execution and receipt contract has no assumed holder, and the Lead identifies it while coordinating Plans 38 and 54/55; the F54/F55 finding ids and Plans 54/55 are distinguished once; RR-2's independence is narrowed to the pin, the witness and `RS1`; Plan 55 is added to B; MR-18's home is reconciled; and RR-8's removal is restated so no permanent check is removed.
 
 ## Crosswalk — old MR-1 to MR-27 into RR-1 to RR-8, or a conditional B/C
+
+Every **B** row below is now recorded in [Plan 162 — Dependable Execution Across Astrid](../../162-dependable-execution/plan.md) and every **C** row in [Plan 163 — Process Ownership Architecture](../../163-process-ownership-architecture/plan.md). The record changes nothing in this table: the condition and the decider are the triggers, and a row that says B is still unopened until its condition is reproduced and the owner rules.
 
 | Old card | Home | Condition or trigger | Who decides |
 | --- | --- | --- | --- |
@@ -91,4 +94,4 @@ Read-only, at base `e2ed57f7c`; read `plan.md`, `inputs.md`, `tasks.md` and this
 
 ## Status
 
-The scope recheck has read this revision and its three blocking corrections are applied, and a fresh independent review (`ScopeReceipt`, Astra Max) **accepts the queued proposal only**, recording all three resolved. The two Part 1 verdicts concern the 27-card draft. Every pass was read-only, and none authorizes execution, a start, a lane, a release placement, a priority or a contribution request. That acceptance is recorded and replaces the pending-recheck language; nothing beyond the queued proposal is approved, and the plan stays `queued`, `Unassigned` and unstarted until the owner says otherwise.
+The scope recheck has read this revision and its three blocking corrections are applied, and a fresh independent review (`ScopeReceipt`, Astra Max) **accepts the queued proposal only**, recording all three resolved. The owner's later request for the B and C records, and their creation as [Plan 162 — Dependable Execution Across Astrid](../../162-dependable-execution/plan.md) and [Plan 163 — Process Ownership Architecture](../../163-process-ownership-architecture/plan.md), is recorded and reconciled here without re-running a pass: it amends no finding, no verdict and no D-decision, and adds no card, budget, venue, lane, priority or release membership to any of the three plans. The two Part 1 verdicts concern the 27-card draft. Every pass was read-only, and none authorizes execution, a start, a lane, a release placement, a priority or a contribution request. That acceptance is recorded and replaces the pending-recheck language; nothing beyond the queued proposal is approved, and the plan stays `queued`, `Unassigned` and unstarted until the owner says otherwise.
