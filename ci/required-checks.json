@@ -32,9 +32,14 @@
     },
     "inherited_red": {
       "allowed_classes": ["completed_base_failure"],
-      "decision": null,
+      "decision": [
+        { "repository": "banodoco/astrid-agent", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" },
+        { "repository": "banodoco/astrid-runtime", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" },
+        { "repository": "banodoco/astrid-app", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" },
+        { "repository": "banodoco/VibeComfy", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" }
+      ],
       "scope": "A list of exact entries {repository, base_ref, authority, scope}: `scope` is `completed_base_failure`, `repository` and `base_ref` name exactly where it applies (one entry per repository and release branch) and `authority` cites the recorded decision. Null, a truthy string, an entry with other keys or a blank field, or an entry for another repository or base ref covers nothing.",
-      "note": "The gate owner's recorded decision (R19 Step 0) goes here as scoped entries. While it is null a failure the base also had is an `authority` refusal, never an automatic waiver; it is judged only once coverage, freshness and new failures are settled."
+      "note": "Recorded by the owner's ruling banodoco/astrid-dev#5140 (issuecomment-8262086847): for release/19/main only, `completed_base_failure` is approved separately for each of the four product repositories. Release 20 and later branches, and any other repository, have no decision until the owner records one, and a failure the base also had is then an `authority` refusal, never an automatic waiver. A decision is judged only once coverage, freshness and new failures are settled."
     },
     "publisher": {
       "app_id": null,
