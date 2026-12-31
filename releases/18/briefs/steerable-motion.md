@@ -93,6 +93,19 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Plan board, Plan 118:** https://github.com/banodoco/astrid-dev/issues/5158
 - **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143, 140, 107 and 157, plus the R19-carried 67 and 116 (held on Plan 38 `38-LAND` and the `CS-15` Runtime `SCHEMA_VERSION` gate); the R18 66 and 118 are retired from this lane. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
+- **Authority generation:** 1
+- **Authority release:** 19
+- **Authority board:** https://github.com/banodoco/astrid-dev/issues/4869
+- **Authority dispatcher:** `steerable-motion-deployer`
+- **Authority principal:** `ec2:i-0329d7a543e566939`
+- **Authority session:** `steerable-motion-orchestrator`
+- **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725039336, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725108259, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
+- **Authority approval:** pending
+- **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-app, banodoco/Steerable-Motion, banodoco/poms_packs
+- **Authority routes:** N=ember+deepseek-flash; X=native:aws/us.anthropic.claude-sonnet-5-5@default; S=native:gcp/google/gemini-4-neon@high; review=native:aws/us.openai.gpt-6.3-astra@high
+- **Authority spend:** ledger=steerable-motion; deepseek_ceiling=100000; paid_gpu=none; publication=none
+- **Authority actions:** claim, reserve, spawn, relay, push, pr, proof, reap
+- **Authority exceptions:** none
 - **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs`, each proving on its own PR checks. Neither repository has a `focused-proof.yml` workflow to dispatch: a card that writes there runs its focused proof in the isolated checkout on the exact head and lands as a pack PR (`Steerable-Motion` Release 19 pack cards target `release/19/main` [cut from `release/18/main@0a9f98e5`], never frozen legacy `main` `1b18a647`; `poms_packs` has no release branch and pins approved PR commits). A pack repository without `focused-proof.yml` never holds the lane's other cards ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 - **Ember:** on, within the shared limits.
 - **Dispatch routes:** N on Muse Ember 1.1 Standard until the free window no longer fits a new start, then DeepSeek V4.1 Flash via Modal through `scripts/glm_runner.py --route deepseek-flash` (owner, 16 Dec 2026; [release ruling](../../18.md#rulings)); X on `aws/us.anthropic.claude-sonnet-5-5`, S on `gcp/google/gemini-4-neon` and reviews on `aws/us.openai.gpt-6.3-astra`, each `native` on the supervising parent through OMP ([owner roster](https://github.com/banodoco/astrid-dev/pull/5075)). No route uses `codex exec`. See [worker routes](#worker-routes).

@@ -87,6 +87,19 @@ The [release ruling](../../18.md#rulings) controls [resume](../../../agent/share
 - **Dispatcher:** `portable-generation-deployer-manager`. Plans: 125 and 145. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026). First pass limit one. Route exceptions and multi-repository proofs to the orchestrator. Multi-repository cards this lane dispatches explicitly: `145/TH-3a`. Use [#4081](https://github.com/banodoco/astrid-dev/issues/4081). Host: Terra cloud thread `6b20cc3c-cf68-83eb-9443-ed7b057c5063` under the same dispatcher role. The previous Claude host `session_011EzfW4AUtrdqbP2TP5WuCn` retains historical state only, from the [source dispatcher stop](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7663297908) at 01:02:53 UTC on 13 Dec 2026. Its ledger holds the two holders imported from the [dispatcher HANDOVER](https://github.com/banodoco/astrid-dev/issues/4081#issuecomment-7662900818) by hash, and GLM attempts post a ledger line on #4081 (no lane ceiling: the owner set an unlimited GLM budget for this lane in the orchestrator's session on 13 Dec 2026, and approved the smoke, which passed at USD 0.026; USD 10 is still reserved per attempt and every attempt is reconciled on #4081). Independent Astra reviews and the F3.1-e1 recovery stay with Codex `01a266c5-867b-7000-b3de-8089d51846ab`, which is rollback owner on the Lead's or owner's word.
 - **Ember:** on
 - **Programmatic dispatch:** on
+- **Authority generation:** 1
+- **Authority release:** 19
+- **Authority board:** https://github.com/banodoco/astrid-dev/issues/4080
+- **Authority dispatcher:** `portable-generation-deployer-manager`
+- **Authority principal:** `ec2:i-0eb425a4bb5107795`
+- **Authority session:** `portable-generation-orchestrator`
+- **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7724674864, https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-7640950805, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
+- **Authority approval:** pending
+- **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-runtime, banodoco/astrid-app
+- **Authority routes:** N=ember+deepseek-flash; X=glm; S=pending; review=native:aws/us.openai.gpt-6.3-astra@high
+- **Authority spend:** ledger=portable-generation; deepseek_ceiling=100000; glm_ceiling=pending; paid_gpu=none; publication=none
+- **Authority actions:** claim, reserve, spawn, relay, push, pr, proof, reap
+- **Authority exceptions:** 145/TH-3a
 - **Native workers:** Supervised S handoffs only under the transferred author bindings. Never use an unattended native timer.
 - **Reviewer:** fresh independent read-only `gpt-6.3-astra` Extra High for each authorised review.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run) chain.

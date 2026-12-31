@@ -6,10 +6,42 @@ from pathlib import Path
 import re
 
 from otto.markdown import key_value_lines
+from records import AUTHORITY_LINE, LANE_OPERATIVE_LINE
 from workspace import CheckedPattern, get_workspace
 # records.key_value_lines splits with str.splitlines(), which also breaks on these
 # characters. A patch line containing one could be read as several lines, so refuse it.
 UNUSUAL_LINE_BREAKS = frozenset("\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
+
+
+#: The lane-brief lines that decide who may dispatch what: the header fields, the Roles heading and the
+#: lines `lane_operative_text` reads, plus every `**Authority <field>:**` bullet. Changing any of them
+#: changes lane rights, so only an authenticated owner or an explicitly delegated issuer may merge it.
+LANE_AUTHORITY_LINE = re.compile(
+    r"^(?:\*\*(?:Lane|Releases|State|Go|Orchestrator|Board):\*\*|##\s+Roles\s*$)")
+
+
+def lane_brief_authority_reason(path, file):
+    """Why a lane brief's change needs a person, or None when it touches only prose.
+
+    A merged Markdown edit alone must never mint, widen or revoke lane rights, so any added or removed
+    line that is a header field, the Roles heading, an operative line or an Authority bullet is refused,
+    as is a lane brief this check cannot read in full. Rights come from an authenticated approval that the
+    dispatcher verifies at use; this only keeps the unattended path from editing the source of them."""
+    patch = file.get("patch")
+    if not isinstance(patch, str) or not patch:
+        return "lane brief patch unavailable"
+    if file.get("previous_filename") or file.get("status") in {"renamed", "removed"}:
+        return "lane brief renamed or removed"
+    for line in patch.split("\n"):
+        if UNUSUAL_LINE_BREAKS.intersection(line):
+            return "lane brief patch has an unusual line break"
+        if not line.startswith(("+", "-")):
+            continue
+        content = line[1:].lstrip(" \t")
+        if (LANE_AUTHORITY_LINE.match(content) or LANE_OPERATIVE_LINE.match(content)
+                or AUTHORITY_LINE.match(content) or re.match(r"[-*]\s+\*\*Authority\b", content)):
+            return "lane brief changes its authority"
+    return None
 
 
 def eligibility_reason(draft, author_association, labels, body, changed_paths, file_entries=None):
@@ -46,6 +78,21 @@ def eligibility_reason(draft, author_association, labels, body, changed_paths, f
             continue
         if not any(path.startswith(prefix + "/") for prefix in planning_roots):
             return "changed path outside planning content"
+
+    lane_brief = CheckedPattern(
+        re.escape(settings.relative_path("releases").as_posix()) + r"/([^/]+)/briefs/([^/]+)\.md",
+        {1: settings.id_pattern("release")})
+    lane_paths = {path for path in changed_paths if lane_brief.fullmatch(path)}
+    covered_lane_paths = set()
+    for file in file_entries or []:
+        matching = {path for path in (file.get("filename"), file.get("previous_filename"))
+                    if isinstance(path, str) and lane_brief.fullmatch(path)}
+        if matching:
+            covered_lane_paths.update(matching)
+            if reason := lane_brief_authority_reason(next(iter(matching)), file):
+                return reason
+    if lane_paths - covered_lane_paths:
+        return "lane brief patch unavailable"
 
     release_paths = {path for path in changed_paths if release_brief.fullmatch(path)}
     covered_release_paths = set()

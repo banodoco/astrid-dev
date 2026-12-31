@@ -74,6 +74,19 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan boards:** Plan 91's task claims, reservations, receipts and MERGED markers go on its plan board above; lane status stays on #4418. Mailbox #1826 takes no new work.
 - **Dispatcher:** `agent-green-orchestrator`. Plans: 91. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026).
 - **Programmatic dispatch:** on
+- **Authority generation:** 1
+- **Authority release:** 19
+- **Authority board:** https://github.com/banodoco/astrid-dev/issues/4418
+- **Authority dispatcher:** `agent-green-orchestrator`
+- **Authority principal:** `ec2:i-0f5ba4fcf5c3b74ef`
+- **Authority session:** `agent-green-orchestrator`
+- **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725021856, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725106378, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
+- **Authority approval:** pending
+- **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent
+- **Authority routes:** N=ember+deepseek-flash; X=glm; S=pending; review=pending
+- **Authority spend:** ledger=agent-green; deepseek_ceiling=100000; glm_ceiling=pending; paid_gpu=none; publication=none
+- **Authority actions:** claim, reserve, spawn, relay, push, pr, proof, reap
+- **Authority exceptions:** none
 - **Ember: on**
 - **Workers:** one per card on its route (Routes): DeepSeek V4.1 Flash for `N` after the Muse window (R79), GLM-5.4 for `X`, an Opus subagent for `S`.
 - **Reviewer:** one fresh independent read-only Opus reviewer per batch and per [review](../../../agent/roles/manager/review.md) row, never an author of the work reviewed.
