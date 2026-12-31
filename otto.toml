@@ -1,7 +1,7 @@
 version = 1
 
 [otto]
-commit = "324aa87fac08ae3ce0745d2e68cd687bf91030b2"
+commit = "48aae8ebffcdcc0563016eace2c45dd62de1c71f"
 
 [workspace]
 name = "astrid-dev"
@@ -10,7 +10,7 @@ skill_namespace = "astrid-dev-"
 [organisation]
 name = "software"
 version = "1"
-sha256 = "7f00c97020046ab3a60340cec372022a570fdff4297c24935be0b2c4bf38a92a"
+sha256 = "2136257b0a327c498c2ec77bed36c2a4c87290f8f4849d3f255b95f1b9be5242"
 
 [[packs]]
 id = "delivery"
