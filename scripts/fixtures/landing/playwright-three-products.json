@@ -1,0 +1,433 @@
+{
+ "config": {},
+ "suites": [
+  {
+   "title": "three-products.spec.ts",
+   "file": "three-products.spec.ts",
+   "column": 0,
+   "line": 0,
+   "specs": [
+    {
+     "title": "concurrent edit: the App's acknowledgement is lost, the agent publishes, the App edits again; the App names the conflict and keeps its draft",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-1eced59caa601591a118",
+     "file": "three-products.spec.ts",
+     "line": 438,
+     "column": 1
+    },
+    {
+     "title": "Runtime restart with the App open: the draft survives, saves after the relaunch, and the agent follows",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-940290d19d117c6e4d7a",
+     "file": "three-products.spec.ts",
+     "line": 633,
+     "column": 1
+    },
+    {
+     "title": "M1 real gesture: lost durable ACK, dependent B, reopen, Runtime restart, exact retry and UI undo preserve independent Agent work",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-cb4777ff7f666725a3f6",
+     "file": "three-products.spec.ts",
+     "line": 1600,
+     "column": 1
+    },
+    {
+     "title": "M2 real gate 5 (M1 real mounted path): Agent edit, lost ACK, newer local gesture, exact retry, restart and undo preserve intent",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-0bb63833a69fef499db9",
+     "file": "three-products.spec.ts",
+     "line": 1733,
+     "column": 1
+    },
+    {
+     "title": "M2 ordinary extension batch: move and hold, Agent label, lost ACK, restart, exact retry and guarded undo",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "failed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "failed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-ad873051ad18c7216008",
+     "file": "three-products.spec.ts",
+     "line": 1961,
+     "column": 1
+    },
+    {
+     "title": "LM-5 upload reload custody: real timeline drops hold browser and App reload until final settlement",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-09532a297cd32d2f9d2e",
+     "file": "three-products.spec.ts",
+     "line": 2142,
+     "column": 1
+    },
+    {
+     "title": "M2 real mounted manual video drop: Runtime selection refusal is closed, native ADD recovers exactly, and undo preserves opaque data",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        },
+        {
+         "status": "passed",
+         "retry": 1
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-1e7b80e1f47c5f0e9b1e",
+     "file": "three-products.spec.ts",
+     "line": 2431,
+     "column": 1
+    },
+    {
+     "title": "LM-4 non-image drop save and reopen: video",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "failed",
+         "retry": 0
+        },
+        {
+         "status": "passed",
+         "retry": 1
+        }
+       ],
+       "status": "flaky"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-fa586591707e04ef630f",
+     "file": "three-products.spec.ts",
+     "line": 2801,
+     "column": 3
+    },
+    {
+     "title": "LM-4 non-image drop save and reopen: audio",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "skipped",
+         "retry": 0
+        },
+        {
+         "status": "passed",
+         "retry": 1
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-e1823b348cfdf84c06e1",
+     "file": "three-products.spec.ts",
+     "line": 2801,
+     "column": 3
+    },
+    {
+     "title": "M1 real dependency conflict retains B original guards and pending identity",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "passed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-8798e3646efc05e9fb3d",
+     "file": "three-products.spec.ts",
+     "line": 2935,
+     "column": 1
+    },
+    {
+     "title": "M2 native occurrence duplicate: lost ACK, Agent label, local label, restart, exact retry and guarded undo",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "failed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "failed",
+         "retry": 0
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-e77965e867ed41a91305",
+     "file": "three-products.spec.ts",
+     "line": 3017,
+     "column": 1
+    },
+    {
+     "title": "M2 mixed editing: accepted pointer move and rename survive lost ACK, reload, exact recovery; guarded undo of the rename refuses visibly after an Agent track-add",
+     "ok": false,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "failed",
+         "retry": 0
+        }
+       ],
+       "status": "unexpected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-efca8a1460378cc672b0",
+     "file": "three-products.spec.ts",
+     "line": 3209,
+     "column": 1
+    },
+    {
+     "title": "M2 native None single: ordinary default crossfade clears raw mirrors, reloads, retries exactly after restart and undoes through Runtime",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "skipped",
+         "retry": 0
+        },
+        {
+         "status": "passed",
+         "retry": 1
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-5bbd9a4260e3a49bbd33",
+     "file": "three-products.spec.ts",
+     "line": 3495,
+     "column": 1
+    },
+    {
+     "title": "M2 native None bulk: one original-basis atomic clear preserves unknown revision and opaque data; real conflict retains the whole draft",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "skipped",
+         "retry": 0
+        },
+        {
+         "status": "passed",
+         "retry": 1
+        }
+       ],
+       "status": "expected"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-3b5a77166ec876bed7e7",
+     "file": "three-products.spec.ts",
+     "line": 3587,
+     "column": 1
+    },
+    {
+     "title": "render R, publish R+1 before it runs: the render is R's, it plays, and it is the film the App showed",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "skipped",
+         "retry": 0
+        }
+       ],
+       "status": "skipped"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-deba3986ecfe9f6d6bbc",
+     "file": "three-products.spec.ts",
+     "line": 3792,
+     "column": 1
+    },
+    {
+     "title": "M2 real gate 5 bootstrap actual consumer: production initializer uses the catalog create, exact retry, restart and guarded undo",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "skipped",
+         "retry": 0
+        }
+       ],
+       "status": "skipped"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-a93160d791416fc73c72",
+     "file": "three-products.spec.ts",
+     "line": 4107,
+     "column": 1
+    },
+    {
+     "title": "empty bootstrap: creating the first timeline in a fresh project then dropping an image records one App-source commit",
+     "ok": true,
+     "tests": [
+      {
+       "timeout": 300000,
+       "expectedStatus": "passed",
+       "projectId": "",
+       "projectName": "",
+       "results": [
+        {
+         "status": "skipped",
+         "retry": 0
+        }
+       ],
+       "status": "skipped"
+      }
+     ],
+     "id": "ffcd51e3f4aa7538b668-595ae1a983946b8ea0f1",
+     "file": "three-products.spec.ts",
+     "line": 4277,
+     "column": 1
+    }
+   ]
+  }
+ ],
+ "errors": [],
+ "stats": {
+  "startTime": "2026-12-31T14:57:46.867Z",
+  "duration": 518892.8,
+  "expected": 12,
+  "skipped": 3,
+  "unexpected": 1,
+  "flaky": 1
+ }
+}
