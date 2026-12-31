@@ -4782,6 +4782,7 @@ def _dev_task_holder_lines(workspace, args):
     if free is not None and free < 0:
         raise ValueError("--free takes a number of free chats, 0 or more")
     lane = getattr(args, "lane", None)
+    lane_name = None  # Only a lane read names itself; a plan read raises on an unreadable plan.
     if lane:
         path = Path(lane)
         if not (workspace.root / path).is_file():
