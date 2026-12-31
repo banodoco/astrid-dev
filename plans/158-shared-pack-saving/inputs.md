@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Requested — on 31 December 2026 the owner asked for this project in the Plan 156 session, for other packs to use as well and "that includes migrating our recorder pack as well". That is the outcome, not a start; see [D1](#owner-decisions) to [D3](#owner-decisions).
+**Scope decision:** Accepted — on 31 December 2026, in the Plan 156 session, the owner asked for this project, usable by other packs and one "that includes migrating our recorder pack as well". That accepts the outcome, not a start; see [D1](#owner-decisions) to [D3](#owner-decisions).
 
 **Prior art:** Traced on 31 December 2026 in Plan 156's working branches; [design.md](design.md#1-what-exists) has the table.
 
