@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""LS-1 step (b), Linux: real Runtime create/claim/settle + real output storage over a real
+ComfyUI, on one ephemeral Modal T4.
+
+Throwaway measurement runner, NOT product code. Builds one image carrying the Plan 55 pins,
+boots ComfyUI on one T4, then runs the in-container driver (``driver.py``) which drives the
+*product* Runtime daemon + GenericPackHost + generated caller client, and times create /
+claim / settle / storage / fetch+hash separately. The GPU is released when the function
+returns; ``finally`` kills ComfyUI and Modal tears the container down on return or timeout.
+
+Run:  setsid nohup omp-modal-python modal-runner.py --facet image --out - > run-image.log 2>&1 &
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+
+import modal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+AGENT_SRC = os.path.join(HERE, "agent-src")  # astrid-agent release/19/plan-55 @ 4fb90c0ee
+
+# Pins (Plan 55 evidence set).
+COMFYUI_COMMIT = "6bfaacc67c2103481e5f0c84d75257cd0581d86a"
+VIBECOMFY_COMMIT = "5ec3c25fb5641e12d2a2ca29dfd9915563ef4902"
+# astrid-agent 4fb90c0ee vendors astrid_runtime_client generated from runtime e3abe421
+# (runtime.lock.json: source_commit e3abe421). Its SCHEMA_DIGEST (74f48b88) matches the
+# daemon at e3abe421; the runtime pin named in the task brief (acaf46fc, SCHEMA_DIGEST
+# 4a5842b9) is an *ancestor* of e3abe421 on release/19/plan-55 and would fail the host's
+# schema-digest registration against this agent client. We therefore pin e3abe421.
+RUNTIME_COMMIT = "e3abe421799b78b65800594d7ac1c266b172e768"
+
+MODEL_REPO = "Comfy-Org/stable-diffusion-1.5"
+MODEL_FILE = "v1-5-pruned-emaonly-fp16.safetensors"
+MODEL_SHA256 = "e9476a13728cd75d8279f6ec8bad753a66a1957ca375a1464dc63b37db6e3916"
+MODEL_URL = f"https://huggingface.co/{MODEL_REPO}/resolve/main/{MODEL_FILE}"
+
+WAN_REPO = "Comfy-Org/Wan_2.1_ComfyUI_repackaged"
+WAN_REVISION = "ddc3310a3aea914622253a6ef0f14b114ef62f3d"
+WAN_FILES = {
+    "diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors":
+        "be531024cd9018cb5b48c40cfbb6a6191645b1c792eb8bf4f8c1c6e10f924dc5",
+    "vae/wan_2.1_vae.safetensors":
+        "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b",
+    "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors":
+        "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+}
+_WAN_BASE = f"https://huggingface.co/{WAN_REPO}/resolve/{WAN_REVISION}/split_files"
+
+_common = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("git", "curl", "ffmpeg", "libgl1", "libglib2.0-0")
+    .pip_install(
+        "torch==2.9.1", "torchvision==0.24.1", "torchaudio==2.9.1",
+        index_url="https://download.pytorch.org/whl/cu126",
+    )
+    .run_commands(
+        "git init -q /opt/ComfyUI && cd /opt/ComfyUI && "
+        "git remote add origin https://github.com/comfyanonymous/ComfyUI && "
+        f"git fetch -q --depth 1 origin {COMFYUI_COMMIT} && git checkout -q FETCH_HEAD && "
+        "git rev-parse HEAD > /opt/comfyui-revision.txt",
+        "cd /opt/ComfyUI && pip install -q -r requirements.txt && pip install -q websocket-client",
+        "mkdir -p /opt/ComfyUI/models/checkpoints",
+        f"curl -sSL -o /opt/ComfyUI/models/checkpoints/{MODEL_FILE} {MODEL_URL}",
+        f"cd / && echo '{MODEL_SHA256}  /opt/ComfyUI/models/checkpoints/{MODEL_FILE}' | sha256sum -c -",
+        "git init -q /opt/VibeComfy && cd /opt/VibeComfy && "
+        "git remote add origin https://github.com/banodoco/VibeComfy.git && "
+        f"git fetch -q --depth 1 origin {VIBECOMFY_COMMIT} && git checkout -q FETCH_HEAD && "
+        "git rev-parse HEAD > /opt/vibecomfy-revision.txt",
+        "git init -q /opt/astrid-runtime && cd /opt/astrid-runtime && "
+        "git remote add origin https://github.com/banodoco/astrid-runtime.git && "
+        f"git fetch -q --depth 1 origin {RUNTIME_COMMIT} && git checkout -q FETCH_HEAD && "
+        "git rev-parse HEAD > /opt/astrid-runtime-revision.txt",
+    )
+    .add_local_dir(AGENT_SRC, "/root/astrid-agent", copy=True,
+                   ignore=["**/.git/**", "**/__pycache__/**", "**/*.pyc", "**/*.pyo"])
+    .run_commands("pip install -q /root/astrid-agent")
+)
+
+_WAN_LAYER = (
+    "mkdir -p /opt/ComfyUI/models/diffusion_models /opt/ComfyUI/models/text_encoders "
+    "/opt/ComfyUI/models/vae && "
+    + " && ".join(
+        f"curl -sSL -o /opt/ComfyUI/models/{rel} {_WAN_BASE}/{rel}" for rel in WAN_FILES
+    )
+    + " && cd / && printf '%s\\n' "
+    + " ".join(f"'{sha}  /opt/ComfyUI/models/{rel}'" for rel, sha in WAN_FILES.items())
+    + " | sha256sum -c -"
+)
+
+image = (
+    _common
+    .add_local_file(os.path.join(HERE, "driver.py"), "/opt/ls1b/driver.py", copy=True)
+    .add_local_file(os.path.join(HERE, "caller.py"), "/opt/ls1b/caller.py", copy=True)
+    .add_local_file(os.path.join(HERE, "comfy_runner.py"), "/opt/ls1b/comfy_runner.py", copy=True)
+    .add_local_file(os.path.join(HERE, "workflow-sd15.json"), "/opt/ls1b/workflow-sd15.json", copy=True)
+)
+
+video_image = (
+    _common
+    .run_commands(_WAN_LAYER)
+    .add_local_file(os.path.join(HERE, "driver.py"), "/opt/ls1b/driver.py", copy=True)
+    .add_local_file(os.path.join(HERE, "caller.py"), "/opt/ls1b/caller.py", copy=True)
+    .add_local_file(os.path.join(HERE, "comfy_runner.py"), "/opt/ls1b/comfy_runner.py", copy=True)
+    .add_local_file(os.path.join(HERE, "workflow-wan21-t2v.json"), "/opt/ls1b/workflow-wan21-t2v.json",
+                    copy=True)
+)
+
+app = modal.App("ls1b-step-b")
+
+
+@app.function(image=image, timeout=1200, cpu=2.0)
+def preflight() -> str:
+    """CPU-only: build the image and prove the product imports inside it."""
+    import subprocess
+    import sys
+    import traceback
+    from pathlib import Path
+    report: dict = {}
+    try:
+        probe = subprocess.run(
+            [sys.executable, "-c",
+             "import astrid, sys; sys.path.insert(0,'/opt/astrid-runtime');"
+             "from astrid_runtime_client.contract_metadata import SCHEMA_DIGEST;"
+             "import runtime_protocol.daemon as d;"
+             "from astrid.core.execution.generic_host import GenericPackHost, RuntimeProtocolClient;"
+             "print('ok', astrid.__file__, SCHEMA_DIGEST, list(d.WORKER_SCOPES)[:2])"],
+            capture_output=True, text=True,
+        )
+        report["probe_rc"] = probe.returncode
+        report["probe_stdout"] = probe.stdout.strip()
+        report["probe_stderr_tail"] = probe.stderr.strip().splitlines()[-25:]
+        report["comfyui_revision"] = Path("/opt/comfyui-revision.txt").read_text().strip()
+        report["vibecomfy_revision"] = Path("/opt/vibecomfy-revision.txt").read_text().strip()
+        report["astrid_runtime_revision"] = Path("/opt/astrid-runtime-revision.txt").read_text().strip()
+    except BaseException:  # noqa: BLE001
+        report["error"] = traceback.format_exc()
+    text = json.dumps(report, indent=2)
+    print(text, flush=True)
+    return text
+
+
+def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str, timeout_s: float) -> str:
+    import subprocess
+    import sys
+    argv = [sys.executable, "/opt/ls1b/driver.py", "--facet", facet, "--workflow", workflow,
+            "--prompt", prompt, "--ext", ext, "--artifact-type", artifact_type,
+            "--out", f"/tmp/ls1b-{facet}",
+            # Return a real report well before this function's own timeout; the host's
+            # run loop never returns while a task is failing, so an unbounded driver
+            # would be killed with no JSON at all.
+            "--deadline-s", str(max(60.0, timeout_s - 240.0))]
+    env = {**os.environ, "COMFY_URL": "http://127.0.0.1:8188"}
+    try:
+        run = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s, env=env)
+        return run.stdout
+    except subprocess.TimeoutExpired as exc:
+        out = exc.stdout or b""
+        return json.dumps({"error": "driver_timeout", "timeout_s": timeout_s,
+                           "stdout_tail": (out.decode("utf-8", "replace") if isinstance(out, bytes) else out)[-4000:]})
+
+
+@app.function(image=image, gpu="T4", cpu=4.0, memory=16384, timeout=2400, retries=0, max_containers=1)
+def measure_image(prompt: str = "a red cube on a white table", timeout_s: float = 2100.0) -> str:
+    return _run("image", "/opt/ls1b/workflow-sd15.json", prompt, "png", "image/png", timeout_s)
+
+
+@app.function(image=video_image, gpu="T4", cpu=4.0, memory=16384, timeout=3300, retries=0, max_containers=1)
+def measure_video(prompt: str = "a red cube on a white table", timeout_s: float = 3000.0) -> str:
+    return _run("video", "/opt/ls1b/workflow-wan21-t2v.json", prompt, "mp4", "video/mp4", timeout_s)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--facet", choices=("image", "video"), default="image")
+    ap.add_argument("--out", default="-")
+    ap.add_argument("--preflight-only", action="store_true")
+    ap.add_argument("--timeout", type=float, default=None)
+    args = ap.parse_args()
+
+    with app.run():
+        if args.preflight_only:
+            print(preflight.remote())
+            raise SystemExit(0)
+        if args.facet == "video":
+            payload = measure_video.remote(timeout_s=args.timeout or 3000.0)
+        else:
+            payload = measure_image.remote(timeout_s=args.timeout or 2100.0)
+
+    if args.out == "-":
+        print(payload)
+    else:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)) or ".", exist_ok=True)
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(payload if payload.endswith("\n") else payload + "\n")
+        print(json.dumps({"wrote": args.out, "bytes": len(payload)}))
