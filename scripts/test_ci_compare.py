@@ -428,8 +428,8 @@ class CiCompareTests(unittest.TestCase):
 
         class FakeCompleted:
             returncode = 0
-            stdout = '{"ok": true}'
-            stderr = ""
+            stdout = b'{"ok": true}'  # gh output is read as bytes
+            stderr = b""
 
         orig = cc.subprocess.run
         def fake_run(cmd, **kwargs):
