@@ -107,9 +107,15 @@ def load_policy(path=DEFAULT_POLICY):
         policy = json.loads(Path(path).read_text())
     except (OSError, ValueError) as e:
         raise Refusal(f"policy {path}: {e}")
-    if policy.get("version") != 2 or "landing" not in policy or "repositories" not in policy:
+    if not is_policy(policy):
         raise Refusal(f"policy {path} is not a version 2 landing policy")
     return policy
+
+
+def is_policy(policy):
+    """Whether `policy` is a version 2 landing policy whose containers are objects, so no reader meets `.get` on null."""
+    return (isinstance(policy, dict) and policy.get("version") == 2 and isinstance(policy.get("landing"), dict)
+            and isinstance(policy.get("repositories"), dict))
 
 
 def repo_policy(policy, repo):
@@ -117,7 +123,10 @@ def repo_policy(policy, repo):
 
 
 def policy_sha(policy, repo):
-    """The revision a verdict is bound to: the landing rules and this repository's inventory, and nothing else."""
+    """The revision a verdict is bound to: the landing rules and this repository's inventory, and nothing else.
+    A document that is not a version 2 landing policy has no digest (`ValueError`)."""
+    if not is_policy(policy):
+        raise ValueError("not a version 2 landing policy")
     return digest({"landing": policy["landing"], "repository": policy["repositories"].get(repo)})
 
 

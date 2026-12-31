@@ -492,7 +492,16 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "
     result = {"sha": sha, "parents": [{"sha": parent} for parent in parents],
               "commit": {"tree": {"sha": tree}}}
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/check-runs", path)) and method == "GET":
-    result = {"check_runs": state.get("check_runs", {}).get(match[1], [])[(page-1)*size:page*size]}
+    runs = state.get("check_runs", {}).get(match[1], [])
+    if query.get("filter") != ["all"]:
+        # GitHub's default `filter=latest`: only the newest run of each name and app.
+        newest = {}
+        for run in runs:
+            key = (run["name"], run["app"]["id"])
+            if key not in newest or run["id"] > newest[key]["id"]:
+                newest[key] = run
+        runs = [run for run in runs if newest[(run["name"], run["app"]["id"])] is run]
+    result = {"check_runs": runs[(page-1)*size:page*size]}
 elif path == "/commits" and method == "GET":
     import subprocess
 
@@ -3970,14 +3979,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             ((self.REPOSITORY.casefold(), landed),))
 
     def landing_verdict(self, pr_head, *, run_id=1001, app=6338541, conclusion="success", header="verdict_reason=ok",
-                        completed_at="2026-12-13T21:00:00Z", **bound):
+                        completed_at="2026-12-13T21:00:00Z", summary=None, **bound):
         """A `landing / no-regressions` check run on the PR head, bound to the PR's exact base, head and tree."""
         fields = {"repo": self.REPOSITORY, "pr": 21, "base_ref": "release/17/main", "base": self.base,
                   "head": pr_head, "tree": self.git("rev-parse", f"{pr_head}^{{tree}}")}
         fields.update(bound)
         return {"id": run_id, "name": "landing / no-regressions", "app": {"id": app},
                 "status": "completed", "conclusion": conclusion, "completed_at": completed_at,
-                "output": {"summary": f"{header}\nconclusion={conclusion}\npolicy_sha={'a' * 64}\n"},
+                "output": {"summary": summary if summary is not None else
+                           f"{header}\nconclusion={conclusion}\npolicy_sha={'a' * 64}\nevidence_sha256=x\n\n- blockers"},
                 "external_id": "landing-verdict/v1|" + "|".join(f"{key}={value}" for key, value in fields.items())}
 
     def publish_verdicts(self, head, *checks):
@@ -4051,6 +4061,127 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("task-close", *args())
         closed = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"closed: proof {verdict} (READY-PROOF {ready})", closed)
+
+    def covered_close(self, *checks, run_id=1001, history=None):
+        """A covered direct landing closed on `checks` (or `history(head)`), its tick never landing; returns
+        (PR head, landed, claim)."""
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        self.cover_with_landing_policy()
+        self.publish_verdicts(head, *(history(head) if history else checks or (self.landing_verdict(head),)))
+        args = list(self.direct_args(landed, ready))
+        args[args.index("--run") + 1] = f"https://github.com/{self.REPOSITORY}/runs/{run_id}"
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-close", *args)
+        self.tasks.write_text(before, encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        return head, landed, claim
+
+    def test_close_and_replay_read_every_check_run_ever_posted_not_only_the_latest(self):
+        # The default `filter=latest` would show only the newest run per name: the later post-merge refusal and
+        # another PR's run hide the success that was operative when the PR merged.
+        history = lambda head: (  # noqa: E731
+            self.landing_verdict(head),
+            self.landing_verdict(head, run_id=1002, conclusion="failure", header="verdict_reason=stale_base",
+                                 completed_at="2026-12-13T22:00:00Z"),
+            self.landing_verdict(head, run_id=1003, conclusion="failure", pr=22, header="verdict_reason=new_failure"))
+        head, landed, claim = self.covered_close(history=history)
+        # The same history keeps the board-only dependent startable.
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # A superseding refusal completed before the merge, on a later page, stops close and replay.
+        filler = [self.landing_verdict(head, run_id=2000 + n, app=1) for n in range(99)]
+        self.publish_verdicts(head, self.landing_verdict(head), *filler,
+                              self.landing_verdict(head, run_id=1004, conclusion="failure",
+                                                   header="verdict_reason=new_failure"))
+        self.refused("is not the newest trusted", "task-claim", *claim)
+
+    def test_close_and_replay_refuse_a_missing_or_malformed_merge_or_completion_instant(self):
+        head, landed, claim = self.covered_close()
+        for merged_at in (None, "", "yesterday", "2026-12-13T21:13:12"):
+            state = self.state()
+            state["pulls"]["21"]["merged_at"] = merged_at
+            self.set_state(state)
+            self.refused("merged_at", "task-claim", *claim)
+        state = self.state()
+        state["pulls"]["21"]["merged_at"] = "2026-12-13T21:13:12Z"
+        self.set_state(state)
+        for done in (None, "soon", "2026-12-13T21:00:00"):
+            self.publish_verdicts(head, self.landing_verdict(head, completed_at=done))
+            self.refused("has no valid completed_at", "task-claim", *claim)
+        # The only verdict completing after the merge is not evidence the landing rested on.
+        self.publish_verdicts(head, self.landing_verdict(head, completed_at="2026-12-13T22:00:00Z"))
+        self.refused("completed by the time it merged", "task-claim", *claim)
+        self.publish_verdicts(head, self.landing_verdict(head))
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+
+    def test_close_refuses_a_verdict_without_a_valid_completion_instant(self):
+        head, landed, ready = self.direct_landing()
+        self.cover_with_landing_policy()
+        self.publish_verdicts(head, self.landing_verdict(head, completed_at=None))
+        close = list(self.direct_args(landed, ready))
+        close[close.index("--run") + 1] = f"https://github.com/{self.REPOSITORY}/runs/1001"
+        self.refused("has no valid completed_at", "task-close", *close)
+
+    def test_a_refreshed_verdict_is_one_receipt_that_close_and_replay_both_accept(self):
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        self.cover_with_landing_policy()
+        refreshed = (self.landing_verdict(head), self.landing_verdict(head, run_id=1002,
+                                                                      completed_at="2026-12-13T21:05:00Z"))
+        self.publish_verdicts(head, *refreshed)
+
+        def close(run):
+            args = list(self.direct_args(landed, ready))
+            args[args.index("--run") + 1] = f"https://github.com/{self.REPOSITORY}/runs/{run}"
+            return args
+        # Green A then green B: B is operative, so A's receipt is refused and B's is the one that closes.
+        self.refused("is not the newest trusted", "task-close", *close(1001))
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-close", *close(1002))
+        self.tasks.write_text(before, encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # Green A then red B before the merge: nothing releases the dependent.
+        self.publish_verdicts(head, refreshed[0], self.landing_verdict(
+            head, run_id=1002, conclusion="failure", header="verdict_reason=new_failure",
+            completed_at="2026-12-13T21:05:00Z"))
+        self.refused("is not a success", "task-claim", *claim)
+
+    def test_close_and_replay_refuse_a_landing_that_is_not_the_tested_tree_or_a_malformed_policy_header(self):
+        head, landed, claim = self.covered_close()
+        good = f"verdict_reason=ok\nconclusion=success\npolicy_sha={'b' * 64}\n\n- none"
+        for name, summary in {
+                "missing": "verdict_reason=ok\nconclusion=success\n\n- none",
+                "short": f"verdict_reason=ok\npolicy_sha={'b' * 63}\n\n",
+                "uppercase": f"verdict_reason=ok\npolicy_sha={'B' * 64}\n\n",
+                "duplicate": f"verdict_reason=ok\npolicy_sha={'b' * 64}\npolicy_sha={'c' * 64}\n\n",
+                "after the header": f"verdict_reason=ok\nconclusion=success\n\npolicy_sha={'b' * 64}"}.items():
+            with self.subTest(name):
+                self.publish_verdicts(head, self.landing_verdict(head, summary=summary))
+                self.refused("exactly one well-formed `policy_sha=<64 hex>`", "task-claim", *claim)
+        # Historical proof is not compared with today's policy digest: any well-formed one stands.
+        self.publish_verdicts(head, self.landing_verdict(head, summary=good))
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+
+    def test_close_refuses_a_landed_commit_that_is_not_the_tested_tree_or_shape(self):
+        # A landed commit that is not the tested tree, or whose parents are not the base (and head), is refused
+        # at close, as the broker's post-merge read-back refuses it.
+        head, landed, ready = self.direct_landing()
+        self.cover_with_landing_policy()
+        self.publish_verdicts(head, self.landing_verdict(head))
+        run = f"https://github.com/{self.REPOSITORY}/runs/1001"
+        other_tree = self.git("rev-parse", f"{self.base}^{{tree}}")
+        stranger = self.git("commit-tree", other_tree, "-p", self.base, "-m", "a different landed tree")
+        wrong_parent = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", self.base,
+                                "-p", stranger, "-m", "merge of something else")
+        for name, merged in {"tree": stranger, "parents": wrong_parent}.items():
+            with self.subTest(name):
+                state = self.state()
+                state["pulls"]["21"]["merge_commit_sha"] = merged
+                self.set_state(state)
+                self.git("update-ref", "refs/remotes/origin/release/17/main", merged)
+                args = list(self.direct_args(merged, ready))
+                args[args.index("--run") + 1] = run
+                self.refused("is not the tested landing", "task-close", *args)
 
     def test_close_direct_landing_never_downgrades_a_covered_product_when_the_policy_is_unreadable(self):
         head, landed, ready = self.direct_landing()

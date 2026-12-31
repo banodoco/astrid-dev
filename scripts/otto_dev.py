@@ -5781,6 +5781,9 @@ def _dev_direct_main_landing(ctx, row, merge, reference):
     base, head = pull.get("base") or {}, pull.get("head") or {}
     if not (pull.get("merged") is True or pull.get("merged_at")) or pull.get("state") != "closed":
         raise ValueError(f"{link} is not merged")
+    if _dev_instant(pull.get("merged_at")) is None:
+        raise ValueError(f"{link} has no valid merged_at timestamp ({pull.get('merged_at')!r}); the merge "
+                         "instant orders its landing proof")
     if (base.get("ref") != branch
             or str((base.get("repo") or {}).get("full_name") or "").casefold() != repository):
         raise ValueError(f"{link} targeted {base.get('ref')}, not {repository}:{branch}; only a PR "
@@ -5811,6 +5814,19 @@ _DEV_LANDING_PUBLISHER_APP = 6338541
 _DEV_CHECK_RUN = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/runs/([1-9]\d*)/?")
 
 
+def _dev_instant(value):
+    """The timezone-aware instant of an ISO-8601 timestamp string, or None when it is anything else."""
+    from datetime import datetime
+
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
 def _dev_landing_policy(ctx):
     """The workspace's landing policy (`ci/required-checks.json`). Unreadable or malformed refuses: coverage is
     never guessed, so a covered product cannot fall back to an ordinary Actions run."""
@@ -5821,8 +5837,9 @@ def _dev_landing_policy(ctx):
     except (OSError, ValueError) as exc:
         raise ValueError(f"cannot read the landing policy ci/required-checks.json ({exc}); a direct landing "
                          "closes only once its repository's landing coverage is known") from exc
-    if not (isinstance(policy, dict) and policy.get("version") == 2 and isinstance(policy.get("landing"), dict)
-            and isinstance(policy.get("repositories"), dict)):
+    import landing_verdict as lv
+
+    if not lv.is_policy(policy):
         raise ValueError("ci/required-checks.json is not a version 2 landing policy; a direct landing "
                          "closes only once its repository's landing coverage is known")
     return policy
@@ -5842,8 +5859,10 @@ def _dev_landing_verdict(policy, repository, pull, merge, reference):
                          f"`{lv.CHECK_NAME}`, must be that check run's URL "
                          f"https://github.com/{repository}/runs/<id> on the PR head {head}")
     app = ((policy.get("landing") or {}).get("publisher") or {}).get("app_id") or _DEV_LANDING_PUBLISHER_APP
+    # `filter=all` on every page: GitHub's default is the latest run per name, which would hide the success
+    # that was operative when the PR merged behind a later same-name run on the same head.
     endpoint = (f"/repos/{repository}/commits/{head}/check-runs"
-                f"?check_name={lv.CHECK_NAME.replace(' ', '%20').replace('/', '%2F')}&per_page=100")
+                f"?filter=all&check_name={lv.CHECK_NAME.replace(' ', '%20').replace('/', '%2F')}&per_page=100")
     listed, page = [], 1
     while True:
         chunk = _dev_api("GET", f"{endpoint}&page={page}")
@@ -5854,20 +5873,25 @@ def _dev_landing_verdict(policy, repository, pull, merge, reference):
         if len(chunk) < 100:
             break
         page += 1
-    merged_at = pull.get("merged_at")
+    merged_at = _dev_instant(pull.get("merged_at"))
+    if merged_at is None:
+        raise ValueError(f"PR #{number} has no valid merged_at timestamp; its landing proof cannot be ordered")
     operative = []
     for item in listed:
         bound = lv.parse_external_id(item.get("external_id"))
         if (item.get("name") != lv.CHECK_NAME or (item.get("app") or {}).get("id") != int(app) or not bound
                 or bound[0].casefold() != repository or bound[1] != number):
             continue
-        done = item.get("completed_at")
-        if isinstance(done, str) and isinstance(merged_at, str) and done > merged_at:
-            continue
-        operative.append((item, bound))
+        done = _dev_instant(item.get("completed_at"))
+        if done is None:
+            raise ValueError(f"`{lv.CHECK_NAME}` check run {item.get('id')} for PR #{number} has no valid "
+                             f"completed_at ({item.get('completed_at')!r}); it cannot be ordered against the merge")
+        if done <= merged_at:
+            operative.append((item, bound))
     if not operative:
         raise ValueError(f"PR #{number} has no `{lv.CHECK_NAME}` check run from the trusted publisher "
-                         f"(app {app}) on {head} by the time it merged; a direct landing closes only on that verdict")
+                         f"(app {app}) on {head} completed by the time it merged; a direct landing closes only "
+                         "on that verdict")
     newest, bound = max(operative, key=lambda pair: pair[0]["id"])
     if str(newest["id"]) != found[2]:
         raise ValueError(f"check run {found[2]} is not the newest trusted `{lv.CHECK_NAME}` verdict for PR "
@@ -5876,13 +5900,31 @@ def _dev_landing_verdict(policy, repository, pull, merge, reference):
         raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} is not a success "
                          f"(status {newest.get('status')}, conclusion {newest.get('conclusion')})")
     summary = (newest.get("output") or {}).get("summary")
-    if not isinstance(summary, str) or summary.split("\n", 1)[0] != "verdict_reason=ok":
+    if not isinstance(summary, str) or summary.split("\n", 1)[0].strip() != "verdict_reason=ok":
         raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} does not begin `verdict_reason=ok`")
-    parents = (_dev_api("GET", f"/repos/{repository}/commits/{merge}").get("parents") or [{}])
-    tree = (((_dev_api("GET", f"/repos/{repository}/commits/{head}").get("commit") or {}).get("tree")) or {}).get("sha")
-    if (bound[2], bound[3], bound[4], bound[5]) != (base_ref, parents[0].get("sha"), head, tree):
+    # The machine header (the lines before the first blank one) names its policy digest exactly once. The
+    # digest is evidence of the policy the verdict was judged under, never compared with today's.
+    header = []
+    for line in summary.splitlines():
+        if not line.strip():
+            break
+        header.append(line.strip())
+    named = [line for line in header if line.startswith("policy_sha=")]
+    if len(named) != 1 or not re.fullmatch(r"policy_sha=[0-9a-f]{64}", named[0]):
+        raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} must carry exactly one well-formed "
+                         "`policy_sha=<64 hex>` header line")
+    landed = _dev_api("GET", f"/repos/{repository}/commits/{merge}")
+    tested = _dev_api("GET", f"/repos/{repository}/commits/{head}")
+    tree = lambda commit: (((commit.get("commit") or {}).get("tree")) or {}).get("sha")  # noqa: E731
+    parents = [(parent or {}).get("sha") for parent in landed.get("parents") or ()]
+    if (bound[2], bound[3], bound[4], bound[5]) != (base_ref, (parents or [None])[0], head, tree(tested)):
         raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} is bound to {newest.get('external_id')}, "
                          "not this PR's exact base, head and tree")
+    # What the broker reads back after merging: the landed tree is the tested one and the parents are the
+    # base alone (squash) or the base and the tested head (merge commit).
+    if tree(landed) != bound[5] or parents not in ([bound[3]], [bound[3], head]):
+        raise ValueError(f"merge {merge} is not the tested landing: tree {tree(landed)} (tested {bound[5]}), "
+                         f"parents {parents} (base {bound[3]}, head {head})")
     return f"https://github.com/{repository}/runs/{newest['id']}"
 
 
