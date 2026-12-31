@@ -34,9 +34,21 @@ import subprocess
 import sys
 from pathlib import Path
 
-_SPEC = importlib.util.spec_from_file_location("landing_verdict", Path(__file__).resolve().parent / "landing_verdict.py")
-lv = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(lv)
+
+def _load(name, path):
+    """Load a sibling script once per process (see scripts/landing_verdict.py `_load`)."""
+    path = Path(path).resolve()
+    known = sys.modules.get(name)
+    if known is not None and Path(getattr(known, "__file__", "") or "").resolve() == path:
+        return known
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+lv = _load("landing_verdict", Path(__file__).resolve().parent / "landing_verdict.py")
 
 
 CHECK_QUERY = lv.CHECK_NAME.replace(" ", "%20").replace("/", "%2F")
@@ -125,10 +137,7 @@ def _policy_drift(api, t, policy_source):
 
 def _runs_drift(api, t):
     for side, sha in (("candidate", t["head_sha"]), ("base", t["base_sha"])):
-        q = f"repos/{t['repo']}/actions/runs?head_sha={sha}&per_page=100"
-        if side == "base":
-            q += f"&branch={t['base_ref']}"
-        listing = api.get(q).get("workflow_runs", [])
+        listing = lv.paged_runs(api.get, t["repo"], sha, branch=t["base_ref"] if side == "base" else None)
         evidenced = {int(r) for r in t["run_ids"][side]}
         current = {int(r["id"]): r for r in listing}
         for rid in sorted(evidenced):

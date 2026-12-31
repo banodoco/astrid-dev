@@ -29,8 +29,15 @@ _HERE = Path(__file__).resolve().parent
 
 
 def _load(name, path):
+    """Load a sibling script once per process: every script that needs `name` gets the same module object, so the exception
+    classes one raises are the ones another catches."""
+    path = Path(path).resolve()
+    known = sys.modules.get(name)
+    if known is not None and Path(getattr(known, "__file__", "") or "").resolve() == path:
+        return known
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -40,26 +47,39 @@ pub = _load("publish_landing_verdict", _HERE / "publish_landing_verdict.py")
 
 
 def landing_pulls(api, policy):
-    """[(repo, number, head sha)] of every open, non-draft pull request into a landing branch of the policy."""
-    out = []
+    """([(repo, number, head sha)], {repo: why}): every open, non-draft pull request into a landing branch of the policy,
+    and the repositories whose pull request list could not be read (one repository's failure never hides another's)."""
+    out, failed = [], {}
     for repo in sorted(policy["repositories"]):
-        page = 1
-        while True:
-            got = api.get(f"repos/{repo}/pulls?state=open&per_page=100&page={page}")
-            for pr in got:
-                if not pr.get("draft") and lv.landing_branch(policy, pr["base"]["ref"]):
-                    out.append((repo, int(pr["number"]), pr["head"]["sha"]))
-            if len(got) < 100:
-                break
-            page += 1
-    return out
+        page, found = 1, []
+        try:
+            while True:
+                got = api.get(f"repos/{repo}/pulls?state=open&per_page=100&page={page}")
+                for pr in got:
+                    if not pr.get("draft") and lv.landing_branch(policy, pr["base"]["ref"]):
+                        found.append((repo, int(pr["number"]), pr["head"]["sha"]))
+                if len(got) < 100:
+                    break
+                page += 1
+        except Exception as e:  # one repository's listing failing must not stop the others being swept
+            failed[repo] = f"{type(e).__name__}: {e}"
+            continue
+        out += found
+    return out, failed
 
 
 def sweep(gh, api, policy, cache_root, *, shadow=False, app_id=None, policy_source=None):
     """One record per pull request: {repo, pr, head, action, verdict_reason, conclusion}; action is `posted`,
-    `would-post` (shadow), `unchanged` or `error: ...`."""
+    `would-post` (shadow), `unchanged` or `error: ...`.
+
+    Each pull request is its own failure boundary. Whatever goes wrong reading or publishing one (GitHub, the publisher's
+    own reads, the evidence) is reported as that pull request's `error` and the rest are still handled, so a stale
+    success on one pull request is never left standing because another could not be read."""
     records = []
-    for repo, number, head in landing_pulls(api, policy):
+    pulls, failed = landing_pulls(api, policy)
+    for repo, why in sorted(failed.items()):
+        records.append({"repo": repo, "pr": None, "head": None, "action": f"error: {why}"})
+    for repo, number, head in pulls:
         record = {"repo": repo, "pr": number, "head": head}
         try:
             facts = lv.collect(gh, policy, repo, number)
@@ -75,8 +95,8 @@ def sweep(gh, api, policy, cache_root, *, shadow=False, app_id=None, policy_sour
             else:
                 api.post(f"repos/{repo}/check-runs", body)
                 record["action"] = "posted"
-        except (lv.Refusal, lv.cc.Refusal, lv.cc.GhError, pub.Refused, KeyError, OSError) as e:
-            record["action"] = f"error: {e}"
+        except Exception as e:  # the failure boundary of one pull request (see above)
+            record["action"] = f"error: {type(e).__name__}: {e}"
         records.append(record)
     return records
 
