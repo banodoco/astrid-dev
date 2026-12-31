@@ -1998,11 +1998,21 @@ def _dev_dependency_merge(ctx, row, board, run):
     if direct:
         # task close --pr checked this landing on its own PR and proof, never on a plan branch, so
         # the same facts settle it whether or not a plan branch also holds the merge.
-        if int(direct[2]) != ctx.release:
+        landed = int(direct[2])
+        # A card may land in an earlier release and be recorded by a later release's plan once that
+        # release's main carries it (the one-way release/<n>/main -> release/<n+1>/main forward join);
+        # a later release's main can never be contained in this plan's, so it is still refused.
+        if landed > ctx.release:
             raise ValueError(f"dependency landed into release/{direct[2]}/main, not Plan {ctx.number}'s "
                              f"release/{ctx.release}/main")
         try:
-            repository, pull, _ = _dev_direct_main_landing(ctx, row, merge, direct[1])
+            repository, pull, _ = _dev_direct_main_landing(ctx, row, merge, direct[1], release=landed)
+            if landed < ctx.release:
+                tip = _dev_remote_tip(repository, f"release/{ctx.release}/main")
+                if not (tip and _dev_dependency_ancestor(repository, merge, tip)):
+                    raise ValueError(f"release/{ctx.release}/main does not carry the "
+                                     f"release/{direct[2]}/main landing {merge} "
+                                     f"(compare {merge[:12]}...release/{ctx.release}/main)")
             checked = _dev_direct_main_proof(ctx, repository, pull, merge, proof)
         except ValueError as exc:
             raise ValueError(f"recorded direct release-main landing does not verify: {exc}") from exc
@@ -5746,14 +5756,17 @@ def _dev_pack_pr_repositories(ctx):
     return repositories
 
 
-def _dev_direct_main_landing(ctx, row, merge, reference):
+def _dev_direct_main_landing(ctx, row, merge, reference, release=None):
     """Verify a card that landed by its own PR straight onto release/<N>/main, not a plan branch.
 
     `reference` is that PR's URL. The PR must be merged, based on release/<N>/main of its
     repository, and have `merge` as its merge commit, and `merge` must be on that branch's tip.
     The repository is one the card or the plan's branch record names (including a pack repository
     the plan explicitly routes `by pack PR`, or any of the workspace's code repositories when
-    neither names one). Returns (repository, pull, PR link).
+    neither names one). `release` is the release whose main the PR landed on, defaulting to the
+    plan's own (`ctx.release`); a dependency reader passes the release the closed line records so
+    a card landed in an earlier release verifies against that release, not the plan's. Returns
+    (repository, pull, PR link).
     """
     found = _DEV_PR_LINK.fullmatch(reference or "")
     if not found:
@@ -5773,7 +5786,7 @@ def _dev_direct_main_landing(ctx, row, merge, reference):
     if named and repository not in named:
         raise ValueError(f"{row.task_id}: --pr names {repository}, but the card and its plan name "
                          f"{', '.join(sorted(named))}")
-    branch = f"release/{ctx.release}/main"
+    branch = f"release/{ctx.release if release is None else release}/main"
     pull = _dev_api("GET", f"/repos/{repository}/pulls/{number}")
     link = f"https://github.com/{repository}/pull/{number}"
     if not isinstance(pull, dict):

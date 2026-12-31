@@ -3936,11 +3936,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertNotEqual(post["body"], written)
         self.set_state(state)
         self.refused("MERGED closed line does not match", "task-claim", *claim)
-        # Refused: the landing recorded into another release's main branch.
-        post["body"] = written.replace("into release/17/main, ", "into release/16/main, ", 1)
+        # Refused: a later release's main can never be this plan's, whatever the PR's own base is.
+        post["body"] = written.replace("into release/17/main, ", "into release/18/main, ", 1)
         self.assertNotEqual(post["body"], written)
         self.set_state(state)
-        self.refused("landed into release/16/main, not Plan", "task-claim", *claim)
+        self.refused("landed into release/18/main, not Plan", "task-claim", *claim)
+        # Refused: an earlier release's landing this PR did not make (its base is still release/17/main).
+        post["body"] = written.replace("into release/17/main, ", "into release/16/main, ", 1)
+        self.set_state(state)
+        self.refused("recorded direct release-main landing does not verify", "task-claim", *claim)
         post["body"] = written
         self.set_state(state)
         self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
@@ -3977,6 +3981,37 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             dev._dev_dependency_merge(ctx, dev._dev_task_row(ctx, "D-1"), board,
                                       dev._dev_board_run(ctx.workspace, board)),
             ((self.REPOSITORY.casefold(), landed),))
+
+    def test_a_dependency_on_an_earlier_release_main_landing_counts_once_forward_merged(self):
+        # A card landed by its own PR into release/16/main is recorded by an R17 plan once
+        # release/17/main carries that merge (the one-way release/16/main -> release/17/main join):
+        # the reader verifies it against release/16/main and requires the R17 containment.
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        self.accepted("task-close", *self.direct_args(landed, ready))
+        state = self.state()
+        post = next(c for c in state["comments"][str(self.board)]
+                    if f"MERGED D-1 {landed}" in c["body"].splitlines())
+        # Re-shape the landing as an earlier-release one: its PR base is release/16/main, which holds
+        # the merge, and release/17/main carries it through a forward merge.
+        self.git("update-ref", "refs/remotes/origin/release/16/main", landed)
+        forward = self.git("commit-tree", self.git("rev-parse", f"{self.base}^{{tree}}"),
+                           "-p", landed, "-m", "forward merge of release/16/main")
+        self.git("update-ref", "refs/remotes/origin/release/17/main", forward)
+        state["pulls"]["21"]["base"]["ref"] = "release/16/main"
+        post["body"] = post["body"].replace("into release/17/main, ", "into release/16/main, ", 1)
+        self.set_state(state)
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = dev._dev_board(ctx)
+        run = dev._dev_board_run(ctx.workspace, board)
+        self.assertEqual(dev._dev_dependency_merge(ctx, dev._dev_task_row(ctx, "D-1"), board, run),
+                         ((self.REPOSITORY.casefold(), landed),))
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # Refused while release/17/main does not carry the release/16/main landing.
+        self.git("update-ref", "refs/remotes/origin/release/17/main", self.base)
+        self.refused("release/17/main does not carry the release/16/main landing", "task-claim", *claim)
 
     def landing_verdict(self, pr_head, *, run_id=1001, app=6338541, conclusion="success", header="verdict_reason=ok",
                         completed_at="2026-12-13T21:00:00Z", summary=None, **bound):
