@@ -807,6 +807,29 @@ class HandoffDeltaTest(unittest.TestCase):
         found = {row.drag.stage: row.drag for row in drag_bottlenecks(receipts, end=end)}
         self.assertEqual((found["dispatch"].gross_s, found["decision"].gross_s), (29350, 6227))
 
+    def test_a_lane_status_with_these_lines_makes_core_fire_drag_on_the_pair(self):
+        import task_flow
+        from types import SimpleNamespace
+
+        try:
+            from otto import pulse_events
+            from otto.pulse_flow import drag_bottlenecks
+            reads = pulse_events._status_handoffs
+        except (ImportError, AttributeError):
+            self.skipTest("the pinned Otto does not yet read handoff lines from a lane STATUS")
+        status = self.status([self.ORDER, *task_flow.project_handoffs(self.posts(), 157)])
+        post = SimpleNamespace(body=status, url=f"{LANE}8255000000", role="steerable-motion-orchestrator",
+                               run="release-19", edited=False)
+        receipts = reads(post, {"project:157"}, "astrid-dev")
+        self.assertEqual(len(receipts), 4)
+        drags = {row.drag.stage: row for row in drag_bottlenecks(
+            receipts, end=datetime(2026, 12, 31, 13, 0, tzinfo=timezone.utc))}
+        self.assertEqual({stage: (row.drag.gross_s, row.drag.eligible_s) for stage, row in drags.items()},
+                         {"dispatch": (29350, 29350), "decision": (6227, 6227)})
+        self.assertEqual(drags["dispatch"].id, f"drag:task:157/LM-1|dispatch|{LANE}8241874282")
+        # Another lane's projects are never read from this STATUS, and the lines are skipped, not guessed at.
+        self.assertEqual(reads(post, {"project:other"}, "astrid-dev"), [])
+
     def test_an_unprojected_or_half_projected_board_is_unknown_never_invented_precision(self):
         import task_flow
 
