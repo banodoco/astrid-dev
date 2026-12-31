@@ -4,13 +4,13 @@
 
 **Goal:** Creators can lock stills, continue footage and edit narrow moving regions or sound without the sampler shifting, weakening or losing their masks, and every protected pixel and audio sample stays exact in delivery.
 
-**Status:** queued
+**Status:** active
 
-**Owner:** Unassigned
+**Owner:** steerable-motion-orchestrator
 
 **Estimate:** 7–10 engineering days of CPU implementation and proof. Any live qualification is separate and is not authorized by this record.
 
-**Waiting on:** Independent planning judgment, the owner's scope and review-budget decisions, and an authorized post-parity pack base with a release placement. Next: the fresh reviewer named in [inputs.md](inputs.md#planning-evidence) challenges the exact draft, then the owner answers D1 and D2 in [Owner decisions](inputs.md#owner-decisions).
+**Waiting on:** `LM-1` first start on `banodoco/Steerable-Motion` `release/19/plan-157` (cut from `release/19/main@29cd2d7b89576b235fc6ad025d087ef9a7e6f152`); `LM-2`/`LM-4`/`LM-5` wait on `141/R1.4-sm` releasing `hooks.py` and `tests/test_h3_pack_parity.py`.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
@@ -23,9 +23,9 @@ Creators get one Steerable Motion-owned projection contract: **the creator speci
 The projection rules this plan implements:
 
 - **Grid.** Sampled `R = 5 + 17k` frames become `Tv = 2 + 5k` video latents, with repeating `1, 4, 4, 4, 4` temporal coverage, 16×16 image pixels per latent and unified 2×2 latent patches. Padding and the sampled origin are accounted for before grouping.
-- **Semantics.** White means generate. Temporal and regional edit grants combine with `max`; holds and restrictive claims combine with `min`. Grants and restrictions are combined separately before restrictions are applied, so an unrestricted neighbour cannot reopen a hold. This adopts the minimum semantics agreed in Plans 149 and 151 rather than the legacy multiplicative overlap: two overlapping 0.5 holds give 0.5, not 0.25. No new spatial-attention capability is added.
-- **Video path.** The existing V2V encoder and temporal reducer are kept and given spatially prepooled `[R, Hv, Wv]` rasters, or a static singleton. Compressed `Tv` frame counts are never sent to its `source_mask`. Provider-only video is passed as `[Tv, Hv, Wv]` directly through the paired H3 setter.
-- **Stills.** A hard `hold: chunk` means a backed image latent plus protection, using the existing pinned `MiniMaxH3CustomKeyframesMasked` for sparse hard anchors, including suffix holds after the existing prefix initializer. `hold: frame` stays soft guidance plus exact one-picture composition. Ordinary references and timed guides remain conditioning. Collisions, protected-prefix overlap and ambiguous mappings are refused before sampling, and only multiples of 17 form singleton groups.
+- **Semantics.** White means generate. Temporal and regional edit grants combine with `max`; holds and restrictive claims combine with `min`. Grants and restrictions are combined separately before restrictions are applied, so an unrestricted neighbour cannot reopen a hold. **Per-class temporal pooling and broadcast (sense-check F1):** inside each temporal latent group, grants pool to the latent cell by `max` and holds/restrictions pool to the latent cell by `min`; once combined per cell, the projection broadcasts each cell value back across all frames of its group (`[R, Hv, Wv]`), so the kept V2V `mask_temporal_reduce="max"` reducer is an exact identity on the projected raster and an unrestricted neighbour frame inside a 4-frame group can never reopen a partial hold. This adopts the minimum semantics agreed in Plans 149 and 151 rather than the legacy multiplicative overlap: two overlapping 0.5 holds give 0.5, not 0.25. No new spatial-attention capability is added.
+- **Video path.** The existing V2V encoder and temporal reducer are kept and given spatially prepooled, group-constant `[R, Hv, Wv]` rasters (broadcast from each projected latent cell), or a static singleton. Compressed `Tv` frame counts are never sent to its `source_mask`. Provider-only video is passed as `[Tv, Hv, Wv]` directly through the paired H3 setter.
+- **Stills.** A hard `hold: chunk` means a backed image latent plus protection, using the donor-pinned `MiniMaxH3CustomKeyframesMasked` at `361624fb` (added to the `continuation` node requirement at `h3/generation.py:49` with declared native ports in `LM-4`, per sense-check F2) for sparse hard anchors, including suffix holds after the existing prefix initializer. `hold: frame` stays soft guidance plus exact one-picture composition. Ordinary references and timed guides remain conditioning. Collisions, protected-prefix overlap and ambiguous mappings are refused before sampling, and only multiples of 17 form singleton groups.
 - **Context and custody.** The native `39 + 51k` context, its paired AV masks and the eight-tick audio feather are preserved. Suffix stills map against `origin = source_frames − context_frames`, not global frame zero. Source custody, `lead_in` take ranges and the original prefix RGB and PCM are preserved.
 - **Audio.** `Ta = round(R × 40 / 24)`. Actual 48 kHz sample grants integrate over 1,200-sample ticks, with fixed PCM priority and overlapping restrictions rounded toward protection, and are emitted as `[Ta, 1, 1]` to the existing paired setter, producing `[1, 1, 2, Ta]`. The 24 Hz intermediate and the linear resampling are removed, and generic `SetLatentNoiseMask` is never used to overwrite paired masks.
 
@@ -45,7 +45,7 @@ LM-1 lands the model-owned projection first. LM-2, LM-3 and LM-4 then progress t
 
 Consumes: Steerable Motion and the pinned H3 donor at the identities in [Source identities](inputs.md#source-identities), Plan 107's sampled-frame map, and the minimum-overlap semantics implemented by Plan 151 and recorded in Plan 149 RS1.15 D12. Produces: the projection contract plus generated fixtures, so another agent can rely on actual nested sampler-entry tensors, independently verified protected RGB and PCM, truthful dry-run and receipt spans, refusal of a stale binding, and equivalent execution once installed.
 
-Compatibility limits: the arithmetic is pinned to the current H3 grid and context behaviour, so a donor change to `39 + 51k`, the eight-tick feather or the paired setter invalidates it and requires a written, reviewed update. Existing parity fixtures and the frozen donor goldens stay as they are; intentional new expectations are expressed explicitly instead of refreshing hashes. Product pull requests and the final integrated completion pull request are linked here when they exist.
+Compatibility limits: the arithmetic is pinned to the current H3 grid and context behaviour, so a donor change to `39 + 51k`, the eight-tick feather or the paired setter invalidates it and requires a written, reviewed update. Unrelated parity fixtures and donor goldens stay byte-identical; only the named mask/audio/continuation golden expectations superseded by `LM-2`, `LM-3` and `LM-4` in [tasks.md](tasks.md) are updated with explicit per-case assertions (sense-check F4). Product pull requests and the final integrated completion pull request are linked here when they exist.
 
 ## Completion
 

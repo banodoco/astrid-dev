@@ -4,7 +4,7 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — the owner asked for default model-aligned masking in the 30–31 December 2026 planning conversation, and this draft is the bounded post-parity follow-up that answers it, but no end state is recorded yet and no activation is implied. Next: the owner answers D1 and D2 in [Owner decisions](#owner-decisions) after reading the independent challenge below.
+**Scope decision:** Accepted — owner approved D1=(a) bounded projection contract and D2=(a) one final independent review round on 31 December 2026 ([`#5140/8239283628`](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8239283628)), preferring Release 19 before the joined default-bundle qualification (or independent prep + R20 landing if it would jeopardize freeze), `$0` CPU only, no additional GPU spend or publication authority.
 
 **Prior art:** Traced on 31 December 2026 in Steerable Motion `29cd2d7b` and the pinned H3 donor.
 
@@ -15,18 +15,26 @@
 
 **Approach:** Reuse the existing paired H3 masking, source encoder and backed-keyframe nodes, and add the one missing grid projection between the compiler's resolved intent and those consumers. Rejected: a generic `SetLatentNoiseMask` path, because [ComfyUI fills missing AV streams with ones](https://github.com/Comfy-Org/ComfyUI/blob/6bfaacc67c2103481e5f0c84d75257cd0581d86a/comfy/samplers.py#L1297-L1314); timestamp snapping alone, which moves beats and fixes neither the spatial nor the audio projection; a new masking mode or second sampler, which no consumer needs; and vendoring the GPL-3.0 reducer.
 
-**Challenge:** Pending — the standard `plan_judgment` sense-check has not run on this draft. Next: a fresh independent reviewer takes the exact draft commit against its baseline and challenges shared-grant semantics, suffix ownership and the source-to-delivery witnesses; its report is attached here before any greenlight.
+**Challenge:** Completed — independent read-only `plan_judgment` sense-check (`aws/us.anthropic.claude-opus-5-5`) on `678effc2` against `banodoco/Steerable-Motion@29cd2d7b89576b235fc6ad025d087ef9a7e6f152` ([sense-check-r1.md](evidence/sense-check-r1.md)) returned **HOLD** on one blocking finding (`F1`) plus seven non-blocking findings (`F2`–`F8`). All eight were adopted below, and a fresh independent read-only `aws/us.anthropic.claude-opus-5-5` bounded re-check on the edited `plan.md:26-27` and `tasks.md:9` returned **ACCEPT** (F1 resolved on both points):
+- **F1 (blocking — adopted):** Added explicit per-class temporal pooling (`max` for grants, `min` for holds/restrictions) and group-constant broadcast back to `[R, Hv, Wv]` in `plan.md` and `LM-1`, plus the two partial-group proof cases (hold on frames 18–19 only; grant on frames 18–19 only).
+- **F2 (non-blocking — adopted):** Clarified in `plan.md` and `LM-4` that `MiniMaxH3CustomKeyframesMasked` is donor-pinned at `361624fb` and must be added to `continuation` node requirements (`h3/generation.py:49`) with declared native ports, naming the affected continuation goldens.
+- **F3 (non-blocking — adopted):** Added explicit `141/R1.4-sm` writer wait (`hooks.py`, `tests/test_h3_pack_parity.py`) on `LM-2`/`LM-4`/`LM-5`, named `hooks.py:401-402,529-537` in `LM-4`, and added `generation/stages.py` to serialized writers.
+- **F4 (non-blocking — adopted):** Named the exact superseded mask/audio/continuation golden cases in `tasks.md` while keeping every other parity golden byte-identical.
+- **F5 (non-blocking — adopted):** Removed `schemas/request.v2.json` from `LM-4`'s default scope (byte-pinned against donor in `tests/test_h3_pack_parity.py:41-47,236-245`; suffix stills are compiler-gated).
+- **F6 (non-blocking — adopted):** `LM-1` defines the canonical `1,4,4,4,4` group helper in `h3/timing.py` (avoiding circular import with `h3/generation.py:17`); `LM-2` (first `h3/generation.py` writer) delegates `still_chunk` to it.
+- **F7 (non-blocking — adopted):** Added the `_native_workflow_sources` stale-digest mutation refusal test directly to `LM-1` while keeping end-to-end replay in `LM-5`.
+- **F8 (non-blocking — adopted):** Added pinned CPU paired-setter tensor shape/value assertions directly to `LM-2` and `LM-3` (including `frame_load_cap == Ta` in `LM-3`).
 
 **Proof and limits:** Completion is stated in [plan.md](plan.md#completion). Proof is generated CPU tensors and decoded synthetic media: nested sampler-entry tensors, independently verified protected RGB and PCM, truthful dry-run and receipt spans, stale-binding refusal and equivalent installed execution. Deliberately not claimed: live GPU quality, aesthetics, seams, motion quality, real creator media, product tests or any paid run. Two-hosted-run assumptions remain open until the owner authorizes them.
 
-**Review rounds:** Pending — one final round is recommended rather than several, because the projection contract is settled or broken by the distinguishing fixtures named on the cards. Next: the owner confirms the number in D2.
+**Review rounds:** 1 final round (`R`, at most 1 round; no intermediate stop) — approved by owner on 31 December 2026 ([`#5140/8239283628`](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8239283628)).
 
-**Run start:** Pending — no run is authorized. Next: the owner selects the release and the accountable holder, and the Lead then reconciles the exact pins and shared writers before any card starts.
+**Run start:** [Release 19 · steerable-motion](../../releases/18/briefs/steerable-motion.md) — owner approval [`#5140/8239283628`](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8239283628) (31 Dec 2026); Lead placement & go recorded on `#5140` / `#4869` after `plan_judgment` sense-check (`sense-check-r1.md`, F1 resolved & re-checked ACCEPT). Base: `banodoco/Steerable-Motion` `release/19/main@29cd2d7b89576b235fc6ad025d087ef9a7e6f152` → `release/19/plan-157`. `$0` CPU only; zero additional GPU spend or publication authority.
 
 ## Owner decisions
 
-- **D1: Scope.** Options: (a) the bounded projection contract in this plan, (b) also add a new masking mode or second sampler, (c) leave masking as it is and close the request as declined. Recommendation: (a), because it is the smallest change that makes masks predictable for creators; default if unanswered: no implementation starts.
-- **D2: Review budget and placement.** Options: (a) one final review round with no intermediate stop, on an authorized post-parity pack base, (b) zero rounds and land on the cards' focused proofs alone, (c) more rounds with an earlier stop. Recommendation: (a); default if unanswered: no run starts and no review is booked.
+- **D1: Scope — DECIDED `(a)` (owner, 31 Dec 2026, [`#5140/8239283628`](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8239283628)).** Bounded projection contract approved.
+- **D2: Review budget and placement — DECIDED `(a)` (owner, 31 Dec 2026, [`#5140/8239283628`](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8239283628)).** One final independent review round (`R`, at most 1), placed in Release 19 under `steerable-motion-orchestrator` (`#4869`) starting `LM-1` first; if freeze would be jeopardized, continue independent preparation and propose R20 landing.
 
 ## Source identities
 
