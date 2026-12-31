@@ -88,6 +88,13 @@ class Gh:
             raise GhError(f"gh api {path}: {(r.stderr or '').strip()[:300]}")
         return r.stdout
 
+    def artifact_zip(self, repo, artifact_id):
+        path = f"/repos/{repo}/actions/artifacts/{artifact_id}/zip"
+        r = subprocess.run(["gh", "api", path], capture_output=True)
+        if r.returncode != 0:
+            raise GhError(f"gh api {path}: {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
+        return r.stdout
+
 
 def _api(gh, path):
     try:

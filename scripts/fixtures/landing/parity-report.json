@@ -1,0 +1,595 @@
+{
+  "ok": false,
+  "baseline": "/home/runner/work/VibeComfy/VibeComfy/tests/fixtures/canonical_parity_baseline.json",
+  "template_count": 51,
+  "baseline_template_count": 64,
+  "errors": [
+    "missing eligible template: video/ltx2_3_iamccs_audio_extend_low_ram",
+    "missing eligible template: video/ltx2_3_iamccs_audio_image_to_video",
+    "missing eligible template: video/ltx2_3_iamccs_long_i2v",
+    "missing eligible template: video/ltx2_3_runexx_custom_audio",
+    "missing eligible template: video/ltx2_3_runexx_first_middle_last_frame",
+    "missing eligible template: video/ltx2_3_runexx_lipsync_custom_audio",
+    "missing eligible template: video/ltx2_3_runexx_motion_transfer_dwpose",
+    "missing eligible template: video/ltx2_3_runexx_music_video_low_ram",
+    "missing eligible template: video/ltx2_3_runexx_talking_avatar_qwen_tts",
+    "missing eligible template: video/ltx2_3_runexx_video_to_video_extend",
+    "missing eligible template: video/wanvideo_wrapper_13b_recammaster",
+    "missing eligible template: video/wanvideo_wrapper_21_14b_flf2v",
+    "missing eligible template: video/wanvideo_wrapper_21_14b_fun_control",
+    "missing eligible template: video/wanvideo_wrapper_21_14b_fun_control_camera",
+    "missing eligible template: video/wanvideo_wrapper_21_14b_i2v",
+    "missing eligible template: video/wanvideo_wrapper_21_14b_t2v",
+    "missing eligible template: video/wanvideo_wrapper_22_5b_i2v",
+    "missing eligible template: video/wanvideo_wrapper_wan_animate",
+    "new eligible template missing from baseline: audio/hunyuan_video_foley",
+    "new eligible template missing from baseline: audio/minimax_music_3",
+    "new eligible template missing from baseline: edit/qwen_image_2_1_turbo_edit",
+    "new eligible template missing from baseline: image/qwen_image_2_1_turbo",
+    "new eligible template missing from baseline: image/z_image_turbo",
+    "canonical hash changed for audio/ace_step_1_5_t2a_song: 0c17859a52166e61a5310aa1c9a42a8d4944a52f1c082e767183f0078cebb769 -> 8018e847db0ff3bf51e9f0dd3f9d4d54dc9f403415c392b53091a0dc553ce890",
+    "canonical hash changed for audio/qwen3_tts_custom_voice: 998fbbb20a9dd9e835d4cd6f130997bd956d6e02576de95ae8c704c51c7dec37 -> 8284ff959e233c8191bf651aed2f01c2981f0fcdb2715a032b14deebf19a5911",
+    "canonical hash changed for image/z_image_img2img: 86978cabdb9c12371d72f150dae9e1ab2c3e6cff74db8442a82057e96d703ddc -> dce424f4c97646254e488b1aee3c26ce5bd375f92ee5a65ee48466415013de1e",
+    "canonical hash changed for video/basic_video_enhance: 0754569e20d54a39f0d6aff47af680588b828ccac5f223164406865baecfe21d -> ae86a38430540f68d287120ed696ae063698ac68ea059e703f0b1dc84c09b03a",
+    "canonical hash changed for video/ltx2_3_first_last_frame_travel_iclora_control: 596d4790fb3b37911955120f1bc9456288714c6b8d3c5818bbb8c13bf65d96e7 -> e628fca189f86bfaed171ab2bf23c3f40a3d45a98926cae013ddf92dde2d12f0",
+    "canonical hash changed for video/ltx2_3_t2v: c2825a16b85358b58aea6fba42baa0ab26b8f4daf4255de0383a428e07841581 -> fee1e264929ef32c8a5feaf542427f222ac63ca595cc3036faa78e706bde31cb",
+    "canonical hash changed for video/wan22_animate_native_first_stage: 983b07fa5278b673969aec2ab34e17cb2d85eb3cd7918ba6467ff26afde9ece8 -> e0d15cbbf042d053b7fde958ba34ddd17edb831df57419db41694b95b44f8c2b"
+  ],
+  "missing": [
+    "video/ltx2_3_iamccs_audio_extend_low_ram",
+    "video/ltx2_3_iamccs_audio_image_to_video",
+    "video/ltx2_3_iamccs_long_i2v",
+    "video/ltx2_3_runexx_custom_audio",
+    "video/ltx2_3_runexx_first_middle_last_frame",
+    "video/ltx2_3_runexx_lipsync_custom_audio",
+    "video/ltx2_3_runexx_motion_transfer_dwpose",
+    "video/ltx2_3_runexx_music_video_low_ram",
+    "video/ltx2_3_runexx_talking_avatar_qwen_tts",
+    "video/ltx2_3_runexx_video_to_video_extend",
+    "video/wanvideo_wrapper_13b_recammaster",
+    "video/wanvideo_wrapper_21_14b_flf2v",
+    "video/wanvideo_wrapper_21_14b_fun_control",
+    "video/wanvideo_wrapper_21_14b_fun_control_camera",
+    "video/wanvideo_wrapper_21_14b_i2v",
+    "video/wanvideo_wrapper_21_14b_t2v",
+    "video/wanvideo_wrapper_22_5b_i2v",
+    "video/wanvideo_wrapper_wan_animate"
+  ],
+  "extra": [
+    "audio/hunyuan_video_foley",
+    "audio/minimax_music_3",
+    "edit/qwen_image_2_1_turbo_edit",
+    "image/qwen_image_2_1_turbo",
+    "image/z_image_turbo"
+  ],
+  "mismatched": [
+    {
+      "id": "audio/ace_step_1_5_t2a_song",
+      "expected_sha256": "0c17859a52166e61a5310aa1c9a42a8d4944a52f1c082e767183f0078cebb769",
+      "actual_sha256": "8018e847db0ff3bf51e9f0dd3f9d4d54dc9f403415c392b53091a0dc553ce890",
+      "path": "ready_templates/audio/ace_step_1_5_t2a_song.py"
+    },
+    {
+      "id": "audio/qwen3_tts_custom_voice",
+      "expected_sha256": "998fbbb20a9dd9e835d4cd6f130997bd956d6e02576de95ae8c704c51c7dec37",
+      "actual_sha256": "8284ff959e233c8191bf651aed2f01c2981f0fcdb2715a032b14deebf19a5911",
+      "path": "ready_templates/audio/qwen3_tts_custom_voice.py"
+    },
+    {
+      "id": "image/z_image_img2img",
+      "expected_sha256": "86978cabdb9c12371d72f150dae9e1ab2c3e6cff74db8442a82057e96d703ddc",
+      "actual_sha256": "dce424f4c97646254e488b1aee3c26ce5bd375f92ee5a65ee48466415013de1e",
+      "path": "ready_templates/image/z_image_img2img.py"
+    },
+    {
+      "id": "video/basic_video_enhance",
+      "expected_sha256": "0754569e20d54a39f0d6aff47af680588b828ccac5f223164406865baecfe21d",
+      "actual_sha256": "ae86a38430540f68d287120ed696ae063698ac68ea059e703f0b1dc84c09b03a",
+      "path": "ready_templates/video/basic_video_enhance.py"
+    },
+    {
+      "id": "video/ltx2_3_first_last_frame_travel_iclora_control",
+      "expected_sha256": "596d4790fb3b37911955120f1bc9456288714c6b8d3c5818bbb8c13bf65d96e7",
+      "actual_sha256": "e628fca189f86bfaed171ab2bf23c3f40a3d45a98926cae013ddf92dde2d12f0",
+      "path": "ready_templates/video/ltx2_3_first_last_frame_travel_iclora_control.py"
+    },
+    {
+      "id": "video/ltx2_3_t2v",
+      "expected_sha256": "c2825a16b85358b58aea6fba42baa0ab26b8f4daf4255de0383a428e07841581",
+      "actual_sha256": "fee1e264929ef32c8a5feaf542427f222ac63ca595cc3036faa78e706bde31cb",
+      "path": "ready_templates/video/ltx2_3_t2v.py"
+    },
+    {
+      "id": "video/wan22_animate_native_first_stage",
+      "expected_sha256": "983b07fa5278b673969aec2ab34e17cb2d85eb3cd7918ba6467ff26afde9ece8",
+      "actual_sha256": "e0d15cbbf042d053b7fde958ba34ddd17edb831df57419db41694b95b44f8c2b",
+      "path": "ready_templates/video/wan22_animate_native_first_stage.py"
+    }
+  ],
+  "skipped": [],
+  "items": [
+    {
+      "id": "audio/ace_step_1_5_t2a_song",
+      "path": "ready_templates/audio/ace_step_1_5_t2a_song.py",
+      "expected_sha256": "0c17859a52166e61a5310aa1c9a42a8d4944a52f1c082e767183f0078cebb769",
+      "actual_sha256": "8018e847db0ff3bf51e9f0dd3f9d4d54dc9f403415c392b53091a0dc553ce890",
+      "status": "fail"
+    },
+    {
+      "id": "audio/hunyuan_video_foley",
+      "path": "ready_templates/audio/hunyuan_video_foley.py",
+      "expected_sha256": "",
+      "actual_sha256": "73670dca71b394a94f6ae6e9b2316d7143b6ee4784059e60b04503dddc0f238f",
+      "status": "extra"
+    },
+    {
+      "id": "audio/minimax_music_3",
+      "path": "ready_templates/audio/minimax_music_3.py",
+      "expected_sha256": "",
+      "actual_sha256": "f828e4d31484c9c7bf8389e8c90334689c641005cc25c0c817b21da8999f9b1f",
+      "status": "extra"
+    },
+    {
+      "id": "audio/qwen3_tts_custom_voice",
+      "path": "ready_templates/audio/qwen3_tts_custom_voice.py",
+      "expected_sha256": "998fbbb20a9dd9e835d4cd6f130997bd956d6e02576de95ae8c704c51c7dec37",
+      "actual_sha256": "8284ff959e233c8191bf651aed2f01c2981f0fcdb2715a032b14deebf19a5911",
+      "status": "fail"
+    },
+    {
+      "id": "audio/qwen3_tts_voice_clone",
+      "path": "ready_templates/audio/qwen3_tts_voice_clone.py",
+      "expected_sha256": "3653ce043ccad2e43e30b9ef040be99ada96bec33c3f098789ba254bf8e2c92f",
+      "actual_sha256": "3653ce043ccad2e43e30b9ef040be99ada96bec33c3f098789ba254bf8e2c92f",
+      "status": "pass"
+    },
+    {
+      "id": "audio/qwen3_tts_voice_design",
+      "path": "ready_templates/audio/qwen3_tts_voice_design.py",
+      "expected_sha256": "20371a257a90b114a5b2a9bc0025aba2e9d16f4451d6011fb22f0e7ba097d5ca",
+      "actual_sha256": "20371a257a90b114a5b2a9bc0025aba2e9d16f4451d6011fb22f0e7ba097d5ca",
+      "status": "pass"
+    },
+    {
+      "id": "edit/flux2_klein_4b_image_edit_base",
+      "path": "ready_templates/edit/flux2_klein_4b_image_edit_base.py",
+      "expected_sha256": "027ed52fccae1eb96296fbad54969f428813c8472582e689f09ee0850a714cdc",
+      "actual_sha256": "027ed52fccae1eb96296fbad54969f428813c8472582e689f09ee0850a714cdc",
+      "status": "pass"
+    },
+    {
+      "id": "edit/flux2_klein_4b_image_edit_distilled",
+      "path": "ready_templates/edit/flux2_klein_4b_image_edit_distilled.py",
+      "expected_sha256": "8a4d6c6d149567a9e65cad2a38100c752fab4f3271f60c9ae8f3f79f0b08675a",
+      "actual_sha256": "8a4d6c6d149567a9e65cad2a38100c752fab4f3271f60c9ae8f3f79f0b08675a",
+      "status": "pass"
+    },
+    {
+      "id": "edit/flux2_klein_9b_image_edit_base",
+      "path": "ready_templates/edit/flux2_klein_9b_image_edit_base.py",
+      "expected_sha256": "8a3ef2a6bb53970b5fbd3187984448551b04175617635b04d2e1e218e036c543",
+      "actual_sha256": "8a3ef2a6bb53970b5fbd3187984448551b04175617635b04d2e1e218e036c543",
+      "status": "pass"
+    },
+    {
+      "id": "edit/flux2_klein_9b_image_edit_distilled",
+      "path": "ready_templates/edit/flux2_klein_9b_image_edit_distilled.py",
+      "expected_sha256": "1a6545349fd85361e9ec8b3a243e16bdbe602c94d2dc7de94b5ae05dc89e8950",
+      "actual_sha256": "1a6545349fd85361e9ec8b3a243e16bdbe602c94d2dc7de94b5ae05dc89e8950",
+      "status": "pass"
+    },
+    {
+      "id": "edit/qwen_image_2_1_turbo_edit",
+      "path": "ready_templates/edit/qwen_image_2_1_turbo_edit.py",
+      "expected_sha256": "",
+      "actual_sha256": "9be803746a4787edd9a864c0044ce406d852cb29d0b72d3125cc2740ac70f0af",
+      "status": "extra"
+    },
+    {
+      "id": "edit/qwen_image_edit",
+      "path": "ready_templates/edit/qwen_image_edit.py",
+      "expected_sha256": "b381a4b9a00ec3ab9f41f52598446a14fb192d8b545c0d9798171af973fca3cd",
+      "actual_sha256": "b381a4b9a00ec3ab9f41f52598446a14fb192d8b545c0d9798171af973fca3cd",
+      "status": "pass"
+    },
+    {
+      "id": "image/basic_image_upscale",
+      "path": "ready_templates/image/basic_image_upscale.py",
+      "expected_sha256": "6a892b0cc32170a508a4ee70deda1adc6ef613294d7573d94e1a6355f1caea2c",
+      "actual_sha256": "6a892b0cc32170a508a4ee70deda1adc6ef613294d7573d94e1a6355f1caea2c",
+      "status": "pass"
+    },
+    {
+      "id": "image/flux2_klein_4b_t2i",
+      "path": "ready_templates/image/flux2_klein_4b_t2i.py",
+      "expected_sha256": "54206e488324000e12415f2c398bfe5d0aeb960b084b09161bf8d0c9c5251b1d",
+      "actual_sha256": "54206e488324000e12415f2c398bfe5d0aeb960b084b09161bf8d0c9c5251b1d",
+      "status": "pass"
+    },
+    {
+      "id": "image/flux2_klein_9b_gguf_t2i",
+      "path": "ready_templates/image/flux2_klein_9b_gguf_t2i.py",
+      "expected_sha256": "05ca393877160088e951388ebcf0953190a51689038fe5f58cb9b340dff145d8",
+      "actual_sha256": "05ca393877160088e951388ebcf0953190a51689038fe5f58cb9b340dff145d8",
+      "status": "pass"
+    },
+    {
+      "id": "image/flux2_klein_9b_t2i",
+      "path": "ready_templates/image/flux2_klein_9b_t2i.py",
+      "expected_sha256": "05ca393877160088e951388ebcf0953190a51689038fe5f58cb9b340dff145d8",
+      "actual_sha256": "05ca393877160088e951388ebcf0953190a51689038fe5f58cb9b340dff145d8",
+      "status": "pass"
+    },
+    {
+      "id": "image/qwen_image_2512",
+      "path": "ready_templates/image/qwen_image_2512.py",
+      "expected_sha256": "2ee1a98b04d0a2eb325903c8cddd39a557b4122c44ba1abd44d60400497277c5",
+      "actual_sha256": "2ee1a98b04d0a2eb325903c8cddd39a557b4122c44ba1abd44d60400497277c5",
+      "status": "pass"
+    },
+    {
+      "id": "image/qwen_image_2_1_turbo",
+      "path": "ready_templates/image/qwen_image_2_1_turbo.py",
+      "expected_sha256": "",
+      "actual_sha256": "c6334da92a37de3dace6916e6f37e8c1b24d0b21b7e8557101377561a883168f",
+      "status": "extra"
+    },
+    {
+      "id": "image/z_image",
+      "path": "ready_templates/image/z_image.py",
+      "expected_sha256": "8e7c70d82c7ca465cff6cf7f0912b408a05ae51c1eadf8b979ca3394f3393191",
+      "actual_sha256": "8e7c70d82c7ca465cff6cf7f0912b408a05ae51c1eadf8b979ca3394f3393191",
+      "status": "pass"
+    },
+    {
+      "id": "image/z_image_img2img",
+      "path": "ready_templates/image/z_image_img2img.py",
+      "expected_sha256": "86978cabdb9c12371d72f150dae9e1ab2c3e6cff74db8442a82057e96d703ddc",
+      "actual_sha256": "dce424f4c97646254e488b1aee3c26ce5bd375f92ee5a65ee48466415013de1e",
+      "status": "fail"
+    },
+    {
+      "id": "image/z_image_turbo",
+      "path": "ready_templates/image/z_image_turbo.py",
+      "expected_sha256": "",
+      "actual_sha256": "b3656d6e0f7d5e3c5c0f69a6dcbd1ca753913566c216be89ea4ed4d981ad2aa1",
+      "status": "extra"
+    },
+    {
+      "id": "smoke/empty_image_red",
+      "path": "ready_templates/smoke/empty_image_red.py",
+      "expected_sha256": "9e2be44631f4c16626c6ccd01833208895e0cb9f1cdcd8755dcbf071d0d7338e",
+      "actual_sha256": "9e2be44631f4c16626c6ccd01833208895e0cb9f1cdcd8755dcbf071d0d7338e",
+      "status": "pass"
+    },
+    {
+      "id": "video/basic_video_enhance",
+      "path": "ready_templates/video/basic_video_enhance.py",
+      "expected_sha256": "0754569e20d54a39f0d6aff47af680588b828ccac5f223164406865baecfe21d",
+      "actual_sha256": "ae86a38430540f68d287120ed696ae063698ac68ea059e703f0b1dc84c09b03a",
+      "status": "fail"
+    },
+    {
+      "id": "video/ltx2_3_first_last_frame_travel_iclora_control",
+      "path": "ready_templates/video/ltx2_3_first_last_frame_travel_iclora_control.py",
+      "expected_sha256": "596d4790fb3b37911955120f1bc9456288714c6b8d3c5818bbb8c13bf65d96e7",
+      "actual_sha256": "e628fca189f86bfaed171ab2bf23c3f40a3d45a98926cae013ddf92dde2d12f0",
+      "status": "fail"
+    },
+    {
+      "id": "video/ltx2_3_i2v",
+      "path": "ready_templates/video/ltx2_3_i2v.py",
+      "expected_sha256": "c2825a16b85358b58aea6fba42baa0ab26b8f4daf4255de0383a428e07841581",
+      "actual_sha256": "c2825a16b85358b58aea6fba42baa0ab26b8f4daf4255de0383a428e07841581",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_iamccs_audio_extend_low_ram",
+      "path": "",
+      "expected_sha256": "dac3c42d687798c9ae7d57d717852732c0c6379e684dc163e209a5e254be3663",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_iamccs_audio_image_to_video",
+      "path": "",
+      "expected_sha256": "98ea1af94da1d8f1008999fba6cdb55e23ef18fdd8d12223c6fc9d23a1ea1c7f",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_iamccs_long_i2v",
+      "path": "",
+      "expected_sha256": "0bf1644af0ef6b965fd3961f022c2df57ff05d9d45b4bdc24e168d8b4125b923",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_lightricks_first_last_parity",
+      "path": "ready_templates/video/ltx2_3_lightricks_first_last_parity.py",
+      "expected_sha256": "d3afde8b27da7ef1fd44b5a335e5133e1260672a795d8837fcd6a97effbfbfad",
+      "actual_sha256": "d3afde8b27da7ef1fd44b5a335e5133e1260672a795d8837fcd6a97effbfbfad",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_lightricks_first_last_two_stage_lowvram",
+      "path": "ready_templates/video/ltx2_3_lightricks_first_last_two_stage_lowvram.py",
+      "expected_sha256": "db051684012f645f00913366e15137b00d6173c7e61a38c6328595137b2b165b",
+      "actual_sha256": "db051684012f645f00913366e15137b00d6173c7e61a38c6328595137b2b165b",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_lightricks_iclora_hdr",
+      "path": "ready_templates/video/ltx2_3_lightricks_iclora_hdr.py",
+      "expected_sha256": "945b4de083804a106d14a6359c8cc1dc74f25dc3142f218e165d8f86114ff15f",
+      "actual_sha256": "945b4de083804a106d14a6359c8cc1dc74f25dc3142f218e165d8f86114ff15f",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_lightricks_iclora_motion_track",
+      "path": "ready_templates/video/ltx2_3_lightricks_iclora_motion_track.py",
+      "expected_sha256": "9760d3051d2ae42b192db8a509ee0f252c1ab75ad264b0a08877e1c00c3d06c8",
+      "actual_sha256": "9760d3051d2ae42b192db8a509ee0f252c1ab75ad264b0a08877e1c00c3d06c8",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_lightricks_iclora_union_control",
+      "path": "ready_templates/video/ltx2_3_lightricks_iclora_union_control.py",
+      "expected_sha256": "994be8a2e122608f890bc30c6fcc46ffcf0b2d7f7f349715321f81f1239b197c",
+      "actual_sha256": "994be8a2e122608f890bc30c6fcc46ffcf0b2d7f7f349715321f81f1239b197c",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_lightricks_two_stage",
+      "path": "ready_templates/video/ltx2_3_lightricks_two_stage.py",
+      "expected_sha256": "6926c37e17488c9d5c91e0fc7cb4fbf4dd3d96fd8c93c14d9f13a10e1316adc8",
+      "actual_sha256": "6926c37e17488c9d5c91e0fc7cb4fbf4dd3d96fd8c93c14d9f13a10e1316adc8",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_runexx_custom_audio",
+      "path": "",
+      "expected_sha256": "52e00a49788cca4a9496c14757ee6c8c02cfb56e7b89d74f119673cb9d5fc37f",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_runexx_first_last_frame",
+      "path": "ready_templates/video/ltx2_3_runexx_first_last_frame.py",
+      "expected_sha256": "aa81a264bccf63c71148d6bcf3daa50bbdc996febd2f4d8000a9db5df215faa7",
+      "actual_sha256": "aa81a264bccf63c71148d6bcf3daa50bbdc996febd2f4d8000a9db5df215faa7",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_runexx_first_last_raw_video_guide",
+      "path": "ready_templates/video/ltx2_3_runexx_first_last_raw_video_guide.py",
+      "expected_sha256": "be8d355d1d4ae76f62158877643653271486ef8fecc29149b2e9bf979d025e8d",
+      "actual_sha256": "be8d355d1d4ae76f62158877643653271486ef8fecc29149b2e9bf979d025e8d",
+      "status": "pass"
+    },
+    {
+      "id": "video/ltx2_3_runexx_first_middle_last_frame",
+      "path": "",
+      "expected_sha256": "73883598edb37610d404f71cbf864d153438f8cea72a002c0ce820d54879bcfc",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_runexx_lipsync_custom_audio",
+      "path": "",
+      "expected_sha256": "4762ac5e43ce21adc0512c236fdb7d3726c7d8aa956d9e1470eb598c3904918f",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_runexx_motion_transfer_dwpose",
+      "path": "",
+      "expected_sha256": "890cb124dd444cabe74e50a2fdcaef224e31c0ccf4ed7e7efce9df1a337c564f",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_runexx_music_video_low_ram",
+      "path": "",
+      "expected_sha256": "749f110978e9d2d10ecfc2a67d7675e3fd1320f76cfd98dec6a07b049ee46ebd",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_runexx_talking_avatar_qwen_tts",
+      "path": "",
+      "expected_sha256": "ef3cb4dd6a67316023e35638699d8f61a2301ff5d903157fee2fa21b2d8df7f5",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_runexx_video_to_video_extend",
+      "path": "",
+      "expected_sha256": "234562b7f2b0e421d72c02f0c31ef0a341f652e7a69cd5c2d2c91510315d0182",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/ltx2_3_t2v",
+      "path": "ready_templates/video/ltx2_3_t2v.py",
+      "expected_sha256": "c2825a16b85358b58aea6fba42baa0ab26b8f4daf4255de0383a428e07841581",
+      "actual_sha256": "fee1e264929ef32c8a5feaf542427f222ac63ca595cc3036faa78e706bde31cb",
+      "status": "fail"
+    },
+    {
+      "id": "video/wan22_animate_native_first_stage",
+      "path": "ready_templates/video/wan22_animate_native_first_stage.py",
+      "expected_sha256": "983b07fa5278b673969aec2ab34e17cb2d85eb3cd7918ba6467ff26afde9ece8",
+      "actual_sha256": "e0d15cbbf042d053b7fde958ba34ddd17edb831df57419db41694b95b44f8c2b",
+      "status": "fail"
+    },
+    {
+      "id": "video/wan22_i2v_comfy_lightx2v",
+      "path": "ready_templates/video/wan22_i2v_comfy_lightx2v.py",
+      "expected_sha256": "7616d2db7d3a0f3e6727258379cd9696de29c93894ce3c5f16244d8c52211e49",
+      "actual_sha256": "7616d2db7d3a0f3e6727258379cd9696de29c93894ce3c5f16244d8c52211e49",
+      "status": "pass"
+    },
+    {
+      "id": "video/wan_i2v",
+      "path": "ready_templates/video/wan_i2v.py",
+      "expected_sha256": "9e4eeb9da18d045d7f9614a34de77e894e8d8dfb0e5316010e2d99a92beb4d44",
+      "actual_sha256": "9e4eeb9da18d045d7f9614a34de77e894e8d8dfb0e5316010e2d99a92beb4d44",
+      "status": "pass"
+    },
+    {
+      "id": "video/wan_t2v",
+      "path": "ready_templates/video/wan_t2v.py",
+      "expected_sha256": "25ff9d11d5b2eedeb4ce600bf347c294dc52e18a105bcd84b266d004b9ff123e",
+      "actual_sha256": "25ff9d11d5b2eedeb4ce600bf347c294dc52e18a105bcd84b266d004b9ff123e",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_13b_control_lora",
+      "path": "ready_templates/video/wanvideo_wrapper_13b_control_lora.py",
+      "expected_sha256": "5341d61748fc556ab2346464eeb0078b6b53bb1a233f3b6cbf9862139690293b",
+      "actual_sha256": "5341d61748fc556ab2346464eeb0078b6b53bb1a233f3b6cbf9862139690293b",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_13b_recammaster",
+      "path": "",
+      "expected_sha256": "ee31c64df78918ae40560ff0eae03da3c0837fc3ceaa2b10fd4487a27b4d5438",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_13b_vace",
+      "path": "ready_templates/video/wanvideo_wrapper_13b_vace.py",
+      "expected_sha256": "db1c3c402605720a9b7337ce30cb67b253c3fb84e5a4c995b8c4e79ffa2f2409",
+      "actual_sha256": "db1c3c402605720a9b7337ce30cb67b253c3fb84e5a4c995b8c4e79ffa2f2409",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_flf2v",
+      "path": "",
+      "expected_sha256": "f82f71d73fdf1e83161807fccc0966176163d1c94fb92c4d2a0bf02210a63e89",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_fun_control",
+      "path": "",
+      "expected_sha256": "4302a882904e5001e2e22e469fdd932dc6df879a3954a39bd165de1b4e3ce480",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_fun_control_camera",
+      "path": "",
+      "expected_sha256": "1113511fc0411776774b82533f48e0d017d25f513068fea3c09b21dd5bb6e051",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_i2v",
+      "path": "",
+      "expected_sha256": "236e03dd8c439b069f86237581dfbe3ef1eeb354229794206d06bc55c07e4d25",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_t2v",
+      "path": "",
+      "expected_sha256": "637335993738b8c055ecc227558f0450d1cda072cbb327faa228b78e23c875d5",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_v2v_infinitetalk",
+      "path": "ready_templates/video/wanvideo_wrapper_21_14b_v2v_infinitetalk.py",
+      "expected_sha256": "d735c207903d6fdd68b06f4a4879f18b948ec781bb65b6564b2c5b0afd6742da",
+      "actual_sha256": "d735c207903d6fdd68b06f4a4879f18b948ec781bb65b6564b2c5b0afd6742da",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_21_14b_wanmove_i2v",
+      "path": "ready_templates/video/wanvideo_wrapper_21_14b_wanmove_i2v.py",
+      "expected_sha256": "a1f07df9bb10bb6fa85e80ea72dcd93abdf69df855ef35f971f638a2727e3701",
+      "actual_sha256": "a1f07df9bb10bb6fa85e80ea72dcd93abdf69df855ef35f971f638a2727e3701",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_14b_i2v_kijai",
+      "path": "ready_templates/video/wanvideo_wrapper_22_14b_i2v_kijai.py",
+      "expected_sha256": "6b1d51ade18e6ed724bd7856f9b7614423b833d6312385e37d4eba78f0b89cb8",
+      "actual_sha256": "6b1d51ade18e6ed724bd7856f9b7614423b833d6312385e37d4eba78f0b89cb8",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_14b_t2i",
+      "path": "ready_templates/video/wanvideo_wrapper_22_14b_t2i.py",
+      "expected_sha256": "8d0dca14c89ec6d3d3ba8bde9bbc004a95737d63c75787e393cbfa577d21e671",
+      "actual_sha256": "8d0dca14c89ec6d3d3ba8bde9bbc004a95737d63c75787e393cbfa577d21e671",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_14b_vace_cocktail",
+      "path": "ready_templates/video/wanvideo_wrapper_22_14b_vace_cocktail.py",
+      "expected_sha256": "fa28b39222f72c3b72319ddb6e15d797f893ca5a6b0a431d0c63df95d5f797e9",
+      "actual_sha256": "fa28b39222f72c3b72319ddb6e15d797f893ca5a6b0a431d0c63df95d5f797e9",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_5b_i2v",
+      "path": "",
+      "expected_sha256": "173d1f655884f09ecaec20ab2ad8a986503144cb16291401c73136f535052ebf",
+      "actual_sha256": "",
+      "status": "missing"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_5b_i2v_controlnet",
+      "path": "ready_templates/video/wanvideo_wrapper_22_5b_i2v_controlnet.py",
+      "expected_sha256": "4410e59f04cc30758e6f677133b4a78aed593f27187e86dc3324cfba528f33fa",
+      "actual_sha256": "4410e59f04cc30758e6f677133b4a78aed593f27187e86dc3324cfba528f33fa",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_5b_ovi_audio_i2v",
+      "path": "ready_templates/video/wanvideo_wrapper_22_5b_ovi_audio_i2v.py",
+      "expected_sha256": "ab11659d75f70b02036d04fdba5c032150dd0bf390afa6d4ad3677eeecd9fb32",
+      "actual_sha256": "ab11659d75f70b02036d04fdba5c032150dd0bf390afa6d4ad3677eeecd9fb32",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_5b_t2v_controlnet",
+      "path": "ready_templates/video/wanvideo_wrapper_22_5b_t2v_controlnet.py",
+      "expected_sha256": "c9945c28f2704fee794d2be467c6a38d75b8db0b88ccfb58a2ccba29653401d3",
+      "actual_sha256": "c9945c28f2704fee794d2be467c6a38d75b8db0b88ccfb58a2ccba29653401d3",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_s2v_context_window",
+      "path": "ready_templates/video/wanvideo_wrapper_22_s2v_context_window.py",
+      "expected_sha256": "52054c3ad0666b942ed4007fcb5d7d2ea997b1a062810fbd3c5cf7fe47b1d6d7",
+      "actual_sha256": "52054c3ad0666b942ed4007fcb5d7d2ea997b1a062810fbd3c5cf7fe47b1d6d7",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_s2v_framepack_pose",
+      "path": "ready_templates/video/wanvideo_wrapper_22_s2v_framepack_pose.py",
+      "expected_sha256": "9434713e58465814a232daa7e27b6a5b0d726458aad1563027e7ff9f161f5d22",
+      "actual_sha256": "9434713e58465814a232daa7e27b6a5b0d726458aad1563027e7ff9f161f5d22",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_22_wan_animate_preprocess_kijai",
+      "path": "ready_templates/video/wanvideo_wrapper_22_wan_animate_preprocess_kijai.py",
+      "expected_sha256": "d978df562e7817a257b901256c9821fffbddf78ad53f7fb62df2db162594ba76",
+      "actual_sha256": "d978df562e7817a257b901256c9821fffbddf78ad53f7fb62df2db162594ba76",
+      "status": "pass"
+    },
+    {
+      "id": "video/wanvideo_wrapper_wan_animate",
+      "path": "",
+      "expected_sha256": "fa31f58a3e2af2752fd99ff933a20959b9e1d0c734aefdd5bd15db9e4187356c",
+      "actual_sha256": "",
+      "status": "missing"
+    }
+  ]
+}

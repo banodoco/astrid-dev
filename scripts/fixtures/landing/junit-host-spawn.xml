@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="3" time="218.239" timestamp="2026-12-31T14:58:15.856013+00:00" hostname="runnervmtxfie"><testcase classname="tests.test_host_only_spawn" name="test_real_host_spawn_runs_builtin_task" time="132.287"><failure message="AssertionError: ({}, '{&quot;credential_file&quot;: &quot;/tmp/pytest-of-runner/pytest-0/test_real_host_spawn_runs_buil0/support/credentials/owner.to...                        [{run,supervise}]&#10;  astrid-generic-host: error: activated Runtime credential was not enabled&#10;  ')&#10;assert 275.200700716 &lt; 275.04214965200003&#10; +  where 275.200700716 = &lt;built-in function monotonic&gt;()&#10; +    where &lt;built-in function monotonic&gt; = time.monotonic">tmp_path = PosixPath('/tmp/pytest-of-runner/pytest-0/test_real_host_spawn_runs_buil0')
+owned_process_groups = &lt;tests.process_groups.ProcessGroups object at 0x7fc6e89681d0&gt;
+
+    @pytest.mark.host_spawn
+    def test_real_host_spawn_runs_builtin_task(tmp_path, owned_process_groups):
+        base = tmp_path.resolve()
+        home, realm, support = base / "home", base / "realm", base / "support"
+        home.mkdir()
+        python = _spawn_python()
+        environment = _isolated_environment(home)
+        profile = _worker_profile(base, support, python)
+    
+        realm_id = str(uuid.uuid4())
+        _create_spawn_realm(python, realm, realm_id, environment=environment, cwd=base)
+        log_path = base / "runtime.log"
+        with log_path.open("w") as log:
+            runtime = owned_process_groups.popen([str(python), "-m", "runtime_protocol", "start",
+                "--root", str(realm), "--support-root", str(support), "--realm-id", realm_id, "--worker-profile", str(profile)],
+                env=environment, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                cwd=str(base))  # not the checkout: its *.egg-info would shadow the installed dist-info
+    
+        def stop_runtime():
+            # Graceful first, so the Runtime retires its custody host; the group kill follows.
+            if runtime.poll() is None:
+                runtime.terminate()
+                runtime.wait(30)
+        owned_process_groups.add_cleanup(stop_runtime)
+    
+        def log_tail():
+            return log_path.read_text(errors="replace")[-4000:]
+    
+        discovery_path = support / "discovery.json"
+        deadline = time.monotonic() + 60
+        while not discovery_path.exists():
+            assert runtime.poll() is None, "Runtime exited before discovery:\n" + log_tail()
+            assert time.monotonic() &lt; deadline, "Runtime published no discovery:\n" + log_tail()
+            time.sleep(0.1)
+        while True:
+            try:
+                endpoint = json.loads(discovery_path.read_text())["endpoint"]
+                break
+            except (ValueError, KeyError):
+                assert time.monotonic() &lt; deadline, "Runtime discovery is unreadable:\n" + log_tail()
+                time.sleep(0.1)
+        token = (support / "credentials" / "owner.token").read_text().strip()
+    
+        def call(method, path, body=None, *, key=None):
+            headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+            if key:
+                headers["Idempotency-Key"] = key
+            request = urllib.request.Request(endpoint + path, method=method, headers=headers,
+                data=None if body is None else json.dumps(body).encode())
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    return response.status, json.loads(response.read())
+            except urllib.error.HTTPError as error:
+                return error.code, error.read().decode(errors="replace")
+            except (urllib.error.URLError, ConnectionError) as error:  # the Runtime dropped the call
+                return None, repr(error)
+    
+        status, started = call("POST", "/v1/control/local-worker/start",
+            {"profile_id": "astrid", "expected_workspace_uuid": realm_id})
+        assert status == 200, (started, log_tail())
+    
+        deadline = time.monotonic() + 60
+        while True:
+            capabilities = _capability_catalog(call, deadline=deadline, log_tail=log_tail)
+            if capabilities.get("rendering.timeline_prepare_import", {}).get("status") == "ready":
+                break
+            assert runtime.poll() is None, "Runtime exited before registration:\n" + log_tail()
+&gt;           assert time.monotonic() &lt; deadline, (capabilities, log_tail())
+E           AssertionError: ({}, '{"credential_file": "/tmp/pytest-of-runner/pytest-0/test_real_host_spawn_runs_buil0/support/credentials/owner.to...                        [{run,supervise}]
+E             astrid-generic-host: error: activated Runtime credential was not enabled
+E             ')
+E           assert 275.200700716 &lt; 275.04214965200003
+E            +  where 275.200700716 = &lt;built-in function monotonic&gt;()
+E            +    where &lt;built-in function monotonic&gt; = time.monotonic
+
+tests/test_host_only_spawn.py:83: AssertionError</failure></testcase><testcase classname="tests.test_installed_pack_custody_spawn" name="test_core_hivemind_custody_requires_the_measured_installed_root" time="0.513" /><testcase classname="tests.test_installed_pack_custody_spawn" name="test_real_custody_spawn_launches_granted_installed_pack_and_refuses_ungranted" time="85.301"><failure message="AssertionError: ({}, '{&quot;credential_file&quot;: &quot;/tmp/pytest-of-runner/pytest-0/test_real_custody_spawn_launch0/support/credentials/owner.to...                        [{run,supervise}]&#10;  astrid-generic-host: error: activated Runtime credential was not enabled&#10;  ')&#10;assert 361.04170492 &lt; 360.88055066&#10; +  where 361.04170492 = &lt;built-in function monotonic&gt;()&#10; +    where &lt;built-in function monotonic&gt; = time.monotonic">tmp_path = PosixPath('/tmp/pytest-of-runner/pytest-0/test_real_custody_spawn_launch0')
+owned_process_groups = &lt;tests.process_groups.ProcessGroups object at 0x7fc6e8968350&gt;
+
+    @pytest.mark.host_spawn
+    def test_real_custody_spawn_launches_granted_installed_pack_and_refuses_ungranted(tmp_path, owned_process_groups):
+        base = tmp_path.resolve()
+        home, realm, support = base / "home", base / "realm", base / "support"
+        home.mkdir()
+        python = _spawn_python()
+        environment = _isolated_environment(home)
+        source = _source_repository(base / "source")
+        for pack in ("granted", "ungranted"):
+            subprocess.run([str(python), "-c", "import sys; from astrid.core.pack.cli import main; sys.exit(main(sys.argv[1:]))",
+                "add", "--pack-id", pack, "--subpath", "packs/" + pack, "--revision", "main", "--yes", str(source)],
+                check=True, env=environment, capture_output=True, cwd=str(base))
+        collection = home / "Astrid" / "packs"
+        # Settle the intact install through normal refresh before the custody refusal.
+        subprocess.run([str(python), "-c", SETTLE_INSTALLED_PACKS, str(collection)],
+            check=True, env=environment, cwd=str(base), timeout=120)
+        granted, ungranted = collection / "granted", collection / "ungranted"
+        record_path = ungranted / ".build" / "definitions.json"
+        record = json.loads(record_path.read_text())
+        record["definitions"][0]["capability_id"] = "ungranted.forged"
+        record_path.write_text(json.dumps(record))
+        profile = _worker_profile(base, support, python, include_granted_pack=True)
+    
+        realm_id = str(uuid.uuid4())
+        _create_spawn_realm(python, realm, realm_id, environment=environment, cwd=base)
+        argv_record = base / "host-argv.jsonl"
+        log_path = base / "runtime.log"
+        with log_path.open("w") as log:
+            runtime = owned_process_groups.popen([str(python), "-c", RECORDING_RUNTIME, str(argv_record), "start",
+                "--root", str(realm), "--support-root", str(support), "--realm-id", realm_id, "--worker-profile", str(profile)],
+                env=environment, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                cwd=str(base))  # not the checkout: its *.egg-info would shadow the installed dist-info
+    
+        def stop_runtime():
+            # Graceful first, so the Runtime retires its custody host; the group kill follows.
+            if runtime.poll() is None:
+                runtime.terminate()
+                runtime.wait(30)
+        owned_process_groups.add_cleanup(stop_runtime)
+    
+        def log_tail():
+            return log_path.read_text(errors="replace")[-4000:]
+    
+        discovery_path = support / "discovery.json"
+        deadline = time.monotonic() + 60
+        while not discovery_path.exists():
+            assert runtime.poll() is None, "Runtime exited before discovery:\n" + log_tail()
+            assert time.monotonic() &lt; deadline, "Runtime published no discovery:\n" + log_tail()
+            time.sleep(0.1)
+        while True:
+            try:
+                endpoint = json.loads(discovery_path.read_text())["endpoint"]
+                break
+            except (ValueError, KeyError):
+                assert time.monotonic() &lt; deadline, "Runtime discovery is unreadable:\n" + log_tail()
+                time.sleep(0.1)
+        token = (support / "credentials" / "owner.token").read_text().strip()
+    
+        def call(method, path, body=None, *, key=None):
+            headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+            if key:
+                headers["Idempotency-Key"] = key
+            request = urllib.request.Request(endpoint + path, method=method, headers=headers,
+                data=None if body is None else json.dumps(body).encode())
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    return response.status, json.loads(response.read())
+            except urllib.error.HTTPError as error:
+                return error.code, error.read().decode(errors="replace")
+            except (urllib.error.URLError, ConnectionError) as error:  # the Runtime dropped the call
+                return None, repr(error)
+    
+        status, started = call("POST", "/v1/control/local-worker/start",
+            {"profile_id": "astrid", "expected_workspace_uuid": realm_id})
+        assert status == 200, (started, log_tail())
+    
+        # (1) The verified host argv carries the granted installed root, never the refused one.
+        launches = [json.loads(line) for line in argv_record.read_text().splitlines()]
+        assert launches, "custody build handed no argv to the verified launcher:\n" + log_tail()
+        argv = launches[-1]
+        roots = [argv[i + 1] for i, value in enumerate(argv) if value == "--pack-root"]
+        assert str(granted) in roots
+        assert str(ungranted) not in argv and str(collection) not in roots
+    
+        # (2) The ungranted pack is a named refusal in discovery.json.
+        named = json.loads((support / "external-pack-sources" / "discovery.json").read_text())
+        assert named["installed_pack_root"] == str(collection)
+        assert named["refusals"] == [{"pack_id": "ungranted", "root": str(ungranted),
+            "reason": "installed pack ungranted is excluded from host discovery: "
+                      "installed pack definitions record differs from its admission digest"}]
+    
+        # (3) The real spawn succeeded; the granted executor registers (the ungranted one
+        # never does) and runs.
+        deadline = time.monotonic() + 60
+        while True:
+            capabilities = _capability_catalog(call, deadline=deadline, log_tail=log_tail)
+            if capabilities.get("granted.echo", {}).get("status") == "ready" and "hivemind.search" in capabilities:
+                break
+            assert runtime.poll() is None, "Runtime exited before registration:\n" + log_tail()
+&gt;           assert time.monotonic() &lt; deadline, (capabilities, log_tail())
+E           AssertionError: ({}, '{"credential_file": "/tmp/pytest-of-runner/pytest-0/test_real_custody_spawn_launch0/support/credentials/owner.to...                        [{run,supervise}]
+E             astrid-generic-host: error: activated Runtime credential was not enabled
+E             ')
+E           assert 361.04170492 &lt; 360.88055066
+E            +  where 361.04170492 = &lt;built-in function monotonic&gt;()
+E            +    where &lt;built-in function monotonic&gt; = time.monotonic
+
+tests/test_installed_pack_custody_spawn.py:387: AssertionError</failure></testcase></testsuite></testsuites>
