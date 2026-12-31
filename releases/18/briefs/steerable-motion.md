@@ -132,6 +132,8 @@ Give X, S and review authors fresh Ember helpers for fact finding, mechanical wo
 - **SM-2.** At reconciliation, verify the recorded target and hosted `focused-proof.yml` workflow. The external Steerable-Motion pack currently has neither a plan branch nor this workflow. Keep its change out of the automatic queue. After activation and reservation, the supervising parent starts a fresh `gcp/google/gemini-4-neon` author at `high` through OMP in the isolated pack checkout with the bounded author prompt, and records its agent ID. Verify the resulting diff, focused tests and pinned revision before handoff. Never redirect a pack change to Dev to make it eligible.
 - **Reviews.** Follow the [independent review procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md#programmatic-check-in). When due, the orchestrator checks the remaining budget, records `review start` with a fresh identity and exact ranges, then starts a fresh, independent read-only `aws/us.openai.gpt-6.3-astra` at `high` on the supervising parent with the review brief, fresh helper evidence and pinned diff. Check the returned evidence and record `review verdict` once. Never grant a review an author permit or auto-accept the result.
 
+- **Manager board, Plan 157:** https://github.com/banodoco/astrid-dev/issues/6775
+
 ## Standing rulings
 
 - **Placement:** All four projects share one lane. The owner's 15 Dec 2026 exception overrides the release pause for this lane ([ruling](../../18.md#rulings)); Release 17 priority and CI order are unchanged.
