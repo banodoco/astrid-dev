@@ -10,7 +10,7 @@
 
 **Estimate:** Provisional 30–50 human engineering days (6–10 five-day weeks; central estimate 40), excluding the open format spec and conformance oracle in Plan 129 and the Rust+WASM production core and authoritative edit cutover in Plan 102 (Release 20). See [Shared end-state and ownership](../129-open-creative-documents/end-state.md); re-estimate after mapping real projects.
 
-**Waiting on:** Release 20 atomic Rust+WASM cutover (`Plan 102 TE-2+` / `R` and `130/AOT-6a..AOT-7`, owner 19–20 Dec 2026); Release 19 read-only staging (`AOT-1..AOT-5`, `RS1`) is complete on `release/19/plan-130`.
+**Waiting on:** Release 20 atomic Rust+WASM cutover (`Plan 102 TE-2+` / `R` and `130/AOT-6a..AOT-7`, `AOT-FC`, owner 19–20 Dec 2026); Release 19 read-only staging (`AOT-1..AOT-5`, `RS1`) is complete on `release/19/plan-130`.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above define the catalog record; priority and release decisions remain separate.
 
