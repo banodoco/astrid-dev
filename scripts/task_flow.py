@@ -430,8 +430,8 @@ def render_lane(lane, now, hours):
     if lane.get("ember"):
         lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
     # Receipts the plan boards already hold, in the STATUS delta format: reported, not independently verified.
-    since = now - timedelta(hours=hours)
-    fresh = [item for item in lane.get("handoffs", ()) if _moment(item["at"]) >= since]
+    since = now - timedelta(hours=hours) if now is not None else None
+    fresh = [item for item in lane.get("handoffs", ()) if since is None or _moment(item["at"]) >= since]
     if fresh:
         from board_progress import render_handoff
 
