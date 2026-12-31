@@ -1,0 +1,358 @@
+python -m tools.refresh_template_index --check
+python -m tools.validate_templates_against_packs --all
+
+19 node classes: 19 core, 0 locked, 0 unlocked, 0 unknown
+python -m tools.validate_template_traceability --strict
+python -m tools.check_strict_ready_templates --json
+{
+  "diagnostics": [
+    {
+      "category": "v26_shape",
+      "code": "v26_derivable_metadata_field",
+      "enforced": true,
+      "message": "ReadyMetadata.build emits derivable field 'template_id'.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:39"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node UNETLoader should use a bare builder reference or `.out()`, not `.out('MODEL')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:105"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node PrimitiveFloat should use a bare builder reference or `.out()`, not `.out('FLOAT')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:113"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node PrimitiveInt should use a bare builder reference or `.out()`, not `.out('INT')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:132"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node PrimitiveFloat should use a bare builder reference or `.out()`, not `.out('FLOAT')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:133"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node DualCLIPLoader should use a bare builder reference or `.out()`, not `.out('CLIP')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:134"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node PrimitiveInt should use a bare builder reference or `.out()`, not `.out('INT')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:154"
+    },
+    {
+      "category": "v26_shape",
+      "code": "v26_single_output_named_out",
+      "enforced": true,
+      "message": "Single-output node ModelSamplingAuraFlow should use a bare builder reference or `.out()`, not `.out('MODEL')`.",
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "severity": "error",
+      "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:156"
+    }
+  ],
+  "dynamic_rows_excluded": 0,
+  "generated_from": "repo-only ready_templates/**/*.py strict-ready gate",
+  "ok": false,
+  "summary": {
+    "by_category": {
+      "generated_template_style": 21,
+      "strict_ready": 5,
+      "v26_shape": 81
+    },
+    "by_severity": {
+      "error": 75,
+      "info": 0,
+      "warning": 32
+    },
+    "diagnostics": 107,
+    "enforced_errors": 70
+  },
+  "target_count": 3,
+  "targets": [
+    {
+      "app_active": true,
+      "coverage_tier": "required",
+      "generated": true,
+      "indexed": true,
+      "legacy_vocabulary_diagnostics": [],
+      "ok": false,
+      "pack_provenance_diagnostics": [],
+      "pack_validation_diagnostics": [],
+      "path": "ready_templates/audio/ace_step_1_5_t2a_song.py",
+      "protected": true,
+      "ready_id": "audio/ace_step_1_5_t2a_song",
+      "source_scope": "repo",
+      "static_drift": [],
+      "strict_ready_diagnostics": [],
+      "strict_ready_ok": true,
+      "style_diagnostics": [],
+      "v26_shape_diagnostics": [
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node UNETLoader should use a bare builder reference or `.out()`, not `.out('MODEL')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:105"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node PrimitiveFloat should use a bare builder reference or `.out()`, not `.out('FLOAT')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:113"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node PrimitiveInt should use a bare builder reference or `.out()`, not `.out('INT')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:132"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node PrimitiveFloat should use a bare builder reference or `.out()`, not `.out('FLOAT')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:133"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node DualCLIPLoader should use a bare builder reference or `.out()`, not `.out('CLIP')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:134"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node PrimitiveInt should use a bare builder reference or `.out()`, not `.out('INT')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:154"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node ModelSamplingAuraFlow should use a bare builder reference or `.out()`, not `.out('MODEL')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:156"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node ConditioningZeroOut should use a bare builder reference or `.out()`, not `.out('CONDITIONING')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:157"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node KSampler should use a bare builder reference or `.out()`, not `.out('LATENT')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:165"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node VAELoader should use a bare builder reference or `.out()`, not `.out('VAE')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:166"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node VAEDecodeAudio should use a bare builder reference or `.out()`, not `.out('AUDIO')`.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:176"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_derivable_metadata_field",
+          "enforced": true,
+          "message": "ReadyMetadata.build emits derivable field 'template_id'.",
+          "ready_id": "audio/ace_step_1_5_t2a_song",
+          "severity": "error",
+          "target": "ready_templates/audio/ace_step_1_5_t2a_song.py:39"
+        }
+      ]
+    },
+    {
+      "app_active": true,
+      "coverage_tier": "required",
+      "generated": true,
+      "indexed": true,
+      "legacy_vocabulary_diagnostics": [],
+      "ok": false,
+      "pack_provenance_diagnostics": [],
+      "pack_validation_diagnostics": [],
+      "path": "ready_templates/audio/hunyuan_video_foley.py",
+      "protected": true,
+      "ready_id": "audio/hunyuan_video_foley",
+      "source_scope": "repo",
+      "static_drift": [],
+      "strict_ready_diagnostics": [],
+      "strict_ready_ok": true,
+      "style_diagnostics": [
+        {
+          "category": "generated_template_style",
+          "code": "generated_template_positional_out",
+          "detail": {
+            "count": 3
+          },
+          "enforced": false,
+          "message": "Generated template has positional `.out(<int>)` calls.",
+          "ready_id": "audio/hunyuan_video_foley",
+          "severity": "warning",
+          "target": "ready_templates/audio/hunyuan_video_foley.py"
+        }
+      ],
+      "v26_shape_diagnostics": [
+        {
+          "category": "v26_shape",
+          "code": "v26_derivable_metadata_field",
+          "enforced": true,
+          "message": "ReadyMetadata.build emits derivable field 'template_id'.",
+          "ready_id": "audio/hunyuan_video_foley",
+          "severity": "error",
+          "target": "ready_templates/audio/hunyuan_video_foley.py:43"
+        }
+      ]
+    },
+    {
+      "app_active": true,
+      "coverage_tier": "required",
+      "generated": true,
+      "indexed": true,
+      "legacy_vocabulary_diagnostics": [],
+      "ok": false,
+      "pack_provenance_diagnostics": [],
+      "pack_validation_diagnostics": [],
+      "path": "ready_templates/audio/minimax_music_3.py",
+      "protected": true,
+      "ready_id": "audio/minimax_music_3",
+      "source_scope": "repo",
+      "static_drift": [],
+      "strict_ready_diagnostics": [],
+      "strict_ready_ok": true,
+      "style_diagnostics": [],
+      "v26_shape_diagnostics": [
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node CLIPLoader should use a bare builder reference or `.out()`, not `.out('CLIP')`.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:98"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node UNETLoader should use a bare builder reference or `.out()`, not `.out('MODEL')`.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:128"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node ConditioningZeroOut should use a bare builder reference or `.out()`, not `.out('CONDITIONING')`.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:129"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node KSampler should use a bare builder reference or `.out()`, not `.out('LATENT')`.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:139"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node VAELoader should use a bare builder reference or `.out()`, not `.out('VAE')`.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:140"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_single_output_named_out",
+          "enforced": true,
+          "message": "Single-output node VAEDecodeAudioTiled should use a bare builder reference or `.out()`, not `.out('AUDIO')`.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:150"
+        },
+        {
+          "category": "v26_shape",
+          "code": "v26_derivable_metadata_field",
+          "enforced": true,
+          "message": "ReadyMetadata.build emits derivable field 'template_id'.",
+          "ready_id": "audio/minimax_music_3",
+          "severity": "error",
+          "target": "ready_templates/audio/minimax_music_3.py:39"
+        }
+      ]
+    }
+  ],
+  "template_count": 3,
+  "version": 1
+}
+make: *** [Makefile:196: strict-ready] Error 1

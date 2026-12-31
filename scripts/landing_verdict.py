@@ -51,6 +51,7 @@ def _load(name, path):
 
 bd = _load("baseline_diff", _HERE.parent / "env" / "baseline-diff.py")
 cc = _load("ci_compare", _HERE / "ci_compare.py")
+la = _load("landing_artifacts", _HERE / "landing_artifacts.py")
 
 SCHEMA = "landing-verdict/v1"
 CHECK_NAME = "landing / no-regressions"
@@ -220,9 +221,67 @@ def _read_ceiling(text):
 class _Blockers:
     def __init__(self):
         self.items = []
+        self.flaky = []  # ids that passed only on a retry, counted as failures and surfaced
 
     def add(self, reason, detail, **extra):
         self.items.append(dict(reason=reason, detail=detail, **extra))
+
+
+def _run_artifacts(gh, repo, run):
+    """{artifact name: newest unexpired artifact} of a run, read once."""
+    if "_artifacts" not in run:
+        found, page = {}, 1
+        while True:
+            got = cc._api(gh, f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100&page={page}").get("artifacts", [])
+            for a in got:
+                if not a.get("expired") and (a["name"] not in found or a["id"] > found[a["name"]]["id"]):
+                    found[a["name"]] = a
+            if len(got) < 100:
+                break
+            page += 1
+        run["_artifacts"] = found
+    return run["_artifacts"]
+
+
+def _artifact_ids(gh, repo, run, job, entry):
+    """(ids, flaky, problems, kind) read from the structured artifacts the inventory ties to this job, or None when the
+    run uploaded none for it (the log is then the evidence). An entry's `artifacts` rows are
+    {match: artifact-name regex, format, files: member glob, job: name template over match's groups}; with no `job` the
+    artifact belongs to the entry's only job."""
+    specs = entry.get("artifacts")
+    if not specs:
+        return None
+    ids, flaky, problems, kinds = {}, [], [], set()
+    for spec in specs:
+        pattern = re.compile(spec["match"])
+        for art_name, art in sorted(_run_artifacts(gh, repo, run).items()):
+            m = pattern.fullmatch(art_name)
+            if not m or spec.get("job") and spec["job"].format(**m.groupdict()) != job["name"]:
+                continue
+            if not spec.get("job") and not _match(entry, job["name"]):
+                continue
+            try:
+                blob = gh.artifact_zip(repo, art["id"])
+            except cc.GhError as e:
+                problems.append(f"artifact {art_name!r}: {e}")
+                continue
+            got, bad, flk = la.read_artifact(spec["format"], blob, spec.get("files", "*"))
+            for node, st in got.items():
+                if ids.get(node) != bd.FAIL:
+                    ids[node] = st
+            problems += [f"artifact {art_name!r}: {b}" for b in bad]
+            flaky += flk
+            kinds.add(spec["format"])
+    return (ids, flaky, problems, "+".join(sorted(kinds))) if kinds or problems else None
+
+
+def _failing_ids(gh, repo, run, job, entry):
+    """The named failing ids of a hard job's structured artifact, to say what failed; [] when it has none or it is unreadable."""
+    try:
+        got = _artifact_ids(gh, repo, run, job, entry)
+    except (cc.Refusal, KeyError, ValueError):
+        return []
+    return sorted(i for i, st in got[0].items() if st == bd.FAIL) if got and not got[2] else []
 
 
 def _job_evidence(gh, repo, run, job, entry, cache_root, blockers, side):
@@ -233,6 +292,20 @@ def _job_evidence(gh, repo, run, job, entry, cache_root, blockers, side):
         blockers.add("missing_coverage", f"{where} concluded {job.get('conclusion')!r}, not success or failure",
                      job=name, run=run["id"])
         return None
+    art = _artifact_ids(gh, repo, run, job, entry)
+    if art is not None:
+        ids, flaky, problems, kind = art
+        for problem in problems:
+            blockers.add("missing_coverage", f"{where}: {problem}", job=name, run=run["id"])
+        if problems:
+            return None
+        if not ids:
+            blockers.add("missing_coverage", f"{where}: its results artifact holds zero tests", job=name, run=run["id"])
+            return None
+        blockers.flaky += [{"side": side, "job": name, "id": i} for i in flaky]
+        if job["conclusion"] == "failure" and bd.FAIL not in ids.values():
+            ids[JOB_ID] = bd.FAIL
+        return ids, kind
     want = entry.get("evidence", "auto")
     if want == "job":
         return {JOB_ID: bd.PASS if job["conclusion"] == "success" else bd.FAIL}, "job"
@@ -369,8 +442,11 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
                 if j.get("conclusion") == "success":
                     continue
                 # A genuine failure must pass on its own; a skip, cancel or timeout is no result, not a pass.
+                named = _failing_ids(gh, repo, cand_jobs[n][0], j, entry) if j.get("conclusion") == "failure" else []
                 blockers.add("hard_gate" if j.get("conclusion") == "failure" else "missing_coverage",
-                             f"hard check {n!r} concluded {j.get('conclusion')!r}", job=n)
+                             f"hard check {n!r} concluded {j.get('conclusion')!r}"
+                             + (f"; failing: {', '.join(named[:5])}" + (" ..." if len(named) > 5 else "") if named else ""),
+                             job=n, **({"ids": named[:50]} if named else {}))
 
         # Unclassified contexts that did not succeed are unknown failing contexts: no result.
         for side_name, jobs in (("candidate", cand_jobs), ("base", base_jobs)):
@@ -459,6 +535,7 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
         evidence["ceiling"] = {"path": facts["ceiling"]["path"], "enforced": ceiling_base is not None,
                                "rows": len(ceiling_base) if ceiling_base is not None else None}
     evidence["hard"] = hard
+    evidence["flaky"] = blockers.flaky
     evidence["blockers"] = blockers.items
     reason = next((r for r in PRIORITY if any(b["reason"] == r for b in blockers.items)), "ok")
     evidence["verdict_reason"] = reason

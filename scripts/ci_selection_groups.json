@@ -348,6 +348,8 @@
         "ci/required-checks.json",
         "env/**",
         "scripts/ci_compare.py",
+        "scripts/fixtures/landing/**",
+        "scripts/landing_artifacts.py",
         "scripts/landing_verdict.py",
         "scripts/publish_landing_verdict.py",
         "scripts/sweep_check.py",

@@ -1,0 +1,219 @@
+{
+ "numTotalTestSuites": 5251,
+ "numPassedTestSuites": 5249,
+ "numFailedTestSuites": 2,
+ "numPendingTestSuites": 0,
+ "numTotalTests": 23027,
+ "numPassedTests": 23026,
+ "numFailedTests": 1,
+ "numPendingTests": 0,
+ "numTodoTests": 0,
+ "snapshot": {
+  "added": 0,
+  "failure": false,
+  "filesAdded": 0,
+  "filesRemoved": 0,
+  "filesRemovedList": [],
+  "filesUnmatched": 0,
+  "filesUpdated": 0,
+  "matched": 0,
+  "total": 0,
+  "unchecked": 0,
+  "uncheckedKeysByFile": [],
+  "unmatched": 0,
+  "updated": 0,
+  "didUpdate": false
+ },
+ "startTime": 1798728985055,
+ "success": false,
+ "testResults": [
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "module import coverage batch"
+     ],
+     "fullName": "module import coverage batch imports every target module without runtime import failures",
+     "status": "passed",
+     "title": "imports every target module without runtime import failures",
+     "duration": 5303.631571,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    }
+   ],
+   "startTime": 1798729135284,
+   "endTime": 1798729140587.6316,
+   "status": "passed",
+   "message": "",
+   "name": "/home/runner/work/astrid-app/astrid-app/src/moduleImportCoverage.test.ts"
+  },
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [],
+     "fullName": "keeps motion upstream provenance and adds a separately verified tree identity",
+     "status": "passed",
+     "title": "keeps motion upstream provenance and adds a separately verified tree identity",
+     "duration": 16.36376599999994,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "resolves the complete generated direct source with distinct motion and unrelated pack origins",
+     "status": "passed",
+     "title": "resolves the complete generated direct source with distinct motion and unrelated pack origins",
+     "duration": 8.317979000000037,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "refuses direct component, helper, descriptor, contract, witness and source-commit tampering",
+     "status": "passed",
+     "title": "refuses direct component, helper, descriptor, contract, witness and source-commit tampering",
+     "duration": 233.87450599999988,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    }
+   ],
+   "startTime": 1798729490338,
+   "endTime": 1798729490596.8745,
+   "status": "passed",
+   "message": "",
+   "name": "/home/runner/work/astrid-app/astrid-app/config/vite/appBuild.motionProjection.test.ts"
+  },
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "App build info"
+     ],
+     "fullName": "App build info keeps the App build independent and binds release to the supplied manifest",
+     "status": "passed",
+     "title": "keeps the App build independent and binds release to the supplied manifest",
+     "duration": 2.5509089999998196,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "App build info"
+     ],
+     "fullName": "App build info emits exactly the build pair and serves it without cache in dev and preview",
+     "status": "passed",
+     "title": "emits exactly the build pair and serves it without cache in dev and preview",
+     "duration": 11.44022700000005,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "App build info"
+     ],
+     "fullName": "App build info snapshots vendored pack revisions only for the selected vendor source",
+     "status": "passed",
+     "title": "snapshots vendored pack revisions only for the selected vendor source",
+     "duration": 24.160090999999966,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "App build info"
+     ],
+     "fullName": "App build info includes the owners of element modules bundled by the editor",
+     "status": "passed",
+     "title": "includes the owners of element modules bundled by the editor",
+     "duration": 8.360912000000098,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "App build info"
+     ],
+     "fullName": "App build info captures the actual motion-pack upstream in the production build define",
+     "status": "passed",
+     "title": "captures the actual motion-pack upstream in the production build define",
+     "duration": 9.53964400000018,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    }
+   ],
+   "startTime": 1798729459439,
+   "endTime": 1798729459495.5396,
+   "status": "passed",
+   "message": "",
+   "name": "/home/runner/work/astrid-app/astrid-app/config/vite/appBuild.test.ts"
+  },
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "editor gate: the local (same-origin) path"
+     ],
+     "fullName": "editor gate: the local (same-origin) path never touches navigator.permissions, never fetches, and shows no step",
+     "status": "passed",
+     "title": "never touches navigator.permissions, never fetches, and shows no step",
+     "duration": 36.59954700000003,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "editor gate: a declared local workspace"
+     ],
+     "fullName": "editor gate: a declared local workspace gates the editor with the launcher, reads its identity, and asks the browser for nothing",
+     "status": "failed",
+     "title": "gates the editor with the launcher, reads its identity, and asks the browser for nothing",
+     "duration": 57.585583999999926,
+     "failureMessages": [
+      "AssertionError: expected undefined to be true // Object.is equality\n    at /home/runner/work/astrid-app/astrid-app/src/app/runtime/EditorConnectionLocal.test.tsx:183:35\n    at file:///home/runner/work/astrid-app/astrid-app/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+     ],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "editor gate: a declared local workspace"
+     ],
+     "fullName": "editor gate: a declared local workspace shows local retry and restart guidance when the launcher has no Astrid, never install help or a tour",
+     "status": "passed",
+     "title": "shows local retry and restart guidance when the launcher has no Astrid, never install help or a tour",
+     "duration": 406.2081660000001,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    },
+    {
+     "ancestorTitles": [
+      "editor gate: a declared local workspace"
+     ],
+     "fullName": "editor gate: a declared local workspace reports the outage as it happens, keeps the editor and its draft, and resumes it in place",
+     "status": "passed",
+     "title": "reports the outage as it happens, keeps the editor and its draft, and resumes it in place",
+     "duration": 2399.112753,
+     "failureMessages": [],
+     "meta": {},
+     "tags": []
+    }
+   ],
+   "startTime": 1798729215430,
+   "endTime": 1798729222832.1094,
+   "status": "failed",
+   "message": "",
+   "name": "/home/runner/work/astrid-app/astrid-app/src/app/runtime/EditorConnectionLocal.test.tsx"
+  }
+ ]
+}

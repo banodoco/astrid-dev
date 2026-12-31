@@ -10,6 +10,7 @@ import json
 import re
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -23,6 +24,8 @@ def load(name, path):
 
 
 lv = load("landing_verdict", HERE / "landing_verdict.py")
+la = lv.la
+FIXTURES = HERE / "fixtures" / "landing"
 pub = load("publish_landing_verdict", HERE / "publish_landing_verdict.py")
 cc = lv.cc
 
@@ -117,6 +120,10 @@ class FakeGh:
         if bare == f"repos/{REPO}/actions/runs":
             return {"workflow_runs": [self.run(i) for i, r in w["runs"].items() if r["sha"] == q["head_sha"]
                                       and (not q.get("branch") or r.get("branch") == q["branch"])]}
+        if parts[3:5] == ["actions", "runs"] and parts[-1] == "artifacts":
+            rid = int(parts[5])
+            return {"artifacts": [{"id": rid * 1000 + i, "name": n, "expired": False}
+                                  for i, (n, _) in enumerate(w.get("artifacts", {}).get(rid, ()))]}
         if parts[3:5] == ["actions", "runs"] and len(parts) == 6:
             return self.run(int(parts[5]))
         if parts[3:5] == ["actions", "runs"] and parts[-1] == "jobs":
@@ -135,6 +142,13 @@ class FakeGh:
     def job_log(self, repo, job_id):
         rid, i = divmod(job_id, 100)
         return self.w["runs"][rid]["jobs"][i][3]
+
+    def artifact_zip(self, repo, artifact_id):
+        rid, i = divmod(artifact_id, 1000)
+        blob = self.w["artifacts"][rid][i][1]
+        if isinstance(blob, Exception):
+            raise blob
+        return blob
 
 
 def candidate_jobs(**kw):
@@ -457,6 +471,221 @@ class Evaluate(unittest.TestCase):
                                       "--policy", str(policy)]), 0)
             self.assertEqual(lv.main(["--match-only", "--base-ref", "main", "--repo", REPO, "--pr", "1",
                                       "--policy", str(policy)]), 1)
+
+
+def zip_of(**files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in files.items():
+            z.writestr(name.replace("__", "."), data)
+    return out.getvalue()
+
+
+def junit_xml(passed=(), failed=(), skipped=()):
+    cases = [f'<testcase classname="tests.t" name="{n}" time="1.0" />' for n in passed]
+    cases += [f'<testcase classname="tests.t" name="{n}"><failure message="boom">trace</failure></testcase>' for n in failed]
+    cases += [f'<testcase classname="tests.t" name="{n}"><skipped message="s"/></testcase>' for n in skipped]
+    return (f'<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" '
+            f'failures="{len(failed)}" skipped="{len(skipped)}" tests="{len(cases)}">{"".join(cases)}</testsuite></testsuites>')
+
+
+class ArtifactReaders(unittest.TestCase):
+    """The five structured formats, read from trimmed copies of the real artifacts of runtime#226, app#604 and VibeComfy#266."""
+
+    def read(self, fmt, name):
+        return la.FORMATS[fmt](name, (FIXTURES / name).read_bytes())
+
+    def test_junit_names_each_test_and_fails_a_failure_or_error_child(self):
+        ids, problems, flaky = self.read("junit", "junit-host-spawn.xml")
+        self.assertEqual((problems, flaky), ([], []))
+        self.assertEqual(sorted(ids.values()), ["failed", "failed", "passed"])
+        self.assertIn("tests.test_host_only_spawn::test_real_host_spawn_runs_builtin_task", ids)
+        self.assertEqual(self.read("junit", "junit-boundary.xml")[0],
+                         {"tests.test_second_client_e2e::test_second_client_core_journey_is_executable": "passed"})
+
+    def test_junit_skips_have_no_identity_and_a_suite_error_with_no_failing_case_is_a_failure(self):
+        ids, _, _ = la.parse_junit("x", junit_xml(passed=["a"], failed=["b"], skipped=["c"]).encode())
+        self.assertEqual(ids, {"tests.t::a": "passed", "tests.t::b": "failed"})
+        broken = ('<testsuites><testsuite name="pytest" errors="1" failures="0" tests="1">'
+                  '<testcase classname="t" name="a"/></testsuite></testsuites>')
+        self.assertEqual(la.parse_junit("x", broken.encode())[0], {"t::a": "passed", "pytest::suite-error": "failed"})
+
+    def test_junit_refuses_entity_declarations_and_malformed_xml(self):
+        bomb = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><testsuites>&a;</testsuites>'
+        self.assertIn("DOCTYPE", la.parse_junit("x", bomb.encode())[1][0])
+        self.assertIn("not well-formed", la.parse_junit("x", b"<testsuites><testsuite>")[1][0])
+
+    def test_vitest_names_tests_by_repository_relative_file_and_full_name(self):
+        ids, problems, _ = self.read("vitest", "vitest-app.json")
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(set(ids.values())), ["failed", "passed"])
+        self.assertTrue(all("::" in i and not i.startswith("/") for i in ids), list(ids)[:3])
+        self.assertTrue(any(i.startswith("src/app/runtime/EditorConnectionLocal.test.tsx::") for i in ids))
+
+    def test_a_vitest_suite_that_failed_to_load_hides_its_tests_and_is_a_problem(self):
+        report = {"testResults": [{"name": "/home/runner/work/r/r/src/a.test.ts", "status": "failed",
+                                   "assertionResults": [], "message": "Cannot find module"}]}
+        ids, problems, _ = la.parse_vitest("v.json", json.dumps(report).encode())
+        self.assertEqual(ids, {})
+        self.assertIn("failed to load", problems[0])
+        report["testResults"][0]["assertionResults"] = [{"fullName": "t", "status": "passed"}]
+        self.assertEqual(la.parse_vitest("v.json", json.dumps(report).encode())[0], {"src/a.test.ts::t": "passed",
+                                                                                      "src/a.test.ts::suite": "failed"})
+
+    def test_playwright_counts_unexpected_and_flaky_as_failures_and_names_the_flakes(self):
+        ids, problems, flaky = self.read("playwright", "playwright-three-products.json")
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(ids.values()).count("failed"), 2)
+        self.assertEqual(len(flaky), 1)
+        self.assertEqual(ids[flaky[0]], "failed")
+        self.assertEqual(len(ids), 14)  # expected 12 + unexpected 1 + flaky 1; the 3 skipped have no identity
+        self.assertTrue(all(i.startswith("three-products.spec.ts::") for i in ids))
+
+    def test_a_playwright_report_that_does_not_account_for_its_stats_or_reports_errors_is_a_problem(self):
+        report = json.loads((FIXTURES / "playwright-three-products.json").read_text())
+        report["stats"]["expected"] += 5
+        self.assertIn("partial report", la.parse_playwright("p.json", json.dumps(report).encode())[1][0])
+        report["stats"]["expected"] -= 5
+        report["errors"] = [{"message": "global setup failed"}]
+        self.assertIn("global error", la.parse_playwright("p.json", json.dumps(report).encode())[1][0])
+
+    def test_parity_names_each_template_and_fails_fail_missing_and_extra(self):
+        ids, problems, _ = self.read("parity", "parity-report.json")
+        self.assertEqual(problems, [])
+        self.assertEqual(len(ids), 69)
+        self.assertEqual(sorted(ids.values()).count("passed"), 39)
+        self.assertEqual(ids["video/ltx2_3_iamccs_long_i2v"], "failed")   # missing
+        self.assertEqual(ids["audio/hunyuan_video_foley"], "failed")      # extra
+
+    def test_strict_ready_reads_the_json_object_inside_the_gate_log(self):
+        ids, problems, _ = self.read("strict-ready", "strict-ready-gate.log")
+        self.assertEqual(problems, [])
+        self.assertEqual(ids["audio/ace_step_1_5_t2a_song"], "failed")
+        diagnostics = [i for i in ids if i.count("::") == 2]
+        self.assertTrue(diagnostics and all(i.startswith(("audio/",)) for i in diagnostics))
+        self.assertEqual(la.parse_strict_ready("x.log", b"make: *** Error 1\n")[1][0], "x.log: no strict-ready JSON report in the log")
+
+    def test_an_artifact_zip_is_read_by_member_pattern_and_is_bounded(self):
+        blob = zip_of(a__xml=junit_xml(["t1"]), b__txt="not xml")
+        ids, problems, _ = la.read_artifact("junit", blob, "*.xml")
+        self.assertEqual((ids, problems), ({"tests.t::t1": "passed"}, []))
+        self.assertIn("no file matching", la.read_artifact("junit", blob, "*.json")[1][0])
+        self.assertIn("not readable", la.read_artifact("junit", b"not a zip")[1][0])
+        old = la.MAX_MEMBER
+        la.MAX_MEMBER = 10
+        try:
+            self.assertIn("too large", la.read_artifact("junit", blob, "*.xml")[1][0])
+        finally:
+            la.MAX_MEMBER = old
+
+    def test_every_format_the_policy_names_has_a_reader(self):
+        for repo, rp in lv.load_policy()["repositories"].items():
+            for e in rp["checks"]:
+                for spec in e.get("artifacts", ()):
+                    self.assertIn(spec["format"], la.FORMATS, (repo, e["job"]))
+                    re.compile(spec["match"])
+
+
+ART_ENTRY = {"class": "comparable", "job": r"host-spawn \((ubuntu|macos)-latest\)", "family": "host-spawn", "expect": 2,
+             "evidence": "auto",
+             "artifacts": [{"match": "^results-(?P<os>ubuntu|macos)$", "format": "junit", "files": "*.xml",
+                            "job": "host-spawn ({os}-latest)"}]}
+
+
+class ArtifactEvidence(unittest.TestCase):
+    """A job whose inventory entry names structured artifacts is compared by them, not by its log."""
+
+    def setUp(self):
+        self.policy = copy.deepcopy(POLICY)
+        self.policy["repositories"][REPO]["checks"].append(copy.deepcopy(ART_ENTRY))
+
+    def world(self, candidate_art, base_art, *, candidate_hs=None, base_hs=None):
+        def spawn(base_side):
+            log = plain_log(push=B) if base_side else plain_log(merge=(H, B))
+            return [job(f"host-spawn ({os}-latest)", "success", log) for os in ("ubuntu", "macos")]
+
+        w = world(candidate=candidate_jobs(failed=("t::bad",)) + spawn(False), base=base_jobs(failed=("t::bad",)) + spawn(True))
+        w["artifacts"] = {101: candidate_art, 201: base_art}
+        return w
+
+    def arts(self, ubuntu, macos=None):
+        return [("results-ubuntu", zip_of(r__xml=ubuntu)), ("results-macos", zip_of(r__xml=macos or junit_xml(["m1"])))]
+
+    def verdict(self, w, policy=None):
+        gh = FakeGh(w)
+        policy = policy or self.policy
+        facts = lv.collect(gh, policy, REPO, 7)
+        with tempfile.TemporaryDirectory() as cache:
+            return lv.evaluate(gh, policy, facts, cache)
+
+    def test_artifacts_are_read_per_job_through_the_name_template_and_compared_by_identity(self):
+        base = self.arts(junit_xml(["u1", "u2"], ["ub"]))
+        ok = self.verdict(self.world(self.arts(junit_xml(["u1", "u2"], ["ub"])), base))
+        self.assertEqual(ok["verdict_reason"], "ok", ok["blockers"])
+        self.assertEqual(sorted(ok["comparison"]), ["chat", "host-spawn (macos-latest)", "host-spawn (ubuntu-latest)",
+                                                    "unit shard (ubuntu-latest)"])
+        self.assertEqual(ok["comparison"]["host-spawn (ubuntu-latest)"]["already_failing"], ["tests.t::ub"])
+        new = self.verdict(self.world(self.arts(junit_xml(["u1", "u2"], ["ub", "u3"])), base))
+        self.assertEqual(new["verdict_reason"], "new_failure")
+        self.assertEqual(new["comparison"]["host-spawn (ubuntu-latest)"]["new"], ["tests.t::u3"])
+        self.assertEqual(new["comparison"]["host-spawn (macos-latest)"]["new"], [])  # the other OS is its own family
+
+    def test_a_test_skipped_now_that_passed_on_the_base_is_unexplained_missing(self):
+        base = self.arts(junit_xml(["u1", "u2"], ["ub"]))
+        ev = self.verdict(self.world(self.arts(junit_xml(["u1"], ["ub"], skipped=["u2"])), base))
+        self.assertEqual(ev["verdict_reason"], "missing_coverage")
+        self.assertEqual(ev["comparison"]["host-spawn (ubuntu-latest)"]["missing"], ["tests.t::u2"])
+
+    def test_results_that_stop_being_reported_as_artifacts_are_not_compared_with_logs(self):
+        base = self.arts(junit_xml(["u1"], ["ub"]))
+        ev = self.verdict(self.world([], base))
+        self.assertEqual(ev["verdict_reason"], "missing_coverage")
+        self.assertTrue(any("host-spawn (ubuntu-latest)" in b["detail"] and "junit" in b["detail"] for b in ev["blockers"]),
+                        ev["blockers"])
+
+    def test_an_unreadable_empty_or_unavailable_artifact_is_no_result(self):
+        base = self.arts(junit_xml(["u1"], ["ub"]))
+        for name, bad in {"malformed": zip_of(r__xml="<testsuites"), "zero tests": zip_of(r__xml=junit_xml()),
+                          "not a zip": b"junk", "no member": zip_of(r__txt="x"),
+                          "download failed": lv.cc.GhError("HTTP 410 expired")}.items():
+            with self.subTest(name):
+                cand = [("results-ubuntu", bad), ("results-macos", zip_of(r__xml=junit_xml(["m1"])))]
+                self.assertEqual(self.verdict(self.world(cand, base))["verdict_reason"], "missing_coverage")
+
+    def test_a_flaky_pass_is_a_failure_that_the_base_may_share_and_is_surfaced(self):
+        self.policy["repositories"][REPO]["checks"].append(
+            {"class": "comparable", "job": "three-products", "family": "three-products", "expect": 1, "evidence": "auto",
+             "artifacts": [{"match": "^three-products$", "format": "playwright", "files": "*.json"}]})
+        real = (FIXTURES / "playwright-three-products.json").read_text()
+        spec = real.replace("LM-4 non-image drop save and reopen: video", "LM-4 non-image drop save and reopen: video")
+        w = self.world(self.arts(junit_xml(["u1"])), self.arts(junit_xml(["u1"])))
+        for run, side in ((101, "candidate"), (201, "base")):
+            log = plain_log(merge=(H, B)) if run == 101 else plain_log(push=B)
+            w["runs"][run]["jobs"].append(job("three-products", "failure", log))
+            w["artifacts"][run] = w["artifacts"][run] + [("three-products", zip_of(three_products__json=spec))]
+        ev = self.verdict(w, self.policy)
+        self.assertEqual(ev["verdict_reason"], "ok", ev["blockers"])  # the same flake and failure on both sides: inherited
+        self.assertEqual(sorted({f["side"] for f in ev["flaky"]}), ["base", "candidate"])
+        self.assertEqual(ev["flaky"][0]["id"], "three-products.spec.ts::LM-4 non-image drop save and reopen: video")
+        self.assertEqual(len(ev["inherited"]), 3)  # the unexpected, the flaky and one failing test shared with the base
+        fresh = json.loads(spec)
+        fresh["suites"][0]["specs"][0]["tests"][0]["status"] = "unexpected"
+        fresh["stats"]["expected"] -= 1
+        fresh["stats"]["unexpected"] += 1
+        w["artifacts"][101][-1] = ("three-products", zip_of(three_products__json=json.dumps(fresh)))
+        self.assertEqual(self.verdict(w, self.policy)["verdict_reason"], "new_failure")
+
+    def test_a_hard_job_failure_names_the_failing_ids_from_its_artifact(self):
+        self.policy["repositories"][REPO]["checks"][0]["artifacts"] = [
+            {"match": "^fast$", "format": "junit", "files": "*.xml"}]
+        w = self.world(self.arts(junit_xml(["u1"], ["ub"])), self.arts(junit_xml(["u1"], ["ub"])))
+        w["runs"][101]["jobs"][0] = job("fast checks", "failure")
+        w["artifacts"][101] = w["artifacts"][101] + [("fast", zip_of(f__xml=junit_xml(["ok1"], ["lint_fails"])))]
+        ev = self.verdict(w)
+        self.assertEqual(ev["verdict_reason"], "hard_gate")
+        hard = next(b for b in ev["blockers"] if b["reason"] == "hard_gate")
+        self.assertEqual(hard["ids"], ["tests.t::lint_fails"])
+        self.assertIn("lint_fails", hard["detail"])
 
 
 class FakePublisherApi:
