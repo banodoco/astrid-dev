@@ -68,32 +68,52 @@ class GhError(Exception):
     pass
 
 
+_ESCAPES = re.compile(
+    r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"          # OSC: ESC ] ... BEL or ST (titles, hyperlinks)
+    r"|\x1b[PX^_].*?\x1b\\"                          # DCS, SOS, PM, APC strings
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"                       # CSI: colours, cursor movement, erase
+    r"|\x1b[()*+][0-9A-Za-z]"                         # character-set selection
+    r"|\x1b[@-Z\\-_]"                                 # any other two-byte escape
+    r"|\x1b",                                          # a stray ESC
+    re.S)
+
+
+def strip_terminal_escapes(text):
+    """`text` without ANSI/OSC terminal escape sequences. A CI log carries them (colour from a tool, a terminal title, a
+    progress bar), and a test id with `ESC[32mPASSED ESC[0m` around its status is not a test id to the readers."""
+    return _ESCAPES.sub("", text)
+
+
 class Gh:
-    """The only network surface: REST through the gh CLI. Tests substitute an object with the same two methods."""
+    """The only network surface: REST through the gh CLI. Tests substitute an object with the same two methods.
+
+    Current `gh` refuses to print a response that contains terminal escape sequences (every CI job log can) unless asked
+    with `--allow-escape-sequences`; older `gh` has no such flag. Each call is made as-is and, if `gh` refuses for that
+    reason, once more with the flag. Output is read as bytes: a log is decoded with replacement (and stripped of escapes),
+    an artifact stays the exact bytes."""
+
+    def _get(self, path):
+        path = "/" + path.lstrip("/")
+        r = subprocess.run(["gh", "api", path], capture_output=True)
+        if r.returncode != 0 and b"--allow-escape-sequences" in r.stderr:
+            r = subprocess.run(["gh", "api", "--allow-escape-sequences", path], capture_output=True)
+        if r.returncode != 0:
+            raise GhError(f"gh api {path}: {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
+        return path, r.stdout
 
     def api(self, path):
-        path = "/" + path.lstrip("/")
-        r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise GhError(f"gh api {path}: {(r.stderr or r.stdout).strip()[:300]}")
+        path, out = self._get(path)
         try:
-            return json.loads(r.stdout)
+            return json.loads(out)
         except ValueError as e:
             raise GhError(f"gh api {path}: not JSON ({e})")
 
     def job_log(self, repo, job_id):
-        path = f"/repos/{repo}/actions/jobs/{job_id}/logs"
-        r = subprocess.run(["gh", "api", path], capture_output=True, text=True, errors="replace")
-        if r.returncode != 0:
-            raise GhError(f"gh api {path}: {(r.stderr or '').strip()[:300]}")
-        return r.stdout
+        raw = self._get(f"/repos/{repo}/actions/jobs/{job_id}/logs")[1]
+        return strip_terminal_escapes(raw.decode("utf-8", errors="replace"))
 
     def artifact_zip(self, repo, artifact_id):
-        path = f"/repos/{repo}/actions/artifacts/{artifact_id}/zip"
-        r = subprocess.run(["gh", "api", path], capture_output=True)
-        if r.returncode != 0:
-            raise GhError(f"gh api {path}: {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
-        return r.stdout
+        return self._get(f"/repos/{repo}/actions/artifacts/{artifact_id}/zip")[1]
 
 
 def _api(gh, path):
@@ -261,7 +281,7 @@ def get_log(gh, repo, run, job, cache_root):
     if path.is_file() and path.stat().st_size:
         return path
     try:
-        text = gh.job_log(repo, job["id"])
+        text = strip_terminal_escapes(gh.job_log(repo, job["id"]))
     except GhError as e:
         raise Refusal(str(e))
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -1475,6 +1475,108 @@ class WorkflowPaths(unittest.TestCase):
                     parse(bad)
 
 
+ESC_LOG_BYTES = (
+    b"2026-12-31T10:00:00.0000000Z Syncing repository: o/r\n"
+    b"2026-12-31T10:00:00.0000000Z \x1b]0;runner title\x07\x1b[31;1mcolour\x1b[0m and \x1b]8;;https://x\x1b\\link\x1b]8;;\x1b\\\n"
+    b"2026-12-31T10:00:00.0000000Z bad byte \xff\xfe here, charset \x1b(B, lone \x1bZ, then a stray \x1b\n"
+)
+
+
+class LogReader(unittest.TestCase):
+    """Job logs reach the evaluator through `gh api`, whose current versions refuse a response with terminal escape
+    sequences (every CI log can carry them) unless told `--allow-escape-sequences`, and whose older versions have no such
+    flag. Either way the log must read as clean text with the tests' ids intact."""
+
+    def fake_gh(self, directory, *, new, zip_bytes=b""):
+        script = Path(directory) / "gh"
+        script.write_text(f"""#!{sys.executable}
+import sys
+args = sys.argv[1:]
+allow = "--allow-escape-sequences" in args
+if allow and {not new!r}:
+    sys.stderr.write("unknown flag: --allow-escape-sequences\\n"); sys.exit(1)
+path = [a for a in args[1:] if a.startswith("/")][0]
+if path.endswith("/logs"):
+    body = {ESC_LOG_BYTES!r}
+elif path.endswith("/zip"):
+    body = {zip_bytes!r}
+else:
+    sys.stdout.write('{{"ok": true}}'); sys.exit(0)
+if {new!r} and not allow:
+    sys.stderr.write("gh api " + path + ": the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway\\n")
+    sys.exit(1)
+sys.stdout.buffer.write(body)
+""")
+        script.chmod(0o755)
+
+    def with_gh(self, **kw):
+        import os
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.fake_gh(d.name, **kw)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = f"{d.name}:{old}"
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        return cc.Gh()
+
+    def test_a_gh_that_refuses_terminal_escapes_is_asked_again_with_the_flag_and_the_log_reads_clean(self):
+        gh = self.with_gh(new=True)
+        text = gh.job_log("o/r", 5)
+        self.assertNotIn("\x1b", text)
+        self.assertIn("colour and link\n", text)
+        self.assertIn("bad byte \ufffd\ufffd here", text)  # undecodable bytes are replaced, never an exception
+        self.assertTrue(text.startswith("2026-12-31T10:00:00.0000000Z Syncing repository: o/r\n"))
+
+    def test_an_older_gh_without_the_flag_still_reads_the_same_log(self):
+        text = self.with_gh(new=False).job_log("o/r", 5)
+        self.assertEqual(text, self.with_gh(new=True).job_log("o/r", 5))
+
+    def test_json_and_an_artifact_are_unchanged_by_the_retry_and_an_artifact_keeps_its_exact_bytes(self):
+        raw = zip_of(a__txt="\x1b[31mnot a log\x1b[0m")
+        gh = self.with_gh(new=True, zip_bytes=raw)
+        self.assertEqual(gh.api("/repos/o/r"), {"ok": True})
+        self.assertEqual(gh.artifact_zip("o/r", 9), raw)  # escapes inside a zip are data, not terminal output
+
+    def test_a_real_gh_failure_is_still_an_error_and_is_not_retried_into_a_success(self):
+        import os
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        script = Path(d.name) / "gh"
+        script.write_text(f"#!{sys.executable}\nimport sys\nsys.stderr.write('HTTP 404 Not Found')\nsys.exit(1)\n")
+        script.chmod(0o755)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = f"{d.name}:{old}"
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        with self.assertRaisesRegex(cc.GhError, "404"):
+            cc.Gh().job_log("o/r", 5)
+
+    def test_escape_sequences_of_every_kind_are_removed_and_ordinary_text_is_not(self):
+        strip = cc.strip_terminal_escapes
+        self.assertEqual(strip("\x1b[32mPASSED\x1b[0m [ 50%]"), "PASSED [ 50%]")
+        self.assertEqual(strip("a\x1b[2K\x1b[1Ab\x1b[38;5;196mc\x1b[?25l"), "abc")
+        self.assertEqual(strip("\x1b]0;title\x07x\x1b]8;;http://u\x1b\\y"), "xy")
+        self.assertEqual(strip("\x1bPdcs data\x1b\\ok"), "ok")
+        self.assertEqual(strip("##[group]Run a [b] (c) {d} 100% \\n"), "##[group]Run a [b] (c) {d} 100% \\n")
+        self.assertEqual(strip("tests/a.py::t[\x1b-param] PASSED"), "tests/a.py::t[-param] PASSED")
+
+    def test_a_colour_coded_pytest_log_names_its_tests_and_does_not_become_missing_coverage(self):
+        def coloured(log):
+            return (log.replace(" PASSED ", " \x1b[32mPASSED\x1b[0m ").replace(" FAILED [", " \x1b[31mFAILED\x1b[0m [")
+                    .replace("\nFAILED ", "\n\x1b[31mFAILED\x1b[0m ").replace("short test summary info", "\x1b[1mshort test summary info\x1b[0m")
+                    .replace("===== test", "\x1b]0;pytest\x07===== test"))
+
+        w = world()
+        for run in w["runs"].values():
+            run["jobs"] = [(n, st, c, coloured(log)) for n, st, c, log in run["jobs"]]
+        self.assertIn("\x1b[", w["runs"][101]["jobs"][-1][3])
+        gh = FakeGh(w)
+        facts = lv.collect(gh, POLICY, REPO, 7)
+        with tempfile.TemporaryDirectory() as cache:
+            ev = lv.evaluate(gh, POLICY, facts, cache)
+        self.assertEqual(ev["verdict_reason"], "ok", ev["blockers"])
+        self.assertEqual(ev["comparison"]["unit shard (ubuntu-latest)"]["already_failing"], ["t::bad"])
+
+
 class FailingGh(FakeGh):
     def api(self, path):
         if "/pulls/8" in path:
