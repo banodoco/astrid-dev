@@ -292,7 +292,8 @@ class LiveAuthorityTests(unittest.TestCase):
     def test_an_approved_assignment_on_its_own_host_verifies_with_no_clock(self):
         receipt = self.live().verify(self.admitted, session="alpha-orchestrator")
         self.assertEqual(receipt, dict(main="a" * 40, generation=1, digest=self.scope["digest"], principal=HOST,
-                                       approval="banodoco/astrid-dev#4869/9001", stopped_plans=[], approvals={}))
+                                       approval="banodoco/astrid-dev#4869/9001", stopped_plans=[], approvals={},
+                                       actions=self.scope["actions"], routes=self.scope["routes"]))
 
     def test_unchanged_rights_survive_far_past_any_old_timer(self):
         """The approval was posted weeks ago and the pass is days old: nothing in the check reads a clock."""
@@ -617,8 +618,6 @@ class OnceApprovalTests(unittest.TestCase):
         grant = d.grant_from_scope(self.scope, live)
         self.assertEqual(grant["cards"], {"66/C-1": {"retry_after": "alpha-66-C-1-e1"}})
         self.assertEqual(grant["approvals"], {"66/C-1": "9300"})
-        # A receipt that recorded the approval has used it: the next pass never sees it again.
-        self.assertEqual(d.grant_from_scope(self.scope, live, used={"9300"})["cards"], {})
 
     def test_the_approval_is_recorded_on_the_receipt_so_it_cannot_be_used_twice(self):
         spec = replace_spec()
@@ -629,9 +628,9 @@ class OnceApprovalTests(unittest.TestCase):
             self.assertEqual(d.receipts(state)[0]["approval"], "9300")
             d.record(state, d.Job(spec, "alpha-66-C-1-e1", "muse", "m", None, ("a",)), "RUNNING")
             self.assertEqual(d.receipts(state)[0]["approval"], "9300")
-            used = {row.get("approval") for row in d.receipts(state)} - {None}
-            self.assertEqual(d.grant_from_scope(self.scope, self.receipt(once(9300, "66/C-1", {"retry_after": "h"})),
-                                                used=used)["cards"], {})
+            live = Live(comments=[approval(self.scope), once(9300, "66/C-1", {"retry_after": "h"})])
+            self.assertEqual(live.verify(admitted_of(self.scope))["approvals"].keys(), {"66/C-1"})
+            self.assertEqual(live.verify(admitted_of(self.scope), state_dir=state)["approvals"], {})
 
 
 def replace_spec():
@@ -680,12 +679,6 @@ class GrantTests(unittest.TestCase):
         self.assertFalse(d.takes_route(SimpleNamespace(native_parent=False, native_astra=None), grant, 66, "C-1", "X",
                                        attention))
         self.assertIn("route X is not bound by the lane assignment", attention[0])
-
-    def test_a_managed_lane_still_takes_x_from_the_supervising_parent(self):
-        scope = scope_of(routes="N=ember; X=glm; S=pending",
-                         spend="ledger=shared; glm_ceiling=100; paid_gpu=none; publication=none")
-        grant = d.grant_from_scope(dict(scope, managed_profile="modal-v1"), dict(main="a" * 40, approvals={}))
-        self.assertEqual((grant["managed_profile"], grant["allowed_routes"]), ("modal-v1", ["N", "X"]))
 
     def test_ready_is_confined_to_the_assignments_repositories(self):
         scope = scope_of(exceptions="66/C-9")
@@ -1008,6 +1001,286 @@ class IdentityTests(unittest.TestCase):
 
         with self.assertRaisesRegex(d.AuthorityRefused, "could not be read"):
             d.host_identity(fetch=down, certs=self.certs)
+
+
+def fake_receipt(**over):
+    return dict(main="a" * 40, stopped_plans=[], approvals={}, **over)
+
+
+class PlanStopCarriedToEveryEffectTests(unittest.TestCase):
+    """Finding 1: a stop on one plan is returned, so every effect carries its own card's plan and judges it."""
+
+    def setUp(self):
+        self.scope = scope_of()
+        self.live = Live(comments=[approval(self.scope)])
+        for name, value in (("_main_snapshot", self.live.snapshot), ("_board_comments", lambda board: list(self.live.board)),
+                            ("host_identity", lambda: HOST)):
+            patcher = patch.object(d, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        types = patch.object(d, "load_workspace", return_value=SimpleNamespace(config=SimpleNamespace(board_type_extensions=TYPES)))
+        types.start()
+        self.addCleanup(types.stop)
+        self.offer = {"native_offer": {"launch_authority": d.admitted_tuple(self.scope)}}
+
+    def test_a_native_take_or_spawn_is_refused_for_a_stopped_plan_and_allowed_for_the_others(self):
+        self.live.board.append(stop(9100, plan="67"))
+        self.assertIsNone(d._authorize_native(None, dict(self.offer, plan=66)))
+        with self.assertRaisesRegex(d.AuthorityRefused, "stops plan 67"):
+            d._authorize_native(None, dict(self.offer, plan=67))
+        with self.assertRaisesRegex(d.AuthorityRefused, "stops plan 67"):
+            d._authorize_native(None, dict(self.offer, plan="67"))
+
+    def test_a_stop_posted_between_the_offer_and_the_take_refuses_the_take(self):
+        row = dict(self.offer, plan=67)
+        self.assertIsNone(d._authorize_native(None, row))  # offered: not stopped yet
+        self.live.board.append(stop(9100, plan="67"))      # stopped before the take
+        with self.assertRaises(d.AuthorityRefused):
+            d._authorize_native(None, row)
+
+    def test_each_job_of_a_batch_is_judged_on_its_own_plan_before_its_own_effects(self):
+        """[A, B] with only B stopped: A is claimed, B is refused before any B effect, and the first job's plan
+        is never the one judged for the rest."""
+        grant = d.grant_from_scope(self.scope, dict(main="a" * 40, approvals={}))
+        a = SimpleNamespace(holder="alpha-66-C-1-e1", spec=SimpleNamespace(plan="66", card="C-1", lane="alpha"),
+                            reserved=False, generation=None, recovery_basis=None)
+        b = SimpleNamespace(holder="alpha-67-C-2-e1", spec=SimpleNamespace(plan="67", card="C-2", lane="alpha"),
+                            reserved=False, generation=None, recovery_basis=None)
+        self.live.board.append(stop(9100, plan="67"))
+        args = SimpleNamespace(state_dir=None)
+        effects = []
+        with tempfile.TemporaryDirectory() as tmp, patch.object(d, "receipt_path", lambda state, job: Path(tmp) / job.holder), \
+                patch.object(d, "check_attempt", return_value=None), patch.object(d, "check_holder", return_value=None), \
+                patch.object(d, "record", side_effect=lambda state, job, status, **kw: effects.append((job.holder, status))), \
+                patch.object(d, "invoke", side_effect=lambda ws, name, argv: effects.append((argv[1], "invoke"))
+                             or SimpleNamespace(ok=True, posted=[])):
+            with self.assertRaisesRegex(d.AuthorityRefused, "stops plan 67"):
+                d.claim([a, b], "alpha-deployer", Path(tmp), authorize=lambda job: d.check_live(args, grant, job.spec))
+        self.assertEqual(effects, [(a.holder, "CLAIMING"), ("C-1", "invoke")])
+        # The same batch with nothing stopped claims both.
+        self.live.board.pop()
+        effects.clear()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(d, "receipt_path", lambda state, job: Path(tmp) / job.holder), \
+                patch.object(d, "check_attempt", return_value=None), patch.object(d, "check_holder", return_value=None), \
+                patch.object(d, "record", side_effect=lambda state, job, status, **kw: effects.append((job.holder, status))), \
+                patch.object(d, "invoke", side_effect=lambda ws, name, argv: effects.append((argv[1], "invoke"))
+                             or SimpleNamespace(ok=True, posted=[])):
+            d.claim([a, b], "alpha-deployer", Path(tmp), authorize=lambda job: d.check_live(args, grant, job.spec))
+        self.assertEqual([item for item in effects if item[1] == "invoke"], [("C-1", "invoke"), ("C-2", "invoke")])
+
+    def test_a_prepared_card_of_a_stopped_plan_is_refused_before_any_effect(self):
+        grant = dict(d.grant_from_scope(self.scope, dict(main="a" * 40, approvals={})), stopped_plans=["67"])
+        with self.assertRaisesRegex(d.AuthorityRefused, "stops plan 67"):
+            d.prepare("67/C-2", "START", grant, SimpleNamespace())
+        # Another plan of the lane reaches its own checks instead.
+        with patch.object(d, "context", side_effect=RuntimeError("past the stop")), self.assertRaisesRegex(RuntimeError, "past the stop"):
+            d.prepare("66/C-1", "START", grant, SimpleNamespace())
+
+
+class ProfileCannotWidenApprovedRoutesTests(unittest.TestCase):
+    """Finding 2: what a route resolves to must be what the assignment approved, however the profile or the routing
+    file resolves it. Retained receipts are still read."""
+
+    PENDING = ("releases/18/briefs/fixes.md", "releases/18/briefs/portable-generation.md", "releases/18/briefs/agent-green.md")
+
+    def grant_for(self, relative):
+        text = (REPO_ROOT / relative).read_text(encoding="utf-8")
+        return d.grant_from_scope(d.authority_scope(text, relative), dict(main="a" * 40, approvals={}))
+
+    def test_the_three_pending_fixtures_refuse_a_new_unbound_x(self):
+        for relative in self.PENDING:
+            with self.subTest(relative):
+                grant = self.grant_for(relative)
+                self.assertEqual(grant["managed_profile"], "modal-v1")
+                self.assertNotIn("X", grant["allowed_routes"])
+                attention = []
+                self.assertFalse(d.takes_route(SimpleNamespace(native_parent=True, native_astra=None), grant, 91, "C-1", "X",
+                                               attention))
+                self.assertIn("route X is not bound by the lane assignment", attention[0])
+                # Even if the managed profile resolves X to its static native Sonnet, nothing approved it.
+                with self.assertRaisesRegex(d.AuthorityRefused, "not bound to a native model"):
+                    d.check_approved_route(grant, "X", provider=d.PARENT, transport="native",
+                                           model=d.MANAGED_XHARD["model"], effort=d.MANAGED_XHARD["effort"])
+
+    def test_an_approved_native_x_still_works_and_only_exactly_as_approved(self):
+        scope = scope_of(routes="N=deepseek-flash; X=native:aws/us.anthropic.claude-sonnet-5-5@default; S=pending",
+                         spend="ledger=shared; deepseek_ceiling=1000; paid_gpu=none; publication=none")
+        grant = d.grant_from_scope(dict(scope, managed_profile="modal-v1"), dict(main="a" * 40, approvals={}))
+        self.assertEqual(grant["allowed_routes"], ["N", "X"])
+        model, effort = d.MANAGED_XHARD["model"], d.MANAGED_XHARD["effort"]
+        d.check_approved_route(grant, "X", provider=d.PARENT, transport="native", model=model, effort=effort)
+        # A routing file (or a profile revision) that moves X to another model cannot ride the approval.
+        for drift in (dict(model="aws/us.anthropic.claude-opus-5-5", effort=effort), dict(model=model, effort="max")):
+            with self.subTest(drift), self.assertRaisesRegex(d.AuthorityRefused, "not the approved"):
+                d.check_approved_route(grant, "X", provider=d.PARENT, transport="native", **drift)
+
+    def test_n_runs_only_on_the_provider_kinds_the_assignment_approves(self):
+        both = d.grant_from_scope(scope_of(), dict(main="a" * 40, approvals={}))
+        ember_only = d.grant_from_scope(scope_of(routes="N=ember; X=pending; S=pending"), dict(main="a" * 40, approvals={}))
+        for provider in ("muse", d.DEEPSEEK_FLASH_PROVIDER):
+            d.check_approved_route(both, "N", provider=provider, transport="cli", model="m", effort=None)
+        d.check_approved_route(ember_only, "N", provider="muse", transport="cli", model="m", effort=None)
+        with self.assertRaisesRegex(d.AuthorityRefused, "route N would run on deepseek-flash"):
+            d.check_approved_route(ember_only, "N", provider=d.DEEPSEEK_FLASH_PROVIDER, transport="cli", model="m", effort=None)
+
+    def test_a_retained_managed_receipt_is_still_read_under_the_profile(self):
+        """63/CC-23: the receipt's own profile is compared with the assignment's, which now carries it."""
+        for relative in self.PENDING:
+            self.assertEqual(self.grant_for(relative)["managed_profile"], d.MANAGED_PROFILE)
+
+    def test_an_offer_keeps_the_binding_it_was_made_under(self):
+        scope = scope_of()
+        live = Live(comments=[approval(scope)])
+        offer = lambda **row: dict(plan=66, provider=d.PARENT, native_offer={"launch_authority": d.admitted_tuple(scope)}, **row)
+        with patch.object(d, "_main_snapshot", live.snapshot), patch.object(d, "_board_comments", lambda board: list(live.board)), \
+                patch.object(d, "host_identity", lambda: HOST), patch.object(
+                    d, "load_workspace", return_value=SimpleNamespace(config=SimpleNamespace(board_type_extensions=TYPES))):
+            d._authorize_native(None, offer(model="aws/us.anthropic.claude-sonnet-5-5", effort="default"))
+            d._authorize_native(None, offer(model="gcp/google/gemini-4-neon", effort="high"))
+            with self.assertRaisesRegex(d.AuthorityRefused, "does not bind"):
+                d._authorize_native(None, offer(model="aws/us.anthropic.claude-opus-5-5", effort="default"))
+            with self.assertRaisesRegex(d.AuthorityRefused, "does not bind"):
+                d._authorize_native(None, offer(model="aws/us.anthropic.claude-sonnet-5-5", effort="max"))
+
+
+class AssignmentLimitsAreEnforcedTests(unittest.TestCase):
+    """Finding 3: the action list, every repository of an explicit grant, the named ledger and N's provider kinds."""
+
+    def test_an_action_the_assignment_omits_is_refused_and_the_rest_are_allowed(self):
+        narrow = d.grant_from_scope(scope_of(actions="claim, reserve, spawn, relay, push, pr, proof"),
+                                    dict(main="a" * 40, approvals={}))
+        full = d.grant_from_scope(scope_of(), dict(main="a" * 40, approvals={}))
+        self.assertFalse(d.permits(narrow, "reap"))
+        self.assertTrue(d.permits(full, "reap"))
+        d.require_actions(full, "claim", "reserve", *d.WORKER_CHAIN)
+        with self.assertRaisesRegex(d.AuthorityRefused, "does not permit reap"):
+            d.require_actions(narrow, "reap")
+        for omitted in ("claim", "spawn", "push", "pr", "proof", "relay", "reserve"):
+            grant = d.grant_from_scope(scope_of(actions=", ".join(a for a in ("claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap") if a != omitted)),
+                                       dict(main="a" * 40, approvals={}))
+            with self.subTest(omitted):
+                with self.assertRaises(d.AuthorityRefused):
+                    d.require_actions(grant, "claim", "reserve", *d.WORKER_CHAIN, "relay")
+
+    def test_a_pass_without_reap_never_reaches_reap_passes(self):
+        for actions, expected in (("claim, reserve, spawn, relay, push, pr, proof", 0), (ENVELOPE["actions"], 1)):
+            grant = dict(d.grant_from_scope(scope_of(actions=actions), dict(main="a" * 40, approvals={})))
+            with tempfile.TemporaryDirectory() as tmp, self.subTest(actions=actions), \
+                    patch.object(d, "pass_grant", return_value=grant), patch.object(d, "check_refresh_authority"), \
+                    patch.object(d, "reap_passes", return_value=[]) as reap, \
+                    patch.object(d, "admission", side_effect=RuntimeError("past the reap")):
+                args = SimpleNamespace(execute=True, preflight=None, state_dir=Path(tmp), detached=False, queue_admission=False,
+                                       native_relay_agent=None, lane="alpha", plan=None)
+                with self.assertRaisesRegex(RuntimeError, "past the reap"):
+                    d.dispatch_tick(args, contextlib.ExitStack())
+                self.assertEqual(reap.call_count, expected)
+
+    def test_an_explicit_grant_is_held_to_the_lane_for_every_repository_it_writes(self):
+        text = lane(repos="banodoco/astrid-dev, banodoco/Steerable-Motion, banodoco/astrid-app", exceptions="66/C-9")
+        scope = scope_of(text)
+        comments = [approval(scope),
+                    once(9301, "66/C-1", {"repo": "banodoco/astrid-dev", "also": {"Steerable-Motion": {"paths": ["a"]}}}),
+                    once(9302, "66/C-2", {"repo": "banodoco/astrid-dev", "also": {"astrid-runtime": {"paths": ["a"]}}}),
+                    once(9303, "66/C-9", {"repo": "banodoco/astrid-dev", "also": {"astrid-app": {"paths": ["a"]}}}),
+                    once(9304, "66/C-3", {"repo": "banodoco/astrid-dev", "retry_after": "alpha-66-C-3-e1"})]
+        live = Live(text, comments=comments).verify(admitted_of(scope))
+        grant = d.grant_from_scope(scope, live)
+        # allowed: one repository, and a card of several admitted by name.
+        self.assertEqual(sorted(grant["cards"]), ["66/C-3", "66/C-9"])
+        # refused: `also` outside the assignment's repositories (C-2) and several repositories not named (C-1).
+        self.assertNotIn("66/C-2", grant["cards"])
+        self.assertNotIn("66/C-1", grant["cards"])
+
+    def test_one_named_ledger_is_one_ceiling_whatever_the_state_directory(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {d.SPEND_REGISTRY_ENV: str(Path(tmp) / "registry")}):
+            first, second = Path(tmp) / "state-a" / "ledger.json", Path(tmp) / "state-b" / "ledger.json"
+            d.bind_named_ledger("shared", first)
+            d.bind_named_ledger("shared", first)  # the same ledger again is the same ceiling
+            d.bind_named_ledger("other", second)  # another name is another ceiling
+            with self.assertRaisesRegex(ValueError, "would split its ceiling"):
+                d.bind_named_ledger("shared", second)
+            d.bind_named_ledger(None, second)  # a grant without a name has nothing to bind
+            with self.assertRaisesRegex(ValueError, "not a plain name"):
+                d.bind_named_ledger("../escape", first)
+
+    def test_the_grant_carries_the_named_ledger_and_n_kinds(self):
+        grant = d.grant_from_scope(scope_of(spend="ledger=alpha-ledger; deepseek_ceiling=5; paid_gpu=none; publication=none"),
+                                   dict(main="a" * 40, approvals={}))
+        self.assertEqual((grant["spend_ledger"], grant["n_kinds"], grant["deepseek_ceiling"]),
+                         ("alpha-ledger", ["ember", "deepseek-flash"], 5))
+
+
+class SpentApprovalsDoNotSuppressLaterOnesTests(unittest.TestCase):
+    """Finding 4: consumed rulings leave before conflict detection; an admitted one is re-verified until its attempt starts."""
+
+    def setUp(self):
+        self.scope = scope_of()
+        self.live = Live(comments=[approval(self.scope)])
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        for name, value in (("_main_snapshot", self.live.snapshot), ("_board_comments", lambda board: list(self.live.board)),
+                            ("host_identity", lambda: HOST)):
+            patcher = patch.object(d, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        types = patch.object(d, "load_workspace", return_value=SimpleNamespace(config=SimpleNamespace(board_type_extensions=TYPES)))
+        types.start()
+        self.addCleanup(types.stop)
+        self.spec = replace_spec()
+
+    def spend(self, approval_id, status="RUNNING"):
+        d.record(self.state, d.Job(self.spec, f"holder-{approval_id}", "muse", "m", None, ("a",), approval=str(approval_id)), status)
+
+    def approvals(self):
+        return d.verify_live_authority(d.admitted_tuple(self.scope), state_dir=self.state)["approvals"]
+
+    def test_a_used_retry_does_not_make_the_fresh_acceptance_of_the_same_card_ambiguous(self):
+        self.live.board += [once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}),
+                            once(9301, "66/C-1", {"accept_sha": "c" * 40})]
+        self.assertEqual(self.approvals(), {})  # two live rulings for one card: neither
+        self.spend(9300)
+        self.assertEqual(self.approvals(), {"66/C-1": dict(approval="9301", grant={"accept_sha": "c" * 40})})
+
+    def test_two_live_competing_grants_succeed_for_neither(self):
+        self.live.board += [once(9301, "66/C-1", {"accept_sha": "c" * 40}), once(9302, "66/C-1", {"accept_sha": "d" * 40})]
+        self.assertEqual(self.approvals(), {})
+        self.spend(9301)
+        self.assertEqual(self.approvals()["66/C-1"]["approval"], "9302")  # the other is the only live ruling left
+
+    def grant(self, *comments):
+        self.live.board += list(comments)
+        return d.grant_from_scope(self.scope, d.verify_live_authority(d.admitted_tuple(self.scope), state_dir=self.state))
+
+    def test_an_admitted_one_off_is_reverified_before_its_attempt_starts(self):
+        ruling_ = once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"})
+        grant = self.grant(ruling_)
+        spec = SimpleNamespace(lane="alpha", plan="66", card="C-1")
+        args = SimpleNamespace(state_dir=self.state)
+        self.assertEqual(d.check_live(args, grant, spec)["generation"], 1)  # still there: allowed
+        # edited, ambiguous or withdrawn before the first effect: refused.
+        self.live.board.remove(ruling_)
+        with self.assertRaisesRegex(d.AuthorityRefused, "withdrawn, edited or ambiguous"):
+            d.check_live(args, grant, spec)
+        self.live.board.append(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}))
+        self.live.board.append(once(9302, "66/C-1", {"retry_after": "alpha-66-C-1-e9"}))
+        with self.assertRaisesRegex(d.AuthorityRefused, "withdrawn, edited or ambiguous"):
+            d.check_live(args, grant, spec)
+        self.live.board.pop()
+        self.live.board[-1] = once(9300, "66/C-1", {"retry_after": "someone-else-e1"})
+        with self.assertRaisesRegex(d.AuthorityRefused, "withdrawn, edited or ambiguous"):
+            d.check_live(args, grant, spec)
+
+    def test_a_continuing_attempt_does_not_need_its_ruling_to_stand_but_cannot_be_spent_twice(self):
+        grant = self.grant(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}))
+        spec = SimpleNamespace(lane="alpha", plan="66", card="C-1")
+        args = SimpleNamespace(state_dir=self.state)
+        self.spend(9300, "RUNNING")  # the attempt started: its own receipt records the ruling
+        self.live.board.pop()        # the ruling is gone, but the worker is mid-attempt
+        self.assertEqual(d.check_live(args, grant, spec)["generation"], 1)
+        # A second pass can never admit it again: the receipt spent it.
+        self.live.board.append(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}))
+        self.assertEqual(self.approvals(), {})
 
 
 if __name__ == "__main__":
