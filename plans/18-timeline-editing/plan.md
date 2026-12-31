@@ -8,6 +8,8 @@
 
 **Owner:** [Release 21 · native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) orchestrator (appointment pending). The [Release Lead](../../releases/21.md#lanes) owns scope until handoff.
 
+**Target milestone:** 0.3
+
 **Estimate:** About 10–11 engineering days for Phase A plus two for optional A5, subject to the installed acceptance guard at RS1.
 
 **Waiting on:** R21 scope and launch, the published R20 engine and verified saving, decoder and undo receipts for the affected rows.

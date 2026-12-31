@@ -14,9 +14,11 @@
 
 **Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source review only, no executed tests or product qualification; selected release pins and actual fixtures must be refreshed, installed and recorded before implementation or acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
 
-**Review rounds:** Proposed maximum one RS1 and two final R rounds, independent of the authors. Confirm on scope acceptance.
+**Review rounds:** Proposed for owner acceptance — RS1 maximum 1 round. R maximum 2 rounds. Use independent reviewers. Confirm the limits before activation.
 
-**Run start:** Pending — see the [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) brief. Next: after owner acceptance, the named orchestrator verifies the actual branch bases, role, limits and launch before dispatch.
+**Run start:** Lane [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md): the brief records the owner's go, authority and limits.
+
+- **Check-ins:** [Lane schedule](../../releases/21/briefs/native-rust-runtime.md#check-ins). Parent every 15 minutes after launch until pause or closure. Worker schedule off. No timer for preparation.
 
 See the [plan-specific review](evidence/r21-scope.md) for findings and proof owed.
 

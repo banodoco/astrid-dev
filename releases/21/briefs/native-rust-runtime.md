@@ -26,11 +26,13 @@ The Python runtime is retired only through the recorded retirement path, after t
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [103 A native authoritative workspace runtime](../../../plans/103-native-workspace-runtime/plan.md) | 21 | `NR-1` needs Plan 100's contract (frozen in Release 20). The tenant-scoped storage, object-store, auth and realtime event-replay interfaces are defined and reviewed before NR-2. `NR-5` needs Release 20's `102`, and `NR-7` needs `101`. | `banodoco/astrid-runtime: release/21/plan-103`; `banodoco/astrid-agent: release/21/plan-103`; `banodoco/astrid-dev: release/21/plan-103` |
+| [103 A native authoritative workspace runtime](../../../plans/103-native-workspace-runtime/plan.md) | 21 | `NR-1` needs Plan 100's contract (frozen in Release 20). The tenant-scoped storage, object-store, auth and realtime event-replay interfaces are defined and reviewed before NR-2. `NR-5` needs Release 20's `102`, and `NR-7` needs `101`. | `banodoco/astrid-runtime: release/21/plan-103`; `banodoco/astrid-agent: release/21/plan-103`; `banodoco/astrid-app: release/21/plan-103`, `banodoco/astrid-dev: release/21/plan-103` |
 | [104 Provider-independent agent infrastructure](../../../plans/104-provider-independent-agents/plan.md) | 21 | `AG-1` needs Plan 100's contract; `AG-4` needs `AG-3` and Plan `103`. Kept off Release 22's critical path: the hosted work consumes `103`'s interfaces, not this plan. | `banodoco/astrid-agent: release/21/plan-104`; `banodoco/astrid-runtime: release/21/plan-104`; `banodoco/astrid-app: release/21/plan-104`; `banodoco/astrid-dev: release/21/plan-104` |
 | [18 Extensible timeline editing](../../../plans/18-timeline-editing/plan.md) | 21 | **Phase A only**, against the qualified Release 20 Rust+WASM engine. It needs Release 20 published; Phases B (25–40 engineering days) and C stay off the critical path and are not dispatched here. | `banodoco/astrid-agent: release/21/plan-18`; `banodoco/astrid-dev: release/21/plan-18` |
 
 Plan 103 owns the native store, task authority, watchdog, Rust writer and Python retirement. Plan 104 owns provider adapters and App session readback. Its Runtime session changes consume the landed 103 contract. Plan 18 owns Agent pack commands only. Reuse 54 SP-0a receipt fixtures in 103 and 105.
+
+Plan 103 owns the [pin sequence](../../21.md#branches) through the App. The Lead verifies the installer against an aligned candidate and orders all later lock updates. Keep release publication under the Lead and owner.
 
 ## Queue
 
@@ -43,7 +45,7 @@ Plan 103 owns the native store, task authority, watchdog, Rust writer and Python
 **Option:** hosted with one supervised [managed dispatcher](../../../docs/task-dispatch.md#managed-projects), subject to approval. The S orchestrator owns writer identity, migration, pins and the order of integrations. No per-plan managers. Read the [handoff](../handoff.md) before activation.
 
 - **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). The lane is `prepared`: nothing starts until the owner names the orchestrator, records `**Opened:**` on [Release 21](../../21.md), confirms Release 20 has published with `102 R` and the `101` native controller, and sends the launch. Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability, and update the existing board with artifact hashes, product pins, pending external dependencies and the recovery owner.
-- **Dispatch.** Follow the [dispatcher procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) after the owner launches. With the R21-0 rewrites and prerequisites verified, prove one supervised admission first. NR-1, AG-1 and A0 can run together within approved capacity. FR-1 can substitute or follow when a slot opens. Serialize the CLI surface edits in FR-1 and A1–A3. NR-1 and its independent interface review precede NR-2. AG-3 can test adapters in isolation. AG-4 waits for 103.
+- **Dispatch.** Follow the [dispatcher procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) after the owner launches. With the R21-0 rewrites and prerequisites verified, prove one supervised admission first. NR-1, AG-1 and A0 can run together within approved capacity. FR-1 can substitute or follow when a slot opens. FR-1 is SDK and rendering only. After the pack review serialize the CLI edits in FR-2 and A1–A3. NR-1 and its independent interface review precede NR-2. AG-3 can test adapters in isolation. AG-4 waits for 103.
 - **Proof.** The orchestrator verifies each focused case on the merged task tree, runs the runtime with Python and Node absent from the path, and proves the integrated candidate on the installed environment. The retirement proof is that the Python path is gone rather than bypassed. Give the release qualifier the exact pins and claims for headless operation, migration, recovery and provider failure.
 - **Reviews.** One RS1 per plan. Review the four 103 interfaces with the R22 consumer before NR-2. Allow at most two final rounds for each of 103 and 104 and one for 18. Respect lower approved limits. Refresh affected proof when pins change.
 - **Merges.** Use the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). The orchestrator integrates tasks. The Lead lands 103 before the dependent 104 integration. Phase A can land independently after its own proofs. Forward-merge the combined candidate and replay all three journeys before qualification.
@@ -54,6 +56,7 @@ Plan 103 owns the native store, task authority, watchdog, Rust writer and Python
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
 | Parent check-in | 15 min after launch, parent only | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
+| Hourly report | 60 min after launch, on the parent wake | STATUS and unresolved decisions to the Lead | Lane closes or pauses |
 | Programmatic dispatch | Off, schedule pending approval | Dedicated R21 host and state held by the appointed dispatcher | Stop on pause, revocation or expiry |
 | Zoom-out | off | none | — |
 

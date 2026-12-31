@@ -1,6 +1,6 @@
 # Tasks — Provider-independent agent infrastructure
 
-**R21-0.** After scope acceptance, the [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) orchestrator rewrites these cards against the locked scope before dispatch. Pin product heads, exact file allowances, inputs, tests, routes and review limits. [Run start](inputs.md#planning-evidence) remains pending.
+**R21-0.** After scope acceptance, the [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) orchestrator rewrites these cards against the locked scope before dispatch. Pin product heads, exact file allowances, inputs, tests, routes and review limits. The [lane go](inputs.md#planning-evidence) remains pending.
 
 [Plan](plan.md) · [Inputs](inputs.md)
 
@@ -12,7 +12,7 @@
 | AG-2 Define portable checkpoint and adapter contract | X | AG-1 | Session/capability schemas, authorization and retention design | Explicit provider limits, revocation and resume semantics; negative fixture designs. | [ ] |
 | RS1 Review stop — contract/ownership before implementation (at most 1 round) | S | AG-2 | read-only | Independent critique of source, authority, parity/negative evidence and overlap; resolve findings before downstream tasks. | [ ] rounds used: 0 of 1 |
 | AG-3 Implement independent provider adapters and recovery | X | AG-2, RS1 | Agent adapters with isolated session fixtures | Two distinct adapters; admitted work survives agent loss or safely settles; no duplicate effects. | [ ] |
-| AG-4 Integrate native session authority and UI | X | AG-3, Plan 103 | Session integration over 103, existing ACP and App client adapters | Drop the provider after admission, restart Runtime and refuse stale grants. Resume under a fresh grant with one effect and one receipt visible in the App. | [ ] |
+| AG-4 Integrate native session authority and UI | X | AG-3, Plan 103 | Session integration over 103, existing ACP and App client adapters | Reject unsupported presentation without claiming a window opened. Drop the provider after admission, restart Runtime and refuse stale grants. Resume under a fresh grant with one effect and one receipt visible in the App. | [ ] |
 | AG-5 Qualify real handoff and failure cases | N | AG-4 | Installed provider journeys, controlled CPU fixture | Real project handoff and replacement proof, provider portability limits and no unintended spend. | [ ] |
 | R Review rounds (at most 2 rounds, pending owner acceptance) | S | AG-5 | read-only | Review exact integrated candidate, claims, tests, limits and retained authority per [run contract](../../agent/shared/run-contract.md#review-and-promotion-boundaries); findings become bounded rows. | [ ] rounds used: 0 of 2 |
 

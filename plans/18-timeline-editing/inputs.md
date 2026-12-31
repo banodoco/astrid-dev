@@ -14,9 +14,11 @@
 
 **Proof and limits:** Require A4 on Linux CPU against the real Runtime and a replay on the integrated candidate. [Completion](plan.md#completion) includes a stale batch and disjoint function retry. A source comparison gives no installed or cross-platform credit.
 
-**Review rounds:** Propose at most one RS1 and one R, both independent, for this slice. Confirm with the owner before dispatch.
+**Review rounds:** Proposed for owner acceptance — RS1 maximum 1 round. R maximum 1 round. Use independent reviewers. Confirm the limits before activation.
 
-**Run start:** Pending — [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md). Next: the orchestrator verifies the authorized opening, go, pins and review limits.
+**Run start:** Lane [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md): the brief records the owner's go, authority and limits.
+
+- **Check-ins:** [Lane schedule](../../releases/21/briefs/native-rust-runtime.md#check-ins). Parent every 15 minutes after launch until pause or closure. Worker schedule off. No timer for preparation.
 
 See the [plan-specific review](evidence/r21-scope.md) for findings and proof owed.
 
@@ -33,4 +35,4 @@ The design decisions below explain Phase A. The R21 release page governs placeme
 
 ## Source identities
 
-Use the [inspection references](../../releases/21/evidence/scoping/preparation.md#source-comparison). At R21-0 verify the actual Plan 63 CC-4 and CC-13/14 outcomes, 121 decoder and RS1, R20 engine, Agent pack and R21 test fixture. Stop only the consumer of a missing input.
+Use the [inspection references](../../releases/21/evidence/scoping/preparation.md#source-comparison). At R21-0 record the R20 engine, Agent pack and R21 fixture. Match [Plan 121](../121-timeline-commit-contract/tasks.md) DS-4, CC-4/4b and RS1 for decoder, wire and writer identity. Require CC-13-14 for the inverse, PC-1 for installed parity and a disposition of blocking review findings. Cross-check [Plan 63](../63-dependable-saving/tasks.md) CC-4 and CC-13/14 as consumers. Stop only the consumer of a missing input.
