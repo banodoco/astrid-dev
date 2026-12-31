@@ -221,6 +221,85 @@ class DispatchAcceptTests(unittest.TestCase):
         self.assertEqual(d.continued_acceptance(self.permit, dict(status="READY-PROOF")), {})
         self.assertEqual(d.continued_acceptance(dict(self.permit, allowed_repos=[self.spec.repo]), self.status()), self.grant)
 
+    def unrelated(self, kind):
+        """A new, valid ruling B for the same card, arriving while A's acceptance is still proving."""
+        key = f"{self.spec.plan}/{self.spec.card}"
+        if kind == "short":  # `{"retry_after": holder}` enters overlays and approvals, never cards
+            self.permit.update(cards={}, overlays={key: {"retry_after": "worker"}}, approvals={key: "9302"},
+                               oneoffs={key: {"retry_after": "worker"}})
+        else:                # a whole B that would win the card lookup ahead of A's saved grant
+            other = dict(self.grant, accept_sha="e" * 40)
+            self.permit.update(cards={key: other}, overlays={}, approvals={key: "9302"}, oneoffs={key: other})
+        self.args.execute.write_text(json.dumps(self.permit))
+
+    def test_a_proving_acceptance_finishes_under_its_own_grant_beside_an_unrelated_fresh_ruling(self):
+        for kind in ("short", "whole"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                self.synthetic()
+                self.spent()
+                self.ruling("9301")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    d.tick(self.args)
+                before = self.status()
+                self.assertEqual((before["status"], before["consumed"], before["accept_grant"]),
+                                 ("PROVING", ["9300", "9301"], self.grant))
+                self.unrelated(kind)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    d.tick(self.args)
+                row = self.status()
+                self.assertEqual((row["status"], row["consumed"], row["accept_grant"]),
+                                 ("ACCEPTED", ["9300", "9301"], self.grant))     # A's, and only A's, ids
+                self.assertEqual((self.clean.call_count, self.invoke.call_count), (1, 1))   # nothing pushed or accepted twice
+                self.assertEqual(d.consumed_approvals(self.args.state_dir), {"9300", "9301"})  # B is still unspent
+                self.assertEqual(self.invoke.call_args.args[2][:2], [self.spec.plan, self.spec.card])
+                self.assertNotIn("e" * 40, json.dumps(self.invoke.call_args.args[2]))        # never B's head
+
+    def test_a_bound_proving_acceptance_finishes_under_its_own_grant_with_its_receipt_bytes_untouched(self):
+        for kind in ("short", "whole"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                self.synthetic()
+                folder, holder = self.args.state_dir, "worker"
+                target = folder / "worker.json"
+                row = json.loads(target.read_text())
+                d.save(target, dict(row, status="RECONCILE", approval="9300", consumed=["9300"]))
+                original = target.read_bytes()
+                sidecar = d.binding_path(folder, holder)
+                d.save(sidecar, dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=hashlib.sha256(original).hexdigest(),
+                                     plan=row["plan"], card=row["card"], lane=row["lane"], holder=holder, repo=row["repo"],
+                                     branch=f"task/{row['plan']}/{row['card']}", base_sha=row["base_sha"], head_sha=row["head_sha"],
+                                     selectors=row["selectors"], run_id=9, run_attempt=1, run_url=self.run_url,
+                                     proof_event="workflow_dispatch", status="READY-PROOF", comment=row["comment"]))
+                self.ruling("9301")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    d.tick(self.args)
+                self.unrelated(kind)
+                with contextlib.redirect_stderr(io.StringIO()):
+                    d.tick(self.args)
+                bound = json.loads(sidecar.read_text())
+                self.assertEqual((bound["status"], bound["consumed"], bound["accept_grant"]),
+                                 ("ACCEPTED", ["9300", "9301"], self.grant))
+                self.assertEqual((self.clean.call_count, self.invoke.call_count), (1, 1))
+                self.assertEqual(target.read_bytes(), original)
+                self.assertIsNotNone(d.read_binding(folder, d.receipts(folder)[0]))
+                self.assertEqual(d.consumed_approvals(folder), {"9300", "9301"})
+
+    def test_an_integrating_acceptance_stays_blocked_beside_any_fresh_ruling(self):
+        """An acceptance cut short may have written: it waits for a readback and is never replayed or re-admitted."""
+        self.synthetic()
+        self.spent(status="INTEGRATING", accept_grant=self.grant)
+        self.ruling("9301")
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        self.assertEqual((self.status()["status"], self.clean.call_count, self.invoke.call_count), ("INTEGRATING", 0, 0))
+        self.unrelated("whole")
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        self.assertEqual((self.status()["status"], self.clean.call_count, self.invoke.call_count), ("INTEGRATING", 0, 0))
+        self.assertEqual(d.consumed_approvals(self.args.state_dir), {"9300"})
+        self.assertEqual(d.continued_acceptance(self.permit, self.status()), {})
+
     def test_an_external_binding_keeps_its_receipt_bytes_and_carries_the_consumed_ids_in_its_sidecar(self):
         self.synthetic()
         holder, folder = "worker", self.args.state_dir
