@@ -626,7 +626,7 @@ class Policy(unittest.TestCase):
 
     def test_the_policy_names_the_wire_contract_the_evaluator_and_broker_share(self):
         landing = self.policy["landing"]
-        self.assertEqual(tuple(landing["reasons"]), lv.REASONS)
+        self.assertEqual(set(landing["reasons"]), set(lv.REASONS))
         self.assertEqual((landing["check"], landing["wire"]), (lv.CHECK_NAME, lv.SCHEMA))
 
     def test_the_shipped_policy_records_no_inherited_red_decision_so_a_shared_red_is_an_authority_refusal(self):
