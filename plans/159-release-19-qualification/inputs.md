@@ -4,13 +4,13 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — `$0` pre-freeze preparation authorized by owner on 31 Dec 2026 ([#5140/8246233937](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8246233937)); plan approval, dedicated Qualifier `Run start`, freeze, hardware grant and publication go remain owner-gated.
+**Scope decision:** Pending — `$0` pre-freeze preparation authorized by owner on 31 Dec 2026 ([#5140/8246233937](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8246233937)); plan approval, dedicated Qualifier `Run start`, freeze, hardware grant and publication go remain owner-gated. Next: `@peteromallet` approves Plan 159 and Qualifier `Run start` before Release 19 freeze.
 
 **Prior art:** [Release 18 decisions](../../releases/18/decisions.md), [Release 18 checks](../../releases/18/checks.md), [Release 18 retrospective](../../releases/18/retrospective.md), [Plan 124 checks](../124-release-17-qualification/checks.md), [Release 19 qualification gates](../../releases/19/qualification.md), [release qualification workstream](../../agent/shared/workstreams/release-qualification.md) and [qualification template](../../templates/project/qualification/template.toml).
 
 **Approach:** One evidence home (`releases/19/evidence/qualification/` + [checks.md](checks.md)), reusing served Release 18 by-ID comparators (`env/baseline-diff.py`, `scripts/ci_compare.py`), `journey.yml` install/update/rollback, and existing Molten/Steerable-Motion witness run-sheets. Anticipate Release 18 retrospective delays (`releases/18/retrospective.md:11,23-40`) before freeze instead of discovering them after cut; never rebuild a full matrix against moving plan heads.
 
-**Challenge:** Pending — pre-freeze preparation draft submitted for owner approval; independent review of any new qualification harness card follows `release-qualification.md`.
+**Challenge:** Pending — pre-freeze preparation draft submitted for owner approval; independent review of any new qualification harness card follows `release-qualification.md`. Next: `@peteromallet` reviews this pre-freeze draft, and any new harness card runs independent review before dispatch.
 
 **Proof and limits:** Pre-freeze preparation is strictly `$0` and read-only over product code. No new paid capacity, GPU spend, hardware access, freeze or publication authority is granted. Every PASS requires an exact candidate tuple, command, venue and receipt; unrun/skipped rows stay visibly unqualified.
 
