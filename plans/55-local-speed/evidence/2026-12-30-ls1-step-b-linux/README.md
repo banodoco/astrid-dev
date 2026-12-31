@@ -26,9 +26,9 @@ CAS output storage, each timed.
 | `modal-runner.py` | Modal launcher. One image with all pins; `preflight` (CPU), `measure_image` (T4), `measure_video` (T4). `max_containers=1`; GPU released in `finally`. |
 | `driver.py` | In-container driver: boots ComfyUI, starts the **product** `runtime_protocol.daemon.RuntimeDaemon`, registers the **product** `GenericPackHost` + `RuntimeProtocolClient`, writes the throwaway pack, runs the cells, times each phase, reads the Runtime's own lifecycle events, prints one JSON document. |
 | `caller.py` | Throwaway caller over the product generated client `astrid_runtime_client.WorkspaceClient`: `admit_task` (**create**) → wait → `get_object` + hash (**fetch**). Runs both in-process ("Python SDK start") and as a fresh interpreter ("native command-line start"). |
-| `comfy_runner.py` | The throwaway pack's command: submits the named UI workflow to the real ComfyUI, waits, fetches media, writes `media/out.<ext>` + `manifest.json`. |
+| `comfy_runner.py` | The throwaway pack's command: converts the named UI workflow to ComfyUI **API** format (driven by the live server's `/object_info`, so widgets take their real input names) and POSTs it to the real ComfyUI, waits, fetches media, writes `media/out.<ext>` + `manifest.json`. |
 | `workflow-sd15.json`, `workflow-wan21-t2v.json` | The image (SD 1.5) and video (Wan 2.1 T2V) UI workflows, reused from the LS-14 evidence dirs. |
-| `launch.sh` | The detached launch chain (`preflight → image → video`). |
+| `launch.sh` | The detached launch chain (`preflight → image → video → image2`), with a credential probe and up-to-3 retries per step. |
 | `raw/` | Verbatim container output: `image.json`, `video.json` (and copies of the logs) once the run completes. |
 
 ### Pins used (and one deliberate deviation)
@@ -56,14 +56,17 @@ comment.
 ```sh
 cd /home/ec2-user/ls1b-scratch
 setsid nohup ./launch.sh > chain.log 2>&1 &
-# launch.sh runs, in order:
-#   omp-modal-python modal-runner.py --preflight-only                 > preflight.log 2>&1
-#   omp-modal-python modal-runner.py --facet image --out raw/image.json > run-image.log 2>&1
-#   omp-modal-python modal-runner.py --facet video --out raw/video.json > run-video.log 2>&1
+# launch.sh execs all its output (appended) into chain.log, then runs, in order:
+#   run_step preflight omp-modal-python modal-runner.py --preflight-only
+#   run_step image    omp-modal-python modal-runner.py --facet image --out raw/image.json
+#   run_step video    omp-modal-python modal-runner.py --facet video --out raw/video.json
+#   run_step image2   omp-modal-python modal-runner.py --facet image --out raw/image2.json
+# each run_step probes Modal credentials first and retries up to 3 times.
 ```
 
-Scratch dir: `/home/ec2-user/ls1b-scratch`. Logs: `preflight.log`, `run-image.log`,
-`run-video.log`, `chain.log` there. Evidence dir: this directory.
+Scratch dir: `/home/ec2-user/ls1b-scratch`. All chain output is appended to `chain.log` there
+(the per-facet `preflight.log`/`run-*.log` files are stale from the first launch attempt).
+Evidence dir: this directory.
 
 **Collect the JSON:** on completion, copy `raw/image.json`, `raw/video.json` and the three logs
 into `raw/`:
@@ -161,36 +164,30 @@ Both inside the ≈USD 3 per-run sub-cap and the shared USD 50 window.
 **Not yet re-run.** A re-run with the fix needs ≈32 min (image) plus up to ≈50 min (video) of T4 and
 is left to the next tick; no phase number in this file is claimed until it is collected.
 
-## Result — 2026-12-31 02:27Z re-run: NO-RESULT #2 (harness defect, UI-format prompt)
+| 31 Dec 02:27–02:59 | Re-run with the `/root` fix: `preflight` passed, image facet returned **NO-RESULT #2** (`raw/image.json`, 19,852 bytes) — see below. ≈USD 0.35 of T4. |
 
-The `/root` fix worked: this run's image facet (`raw/image.json`, 19,852 bytes, completed 02:59Z) had
-its tasks **admitted and claimed** (`task.admitted`/`task.claimed` at 02:29:21Z) and the pack command
-ran to the point of submitting to ComfyUI. But **every cell failed at execution** — `execution`,
-`settle` and `fetch+hash` are `0` for all five cells, and the ComfyUI server log ends with:
+## Result — 2026-12-31 02:59Z image facet: NO-RESULT #2 (harness defect, ≈USD 0.35 of T4)
 
-```text
-File "/opt/ComfyUI/app/node_replace_manager.py", line 65, in apply_replacements
-  if "class_type" not in node_struct or "inputs" not in node_struct:
-TypeError: argument of type 'int' is not iterable
-```
+`raw/image.json` shows ComfyUI booted and served `/object_info` (960 classes, T4 up), but every cell
+was unserved: `comfy_runner.py` POSTed the **UI/graph** workflow JSON (`last_node_id`/`nodes`/`links`)
+verbatim to ComfyUI's API-format `/prompt`, which rejected it with `TypeError: argument of type 'int'
+is not iterable`. No product phase number was claimed.
 
-**Cause.** The throwaway `comfy_runner.py` (the pack's command) loads `workflow-sd15.json` — a
-ComfyUI **UI/graph** document, top level `last_node_id`/`last_link_id`/`nodes`/`links`/… — and POSTs
-it verbatim as `{"prompt": workflow}` to ComfyUI's `/prompt`, which wants the **API format** (a map of
-`{node_id: {class_type, inputs}}`). ComfyUI's `apply_replacements` then iterates the UI document's
-top-level values, hits the integer `last_node_id`, and raises. No product code is involved on this
-path; the throwaway pack command is malformed.
+**Fix (applied in this directory).** `comfy_runner.py` now converts the UI document to ComfyUI **API**
+format before POSTing, driven by the **live server's `/object_info`** schema
+(`vibecomfy.ingest.normalize.normalize_to_api` with a `vibecomfy.schema.provider.TargetSchemaProvider`
+built from that payload), so every widget — including those the newer ComfyUI frontend no longer lists
+as node inputs — takes its real input name. A schema-less conversion would leave `EmptyLatentImage` as
+`widget_0/1/2`, which ComfyUI rejects as missing required inputs, so the live schema is required.
+Fallbacks: schema-less `normalize_to_api`, then ComfyUI's own converter. The result is reduced to
+ComfyUI's exact API form `{id: {class_type, inputs}}`.
 
-**Not a product failure.** The measured product phases that did run — `create` 8–22 ms and `claim`
-33–126 ms, cross-checked against the Runtime's own `task.admitted`/`task.claimed` events — show the
-control plane is healthy. `execution`/`settle` were never reached, so **no product phase number is
-claimed** here.
+**CPU preflight guard.** `modal-runner.py`'s `preflight` now boots ComfyUI on CPU, runs the harness's
+own `comfy_runner._to_api_graph` for **both** workflows, asserts each is a non-empty API graph with no
+unnamed `widget_N` inputs, and has ComfyUI validate the converted image prompt via `/prompt` — so a
+broken conversion fails on CPU before any GPU is spent. Preflight output (2026-12-31T03:37Z):
+`conversion_rc 0`, `object_info_classes 960`, image 7 nodes / video 11 nodes, `unnamed_widget_inputs []`
+for both, `prompt_accepted true`.
 
-**Fix owed (next tick).** Ship API-format workflow JSONs (or convert `nodes`/`links` → the API graph
-in `comfy_runner.py`) before the next run. The video facet (started 02:59Z) fails identically and was
-stopped at 03:02Z to avoid spend.
-
-**Cost.** Image facet ≈32 min T4 ≈ USD 0.32 (ComfyUI boot 22.2 s, then the four failed cells); the
-video facet was stopped ≈3 min in ≈ USD 0.03. Total this re-run ≈ USD 0.35, inside the ≈ USD 3
-per-run sub-cap and the shared USD 50 window. Running total for the whole step-(b) exercise
-≈ USD 0.68.
+**Re-run.** Chain relaunched 2026-12-31T03:36Z (`launch.sh`, `preflight → image → video → image2`);
+results are collected on the next tick.
