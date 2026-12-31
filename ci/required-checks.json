@@ -9,10 +9,26 @@
   "landing": {
     "check": "landing / no-regressions",
     "wire": "landing-verdict/v1",
-    "branches": ["^release/[0-9]+/main$"],
-    "reasons": ["ok", "waiting_for_evidence", "stale_base", "new_failure", "missing_coverage", "hard_gate", "authority"],
-    "candidate_events": ["pull_request", "push", "workflow_dispatch"],
-    "base_events": ["push"],
+    "branches": [
+      "^release/[0-9]+/main$"
+    ],
+    "reasons": [
+      "ok",
+      "waiting_for_evidence",
+      "stale_base",
+      "new_failure",
+      "missing_coverage",
+      "hard_gate",
+      "authority"
+    ],
+    "candidate_events": [
+      "pull_request",
+      "push",
+      "workflow_dispatch"
+    ],
+    "base_events": [
+      "push"
+    ],
     "entry_fields": {
       "workflow_file": "The workflow a job belongs to (required). A job is read only from a run of this workflow, never by name alone.",
       "candidate_events": "The triggers a candidate job may be read from, in preference order; default `landing.candidate_events`, or `[pull_request]` for a `scope: candidate` job.",
@@ -31,12 +47,34 @@
       "qualification_only": "Not required for PR landing. Release qualification against the served release and the post-merge push comparison own it."
     },
     "inherited_red": {
-      "allowed_classes": ["completed_base_failure"],
+      "allowed_classes": [
+        "completed_base_failure"
+      ],
       "decision": [
-        { "repository": "banodoco/astrid-agent", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" },
-        { "repository": "banodoco/astrid-runtime", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" },
-        { "repository": "banodoco/astrid-app", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" },
-        { "repository": "banodoco/VibeComfy", "base_ref": "release/19/main", "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847", "scope": "completed_base_failure" }
+        {
+          "repository": "banodoco/astrid-agent",
+          "base_ref": "release/19/main",
+          "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847",
+          "scope": "completed_base_failure"
+        },
+        {
+          "repository": "banodoco/astrid-runtime",
+          "base_ref": "release/19/main",
+          "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847",
+          "scope": "completed_base_failure"
+        },
+        {
+          "repository": "banodoco/astrid-app",
+          "base_ref": "release/19/main",
+          "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847",
+          "scope": "completed_base_failure"
+        },
+        {
+          "repository": "banodoco/VibeComfy",
+          "base_ref": "release/19/main",
+          "authority": "https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8262086847",
+          "scope": "completed_base_failure"
+        }
       ],
       "scope": "A list of exact entries {repository, base_ref, authority, scope}: `scope` is `completed_base_failure`, `repository` and `base_ref` name exactly where it applies (one entry per repository and release branch) and `authority` cites the recorded decision. Null, a truthy string, an entry with other keys or a blank field, or an entry for another repository or base ref covers nothing.",
       "note": "Recorded by the owner's ruling banodoco/astrid-dev#5140 (issuecomment-8262086847): for release/19/main only, `completed_base_failure` is approved separately for each of the four product repositories. Release 20 and later branches, and any other repository, have no decision until the owner records one, and a failure the base also had is then an `authority` refusal, never an automatic waiver. A decision is judged only once coverage, freshness and new failures are settled."
@@ -51,89 +89,538 @@
       "ceiling": "ci/agent-ceiling.tsv",
       "explained_missing": [],
       "checks": [
-        { "class": "hard", "workflow_file": "ci.yml", "job": "fast checks" },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "boundary" },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "engine deps" },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "landing reference", "scope": "candidate", "checkout": false },
-        { "class": "hard", "workflow_file": "execution-size.yml", "job": "execution-size", "scope": "candidate" },
-        { "class": "hard", "workflow_file": "windows-install-guard.yml", "job": "Fresh Windows install \\(long paths (off|on), long user name, TLS, private DACL\\)", "scope": "candidate", "path_filtered": true },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "unit shard [0-9]+ / 32 \\(ubuntu-latest\\)", "family": "unit", "expect": 32, "evidence": "pytest" },
-        { "class": "hard", "workflow_file": "chat.yml", "job": "chat", "expect": 1 },
-        { "class": "hard", "workflow_file": "windows-journey.yml", "job": "Windows task host journey \\((powershell|pwsh)\\.exe\\)", "expect": 2 },
-        { "class": "comparable", "workflow_file": "windows-runtime-retention.yml", "job": "windows-runtime-retention", "family": "windows-runtime-retention", "expect": 1, "evidence": "auto", "path_filtered": true, "base_events": ["push", "workflow_dispatch"] },
-        { "class": "aggregate", "workflow_file": "ci.yml", "job": "unit" },
-        { "class": "aggregate", "workflow_file": "ci.yml", "job": "unit test durations \\(merged\\)" },
-        { "class": "qualification_only", "workflow_file": "ci.yml", "job": "darwin native" },
-        { "class": "qualification_only", "workflow_file": "ci.yml", "job": "windows-native-and-installer" },
-        { "class": "qualification_only", "workflow_file": "ci.yml", "job": "release wheel / Python 3\\.1[12]" },
-        { "class": "qualification_only", "workflow_file": "chat.yml", "job": "windows-launchers" },
-        { "class": "qualification_only", "workflow_file": "lanes.yml", "job": "(integration shard [0-9]+ / 4|opt-in|installed wheel)" },
-        { "class": "qualification_only", "workflow_file": "task-stall-diagnostics.yml", "job": "compare-task-host" },
-        { "class": "qualification_only", "workflow_file": "journey.yml", "job": "(config|journey.*|release2.*|m4_4b_local|failure_modes.*|update_rollback|Journey evidence \\(exact tuple\\))" },
-        { "class": "qualification_only", "workflow_file": "focused-proof.yml", "job": "proof" },
-        { "class": "qualification_only", "workflow_file": "row4-agent-writes-open.yml", "job": "proof" },
-        { "class": "qualification_only", "workflow_file": "cr9-joined-editor-proof.yml", "job": "joined-editor" }
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "fast checks"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "boundary"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "engine deps"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "landing reference",
+          "scope": "candidate",
+          "checkout": false
+        },
+        {
+          "class": "hard",
+          "workflow_file": "execution-size.yml",
+          "job": "execution-size",
+          "scope": "candidate"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "windows-install-guard.yml",
+          "job": "Fresh Windows install \\(long paths (off|on), long user name, TLS, private DACL\\)",
+          "scope": "candidate",
+          "path_filtered": true
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "unit shard [0-9]+ / 32 \\(ubuntu-latest\\)",
+          "family": "unit",
+          "expect": 32,
+          "evidence": "pytest"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "chat.yml",
+          "job": "chat",
+          "expect": 1
+        },
+        {
+          "class": "hard",
+          "workflow_file": "windows-journey.yml",
+          "job": "Windows task host journey \\((powershell|pwsh)\\.exe\\)",
+          "expect": 2
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "windows-runtime-retention.yml",
+          "job": "windows-runtime-retention",
+          "family": "windows-runtime-retention",
+          "expect": 1,
+          "evidence": "auto",
+          "path_filtered": true,
+          "base_events": [
+            "push",
+            "workflow_dispatch"
+          ]
+        },
+        {
+          "class": "aggregate",
+          "workflow_file": "ci.yml",
+          "job": "unit"
+        },
+        {
+          "class": "aggregate",
+          "workflow_file": "ci.yml",
+          "job": "unit test durations \\(merged\\)"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "ci.yml",
+          "job": "darwin native"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "ci.yml",
+          "job": "windows-native-and-installer"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "ci.yml",
+          "job": "release wheel / Python 3\\.1[12]"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "chat.yml",
+          "job": "windows-launchers"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "lanes.yml",
+          "job": "(integration shard [0-9]+ / 4|opt-in|installed wheel)"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "task-stall-diagnostics.yml",
+          "job": "compare-task-host"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "journey.yml",
+          "job": "(config|journey.*|release2.*|m4_4b_local|failure_modes.*|update_rollback|Journey evidence \\(exact tuple\\))"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "focused-proof.yml",
+          "job": "proof"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "row4-agent-writes-open.yml",
+          "job": "proof"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "cr9-joined-editor-proof.yml",
+          "job": "joined-editor"
+        }
       ]
     },
     "banodoco/astrid-runtime": {
       "ceiling": "ci/runtime-ceiling.tsv",
       "explained_missing": [],
       "checks": [
-        { "class": "hard", "workflow_file": "ci.yml", "job": "boundary", "artifacts": [{"match": "^test-results-boundary$", "format": "junit", "files": "*.xml"}] },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "typescript-client" },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "landing reference", "scope": "candidate", "checkout": false },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "unit \\((ubuntu|macos)-latest\\)", "family": "unit", "expect": 2, "evidence": "auto", "artifacts": [{"match": "^test-results-unit-all-(?P<os>ubuntu|macos)-latest$", "format": "junit", "files": "*.xml", "job": "unit ({os}-latest)"}] },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "darwin-native", "family": "darwin-native", "expect": 1, "evidence": "auto", "artifacts": [{"match": "^test-results-darwin-native$", "format": "junit", "files": "*.xml"}] },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "host-spawn \\((ubuntu|macos|windows)-latest\\)", "family": "host-spawn", "expect": 3, "evidence": "auto", "artifacts": [{"match": "^test-results-host-spawn-all-(?P<os>ubuntu|macos|windows)-latest$", "format": "junit", "files": "*.xml", "job": "host-spawn ({os}-latest)"}] },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "sandbox-process-control", "family": "sandbox-process-control", "expect": 1, "evidence": "auto" },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "portability-lifecycle \\((ubuntu|macos)-latest\\)", "family": "portability-lifecycle", "expect": 2, "evidence": "auto", "artifacts": [{"match": "^test-results-portability-lifecycle-all-(?P<os>ubuntu|macos)-latest$", "format": "junit", "files": "*.xml", "job": "portability-lifecycle ({os}-latest)"}] },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "windows-realm-publication", "family": "windows-realm-publication", "expect": 1, "evidence": "auto", "artifacts": [{"match": "^test-results-windows-realm-publication$", "format": "junit", "files": "*.xml"}] },
-        { "class": "qualification_only", "workflow_file": "nightly.yml", "job": "integration" },
-        { "class": "qualification_only", "workflow_file": "focused-proof.yml", "job": "proof" }
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "boundary",
+          "artifacts": [
+            {
+              "match": "^test-results-boundary$",
+              "format": "junit",
+              "files": "*.xml"
+            }
+          ]
+        },
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "typescript-client"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "landing reference",
+          "scope": "candidate",
+          "checkout": false
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "unit \\((ubuntu|macos)-latest\\)",
+          "family": "unit",
+          "expect": 2,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^test-results-unit-all-(?P<os>ubuntu|macos)-latest$",
+              "format": "junit",
+              "files": "*.xml",
+              "job": "unit ({os}-latest)"
+            }
+          ]
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "darwin-native",
+          "family": "darwin-native",
+          "expect": 1,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^test-results-darwin-native$",
+              "format": "junit",
+              "files": "*.xml"
+            }
+          ]
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "host-spawn \\((ubuntu|macos|windows)-latest\\)",
+          "family": "host-spawn",
+          "expect": 3,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^test-results-host-spawn-all-(?P<os>ubuntu|macos|windows)-latest$",
+              "format": "junit",
+              "files": "*.xml",
+              "job": "host-spawn ({os}-latest)"
+            }
+          ]
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "sandbox-process-control",
+          "family": "sandbox-process-control",
+          "expect": 1,
+          "evidence": "auto"
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "portability-lifecycle \\((ubuntu|macos)-latest\\)",
+          "family": "portability-lifecycle",
+          "expect": 2,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^test-results-portability-lifecycle-all-(?P<os>ubuntu|macos)-latest$",
+              "format": "junit",
+              "files": "*.xml",
+              "job": "portability-lifecycle ({os}-latest)"
+            }
+          ]
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "windows-realm-publication",
+          "family": "windows-realm-publication",
+          "expect": 1,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^test-results-windows-realm-publication$",
+              "format": "junit",
+              "files": "*.xml"
+            }
+          ]
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "nightly.yml",
+          "job": "integration"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "focused-proof.yml",
+          "job": "proof"
+        }
       ]
     },
     "banodoco/astrid-app": {
       "ceiling": "ci/app-ceiling.tsv",
-      "explained_missing": [],
+      "explained_missing": [
+        {
+          "family": "vitest",
+          "id": "src/tools/video-editor/commands/trackLabelCapture.test.ts::portable parent track label capture refuses non-JSON authored input Wed Dec 30 2026 22:30:14 GMT+0000 (Coordinated Universal Time)"
+        }
+      ],
       "checks": [
-        { "class": "hard", "workflow_file": "test.yml", "job": "boundary" },
-        { "class": "hard", "workflow_file": "test.yml", "job": "release-guard", "when_present": true },
-        { "class": "hard", "workflow_file": "test.yml", "job": "landing reference", "scope": "candidate", "checkout": false },
-        { "class": "hard", "workflow_file": "dockerfile-check.yml", "job": "Dockerfile checks" },
-        { "class": "hard", "workflow_file": "p61-workflow-pins.yml", "job": "workflow-pins", "scope": "candidate", "path_filtered": true },
-        { "class": "hard", "workflow_file": "public-vision.yml", "job": "vision-content", "scope": "candidate", "path_filtered": true },
-        { "class": "hard", "workflow_file": "public-vision.yml", "job": "home-apple-webkit", "scope": "candidate", "path_filtered": true },
-        { "class": "hard", "workflow_file": "p61-startup.yml", "job": "startup", "scope": "candidate", "path_filtered": true },
-        { "class": "hard", "workflow_file": "p61-c4-readiness.yml", "job": "mounted-editor-readiness", "scope": "candidate", "when_present": true },
-        { "class": "comparable", "workflow_file": "test.yml", "job": "vitest", "family": "vitest", "expect": 1, "evidence": "auto", "artifacts": [{"match": "^vitest-json-reports$", "format": "vitest", "files": "*.json"}] },
-        { "class": "comparable", "workflow_file": "test.yml", "job": "release-tooling-macos", "family": "release-tooling-macos", "expect": 1, "evidence": "auto" },
-        { "class": "comparable", "workflow_file": "installer-windows.yml", "job": "PowerShell \\(.+\\)", "family": "installer-windows", "evidence": "auto", "path_filtered": true, "base_events": ["push", "workflow_dispatch"] },
-        { "class": "comparable", "workflow_file": "direct-journey.yml", "job": "direct-journey", "family": "direct-journey", "expect": 1, "evidence": "auto", "base_events": ["push", "schedule", "workflow_dispatch"], "artifacts": [{"match": "^direct-journey$", "format": "playwright", "files": "direct-journey.json"}], "path_filtered": true },
-        { "class": "comparable", "workflow_file": "direct-journey.yml", "job": "three-products", "family": "three-products", "expect": 1, "evidence": "auto", "base_events": ["push", "schedule", "workflow_dispatch"], "artifacts": [{"match": "^three-products$", "format": "playwright", "files": "three-products.json"}], "path_filtered": true },
-        { "class": "qualification_only", "workflow_file": "test.yml", "job": "Plan 61 real hosted Mac" },
-        { "class": "qualification_only", "workflow_file": "e2e.yml", "job": "(playwright-default|playwright-timeline|playwright-timeline-chrome-export|extension-accessibility|extension-visual|extension-cross-browser)" },
-        { "class": "qualification_only", "workflow_file": "lanes.yml", "job": "(checkout-lanes|installer-posix.*|installer-powershell|quick-journey)" },
-        { "class": "qualification_only", "workflow_file": "served-manifest-canary.yml", "job": "(vision-page-canary|canary)" },
-        { "class": "qualification_only", "workflow_file": "focused-proof.yml", "job": "proof" }
+        {
+          "class": "hard",
+          "workflow_file": "test.yml",
+          "job": "boundary"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "test.yml",
+          "job": "release-guard",
+          "when_present": true
+        },
+        {
+          "class": "hard",
+          "workflow_file": "test.yml",
+          "job": "landing reference",
+          "scope": "candidate",
+          "checkout": false
+        },
+        {
+          "class": "hard",
+          "workflow_file": "dockerfile-check.yml",
+          "job": "Dockerfile checks"
+        },
+        {
+          "class": "hard",
+          "workflow_file": "p61-workflow-pins.yml",
+          "job": "workflow-pins",
+          "scope": "candidate",
+          "path_filtered": true
+        },
+        {
+          "class": "hard",
+          "workflow_file": "public-vision.yml",
+          "job": "vision-content",
+          "scope": "candidate",
+          "path_filtered": true
+        },
+        {
+          "class": "hard",
+          "workflow_file": "public-vision.yml",
+          "job": "home-apple-webkit",
+          "scope": "candidate",
+          "path_filtered": true
+        },
+        {
+          "class": "hard",
+          "workflow_file": "p61-startup.yml",
+          "job": "startup",
+          "scope": "candidate",
+          "path_filtered": true
+        },
+        {
+          "class": "hard",
+          "workflow_file": "p61-c4-readiness.yml",
+          "job": "mounted-editor-readiness",
+          "scope": "candidate",
+          "when_present": true
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "test.yml",
+          "job": "vitest",
+          "family": "vitest",
+          "expect": 1,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^vitest-json-reports$",
+              "format": "vitest",
+              "files": "*.json"
+            }
+          ]
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "test.yml",
+          "job": "release-tooling-macos"
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "installer-windows.yml",
+          "job": "PowerShell \\(.+\\)",
+          "family": "installer-windows",
+          "evidence": "auto",
+          "path_filtered": true,
+          "base_events": [
+            "push",
+            "workflow_dispatch"
+          ]
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "direct-journey.yml",
+          "job": "direct-journey",
+          "family": "direct-journey",
+          "expect": 1,
+          "evidence": "auto",
+          "base_events": [
+            "push",
+            "schedule",
+            "workflow_dispatch"
+          ],
+          "artifacts": [
+            {
+              "match": "^direct-journey$",
+              "format": "playwright",
+              "files": "direct-journey.json"
+            }
+          ],
+          "path_filtered": true
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "direct-journey.yml",
+          "job": "three-products",
+          "family": "three-products",
+          "expect": 1,
+          "evidence": "auto",
+          "base_events": [
+            "push",
+            "schedule",
+            "workflow_dispatch"
+          ],
+          "artifacts": [
+            {
+              "match": "^three-products$",
+              "format": "playwright",
+              "files": "three-products.json"
+            }
+          ],
+          "path_filtered": true
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "test.yml",
+          "job": "Plan 61 real hosted Mac"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "e2e.yml",
+          "job": "(playwright-default|playwright-timeline|playwright-timeline-chrome-export|extension-accessibility|extension-visual|extension-cross-browser)"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "lanes.yml",
+          "job": "(checkout-lanes|installer-posix.*|installer-powershell|quick-journey)"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "served-manifest-canary.yml",
+          "job": "(vision-page-canary|canary)"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "focused-proof.yml",
+          "job": "proof"
+        }
       ]
     },
     "banodoco/VibeComfy": {
       "ceiling": "ci/vibecomfy-ceiling.tsv",
       "explained_missing": [],
       "checks": [
-        { "class": "hard", "workflow_file": "ci.yml", "job": "landing reference", "scope": "candidate", "checkout": false },
-        { "class": "hard", "workflow_file": "strict-ready.yml", "job": "Strict-ready gates", "artifacts": [{"match": "^strict-ready-ubuntu-latest-report$", "format": "strict-ready", "files": "*.log"}] },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "workflow loading compatibility \\((ubuntu|windows)-latest, (base|candidate)\\)", "scope": "candidate", "expect": 4, "artifacts": [{"match": "^workflow-loading-(?P<os>ubuntu|windows)-latest-(?P<rev>base|candidate)$", "format": "junit", "files": "*.xml", "job": "workflow loading compatibility ({os}-latest, {rev})"}] },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "workflow bundle imports \\((ubuntu|windows)-latest\\)", "family": "workflow-bundle-imports", "expect": 2, "evidence": "auto" },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "test", "family": "test", "expect": 1, "evidence": "auto" },
-        { "class": "comparable", "workflow_file": "ci.yml", "job": "browser-boot", "family": "browser-boot", "expect": 1, "evidence": "auto" },
-        { "class": "comparable", "workflow_file": "parity.yml", "job": "canonical-parity", "family": "canonical-parity", "expect": 1, "evidence": "auto", "artifacts": [{"match": "^canonical-parity-ubuntu-latest-report$", "format": "parity", "files": "*.json", "job": "canonical-parity"}] },
-        { "class": "qualification_only", "workflow_file": "broad-python.yml", "job": "broad-python" },
-        { "class": "qualification_only", "workflow_file": "e2e_matrix.yml", "job": "e2e" },
-        { "class": "qualification_only", "workflow_file": "nightly-runpod.yml", "job": "smoke" },
-        { "class": "qualification_only", "workflow_file": "refresh-node-schemas.yml", "job": "refresh" },
-        { "class": "qualification_only", "workflow_file": "schema_freshness.yml", "job": "schema-freshness" },
-        { "class": "qualification_only", "workflow_file": "focused-proof.yml", "job": "proof" }
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "landing reference",
+          "scope": "candidate",
+          "checkout": false
+        },
+        {
+          "class": "hard",
+          "workflow_file": "strict-ready.yml",
+          "job": "Strict-ready gates",
+          "artifacts": [
+            {
+              "match": "^strict-ready-ubuntu-latest-report$",
+              "format": "strict-ready",
+              "files": "*.log"
+            }
+          ]
+        },
+        {
+          "class": "hard",
+          "workflow_file": "ci.yml",
+          "job": "workflow loading compatibility \\((ubuntu|windows)-latest, (base|candidate)\\)",
+          "scope": "candidate",
+          "expect": 4,
+          "artifacts": [
+            {
+              "match": "^workflow-loading-(?P<os>ubuntu|windows)-latest-(?P<rev>base|candidate)$",
+              "format": "junit",
+              "files": "*.xml",
+              "job": "workflow loading compatibility ({os}-latest, {rev})"
+            }
+          ]
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "workflow bundle imports \\((ubuntu|windows)-latest\\)",
+          "family": "workflow-bundle-imports",
+          "expect": 2,
+          "evidence": "auto"
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "test",
+          "family": "test",
+          "expect": 1,
+          "evidence": "auto"
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "ci.yml",
+          "job": "browser-boot",
+          "family": "browser-boot",
+          "expect": 1,
+          "evidence": "auto"
+        },
+        {
+          "class": "comparable",
+          "workflow_file": "parity.yml",
+          "job": "canonical-parity",
+          "family": "canonical-parity",
+          "expect": 1,
+          "evidence": "auto",
+          "artifacts": [
+            {
+              "match": "^canonical-parity-ubuntu-latest-report$",
+              "format": "parity",
+              "files": "*.json",
+              "job": "canonical-parity"
+            }
+          ]
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "broad-python.yml",
+          "job": "broad-python"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "e2e_matrix.yml",
+          "job": "e2e"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "nightly-runpod.yml",
+          "job": "smoke"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "refresh-node-schemas.yml",
+          "job": "refresh"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "schema_freshness.yml",
+          "job": "schema-freshness"
+        },
+        {
+          "class": "qualification_only",
+          "workflow_file": "focused-proof.yml",
+          "job": "proof"
+        }
       ]
     }
   },
