@@ -81,7 +81,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Authority principal:** `ec2:i-0f5ba4fcf5c3b74ef`
 - **Authority session:** `agent-green-orchestrator`
 - **Authority activation:** https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725021856, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7725106378, https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773016293
-- **Authority approval:** pending
+- **Authority approval:** https://github.com/banodoco/astrid-dev/issues/4418#issuecomment-8259817532
 - **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent
 - **Authority routes:** N=ember+deepseek-flash; X=glm; S=pending; review=pending
 - **Authority spend:** ledger=agent-green; deepseek_ceiling=100000; glm_ceiling=pending; paid_gpu=none; publication=none

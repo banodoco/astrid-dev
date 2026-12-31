@@ -478,7 +478,7 @@ class RealBriefTests(unittest.TestCase):
                 self.assertEqual(found["errors"], [], relative)
         self.assertEqual(sorted(holders), sorted(self.ACTIVE))
 
-    def test_each_assignment_builds_a_scope_and_awaits_its_independent_approval(self):
+    def test_each_assignment_builds_a_scope_with_its_independent_approval(self):
         digests = set()
         for relative in self.ACTIVE:
             with self.subTest(relative):
@@ -487,7 +487,8 @@ class RealBriefTests(unittest.TestCase):
                 digests.add(scope["digest"])
                 self.assertEqual(scope["release"], "19")
                 self.assertTrue(scope["principal"].startswith("ec2:i-"), scope["principal"])
-                self.assertEqual(scope["holds"], ["authority approval is pending"])
+                self.assertEqual(scope["holds"], [])
+                self.assertTrue(scope["approval"], relative)
                 self.assertTrue(scope["plans"])
                 self.assertEqual(scope["spend"]["paid_gpu"], "none")
                 self.assertEqual(scope["spend"]["publication"], "none")
