@@ -2813,12 +2813,13 @@ def _dev_managed_board(ctx, board):
     """
     try:
         from otto.boards import segment_key
-        from otto.effects import _BoardRoutingStore, board_binding, _repository_name
+        from otto.core.github_names import repository_name
+        from otto.effects import _BoardRoutingStore, board_binding
     except ImportError:  # an Otto without the board-routing store has no managed boards
         return False
     try:
         path, _poster = board_binding()
-        repo = _repository_name(ctx.repository).lower()
+        repo = repository_name(ctx.repository).lower()
         store = _BoardRoutingStore(path)
         return store.metadata("segment", segment_key(repo, board["number"])) is not None
     except Exception:  # an unreadable binding or store is not an enrolled board
