@@ -14,7 +14,7 @@
 
 **Estimate:** 7–11 days CPU (the six units moved from Plan 67, 30 Nov 2026), plus `116-P1`, which was already built and is waiting for its review.
 
-**Waiting on:** Plan 66's merged extension contract (RS1, on `release/16/plan-66`); Plan 67's `CS-0` (staged admission) for `CS-12` and `CS-14`; default NKD goes first. Cut-off: Wed 2 Dec 2026, 18:00Z.
+**Waiting on:** Release 19 · [steerable-motion](../../releases/18/briefs/steerable-motion.md). Carried provider-custody rows (`P1-C1`–`P1-C3`) wait on Plan 38 `38-LAND` landing on `release/19/main` and RunPod pack writer release (`VibeComfy` `release/18/plan-116@dcedfdeb39` preserved).
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main`.
 

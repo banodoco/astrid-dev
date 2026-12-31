@@ -16,7 +16,7 @@
 
 **Estimate:** About 12–16 engineering days of must work, plus about 10 days of should work.
 
-**Waiting on:** R17-0 records can start now; 09-A waits for the Qualifier to release journey files at the Release 16 freeze, and final Mac and Windows proof waits for 38-02 and 38-03. Coordinate 09-B with #697; follow the [hardening lane](../../releases/17/briefs/core.md).
+**Waiting on:** Release 19 · [fixes](../../releases/18/briefs/fixes.md). Carried rows (`09-B3`, `09-B4`, `R1.2`–`R1.4`) wait on Plan 38 `38-LAND` landing on `release/19/main` while preserving the `09-B3` first-file hold and keeping `09-B4` parked.
 
 **Vision gaps:** [Platform reliability](../../vision/gaps/F-001-platform-reliability.md) (primary).
 

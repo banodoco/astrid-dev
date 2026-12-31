@@ -12,7 +12,7 @@
 
 **Estimate:** About 8–12 engineering days across four stages (stage 1 about 1–2 days, in Release 17; stage 2 about 3–4 days, stage 3 about 1–2 days and stage 4 about 2–3 days, in Release 18 by the Lead's placement).
 
-**Waiting on:** Release 19 · [portable-generation](../../releases/18/briefs/portable-generation.md). The checked plan claim. Reconcile the EA-2f Agent continuation with the old board and preserve the Safari and HEVC-alpha gate for EA-3b.
+**Waiting on:** Release 19 · [portable-generation](../../releases/18/briefs/portable-generation.md). Held behind Plan 128 landing and `astrid-runtime#224` (`EA-2f` already landed in `astrid-agent#1152` + `astrid-app#599`); preserve the Safari and HEVC-alpha gate for `EA-3b`.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
