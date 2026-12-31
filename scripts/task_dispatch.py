@@ -2242,7 +2242,8 @@ def grant_from_scope(scope_, live, *, used=frozenset()):
     grant = dict(session=scope_["dispatcher"], activation=" ".join(scope_["activation"]), brief_sha256=scope_["digest"],
                  routes=routes, grant_ready=True, grant_defaults=dict(claims_left=DEFAULT_CLAIMS_LEFT),
                  cards=cards, approvals=approvals, allowed_repos=sorted(allowed),
-                 allowed_routes=sorted(alias for alias, binding in scope_["routes"].items() if not binding.get("pending")),
+                 allowed_routes=sorted(alias for alias, binding in scope_["routes"].items()
+                                       if not binding.get("pending") and (alias not in ("X", "S") or alias in routes)),
                  named_multi=list(scope_["exceptions"]), actions=list(scope_["actions"]),
                  authority=dict(admitted_tuple(scope_), main=live["main"]))
     if scope_["managed_profile"]:
