@@ -40,7 +40,7 @@ Reviews: one HOLD on the earlier local draft; the other HOLD on the draft, ACCEP
 
 Consumes the reconciled landing and pins, the separately owned F55 fix and the shared execution receipt contract Plans 54/55 implement (Move D), held by whoever the Lead identifies while coordinating Plans 38 and 54/55. Produces one launch/registration/cleanup/waiter operation for both managed entrypoints, refusal and retirement behaviour across a lost host and a fresh supervisor, a portable CPU fixture and the owner receipts. No merge or publication authority.
 
-**Handoff to B and C.** Qualifying B or C is their own evidence plus an owner decision, never a queue entry and never something A owes them; what A may pass on and what neither record may touch are in [inputs.md](inputs.md#planning-evidence) and [tasks.md](tasks.md#scope-boundaries-and-closure). **Priority:** none claimed for any of the three — no entry in [priority.md](../priority.md), no release membership, lane or start.
+**Handoff to B and C.** Qualifying B or C is their own evidence plus an owner decision, never a queue entry and never something A owes them; what A may pass on and what neither record may touch are in [inputs.md](inputs.md#planning-evidence) and [tasks.md](tasks.md#scope-boundaries-and-closure). **Priority:** none claimed for any of the three — no entry in [priority.md](../priority.md). **A** is placed in the Release 19 `fixes` lane on the owner's direction ([`R19-FIXES-PLAN-161-PLACEMENT`](https://github.com/banodoco/astrid-dev/issues/4423#issuecomment-8262575515)), which records where it runs and starts nothing; **B** and **C** stay unplaced.
 
 ## Completion
 
