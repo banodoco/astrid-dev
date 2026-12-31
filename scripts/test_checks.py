@@ -874,6 +874,9 @@ class PackDispatchCheckTests(unittest.TestCase):
 
     def setUp(self):
         from types import SimpleNamespace
+        # _pack_pr_dispatch imports this lazily. Bind the real loader before
+        # patching it, or later tests inherit a deleted temporary workspace.
+        import task_dispatch  # noqa: F401
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
