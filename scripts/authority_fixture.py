@@ -65,7 +65,7 @@ class Live:
         """`_authorize_native` for an offer a test built without going through a launch: the same recorder."""
         return self.check(None, dict(authority=AUTHORITY))
 
-    def check(self, args, permit, spec=None, *, lane=None):
+    def check(self, args, permit, spec=None, *, lane=None, action=None):
         self.checks.append(dict(spec=spec, lane=lane))
         if self.failure is not None:
             raise self.failure
@@ -89,7 +89,7 @@ def serve():
     live = Live(None)
     plain = live.check
 
-    def check(args, permit, spec=None, *, lane=None):
+    def check(args, permit, spec=None, *, lane=None, action=None):
         if Path("revoked").exists():
             raise d.AuthorityRefused("stop", "a RULING stops this lane")
         return plain(args, permit, spec, lane=lane)

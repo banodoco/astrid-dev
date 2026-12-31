@@ -2077,12 +2077,16 @@ def remember_stops(state_dir, lane, seen):
         return sorted(held.values(), key=lambda row: row["comment"])
 
 
-def _once_approvals(board, live, types):
+def _once_approvals(board, live, types, consumed=frozenset()):
     """The single-use approvals this generation holds, by card: unedited issuer RULINGs `authority: once` that
-    name this lane and generation, one card and a `grant` of exactly the whitelisted keys. A card with two
-    competing approvals has none: ambiguity is never resolved by order."""
+    name this lane and generation, one card and a `grant` of exactly the whitelisted keys. Rulings a receipt
+    already recorded are spent and leave first, so a used retry never makes a later acceptance of the same card
+    ambiguous. Of what is left, a card with two competing approvals has none: ambiguity is never resolved by
+    order."""
     found = {}
     for comment in board:
+        if str(comment.get("id")) in consumed:
+            continue
         ruling = _ruling(comment, types)
         if (not ruling or ruling.get("authority") != "once" or ruling.get("lane") != live["lane"]
                 or ruling.get("generation") != str(live["generation"]) or not _by_issuer(comment)
@@ -2099,8 +2103,15 @@ def _once_approvals(board, live, types):
             if len(items) == 1}
 
 
+def consumed_approvals(state_dir):
+    """The single-use RULING ids a receipt in `state_dir` already records: each is spent."""
+    if state_dir is None:
+        return set()
+    return {str(row["approval"]) for row in receipts(state_dir) if row.get("approval")}
+
+
 def verify_live_authority(admitted, *, session=None, state_dir=None, snapshot=None, comments=None,
-                          identity=None, types=None):
+                          identity=None, types=None, keep=()):
     """Check, at use, that `admitted` (an admitted tuple) is still exactly what canonical main assigns,
     that an authenticated issuer approved that envelope, and that nothing stops it. Returns a receipt.
 
@@ -2110,7 +2121,10 @@ def verify_live_authority(admitted, *, session=None, state_dir=None, snapshot=No
     is paused, not running, without a go, not programmatic or still pending any evidence; the approving
     RULING is absent, edited, not by an issuer account, or does not name this lane, generation and digest;
     or a stop RULING from a collaborator names this lane's epoch. A stop is also kept in the local ledger
-    under `state_dir`, so deleting the comment does not lift it. A stop on one plan removes only that plan."""
+    under `state_dir`, so deleting the comment does not lift it. A stop on one plan removes only that plan: it
+    is returned in `stopped_plans`, and every effect on a card carries that card's plan to `check_live`.
+    `approvals` are the single-use rulings not yet spent by a receipt in `state_dir`, except those in `keep`
+    (an attempt that is continuing may still name its own)."""
     types = types if types is not None else load_workspace(ROOT, validate_registrations=False).config.board_type_extensions
     # Resolved at call time, so each reader is one module attribute a test (or a host shim) can replace.
     snapshot, comments, identity = snapshot or _main_snapshot, comments or _board_comments, identity or host_identity
@@ -2170,7 +2184,8 @@ def verify_live_authority(admitted, *, session=None, state_dir=None, snapshot=No
         stopped.add(stop["plan"])
     return dict(main=sha, generation=live["generation"], digest=live["digest"], principal=host,
                 approval=live["approval"], stopped_plans=sorted(stopped),
-                approvals=_once_approvals(board, live, types))
+                approvals=_once_approvals(board, live, types, consumed_approvals(state_dir) - {str(k) for k in keep}),
+                actions=list(live["actions"]), routes=live["routes"])
 
 
 def authorize_action(scope_, action):
@@ -2224,27 +2239,35 @@ def check_spend(scope_, route_kind, ledger):
     return ceiling - totals["settled"] - totals["reserved"]
 
 
-def grant_from_scope(scope_, live, *, used=frozenset()):
+def grant_repositories(grant):
+    """Every repository an explicit grant writes: its own and each `also`, as owner/name."""
+    named = [grant.get("repo"), *(grant.get("also") or {})]
+    return {None if name is None else name if "/" in name else f"banodoco/{name}" for name in named}
+
+
+def grant_from_scope(scope_, live):
     """The in-memory grant one pass runs on, derived from the approved assignment and carrying no file: the
     dispatcher session, the route bindings the assignment approves, READY-derived card grants confined to its
-    repositories, and one explicit grant per card only where an issuer's single-use RULING (not yet used by any
-    receipt) names it. `authority` is the admitted tuple every later live check binds."""
+    repositories, and one explicit grant per card only where an issuer's single-use RULING (which `live`
+    already holds only while no receipt has spent it) names it. An explicit grant is held to what READY is:
+    every repository it writes is the assignment's, and several are admitted by name. `authority` is the
+    admitted tuple every later live check binds."""
     routes = {alias: {key: binding[key] for key in ("transport", "model", "effort")}
               for alias, binding in scope_["routes"].items() if alias in ("X", "S") and "transport" in binding}
     cards, approvals = {}, {}
     allowed = set(scope_["repos"])
     for key, item in sorted(live["approvals"].items()):
-        repo = item["grant"].get("repo")
-        full = None if repo is None else repo if "/" in repo else f"banodoco/{repo}"
-        if item["approval"] in used or (full is not None and full not in allowed):
+        repos = grant_repositories(item["grant"]) - {None}
+        if not repos <= allowed or (len(repos) > 1 and key not in scope_["exceptions"]):
             continue
         cards[key], approvals[key] = dict(item["grant"]), item["approval"]
     grant = dict(session=scope_["dispatcher"], activation=" ".join(scope_["activation"]), brief_sha256=scope_["digest"],
                  routes=routes, grant_ready=True, grant_defaults=dict(claims_left=DEFAULT_CLAIMS_LEFT),
                  cards=cards, approvals=approvals, allowed_repos=sorted(allowed),
                  allowed_routes=sorted(alias for alias, binding in scope_["routes"].items()
-                                       if not binding.get("pending")
-                                       and (alias not in ("X", "S") or alias in routes or scope_["managed_profile"])),
+                                       if not binding.get("pending") and (alias not in ("X", "S") or alias in routes)),
+                 approved_routes=routes, n_kinds=list(scope_["routes"].get("N", {}).get("kinds", ())),
+                 spend_ledger=scope_["spend"].get("ledger"),
                  named_multi=list(scope_["exceptions"]), actions=list(scope_["actions"]),
                  authority=dict(admitted_tuple(scope_), main=live["main"]))
     if scope_["managed_profile"]:
@@ -2262,8 +2285,7 @@ def pass_grant(args):
     if assigned["holds"]:
         raise AuthorityRefused("hold", "; ".join(assigned["holds"]))
     live = verify_live_authority(admitted_tuple(assigned), state_dir=args.state_dir)
-    used = {row.get("approval") for row in receipts(args.state_dir)} - {None}
-    return grant_from_scope(assigned, live, used=used)
+    return grant_from_scope(assigned, live)
 
 
 def authority_fingerprint(args):
@@ -2272,21 +2294,58 @@ def authority_fingerprint(args):
     return authority_for_lane(args)["digest"]
 
 
-def check_live(args, permit, spec=None, *, lane=None):
+def permits(permit, action):
+    """Whether the pass's assignment permits `action`. A grant that carries no action list (a test's) permits all."""
+    return "actions" not in permit or action in permit["actions"]
+
+
+#: The effects a worker's whole run chains: the guard cannot tell its steps apart, so an assignment either permits
+#: the chain or refuses to start workers at all.
+WORKER_CHAIN = ("spawn", "push", "pr", "proof")
+
+
+def require_actions(permit, *actions):
+    """Refuse (`AuthorityRefused`, code `action`) unless the assignment permits every one of `actions`."""
+    missing = [action for action in actions if not permits(permit, action)]
+    if missing:
+        raise AuthorityRefused("action", "the lane assignment does not permit " + ", ".join(missing))
+
+
+def attempt_started(state_dir, approval):
+    """Whether a receipt that recorded the single-use `approval` has gone past its claim: the attempt is then
+    continuing, and no longer needs the ruling to stand."""
+    return state_dir is not None and any(
+        str(row.get("approval")) == str(approval) and row.get("status") not in ("CLAIMING", "CLAIMED")
+        for row in receipts(state_dir))
+
+
+def check_live(args, permit, spec=None, *, lane=None, action=None):
     """The one live check, run at admission and immediately before each protected effect (reap, claim and
     ACK, budget reserve, spawn, push and PR, proof dispatch, acceptance and recovery). It re-verifies the
     pass's admitted assignment against canonical main, the board and the host afresh; a refusal here means no
-    new effect, never a rollback of one already made."""
+    new effect, never a rollback of one already made. With `spec` it also carries the card's plan: a stop on
+    that plan refuses, and a card that was admitted on a single-use approval must still find that very ruling,
+    unedited and unambiguous, until its attempt has started. With `action` the assignment must permit it."""
     authority = permit.get("authority") if isinstance(permit, dict) else None
     if not isinstance(authority, dict) or "digest" not in authority:
         raise AuthorityRefused("changed", "this pass holds no admitted lane assignment")
     lane = lane or getattr(spec, "lane", None)
     if lane is not None and lane != authority["lane"]:
         raise AuthorityRefused("changed", f"the pass is admitted for lane {authority['lane']}, not {lane}")
-    receipt = verify_live_authority(authority, state_dir=getattr(args, "state_dir", None))
-    plan = getattr(spec, "plan", None)
+    if action is not None:
+        require_actions(permit, action)
+    plan, card = getattr(spec, "plan", None), getattr(spec, "card", None)
+    key = f"{plan}/{card}"
+    admitted = (permit.get("approvals") or {}).get(key)
+    state_dir = getattr(args, "state_dir", None)
+    receipt = verify_live_authority(authority, state_dir=state_dir, keep=(admitted,) if admitted else ())
     if plan is not None and str(plan) in receipt["stopped_plans"]:
         raise AuthorityRefused("stop", f"a RULING stops plan {plan} of this lane")
+    if admitted and not attempt_started(state_dir, admitted):
+        found = receipt["approvals"].get(key)
+        if found is None or found["approval"] != str(admitted) or found["grant"] != permit["cards"].get(key):
+            raise AuthorityRefused("approval", f"the single-use approval {admitted} for {key} is withdrawn, "
+                                               "edited or ambiguous")
     return receipt
 
 
@@ -2342,7 +2401,17 @@ def _authorize_native(state_dir, row):
     binding = offer.get("launch_authority")
     if binding is None:
         raise ValueError("native handoff lacks its admitted lane assignment")
-    verify_live_authority(binding, state_dir=state_dir)
+    receipt = verify_live_authority(binding, state_dir=state_dir)
+    if "relay" not in receipt["actions"]:
+        raise AuthorityRefused("action", "the lane assignment does not permit relay")
+    if str(row.get("plan")) in receipt["stopped_plans"]:
+        raise AuthorityRefused("stop", f"a RULING stops plan {row.get('plan')} of this lane")
+    if row.get("provider") == PARENT:
+        # The binding the offer was made under, not what a profile or a routing file resolves to today.
+        bound = {(item["model"], item["effort"]) for item in receipt["routes"].values() if "transport" in item}
+        if (row.get("model"), row.get("effort")) not in bound:
+            raise AuthorityRefused("route", f"the offer runs {row.get('model')}@{row.get('effort')}, "
+                                            "which the lane assignment does not bind")
 
 
 def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
@@ -3864,7 +3933,9 @@ def upstream_landings(source, dependency, repo):
         sha = dev._dev_legacy_merge(source, dependency)
         repository, _ = dev._dev_merge_repository(source, sha)
         return ((repository, sha),)
-    board = dev._dev_board(source)
+    # A producer plan's board is closed at its completion, yet its MERGED posts stay the evidence a dependency
+    # needs: read it exactly as `task ready` does (`_dev_cross_plan_closure`), so ready, claim and prepare agree.
+    board = dev._dev_board(source, allow_closed=True)
     run = dev._dev_board_run(source.workspace, board)
     if dev._DEV_REVIEW.fullmatch(dependency.task_id):
         dev._dev_dependency_review(source, dependency, board, run)
@@ -3907,8 +3978,57 @@ def require_focused_selectors(specs):
                          "(missing for " + ", ".join(missing) + ")")
 
 
+def check_approved_route(permit, route, *, provider, transport, model, effort):
+    """New work runs only on what the assignment approved: the provider, transport, model and effort a route
+    resolves to (through the managed profile, the routing file or the shared Astra binding) must be the
+    approved ones, never merely the ones that happen to exist. A grant with no approved routes (a hand-written
+    one) is not an assignment and is left to its own checks."""
+    if "approved_routes" not in permit:
+        return
+    if route in ("X", "S"):
+        bound = permit["approved_routes"].get(route)
+        if bound is None:
+            raise AuthorityRefused("route", f"route {route} is not bound to a native model by the lane assignment")
+        if (bound["transport"], bound["model"], bound["effort"]) != (transport, model, effort):
+            raise AuthorityRefused("route", f"route {route} resolves to {transport}:{model}@{effort}, "
+                                            f"not the approved {bound['transport']}:{bound['model']}@{bound['effort']}")
+    elif route == "N":
+        kind = "ember" if provider == "muse" else provider
+        if kind not in permit.get("n_kinds", ()):
+            raise AuthorityRefused("route", f"route N would run on {kind}; the assignment approves "
+                                            + (", ".join(permit.get("n_kinds", ())) or "nothing"))
+
+
+SPEND_REGISTRY_ENV = "ASTRID_SPEND_REGISTRY"
+
+
+def bind_named_ledger(name, ledger):
+    """One approved ceiling is one ledger. The first paid pass of a named ledger records where it lives, on this
+    host and outside any state directory; a pass that resolves the same name to another file is refused, so a
+    second state directory cannot start a second, empty ledger against the same ceiling."""
+    if not name:
+        return
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+        raise ValueError(f"the assignment's ledger name {name!r} is not a plain name")
+    registry = Path(os.environ.get(SPEND_REGISTRY_ENV) or Path.home() / ".local" / "state" / "astrid-spend")
+    registry.mkdir(parents=True, exist_ok=True, mode=0o700)
+    target, wanted = registry / f"{name}.json", str(Path(ledger).resolve())
+    try:
+        fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        bound = json.loads(target.read_text())["ledger"]
+        if bound != wanted:
+            raise ValueError(f"the approved ledger {name!r} is {bound}; this pass resolves {wanted}, "
+                             "which would split its ceiling") from None
+        return
+    with os.fdopen(fd, "w") as handle:
+        json.dump({"ledger": wanted}, handle)
+
+
 def prepare(key, admission, permit, args):
     plan, card = key.split("/")
+    if plan in {str(stopped) for stopped in permit.get("stopped_plans", ())}:
+        raise AuthorityRefused("stop", f"a RULING stops plan {plan} of this lane")
     if "managed_profile" in permit:
         check_routes(permit)
         if dev._DEV_REVIEW.fullmatch(card):
@@ -4010,6 +4130,7 @@ def prepare(key, admission, permit, args):
             if ceiling <= 0 or reserve <= 0 or reserve > ceiling:
                 raise ValueError("deepseek_ceiling must be positive and at least deepseek_reserve")
             ledger = getattr(args, "deepseek_ledger", None) or Path(args.state_dir) / DEEPSEEK_LEDGER
+            bind_named_ledger(permit.get("spend_ledger"), ledger)
             modal_binding = {"ledger": str(Path(ledger).resolve()), "ceiling": ceiling, "reserve": reserve}
             override = grant.get("uncertain_override")
             if override is not None:
@@ -4021,12 +4142,16 @@ def prepare(key, admission, permit, args):
                     raise ValueError("uncertain_override requires named attempts and owner authority")
                 modal_binding["uncertain_override"] = override
     elif spec.route in ("X", "S") and admission == "START":
+        if "astra" not in permit:
+            raise AuthorityRefused("route", f"route {spec.route} is not bound to a native model by the lane assignment")
         provider, model = "codex", permit["astra"]
         effort = "high" if spec.route == "X" else "xhigh"
         if not re.fullmatch(r"gpt-\d+(?:\.\d+)?-astra", model):
             raise ValueError("expected an explicit Astra model ID")
     else:
         raise ValueError("unsupported route or provider mismatch")
+    check_approved_route(permit, spec.route, provider=provider, model=model, effort=effort,
+                         transport="native" if provider == PARENT else "cli")
     native = bool(getattr(args, "native_astra", None)) or provider == PARENT
     if provider != PARENT and native and (provider != "codex" or transport(permit, spec.route) != "native"
                                           or binding is not None or args.native_astra != model):
@@ -4558,7 +4683,7 @@ def _claim_refusal_summary(receipt):
     return receipt.render()[:240]
 
 
-def claim(jobs, session, state_dir, *, outcome=None):
+def claim(jobs, session, state_dir, *, outcome=None, authorize=None):
     """Claim each fresh holder on its own plan board, and publish nothing else: the RESERVATION post
     is the claim, and `_dev_open_reservation`, `_dev_admission_row` and `task ready --held` already
     read it. A claim opened a `Record <lane> reservations` PR per lane per pass — its whole content
@@ -4566,7 +4691,10 @@ def claim(jobs, session, state_dir, *, outcome=None):
     the deliveries that must land a record on `main`: an acceptance and its closure.
 
     A first start under the holder's own reservation (`Job.reserved`) claims nothing: the pass only
-    verifies the reservation the board already holds, and writes nothing anywhere."""
+    verifies the reservation the board already holds, and writes nothing anywhere.
+
+    `authorize(job)` runs before each job's own effects, so a stop on one job's plan refuses that job and no
+    later one, never judged by the first job of the batch."""
     if outcome is not None:
         outcome["tracked"] = True
     reservations = []
@@ -4575,6 +4703,8 @@ def claim(jobs, session, state_dir, *, outcome=None):
 
     def reserve(ws):
         for job in jobs:
+            if authorize is not None:
+                authorize(job)
             s = job.spec
             target = receipt_path(state_dir, job)
             existed = target.exists()
@@ -6441,7 +6571,8 @@ def dispatch_tick(args, attempts):
             # A pass that hung on this scope is still named in its record. Reap it before taking the
             # admission lock it may still hold, so this tick starts the work that pass was admitted for
             # (#6467).
-            reaped = reap_passes(args)
+            if permits(initial, "reap"):
+                reaped = reap_passes(args)
     with admission(args, queued_permit) as turn:
         if getattr(args, "detached", False):
             # A detached pass adds itself to the ones its record names as soon as it is admitted. The last
@@ -6533,7 +6664,8 @@ def dispatch_tick(args, attempts):
                 report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
             return report
         validate_grant(permit, report)
-        check_live(args, permit, lane=report["lane"])
+        # A stop on one plan removes only that plan: its cards are refused below, the others go on.
+        permit["stopped_plans"] = (check_live(args, permit, lane=report["lane"]) or {}).get("stopped_plans", [])
         report["permit"] = "checked"
         if stale and (pending or accepting):
             raise RefreshDeferred("proof or acceptance requires a current controller, retry next pass")
@@ -6683,6 +6815,7 @@ def dispatch_tick(args, attempts):
             except RefreshDeferred as exc:
                 if not unrelated_landings(args, exc.changed, jobs):
                     raise
+        require_actions(permit, "claim", "reserve")
         check_live(args, permit, lane=report["lane"])
         for job in jobs:
             activate_attempt(folder, job)
@@ -6690,11 +6823,14 @@ def dispatch_tick(args, attempts):
         try:
             # Claims share one lane brief. Otto applies each reservation separately,
             # after planning its effects in the scratch checkout.
-            with dispatch_guard.checking(lambda: check_live(args, permit, jobs[0].spec)):
-                if "outcome" in inspect.signature(claim).parameters:
-                    published = claim(jobs, report["session"], folder, outcome=outcome)
-                else:
-                    published = claim(jobs, report["session"], folder)
+            # Each job's own plan is judged before its own effects (`authorize`); the guard Otto runs
+            # around every effect of the batch asks only about the lane.
+            with dispatch_guard.checking(lambda: check_live(args, permit, lane=report["lane"])):
+                parameters = inspect.signature(claim).parameters
+                options = {key: value for key, value in dict(
+                    outcome=outcome, authorize=lambda job: check_live(args, permit, job.spec, action="claim")).items()
+                    if key in parameters}
+                published = claim(jobs, report["session"], folder, **options)
             if published:
                 report["progress"] = published
             for job in jobs:
@@ -6709,8 +6845,12 @@ def dispatch_tick(args, attempts):
             # A relay may take this offer from another process. Keep the admitted tuple,
             # not a copy of the permission or an invitation to adopt a successor.
             job = replace(job, launch_authority=dict(permit["authority"]))
-        return run_one(job, folder, args.base_dir, muse_cli_login=args.muse_cli_login,
-                       authorize=lambda: check_live(args, permit, job.spec))
+        def authorize():
+            # The guard cannot tell a worker's spawn from its push, PR and proof: it permits the whole chain.
+            require_actions(permit, *WORKER_CHAIN)
+            return check_live(args, permit, job.spec)
+
+        return run_one(job, folder, args.base_dir, muse_cli_login=args.muse_cli_login, authorize=authorize)
 
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         report["results"] = list(pool.map(launch, jobs))

@@ -2007,6 +2007,37 @@ class TaskDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unverified dependency"):
             d.check_upstream(ctx, self.spec, landed)
 
+    def closed_producer(self, *, ancestor, merge=None):
+        """Plan 66's board is closed (its plan completed) but still holds the MERGED evidence of CC-1, whose tick
+        never reached main. The board reader behaves as the real one: open boards only, unless asked."""
+        landed = "a" * 40
+        dep = SimpleNamespace(task_id="CC-1", progress=f"[x] merged {landed}; READY-PROOF ready; proof run; claims left: none")
+        ctx = self.upstream("Plan 66 CC-1", dep)
+
+        def board(source, *, allow_closed=False, **_):
+            if not allow_closed:
+                raise ValueError("the plan board is closed")
+            return {"state": "closed"}
+
+        self.stub(d.dev, "_dev_board", side_effect=board)
+        merged = self.stub(d.dev, "_dev_dependency_merge", side_effect=merge or (lambda *a: ((self.spec.repo, landed),)))
+        self.stub(d.dev, "_dev_dependency_ancestor", ancestor)
+        return ctx, landed, merged
+
+    def test_a_closed_producer_board_is_still_the_evidence_of_a_landed_dependency(self):
+        ctx, landed, merged = self.closed_producer(ancestor=True)
+        d.check_upstream(ctx, self.spec, "b" * 40)  # ready, claim and prepare read the same closed board
+        merged.assert_called_once()
+
+    def test_a_closed_producer_board_never_waives_the_consumer_base_or_the_proof(self):
+        ctx, landed, _ = self.closed_producer(ancestor=False)
+        with self.assertRaisesRegex(ValueError, "Plan 66 CC-1: integrate"):
+            d.check_upstream(ctx, self.spec, "c" * 40)  # the landing is not in the consumer's base
+        ctx, _, _ = self.closed_producer(ancestor=True, merge=lambda *a: (_ for _ in ()).throw(
+            ValueError("no commit, MERGED post or proof agrees")))
+        with self.assertRaisesRegex(ValueError, "unverified dependency Plan 66 CC-1: no commit"):
+            d.check_upstream(ctx, self.spec, "b" * 40)  # absent commit or invalid proof still refuses
+
     def test_external_proof_only_and_other_repository_require_no_local_merge(self):
         proof = SimpleNamespace(task_id="CC-1", progress="[x] proof-only, nothing pushed; "
                                 "accepted receipt ruling; READY-PROOF ready; claims left: none")
