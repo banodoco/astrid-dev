@@ -10,9 +10,9 @@
 
 **Approach:** Core owns durable authority and portable work receipts; adapters own provider-specific intelligence. Use existing ACP and generated clients before introducing a new interface. A second agent store or requirement to use one model/harness would defeat the goal.
 
-**Challenge:** Reviewed — [scope findings and rehearsal](../../releases/21/evidence/scoping/preparation.md). The initial verdict is HOLD. A fresh reader must confirm the corrected records before approval.
+**Challenge:** Reviewed — [R21 source findings, Astra Max review and dispositions](../../releases/21/evidence/scoping/preparation.md). Check the verdict against the current proposal before approval.
 
-**Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source review only, no executed tests or product qualification; selected release pins and actual fixtures must be refreshed, installed and recorded before implementation or acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
+**Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source checks and a current App baseline establish no product qualification. Refresh and record the selected release pins and fixtures before implementation. Verify them on the installed candidate before acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
 
 **Review rounds:** Proposed for owner acceptance — RS1 maximum 1 round. R maximum 2 rounds. Use independent reviewers. Confirm the limits before activation.
 

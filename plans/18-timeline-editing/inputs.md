@@ -10,7 +10,7 @@
 
 **Approach:** Contribute a client-side command to the registry and reuse the published commit contract. Keep the App and Runtime unchanged by this plan. Block A2 if the acceptance guard cannot enforce both revision and publication.
 
-**Challenge:** Reviewed — [R21 source findings and rehearsal](../../releases/21/evidence/scoping/preparation.md). The trial exposed conflicting scope, paths and stale-head behavior. Check convergence before acceptance.
+**Challenge:** Reviewed — [R21 source findings, Astra Max review and dispositions](../../releases/21/evidence/scoping/preparation.md). Check the verdict against the current proposal before approval.
 
 **Proof and limits:** Require A4 on Linux CPU against the real Runtime and a replay on the integrated candidate. [Completion](plan.md#completion) includes a stale batch and disjoint function retry. A source comparison gives no installed or cross-platform credit.
 
