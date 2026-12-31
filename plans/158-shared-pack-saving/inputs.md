@@ -22,28 +22,30 @@
 - *One automatic merge for everything:* it would silently change what a pack means.
 - *Copyable example code only:* fixes would not reach packs already made.
 
-**Challenge:** Pending — An independent judgment of the wider idea recommended this narrow piece ([platform judgment](evidence/platform-judgment.md), HOLD on the larger proposal). This written plan has not been checked. Next: run a [sense check](../../agent/shared/workstreams/sense-check.md) and record its findings here.
+**Challenge:** Reviewed — an earlier [platform judgment](evidence/platform-judgment.md) returned HOLD on a larger proposal and recommended this narrow piece. A separate [check of this plan](evidence/sense-check.md) returned HOLD with seven blocking findings. All eight findings are applied; the changed plan has not been reviewed again.
 
-**Proof and limits:** Completion is in [plan.md](plan.md#completion). The size of the saving is an estimate: 350 to 600 fewer lines in the Recorder. The stand-in store shows that the interface fits rows, not that Plan 57's design works. Hosted Astrid is not covered.
+**Proof and limits:** Completion is in [plan.md](plan.md#completion). The size of the saving is an estimate: 350 to 600 fewer lines in the Recorder, before counting what the SDK gains. The stand-in store shows that the interface does not depend on whole documents, not that SQLite or Plan 57's design works. Hosted Astrid is not covered.
 
-**Review rounds:** Pending — Recommended: one review at the end, `R`, at most 1 round, because every later pack will copy this. No review stop: the check after SV-3 is a measured stop, not a review. Next: the owner confirms.
+**Review rounds:** Pending — Recommended: one review at the end, `R`, at most 1 round, because every later pack will copy this. No review stop: the check after SV-7 is a stop on evidence, not a review. Next: the owner confirms.
 
-**Run start:** Pending — No run is authorized. Next: the owner starts it once Plan 156's two "Add" buttons are in.
+**Run start:** Pending — No run is authorized. Next: the owner starts it once Plan 156 has landed.
 
 ## Owner decisions
 
-- **D1: Start.** Options: (a) start once the Recorder's two "Add" buttons are in; (b) wait for a later release. Recommended: (a). No default; it needs the owner's go.
+- **D1: Start.** Options: (a) start as soon as Plan 156's Recorder, takes and starter have landed in a release branch; (b) wait for a later release. Recommended: (a). No default; it needs the owner's go.
 - **D2: Reviews.** Options: (a) one at the end; (b) none. Recommended: (a). No default; it needs the owner's answer.
 - **D3: World Explorer.** Options: (a) move it too, about half a day, as proof that the shared part fits an unrelated pack; (b) leave it. Recommended: (a). Default (a) when the owner starts the run.
 
 ## Source identities
 
 - astrid-agent `a6d8607c1` and astrid-app `31220844b` are local Plan 156 joins, read for evidence only and not published.
-- Base for the work: stacked on `release/19/plan-156` in both repositories, or the release branch once Plan 156 has landed. Record the exact commits at the start.
+- Base for the work: the release branch, once it holds Plan 156's Recorder, takes and starter. The published Plan 156 branches do not hold all of it yet. Record the exact commits at the start.
+- Overlap: Plan 145 TH-3 moves `explorer/library.ts` to the `threejs_worlds` pack. Wait for it, and change the file at its new path. Plan 139 IP-2 works on the Python side and does not overlap.
 - astrid-runtime: read only; no change planned.
 
 ## References
 
-- [Platform judgment](evidence/platform-judgment.md), 31 December 2026
+- [Platform judgment](evidence/platform-judgment.md) and [plan check](evidence/sense-check.md), 31 December 2026
+- [Card check](evidence/card-check.md)
 - [Plan 57 design](../57-pack-database-extensions/design.md), sections 3 and 8
 - [Plan 156 design](../156-recorder-and-pack-kit/design.md), sections 2 to 4

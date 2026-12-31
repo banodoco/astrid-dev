@@ -17,11 +17,11 @@ The document calls raise status 409 when the version moved. An update sends a ne
 
 ## 2. The interface
 
-One new module, `src/sdk/records.ts`, exported from `@astrid/editor-sdk`.
+One new module, `src/sdk/records.ts`, exported from `@astrid/editor-sdk`. SV-1 settles the exact types against the fixtures; this is the shape it has to keep.
 
 ```ts
-type Revision = string | number;          // compare for equality only
-interface Stored<T> { id: string; revision: Revision; value: T }
+type Revision = string | number;          // compare for equality only, never for order
+interface Stored<T> { id: string; revision: Revision; value: T; updatedAt: string }
 
 interface RecordStore {                   // what a storage backend supplies
   get(id): Promise<Stored<unknown> | null>;
@@ -30,51 +30,59 @@ interface RecordStore {                   // what a storage backend supplies
 }
 documentRecords(ctx.creative.documents, kind): RecordStore;
 
-openRecord<T, E = T>({ store, id, check, rules? }): OpenRecord<T, E>;
-changeRecord<T>({ store, id, check, change, ifMissing? }): Promise<ChangeResult<T>>;
-createRecord<T>({ store, id, value, check }): Promise<CreateResult<T>>;
+openRecord<T, E = T>({ store, from: Stored<T>, check, rules? }): OpenRecord<T, E>;
+changeRecord<T>({ store, id, from?, check, change, attempts? }): Promise<ChangeResult<T>>;
+createRecord<T>({ store, id, value, check, earlier? }): Promise<CreateResult<T>>;
 
 interface RecordRules<T, E> {             // optional, supplied by the pack
   apply(value: T, edit: E): T;
-  rebase(base: T, edits: readonly E[], theirs: T, keepMine: boolean):
+  rebase(input: { seen: T; edits: readonly E[]; stored: T; override: boolean }):
     { value: T } | { problems: readonly string[] };
 }
 
 interface OpenRecord<T, E> {
-  value(): T;
-  unsaved(): boolean;
+  stored(): Stored<T>;                    // last confirmed
+  value(): T;                             // stored, plus unsaved edits
+  state(): { unsaved: boolean; writing: boolean; problems: readonly string[] };
   edit(edit: E): T;
-  save(): Promise<Saved<T> | Clash<T> | Refused>;
-  refresh(): Promise<Refreshed<T>>;
-  keepMine(shown: Clash<T>): Promise<Saved<T> | Clash<T> | Refused>;
-  useTheirs(shown: Clash<T>): Promise<Reloaded<T> | Clash<T> | Refused>;
+  save(): Promise<Outcome<T>>;
+  drain(): Promise<Outcome<T>>;           // save until nothing is unsaved, or it stops
+  refresh(): Promise<Outcome<T>>;
+  keepMine(shown: Clash<T>): Promise<Outcome<T>>;
+  useTheirs(shown: Clash<T>): Promise<Outcome<T>>;
   subscribe(listener: () => void): () => void;
+  close(): void;
 }
 ```
 
+- **It opens from a record the pack has already read and checked.** Listing stays with the pack, through the document calls it has. A shared list would start a query language.
 - **Without rules,** an edit is the whole new value, and any change underneath it is a clash.
-- **Listing stays with the pack,** through the document calls it already has. A shared list would start a query language.
-- **`check`** is the panel schema check, plus any extra rule the pack adds. A record that fails it is shown as refused, never rewritten.
+- **Outcomes are named,** never guessed: `saved`, `already` (what is stored already says this), `unchanged`, `reloaded`, `clash` with both versions, `refused` with reasons, `gone`, and `uncertain` when no reply came and reading back did not settle it.
+- **`changeRecord`** runs on what is stored now. With `from`, it starts at the version the caller saw and returns a clash if that has moved in a way the change does not accept. `attempts` is set by the caller; World Explorer needs four.
+- **`createRecord`** returns the stored value when the id is taken, so a pack can compare or report it. `earlier` lets a retry replace exactly the content its own first try sent.
 
 ## 3. What it guarantees
 
-1. One save at a time per open record. A save asked for during another joins it.
-2. An edit made during a save stays unsaved until its own save lands.
-3. A save whose reply was lost is recognised by reading back and comparing content. A match counts as saved; anything else goes through the ordinary clash rule.
-4. A late read never replaces a newer one, and never replaces unsaved edits.
-5. A choice applies only to the clash the person was shown: that stored revision and that last local edit. If either moved, they are asked again.
-6. Three tries, then a plain failure with the edits kept. "Saved" is returned only after the store confirmed it.
-7. A deleted or unreadable record keeps the edits and says so.
-8. `changeRecord` runs the change on what is stored now, writes nothing when nothing changed, and never runs on a record with an unknown format.
+1. **One at a time.** Saves and choices on one open record never overlap. A save asked for during another joins it.
+2. **Edits during a save stay unsaved,** and are checked against what the person was looking at, not only against what was saved. *Example:* you save line A, an agent changes line B, and you type in B before your save returns. B is a clash, not an overwrite.
+3. **Equal content is not proof of who saved it.** After a lost reply, matching content means "nothing left to save" for a typed edit. It is never used to say that a change such as "add one" ran. A one-step change is retried only after a definite "version moved" refusal, never after silence.
+4. **Only a moved version is retried.** The same status can mean the caller has no right to write; that is refused at once.
+5. **A late read never replaces a newer one or an unsaved edit.** Order comes from the order of requests, not from comparing revisions.
+6. **A choice applies only to the clash that was shown:** that stored revision and that last local edit. It overrides once. If something moved again, the person is asked again.
+7. **If merging gives a record that breaks its format,** that is a clash with both versions, not a failure.
+8. **A deleted or unreadable record keeps the edits** and says so.
+9. **A closed record is finished.** It is tied to the project, kind and id it was opened with. Closing it stops retries and ignores late replies, so switching project can never write into the wrong one.
 
-The module knows nothing about React, projects, cards or notes. The panel decides when to save, refreshes on focus, and reports unsaved work to the editor as it does now. It closes the record when the project changes.
+The module knows nothing about React, cards or notes. The panel decides when to save, refreshes on focus, and reports unsaved work to the editor as it does now.
 
 ## 4. Fitting SQLite tables later
 
-- `Revision` is opaque, as in [Plan 57 section 3](../57-pack-database-extensions/design.md).
-- **The whole record keeps one revision, even if its parts are rows.** Every change to a line or its order also checks the script's revision. Without that, editing a line while an agent moves its card could save both and tell no one.
-- Moving a pack from documents to tables, and stopping older versions from writing the old copy, is Plan 57's job. The pack changes the one line that names its store.
-- The contract tests take a store as input. They run on the document store and on a test-only store that keeps a parent row, card rows and line rows in SQLite. The test store never ships.
+**The rule that has to survive.** If a record's parts become rows, one change must check the record's own revision and the revision of every row it touches, in one transaction, and reads must return both together. Every writer has to follow it, including an agent using SQL directly.
+
+- [Plan 57](../57-pack-database-extensions/design.md) already requires a version on each row and allows a batch of row changes. It does not yet require the parent check, and direct SQL could skip it. This plan hands that to Plan 57 as a requirement.
+- **What is a clash.** Moving a card while someone edits a line in it is not one: the first check fails, and the Recorder's rule then keeps both. Moving or changing the same line is one, and the person is asked.
+- **The proof here is small.** The contract tests take a store as input. They run on the document store and on a test-only store that keeps a parent and its children separately and commits them together. It shows the interface does not depend on whole documents. It does not test SQLite or Plan 57.
+- **Moving a pack is more than changing its store.** Its lists, and any place that saves a revision as a number, such as a take's `script_version`, change too. That move is Plan 57's job.
 
 ## 5. What each pack keeps
 
@@ -85,4 +93,4 @@ The module knows nothing about React, projects, cards or notes. The panel decide
 | Recorder takes | `createTake`'s safe create, `setArchived`'s retry | the take format; Add to Astrid's own order of steps |
 | World Explorer | the retry loop in `updateLibrary` | the list format and its merge |
 
-A starter pack built on this needs an Astrid that has it. An older Astrid must refuse the pack with a clear message instead of opening a broken panel.
+A pack built on this needs an Astrid that has it. The pack records the SDK version it needs, and an older Astrid refuses it with the reason instead of opening a broken panel. Today that version is fixed at `1.0.0` (`config/vite/extensionImportMap.ts:43`), so SV-3 has to raise it.
