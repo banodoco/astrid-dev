@@ -27,6 +27,7 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 | [143 Retake workflow](../../../plans/143-retake-workflow/plan.md) | 19 | Carried to Release 19 under Option A + B2 (owner, 23 Dec 2026; cut 23 Dec 2026 from `release/18/plan-143` at `d9438496fb`); continue under `release-19-lead` (`#5140`). | astrid-agent: `release/19/plan-143`; astrid-dev: `release/19/plan-143` (not yet cut), Steerable-Motion and poms_packs by pack PR |
 | [140 Reference controls](../../../plans/140-h3-reference-controls/plan.md) | 19 | Remaining open rows carried to Release 19 under Option A + B2 (owner, 23 Dec 2026; cut 23 Dec 2026 from `release/18/plan-140` at `4a9c4802f9`); `Steerable-Motion` pack commits `#101`/`#107`/`#108`/`#109`/`#110` sit in `release/18/main@0a9f98e5`. | astrid-agent: `release/19/plan-140`; astrid-app: `release/19/plan-140`; astrid-dev: `release/19/plan-140` (not yet cut), Steerable-Motion and poms_packs by pack PR |
 | [107 H3 passes](../../../plans/107-h3-passes/plan.md) | 19 | Carried to Release 19 under Option A + B2 (owner, 23 Dec 2026; cut 23 Dec 2026 from `release/17/plan-107` at `942cef2a0d`). | astrid-agent: `release/19/plan-107`; astrid-dev: `release/19/plan-107` (not yet cut) |
+| [157 Steerable Motion latent masking](../../../plans/157-steerable-motion-latent-masking/plan.md) | 19 | Owner approval (`#5140/8239283628`, 31 Dec 2026; sense-check `ACCEPT`); start `LM-1` first on `Steerable-Motion` `release/19/main@29cd2d7b89` (`$0` CPU only); `LM-2`/`LM-4`/`LM-5` wait on `141/R1.4-sm` releasing `hooks.py` and `tests/test_h3_pack_parity.py`. | Steerable-Motion: `release/19/plan-157` (cut from `release/19/main@29cd2d7b89`, pack PR); astrid-dev: `release/19/plan-157` (not yet cut) |
 | [66 H3 composable core](../../../plans/66-h3-composable-core/plan.md) | 18 | Carried from Release 17. Review with 67; FM-1 was released after three attempts and LAND-1 shipped. | astrid-agent: `release/18/plan-66` (not yet cut) |
 | [118 Recast checklist](../../../plans/118-recast-checklist/plan.md) | 18 | Carried from Release 17. RC-9 is the owner-only proving run on a real scene and the only row open when Release 17 closed; the Lead and workers must not dispatch it or infer it from CPU integration (Lead, 11 Dec 2026). | astrid-agent: `release/18/plan-118` (not yet cut) |
 
@@ -51,6 +52,7 @@ Install Steerable Motion as Astrid's H3 generator. Bundle NKD, RAMP, Dials and C
 - [143 execution units](../../../plans/143-retake-workflow/tasks.md)
 - [140 execution units](../../../plans/140-h3-reference-controls/tasks.md)
 - [107 execution units](../../../plans/107-h3-passes/tasks.md)
+- [157 execution units](../../../plans/157-steerable-motion-latent-masking/tasks.md)
 - [66 execution units](../../../plans/66-h3-composable-core/tasks.md)
 - [118 execution units](../../../plans/118-recast-checklist/tasks.md)
 
@@ -87,7 +89,7 @@ Keep one dispatcher and one host state directory. Any [Otto comparison](../evide
 - **Plan board, Plan 107:** https://github.com/banodoco/astrid-dev/issues/5174
 - **Plan board, Plan 66:** https://github.com/banodoco/astrid-dev/issues/5175
 - **Plan board, Plan 118:** https://github.com/banodoco/astrid-dev/issues/5158
-- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143, 140 and 107, plus the R19-carried 67 and 116 (held on Plan 38 `38-LAND` and the `CS-15` Runtime `SCHEMA_VERSION` gate); the R18 66 and 118 are retired from this lane. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
+- **Dispatcher:** `steerable-motion-deployer`. Plans: 141, 142, 143, 140, 107 and 157, plus the R19-carried 67 and 116 (held on Plan 38 `38-LAND` and the `CS-15` Runtime `SCHEMA_VERSION` gate); the R18 66 and 118 are retired from this lane. No cap on open writers and no cap on new starts per tick across all routes (owner, 16 Dec 2026), subject to tighter host and release limits. First pass limit one. Record one supervising host and shared state directory at activation.
 - **Programmatic dispatch:** on
 - **Pack-PR proof venue:** `Steerable-Motion` and `poms_packs`, each proving on its own PR checks. Neither repository has a `focused-proof.yml` workflow to dispatch: a card that writes there runs its focused proof in the isolated checkout on the exact head and lands as a pack PR (`Steerable-Motion` Release 19 pack cards target `release/19/main` [cut from `release/18/main@0a9f98e5`], never frozen legacy `main` `1b18a647`; `poms_packs` has no release branch and pins approved PR commits). A pack repository without `focused-proof.yml` never holds the lane's other cards ([start by default](https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-7773101627)).
 - **Ember:** on, within the shared limits.
