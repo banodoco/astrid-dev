@@ -31,6 +31,10 @@ REPOSITORIES = ("astrid-dev", "astrid-agent", "astrid-app", "astrid-runtime", "o
 # A bare path written in prose (`runtime_protocol/services.py, daemon.py`): a directory path or a
 # file name with an extension (38-L9, #2693 7664899054).
 BARE_PATH = r"(?:[\w.-]+/)*[\w-]+\.(?:py|ts|tsx|js|json|yaml|yml|toml|md|sh|rs|go)(?![\w/`-])"
+# A line or line range a card pins its edit to (`store.py:120-180`, `daemon.py:42`,
+# `commit.py:169-172,302-305`), as the R20 TE-6 rows scope a narrow deletion. What a reservation
+# locks is the containing file, so the suffix is not part of the path.
+_LINES = r"\s*:\s*\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*"
 _TOKEN = re.compile(r"`([^`\n]+)`|(?<![\w/.-])(" + "|".join(map(re.escape, REPOSITORIES))
                     + r")(?![\w#/.-])"
                     r"|(?<![\w/.`-])(" + BARE_PATH + ")")
@@ -38,22 +42,40 @@ _PATH = re.compile(r"[\w.*?\[\]-]+(?:/[\w.*?\[\]-]*)*")
 _SHOWN = 12
 
 
+def _scope_path(text):
+    """The repository-relative file one Scope token names, or "" when it names none.
+
+    A symbol (`service.py::_run`) and a line or line range pinned to the file (`store.py:120-180`,
+    `commit.py:169-172,302-305`) are not part of its path, so a card naming a range reserves the
+    containing file deterministically. A token whose suffix is neither (`daemon.py:later`), whose
+    path is empty (`:169-172`), absolute or a parent directory names no file at all.
+    """
+    path = re.sub(_LINES + r"$", "", text.split("::", 1)[0].strip()).strip()
+    # A path has a directory or a file extension; `_clip_identity` and `window_cache_key`
+    # are symbols, `task/125/EA-2f` is a branch.
+    if (not path or ".." in path.split("/") or not _PATH.fullmatch(path)
+            or path.startswith(("task/", "release/"))
+            or ("/" not in path and not re.search(r"\.\w+$", path))):
+        return ""
+    return path
+
+
 def scope_paths(scope):
     """{repository or None: [path patterns]} named in a Scope cell, in order. Paths before any
-    repository name are keyed None and apply to every repository."""
+    repository name are keyed None and apply to every repository. A path the cell names twice,
+    whatever line ranges it pinned, is listed once."""
     text = re.sub(r"https?://\S+", "", scope or "")
     result, current = {}, None
     for hit in _TOKEN.finditer(text):
         if hit[2]:
             current = hit[2].casefold()
             continue
-        path = (hit[1] or hit[3]).strip().split("::", 1)[0].strip()
-        # A path has a directory or a file extension; `_clip_identity` and `window_cache_key`
-        # are symbols, `task/125/EA-2f` is a branch.
-        if (not _PATH.fullmatch(path) or path.startswith(("task/", "release/"))
-                or ("/" not in path and not re.search(r"\.\w+$", path))):
+        path = _scope_path(hit[1] or hit[3])
+        if not path:
             continue
-        result.setdefault(current, []).append(path)
+        named = result.setdefault(current, [])
+        if path not in named:
+            named.append(path)
     return result
 
 

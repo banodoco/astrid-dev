@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import tempfile
 import unittest
@@ -106,6 +107,61 @@ class ScopeParsingTests(unittest.TestCase):
         self.assertIn("runtime_protocol/store.py", runtime)
         self.assertIn("conformance/typescript/generated.ts", runtime)
         self.assertNotIn("runtime_protocol/door.py", runtime)
+
+
+class LineRangeScopeTests(unittest.TestCase):
+    """A card may pin its edit to a line range inside one file (Plan 102's R20 TE-6 rows). What a
+    reservation locks is that containing file: before this, #6737's narrow-scope guard saw no paths
+    for such a card and refused it as a repository-wide reservation."""
+
+    def test_a_line_range_names_the_containing_file(self):
+        self.assertEqual(
+            ls.scope_paths("Release 20 retirement. Delete `astrid-app/src/tools/video-editor/lib/"
+                           "timeline-mutation-engine.ts:175-211,266-271` and its competing mutation "
+                           "semantics"),
+            {None: ["astrid-app/src/tools/video-editor/lib/timeline-mutation-engine.ts"]})
+
+    def test_a_single_line_and_a_bare_file_name_pinned_to_one(self):
+        self.assertEqual(ls.scope_paths("`runtime_protocol/store.py:42` and `daemon.py:7-9`"),
+                         {None: ["runtime_protocol/store.py", "daemon.py"]})
+
+    def test_several_ranges_in_one_file_reserve_it_once_under_its_repository(self):
+        self.assertEqual(
+            ls.scope_paths("astrid-runtime `contract/openapi/workspace-v1.yaml:12-40`, "
+                           "`contract/openapi/workspace-v1.yaml:52`, `runtime_protocol/store.py:120-180`"),
+            {"astrid-runtime": ["contract/openapi/workspace-v1.yaml", "runtime_protocol/store.py"]})
+
+    def test_a_suffix_that_is_no_line_range_names_no_file(self):
+        for token in ("`daemon.py:later`", "`store.py:10-20x`", "`store.py:10-20,`",
+                      "`:169-172,302-305`", "`../store.py:10-20`", "`/etc/astrid/store.py:10`"):
+            self.assertEqual(ls.scope_paths(token), {}, token)
+
+    def test_r20_line_range_rows_reserve_their_file_and_are_not_refused(self):
+        import task_dispatch as td
+
+        # The R20 TE-6a and TE-6b Scope cells, verbatim.
+        te_6a = ("Release 20 retirement via Plan 130's AOT-7 ledger. Delete `astrid-app/src/tools/"
+                 "video-editor/lib/timeline-mutation-engine.ts:175-211,266-271` and its competing "
+                 "mutation semantics")
+        te_6b = ("Release 20 retirement. Delete timeline mutation dispatch in `astrid-app/src/tools/"
+                 "video-editor/runtime/element-adapter.ts:212-385`, keeping `timeline-domain.ts:368-372,"
+                 "505-520` strictly for read-only App projections.")
+        self.assertEqual(td.card_paths(SimpleNamespace(scope=te_6a), "banodoco/astrid-app"),
+                         ["astrid-app/src/tools/video-editor/lib/timeline-mutation-engine.ts"])
+        self.assertEqual(td.card_paths(SimpleNamespace(scope=te_6b), "banodoco/astrid-app"),
+                         ["astrid-app/src/tools/video-editor/runtime/element-adapter.ts",
+                          "timeline-domain.ts"])
+        self.assertIsNone(td.check_scoped({}, "banodoco/astrid-app", tuple(td.card_paths(
+            SimpleNamespace(scope=te_6a), "banodoco/astrid-app"))))
+
+    def test_a_broad_or_empty_scope_is_still_refused_unless_the_grant_opts_in(self):
+        import task_dispatch as td
+
+        for scope in ("`astrid/`", "`tests/`", "`[]`", "", "the whole repository"):
+            paths = td.card_paths(SimpleNamespace(scope=scope), "banodoco/astrid-app")
+            self.assertTrue(td.catch_all(paths), scope)
+            with self.assertRaises(ValueError):
+                td.check_scoped({}, "banodoco/astrid-app", paths)
 
 
 class ReportTests(unittest.TestCase):
