@@ -2214,8 +2214,9 @@ def _dev_dependency_review(ctx, row, board, run):
     # `review start` never ran the manual close is admitted on what its cell names: the limit is
     # reached, it links the HOLD post it closes on, and every finding row it added is closed or
     # explicitly declined. Any other shape keeps the refusal below.
+    started = _DEV_REVIEW_STARTED.search(row.progress)
     closed_on_rows = (_DEV_REVIEW_CLOSED_ON_ROWS.search(row.progress)
-                      if row.progress.startswith("[x]") else None)
+                      if row.progress.startswith("[x]") and not started else None)
     if closed_on_rows:
         # A bare `R` review numbers its findings `R<round>.<n>` (`_dev_review_findings`), so its
         # rows are not prefixed by the row id itself.
@@ -2232,7 +2233,6 @@ def _dev_dependency_review(ctx, row, board, run):
                 raise ValueError("review dependency HOLD post does not record a HOLD verdict")
             return
     verdict = re.search(r"\bverdict: (ACCEPT|HOLD) (\S+?)(?:;|$)", row.progress)
-    started = _DEV_REVIEW_STARTED.search(row.progress)
     if not verdict or not started or used < 1:
         raise ValueError("review dependency needs a recorded round and verdict")
     item, carrier = _dev_verdict_post(ctx, board, verdict[2])
