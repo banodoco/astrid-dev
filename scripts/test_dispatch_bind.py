@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner
 
 RUN = 99901
@@ -116,6 +117,7 @@ class BindProofTests(unittest.TestCase):
         return mock.start()
 
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -131,6 +133,7 @@ class BindProofTests(unittest.TestCase):
         self.permit = dict(session="deploy", brief_sha256=hashlib.sha256(b"").hexdigest(), activation="approved",
                            expires="2099-01-01T00:00:00Z", cards={self.key: self.grant})
         self.permit_file.write_text(json.dumps(self.permit))
+        self.live.source = self.permit_file
         self.args = SimpleNamespace(state_dir=home / "state", execute=None, permit=self.permit_file, plan=None,
                                     lane=None, base_dir=home, limit=1, bind_proof=self.key, run_id=RUN,
                                     holder=self.holder)
@@ -460,10 +463,9 @@ class BindProofTests(unittest.TestCase):
             d.bind_proof(self.args)
         self.assertFalse(self.binding.exists())
 
-    def test_expired_or_changed_permit_refuses_before_any_read_of_github(self):
-        self.permit["expires"] = "2020-01-01T00:00:00Z"
-        self.permit_file.write_text(json.dumps(self.permit))
-        self.refused("unexpired permission")
+    def test_a_stopped_lane_refuses_before_any_read_of_github(self):
+        self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
+        self.refused("stops this lane")
         self.api.assert_not_called()
 
     def test_crash_between_bind_and_publish_posts_once_on_the_rerun(self):
@@ -566,9 +568,8 @@ class BindProofTests(unittest.TestCase):
 
     def test_cli_refuses_incomplete_or_combined_bind_options(self):
         run = self.stub(d, "bind_proof", dict(status="READY-PROOF"))
-        complete = ["--bind-proof", self.key, "--run-id", str(RUN), "--holder", self.holder,
-                    "--permit", str(self.permit_file)]
-        for argv in (complete[:5], complete[:3] + complete[5:], ["--lane", "dependable", "--run-id", str(RUN)],
+        complete = ["--bind-proof", self.key, "--run-id", str(RUN), "--holder", self.holder]
+        for argv in (complete[:4], complete[:2] + complete[4:], ["--lane", "dependable", "--run-id", str(RUN)],
                      complete + ["--execute", str(self.permit_file)], complete + ["--preflight", str(self.permit_file)],
                      complete + ["--inspect"], complete[:1] + ["--status"] + complete[1:],
                      complete + ["--native-astra", "m"]):
@@ -583,7 +584,7 @@ class BindProofTests(unittest.TestCase):
 
     def test_cli_bind_exits_nonzero_when_a_lock_is_busy(self):
         complete = ["task_dispatch.py", "--bind-proof", self.key, "--run-id", str(RUN), "--holder", self.holder,
-                    "--permit", str(self.permit_file), "--state-dir", str(self.args.state_dir),
+                    "--state-dir", str(self.args.state_dir),
                     "--base-dir", str(self.args.base_dir)]
         deferred = {"deferred": "admission busy, retry next pass"}
         for lock_name in ("admission.lock", self.holder + ".proof.lock"):

@@ -24,16 +24,19 @@ import venv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
-from test_dispatch_permit import repeat_permit
+import authority_fixture
 import test_ember_runner as fixtures
 
 DETACHED_PASS = "ASTRID_TEST_DETACHED_PASS"  # Names the config of the pass `detached_pass` runs.
 # The board post a claim publishes: what a pass's `progress` and its receipts name.
+authority_fixture_real_validate = d.validate_grant  # Captured before a fixture replaces it.
+FINGERPRINT = "f" * 64  # The digest of the assignment a pass was admitted on.
 RESERVATION = f"https://github.com/{d.runner.RECORDS_PROOF_REPO}/issues/2691#issuecomment-7750000001"
 
 
 class TaskDispatchTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -289,16 +292,36 @@ class TaskDispatchTests(unittest.TestCase):
             self.assertEqual(d.lane_dispatcher(text), {"session": "deploy", "plans": {121, 125}})
         self.assertIs(d.lane_deployer, d.lane_dispatcher)
 
-    def test_wrong_dispatcher_stale_brief_and_expiry_prevent_claim(self):
+    def test_a_wrong_dispatcher_or_a_refusing_live_check_prevents_claim(self):
         self.stub(d, "current")
         self.stub(d, "queue", self.report)
         claim = self.stub(d, "claim")
-        for change in (dict(session="other"), dict(brief_sha256="stale"), dict(activation=""),
-                       dict(expires="2020-04-01T00:00:00Z")):
-            self.args.execute.write_text(json.dumps(self.permit | change))
-            with self.assertRaises(ValueError):
+        self.args.execute.write_text(json.dumps(self.permit | dict(session="other")))
+        with self.assertRaises(ValueError):
+            d.tick(self.args)
+        self.args.execute.write_text(json.dumps(self.permit))
+        for code, text in (("changed", "the lane's rights changed since this pass was admitted"),
+                           ("stop", "a RULING stops this lane"), ("identity", "this host is not the assigned principal"),
+                           ("paused", "Release 19 is paused")):
+            self.live.failure = d.AuthorityRefused(code, text)
+            with self.assertRaisesRegex(d.AuthorityRefused, text):
                 d.tick(self.args)
         claim.assert_not_called()
+
+    def test_a_stop_posted_between_queue_and_claim_claims_nothing(self):
+        self.stub(d, "current")
+        claim = self.stub(d, "claim")
+        run = self.stub(d, "run_one")
+
+        def queue(*a, **k):
+            self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
+            return dict(self.report)
+
+        self.stub(d, "queue", side_effect=queue)
+        with self.assertRaisesRegex(d.AuthorityRefused, "stops this lane"):
+            d.tick(self.args)
+        claim.assert_not_called()
+        run.assert_not_called()
 
     def empty_report(self, **extra):
         report = dict(lane=self.spec.lane, mode="programmatic", session="deploy",
@@ -312,7 +335,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.args.preflight = None if mode == "execute" else path
         return path
 
-    def test_empty_queue_invalid_permit_refuses_execute_and_preflight(self):
+    def test_empty_queue_invalid_assignment_refuses_execute_and_preflight(self):
         self.stub(d, "current")
         self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
         claim = self.stub(d, "claim")
@@ -320,12 +343,14 @@ class TaskDispatchTests(unittest.TestCase):
         run = self.stub(d, "run_one")
         for mode in ("execute", "preflight"):
             path = self.use_mode(mode)
-            for change in (dict(session="other"), dict(brief_sha256="stale"), dict(activation=""),
-                           dict(expires="2020-04-01T00:00:00Z")):
-                with self.subTest(mode=mode, change=change):
-                    path.write_text(json.dumps(self.permit | change))
-                    with self.assertRaises(ValueError):
-                        d.tick(self.args)
+            path.write_text(json.dumps(self.permit | dict(session="other")))
+            with self.subTest(mode=mode, change="session"), self.assertRaises(ValueError):
+                d.tick(self.args)
+            path.write_text(json.dumps(self.permit))
+            self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
+            with self.subTest(mode=mode, change="stop"), self.assertRaises(d.AuthorityRefused):
+                d.tick(self.args)
+            self.live.failure = None
         claim.assert_not_called()
         prepare.assert_not_called()
         run.assert_not_called()
@@ -501,12 +526,11 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual((report["candidates"], report["attention"]),
                          ([("125", "RS1.19", "EMBER"), ("125", "RS1.22", "EMBER")], [note]))
 
-    def test_empty_queue_changed_permit_refuses(self):
+    def test_empty_queue_changed_assignment_refuses(self):
         self.stub(d, "current")
-        path = self.args.execute
 
         def changed_queue(*a, **k):
-            path.write_text(json.dumps(self.permit | {"activation": "changed"}))
+            self.live.failure = d.AuthorityRefused("changed", "the lane's rights changed since this pass was admitted")
             return self.empty_report()
 
         self.stub(d, "queue", side_effect=changed_queue)
@@ -515,57 +539,27 @@ class TaskDispatchTests(unittest.TestCase):
         for mode in ("execute", "preflight"):
             with self.subTest(mode=mode):
                 self.use_mode(mode)
-                path.write_text(json.dumps(self.permit))
-                with self.assertRaisesRegex(ValueError, "permission changed"):
+                self.live.failure = None
+                with self.assertRaisesRegex(ValueError, "rights changed"):
                     d.tick(self.args)
         claim.assert_not_called()
         run.assert_not_called()
 
-    def test_an_expiry_only_restamp_mid_pass_is_the_same_permit(self):
-        """An authorized restamp must not kill a live pass (#1/7962677223)."""
-        source = self.args.execute
-        self.permit, restamped = repeat_permit(self.args.state_dir, source, self.spec.lane, self.permit)
-        self.assertNotEqual(self.permit["expires"], restamped["expires"])
-
-        def queue(args, permit=None, *, snapshot=None):
-            source.write_text(json.dumps(restamped))  # The supervisor's tick lands mid-pass.
-            return self.empty_report()
-
+    def test_an_unchanged_assignment_mid_pass_is_checked_and_never_expires(self):
         self.stub(d, "current")
-        self.stub(d, "queue", side_effect=queue)
+        self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
         report = d.tick(self.args)
         self.assertEqual(report.get("permit"), "checked")
-        # The pass adopted the refreshed expiry rather than refusing.
-        self.assertEqual(json.loads(source.read_text())["expires"], restamped["expires"])
+        self.assertGreater(len(self.live.checks), 0)
 
-    def test_a_changed_authority_mid_pass_still_refuses(self):
-        """Only the expiry may drift. A restamp that moves the session, brief, activation or cards is
-        a different permit and refuses, exactly as a whole-file comparison did."""
-        source = self.args.execute
-
-        def queue(args, permit=None, *, snapshot=None):
-            source.write_text(json.dumps(self.permit | {"activation": "changed"}))
-            return self.empty_report()
-
+    def test_current_or_refresh_refuses_a_rerun_whose_assignment_changed(self):
+        """The rerun carries the assignment's digest: the one the first process saw is honoured and any
+        other refuses, so rights cannot change across a controller fast-forward."""
         self.stub(d, "current")
-        self.stub(d, "queue", side_effect=queue)
-        with self.assertRaisesRegex(ValueError, "permission changed or expired"):
-            d.tick(self.args)
-
-    def test_current_or_refresh_tolerates_a_restamp_but_refuses_a_changed_authority(self):
-        """The rerun carries the permit's identity, not its bytes: `ASTRID_DISPATCH_PERMIT_SHA256`
-        is honoured for an expiry-only restamp and rejected for a changed authority."""
-        self.stub(d, "current")
-        self.permit, restamped = repeat_permit(self.args.state_dir, self.args.execute, self.spec.lane, self.permit)
-        identity = d.permit_identity(self.permit)
-        digest = d.permit_identity_digest(identity)
-        with patch.dict(d.os.environ, {d.REFRESH_PERMIT_ENV: digest}):
-            # A restamped body with the same authority is the same permit.
-            d.current_or_refresh(json.dumps(restamped).encode(), state_dir=self.args.state_dir)
-            # A different authority under the same digest refuses.
-            with self.assertRaisesRegex(ValueError, "permission changed or expired"):
-                d.current_or_refresh(json.dumps(dict(self.permit, session="other")).encode(),
-                                     state_dir=self.args.state_dir)
+        with patch.dict(d.os.environ, {d.REFRESH_AUTHORITY_ENV: FINGERPRINT}):
+            d.current_or_refresh(FINGERPRINT)
+            with self.assertRaisesRegex(ValueError, "assignment changed while the controller refreshed"):
+                d.current_or_refresh("0" * 64)
 
     def test_preview_stays_unchecked(self):
         self.args.execute = None
@@ -779,15 +773,15 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(run_cli()[0], 1)
         self.assertEqual(json.loads(receipt.read_text())["holds"], paused["holds"])
         self.stub(d, "queue", side_effect=lambda *a, **k: self.empty_report())
-        self.args.execute.write_text(json.dumps(self.permit | dict(expires="2020-04-01T00:00:00Z")))
+        self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
         code, out, saved = run_cli()
-        self.assertEqual((code, out["error"]), (2, "need current dispatcher, brief, activation reference and unexpired permission"))
+        self.assertEqual((code, out["error"]), (2, "a RULING stops this lane"))
         self.assertEqual(saved["exit"], 2)
 
     def test_cli_exits_zero_for_routine_independent_review_holds(self):
         """A due independent review pauses only its own plan and is not a host/pass failure (#7924358970)."""
         self.stub(d, "current")
-        self.stub(d, "check_permit")
+        self.stub(d, "check_live")
         receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
 
         def run_cli(mode, holds, results=()):
@@ -832,7 +826,7 @@ class TaskDispatchTests(unittest.TestCase):
     def test_cli_exits_zero_for_routine_blocked_deliveries(self):
         """A cleanly delivered BLOCKED result or proof is a normal card stop, not a host/pass failure (#7927658010)."""
         self.stub(d, "current")
-        self.stub(d, "check_permit")
+        self.stub(d, "check_live")
         receipt = self.args.state_dir / "passes" / f"lane-{self.spec.lane}.json"
 
         def run_cli(holds=(), results=(), proofs=()):
@@ -880,7 +874,7 @@ class TaskDispatchTests(unittest.TestCase):
     def test_cli_exits_zero_for_resumed_blocked_proof(self):
         """A resumed hosted proof that cleanly publishes BLOCKED records in proofs and exits 0 (#7927658010)."""
         self.stub(d, "current")
-        self.stub(d, "check_permit")
+        self.stub(d, "check_live")
         pending = replace(self.job, holder="dependable-125-RS1.18-e0")
         d.record(self.args.state_dir, pending, "PROOF_PENDING")
         self.args.execute.write_text(json.dumps(self.permit))
@@ -1246,10 +1240,9 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.reap_passes(self.args), [])
         killed.assert_not_called()
 
-    def test_a_preflight_or_expired_permit_never_reaps_a_running_pass(self):
-        """#6479: reaping is destructive, so a read-only `--preflight` and an expired permit both leave a
-        running pass untouched before admission validates them; only an executing pass with a current
-        permit reaps one."""
+    def test_a_preflight_or_a_refused_assignment_never_reaps_a_running_pass(self):
+        """#6479: reaping is destructive, so a read-only `--preflight` and a lane whose live assignment
+        refuses both leave a running pass untouched; only an executing pass whose assignment verifies reaps one."""
         wedged = self.wedged(pid=1138754)
         record = self.pass_record([wedged])
         self.stub(d, "pass_age", 82 * 60)
@@ -1261,20 +1254,13 @@ class TaskDispatchTests(unittest.TestCase):
         preflight = SimpleNamespace(**vars(self.args))
         preflight.preflight, preflight.execute = self.args.execute, None
         d.tick(preflight)
-        self.args.execute.write_text(json.dumps(dict(self.permit, expires="2000-01-01T00:00:00Z")))
-        d.tick(self.args)
+        self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
+        with self.assertRaises(d.AuthorityRefused):
+            d.tick(self.args)
         killed.assert_not_called()
-        # A `--permit` file that no longer matches the pass's own permit reaps nothing either.
-        self.args.execute.write_text(json.dumps(self.permit))
-        other = self.args.base_dir / "other-permit"
-        other.write_text(json.dumps(dict(self.permit, activation="replaced")))
-        self.args.permit = other
-        d.tick(self.args)
-        killed.assert_not_called()
-        del self.args.permit
         self.assertEqual(json.loads(record.read_text())["detached"], [wedged])
-        # A current permit reaps it: the guard is the preflight/expiry/override, not the pass judged.
-        self.args.execute.write_text(json.dumps(self.permit))
+        # A verified assignment reaps it: the guard is the preflight and the live check, not the pass judged.
+        self.live.failure = None
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             d.tick(self.args)
@@ -1834,20 +1820,19 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertTrue(entry["next_wake"])
         self.assertEqual(sorted(d.native_consumers(self.args.state_dir)), ["supervisor"])
 
-    def test_a_moved_brief_digest_is_named_for_its_owner_without_rewriting_the_grant(self):
-        """#6472 item 3: a stale grant must not stop a route silently. The failed check names what
-        moved for the authorized owner, and the grant on disk is never rewritten to match."""
-        permit = json.loads(json.dumps(self.permit))
+    def test_a_grant_for_another_session_or_lane_is_named_for_its_owner(self):
+        """#6472 item 3: a refusal must not be silent. The failed check names what moved for the authorized
+        owner, and nothing on disk is rewritten to match."""
+        permit = json.loads(json.dumps(self.permit)) | dict(authority=dict(digest="a" * 64, lane="other"))
         before = json.dumps(permit, sort_keys=True)
-        report = dict(self.report, session="another-session", brief_sha256="moved")
+        report = dict(self.report, session="another-session", lane="alpha")
         err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            with self.assertRaisesRegex(ValueError, "need current dispatcher, brief, activation"):
-                d.validate_permit(permit, report)
+        with patch.object(d, "validate_grant", authority_fixture_real_validate), contextlib.redirect_stderr(err):
+            with self.assertRaisesRegex(ValueError, "need the lane's current approved assignment"):
+                d.validate_grant(permit, report)
         said = err.getvalue()
         self.assertIn("session 'deploy' is not the dispatcher's 'another-session'", said)
-        self.assertIn("brief digest hash", said)
-        self.assertIn("re-grant", said)
+        self.assertIn("assignment is for lane 'other', not 'alpha'", said)
         self.assertEqual(json.dumps(permit, sort_keys=True), before)
 
     def test_ledger_beside_receipts_is_not_an_attempt(self):
@@ -2359,7 +2344,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.addCleanup(environ.stop)
         d.os.environ.pop(d.REPOSITORY_ENV, None)
         d.os.environ.pop(d.REFRESH_ENV, None)
-        d.os.environ.pop(d.REFRESH_PERMIT_ENV, None)
+        d.os.environ.pop(d.REFRESH_AUTHORITY_ENV, None)
         execs = self.stub(d.os, "execve", side_effect=SystemExit("re-executed"))
 
         def land(message="landing"):
@@ -2376,7 +2361,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "otto_pin_problem", "Otto stale")
         install = self.stub(d, "install_pinned_otto", "env/otto-setup.sh exited 23")
         with self.assertRaisesRegex(ValueError, "otto-setup.sh exited 23"), contextlib.redirect_stderr(io.StringIO()):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         install.assert_called_once_with()
         c.execs.assert_not_called()
 
@@ -2385,17 +2370,17 @@ class TaskDispatchTests(unittest.TestCase):
         c.land("sibling landing")
         tip = c.land("progress PR")
         with self.assertRaisesRegex(SystemExit, "re-executed"):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         self.assertEqual(c.head(), tip)
         (path, argv, env), _ = c.execs.call_args
         self.assertEqual((path, argv[0]), (sys.executable, sys.executable))
         self.assertEqual(argv[1:], sys.orig_argv[1:])
         self.assertEqual(env[d.REFRESH_ENV], "1")
-        # The rerun refuses a permit that changed in between.
-        self.assertEqual(env[d.REFRESH_PERMIT_ENV], d.hashlib.sha256(b"{}").hexdigest())
+        # The rerun refuses an assignment whose rights changed in between.
+        self.assertEqual(env[d.REFRESH_AUTHORITY_ENV], FINGERPRINT)
         d.current()  # The rerun finds the checkout at main.
         c.execs.reset_mock()
-        d.current_or_refresh(b"{}")
+        d.current_or_refresh(FINGERPRINT)
         c.execs.assert_not_called()
 
     def test_refresh_is_bounded_across_reruns(self):
@@ -2405,14 +2390,14 @@ class TaskDispatchTests(unittest.TestCase):
         # The last refresh a command may make re-runs it once more, carrying the next count.
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT - 1)
         with self.assertRaises(SystemExit):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], str(d.REFRESH_LIMIT))
         c.run("reset", "-q", "--hard", before, cwd=c.ctl)
         c.execs.reset_mock()
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
         with self.assertRaisesRegex(d.RefreshDeferred, "kept moving across "
                                                       f"{d.REFRESH_LIMIT} controller refreshes, retry next pass"):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
         # A count that is not a number counts as none: the checkout refreshes. A pass warns once,
@@ -2420,7 +2405,7 @@ class TaskDispatchTests(unittest.TestCase):
         d.os.environ[d.REFRESH_ENV] = "x"
         err = io.StringIO()
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         rerun, = err.getvalue().splitlines()
         self.assertTrue(rerun.endswith(f", rerunning (1/{d.REFRESH_LIMIT})"), rerun)
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
@@ -2435,13 +2420,13 @@ class TaskDispatchTests(unittest.TestCase):
         c.land("main moved")
         d.os.environ.pop(d.REFRESH_ENV, None)
         with self.assertRaises(SystemExit):  # the first refresh re-runs the command, count 1
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         self.assertEqual(c.execs.call_args[0][2][d.REFRESH_ENV], "1")
         c.run("reset", "-q", "--hard", before, cwd=c.ctl)
         c.execs.reset_mock()
         d.os.environ[d.REFRESH_ENV] = "1"  # the rerun: this one defers instead of a second re-run
         with self.assertRaisesRegex(d.RefreshDeferred, "retry next pass"):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         self.assertEqual(c.head(), before)
         c.execs.assert_not_called()
 
@@ -2454,8 +2439,7 @@ class TaskDispatchTests(unittest.TestCase):
         c.land("first landing")
         c.land("second landing")
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
-        d.os.environ[d.REFRESH_PERMIT_ENV] = d.permit_identity_digest(
-            d.permit_identity(json.loads(self.args.execute.read_bytes())))
+        d.os.environ[d.REFRESH_AUTHORITY_ENV] = self.live.grant(self.args)["authority"]["digest"]
         last = dict(scope="lane-tf", finished="2026-12-16T19:16:00+00:00", exit=0)
         receipt = self.args.state_dir / "passes" / "lane-tf.json"
         receipt.parent.mkdir(parents=True)
@@ -2475,7 +2459,7 @@ class TaskDispatchTests(unittest.TestCase):
         c.run("fetch", "-q", "origin", cwd=c.ctl)
         c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
         d.os.environ.pop(d.REFRESH_ENV)
-        d.current_or_refresh(self.args.execute.read_bytes())
+        d.current_or_refresh(self.live.grant(self.args)["authority"]["digest"])
         c.execs.assert_not_called()
 
     def test_a_detached_pass_that_defers_leaves_the_last_complete_pass_record(self):
@@ -2493,8 +2477,7 @@ class TaskDispatchTests(unittest.TestCase):
         argv = ["task_dispatch.py", "--lane", "tf", "--execute", str(self.args.execute), "--state-dir",
                 str(self.args.state_dir), "--base-dir", str(self.args.base_dir), "--detached"]
         env = {d.REFRESH_ENV: str(d.REFRESH_LIMIT),
-               d.REFRESH_PERMIT_ENV: d.permit_identity_digest(
-                   d.permit_identity(json.loads(self.args.execute.read_bytes())))}
+               d.REFRESH_AUTHORITY_ENV: self.live.grant(self.args)["authority"]["digest"]}
         out = io.StringIO()
         with patch.dict(d.os.environ, env), patch("sys.argv", argv), contextlib.redirect_stdout(out):
             self.assertEqual(d.main(), 0)
@@ -2515,11 +2498,11 @@ class TaskDispatchTests(unittest.TestCase):
         target = d.pass_record(self.args)
         for count in (1, 2):
             with self.assertRaises(d.RefreshDeferred):
-                d.admit_or_defer(self.args, b"{}")
+                d.admit_or_defer(self.args, FINGERPRINT)
             self.assertEqual(d.deferrals(target), count)
             self.assertIn(f"kept moving across {d.REFRESH_LIMIT} controller refreshes", json.loads(
                 d.deferrals_path(target).read_text())["reason"])
-        self.assertEqual(d.admit_or_defer(self.args, b"{}"),
+        self.assertEqual(d.admit_or_defer(self.args, FINGERPRINT),
                          f"admitted on {before[:12]} after 3 deferred passes: "
                          f"main kept moving across {d.REFRESH_LIMIT} controller refreshes, retry next pass")
         self.assertEqual((d.deferrals(target), c.head(), c.execs.call_count), (0, before, 0))
@@ -2528,7 +2511,7 @@ class TaskDispatchTests(unittest.TestCase):
         c.run("merge", "-q", "--ff-only", "origin/main", cwd=c.ctl)
         d.os.environ.pop(d.REFRESH_ENV)
         d.save(d.deferrals_path(target), dict(deferred=2, reason="", since=""))
-        self.assertIsNone(d.admit_or_defer(self.args, b"{}"))
+        self.assertIsNone(d.admit_or_defer(self.args, FINGERPRINT))
         self.assertEqual(d.deferrals(target), 2)
         self.stub(d, "queue", dict(self.report, candidates=[]))
         d.tick(self.args)
@@ -2582,7 +2565,7 @@ class TaskDispatchTests(unittest.TestCase):
         c.run("commit", "-q", "--allow-empty", "-m", "diverged", cwd=c.ctl)
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
         with self.assertRaises(ValueError):
-            d.current_or_refresh(b"{}")
+            d.current_or_refresh(FINGERPRINT)
         self.stub(d, "scope", (None, "brief", {}))
         self.stub(d.dev, "_dev_lane_limits", ([125, 91], None, None, None))
         self.stub(d, "load_workspace")
@@ -2606,15 +2589,8 @@ class TaskDispatchTests(unittest.TestCase):
         for path in ("plans/91-sibling/tasks.md", "releases/18.md", "otto.toml", "scripts/task_dispatch.py"):
             with patch.object(d, "current_or_refresh", side_effect=d.RefreshDeferred("moving", [path])):
                 with self.assertRaises(d.RefreshDeferred):
-                    d.admit_or_defer(self.args, b"{}")
+                    d.admit_or_defer(self.args, FINGERPRINT)
             self.assertEqual(d.deferrals(d.pass_record(self.args)), 0)
-
-    def test_changed_budget_or_derived_authority_is_not_an_expiry_restamp(self):
-        for field in ("grant_defaults", "deepseek_ceiling", "deepseek_reserve", "first"):
-            self.assertNotEqual(d.permit_identity(self.permit), d.permit_identity(dict(self.permit, **{field: 2})))
-        self.args.execute.write_text(json.dumps({k: v for k, v in self.permit.items() if k != "expires"}))
-        with self.assertRaisesRegex(ValueError, "permission changed or expired"):
-            d.check_permit(self.args, self.permit)
 
     def test_early_last_good_rechecks_before_claim_without_counting_twice(self):
         check = self.stub(d, "current_or_refresh")
@@ -2669,8 +2645,7 @@ class TaskDispatchTests(unittest.TestCase):
         moved, before = c.land("first landing"), c.head()
         self.assertNotEqual(before, moved)  # The checkout the pass runs on is behind main.
         d.os.environ[d.REFRESH_ENV] = str(d.REFRESH_LIMIT)
-        d.os.environ[d.REFRESH_PERMIT_ENV] = d.permit_identity_digest(
-            d.permit_identity(json.loads(self.args.execute.read_bytes())))
+        d.os.environ[d.REFRESH_AUTHORITY_ENV] = self.live.grant(self.args)["authority"]["digest"]
         target = d.pass_record(self.args)
         d.save(d.deferrals_path(target), dict(deferred=2, reason="main kept moving", since="2026-12-27T00:00:00Z"))
         self.report["candidates"] = []
@@ -2823,7 +2798,7 @@ class TaskDispatchTests(unittest.TestCase):
 
         def refused(label):
             with self.subTest(label), self.assertRaisesRegex(ValueError, "current main SHA"):
-                d.current_or_refresh(b"{}")
+                d.current_or_refresh(FINGERPRINT)
             c.execs.assert_not_called()
 
         (c.ctl / "scratch.txt").write_text("operator edit")
@@ -5053,7 +5028,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual({r["holder"]: r["runner"] for r in json.loads(out.getvalue())["receipts"]},
                          {far.holder: "unverified", local.holder: rows[local.holder]["runner"]})
 
-    def test_a_rerun_refuses_a_changed_permit_or_brief(self):
+    def test_a_rerun_refuses_a_changed_assignment(self):
         environ = patch.dict(d.os.environ, {d.REFRESH_ENV: "1"})
         environ.start()
         self.addCleanup(environ.stop)
@@ -5063,20 +5038,14 @@ class TaskDispatchTests(unittest.TestCase):
         self.stub(d, "check_holder")
         self.stub(d.runner, "run_card", {"status": "READY-PROOF", "run_id": 45})
         claim = self.stub(d, "claim", "progress-url")
-        raw = self.args.execute.read_bytes()
-        digest = d.permit_identity_digest(d.permit_identity(json.loads(raw)))
-        # The first process saw another permit: the rerun refuses before it reads the lane.
-        d.os.environ[d.REFRESH_PERMIT_ENV] = digest[:-1] + ("0" if digest[-1] != "0" else "1")
-        with self.assertRaisesRegex(ValueError, "permission changed"):
+        digest = self.live.grant(self.args)["authority"]["digest"]
+        # The first process admitted another assignment: the rerun refuses before it reads the lane.
+        d.os.environ[d.REFRESH_AUTHORITY_ENV] = digest[:-1] + ("0" if digest[-1] != "0" else "1")
+        with self.assertRaisesRegex(ValueError, "assignment changed"):
             d.tick(self.args)
         queue.assert_not_called()
-        # The new main changed the brief: the permit's hash no longer matches.
-        d.os.environ[d.REFRESH_PERMIT_ENV] = digest
-        self.report["brief_sha256"] = "changed on the new main"
-        with self.assertRaisesRegex(ValueError, "brief"):
-            d.tick(self.args)
-        claim.assert_not_called()
-        self.report["brief_sha256"] = "hash"
+        # The same assignment on the new main reruns and claims.
+        d.os.environ[d.REFRESH_AUTHORITY_ENV] = digest
         d.tick(self.args)
         claim.assert_called_once()
 
@@ -6475,6 +6444,7 @@ def detached_pass(config_path):
     script it starts again."""
     config = json.loads(Path(config_path).read_text())
     d.__file__ = __file__
+    authority_fixture.serve()
     job = d.Job(fixtures.EmberRunnerTests()._spec(), config["holder"], "muse", d.runner.DEFAULT_MODEL, None, ("docs/a",))
     for name, value in (("current", None), ("queue", config["report"]), ("prepare", job), ("claim", "progress-url")):
         patch.object(d, name, return_value=value).start()

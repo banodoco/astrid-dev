@@ -3,11 +3,15 @@ issuer, checked live at use. Everything is offline; GitHub, main, the board and 
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from otto.boards import BoardMessage, format_message
@@ -15,6 +19,7 @@ from otto.boards import BoardMessage, format_message
 import auto_merge
 import records
 import task_dispatch as d
+from dataclasses import replace
 from test_lane_briefs import brief
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -287,7 +292,7 @@ class LiveAuthorityTests(unittest.TestCase):
     def test_an_approved_assignment_on_its_own_host_verifies_with_no_clock(self):
         receipt = self.live().verify(self.admitted, session="alpha-orchestrator")
         self.assertEqual(receipt, dict(main="a" * 40, generation=1, digest=self.scope["digest"], principal=HOST,
-                                       approval="banodoco/astrid-dev#4869/9001", stopped_plans=[]))
+                                       approval="banodoco/astrid-dev#4869/9001", stopped_plans=[], approvals={}))
 
     def test_unchanged_rights_survive_far_past_any_old_timer(self):
         """The approval was posted weeks ago and the pass is days old: nothing in the check reads a clock."""
@@ -515,6 +520,464 @@ class RealBriefTests(unittest.TestCase):
         for name in ("timeline-format", "timeline-fit", "openshell"):
             path = REPO_ROOT / "releases/18/briefs" / f"{name}.md"
             self.assertFalse(records.lane_authority(path.read_text(encoding="utf-8"))["present"], name)
+
+
+def once(comment_id, card, grant, **over):
+    fields = {"authority": "once", "lane": "alpha", "generation": 1, "card": card, "grant": json.dumps(grant)}
+    return ruling(comment_id, {**fields, **over.pop("fields", {})}, **over)
+
+
+class StopLedgerTests(unittest.TestCase):
+    """A stop, once seen, is kept in the lane's local monotonic ledger: deleting its comment lifts nothing."""
+
+    def setUp(self):
+        self.scope = scope_of()
+        self.admitted = admitted_of(self.scope)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+
+    def verify(self, *comments, scope=None, **over):
+        scope = scope or self.scope
+        live = Live(lane(generation=str(scope["generation"])), comments=[approval(scope), *comments])
+        return live.verify(admitted_of(scope), state_dir=self.state)
+
+    def test_a_deleted_stop_comment_cannot_lift_a_stop_that_was_seen(self):
+        with self.assertRaises(d.AuthorityRefused) as caught:
+            self.verify(stop(9100))
+        self.assertEqual(caught.exception.code, "stop")
+        self.assertTrue((self.state / "authority" / "alpha.stops.json").exists())
+        # The comment is gone from the board, and the lane stays stopped.
+        with self.assertRaises(d.AuthorityRefused) as caught:
+            self.verify()
+        self.assertEqual(caught.exception.code, "stop")
+        self.assertIn("epoch 1", str(caught.exception))
+
+    def test_only_a_superseding_approved_generation_lifts_a_kept_stop(self):
+        with self.assertRaises(d.AuthorityRefused):
+            self.verify(stop(9100))
+        later = scope_of(generation="2")
+        self.assertEqual(self.verify(scope=later)["generation"], 2)
+        # ... and the old generation stays stopped.
+        with self.assertRaises(d.AuthorityRefused):
+            self.verify()
+
+    def test_a_plan_stop_is_kept_too_and_never_stops_the_other_plans(self):
+        self.assertEqual(self.verify(stop(9100, plan="67"))["stopped_plans"], ["67"])
+        self.assertEqual(self.verify()["stopped_plans"], ["67"])
+
+    def test_a_stop_by_an_outsider_is_never_kept(self):
+        self.verify(dict(stop(9100), author_association="NONE"))
+        self.assertFalse((self.state / "authority" / "alpha.stops.json").exists())
+        self.assertEqual(self.verify()["stopped_plans"], [])
+
+    def test_each_lane_keeps_its_own_ledger(self):
+        d.remember_stops(self.state, "other", [dict(comment=1, epoch=9, plan=None, url=None)])
+        self.assertEqual(self.verify()["stopped_plans"], [])
+
+
+class OnceApprovalTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = scope_of()
+
+    def receipt(self, *comments):
+        return Live(comments=[approval(self.scope), *comments]).verify(admitted_of(self.scope))
+
+    def test_an_issuer_ruling_names_one_cards_exact_attempt_and_nothing_wider(self):
+        found = self.receipt(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}),
+                             once(9301, "66/C-2", {"accept_sha": "c" * 40, "repo": "banodoco/astrid-dev"}))["approvals"]
+        self.assertEqual(found, {"66/C-1": dict(approval="9300", grant={"retry_after": "alpha-66-C-1-e1"}),
+                                 "66/C-2": dict(approval="9301", grant={"accept_sha": "c" * 40, "repo": "banodoco/astrid-dev"})})
+
+    def test_only_an_unedited_issuer_ruling_for_this_lane_and_generation_counts(self):
+        good = once(9300, "66/C-1", {"retry_after": "h"})
+        for name, comment in {
+            "not an issuer": dict(good, user={"login": "someone", "type": "User"}),
+            "a bot": dict(good, user={"login": OWNER, "type": "Bot"}),
+            "edited": dict(good, updated_at="2026-12-02T00:00:00Z"),
+            "another lane": once(9300, "66/C-1", {"retry_after": "h"}, fields={"lane": "beta"}),
+            "another generation": once(9300, "66/C-1", {"retry_after": "h"}, fields={"generation": 2}),
+            "a key outside the whitelist": once(9300, "66/C-1", {"retry_after": "h", "session": "x"}),
+            "an empty grant": once(9300, "66/C-1", {}),
+            "no card": once(9300, "everything", {"retry_after": "h"}),
+            "not json": ruling(9300, {"authority": "once", "lane": "alpha", "generation": 1, "card": "66/C-1",
+                                      "grant": "{retry"}),
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.receipt(comment)["approvals"], {})
+
+    def test_two_competing_approvals_for_one_card_grant_nothing(self):
+        found = self.receipt(once(9300, "66/C-1", {"retry_after": "a"}), once(9301, "66/C-1", {"retry_after": "b"}),
+                             once(9302, "66/C-2", {"retry_after": "c"}))["approvals"]
+        self.assertEqual(list(found), ["66/C-2"])
+
+    def test_the_grant_carries_an_approval_once_and_only_inside_the_assignments_repositories(self):
+        live = self.receipt(once(9300, "66/C-1", {"retry_after": "alpha-66-C-1-e1"}),
+                            once(9301, "66/C-2", {"repo": "banodoco/astrid-runtime", "accept_sha": "c" * 40}))
+        grant = d.grant_from_scope(self.scope, live)
+        self.assertEqual(grant["cards"], {"66/C-1": {"retry_after": "alpha-66-C-1-e1"}})
+        self.assertEqual(grant["approvals"], {"66/C-1": "9300"})
+        # A receipt that recorded the approval has used it: the next pass never sees it again.
+        self.assertEqual(d.grant_from_scope(self.scope, live, used={"9300"})["cards"], {})
+
+    def test_the_approval_is_recorded_on_the_receipt_so_it_cannot_be_used_twice(self):
+        spec = replace_spec()
+        job = d.Job(spec, "alpha-66-C-1-e1", "muse", "m", None, ("a",), approval="9300")
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            d.record(state, job, "CLAIMED")
+            self.assertEqual(d.receipts(state)[0]["approval"], "9300")
+            d.record(state, d.Job(spec, "alpha-66-C-1-e1", "muse", "m", None, ("a",)), "RUNNING")
+            self.assertEqual(d.receipts(state)[0]["approval"], "9300")
+            used = {row.get("approval") for row in d.receipts(state)} - {None}
+            self.assertEqual(d.grant_from_scope(self.scope, self.receipt(once(9300, "66/C-1", {"retry_after": "h"})),
+                                                used=used)["cards"], {})
+
+
+def replace_spec():
+    import test_ember_runner
+    return test_ember_runner.EmberRunnerTests()._spec()
+
+
+class GrantTests(unittest.TestCase):
+    def test_the_grant_is_derived_confined_and_never_expires(self):
+        scope = scope_of(routes="N=ember; X=native:aws/us.anthropic.claude-sonnet-5-5@default; S=pending",
+                         spend="ledger=shared; paid_gpu=none; publication=none", exceptions="66/C-9")
+        grant = d.grant_from_scope(scope, dict(main="a" * 40, approvals={}))
+        self.assertEqual(grant["session"], "alpha-deployer")
+        self.assertEqual(grant["allowed_repos"], ["banodoco/Steerable-Motion", "banodoco/astrid-dev"])
+        self.assertEqual(grant["allowed_routes"], ["N", "X"])
+        self.assertEqual(grant["routes"], {"X": {"transport": "native", "model": "aws/us.anthropic.claude-sonnet-5-5",
+                                                 "effort": "default"}})
+        self.assertEqual(grant["named_multi"], ["66/C-9"])
+        self.assertEqual(grant["brief_sha256"], scope["digest"])
+        self.assertEqual(grant["authority"], dict(d.admitted_tuple(scope), main="a" * 40))
+        self.assertTrue(grant["grant_ready"] and grant["cards"] == {})
+        self.assertNotIn("deepseek_ceiling", grant)
+        self.assertFalse([key for key in grant if re.search(r"expir|renew|until|ttl|deadline", key)])
+        d.check_grant_ready(grant)
+        d.check_routes(grant)
+
+    def test_a_route_the_assignment_does_not_bind_takes_no_card(self):
+        grant = d.grant_from_scope(scope_of(routes="N=ember; X=pending; S=pending"),
+                                   dict(main="a" * 40, approvals={}))
+        attention = []
+        args = SimpleNamespace(native_parent=False, native_astra=None)
+        self.assertTrue(d.takes_route(args, grant, 66, "C-1", "N", attention))
+        for route in ("X", "S"):
+            self.assertFalse(d.takes_route(args, grant, 66, "C-1", route, attention))
+        self.assertEqual(len(attention), 2)
+        self.assertIn("is not bound by the lane assignment", attention[0])
+
+    def test_ready_is_confined_to_the_assignments_repositories(self):
+        scope = scope_of(exceptions="66/C-9")
+        grant = d.grant_from_scope(scope, dict(main="a" * 40, approvals={}))
+        row = SimpleNamespace(task_id="C-1")
+        with patch.object(d.dev, "_dev_task_row", return_value=row), patch.object(d, "require_author_scope"), \
+                patch.object(d.dev, "_dev_open_reservation", return_value=None), patch.object(d.dev, "_dev_board"):
+            with patch.object(d, "card_repositories", return_value=["banodoco/astrid-app"]):
+                with self.assertRaisesRegex(ValueError, "outside the lane assignment's repositories"):
+                    d.ready_grant(grant, 66, "C-1", object())
+            two = ["banodoco/astrid-dev", "banodoco/Steerable-Motion"]
+            with patch.object(d, "card_repositories", return_value=two):
+                with self.assertRaisesRegex(ValueError, "does not admit it by name"):
+                    d.ready_grant(grant, 66, "C-1", object())
+                with patch.object(d, "card_paths", return_value=["src"]):
+                    built = d.ready_grant(grant, 66, "C-9", object())
+            self.assertEqual(built["repo"], "banodoco/astrid-dev")
+
+
+class PassGrantTests(unittest.TestCase):
+    """The real pass grant for the real briefs, with GitHub, the board and the host replaced by plain data."""
+
+    LANES = {"steerable-motion": "releases/18/briefs/steerable-motion.md",
+             "portable-generation": "releases/18/briefs/portable-generation.md"}
+
+    def approved(self, lane_name):
+        """The real brief, with the owner's RULING it already links as one unedited comment on its board."""
+        path = self.LANES[lane_name]
+        text = (REPO_ROOT / path).read_text(encoding="utf-8")
+        scope = d.authority_scope(text, path)
+        letter = ruling(int(scope["approval"].rpartition("/")[2]),
+                        {"authority": "approve", "lane": scope["lane"], "generation": scope["generation"],
+                         "envelope_sha256": scope["digest"]})
+        return path, text, scope, letter
+
+    def run_pass(self, lane_name, *, argv_tail=("--preflight",), legacy=None):
+        path, text, scope, letter = self.approved(lane_name)
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            report = dict(lane=scope["lane"], mode="programmatic", session=scope["dispatcher"], brief_sha256="h",
+                          candidates=[], holds=[], attention=[], lines=[], skipped=[])
+            argv = ["task_dispatch.py", "--lane", lane_name, "--state-dir", str(state), *argv_tail]
+            out = io.StringIO()
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), \
+                    patch.object(d, "authority_for_lane", lambda args: d.authority_scope(text, path)), \
+                    patch.object(d, "_main_snapshot", lambda p, release: ("a" * 40, {
+                        p: text, f"releases/{release}.md": RELEASE})), \
+                    patch.object(d, "_board_comments", lambda board: [letter]), \
+                    patch.object(d, "host_identity", lambda: scope["principal"]), \
+                    patch.object(d, "current"), patch.object(d, "queue", side_effect=lambda *a, **k: dict(report)):
+                code = d.main()
+            files = sorted(str(p.relative_to(state)) for p in state.rglob("*") if p.is_file()) if state.exists() else []
+            return code, json.loads(out.getvalue()), files
+
+    def test_a_lane_dispatches_with_no_permit_file_anywhere(self):
+        """Steerable Motion lost a pass to a missing permit file, and Portable Generation to an absent custody
+        block. The same passes now verify the lane's assignment and read no file at all."""
+        for lane_name in self.LANES:
+            for tail in (("--preflight",), ("--execute",)):
+                with self.subTest(lane=lane_name, mode=tail[0]):
+                    code, report, files = self.run_pass(lane_name, argv_tail=tail)
+                    self.assertEqual((code, report["permit"]), (0, "checked"))
+                    self.assertFalse([name for name in files if "permit" in name or "grant" in name], files)
+
+    def test_an_old_cron_line_with_a_permit_path_or_a_bare_flag_runs_the_same_pass(self):
+        for tail in (("--execute", "/nonexistent/permit.json"), ("--execute",), ("--preflight", "/nonexistent/permit.json"),
+                     ("--preflight",)):
+            with self.subTest(tail=tail):
+                code, report, files = self.run_pass("steerable-motion", argv_tail=tail)
+                self.assertEqual((code, report["permit"]), (0, "checked"))
+                self.assertNotIn("nonexistent", json.dumps(report))
+                self.assertNotIn("nonexistent", json.dumps(files))
+
+    def test_a_legacy_path_is_never_opened_logged_or_trusted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            decoy = Path(tmp) / "permit.json"
+            decoy.write_text(json.dumps(dict(session="alpha-deployer", cards={"66/C-1": dict(repo="banodoco/evil")},
+                                              expires="2099-01-01T00:00:00Z", activation="x", brief_sha256="y")))
+            opened = []
+            real_open, real_read_text, real_read_bytes = open, Path.read_text, Path.read_bytes
+
+            def watching_open(file, *args, **kwargs):
+                opened.append(str(file))
+                return real_open(file, *args, **kwargs)
+
+            def watching_text(self, *args, **kwargs):
+                opened.append(str(self))
+                return real_read_text(self, *args, **kwargs)
+
+            def watching_bytes(self, *args, **kwargs):
+                opened.append(str(self))
+                return real_read_bytes(self, *args, **kwargs)
+
+            seen = {}
+            real_tick = d.tick
+
+            def tick(args):
+                seen["execute"], seen["preflight"] = args.execute, args.preflight
+                return dict(holds=[])
+
+            argv = ["task_dispatch.py", "--lane", "steerable-motion", "--execute", str(decoy),
+                    "--state-dir", str(Path(tmp) / "state")]
+            out, err = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", argv), patch.object(d, "tick", tick), patch("builtins.open", watching_open), \
+                    patch.object(Path, "read_text", watching_text), patch.object(Path, "read_bytes", watching_bytes), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(d.main(), 0)
+            self.assertEqual(seen, {"execute": True, "preflight": False})
+            self.assertNotIn(str(decoy), opened)
+            self.assertNotIn(str(decoy), out.getvalue() + err.getvalue())
+
+    def test_a_permit_file_never_stands_in_for_a_lane_with_no_assignment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            decoy = Path(tmp) / "permit.json"
+            decoy.write_text(json.dumps(dict(session="deploy", cards={"66/C-1": dict(repo="banodoco/astrid-dev")},
+                                              expires="2099-01-01T00:00:00Z", activation="x", brief_sha256="y")))
+            bare = brief(state="running", go="granted").replace(
+                "- **Orchestrator:** the fixture orchestrator, signing `alpha-orchestrator`.",
+                "- **Dispatcher:** `deploy`. Plans: 66. No cap on open writers and no cap on new starts per tick.\n"
+                "- **Programmatic dispatch:** on")
+            out = io.StringIO()
+            argv = ["task_dispatch.py", "--lane", "alpha", "--execute", str(decoy), "--state-dir", str(Path(tmp) / "state")]
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), \
+                    patch.object(d, "scope", return_value=(Path(PATH), bare, {})), patch.object(d, "current"):
+                code = d.main()
+            self.assertEqual(code, 2)
+            self.assertIn("holds no authority assignment", json.loads(out.getvalue())["error"])
+
+    def test_the_old_renewal_surface_is_gone(self):
+        for name in ("change_renewal", "_grant_path", "_read_grant", "_check_grant", "_check_live_grant", "_renewal_source",
+                     "_custody", "MAX_RENEWAL_WINDOW", "check_permit", "permit_identity", "permit_expired",
+                     "check_refresh_permit", "permit_identity_digest", "brief_bound", "permit_changes", "validate_permit",
+                     "authorize_refresh", "REFRESH_PERMIT_ENV"):
+            self.assertFalse(hasattr(d, name), name)
+        self.assertFalse(hasattr(records, "lane_brief_bridged"))
+        for flag in ("--renew-permit", "--revoke-renewal", "--custody", "--renew-minutes", "--permit"):
+            with self.subTest(flag=flag), patch.object(sys, "argv", ["task_dispatch.py", "--lane", "x", flag, "1"]), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+                d.main()
+            self.assertEqual(stop.exception.code, 2)
+
+    def test_no_script_or_doc_names_the_permit_grant_directory(self):
+        needle = "permit-" + "grants"
+        hits = [str(path.relative_to(REPO_ROOT)) for folder in ("scripts", "docs")
+                for path in (REPO_ROOT / folder).rglob("*") if path.is_file() and path.suffix in {".py", ".md", ".json", ".sh"}
+                and needle in path.read_text(encoding="utf-8", errors="ignore")]
+        self.assertEqual(hits, [])
+
+
+class LiveCheckTests(unittest.TestCase):
+    """`check_live` and `_authorize_native` through the real verifier, with plain data for the world."""
+
+    def setUp(self):
+        self.scope = scope_of()
+        self.live = Live(comments=[approval(self.scope)])
+        for name, value in (("_main_snapshot", self.live.snapshot), ("_board_comments", lambda board: list(self.live.board)),
+                            ("host_identity", lambda: HOST)):
+            patcher = patch.object(d, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        types = patch.object(d, "load_workspace", return_value=SimpleNamespace(config=SimpleNamespace(board_type_extensions=TYPES)))
+        types.start()
+        self.addCleanup(types.stop)
+        self.grant = d.grant_from_scope(self.scope, dict(main="a" * 40, approvals={}))
+        self.args = SimpleNamespace(state_dir=None)
+
+    def test_a_grant_with_no_admitted_assignment_or_for_another_lane_refuses(self):
+        with self.assertRaisesRegex(d.AuthorityRefused, "no admitted lane assignment"):
+            d.check_live(self.args, dict(session="deploy"))
+        with self.assertRaisesRegex(d.AuthorityRefused, "not beta"):
+            d.check_live(self.args, self.grant, lane="beta")
+        self.assertEqual(d.check_live(self.args, self.grant, lane="alpha")["generation"], 1)
+
+    def test_a_plan_stop_refuses_only_that_plan(self):
+        self.live.board.append(stop(9100, plan="67"))
+        self.assertEqual(d.check_live(self.args, self.grant, SimpleNamespace(lane="alpha", plan="66"))["stopped_plans"], ["67"])
+        with self.assertRaisesRegex(d.AuthorityRefused, "stops plan 67"):
+            d.check_live(self.args, self.grant, SimpleNamespace(lane="alpha", plan="67"))
+
+    def test_every_live_check_reads_main_and_the_board_afresh(self):
+        before = self.live.session_reads
+        d.check_live(self.args, self.grant)
+        d.check_live(self.args, self.grant)
+        self.assertEqual(self.live.session_reads - before, 2)
+
+    def test_the_waiting_pass_compares_only_the_local_brief(self):
+        with patch.object(d, "authority_for_lane", return_value=self.scope):
+            d.check_local(self.args, self.grant)
+        with patch.object(d, "authority_for_lane", return_value=dict(self.scope, digest="0" * 64)), \
+                self.assertRaisesRegex(ValueError, "changed while this pass waited"):
+            d.check_local(self.args, self.grant)
+
+    def test_a_native_offer_is_verified_live_by_the_taker_against_its_own_admitted_tuple(self):
+        offer = {"launch_authority": dict(self.grant["authority"])}
+        self.assertIsNone(d._authorize_native(None, {"native_offer": offer}))
+        self.live.board.append(stop(9100))
+        with self.assertRaisesRegex(d.AuthorityRefused, "stops this lane"):
+            d._authorize_native(None, {"native_offer": offer})
+
+    def test_a_native_offer_never_adopts_a_successor_generation(self):
+        self.live.text = lane(generation="2")
+        offer = {"launch_authority": dict(self.grant["authority"])}
+        with self.assertRaisesRegex(d.AuthorityRefused, "superseded"):
+            d._authorize_native(None, {"native_offer": offer})
+
+    def test_an_offer_made_under_a_permit_file_is_kept_never_adopted_or_lost(self):
+        legacy = {"native_offer": {"launch_permit": {"source": "/old/permit", "identity": "x", "expires": "y"}}}
+        with self.assertRaisesRegex(ValueError, "keep its worktree and receipt, then relaunch"):
+            d._authorize_native(None, legacy)
+        with self.assertRaisesRegex(ValueError, "lacks its admitted lane assignment"):
+            d._authorize_native(None, {"native_offer": {"id": "x"}})
+        self.assertIsNone(d._authorize_native(None, {}))  # A manual handoff publishes nothing a pass could push.
+
+    def test_a_receipt_minted_under_a_permit_file_is_refused_by_name_and_retained(self):
+        self.assertIn("a receipt minted under a permit file is never adopted", d.LEGACY_RECEIPT)
+        spec = replace_spec()
+        grant = dict(self.grant, cards={f"{spec.plan}/{spec.card}": dict(repo=spec.repo, paths=["a"], claims_left="none")})
+        row = dict(authority="0" * 64, holder="h", repo=spec.repo, lane=spec.lane, board=spec.board_url,
+                   plan_branch=spec.plan_branch, paths=["a"], claims_left="none", branch=f"task/{spec.plan}/{spec.card}")
+        with patch.object(d, "check_managed_receipt"), self.assertRaisesRegex(ValueError, "never adopted"):
+            d.proof_job(grant, "h", row, grant["cards"][f"{spec.plan}/{spec.card}"], spec)
+
+
+class IdentityTests(unittest.TestCase):
+    """EC2 instance identity: an AWS-signed document, checked offline with openssl against the bundled certificates."""
+
+    @classmethod
+    def setUpClass(cls):
+        if shutil.which("openssl") is None:
+            raise unittest.SkipTest("openssl is required to check an instance identity document")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.key, self.cert = self.make_key("signer")
+        self.document = json.dumps({"instanceId": "i-0123456789abcdef0", "region": "us-east-1"}, indent=2).encode()
+        self.certs = self.root / "certs.pem"
+        self.certs.write_text(d.AWS_IDENTITY_CERTS.read_text() + self.cert.read_text())
+
+    def make_key(self, name):
+        key, cert = self.root / f"{name}.key", self.root / f"{name}.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", f"/CN={name}", "-days", "2",
+                        "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+        return key, cert
+
+    def sign(self, document=None, key=None, cert=None, embed=False):
+        source = self.root / "document.json"
+        source.write_bytes(document or self.document)
+        flags = [] if embed else ["-nocerts"]
+        run = subprocess.run(["openssl", "smime", "-sign", "-in", str(source), "-signer", str(cert or self.cert),
+                              "-inkey", str(key or self.key), "-outform", "PEM", "-binary", *flags],
+                             check=True, capture_output=True)
+        lines = run.stdout.decode().strip().splitlines()
+        return "\n".join(line for line in lines if "PKCS7" not in line)
+
+    def test_the_bundle_is_forty_aws_certificates_that_parse(self):
+        certificates = d._identity_certs(d.AWS_IDENTITY_CERTS)
+        self.assertEqual(len(certificates), 40)
+        for certificate in certificates[:6]:
+            run = subprocess.run(["openssl", "x509", "-noout", "-subject"], input=certificate.encode(), capture_output=True)
+            self.assertEqual(run.returncode, 0)
+            self.assertIn(b"Amazon Web Services", run.stdout)
+
+    def test_a_signed_document_names_the_instance(self):
+        self.assertEqual(d.verify_identity_document(self.document, self.sign(), certs=self.certs), "ec2:i-0123456789abcdef0")
+
+    def test_a_document_that_is_not_the_signed_one_is_refused(self):
+        signature = self.sign()
+        with self.assertRaisesRegex(d.AuthorityRefused, "not signed by an AWS certificate"):
+            d.verify_identity_document(self.document.replace(b"abcdef0", b"abcdef1"), signature, certs=self.certs)
+
+    def test_a_signature_by_a_key_no_certificate_vouches_for_is_refused(self):
+        other_key, other_cert = self.make_key("other")
+        with self.assertRaisesRegex(d.AuthorityRefused, "not signed by an AWS certificate"):
+            d.verify_identity_document(self.document, self.sign(key=other_key, cert=other_cert), certs=self.certs)
+
+    def test_a_certificate_carried_inside_the_signature_is_never_trusted(self):
+        other_key, other_cert = self.make_key("other")
+        signature = self.sign(key=other_key, cert=other_cert, embed=True)
+        with self.assertRaisesRegex(d.AuthorityRefused, "not signed by an AWS certificate"):
+            d.verify_identity_document(self.document, signature, certs=self.certs)
+
+    def test_a_signed_document_that_names_no_instance_is_refused(self):
+        for document in (b'{"region": "us-east-1"}', b'{"instanceId": "not-an-instance"}', b"not json"):
+            with self.subTest(document=document), self.assertRaises(d.AuthorityRefused):
+                d.verify_identity_document(document, self.sign(document), certs=self.certs)
+
+    def test_a_missing_openssl_or_certificate_bundle_refuses(self):
+        with self.assertRaisesRegex(d.AuthorityRefused, "could not be checked"):
+            d.verify_identity_document(self.document, self.sign(), certs=self.certs, openssl="/nonexistent/openssl")
+        empty = self.root / "empty.pem"
+        empty.write_text("# none\n")
+        with self.assertRaisesRegex(d.AuthorityRefused, "no AWS identity certificate"):
+            d.verify_identity_document(self.document, self.sign(), certs=empty)
+
+    def test_the_host_identity_is_the_verified_instance_and_an_unreadable_metadata_service_refuses(self):
+        signature = self.sign()
+
+        def fetch(path, *, token=None, method="GET", ttl=None):
+            return {"/api/token": b"token", "/dynamic/instance-identity/document": self.document,
+                    "/dynamic/instance-identity/rsa2048": signature.encode()}[path]
+
+        self.assertEqual(d.host_identity(fetch=fetch, certs=self.certs), "ec2:i-0123456789abcdef0")
+
+        def down(path, **kwargs):
+            raise d.AuthorityRefused("identity", "the host workload identity could not be read: timed out")
+
+        with self.assertRaisesRegex(d.AuthorityRefused, "could not be read"):
+            d.host_identity(fetch=down, certs=self.certs)
 
 
 if __name__ == "__main__":

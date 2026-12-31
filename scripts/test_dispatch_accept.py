@@ -16,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner
 
 PROGRESS_PR = d.progress_pr  # The real one, for the tests that run it inside an acceptance.
@@ -30,6 +31,7 @@ PROOF_LOG = (f"{STAMP}PASSED tests/test_inputs.py::test_one\n"
 
 class DispatchAcceptTests(unittest.TestCase):
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -255,17 +257,6 @@ class DispatchAcceptTests(unittest.TestCase):
         self.clean.assert_not_called()
         self.invoke.assert_not_called()
 
-    def test_withdrawn_permit_and_changed_brief_disable_refresh(self):
-        # A plain REST read whose JSON the dispatcher decodes: no `--jq` for a restricted gh shim to refuse.
-        contents = self.stub(d, "command", json.dumps({"content": "ZGlmZmVyZW50"}))
-        with self.assertRaisesRegex(ValueError, "brief changed"):
-            d.authorize_refresh(self.args, self.permit, self.spec)
-        self.assertEqual(contents.call_args.args, (
-            "gh", "api", f"repos/{d.runner.RECORDS_PROOF_REPO}/contents/{self.spec.brief_path}?ref=main"))
-        self.args.execute.write_text("{}")
-        with self.assertRaisesRegex(ValueError, "permission changed"):
-            d.authorize_refresh(self.args, self.permit, self.spec)
-
     def test_uncertain_progress_is_not_replayed(self):
         self.synthetic()
         self.base.return_value = "a"*40
@@ -318,6 +309,7 @@ class ReviewedDeliveryTests(unittest.TestCase):
     REVIEW = f"https://github.com/banodoco/astrid-dev/issues/4341#issuecomment-{REVIEW_ID}"
 
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
@@ -368,7 +360,7 @@ class ReviewedDeliveryTests(unittest.TestCase):
         self.stub(d.runner, "load_card_spec", self.spec)
         self.stub(d.runner, "_fetch_origin")
         self.stub(d, "check_upstream")
-        self.stub(d, "authorize_refresh")
+        self.stub(d, "check_live")
         self.holder_check = self.stub(d, "check_holder")
         self.stub(d, "reservation", (SimpleNamespace(workspace=None, number=self.spec.plan), {}))
         self.dispatcher = self.stub(d.dev, "_dev_dispatcher", dict(session="deploy"))

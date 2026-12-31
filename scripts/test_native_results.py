@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_dispatch as d
+import authority_fixture
 import test_ember_runner as fixtures
 
 
@@ -25,6 +26,7 @@ class NativeResultTests(unittest.TestCase):
         return mock.start()
 
     def setUp(self):
+        self.live = authority_fixture.install(self, None)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = self.home = Path(tmp.name).resolve()
@@ -107,6 +109,8 @@ from pathlib import Path
 import sys
 sys.path.insert(0, sys.argv[1])
 import task_dispatch as d
+import authority_fixture
+authority_fixture.serve()
 author = '''import pathlib, time, sys
 p=pathlib.Path
 p('work.txt').write_text('original')
@@ -320,14 +324,14 @@ d.relay_native(Path(sys.argv[2]), sys.argv[3], 'author',
             d.resume_native(self.args, self.permit, row)
         self.assertFalse(self.tip())
 
-    def test_intervening_board_stop_and_expired_permit_keep_work(self):
+    def test_an_intervening_board_stop_and_a_lane_stop_keep_work(self):
         row = self.complete()
         self.check_holder.side_effect = ValueError("board stop")
         with self.assertRaisesRegex(ValueError, "board stop"):
             d.resume_native(self.args, self.permit, row)
         self.check_holder.side_effect = None
-        self.args.execute.write_text(json.dumps(dict(self.permit, expires="2020-01-01T00:00:00Z")))
-        with self.assertRaisesRegex(ValueError, "expired"):
+        self.live.failure = d.AuthorityRefused("stop", "a RULING stops this lane")
+        with self.assertRaisesRegex(ValueError, "stops this lane"):
             d.resume_native(self.args, self.permit, row)
         self.assertFalse(self.tip())
         self.assertFalse((self.directory / "consumed.json").exists())

@@ -126,8 +126,7 @@ import glm_runner as modal
 import native_results
 import landing_scope
 import otto_dev as dev
-from records import (authority_digest, lane_authority, lane_brief, lane_brief_bridged, lane_dispatcher,
-                     lane_operative_sha256, section)
+from records import authority_digest, lane_authority, lane_brief, lane_dispatcher, lane_operative_sha256, section
 
 lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
@@ -162,8 +161,9 @@ class Job:
     board_chain_tip: tuple | None = None  # Last board claim seen during preparation. Empty means first claim.
     board_reservation: str = ""  # Prior reservation comment only for a reserved start.
     recovery_basis: dict | None = None  # Explicit predecessor identity for interrupted recovery.
-    launch_permit: dict | None = None  # Original permit binding for a separate native taker process.
-    brief_sha256: str = ""  # The lane-brief digest this job's authority binds, frozen on the receipt.
+    launch_authority: dict | None = None  # The admitted assignment tuple a separate native taker re-verifies live.
+    brief_sha256: str = ""  # The assignment digest this job's authority binds, frozen on the receipt.
+    approval: str = ""  # The single-use RULING this job's grant came from, recorded so it can never be used twice.
 
     @property
     def forecast(self):
@@ -291,6 +291,11 @@ def pass_transport(args):
 def takes_route(args, permit, number, card, route, attention):
     """Partition fresh and reserved starts alike, before spending a per-tick slot."""
     transport = pass_transport(args)
+    if permit is not None and "allowed_routes" in permit and route not in permit["allowed_routes"]:
+        note = f"ROUTE [{number}] {card}: route {route} is not bound by the lane assignment; skipped"
+        if note not in attention:
+            attention.append(note)
+        return False
     if route not in ("X", "S"):
         return transport == "cli"
     if permit is None:
@@ -764,6 +769,13 @@ def ready_grant(permit, plan, card, ctx, *, start=False):
     if not repos:
         raise Refused("grant_ready cannot name one repository for the card; grant it explicitly",
                       no_repository_fix(ctx, plan, card, row))
+    if permit.get("allowed_repos") is not None:
+        # READY is not authority for every repository: the lane's assignment names them, and a card that
+        # spans several is admitted by name or not at all.
+        if outside := sorted(set(repos) - set(permit["allowed_repos"])):
+            raise ValueError(f"[{plan}] {card} names {outside}, outside the lane assignment's repositories")
+        if len(repos) > 1 and f"{plan}/{card}" not in permit.get("named_multi", ()):
+            raise ValueError(f"[{plan}] {card} spans {len(repos)} repositories and the assignment does not admit it by name")
     parts = []
     for repo in repos:
         # No file forecast means coordinate the whole repository. It never grants
@@ -1043,11 +1055,13 @@ def _receipt_entry(job, status, child, fields, operation, previous):
         entry.pop("native_offer", None)
     if job.managed_profile:
         entry["managed_profile"] = job.managed_profile
-    # The lane-brief digest this receipt was minted under: its proof authority binds that digest, not
-    # the permit's current one, so a permit re-stamped to track an amended brief (`validate_permit`)
-    # cannot orphan a receipt already in flight. A later write of the same receipt keeps its value.
+    # The assignment digest this receipt was minted under: its proof authority binds that digest, so a
+    # prose edit of the brief (which never moves it) cannot orphan a receipt already in flight, and a
+    # change of rights does. A later write of the same receipt keeps its value.
     if minted := (job.brief_sha256 or prior.get("brief_sha256")):
         entry["brief_sha256"] = minted
+    if used := (job.approval or prior.get("approval")):
+        entry["approval"] = used
     if job.native_pickup:
         entry["pickup_agent"] = job.native_pickup[0]
     if (child or job).reservation_paths:
@@ -1268,8 +1282,8 @@ def native_reply(job, state_dir, prompt, worktree, deadline, *, child=None, work
     extra = {}
     if reservation is not None:
         prompt, offer = native_results.publish(state_dir, prompt, child or job, reservation)
-        if job.launch_permit is not None:
-            offer["launch_permit"] = job.launch_permit
+        if job.launch_authority is not None:
+            offer["launch_authority"] = job.launch_authority
         extra["native_offer"] = offer
     reply = prompt.with_name("answer.txt")
     owner = prompt.with_name("author.txt")
@@ -1845,168 +1859,31 @@ def native_handoffs(rows, *, now=None):
                  (r.get("native_offer") or failed_native_terminal(r.get("native_terminal"))))]
 
 
-# A repeat permit lasts at most this long from the operator's grant. Release 18 first set six hours, which
-# halted every active lane four times a day on a manual re-grant; the grant stays the operator's, explicit,
-# active and revocable at every launch and write, with a fixed ceiling and no supervisor-made extension.
-MAX_RENEWAL_WINDOW = timedelta(hours=24)
-
-
-def permit_identity(permit):
-    """Only a renewable permit has a moving expiry. Everything else, including the brief, is fixed."""
-    if "renewal" not in permit:
-        return permit
-    return {key: value for key, value in permit.items() if key != "expires"}
-
-
-def permit_expired(permit):
-    expires = _moment(permit.get("expires"))
-    return not expires or not expires.tzinfo or expires <= datetime.now(timezone.utc)
-
-
-def _grant_path(state_dir, lane):
-    # All permit files and processes for a lane share this operator-owned grant and lock.
-    if state_dir is None or not isinstance(lane, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", lane):
-        raise ValueError("renewal needs a shared state directory and one lane")
-    return state_dir / "permit-grants" / (lane + ".json")
-
-
-def _custody(permit):
-    holder = permit.get("renewal") if isinstance(permit, dict) else None
-    if (not isinstance(holder, dict) or not isinstance(holder.get("session"), str)
-            or not holder["session"].strip() or type(holder.get("generation")) is not int
-            or holder["generation"] < 1):
-        raise ValueError("need a renewable permit with a custody session and generation")
-    return holder
-
-
-def _read_grant(path, lane):
-    grant = read_record(path)
-    if not isinstance(grant, dict) or grant.get("status") != "active" or grant.get("renewable") is not True:
-        raise ValueError("no active renewable grant")
-    if _custody(grant.get("permit")).get("lane") != lane:
-        raise ValueError("renewal grant is not for this lane")
-    return grant
-
-
-def _check_grant(grant, permit, now, *, previous=None):
-    """The original grant is independent of every copy, including quarantined copies."""
-    original = grant["permit"]
-    if _custody(permit) != original["renewal"]:
-        raise ValueError("stale renewal holder")
-    if permit_identity_digest(permit_identity(permit)) != permit_identity_digest(permit_identity(original)):
-        raise ValueError("permit authority differs from the renewal grant")
-    issued, ceiling, first, expires = map(_moment, (
-        grant.get("issued_at"), grant.get("renew_until"), original.get("expires"), permit.get("expires")))
-    prior = _moment(previous.get("expires")) if previous is not None else expires
-    if (not all(t and t.tzinfo for t in (issued, ceiling, first, prior, expires))
-            or not issued <= now < ceiling or ceiling - issued > MAX_RENEWAL_WINDOW
-            or not issued < first <= prior <= expires < ceiling):
-        raise ValueError("permit outside the original renewal window")
-
-
-def _check_live_grant(state_dir, permit, *, lane=None, previous=None):
-    if "renewal" not in permit:
-        if lane is not None and _grant_path(state_dir, lane).exists():
-            raise ValueError("this lane requires its current renewal grant")
-        return
-    lane = lane or _custody(permit).get("lane")
-    grant = _read_grant(_grant_path(state_dir, lane), lane)
-    _check_grant(grant, permit, datetime.now(timezone.utc), previous=previous)
-    return grant
-
-
-def _renewal_source(path):
-    """RM#22/8177130764: only the newest quarantine of this exact file, never an older fallback."""
-    if path.exists():
-        return path
-    pattern = re.compile(re.escape(path.name) + r"\.expired\.(\d+)")
-    copies = ((int(match[1]), item) for item in path.parent.iterdir() if (match := pattern.fullmatch(item.name)))
-    newest = max(copies, default=None)
-    if not newest:
-        raise ValueError("no permit or quarantined copy to renew")
-    return newest[1]
-
-
-def change_renewal(args):
-    """Renew one copy or withdraw the shared grant. Neither operation can issue a grant."""
-    target = _grant_path(args.state_dir, args.lane)
-    if args.renew_permit:
-        current()  # No remote call under the revocation lock.
-    with record_lock(target):
-        grant = _read_grant(target, args.lane)
-        holder = grant["permit"]["renewal"]
-        if args.custody != [holder["session"], str(holder["generation"])]:
-            raise ValueError("stale renewal holder")
-        if args.revoke_renewal:
-            save(target, dict(grant, status="revoked"))
-            return dict(lane=args.lane, renewal="revoked")
-        _, _, dispatcher, report = _dispatch_scope(args)
-        if report["holds"] or report["mode"] != "programmatic":
-            raise ValueError("renewal requires an active programmatic lane with a current go")
-        report["session"] = dispatcher["session"]
-        source = _renewal_source(args.renew_permit)
-        permit = read_record(source)
-        now = datetime.now(timezone.utc)
-        if args.renew_minutes > MAX_RENEWAL_WINDOW.total_seconds() // 60:
-            raise ValueError("requested extension exceeds the maximum renewal window")
-        expires = now + timedelta(minutes=args.renew_minutes)
-        renewed = dict(permit, expires=expires.isoformat())
-        _check_grant(grant, renewed, now, previous=permit)
-        prior = _moment(permit["expires"])
-        if prior == expires:
-            raise ValueError("requested term does not extend the permit")
-        if source != args.renew_permit and prior > now:
-            raise ValueError("quarantined permit has not expired")
-        validate_permit(renewed, report)
-        save(args.renew_permit, renewed)
-        return dict(lane=args.lane, expires=renewed["expires"], recovered=source != args.renew_permit)
-
-
-def check_permit(args, permit, *, lane=None):
-    source = (getattr(args, "permit", None) or getattr(args, "execute", None)
-              or getattr(args, "preflight", None))
-    if source is None:
-        raise ValueError("permission changed or expired")
-    lane = lane or getattr(args, "lane", None)
-    if "renewal" in permit:
-        lane = lane or _custody(permit).get("lane")
-    # Serialize the copy, the independent grant and the expiry high-water mark with
-    # renewal and withdrawal. Never hold this lock over a GitHub read or a worker.
-    lock = record_lock(_grant_path(args.state_dir, lane)) if "renewal" in permit else contextlib.nullcontext()
-    with lock:
-        try:
-            current = json.loads(source.read_text())
-        except (OSError, ValueError):
-            raise ValueError("permission changed or expired") from None
-        if (not isinstance(current, dict) or permit_expired(current)
-                or permit_identity_digest(permit_identity(current)) != permit_identity_digest(permit_identity(permit))):
-            raise ValueError("permission changed or expired")
-        grant = _check_live_grant(args.state_dir, current, lane=lane, previous=permit)
-        if grant is not None:
-            # Even a replacement with the same custody and a still-legal *longer*
-            # window is not the grant this pass was admitted on.
-            window = [grant["issued_at"], grant["permit"]["expires"], grant["renew_until"]]
-            if getattr(args, "_grant_window", window) != window:
-                raise ValueError("original renewal window changed")
-            args._grant_window = window
-        permit["expires"] = current["expires"]
-
-
 # --------------------------------------------------------------------------- lane authority
 #
-# The one non-expiring assignment a programmatic lane runs on (`records.lane_authority`). It is built
-# here as a non-secret in-memory scope from the brief at one commit of canonical main, approved once by an
-# authenticated owner or delegated issuer through an existing RULING, and checked live at use: nothing in it
-# expires, so rights survive any interval unchanged and stop only on a stop, a pause, a handover or a
-# change of rights. A read at t0, a stop at t1 and an effect at t2 are not atomic: this promises refusal at
-# the next live check, never cancellation of an effect already authorized.
+# The one non-expiring assignment a programmatic lane runs on (`records.lane_authority`). It is built here as a
+# non-secret in-memory scope from the brief, approved once by an authenticated owner or delegated issuer through
+# an existing RULING, and checked live at admission and immediately before every protected effect: nothing in it
+# expires, so rights survive any interval unchanged and stop only on a stop, a pause, a handover, a different
+# host or a change of rights. No file carries authority. A read at t0, a stop at t1 and an effect at t2 are not
+# atomic: this promises refusal at the next live check, never cancellation of an effect already authorized.
 
 #: Accounts whose RULING approves an envelope. Delegating issuance is a reviewed edit of this tuple; a shared
 #: bot never qualifies, and the account is read from GitHub, never from the message's own header or text.
 AUTHORITY_ISSUERS = ("peteromallet",)
-#: Who may stop a lane: any approver, or any collaborator of the repository that holds the board.
+#: Who may stop a lane: any issuer, or any collaborator of the repository that holds the board.
 AUTHORITY_STOPPERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 AUTHORITY_SNAPSHOT_TRIES = 3
+#: What a single-use approval may carry. It names one card's exact attempt or head; nothing here is lane-wide.
+ONCE_KEYS = ("retry_after", "holder", "accept_sha", "proof_run", "review", "integration", "base_sha",
+             "reconcile_recovery", "uncertain_override", "repo", "paths", "claims_left", "also", "whole_repo",
+             "timeout_minutes", "proof_venue")
+#: Hosted tests leave this unproved for every card the lane's assignment grants.
+DEFAULT_CLAIMS_LEFT = ("hosted focused proof covers the card's own selectors only; installed, hardware and "
+                       "cross-repository behaviour stay unproved")
+#: AWS's published RSA-2048 certificates for instance identity documents (docs.aws.amazon.com/AWSEC2/latest/
+#: UserGuide/regions-certs.html), one per region. A document whose signature verifies against none is refused.
+AWS_IDENTITY_CERTS = Path(__file__).with_name("aws_identity_certs.pem")
 
 
 class AuthorityRefused(ValueError):
@@ -2044,6 +1921,7 @@ def authority_scope(text, path):
     if not derived["programmatic"]:
         holds.append("programmatic dispatch is off")
     holds += [f"authority {name} is pending" for name in found["pending"]]
+    profiles = re.findall(r"(?m)^[-*] \*\*Managed profile:\*\*[ \t]*(.*)$", section(text, "Roles", missing="none") or "")
     digest = authority_digest(envelope, derived)
     return dict(lane=derived["lane"], brief_path=path, operative_sha256=lane_operative_sha256(text),
                 release=envelope["release"], board=envelope["board"], dispatcher=envelope["dispatcher"],
@@ -2051,7 +1929,8 @@ def authority_scope(text, path):
                 activation=envelope["activation"], approval=envelope["approval"], digest=digest,
                 plans=derived["order"], cap=cap, per_tick=per_tick, ember=ember, ember_cap=ember_cap,
                 repos=envelope["repos"], routes=routes, spend=envelope["spend"], actions=envelope["actions"],
-                exceptions=envelope["exceptions"], ungranted=found["ungranted"], holds=holds)
+                exceptions=envelope["exceptions"], ungranted=found["ungranted"],
+                managed_profile=MANAGED_PROFILE if profiles == [MANAGED_PROFILE] else "", holds=holds)
 
 
 def authority_for_lane(args):
@@ -2068,23 +1947,69 @@ def admitted_tuple(scope_):
                 digest=scope_["digest"], brief_path=scope_["brief_path"])
 
 
-def host_identity():
-    """The workload identity this process runs as: the EC2 instance id from the instance metadata service
-    (IMDSv2), never argv, the hostname or a message's `from_session`. Anything unreadable refuses."""
+def _imds(path, *, token=None, method="GET", ttl=None):
     import urllib.request
 
+    headers = {"X-aws-ec2-metadata-token": token} if token else {}
+    if ttl:
+        headers["X-aws-ec2-metadata-token-ttl-seconds"] = str(ttl)
     try:
-        token = urllib.request.urlopen(urllib.request.Request(
-            "http://169.254.169.254/latest/api/token", method="PUT",
-            headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"}), timeout=2).read().decode()
-        instance = urllib.request.urlopen(urllib.request.Request(
-            "http://169.254.169.254/latest/meta-data/instance-id",
-            headers={"X-aws-ec2-metadata-token": token}), timeout=2).read().decode().strip()
+        request = urllib.request.Request("http://169.254.169.254/latest" + path, method=method, headers=headers)
+        return urllib.request.urlopen(request, timeout=2).read()
     except OSError as error:
         raise AuthorityRefused("identity", f"the host workload identity could not be read: {error}") from None
-    if not re.fullmatch(r"i-[0-9a-f]{8,17}", instance):
-        raise AuthorityRefused("identity", "the host workload identity is not an EC2 instance id")
+
+
+def _identity_certs(certs):
+    text = Path(certs).read_text(encoding="utf-8")
+    return re.findall(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----\n?", text, re.S)
+
+
+def verify_identity_document(document, signature, *, certs=AWS_IDENTITY_CERTS, openssl="openssl"):
+    """The instance id of an EC2 instance identity document whose detached RSA-2048 signature verifies over
+    exactly these bytes against one of AWS's published certificates. This is AWS's own documented offline
+    procedure (`openssl smime -verify -content DOCUMENT -certfile CERT -noverify`), with `-nointern` so a
+    certificate carried inside the signature is never trusted. What it proves: AWS signed a document naming
+    this instance. What it cannot prove: that the caller is the process the instance runs for; the document is
+    served only on the link-local metadata address, which is the boundary this check trusts."""
+    pem = "-----BEGIN PKCS7-----\n" + signature.strip() + "\n-----END PKCS7-----\n"
+    candidates = _identity_certs(certs)
+    if not candidates:
+        raise AuthorityRefused("identity", "no AWS identity certificate is bundled")
+    with tempfile.TemporaryDirectory() as folder:
+        signed, certificate, content = (Path(folder) / name for name in ("signature.pem", "certificate.pem", "document.json"))
+        signed.write_text(pem)
+        content.write_bytes(document)
+        for candidate in candidates:
+            certificate.write_text(candidate)
+            try:
+                run = subprocess.run([openssl, "smime", "-verify", "-in", str(signed), "-inform", "PEM",
+                                      "-content", str(content), "-certfile", str(certificate), "-nointern", "-noverify",
+                                      "-out", os.devnull],
+                                     capture_output=True, timeout=15)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                raise AuthorityRefused("identity", f"the identity signature could not be checked: {error}") from None
+            if run.returncode == 0:
+                break
+        else:
+            raise AuthorityRefused("identity", "the instance identity document is not signed by an AWS certificate")
+    try:
+        instance = json.loads(document)["instanceId"]
+    except (ValueError, KeyError, TypeError):
+        raise AuthorityRefused("identity", "the signed identity document names no instance") from None
+    if not isinstance(instance, str) or not re.fullmatch(r"i-[0-9a-f]{8,17}", instance):
+        raise AuthorityRefused("identity", "the signed identity document does not name an EC2 instance id")
     return f"ec2:{instance}"
+
+
+def host_identity(*, fetch=_imds, certs=AWS_IDENTITY_CERTS, openssl="openssl"):
+    """The workload identity this process runs as: the EC2 instance id of the AWS-signed instance identity
+    document served by IMDSv2 (never argv, the hostname or a message's `from_session`). A document that does
+    not verify, or any unreadable part, refuses."""
+    token = fetch("/api/token", method="PUT", ttl=60).decode().strip()
+    document = fetch("/dynamic/instance-identity/document", token=token)
+    signature = fetch("/dynamic/instance-identity/rsa2048", token=token).decode()
+    return verify_identity_document(document, signature, certs=certs, openssl=openssl)
 
 
 def _main_snapshot(path, release):
@@ -2127,18 +2052,68 @@ def _ruling(comment, workspace_types):
     return dict(fields, _generation=message.generation)
 
 
-def verify_live_authority(admitted, *, session=None, snapshot=_main_snapshot, comments=_board_comments,
-                          identity=host_identity, types=None):
+def _by_issuer(comment):
+    """Whether GitHub says an unedited comment was posted by an issuer account (never by what it says of itself)."""
+    user = comment.get("user") or {}
+    return (user.get("type") == "User" and str(user.get("login", "")).lower() in AUTHORITY_ISSUERS
+            and comment.get("created_at") == comment.get("updated_at"))
+
+
+def _stop_ledger(state_dir, lane):
+    return Path(state_dir) / "authority" / f"{lane}.stops.json"
+
+
+def remember_stops(state_dir, lane, seen):
+    """Merge the stops just read into this lane's local monotonic ledger and return every stop it holds. A stop
+    once seen is never forgotten here, so deleting the comment that posted it cannot lift it: only a
+    superseding generation (a later, separately approved envelope) does."""
+    target = _stop_ledger(state_dir, lane)
+    with record_lock(target):
+        held = {row["comment"]: row for row in (read_record(target)["stops"] if target.exists() else [])}
+        fresh = [row for row in seen if row["comment"] not in held]
+        if fresh:
+            held.update({row["comment"]: row for row in fresh})
+            save(target, dict(stops=sorted(held.values(), key=lambda row: row["comment"])))
+        return sorted(held.values(), key=lambda row: row["comment"])
+
+
+def _once_approvals(board, live, types):
+    """The single-use approvals this generation holds, by card: unedited issuer RULINGs `authority: once` that
+    name this lane and generation, one card and a `grant` of exactly the whitelisted keys. A card with two
+    competing approvals has none: ambiguity is never resolved by order."""
+    found = {}
+    for comment in board:
+        ruling = _ruling(comment, types)
+        if (not ruling or ruling.get("authority") != "once" or ruling.get("lane") != live["lane"]
+                or ruling.get("generation") != str(live["generation"]) or not _by_issuer(comment)
+                or ruling["_generation"] not in (None, str(live["generation"]))
+                or not re.fullmatch(r"[1-9]\d*/[A-Za-z0-9][A-Za-z0-9.-]*", ruling.get("card", ""))):
+            continue
+        try:
+            grant = json.loads(ruling.get("grant", ""))
+        except ValueError:
+            continue
+        if isinstance(grant, dict) and grant and set(grant) <= set(ONCE_KEYS):
+            found.setdefault(ruling["card"], []).append((comment["id"], grant))
+    return {card: dict(approval=str(items[0][0]), grant=items[0][1]) for card, items in found.items()
+            if len(items) == 1}
+
+
+def verify_live_authority(admitted, *, session=None, state_dir=None, snapshot=None, comments=None,
+                          identity=None, types=None):
     """Check, at use, that `admitted` (an admitted tuple) is still exactly what canonical main assigns,
-    that an authenticated issuer approved that envelope, and that nothing stops it. Returns a small receipt.
+    that an authenticated issuer approved that envelope, and that nothing stops it. Returns a receipt.
 
     Refuses (`AuthorityRefused`, stable `code`) when: the verified workload identity is not the assigned
     principal; main cannot be read whole at one commit; the brief or release at that commit no longer names
     this generation, board and envelope digest (rollback, handover to a successor, or a change of rights),
     is paused, not running, without a go, not programmatic or still pending any evidence; the approving
     RULING is absent, edited, not by an issuer account, or does not name this lane, generation and digest;
-    or a stop RULING from a collaborator names this lane's epoch. A stop on one plan removes only that plan."""
+    or a stop RULING from a collaborator names this lane's epoch. A stop is also kept in the local ledger
+    under `state_dir`, so deleting the comment does not lift it. A stop on one plan removes only that plan."""
     types = types if types is not None else load_workspace(ROOT, validate_registrations=False).config.board_type_extensions
+    # Resolved at call time, so each reader is one module attribute a test (or a host shim) can replace.
+    snapshot, comments, identity = snapshot or _main_snapshot, comments or _board_comments, identity or host_identity
     host = identity()
     if admitted["principal"] is None or host != admitted["principal"]:
         raise AuthorityRefused("identity", f"this host is {host}, not the assigned principal {admitted['principal']}")
@@ -2166,16 +2141,14 @@ def verify_live_authority(admitted, *, session=None, snapshot=_main_snapshot, co
     approver = next((c for c in board if c.get("id") == approval_id), None)
     if approver is None:
         raise AuthorityRefused("approval", f"approval comment {approval_id} is not on {live['board']}")
-    user = approver.get("user") or {}
     ruling = _ruling(approver, types)
-    if (user.get("type") != "User" or str(user.get("login", "")).lower() not in AUTHORITY_ISSUERS
-            or approver.get("created_at") != approver.get("updated_at") or ruling is None
+    if (not _by_issuer(approver) or ruling is None
             or ruling.get("authority") != "approve" or ruling.get("lane") != live["lane"]
             or ruling.get("generation") != str(live["generation"]) or ruling["_generation"] not in (None, str(live["generation"]))
             or ruling.get("envelope_sha256") != live["digest"]):
         raise AuthorityRefused("approval", "no unedited RULING by an authenticated issuer approves this lane, "
                                            "generation and envelope digest")
-    stopped = set()
+    seen = []
     for comment in board:
         stop = _ruling(comment, types)
         if not stop or stop.get("authority") != "stop" or stop.get("lane") != live["lane"]:
@@ -2184,14 +2157,20 @@ def verify_live_authority(admitted, *, session=None, snapshot=_main_snapshot, co
         if (comment.get("author_association") not in AUTHORITY_STOPPERS
                 and str(who.get("login", "")).lower() not in AUTHORITY_ISSUERS):
             continue
-        if not re.fullmatch(r"\d+", stop.get("epoch", "")) or int(stop["epoch"]) < live["generation"]:
-            continue  # a stop for an earlier epoch is spent: it stopped what a handover has since replaced
-        plan = stop.get("plan")
-        if plan is None:
-            raise AuthorityRefused("stop", f"a RULING stops this lane at epoch {stop['epoch']} ({comment.get('html_url')})")
-        stopped.add(plan)
+        if re.fullmatch(r"\d+", stop.get("epoch", "")):
+            seen.append(dict(comment=comment["id"], epoch=int(stop["epoch"]), plan=stop.get("plan"),
+                             url=comment.get("html_url")))
+    stops = remember_stops(state_dir, live["lane"], seen) if state_dir is not None else seen
+    stopped = set()
+    for stop in stops:
+        if stop["epoch"] < live["generation"]:
+            continue  # a stop for an earlier epoch is spent: a superseding generation was approved since
+        if stop["plan"] is None:
+            raise AuthorityRefused("stop", f"a RULING stops this lane at epoch {stop['epoch']} ({stop.get('url')})")
+        stopped.add(stop["plan"])
     return dict(main=sha, generation=live["generation"], digest=live["digest"], principal=host,
-                approval=live["approval"], stopped_plans=sorted(stopped))
+                approval=live["approval"], stopped_plans=sorted(stopped),
+                approvals=_once_approvals(board, live, types))
 
 
 def authorize_action(scope_, action):
@@ -2245,49 +2224,100 @@ def check_spend(scope_, route_kind, ledger):
     return ceiling - totals["settled"] - totals["reserved"]
 
 
-def brief_bound(bound, operative, whole, path):
-    """Whether a permit's `brief_sha256` covers a brief whose operative digest is `operative` and whose
-    whole-text digest is `whole`. New permits bind the operative digest, so prose edits never move it. A
-    permit minted before that bound the whole text; it stays valid while the brief's operative policy is
-    what it was when that text was current. Drop the legacy forms once no such permit can still be live."""
-    return bool(bound) and (bound in (operative, whole)
-                            or bool(path) and lane_brief_bridged(ROOT, path, bound, operative))
+def grant_from_scope(scope_, live, *, used=frozenset()):
+    """The in-memory grant one pass runs on, derived from the approved assignment and carrying no file: the
+    dispatcher session, the route bindings the assignment approves, READY-derived card grants confined to its
+    repositories, and one explicit grant per card only where an issuer's single-use RULING (not yet used by any
+    receipt) names it. `authority` is the admitted tuple every later live check binds."""
+    routes = {alias: {key: binding[key] for key in ("transport", "model", "effort")}
+              for alias, binding in scope_["routes"].items() if alias in ("X", "S") and "transport" in binding}
+    cards, approvals = {}, {}
+    allowed = set(scope_["repos"])
+    for key, item in sorted(live["approvals"].items()):
+        repo = item["grant"].get("repo")
+        full = None if repo is None else repo if "/" in repo else f"banodoco/{repo}"
+        if item["approval"] in used or (full is not None and full not in allowed):
+            continue
+        cards[key], approvals[key] = dict(item["grant"]), item["approval"]
+    grant = dict(session=scope_["dispatcher"], activation=" ".join(scope_["activation"]), brief_sha256=scope_["digest"],
+                 routes=routes, grant_ready=True, grant_defaults=dict(claims_left=DEFAULT_CLAIMS_LEFT),
+                 cards=cards, approvals=approvals, allowed_repos=sorted(allowed),
+                 allowed_routes=sorted(alias for alias, binding in scope_["routes"].items() if not binding.get("pending")),
+                 named_multi=list(scope_["exceptions"]), actions=list(scope_["actions"]),
+                 authority=dict(admitted_tuple(scope_), main=live["main"]))
+    if scope_["managed_profile"]:
+        grant["managed_profile"] = scope_["managed_profile"]
+    if scope_["spend"].get("deepseek_ceiling") is not None:
+        grant["deepseek_ceiling"] = scope_["spend"]["deepseek_ceiling"]
+    return grant
 
 
-def permit_changes(permit, report):
-    """Each field of the permit that no longer matches the lane being dispatched, named for the
-    authorized owner. A stale grant stopped two scheduled routes with no word of what moved
-    (#4080/8151128687), so the check names it instead of failing opaquely (#6472 item 3)."""
+def pass_grant(args):
+    """The pass's grant, read live: the lane's assignment from this checkout, verified against canonical main, the
+    board and this host, with single-use approvals no receipt has used. Refuses (`AuthorityRefused`) on any
+    failure; there is no file to read, renew or fall back to."""
+    assigned = authority_for_lane(args)
+    if assigned["holds"]:
+        raise AuthorityRefused("hold", "; ".join(assigned["holds"]))
+    live = verify_live_authority(admitted_tuple(assigned), state_dir=args.state_dir)
+    used = {row.get("approval") for row in receipts(args.state_dir)} - {None}
+    return grant_from_scope(assigned, live, used=used)
+
+
+def authority_fingerprint(args):
+    """The digest of the assignment this checkout's brief carries: a local, network-free identity a re-executed
+    or queued pass compares, never a right. Raises `ValueError` for a lane with no valid assignment."""
+    return authority_for_lane(args)["digest"]
+
+
+def check_live(args, permit, spec=None, *, lane=None):
+    """The one live check, run at admission and immediately before each protected effect (reap, claim and
+    ACK, budget reserve, spawn, push and PR, proof dispatch, acceptance and recovery). It re-verifies the
+    pass's admitted assignment against canonical main, the board and the host afresh; a refusal here means no
+    new effect, never a rollback of one already made."""
+    authority = permit.get("authority") if isinstance(permit, dict) else None
+    if not isinstance(authority, dict) or "digest" not in authority:
+        raise AuthorityRefused("changed", "this pass holds no admitted lane assignment")
+    lane = lane or getattr(spec, "lane", None)
+    if lane is not None and lane != authority["lane"]:
+        raise AuthorityRefused("changed", f"the pass is admitted for lane {authority['lane']}, not {lane}")
+    receipt = verify_live_authority(authority, state_dir=getattr(args, "state_dir", None))
+    plan = getattr(spec, "plan", None)
+    if plan is not None and str(plan) in receipt["stopped_plans"]:
+        raise AuthorityRefused("stop", f"a RULING stops plan {plan} of this lane")
+    return receipt
+
+
+def check_local(args, permit):
+    """The network-free half of the check, for a pass that waits for its turn: the checkout's brief must still
+    carry the very assignment the pass was admitted on."""
+    authority = permit.get("authority") if isinstance(permit, dict) else None
+    if not isinstance(authority, dict) or authority_fingerprint(args) != authority.get("digest"):
+        raise ValueError("the lane's assignment changed while this pass waited")
+
+
+def validate_grant(permit, report):
+    """The grant must be the one the lane being dispatched yields: its dispatcher session is the lane's and it
+    carries an admitted assignment. The refusal names what moved, for the authorized owner."""
     changes = []
-    if "renewal" in permit and _custody(permit).get("lane") != report.get("lane"):
-        changes.append("renewal grant is for another lane")
     if permit.get("session") != report.get("session"):
         changes.append(f"session {permit.get('session')!r} is not the dispatcher's {report.get('session')!r}")
-    if not brief_bound(permit.get("brief_sha256"), report.get("brief_sha256"), report.get("brief_sha256_legacy"),
-                       report.get("brief_path")):
-        changes.append(f"operative brief digest {str(permit.get('brief_sha256'))[:12]} is not the lane's "
-                       f"{str(report.get('brief_sha256'))[:12]}: its dispatcher, plans, caps, routes, state "
-                       "or go changed")
-    if not permit.get("activation"):
-        changes.append("no activation reference")
-    if permit_expired(permit):
-        changes.append(f"expired at {permit.get('expires')}")
-    return changes
-
-
-def validate_permit(permit, report):
-    """Session, brief, activation and expiry must match the lane being dispatched. The refusal names
-    every field that moved for the authorized owner (stderr, and the pass's own error) and never
-    rewrites the grant on disk to match (#6472 item 3)."""
-    if changes := permit_changes(permit, report):
-        print(f"{report.get('session')}: the permit no longer matches this lane: "
-              + "; ".join(changes) + "; re-grant before dispatch", file=sys.stderr, flush=True)
-        raise ValueError("need current dispatcher, brief, activation reference and unexpired permission")
+    authority = permit.get("authority")
+    if not isinstance(authority, dict) or not authority.get("digest"):
+        changes.append("no admitted lane assignment")
+    elif report.get("lane") is not None and authority.get("lane") != report["lane"]:
+        changes.append(f"assignment is for lane {authority.get('lane')!r}, not {report['lane']!r}")
+    if changes:
+        print(f"{report.get('session')}: the grant no longer matches this lane: " + "; ".join(changes),
+              file=sys.stderr, flush=True)
+        raise ValueError("need the lane's current approved assignment")
     permit_cards(permit)
 
 
 def permit_cards(permit):
-    """The permit's explicit `cards` mapping. A `grant_ready` permit may omit `cards`."""
+    """The grant's explicit `cards` mapping: only cards a single-use issuer RULING names. In this module
+    `permit` is the pass's in-memory grant (`grant_from_scope`), derived from the live assignment each pass;
+    no file carries it, and it expires with the pass, never with a clock."""
     cards = permit.get("cards")
     if cards is None and permit.get("grant_ready") is True:
         return {}
@@ -2296,32 +2326,21 @@ def permit_cards(permit):
     return cards
 
 
-def authorize_refresh(args, permit, spec):
-    # Main can advance during a worker. Check the actual brief, then re-read the
-    # grant: revocation, transfer or expiry during the remote read must win too.
-    check_permit(args, permit, lane=spec.lane)
-    contents = rest(f"repos/{runner.RECORDS_PROOF_REPO}/contents/{spec.brief_path}?ref=main")
-    brief = base64.b64decode(contents["content"])
-    if not brief_bound(permit["brief_sha256"], lane_operative_sha256(brief.decode("utf-8")),
-                       hashlib.sha256(brief).hexdigest(), spec.brief_path):
-        raise ValueError("lane brief changed, verify authority before dispatch")
-    check_permit(args, permit, lane=spec.lane)
-
-
 def _authorize_native(state_dir, row):
-    """A take can lag the offer by minutes. Never adopt a replacement permit from its path."""
-    binding = (row.get("native_offer") or {}).get("launch_permit")
+    """A take can lag the offer by minutes. The offer carries the admitted assignment tuple, never a file: it is
+    verified live now, and a successor generation or another host is never adopted from live data. An offer
+    bound to a permit file (made before the permit layer was removed) is not adopted either: its delivered work
+    stays where it is, in RECONCILE, until a person relaunches it under the lane's assignment."""
+    offer = row.get("native_offer")
+    if not offer:
+        return  # A manual handoff with no published reservation carries nothing a later pass could push.
+    if offer.get("launch_permit") is not None and offer.get("launch_authority") is None:
+        raise ValueError("this native handoff was bound to a permit file that no longer carries authority: "
+                         "keep its worktree and receipt, then relaunch it under the lane assignment")
+    binding = offer.get("launch_authority")
     if binding is None:
-        if row.get("lane") and _grant_path(state_dir, row["lane"]).exists():
-            raise ValueError("native handoff lacks its original permit binding")
-        return  # Legacy handoff outside a renewable lane.
-    source = Path(binding["source"])
-    permit = read_record(source)
-    if permit_identity_digest(permit_identity(permit)) != binding["identity"]:
-        raise ValueError("permission changed or expired")
-    permit["expires"] = binding["expires"]
-    args = SimpleNamespace(state_dir=state_dir, execute=source, _grant_window=binding["window"])
-    authorize_refresh(args, permit, SimpleNamespace(lane=row["lane"], brief_path=binding["brief_path"]))
+        raise ValueError("native handoff lacks its admitted lane assignment")
+    verify_live_authority(binding, state_dir=state_dir)
 
 
 def clean_forward(clone, spec, base, head, target, guard, *, expected_pr=None):
@@ -2436,29 +2455,18 @@ PROOF_WINDOW = timedelta(minutes=210)  # 180-minute hosted job plus queue time.
 
 
 def proof_authorities(permit, spec, grant=None, *, brief=None):
-    """The digests a receipt's stored `authority` may carry for this permit, spec and grant.
+    """The digests a receipt's stored `authority` may carry for this grant, spec and card grant.
 
-    `[0]` binds the lane-brief digest **as of the receipt**: the digest recorded on the receipt
-    (`brief`) when it carries one, else the permit's own. Binding the permit's *current* digest
-    instead killed a receipt still in flight the moment the permit was re-stamped to track an
-    amended brief (`validate_permit`) — the receiving pass then needed hand edits (receipt
-    `portable-generation-125-R1.4-app-5.json`, run 52649287591, whose permit moved from
-    `abe92300…` to `0dc1c0cd…` between mint and resume). Taking the digest from the receipt keeps
-    the brief bound while surviving that re-stamp. `[1]` is the brief-free form minted during the
-    `#6684` one-release window; `proof_authority_matches` accepts it until no in-flight receipt
-    predates this. Session, activation, grant, spec and the route/managed binding are always bound,
-    so a change to any of those is still refused.
-
-    One-release bridge: REMOVE `[1]` and the brief-free comparison in `proof_authority_matches` one
-    release after this landed, once no in-flight receipt predates it.
-    """
-    # Other cards and permit renewals may change between passes.
-    # `grant` is the card's own: its explicit grant, or the one a `grant_ready` permit derives.
+    `[0]` binds the assignment digest **as of the receipt**: the digest recorded on the receipt (`brief`) when
+    it carries one, else the pass's own. That digest follows rights, never prose, so a receipt in flight
+    survives every edit of the brief that leaves the assignment unchanged, and dies with a change of rights.
+    Session, activation, the card's grant, spec and the route or managed binding are always bound. `[1]` is
+    the digest-free form, for a receipt that records no digest. A receipt minted under a permit file matches
+    neither: it is refused by name (`legacy_receipt`), never adopted and never discarded."""
+    # `grant` is the card's own: its explicit single-use grant, or the one a `grant_ready` assignment derives.
     if grant is None:
         grant = permit_cards(permit)[f"{spec.plan}/{spec.card}"]
     tail = []
-    if "renewal" in permit:
-        tail.extend(["renewal", permit["renewal"]])
     if "managed_profile" in permit:
         tail.extend(["managed_profile", permit["managed_profile"]])
     binding = route_binding(permit, spec.route)
@@ -2477,14 +2485,21 @@ def proof_authorities(permit, spec, grant=None, *, brief=None):
     return bound, unfolded
 
 
+#: A receipt or offer minted under a permit file binds an authority no assignment can reproduce. It is never
+#: adopted and never discarded: it stays in RECONCILE with its worktree, head and proof until a person
+#: reconciles its head or relaunches the card under the lane's assignment.
+LEGACY_RECEIPT = ("; a receipt minted under a permit file is never adopted: keep it, reconcile its head by hand "
+                  "or relaunch the card under the lane assignment")
+
+
 def proof_authority(permit, spec, grant=None):
-    """This permit, spec and grant's proof authority, binding the permit's own lane-brief digest."""
+    """This grant, spec and card grant's proof authority, binding the assignment's own digest."""
     return proof_authorities(permit, spec, grant)[0]
 
 
 def proof_authority_matches(stored, permit, spec, grant=None, *, brief=None):
-    """Whether a receipt's stored `authority` was minted for this permit, spec and grant — under the
-    lane-brief digest the receipt itself records (`brief`) when it carries one, else the permit's."""
+    """Whether a receipt's stored `authority` was minted for this grant, spec and card grant — under the
+    assignment digest the receipt itself records (`brief`) when it carries one, else the pass's."""
     return stored in proof_authorities(permit, spec, grant, brief=brief)
 
 
@@ -3042,10 +3057,10 @@ def preview_handoffs(candidates, routes, local, *, managed=False):
             action = (f"Preflight modal-v1 for {modal.MANAGED_DEEPSEEK_MODEL} via Modal."
                       if route == "N" else "Preflight modal-v1 with the supervising --native-parent pass.")
         elif route == "N" and admission == "EMBER":
-            action = ("Ordinary Ember programmatic dispatcher verifies authority before --preflight PERMIT. "
+            action = ("Ordinary Ember programmatic dispatcher verifies the lane assignment live before --preflight. "
                       "After the Muse free window ends, new N starts use the DeepSeek Flash route.")
         elif route in ("X", "S") and admission == "START":
-            action = ("Astra programmatic dispatcher verifies authority before --preflight PERMIT. "
+            action = ("Astra programmatic dispatcher verifies the lane assignment live before --preflight. "
                       "Native Astra requires the supervising parent to include --native-astra MODEL. "
                       "A native routes binding becomes a waiting handoff in the parent's --native-parent pass.")
         else:
@@ -3058,9 +3073,7 @@ def _dispatch_scope(args):
     dispatcher = lane_dispatcher(text)
     result = dict(lane=brief["lane"], mode=dispatch_mode(text, dispatcher), state=brief["state"], lines=[], candidates=[],
                   holds=[], skipped=[], attention=[], brief_sha256=lane_operative_sha256(text),
-                  # A permit bound to the whole brief, before the operative digest, keeps working while
-                  # no operative field has changed since the revision it was bound to (`brief_bound`).
-                  brief_sha256_legacy=hashlib.sha256(text.encode()).hexdigest(), brief_path=path.as_posix())
+                  brief_path=path.as_posix())
     if brief.get("release_hold"):
         result["holds"].append(brief["release_hold"])
     elif brief["state"] != "running" or not brief["go"] or brief["go"].startswith("Pending"):
@@ -3694,7 +3707,7 @@ def recover_interrupted_attempt(args, permit, report, key, grant):
             release = recovery_board(ctx, board, card, basis)
         clone = args.base_dir / spec.repo.split("/")[1]
         check_recovery_evidence(row, clone, spec)
-        authorize_refresh(args, permit, spec)
+        check_live(args, permit, spec)
         if journal is None:
             journal = dict(basis=basis, phase="archiving", predecessor=row, release=release)
             save(target, journal)
@@ -4069,7 +4082,8 @@ def prepare(key, admission, permit, args):
                             grant.get("integration") == "clean" and "base_sha" not in part,
                             proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
                             child_fork, card_timeout(grant), permit.get("managed_profile", ""),
-                            brief_sha256=permit.get("brief_sha256", "")))
+                            brief_sha256=permit.get("brief_sha256", ""),
+                            approval=(permit.get("approvals") or {}).get(key, "")))
     # Apply a checked-in file list only at the first start. Retried, retained and already
     # claimed work keeps its original coordination boundary.
     forecast = (plan_reservations(ctx, spec, paths)
@@ -4085,7 +4099,7 @@ def prepare(key, admission, permit, args):
                recovery, reservation_paths=forecast,
                board_chain_tip=tuple(chain[-1]) if chain else (),
                board_reservation=str(chain[-1][1]) if reserved else "", recovery_basis=basis,
-               brief_sha256=permit.get("brief_sha256", ""))
+               brief_sha256=permit.get("brief_sha256", ""), approval=(permit.get("approvals") or {}).get(key, ""))
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -4299,7 +4313,7 @@ def current():
 
 
 REFRESH_ENV = "ASTRID_DISPATCH_REFRESHES"
-REFRESH_PERMIT_ENV = "ASTRID_DISPATCH_PERMIT_SHA256"
+REFRESH_AUTHORITY_ENV = "ASTRID_DISPATCH_AUTHORITY_SHA256"
 REFRESH_LIMIT = 1
 
 
@@ -4339,37 +4353,27 @@ def refreshed(done):
     return {"controller": dict(head=command("git", "rev-parse", "HEAD"), refreshed=done)} if done else {}
 
 
-def check_refresh_permit(permit, *, state_dir=None):
-    digest = permit_identity_digest(permit_identity(permit))
-    if os.environ.get(REFRESH_PERMIT_ENV, digest) != digest:
-        raise ValueError("permission changed or expired")
-    if "renewal" in permit:
-        _check_live_grant(state_dir, permit)
-        if permit_expired(permit):
-            raise ValueError("permission changed or expired")
-    return digest
+def check_refresh_authority(fingerprint):
+    """A rerun after a controller fast-forward must be the same assignment: the digest the first run carried is
+    compared with the one the new code just read, so rights that changed in between refuse."""
+    if os.environ.get(REFRESH_AUTHORITY_ENV, fingerprint) != fingerprint:
+        raise ValueError("the lane's assignment changed while the controller refreshed")
+    return fingerprint
 
 
-def current_or_refresh(permit_bytes, *, state_dir=None):
+def current_or_refresh(fingerprint):
     """`current`, for use only before any side effect. A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command runs again on the new code. Every other
-    state still refuses. The rerun carries the permit's *identity*: a permit whose authority changed
-    in between refuses. An expiry-only restamp survives only under the original active grant.
-    The new code checks the brief hash again."""
-    digest = check_refresh_permit(json.loads(permit_bytes), state_dir=state_dir)
+    state still refuses. The rerun carries the assignment's digest: rights that changed in between refuse."""
+    check_refresh_authority(fingerprint)
     try:
         current()
     except ValueError:
-        fast_forward(digest)  # Replaces this process when it can refresh.
+        fast_forward(fingerprint)  # Replaces this process when it can refresh.
         raise
 
 
-def permit_identity_digest(identity):
-    """A stable digest of a permit's authorising fields, for the rerun's digest check."""
-    return hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
-
-
-def fast_forward(permit_digest):
+def fast_forward(fingerprint):
     def git(*args):
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=120)
 
@@ -4409,7 +4413,7 @@ def fast_forward(permit_digest):
     # The same interpreter options, script and arguments. Only the refresh count changes.
     original = getattr(sys, "orig_argv", None) or [sys.executable, *sys.argv]
     os.execve(sys.executable, [sys.executable, *original[1:]],
-              dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_PERMIT_ENV: permit_digest}))
+              dict(os.environ, **{REFRESH_ENV: str(done + 1), REFRESH_AUTHORITY_ENV: fingerprint}))
 
 
 # One command may fast-forward its own checkout REFRESH_LIMIT times and rerun. That bound is 1: a
@@ -4500,14 +4504,14 @@ def defer_or_admit(args, reason):
     return f"admitted on {command('git', 'rev-parse', 'HEAD')[:12]} after {count} deferred passes: {reason}"
 
 
-def admit_or_defer(args, raw, jobs=()):
+def admit_or_defer(args, fingerprint, jobs=()):
     """`current_or_refresh`, bounded across passes (#6467). A clean dedicated `main` strictly behind
     origin/main is fast-forwarded and the same command reruns, at most `REFRESH_LIMIT` times per command.
     A main that outruns those refreshes had every pass defer and nothing start, so after `DEFER_LIMIT`
     deferred passes this one admits on its last-good base instead and names it in the pass's report.
     Returns that reason, or None for a checkout that is current (or was just replaced by its rerun)."""
     try:
-        current_or_refresh(raw, state_dir=args.state_dir)
+        current_or_refresh(fingerprint)
     except RefreshDeferred as exc:
         if not args.execute or not unrelated_landings(args, exc.changed, jobs):
             raise
@@ -4907,7 +4911,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
         current()
         found = check_holder(job)
         guard_recorded_attempt(args.state_dir, row, job, found)
-        authorize_refresh(args, permit, spec)
+        check_live(args, permit, spec)
 
     if "forward_sha" in row:
         event = row.get("forward_event", "workflow_dispatch")
@@ -4957,7 +4961,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
             raise ValueError("task accept refused: " + outcome.render()[-240:])
     # After task-accept the reservation is closed. Progress still requires the
     # original permit, but cannot require the now-consumed reservation.
-    with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+    with dispatch_guard.checking(lambda: check_live(args, permit, spec)):
         pr = progress_pr([job], "acceptance", accept, args.state_dir)
     persist(status="ACCEPTED", landing=tip, closure_pr=pr)
     return "accepted, confirm closure PR lands"
@@ -5455,7 +5459,7 @@ def native_resume_job(args, permit, row):
             or not getattr(args, "native_parent", False) or lane_of(permit, spec.route, args) != "parent"
             or runner.records_proof_route(spec.repo) or offer["base"] != row["base_sha"]
             or row["paths"] != list(grant_paths(grant))):
-        raise ValueError("original native authority, branch, route or base changed")
+        raise ValueError("original native authority, branch, route or base changed" + LEGACY_RECEIPT)
     return Job(spec, holder, PARENT, row["model"], row["effort"], tuple(row["paths"]), offer["base"],
                True, grant.get("integration") == "clean" and "base_sha" not in grant, offer["authority"],
                managed_profile=permit.get("managed_profile", ""),
@@ -5538,11 +5542,11 @@ def resume_native(args, permit, original):
                     (tip and (not (directory / "push.json").is_file()
                               or read_record(directory / "push.json").get("head") != tip))):
                 raise ValueError("base or remote task branch changed during recovery")
-            authorize_refresh(args, permit, spec)
+            check_live(args, permit, spec)
             return tip
 
         guard()
-        with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+        with dispatch_guard.checking(lambda: check_live(args, permit, spec)):
             head, selectors, review = native_results.prepare_commit(job, row, result, directory, runner)
         if not guard():
             # Creation only. A timeout after this push is resolved by reading the exact tip next pass.
@@ -5558,7 +5562,7 @@ def resume_native(args, permit, original):
 
         def authorize_proof():
             guard_recorded_attempt(folder, ready, job)
-            authorize_refresh(args, permit, spec)
+            check_live(args, permit, spec)
 
         return proof_step(job, folder, clone, ready, authorize_proof, initial=True)
 
@@ -5613,7 +5617,7 @@ def resume_proof(args, permit, holder):
                                store=child_store(folder, job, repo)))
         def authorize_proof():
             guard_recorded_attempt(folder, row, job)
-            authorize_refresh(args, permit, job.spec)
+            check_live(args, permit, job.spec)
 
         check_attempt_row(folder, row)
         return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
@@ -5637,7 +5641,7 @@ def proof_job(permit, holder, row, part, spec, grant=None):
             or not selectors or not runner.proof_selectors_match(row["selectors"], selectors, repo=spec.repo, scope=spec.scope) or row["run_attempt"] != 1
             or part.get("base_sha", row.get("fork_base", row["worker_base"]))
             != row.get("fork_base", row["worker_base"])):
-        raise ValueError("original authority, card or proof scope changed")
+        raise ValueError("original authority, card or proof scope changed" + LEGACY_RECEIPT)
     if venue and row.get("proof_state") == PR_TO_OPEN and "pack_pr" not in row:
         # Its draft was refused: the receipt waits, proof pending, for the PR the Lead opens.
         if row["status"] != "PROOF_PENDING" or row.get("run_url") is not None or not row.get("pr_to_open"):
@@ -5972,17 +5976,16 @@ def bind_proof(args):
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (folder / "admission.lock").open("a") as lock:
         try_lock(lock)
-        permit = json.loads(args.permit.read_text())
-        if (not permit.get("activation") or not permit.get("session")
-                or datetime.fromisoformat(permit["expires"]) <= datetime.now(timezone.utc)):
-            raise ValueError("need the original dispatcher session, activation reference and unexpired permission")
         rows = [r for r in receipts(folder) if f"{r['plan']}/{r['card']}" == f"{plan}/{card}"]
         if len(rows) != 1 or not args.holder or rows[0]["holder"] != args.holder:
             raise ValueError(f"need the single receipt for {plan}/{card} and its own --holder")
         row, = rows
+        # The lane that wrote the receipt decides the authority: its live assignment, never a file.
+        args.lane = row["lane"]
+        permit = pass_grant(args)
         with (folder / (args.holder + ".proof.lock")).open("a") as lock:
             try_lock(lock)
-            check_permit(args, permit, lane=row["lane"])
+            check_live(args, permit, lane=row["lane"])
             return bind_step(args, permit, row)
 
 
@@ -6032,7 +6035,7 @@ def bind_step(args, permit, row):
         checked = (dict(proof, status="PUBLISHING", post=published["post"], publication=published["publication"])
                    if published is not None else proof)
         comment = check_holder(job, proof=checked)
-        authorize_refresh(args, permit, spec)
+        check_live(args, permit, spec)
         return comment
 
     def save_binding(status, **changes):
@@ -6083,7 +6086,7 @@ def bind_step(args, permit, row):
         guard()
         save_binding("PUBLISHING", publication=result["status"], post=result["post"])
 
-    with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+    with dispatch_guard.checking(lambda: check_live(args, permit, spec)):
         sent = runner.publish_result(spec, result, False, before_post)
     if sent["status"] == "RECONCILE":
         raise ValueError("proof not published: " + sent["reason"])
@@ -6216,7 +6219,7 @@ def bind_reviewed(args, permit, row, grant):
         checked = (dict(proof, status="PUBLISHING", post=published["post"], publication=published["publication"])
                    if published is not None else proof)
         comment = check_holder(job, proof=checked)
-        authorize_refresh(args, permit, spec)
+        check_live(args, permit, spec)
         return comment
 
     def save_binding(status, **changes):
@@ -6265,7 +6268,7 @@ def bind_reviewed(args, permit, row, grant):
         guard()
         save_binding("PUBLISHING", publication=result["status"], post=result["post"])
 
-    with dispatch_guard.checking(lambda: authorize_refresh(args, permit, spec)):
+    with dispatch_guard.checking(lambda: check_live(args, permit, spec)):
         sent = runner.publish_result(spec, result, False, before_post)
     if sent["status"] == "RECONCILE":
         raise ValueError("proof not published: " + sent["reason"])
@@ -6338,8 +6341,8 @@ def wait_for_admission(args, lock, permit):
     deadline = start + min(ADMISSION_WAIT, pass_ceiling() / 2)
     queued = False
     while True:
-        # A permit may be extended in place, but another grant cannot inherit a waiting process.
-        check_permit(args, permit)
+        # Another assignment cannot inherit a waiting process.
+        check_local(args, permit)
         with turn_lock(path, deadline):
             rows = admission_turns(args.state_dir)
             now = time.monotonic()
@@ -6417,20 +6420,16 @@ def dispatch_tick(args, attempts):
     folder = args.state_dir
     folder.mkdir(parents=True, mode=0o700, exist_ok=True)
     # Reaping is destructive, so only a pass that will execute runs a reap — never a read-only
-    # `--preflight` — and only once its permit is checked against the file on disk: an expired or
-    # replaced permit must not kill a running pass before admission validates it (#6479). A permit this
-    # host cannot read reaps nothing and is left to the ordinary path below.
+    # `--preflight` — and only once the lane's assignment is verified live: a revoked, stopped or
+    # unreadable assignment must not kill a running pass before admission validates it (#6479). An
+    # assignment this host cannot verify reaps nothing and is left to the ordinary path below.
     reaped = []
     queued_permit = None
     if args.execute:
         scheduled = getattr(args, "detached", False) or getattr(args, "queue_admission", False)
         try:
-            # `check_permit` compares this permit with `--permit` when one is given, so a file that no
-            # longer matches the pass's own permit reaps nothing.
-            initial = json.loads(args.execute.read_bytes())
-            check_permit(args, initial)
-            if scheduled:
-                check_refresh_permit(initial, state_dir=folder)
+            initial = pass_grant(args)
+            check_refresh_authority(initial["authority"]["digest"])
         except (OSError, ValueError):
             if scheduled:
                 raise
@@ -6451,17 +6450,15 @@ def dispatch_tick(args, attempts):
                 previous = read_record(target) if target.exists() else {}
                 save(target, naming(dict(previous, scope=target.stem),
                                    [*(previous.get("detached") or []), modal.runner_identity()]))
-        raw = (args.execute or args.preflight).read_bytes()
-        if queued_permit is not None:
-            if permit_identity(json.loads(raw)) != permit_identity(queued_permit):
-                raise ValueError("permission changed or expired")
-            check_permit(args, queued_permit)
+        permit = pass_grant(args)
+        fingerprint = permit["authority"]["digest"]
+        if queued_permit is not None and queued_permit["authority"]["digest"] != fingerprint:
+            raise AuthorityRefused("changed", "the lane's rights changed while this pass waited for its turn")
         # Nothing has been claimed, posted or launched yet. A pass that has deferred `DEFER_LIMIT` times
         # in a row admits on its last-good base here rather than deferring again (#6467).
-        stale = admit_or_defer(args, raw)
+        stale = admit_or_defer(args, fingerprint)
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
         # pass reads any holder, so its paths are free and its holder may recover.
-        permit = json.loads(raw)
         explicit_cards = permit.get("cards")
         guarded = {}
         if isinstance(explicit_cards, dict):
@@ -6479,8 +6476,8 @@ def dispatch_tick(args, attempts):
         recovery_holds = []
         rejected = {}
         if args.execute and guarded and report.get("mode") == "programmatic" and report.get("session"):
-            validate_permit(permit, report)
-            check_permit(args, permit)
+            validate_grant(permit, report)
+            check_live(args, permit)
             changed = False
             for key, grant in guarded.items():
                 if args.plan is not None and str(args.plan) != key.partition("/")[0]:
@@ -6526,15 +6523,15 @@ def dispatch_tick(args, attempts):
                 # An empty queue is still an admitted pass: check the permit before
                 # reporting that nothing started. Holds returned before a session
                 # exists (paused, no go, no active plan) keep their hold untouched.
-                validate_permit(permit, report)
+                validate_grant(permit, report)
                 check_routes(permit)
                 check_grant_ready(permit)
-                check_permit(args, permit, lane=report["lane"])
+                check_live(args, permit, lane=report["lane"])
                 report["permit"] = "checked"
                 report["preview"] = dict(workers_started=0, permit="checked", handoffs=[])
             return report
-        validate_permit(permit, report)
-        check_permit(args, permit, lane=report["lane"])
+        validate_grant(permit, report)
+        check_live(args, permit, lane=report["lane"])
         report["permit"] = "checked"
         if stale and (pending or accepting):
             raise RefreshDeferred("proof or acceptance requires a current controller, retry next pass")
@@ -6674,24 +6671,24 @@ def dispatch_tick(args, attempts):
             # This pass admitted on a current checkout before the queue. Read again, since preparing
             # jobs and reading boards takes time; a pass that already admitted on its last-good base
             # is not deferred over the same read a second time (#6467).
-            if (admitted := admit_or_defer(args, raw, jobs)):
+            if (admitted := admit_or_defer(args, fingerprint, jobs)):
                 report["stale_controller"] = admitted
         else:
             # A pause or pin change can land while reading the queue. An
             # already-counted pass must recheck without spending a second turn.
             try:
-                current_or_refresh(raw, state_dir=folder)
+                current_or_refresh(fingerprint)
             except RefreshDeferred as exc:
                 if not unrelated_landings(args, exc.changed, jobs):
                     raise
-        check_permit(args, permit, lane=report["lane"])
+        check_live(args, permit, lane=report["lane"])
         for job in jobs:
             activate_attempt(folder, job)
         outcome = {"tracked": False, "touched": []}
         try:
             # Claims share one lane brief. Otto applies each reservation separately,
             # after planning its effects in the scratch checkout.
-            with dispatch_guard.checking(lambda: authorize_refresh(args, permit, jobs[0].spec)):
+            with dispatch_guard.checking(lambda: check_live(args, permit, jobs[0].spec)):
                 if "outcome" in inspect.signature(claim).parameters:
                     published = claim(jobs, report["session"], folder, outcome=outcome)
                 else:
@@ -6707,14 +6704,11 @@ def dispatch_tick(args, attempts):
 
     def launch(job):
         if job.native:
-            # A relay may take this offer from another process. Keep a fingerprint,
+            # A relay may take this offer from another process. Keep the admitted tuple,
             # not a copy of the permission or an invitation to adopt a successor.
-            job = replace(job, launch_permit=dict(
-                source=str(args.execute.absolute()), brief_path=str(job.spec.brief_path),
-                identity=permit_identity_digest(permit_identity(permit)), expires=permit["expires"],
-                window=getattr(args, "_grant_window", None)))
+            job = replace(job, launch_authority=dict(permit["authority"]))
         return run_one(job, folder, args.base_dir, muse_cli_login=args.muse_cli_login,
-                       authorize=lambda: authorize_refresh(args, permit, job.spec))
+                       authorize=lambda: check_live(args, permit, job.spec))
 
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         report["results"] = list(pool.map(launch, jobs))
@@ -6776,9 +6770,9 @@ def detach(args):
     log = passes / f"{pass_record(args).stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.log"
     # The same interpreter options and arguments, with the script by absolute path. Each path argument that is
     # relative is given again as an absolute one, since the pass runs from ROOT: argparse keeps an option's
-    # last value.
+    # last value. A legacy `--execute PATH` is carried as typed and normalized again by the child.
     command = list(sys.argv[1:])
-    for option, value in (("--execute", args.execute), ("--state-dir", args.state_dir), ("--base-dir", args.base_dir)):
+    for option, value in (("--state-dir", args.state_dir), ("--base-dir", args.base_dir)):
         if not value.is_absolute():
             command += [option, str(Path.cwd() / value)]
     with open(log, "a", encoding="utf-8") as output:
@@ -6809,6 +6803,15 @@ NORMAL_DELIVERY_STATUSES = frozenset({"READY-PROOF", "PROOF_PENDING", "BLOCKED"}
 def pass_failure_results(results):
     """Worker results that represent a delivery or host failure (e.g. RECONCILE, DIED)."""
     return [row for row in (results or ()) if row.get("status") not in NORMAL_DELIVERY_STATUSES]
+
+
+def legacy_mode(args):
+    """`--execute` and `--preflight` are boolean modes. A scheduler written for the permit layer still passes
+    them a path: the value is dropped here, unread, so nothing is opened, logged or derived from it and no
+    permit file can stand in for the lane's live assignment."""
+    args.execute = args.execute is not None
+    args.preflight = args.preflight is not None
+    return args
 
 
 def main():
@@ -6844,19 +6847,17 @@ def main():
                              "reserves in, so a later pass can tell that runner from a dead one")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--inspect", action="store_true", help="show local dispatch mode and handoff without contacting GitHub")
-    mode.add_argument("--execute", type=Path, metavar="PERMIT_JSON", help="claim and run explicitly allowed cards")
-    mode.add_argument("--preflight", type=Path, metavar="PERMIT_JSON", help="validate without claiming or launching")
-    mode.add_argument("--renew-permit", type=Path, metavar="PERMIT_JSON",
-                      help="renew this lane's unchanged permit under its active shared grant")
-    mode.add_argument("--revoke-renewal", action="store_true", help="withdraw this lane's grant for every copy")
+    # Bare flags. A cron entry written for the permit layer still says `--execute PATH` or `--preflight PATH`:
+    # the value is accepted so that entry keeps running and is then thrown away unread (`legacy_mode`), so no
+    # path is ever opened, logged or consulted for a right. Authority is the lane's live assignment alone.
+    mode.add_argument("--execute", nargs="?", const=True, default=None, metavar="LEGACY_PATH",
+                      help="claim and run the cards the lane's live assignment grants (a legacy PATH is ignored unread)")
+    mode.add_argument("--preflight", nargs="?", const=True, default=None, metavar="LEGACY_PATH",
+                      help="validate without claiming or launching (a legacy PATH is ignored unread)")
     mode.add_argument("--authority", action="store_true",
                       help="read-only: print this lane's non-secret authority assignment and the digest a RULING approves; "
                            "with --live, also verify it against canonical main, the board and this host")
     parser.add_argument("--live", action="store_true", help="with --authority: also verify live")
-    parser.add_argument("--custody", nargs=2, metavar=("SESSION", "GENERATION"),
-                        help="the supervisor's assigned session and generation for renewal or revocation")
-    parser.add_argument("--renew-minutes", type=_positive_int, metavar="N",
-                        help="with --renew-permit: requested term from now, strictly below the grant ceiling")
     mode.add_argument("--supervise", metavar="MODEL",
                       help="announce --agent as this lane's native consumer for MODEL, so a producer may "
                            "reserve native cards for it; refresh the announcement on each wake")
@@ -6881,30 +6882,23 @@ def main():
     parser.add_argument("--pickup-prompt", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--run-id", type=int, metavar="ID", help="hosted focused-proof run for --bind-proof")
     parser.add_argument("--holder", metavar="HOLDER", help="the receipt's holder for --bind-proof")
-    parser.add_argument("--permit", type=Path, metavar="PERMIT_JSON",
-                        help="the card's original proof grant, for --bind-proof")
     parser.add_argument("--detach", action="store_true",
                         help="with --execute or --relay-native: start it in a session of its own and return at once "
                              "with one JSON line naming its PID and log, so its workers outlive the turn that ran this "
                              "command")
     parser.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)  # The pass --detach started.
-    args = parser.parse_args()
-    if args.renew_permit or args.revoke_renewal:
-        if not args.lane or not args.custody or bool(args.renew_permit) != bool(args.renew_minutes):
-            parser.error("renewal and revocation require --lane and --custody; only renewal requires --renew-minutes")
-    elif args.renew_minutes or args.custody:
-        parser.error("--renew-minutes and --custody belong to permit renewal or revocation")
+    args = legacy_mode(parser.parse_args())
     if args.authority and not args.lane:
         parser.error("--authority reads one lane: pass --lane")
     if args.live and not args.authority:
         parser.error("--live belongs to --authority")
     if args.bind_proof:
-        if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
-            parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
+        if args.run_id is None or args.holder is None or args.inspect:
+            parser.error("--bind-proof requires --run-id and --holder, without --inspect")
         if args.execute or args.preflight:
             parser.error("--bind-proof is its own command, never combined with --execute or --preflight")
-    elif args.run_id is not None or args.holder is not None or args.permit is not None:
-        parser.error("--run-id, --holder and --permit belong to --bind-proof")
+    elif args.run_id is not None or args.holder is not None:
+        parser.error("--run-id and --holder belong to --bind-proof")
     relaying = (args.take_native is not None or args.reply_native is not None
                 or args.relay_native is not None)
     if relaying and (args.execute or args.preflight or args.inspect or args.native_astra is not None
@@ -6994,8 +6988,6 @@ def main():
                       "native": {"result_protocol": 1, "consumers": list(native_consumers(args.state_dir).values()),
                                  "handoffs": handoffs},
                       "detached": detached_passes(passes), "breakers": dispatch_breaker.snapshot(args.state_dir)}
-        elif args.renew_permit or args.revoke_renewal:
-            report = change_renewal(args)
         elif args.authority:
             assigned = authority_for_lane(args)
             report = dict(assignment=assigned)
