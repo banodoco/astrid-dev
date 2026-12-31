@@ -65,7 +65,7 @@ class TaskDispatchTests(unittest.TestCase):
     def test_preview_prepared_is_read_only(self):
         self.args.execute = None
         self.stub(d, "current")
-        self.stub(d, "scope", (None, "", {"state": "prepared", "lane": "test", "go": "Pending"}))
+        self.stub(d, "scope", (Path("brief"), "", {"state": "prepared", "lane": "test", "go": "Pending"}))
         claim = self.stub(d, "claim")
         self.assertIn("lane has no current go", d.tick(self.args)["holds"])
         self.assertFalse(self.args.state_dir.exists())
@@ -571,7 +571,7 @@ class TaskDispatchTests(unittest.TestCase):
         self.args.execute = None
         self.args.preflight = None
         self.stub(d, "current")
-        self.stub(d, "scope", (None, "", dict(state="prepared", lane="test", go="Pending")))
+        self.stub(d, "scope", (Path("brief"), "", dict(state="prepared", lane="test", go="Pending")))
         report = d.tick(self.args)
         self.assertEqual(report["preview"]["permit"], "not checked")
         self.assertEqual(report["preview"]["workers_started"], 0)
