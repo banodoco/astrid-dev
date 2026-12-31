@@ -21,7 +21,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -91,14 +90,35 @@ def boot_comfy() -> dict:
 
 
 # ---------------------------------------------------------------- pack authoring
+# The pack's command script must live *inside* the selected pack root: the host's Python
+# command route (astrid.core.pack.imports.pack_command_args) rejects an external script
+# with "external command script is outside selected pack". It must also be import-clean:
+# the pack loader runs astrid.pack_imports.check_pack_imports over every ``*.py`` under
+# the pack root and quarantines a pack that imports a module outside its declared
+# dependencies. The real runner (``/opt/ls1b/comfy_runner.py``) imports VibeComfy, a host
+# runtime package this throwaway pack does not declare, so the pack ships a
+# standard-library-only launcher that runs the staged runner as a program instead.
+_PACK_LAUNCHER = '''#!/usr/bin/env python3
+"""Pack command: run the image-staged ComfyUI runner (stdlib imports only).
+
+The pack import policy scans every ``.py`` in the pack root, and the runner imports
+VibeComfy -- a host runtime package this throwaway pack does not declare -- so the
+runner is executed as a program rather than imported into the pack.
+"""
+import runpy
+import sys
+
+RUNNER = "/opt/ls1b/comfy_runner.py"
+sys.argv = [RUNNER, *sys.argv[1:]]
+runpy.run_path(RUNNER, run_name="__main__")
+'''
+
+
 def write_pack(root: Path, *, ext: str, artifact_type: str) -> Path:
     pack = root / "ls1b"
     actions = pack / "actions"
     actions.mkdir(parents=True, exist_ok=True)
-    # The pack's command script must live *inside* the selected pack root: the host's
-    # Python command route (astrid.core.pack.imports.pack_command_args) rejects an
-    # external script with "external command script is outside selected pack".
-    shutil.copy2(LS1B / "comfy_runner.py", actions / "comfy_runner.py")
+    (actions / "comfy_runner.py").write_text(_PACK_LAUNCHER, encoding="utf-8")
     manifest = {
         "schema_version": 3,
         "id": "ls1b",

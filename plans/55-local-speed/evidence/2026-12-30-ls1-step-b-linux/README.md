@@ -190,4 +190,79 @@ broken conversion fails on CPU before any GPU is spent. Preflight output (2026-1
 for both, `prompt_accepted true`.
 
 **Re-run.** Chain relaunched 2026-12-31T03:36Z (`launch.sh`, `preflight → image → video → image2`);
-results are collected on the next tick.
+results are collected on the next tick. That chain then failed **before any cell ran** — see
+NO-RESULT #3 below — a *third* harness defect (pack discovery), now fixed.
+
+## Result — 2026-12-31 03:44Z run: per-phase Runtime breakdown (PASS)
+
+Chain `2026-12-31T03:44:34Z` (`preflight → image → video → image2`) exited 0 and every facet produced a
+real report (`capability_id: ls1b.run`, `pack_capture: portable`, T4, `object_info_classes: 960`;
+outputs digest-matched `match: true`). Image and image2 agree (`raw/image.json` ≡ `raw/image2.json`).
+
+**Per-phase, milliseconds** (product Runtime `create → claim → execution → settle → fetch+hash`; `wall`
+is caller entry → reply; `unaccounted = wall − Σphases`):
+
+| facet | cell | wall | create | claim | execution | settle | fetch+hash | unaccounted |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| image | one-caller-sdk | 1973 | 10.2 | 17.4 | 1833.2 | 51.6 | 28.5 | +31.8 |
+| image | one-caller-cli | 2347 | 7.6 | 16.0 | 1895.0 | 52.0 | 28.3 | +348.0 |
+| image | two-caller-sdk | 3411 | 105.4 | 120.6 | 6049.5 | 206.1 | 84.4 | −3155.5 |
+| image | two-caller-cli | 3511 | 70.9 | 130.0 | 5699.6 | 213.9 | 284.1 | −2887.7 |
+| video | one-caller-sdk | 2015 | 20.8 | 14.9 | 1786.8 | 126.2 | 25.2 | +40.7 |
+| video | one-caller-cli | 2262 | 7.7 | 14.3 | 1852.4 | 23.8 | 16.3 | +347.9 |
+| video | two-caller-sdk | 2870 | 83.2 | 95.1 | 4859.8 | 377.6 | 77.9 | −2623.9 |
+| video | two-caller-cli | 3456 | 71.5 | 101.7 | 5868.4 | 158.1 | 68.3 | −2811.6 |
+
+**Read this honestly.**
+- The **one-caller** cells are a sound breakdown: the Runtime transactions are tens of milliseconds
+  (`create` 8–21 ms, `claim` 14–17 ms, `settle` 24–126 ms, `fetch+hash` 16–29 ms) and execution on the
+  T4 dominates. The **native command-line start** costs ≈**348 ms** more wall than the Python SDK start
+  for the same work — that is LS-1's "Python vs native command-line start" number.
+- The **two-caller** cells are **not additive**: `execution` (4.9–6.0 s) exceeds the per-caller `wall`
+  (2.9–3.5 s), so `unaccounted` is negative. The execution span is the shared job span seen by both
+  concurrent callers and is counted whole under each, while `wall` is per-caller; the attribution is
+  wrong, not the work. Treat the two-caller numbers as *not yet a valid breakdown*; they need one
+  shared execution span plus per-caller wall (a follow-up harness fix), and are not used for any claim.
+- Media: image PNG `540 485 B sha256:bd0f8ae01ddd…` (identical across image and image2);
+  video MP4 `65 296 B sha256:69403c2f858a…`.
+
+**Cost.** ≈USD 0.2 of T4 for this run (image ≈40 s + video ≈60 s + image2 ≈40 s + boots), inside the
+≈USD 3 per-run sub-cap and the shared USD 50 window.
+
+## Result — 2026-12-31 03:36Z run: NO-RESULT #3 (harness defect, pack not admitted, ≈USD 0.05 of T4)
+
+Every facet exited 0 but its report was an error document: `IndexError: tuple index out of range` at
+`driver.py:457 record = probe.discover()[0]` — `GenericPackHost.discover()` returned an empty tuple, so
+**no cell ran**. ComfyUI itself was fine (960 classes, T4 up, boot≈21 s).
+
+**Cause.** The v3 pack loader runs a **static import policy** over every `.py` under the pack root
+(`astrid/pack_imports.check_pack_imports`). The conversion fix had added `vibecomfy`/`comfy` imports to
+`comfy_runner.py`, which `write_pack` copied *into* the pack root, so the pack was quarantined:
+
+```text
+ls1b: Pack imports code outside its declared public dependencies.
+  actions/comfy_runner.py:62  vibecomfy.schema.provider             [undeclared_python]
+  actions/comfy_runner.py:90  vibecomfy.ingest.normalize            [undeclared_python]
+  actions/comfy_runner.py:108 comfy.component_model.workflow_convert [undeclared_python]
+```
+
+Declaring them in `dependencies.python_requirements` is not a fix: the loader validates those against
+the interpreter's installed *distributions*, and VibeComfy/ComfyUI are git checkouts on `sys.path`, not
+installed distributions — so declaring them swaps `undeclared_python` for `missing_python`. (Bundled
+packs are excluded from this scan; external packs are not.)
+
+**Fix (applied in this directory).** `driver.write_pack` no longer copies the runner into the pack;
+it writes an **stdlib-only launcher** `actions/comfy_runner.py`:
+
+```python
+import runpy, sys
+RUNNER = "/opt/ls1b/comfy_runner.py"
+sys.argv = [RUNNER, *sys.argv[1:]]
+runpy.run_path(RUNNER, run_name="__main__")
+```
+
+The image-staged `/opt/ls1b/comfy_runner.py` (the VibeComfy conversion + ComfyUI submit/fetch/write) is
+unchanged. `modal-runner.py`'s `preflight` now also runs a **CPU discovery probe** (`_DISCOVERY_CHECK`:
+`write_pack` + `scan_pack_roots` + `component_load_failures` + `discover()`) and requires a non-empty
+`ls1b.run` capability before any GPU facet — preflight output 2026-12-31T03:44Z: `discovery_rc 0`,
+`scan_quarantined []`, `component_load_failures []`, `discovered_ids ["ls1b.run"]`, `admitted true`.
