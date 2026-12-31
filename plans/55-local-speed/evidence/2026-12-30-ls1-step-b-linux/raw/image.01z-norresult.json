@@ -1,0 +1,481 @@
+{
+  "kind": "ls1b-step-b",
+  "facet": "image",
+  "argv": [
+    "--facet",
+    "image",
+    "--workflow",
+    "/opt/ls1b/workflow-sd15.json",
+    "--prompt",
+    "a red cube on a white table",
+    "--ext",
+    "png",
+    "--artifact-type",
+    "image/png",
+    "--out",
+    "/tmp/ls1b-image",
+    "--deadline-s",
+    "1860.0"
+  ],
+  "deadline_s": 1860.0,
+  "comfy": {
+    "kind": "ls1b-comfy",
+    "object_info_classes": 960,
+    "ready": true,
+    "boot_ms": 15774.323778,
+    "gpu": "Tesla T4, 15360 MiB, 620.70.10"
+  },
+  "runtime_endpoint": "http://127.0.0.1:42614",
+  "pack_capture": "portable",
+  "capability_id": "ls1b.run",
+  "hosts_registered": [
+    "ls1b-host-1",
+    "ls1b-host-2"
+  ],
+  "warm_up": {
+    "cell": {
+      "label": "warm-up",
+      "mode": "sdk",
+      "caller_count": 1,
+      "callers": [
+        {
+          "task_id": "80a996aebb78433ba9e24be57a230d47",
+          "state": "queued",
+          "marks": {
+            "import_ms": 0.00399600000022815,
+            "handshake_ms": 6.6403129999983435,
+            "project_ms": 8.07819099999918,
+            "create_ms": 57.46202899999986,
+            "wait_ms": 1200037.000539,
+            "fetch_hash_ms": 0.0
+          },
+          "outputs": [],
+          "entry_perf": 25.817093877
+        }
+      ],
+      "wall_ms": 1200001.602892
+    },
+    "host": [
+      {
+        "error": "HostError: private default attempt base refused at /tmp: group/world-writable ancestor without sticky bit; repair ownership/permissions or remove the unsafe path before restarting",
+        "traceback_tail": [
+          "    identity = self._ensure_private_attempt_directory(base, private_root=private / \"attempts\")",
+          "               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+          "  File \"/usr/local/lib/python3.11/site-packages/astrid/core/execution/generic_host.py\", line 6711, in _ensure_private_attempt_directory",
+          "    with GenericPackHost._open_attempt_directory(base, private_root=private_root or base, create=True) as (_, metadata):",
+          "  File \"/usr/local/lib/python3.11/contextlib.py\", line 137, in __enter__",
+          "    return next(self.gen)",
+          "           ^^^^^^^^^^^^^^",
+          "  File \"/usr/local/lib/python3.11/site-packages/astrid/core/execution/generic_host.py\", line 6670, in _open_attempt_directory",
+          "    GenericPackHost._check_attempt_directory(",
+          "  File \"/usr/local/lib/python3.11/site-packages/astrid/core/execution/generic_host.py\", line 6632, in _check_attempt_directory",
+          "    raise HostError(f\"private default attempt base refused at {path}: {reason}; \"",
+          "astrid.core.execution.host_errors.HostError: private default attempt base refused at /tmp: group/world-writable ancestor without sticky bit; repair ownership/permissions or remove the unsafe path before restarting"
+        ]
+      }
+    ],
+    "host_marks": []
+  },
+  "measured": [
+    {
+      "cell": {
+        "label": "one-caller-sdk",
+        "mode": "sdk",
+        "caller_count": 1,
+        "callers": [
+          {
+            "task_id": "a2da1626c6c54bc6845a9b66ac09bf20",
+            "state": "queued",
+            "marks": {
+              "import_ms": 0.004693999926530523,
+              "handshake_ms": 4.919795999967391,
+              "project_ms": 5.3234310000789264,
+              "create_ms": 9.190597000042544,
+              "wait_ms": 636535.5127610001,
+              "fetch_hash_ms": 0.0
+            },
+            "outputs": [],
+            "entry_perf": 25.817093877
+          }
+        ],
+        "wall_ms": 636527.677947
+      },
+      "served": [],
+      "host_marks": []
+    },
+    {
+      "cell": {
+        "label": "one-caller-cli",
+        "mode": "cli",
+        "caller_count": 1,
+        "callers": [
+          {
+            "ok": false,
+            "rc": -9,
+            "stdout_tail": "\n<caller exceeded the run deadline and was killed>",
+            "stderr_tail": ""
+          }
+        ],
+        "wall_ms": 1005.3569290000723
+      },
+      "served": [],
+      "host_marks": []
+    },
+    {
+      "cell": {
+        "label": "two-caller-sdk",
+        "mode": "sdk",
+        "caller_count": 2,
+        "callers": [
+          {
+            "task_id": "f24c60305453420c9626c514365e9fee",
+            "state": "queued",
+            "marks": {
+              "import_ms": 0.006255000016608392,
+              "handshake_ms": 9.45798900011141,
+              "project_ms": 10.717800000065836,
+              "create_ms": 24.49313300007816,
+              "wait_ms": 1101.2136480001118,
+              "fetch_hash_ms": 0.0
+            },
+            "outputs": [],
+            "entry_perf": 25.817093877
+          },
+          {
+            "task_id": "dcfcf5a3e3864dfbabd8e9639f60cedc",
+            "state": "queued",
+            "marks": {
+              "import_ms": 0.004293000074540032,
+              "handshake_ms": 14.718979999997828,
+              "project_ms": 11.986047999926086,
+              "create_ms": 36.46423500003948,
+              "wait_ms": 1064.2723870000736,
+              "fetch_hash_ms": 0.0
+            },
+            "outputs": [],
+            "entry_perf": 25.817093877
+          }
+        ],
+        "wall_ms": 1002.9340759999741
+      },
+      "served": [],
+      "host_marks": []
+    },
+    {
+      "cell": {
+        "label": "two-caller-cli",
+        "mode": "cli",
+        "caller_count": 2,
+        "callers": [
+          {
+            "ok": false,
+            "rc": -9,
+            "stdout_tail": "\n<caller exceeded the run deadline and was killed>",
+            "stderr_tail": ""
+          },
+          {
+            "task_id": "235671450232476ab72742e36e8b02fc",
+            "state": "queued",
+            "marks": {
+              "import_ms": 106.2647209998886,
+              "handshake_ms": 30.470335000018167,
+              "project_ms": 22.98005799980274,
+              "create_ms": 36.95000100015022,
+              "wait_ms": 1102.4437149999358,
+              "fetch_hash_ms": 0.0
+            },
+            "outputs": [],
+            "entry_perf": 1864.464364799,
+            "ok": true,
+            "process_start_overhead_ms": 1369.3740367889404
+          }
+        ],
+        "wall_ms": 1414.3991800001459
+      },
+      "served": [],
+      "host_marks": []
+    }
+  ],
+  "cells": [
+    {
+      "label": "one-caller-sdk",
+      "mode": "sdk",
+      "callers": 1,
+      "phases_ms": {
+        "create": 0.0,
+        "claim": 0.0,
+        "execution": 0.0,
+        "settle": 0.0,
+        "fetch+hash": 0.0,
+        "wall": 636527.678,
+        "unaccounted": 636527.678
+      },
+      "tasks": []
+    },
+    {
+      "label": "one-caller-cli",
+      "mode": "cli",
+      "callers": 1,
+      "phases_ms": {
+        "create": 0.0,
+        "claim": 0.0,
+        "execution": 0.0,
+        "settle": 0.0,
+        "fetch+hash": 0.0,
+        "wall": 1005.357,
+        "unaccounted": 1005.357
+      },
+      "tasks": []
+    },
+    {
+      "label": "two-caller-sdk",
+      "mode": "sdk",
+      "callers": 2,
+      "phases_ms": {
+        "create": 0.0,
+        "claim": 0.0,
+        "execution": 0.0,
+        "settle": 0.0,
+        "fetch+hash": 0.0,
+        "wall": 1002.934,
+        "unaccounted": 1002.934
+      },
+      "tasks": []
+    },
+    {
+      "label": "two-caller-cli",
+      "mode": "cli",
+      "callers": 2,
+      "phases_ms": {
+        "create": 36.95,
+        "claim": 0.0,
+        "execution": 0.0,
+        "settle": 0.0,
+        "fetch+hash": 0.0,
+        "wall": 1414.399,
+        "unaccounted": 1377.449
+      },
+      "tasks": []
+    }
+  ],
+  "phases_ms": {
+    "one-caller-sdk": {
+      "create": 0.0,
+      "claim": 0.0,
+      "execution": 0.0,
+      "settle": 0.0,
+      "fetch+hash": 0.0,
+      "wall": 636527.678,
+      "unaccounted": 636527.678
+    },
+    "one-caller-cli": {
+      "create": 0.0,
+      "claim": 0.0,
+      "execution": 0.0,
+      "settle": 0.0,
+      "fetch+hash": 0.0,
+      "wall": 1005.357,
+      "unaccounted": 1005.357
+    },
+    "two-caller-sdk": {
+      "create": 0.0,
+      "claim": 0.0,
+      "execution": 0.0,
+      "settle": 0.0,
+      "fetch+hash": 0.0,
+      "wall": 1002.934,
+      "unaccounted": 1002.934
+    },
+    "two-caller-cli": {
+      "create": 36.95,
+      "claim": 0.0,
+      "execution": 0.0,
+      "settle": 0.0,
+      "fetch+hash": 0.0,
+      "wall": 1414.399,
+      "unaccounted": 1377.449
+    }
+  },
+  "runtime_events": [
+    {
+      "task_id": "80a996aebb78433ba9e24be57a230d47",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:28:42.769+00:00"
+    },
+    {
+      "task_id": "a2da1626c6c54bc6845a9b66ac09bf20",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:48:42.720+00:00"
+    },
+    {
+      "task_id": "6a2be4a199a342b6a99b8667749fa2d1",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:59:19.559+00:00"
+    },
+    {
+      "task_id": "f24c60305453420c9626c514365e9fee",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:59:20.277+00:00"
+    },
+    {
+      "task_id": "dcfcf5a3e3864dfbabd8e9639f60cedc",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:59:20.295+00:00"
+    },
+    {
+      "task_id": "f7f169ca3d9649378446dae8f540d5eb",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:59:21.470+00:00"
+    },
+    {
+      "task_id": "235671450232476ab72742e36e8b02fc",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T01:59:21.540+00:00"
+    }
+  ],
+  "media": [
+    {
+      "path": "/tmp/ls1b-image/ls1b/actions/comfy_runner.py",
+      "bytes": 4993,
+      "sha256": "938651e0c87ecdc6acd3697a7f2331938397aa37c7ffccda9b0457d88d38956c"
+    },
+    {
+      "path": "/tmp/ls1b-image/ls1b/pack.yaml",
+      "bytes": 927,
+      "sha256": "b804b33e8acb9d27e817d59b3394215aee2fce5b2260982ee19524edfcde2ec4"
+    },
+    {
+      "path": "/tmp/ls1b-image/realm/admission-state.json",
+      "bytes": 406,
+      "sha256": "d576bc54437722231a95c47cdf5035d1ee1af66d9308680445b02dced79f8d09"
+    },
+    {
+      "path": "/tmp/ls1b-image/realm/owner.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/tmp/ls1b-image/realm/realm.sqlite3",
+      "bytes": 4096,
+      "sha256": "44e9b382070d7cf97c2d422aaa250eee7edbe9a9fa39516c42c54ccea43cae81"
+    },
+    {
+      "path": "/tmp/ls1b-image/realm/realm.sqlite3-shm",
+      "bytes": 32768,
+      "sha256": "8077f84d42a39a14b19eda83a473cf26152b0f451317e27104fcdda8f2dd1100"
+    },
+    {
+      "path": "/tmp/ls1b-image/realm/realm.sqlite3-wal",
+      "bytes": 2047672,
+      "sha256": "f1fad176fc9e69802276882e107553e62e7832c9b223029331e0889d83ff607d"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/catalog.json",
+      "bytes": 416,
+      "sha256": "1d3bd542b31d4616837901431f16d295b670f134cf1fe58f93e454c67426b6b5"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/catalog.json.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/astrid-pack-host.commit",
+      "bytes": 230,
+      "sha256": "96639133fe1fe2c74adfb20275fce01f33422e4a85533e5c617dc1276517d8ad"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/astrid-pack-host.json",
+      "bytes": 155,
+      "sha256": "51070f9d771b955e3011799cfe55f1f1067a5c9ba8dc09c157b542ae2a253d95"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/astrid-pack-host.token",
+      "bytes": 43,
+      "sha256": "2afbd0ee9de8699fdfe659c214d8975ca63626ce8489b5628bea3fd75fb958b9"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-1.commit",
+      "bytes": 230,
+      "sha256": "315893e4e659326ba2962daa338d7777df7e976169325a1a27d2e2dcfd72fcb2"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-1.json",
+      "bytes": 150,
+      "sha256": "8b8f22d97082c763485c4ce5249c4d4e69ecc32546cda7c92c3cc6f1c5eac171"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-1.token",
+      "bytes": 43,
+      "sha256": "fdeb3f2de2b3f75601aa597d9a07a6b9852819b52e3b5bb9ada735c6f52ce4c0"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-2.commit",
+      "bytes": 230,
+      "sha256": "f969684e7bd1ed2d0130d47f98e5c5fc02c26e06da3ae6f26a07ac634b19b9a2"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-2.json",
+      "bytes": 150,
+      "sha256": "ccd43144035da9f624154cf4ca5631f950c6eb7b98a9f6f50592c1a755c91a3d"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-2.token",
+      "bytes": 43,
+      "sha256": "2e76949e31433fe86e015a50c185f20527cd04510fd01a93a2c57695a7928f0a"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/owner.commit",
+      "bytes": 230,
+      "sha256": "174a21875abd88d36eef0f869fb58d692d745ed9560ad0544e8341dca943462d"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/owner.json",
+      "bytes": 211,
+      "sha256": "2d323bd530d99b66f18943fd5ca7b8b77c5d6ffbcb7c362da0749f43619a00d0"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/credentials/owner.token",
+      "bytes": 43,
+      "sha256": "2a1671417c23da1f0e2a7a4ac21b3fff4c8945f373e623bbfb18dd5b2ccda598"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/discovery.json",
+      "bytes": 930,
+      "sha256": "653ee87c3da3ef0707f839332ea81a2748b2425ffb63dbde4101bc98962c9469"
+    },
+    {
+      "path": "/tmp/ls1b-image/support/runtime-epoch-floor.json",
+      "bytes": 54,
+      "sha256": "18e89dba6a9b734d4f3bb89428cfa9a3f8e7d7e584d46d546ba44d9571ca4746"
+    }
+  ],
+  "comfyui_exit": -15,
+  "comfyui_log_tail": [
+    "\u001b[32m[INFO]\u001b[0m No OpenGL_accelerate module loaded: No module named 'OpenGL_accelerate'",
+    "\u001b[32m[INFO]\u001b[0m ",
+    "Import times for custom nodes:",
+    "\u001b[32m[INFO]\u001b[0m    0.0 seconds: /opt/ComfyUI/custom_nodes/websocket_image_save.py",
+    "\u001b[32m[INFO]\u001b[0m ",
+    "\u001b[32m[INFO]\u001b[0m Context impl SQLiteImpl.",
+    "\u001b[32m[INFO]\u001b[0m Will assume non-transactional DDL.",
+    "\u001b[32m[INFO]\u001b[0m Context impl SQLiteImpl.",
+    "\u001b[32m[INFO]\u001b[0m Will assume non-transactional DDL.",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade  -> 0001_assets, Initial assets schema",
+    "Revision ID: 0001_assets",
+    "Revises: None",
+    "Create Date: 2025-12-10 00:00:00",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade 0001_assets -> 0002_merge_to_asset_references, Merge AssetInfo and AssetCacheState into unified asset_references table.",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade 0002_merge_to_asset_references -> 0003_add_metadata_job_id, Add system_metadata and job_id columns to asset_references.",
+    "Change preview_id FK from assets.id to asset_references.id.",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade 0003_add_metadata_job_id -> 0004_drop_tag_type, Drop the vestigial tags.tag_type column.",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade 0004_drop_tag_type -> 0005_allow_case_sensitive_tags, Allow case-sensitive tag names.",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade 0005_allow_case_sensitive_tags -> 0006_add_loader_path, Add loader_path column to asset_references.",
+    "\u001b[32m[INFO]\u001b[0m Running upgrade 0006_add_loader_path -> 0007_record_content_split, Record/content split.",
+    "\u001b[32m[INFO]\u001b[0m Database upgraded from None to 0007_record_content_split",
+    "\u001b[32m[INFO]\u001b[0m Using RAM pressure cache.",
+    "\u001b[32m[INFO]\u001b[0m Starting server",
+    "",
+    "\u001b[32m[INFO]\u001b[0m To see the GUI go to: http://127.0.0.1:8188"
+  ]
+}
