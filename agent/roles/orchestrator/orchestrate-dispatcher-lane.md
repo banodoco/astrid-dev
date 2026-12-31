@@ -67,6 +67,14 @@ flags: raised <n> (<n> up a level, <n> to the owner), answered <n>, sent back <n
 cursor: <each board number and actual last comment id read>
 ```
 
+**Handoff deltas.** Core Pulse reads this lane's board, not a manager or card board it is not bound to, so carry what you already read there as typed lines beneath the body, never as an extra post or request. `python3 scripts/astrid_dev.py task flow --lane <brief> --hours 1` prints each plan board's new receipts in this exact form. Copy them, at most six a post and the rest next hour:
+
+```text
+handoff: <task:plan/card> <dispatch|decision> <open|close|end|pause|resume> <UTC> ref=<original comment URL> by=<actor> [chain=<reservation id>] [head=<sha>] [after=<UTC>] [pause=<dependency|authorization|custody|deferral|gpu|review>] [draft] [edited]
+```
+
+The time is the original provider's, `ref` the original comment, `chain` the reservation's comment id and `head` the exact proof head. A READY-PROOF with no `message_id` is cited by its native comment id. Add the order that opened a dispatch yourself from the Lead's own comment: its time, and, for a conditional order ("once #N merges"), `after=` the prerequisite's own merge time. `draft` marks a draft without an explicit inspection handoff; `edited` an edited or ambiguous receipt, which counts for nothing. Write a hold only from a typed `pause:` field. These lines are a reported projection, not independent verification: the original `ref` stays the evidence, and a board you could not read leaves the handoff **unknown**, never a number you inferred.
+
 Place this summary in the [scheduled report](../../shared/workstreams/check-in.md#show-what-moved), folding its facts into RIGHT, WRONG, NOW and LAST. Check the receiving worker's admission inputs before promising a start. Say healthy, at risk or blocked and why. Copy the last hour’s `distinct cards` line from `task pulse` and reconcile it with receipts. It counts each plan/card once per window and shows additional starts separately. The lane totals count events. Use the actual model and cap for each route. Mark partial coverage explicitly. A reservation is no start and READY-PROOF is no acceptance. Check source boards for truncated events. Mark missing evidence unknown. Name unused slots, open flags, fixes tried, outstanding proof and next owner and time. Link detail for long lists. Use the [board preview and numeric cursors](../../shared/workstreams/check-in.md#choose-the-evidence) even in the first report. Carry forward the complete cursor line, including the Lead board and unchanged plan boards. “Latest” cannot resume a cursor. Include `slot:` for chat lanes.
 
 ### Programmatic check-in

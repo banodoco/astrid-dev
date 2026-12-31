@@ -121,6 +121,116 @@ def flow_stats(posts, plan, orchestrators, now, hours=24, pushes=None, done=(), 
     return out
 
 
+# Typed handoff deltas, projected from posts the read already holds (no new request).
+_VERDICT_LINE = re.compile(r"(?mi)^(?:\*\*)?(?:verdict:[ \t]*)?(?:\*\*)?(ACCEPT|HOLD)(?:\*\*)?[ \t]*[.!]?[ \t]*$")
+_FIELD = r"(?m)^{name}:[ \t]*(\S.*?)[ \t]*$"
+
+
+def _typed(post, name):
+    """A `name: value` line of the post's own body (after its header), or empty."""
+    found = re.search(_FIELD.format(name=name), post["body"].partition("\n\n")[2].replace("`", ""))
+    return found[1] if found else ""
+
+
+def _verdict(post):
+    """`ACCEPT` or `HOLD` only when the post types it: an ACCEPT or HOLD post, or a REVIEW whose first
+    body line or `Verdict:` line is exactly the verdict. Prose never decides."""
+    if post["kind"] in ("ACCEPT", "HOLD"):
+        return post["kind"]
+    if post["kind"] != "REVIEW":
+        return ""
+    found = _VERDICT_LINE.search(post["body"].partition("\n\n")[2])
+    return found[1].upper() if found else ""
+
+
+def project_handoffs(posts, plan, *, since=None, workspace=""):
+    """Typed handoff receipts (`board_progress.HANDOFF`'s fields) from one plan board's posts.
+
+    Only a card with a RESERVATION on this board has receipts: the reservation closes its `dispatch`
+    handoff; the holder's READY-PROOF opens a `decision` (a draft opens one only with an explicit `handoff:`
+    line); the first typed ACCEPT or HOLD replying to a proof closes it; a typed `pause:` field of a BLOCKED
+    post opens that card's pause. Times are the posts' own provider times, `ref` their own URL, and a post
+    without a URL yields no receipt rather than an invented one. A reply chain is the reservation's comment id;
+    nothing here reads prose for a time, a card or a verdict. `since` keeps receipts at or after it.
+    """
+    from otto_dev import _dev_post_ids
+
+    marker = re.compile(rf"(?m)^<!-- otto:plan:{plan}:task:(\S+?):holder:(\S+) -->$")
+    held, found = {}, []
+
+    def add(post, card, stage, phase, **extra):
+        if not post.get("url") or post["at"] is None:
+            return
+        found.append(dict(dict(
+            task=f"task:{plan}/{card}", stage=stage, phase=phase, at=post["at"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+            ref=post["url"], actor=post["from"] or post["sender"], run="", chain=held[card]["chain"], head="",
+            pause="", after="", deadline="", qualifies=True, verified=True, workspace=workspace), **extra))
+
+    for post in posts:
+        reserved = marker.search(post["body"])
+        if reserved and post["kind"] == "STATUS":
+            held[reserved[1]] = {"holder": reserved[2], "chain": post["id"], "ids": _dev_post_ids(post),
+                                 "proofs": set()}
+            add(post, reserved[1], "dispatch", "close")
+            continue
+        for card, entry in held.items():
+            if post["sender"] == entry["holder"] and post["kind"] == "READY-PROOF":
+                entry["proofs"] |= _dev_post_ids(post)
+                add(post, card, "decision", "open", **{"head": _typed(post, "head")})
+                if _typed(post, "draft") and not _typed(post, "handoff"):
+                    found[-1]["qualifies"] = False
+            elif post["sender"] == entry["holder"] and post["kind"] == "BLOCKED" and _typed(post, "pause") in (
+                    "dependency", "authorization", "custody", "deferral", "gpu", "review"):
+                add(post, card, "decision" if entry["proofs"] else "dispatch", "pause", pause=_typed(post, "pause"))
+            elif post["reply_to"] in entry["proofs"] and _verdict(post):
+                add(post, card, "decision", "close")
+    return [item for item in found if since is None or item["at"] >= since.strftime("%Y-%m-%dT%H:%M:%SZ")]
+
+
+def _span(seconds):
+    hours, rest = divmod(int(seconds), 3600)
+    return f"{hours}:{rest // 60:02d}:{rest % 60:02d}"
+
+
+def _moment(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def handoff_clocks(receipts, now=None):
+    """Per task and stage, what the reported receipts prove, as `(task, stage, text)` rows.
+
+    A closed handoff reads `<h:mm:ss>` from its opening (its `after` where a conditional order stated one) to
+    its exit; an open one reads `open <h:mm:ss>` to `now` when given. Anything else is `unknown` and says what
+    is missing: a half pair, an unverified or unqualified opening, or a receipt the board did not project is
+    never turned into a number. These are reported projections, not an independent verification."""
+    rows = []
+    for task in sorted({item["task"] for item in receipts}):
+        for stage in ("dispatch", "decision"):
+            mine = [item for item in receipts if item["task"] == task and item["stage"] == stage]
+            opens = sorted((i for i in mine if i["phase"] == "open" and i["qualifies"]), key=lambda i: i["at"])
+            exits = sorted((i for i in mine if i["phase"] == "close"), key=lambda i: i["at"])
+            if not opens and not exits:
+                continue
+            opened = next((i for i in opens if i["verified"]), None)
+            exit_ = next((i for i in exits if i["verified"]
+                          and (opened is None or i["at"] >= (opened["after"] or opened["at"]))
+                          and not (opened and i["chain"] and opened["chain"] and i["chain"] != opened["chain"])), None)
+            if opened is None:
+                text = "unknown (no verified opening projected)"
+            else:
+                start = _moment(opened["after"] or opened["at"])
+                if exit_ is not None:
+                    text = (f"{_span((_moment(exit_['at']) - start).total_seconds())} "
+                            f"({'released' if opened['after'] else 'opened'} {opened['after'] or opened['at']} "
+                            f"-> exit {exit_['at']})")
+                elif now is not None:
+                    text = f"open {_span(max(0, (now - start).total_seconds()))} (no exit projected)"
+                else:
+                    text = "unknown (no exit projected)"
+            rows.append((task, stage, text))
+    return rows
+
+
 def _strict_start(post, entry):
     """The start ACK admission reads: a reply to the card's RESERVATION naming its chat on a
     `chat:` line or as a ChatGPT link."""
@@ -259,6 +369,7 @@ def lane_flow(workspace, name, text, now, hours):
             orchestrators = orchestrators | _dev_role_ids(workspace, ctx, "manager")
         stats = flow_stats(ctx.posts, ctx.number, orchestrators, now, hours, getattr(ctx, "pushes", None),
                            states=states)
+        lane.setdefault("handoffs", []).extend(project_handoffs(ctx.posts, ctx.number))
         held = {(number, state["card"]) for state in stats["states"]}
         hand = []
         stats["ready"] = len(_ready_candidates(workspace, number, ctx, held, line, hand))
@@ -318,6 +429,15 @@ def render_lane(lane, now, hours):
                      f"proofs {stats['proofs']}, accepted {stats['accepted']}, released {stats['released']}")
     if lane.get("ember"):
         lines.append(f"  ember running {lane['ember']} (outside ChatGPT cap)")
+    # Receipts the plan boards already hold, in the STATUS delta format: reported, not independently verified.
+    since = now - timedelta(hours=hours) if now is not None else None
+    fresh = [item for item in lane.get("handoffs", ()) if since is None or _moment(item["at"]) >= since]
+    if fresh:
+        from board_progress import render_handoff
+
+        lines.append("  handoffs (reported projection, not independently verified; the order is yours to add):")
+        lines += [f"    {task} {stage}: {text}" for task, stage, text in handoff_clocks(lane["handoffs"], now)]
+        lines += [f"    {render_handoff(**item)}" for item in fresh]
     return lines
 
 
