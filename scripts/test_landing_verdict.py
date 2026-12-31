@@ -506,6 +506,10 @@ class Evaluate(unittest.TestCase):
             # a malformed repository is refused in --match-only too, never silently ignored
             self.assertEqual(lv.main(["--match-only", "--base-ref", "release/20/main", "--repo", "bad",
                                       "--policy", str(policy)]), 2)
+            # a well-formed but undeclared repository is refused in --match-only, so Day-0 checklist
+            # item 1 (repo declared in ci/required-checks.json) cannot pass on an uncovered repository
+            self.assertEqual(lv.main(["--match-only", "--base-ref", "release/20/main", "--repo", "o/undeclared",
+                                      "--policy", str(policy)]), 2)
 
 
 def zip_of(**files):
