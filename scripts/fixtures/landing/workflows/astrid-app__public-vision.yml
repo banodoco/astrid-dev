@@ -1,0 +1,181 @@
+name: Public vision content
+
+on:
+  pull_request:
+    paths:
+      - "src/pages/Home/PublicAstridCallouts.tsx"
+      - "src/pages/Home/PublicAstridCallouts.scheduling.test.tsx"
+      - "tests/e2e/public-astrid-home-chips.spec.ts"
+      - "tests/e2e/public-astrid-roundtrip.spec.ts"
+      - "playwright.home-webkit.config.ts"
+      - "tests/e2e/public-astrid-vision-entry.spec.ts"
+      - "src/pages/Home/publicVisionContent.loading.test.tsx"
+      - "src/pages/Home/PublicAstridShell.tsx"
+      - "src/pages/Home/PublicAstridSky.tsx"
+      - "src/pages/Home/PublicAstridSky.css"
+      - "src/pages/Home/publicAstridSkySession.ts"
+      - "src/pages/Home/PublicAstridSky.scheduling.test.tsx"
+      - "tests/e2e/public-astrid-vision-stability.spec.ts"
+      - "src/pages/Home/PublicAstridSite.tsx"
+      - "src/pages/Home/PublicAstridSite.css"
+      - "src/pages/Home/PublicAstridSite.lifecycle.test.tsx"
+      - "src/pages/Home/publicAstridNavigation.ts"
+      - "src/shared/components/PixelUnderline.tsx"
+      - "src/shared/components/PixelUnderline.css"
+      - "src/shared/components/PixelUnderline.test.tsx"
+      - "src/tools/video-editor/tour/card/TourCard.tsx"
+      - "src/tools/video-editor/tour/card/TourCard.css"
+      - "src/tools/video-editor/tour/card/TourCard.test.tsx"
+      - "tests/e2e/public-astrid-vision-polish.spec.ts"
+      - "src/pages/Home/PublicAstridVision.tsx"
+      - "src/pages/Home/VisionRoadmap.tsx"
+      - "src/pages/Home/VisionRoadmapSigil.tsx"
+      - "src/pages/Home/VisionRoadmap.css"
+      - "tests/e2e/public-astrid-vision-roadmap.spec.ts"
+      - "src/pages/Home/PublicAstridVision.css"
+      - "src/pages/Home/VisionDetailDialog.tsx"
+      - "src/pages/Home/VisionDialog.tsx"
+      - "src/pages/Home/VisionMobileLayout.css"
+      - "tests/e2e/public-astrid-vision-mobile-catalogs.spec.ts"
+      - "src/pages/Home/VisionProjectDisclosure.css"
+      - "src/pages/Home/VisionPrincipleSigil.tsx"
+      - "src/pages/Home/VisionSectionNav.tsx"
+      - "src/pages/Home/visionHierarchy.ts"
+      - "src/pages/Home/visionHierarchy.test.ts"
+      - "src/pages/Home/publicVisionContent.ts"
+      - "src/pages/Home/publicVisionContent.test.ts"
+      - "tests/fixtures/public-vision.ts"
+      - "tests/e2e/public-astrid-vision-aspirations.spec.ts"
+      - "playwright.vision.config.ts"
+      - "src/pages/Home/publicAstridShare.ts"
+      - "tests/e2e/public-astrid-vision-content.spec.ts"
+      - "tests/e2e/public-astrid-vision-captures.spec.ts"
+      - "tests/e2e/public-astrid-vision-mobile-feedback.spec.ts"
+      - "tests/e2e/public-astrid-vision-layout-feedback.spec.ts"
+      - "tests/e2e/public-astrid-vision-hierarchy.spec.ts"
+      - "tests/e2e/public-astrid-vision-sigils-nav.spec.ts"
+      - "tests/e2e/public-astrid-vision-characteristics.spec.ts"
+      - "package.json"
+      - ".github/workflows/public-vision.yml"
+      - ".github/workflows/served-manifest-canary.yml"
+      - "scripts/quality/check-public-vision-production.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vision-content:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Astrid App
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19.0"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+      - name: Validate live-feed parsing contract
+        run: npm run vision:check && npx vitest run --config config/testing/vitest.config.ts src/pages/Home/visionHierarchy.test.ts src/pages/Home/publicVisionContent.loading.test.tsx
+      - name: Check production vision canary syntax
+        run: node --check scripts/quality/check-public-vision-production.mjs
+      - name: Check changed vision code
+        run: npx eslint src/pages/Home/PublicAstridCallouts.tsx src/pages/Home/PublicAstridSky.tsx src/pages/Home/publicAstridSkySession.ts src/pages/Home/PublicAstridSite.tsx src/pages/Home/publicAstridNavigation.ts src/shared/components/PixelUnderline.tsx src/tools/video-editor/tour/card/TourCard.tsx src/pages/Home/VisionDialog.tsx src/pages/Home/PublicAstridVision.tsx src/pages/Home/VisionDetailDialog.tsx src/pages/Home/VisionPrincipleSigil.tsx src/pages/Home/VisionSectionNav.tsx src/pages/Home/VisionRoadmap.tsx src/pages/Home/VisionRoadmapSigil.tsx src/pages/Home/visionHierarchy.ts src/pages/Home/publicVisionContent.ts src/pages/Home/publicAstridShare.ts --max-warnings 0
+      - name: Preserve public page lifecycle and share metadata
+        run: npx vitest run --config config/testing/vitest.config.ts src/pages/Home/PublicAstridSite.lifecycle.test.tsx src/test/viteShareMeta.test.ts src/pages/Home/PublicAstridCallouts.scheduling.test.tsx
+      - name: Verify shared pixel emphasis and tour feedback
+        run: npx vitest run --config config/testing/vitest.config.ts src/shared/components/PixelUnderline.test.tsx src/tools/video-editor/tour/card/TourCard.test.tsx
+      - name: Preserve shared sky rendering and scheduling
+        run: npx vitest run --config config/testing/vitest.config.ts src/pages/Home/PublicAstridSky.scheduling.test.tsx src/pages/Home/PublicAstridSky.test.ts src/pages/Home/publicAstridSkySession.test.ts src/pages/Home/publicAstridSkyGeometry.test.ts src/pages/Home/publicAstridSkyRenderer.test.ts src/pages/Home/publicAstridSkyRender.test.ts
+      - name: Build the hosted website
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build:hosted
+      - name: Install Chromium for focused browser validation
+        run: npx playwright install --with-deps chromium
+      # Proof-only checkout for the coordinated first roadmap PR. Production continues
+      # reading only the existing vision-published feed. Remove this conditional witness
+      # once the Dev exporter is integrated and its published feed carries roadmap.
+      - name: Read the Astrid Dev source pin from the App manifest
+        id: pins
+        run: |
+          node -e '
+            const sha = require("./public/install-manifest.json").source?.sha;
+            if (!/^[0-9a-f]{40}$/.test(sha ?? "")) throw new Error(`manifest pin is not a full SHA: ${sha}`);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `source_sha=${sha}\n`);'
+      - name: Checkout exact Dev roadmap source for candidate screenshots
+        if: github.event_name == 'pull_request' && (github.head_ref == 'feature/vision-roadmap' || github.head_ref == 'release/16/vision-page')
+        uses: actions/checkout@v4
+        with:
+          repository: banodoco/astrid-dev
+          ref: ${{ steps.pins.outputs.source_sha }}
+          path: .vision-roadmap-source
+          persist-credentials: false
+      - name: Export real candidate roadmap feed
+        if: github.event_name == 'pull_request' && (github.head_ref == 'feature/vision-roadmap' || github.head_ref == 'release/16/vision-page')
+        working-directory: .vision-roadmap-source
+        run: |
+          bash env/otto-setup.sh
+          python3 scripts/export_public_vision.py --output "$RUNNER_TEMP/roadmap-vision.json"
+          echo "PUBLIC_VISION_FEED_FILE=$RUNNER_TEMP/roadmap-vision.json" >> "$GITHUB_ENV"
+      - name: Verify and capture the roadmap in the actual App
+        run: npx playwright test --config playwright.config.ts tests/e2e/public-astrid-vision-roadmap.spec.ts --project=chromium-desktop --output=test-results/roadmap --reporter=line
+      - name: Upload focused roadmap screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrid-roadmap-screenshots
+          path: test-results/vision-captures/roadmap-*
+          if-no-files-found: warn
+      - name: Verify vision content on desktop and phone
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/vision-captures/chromium-results.json
+        run: npx playwright test --config playwright.config.ts tests/e2e/public-astrid-vision-content.spec.ts tests/e2e/public-astrid-vision-captures.spec.ts tests/e2e/public-astrid-vision-mobile-feedback.spec.ts tests/e2e/public-astrid-vision-layout-feedback.spec.ts tests/e2e/public-astrid-vision-hierarchy.spec.ts tests/e2e/public-astrid-vision-sigils-nav.spec.ts tests/e2e/public-astrid-vision-characteristics.spec.ts tests/e2e/public-astrid-vision-aspirations.spec.ts tests/e2e/public-astrid-vision-mobile-catalogs.spec.ts tests/e2e/public-astrid-vision-polish.spec.ts tests/e2e/public-astrid-vision-stability.spec.ts tests/e2e/public-astrid-vision-entry.spec.ts tests/e2e/public-astrid-home-chips.spec.ts tests/e2e/public-astrid-roundtrip.spec.ts --project=chromium-desktop --output=test-results/chromium --reporter=line,json
+      - name: Install WebKit for the existing cross-browser checks
+        id: browsers
+        if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps webkit
+      - name: Verify native dialog touch behavior in WebKit
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/vision-captures/webkit-results.json
+        run: npx playwright test --config playwright.vision.config.ts --output=test-results/webkit --reporter=line,json
+      - name: Upload Vision screenshots and source identities
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrid-vision-screenshots
+          path: test-results/vision-captures/
+          if-no-files-found: warn
+
+  home-apple-webkit:
+    # Original demo media currently hits a WebKitGTK decoder bug on Linux
+    # (astrid-dev#668). Run the exact card-motion gate on Apple WebKit instead,
+    # without altering media, readiness, motion assertions or retry policy.
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19.0"
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npx playwright install webkit
+      - name: Verify mobile Home disclosure transitions with original media
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/vision-captures/apple-webkit-results.json
+        run: npx playwright test --config playwright.home-webkit.config.ts --output=test-results/apple-webkit --reporter=line,json
+      - name: Record source and unmodified production assets
+        if: always()
+        run: |
+          mkdir -p test-results/vision-captures
+          git rev-parse HEAD > test-results/vision-captures/apple-source.txt
+          shasum -a 256 public/astrid/light-study/*.mp4 > test-results/vision-captures/apple-media-identities.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: astrid-home-apple-webkit
+          path: test-results/vision-captures/
+          if-no-files-found: warn

@@ -353,6 +353,8 @@
         "scripts/landing_artifacts.py",
         "scripts/landing_verdict.py",
         "scripts/publish_landing_verdict.py",
+        "scripts/sweep_landing_verdicts.py",
+        "scripts/workflow_paths.py",
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
         "scripts/test_ci_compare.py",

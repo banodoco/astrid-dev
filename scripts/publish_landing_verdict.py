@@ -39,6 +39,9 @@ lv = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(lv)
 
 
+CHECK_QUERY = lv.CHECK_NAME.replace(" ", "%20").replace("/", "%2F")
+
+
 class Refused(Exception):
     pass
 
@@ -168,7 +171,9 @@ def default_policy_source():
     return (os.environ.get("LANDING_POLICY_REPO", "banodoco/astrid-dev"), os.environ.get("LANDING_POLICY_REF", "main"))
 
 
-def publish(api, evidence, *, shadow=False, policy_source=None):
+def build_body(api, evidence, *, policy_source=None):
+    """(tuple, check-run body) for evidence that is publishable now: verified, re-read against the pin, the protected
+    policy and the runs, and shaped as a refusal if any of them moved. Posts nothing."""
     t = verify_evidence(evidence)
     body = payload(evidence, drifted=current_drift(api, t, policy_source))
     if body["conclusion"] not in ("success", "failure"):
@@ -177,10 +182,35 @@ def publish(api, evidence, *, shadow=False, policy_source=None):
     reason = first.removeprefix("verdict_reason=")
     if not first.startswith("verdict_reason=") or reason not in lv.REASONS or (reason == "ok") != (body["conclusion"] == "success"):
         raise Refused(f"the summary must begin with the verdict_reason of the conclusion, not {first!r}")
+    return t, body
+
+
+def publish(api, evidence, *, shadow=False, policy_source=None):
+    t, body = build_body(api, evidence, policy_source=policy_source)
     if shadow:
         return body
     api.post(f"repos/{t['repo']}/check-runs", body)
     return body
+
+
+def latest_published(api, repo, head, *, app_id=None):
+    """The newest `landing / no-regressions` check run on `head` (by the publisher App when `app_id` is known), or None.
+    GitHub evaluates a required check by its newest run of that name, so this is the result the branch rules see."""
+    got = api.get(f"repos/{repo}/commits/{head}/check-runs?check_name={CHECK_QUERY}&per_page=100")
+    runs = [c for c in got.get("check_runs", [])
+            if c.get("name") == lv.CHECK_NAME and (app_id is None or (c.get("app") or {}).get("id") == int(app_id))]
+    return max(runs, key=lambda c: c["id"], default=None)
+
+
+def _digest_line(summary):
+    return next((l for l in (summary or "").splitlines() if l.startswith("evidence_sha256=")), None)
+
+
+def same_result(check, body):
+    """True when the published check run already says exactly what `body` would: the same binding, conclusion and
+    evidence digest. A different tuple, conclusion or digest is a new result that must supersede it."""
+    return (check.get("external_id") == body["external_id"] and check.get("conclusion") == body["conclusion"]
+            and _digest_line((check.get("output") or {}).get("summary")) == _digest_line(body["output"]["summary"]))
 
 
 def main(argv=None, api=None):
