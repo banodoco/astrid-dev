@@ -2,7 +2,7 @@
 
 31 Dec 2026 · [Master page](../../../21.md) · [Brief](../../briefs/native-rust-runtime.md) · [Handoff](../../handoff.md) · [Qualification](../../qualification.md)
 
-**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. Use the independent review record below to check the corrected proposal. No operational readiness is implied.
+**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. The [fresh convergence verdict](#fresh-convergence-verdict) accepts the corrected proposal for owner review. No operational readiness is implied.
 
 ## Intake
 
@@ -33,7 +33,7 @@ The inspection heads **do not form an installable set**. App `runtime.lock.json:
 
 Plan 103 records the accepted Runtime commit, signed artifact and schema digest, then refreshes both Agent locks and installer, then App lock and generated metadata from the same source. Test handshake and rejection of the old digest, package a clean install and verify the identity the App observes. The Lead owns final manifest alignment and any publication request. Repeat affected checks on each changed pin.
 
-At NR-1 inspect Agent `astrid/installer/core.py:215–225`, `astrid/installer/backend.py:1438–1445`, `astrid/packs/runpod/prepared_task.py:440,585,678` and `worker_owner.py:2232,3076`. App `src/tools/video-editor/runtime/fixtures/runtime_pack_journey.py:16–17,37–38` and `scripts/save-loop/film-builder.runtime.test.py:4–5,15` invoke Python authority. Recheck what R20 left. At NR-6 convert surviving callers and fixtures to the public contract before retirement. NR-7 owns the first aligned install. NR-8 repeats it after removal. Keep 104’s later session updates behind that boundary.
+At NR-1 inspect Agent `astrid/installer/core.py:215–225`, `astrid/installer/backend.py:1438–1445`, `astrid/packs/runpod/prepared_task.py:440,585,678` and `worker_owner.py:2232,3076`. Include the Agent journey at `astrid/core/dev/reference_realm.py:182–204,228–232`, `astrid/core/dev/journey.py:1222` and `tests/journeys/test_journey_plumbing.py:690–697`. App `src/tools/video-editor/runtime/fixtures/runtime_pack_journey.py:16–17,37–38` and `scripts/save-loop/film-builder.runtime.test.py:4–5,15` invoke Python authority. Recheck what R20 left. At NR-6 convert surviving callers and fixtures to the public contract before retirement. NR-7 owns the first aligned install. NR-8 repeats it after removal. Keep 104’s later session updates behind that boundary.
 
 ## Lane rehearsal
 
@@ -71,3 +71,24 @@ For 103 verify that an installed native service appears through the supported en
 - **Unsupported clients.** Plan 46 is queued. Plan 104 can claim only a supported operation with frontend acknowledgement. Reject anything else. Transfer or retire private installer, worker and fixture callers before removing Python authority.
 - **Role and run records.** Point every Run start to the prepared lane with its check-in schedule. Distinguish the PR from main, return the assessment in chat, establish parent supervision before rewriting and claiming plans, and verify issuer, generation and digest before worker admission.
 - **UX and handover.** Use the live App walkthrough above as a baseline only. Rehearse the four read-only messages in the isolated agent-test checkout. The first sender flagged an ambiguous pilot link and missing proposal references in the lane orientations. Name the PR and the source of each decision explicitly.
+
+
+### Sender and receiver replay
+
+Exported [the corrected proposal](https://github.com/banodoco/astrid-dev/commit/fdc0c12df8eb8b6263abb8ad889a3a31e909df92) with `python3 scripts/astrid_dev.py agent-test checkout`. Adapted the first-Lead, prepared-lane and programmatic check-in scenarios to these boards. A fresh sender read the records. A separate reader received the verbatim messages, the main records and simulated events. No worker, timer or board action ran in the exercise.
+
+- With the gate closed for an hour the Lead and lane each returned one read-only response. The reader distinguished the verified appointment from missing host identity and the proposed start order from authority on main. The receiver identified NF-5 after NF-4 as the first missing R20 input, separated the AG-4 handoff, and held A2 for a disjoint acceptance race. The main brief started with interface work alone. In this proposal NR-1, AG-1 and A0 can overlap after supervised admission, with FR-1 independent of the CLI.
+- With an unreachable predecessor the reader preserved work, reservations and controller state and required evidence of exclusive custody. On continuation the reader retained the healthy wake and cursors.
+- In the simulated open shift, the reader established supervision and STATUS first, then checked bounded cards, active claims, live authority and a supervised delivery. It traced four 15-minute wakes and one hourly report, preserved supervision on a failed pass and escalated a repeated failure with the affected cards, proof, owner and deadline. Verify the actual host, run limits, current head and first receipts again at launch.
+
+**Local validation.** The corrected scopes passed Astrid Dev and Otto checks, 133 lane tests and 24 release status tests per checkout. A separate generated-view refresh and check passed. The focused R19 App run also passed all 10 `EditorConnectionLocal.test.tsx` cases, including recovery guidance. Retain the [R19 hosted failure](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8264790482) as an upstream question. A focused local pass does not clear a full hosted suite.
+
+
+A third reader, acting as the Lead, received the repeated A2 race failure in isolation. The simulated decision held A2/A3, kept FR-1 moving and required pins, both failed attempts and evidence of an Agent-only guard before a decision. A wider producer change goes to the owner. The lane needs `moved` without publication before clearing the hold.
+
+
+### Fresh convergence verdict
+
+**ACCEPT for owner scope review · Operational HOLD.** A second independent GPT-6.3 Astra Max reader with no prior conversation reviewed [this corrected head](https://github.com/banodoco/astrid-dev/commit/fdc0c12df8eb8b6263abb8ad889a3a31e909df92) and the companion proposal on 31 Dec 2026 using `plan_judgment`, lens 6. The review found no remaining scope blockers. One lane covers 103, 104 and 18 Phase A. The four-interface review precedes native implementation. Without 103, adapters and guarded pack work can still proceed in isolation. Keep integrated recovery and cloud claims on hold. Adopt both clarifications from the reviewer. NR-6 tests isolated callers, NR-7 owns the first aligned install and NR-8 repeats it after removal. Include the remaining Agent journey imports in the caller inventory.
+
+The sender and receiver simulation above is separate from the independent scope review. Neither counts as product qualification. The owner still decides scope, opening and the lane go. The Lead must verify the live appointment and reconcile actual heads, dependencies, shared writers, protection and capacity before operation.
