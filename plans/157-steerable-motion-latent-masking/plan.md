@@ -10,7 +10,7 @@
 
 **Estimate:** 7–10 engineering days of CPU implementation and proof. Any live qualification is separate and is not authorized by this record.
 
-**Waiting on:** `LM-1` first start on `banodoco/Steerable-Motion` `release/19/plan-157` (cut from `release/19/main@29cd2d7b89576b235fc6ad025d087ef9a7e6f152`); `LM-2`/`LM-4`/`LM-5` wait on `141/R1.4-sm` releasing `hooks.py` and `tests/test_h3_pack_parity.py`.
+**Waiting on:** `LM-1` first start on `banodoco/Steerable-Motion` `release/19/plan-157` (cut from `release/19/main@29cd2d7b89576b235fc6ad025d087ef9a7e6f152`); `LM-2`/`LM-4`/`LM-5` no longer wait on `141/R1.4-sm` — Steerable-Motion#131/#132/#133 merged into `release/19/main@29cd2d7b89` via #134 (2026-12-29T20:16:18Z); `LM-2`/`LM-4` follow `LM-1` under single-writer file locks.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
