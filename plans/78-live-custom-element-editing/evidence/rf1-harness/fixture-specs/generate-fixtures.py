@@ -134,13 +134,18 @@ def print_plan(plan: dict) -> None:
         print(f"title window: {json.dumps(spec['title_window'])}")
     if "seed" in spec:
         print(f"seed: {json.dumps(spec['seed'])}")
-    head = plan["plan"][:3]
-    tail = plan["plan"][-2:]
+    rows = plan["plan"]
+    # Elide only when a real gap exists: a short plan prints every row once, never a
+    # duplicated boundary row (head[:3] and tail[-2:] overlap below six rows).
+    if len(rows) > 5:
+        head, tail = rows[:3], rows[-2:]
+    else:
+        head, tail = rows, []
     for c in head:
         print("  {id}  {label}  at {start_seconds}s  hold {hold_seconds}s  "
               "{track}  shot {shot}".format(**c))
-    if len(plan["plan"]) > len(head) + len(tail):
-        print(f"  … {len(plan['plan']) - len(head) - len(tail)} more clips …")
+    if tail:
+        print(f"  … {len(rows) - len(head) - len(tail)} more clips …")
     for c in tail:
         print("  {id}  {label}  at {start_seconds}s  hold {hold_seconds}s  "
               "{track}  shot {shot}".format(**c))
