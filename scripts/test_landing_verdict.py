@@ -25,7 +25,10 @@ def load(name, path):
 
 lv = load("landing_verdict", HERE / "landing_verdict.py")
 la = lv.la
+la_paths = lv.wp
 FIXTURES = HERE / "fixtures" / "landing"
+GUARD_ON = ("name: guard\non:\n  pull_request:\n    branches: [release/*/main]\n    paths:\n      - 'src/**'\n"
+            "      - '!src/vendor/**'\n  workflow_dispatch:\njobs:\n  guard:\n    runs-on: ubuntu-latest\n")
 pub = load("publish_landing_verdict", HERE / "publish_landing_verdict.py")
 cc = lv.cc
 
@@ -119,7 +122,7 @@ class FakeGh:
         if parts[3] == "compare":
             return w.get("compare", {"status": "ahead", "behind_by": 0, "files": []})
         if parts[3] == "contents":
-            key = (parts[4] + "/" + parts[5], q["ref"])
+            key = ("/".join(parts[4:]), q["ref"])
             if key not in w.get("contents", {}):
                 raise cc.GhError("gh api: HTTP 404 Not Found")
             return {"content": base64.b64encode(w["contents"][key].encode()).decode()}
@@ -786,11 +789,63 @@ class Findings(unittest.TestCase):
         entry.update(extra)
         self.policy["repositories"][REPO]["checks"].append(entry)
 
-    def test_a_path_filtered_workflow_that_never_ran_is_not_required_and_is_recorded(self):
+    def filtered_world(self, files, text=GUARD_ON, workflow="guard.yml", **extra):
+        """A pull request that changes `files`, into a repository whose `workflow` (as it is on the base tip) is `text`."""
+        contents = {} if text is None else {(f".github/workflows/{workflow}", B): text}
+        return world(compare={"status": "ahead", "behind_by": 0, "files": [{"filename": f} for f in files]},
+                     contents=contents, **extra)
+
+    def test_a_path_filtered_workflow_that_never_ran_is_not_required_when_its_own_filters_exclude_the_pull_request(self):
         self.guard()
-        ev = self.verdict(world())
+        ev = self.verdict(self.filtered_world(["docs/a.md", "src/vendor/b.py"]))
         self.assertEqual(ev["verdict_reason"], "ok", ev["blockers"])
         self.assertEqual(ev["not_triggered"], [{"side": "candidate", "workflow_file": "guard.yml", "job": "guard"}])
+
+    def test_a_path_filtered_workflow_that_should_have_run_but_did_not_is_no_result(self):
+        self.guard()
+        self.refused(self.verdict(self.filtered_world(["docs/a.md", "src/app.py"])), "missing_coverage",
+                     "filter matches src/app.py, so it should have run")
+
+    def test_the_branch_filter_of_a_path_filtered_workflow_is_evaluated_against_the_base_branch(self):
+        self.guard()
+        other_branch = GUARD_ON.replace("release/*/main", "release/14/plan-61")
+        self.assertEqual(self.verdict(self.filtered_world(["src/app.py"], other_branch))["verdict_reason"], "ok")
+        self.refused(self.verdict(self.filtered_world(["src/app.py"], GUARD_ON.replace("release/*/main", "release/19/main"))),
+                     "missing_coverage", "should have run")
+
+    def test_paths_ignore_and_unfiltered_triggers_and_unreadable_workflow_files_fail_closed(self):
+        self.guard()
+        ignore = "on:\n  pull_request:\n    paths-ignore: ['docs/**', '*.md']\n"
+        self.assertEqual(self.verdict(self.filtered_world(["docs/a.md", "README.md"], ignore))["verdict_reason"], "ok")
+        self.refused(self.verdict(self.filtered_world(["docs/a.md", "src/x.py"], ignore)), "missing_coverage", "should have run")
+        for name, (text, why) in {
+            "no filter": ("on:\n  pull_request:\n  workflow_dispatch:\n", "no branch or path filter"),
+            "dispatch only": ("on:\n  workflow_dispatch:\n", "declares no pull_request or push trigger"),
+            "unparseable": ("on:\n  pull_request:\n    paths: *anchor\n", "cannot be parsed"),
+            "no on key": ("name: x\njobs: {}\n", "cannot be parsed"),
+            "unreadable": (None, "cannot be read at the base tip"),
+        }.items():
+            with self.subTest(name):
+                self.refused(self.verdict(self.filtered_world(["docs/a.md"], text)), "missing_coverage", why)
+
+    def test_the_real_path_filters_of_the_product_workflows_are_read_and_evaluated(self):
+        def triggers(name):
+            return la_paths.parse_triggers((FIXTURES / "workflows" / name).read_text())
+
+        retention = triggers("astrid-agent__windows-runtime-retention.yml")["pull_request"]
+        self.assertFalse(la_paths.would_run(retention, ["docs/a.md"], "release/19/main"))
+        self.assertTrue(la_paths.would_run(retention, ["runtime.lock.json"], "release/19/main"))
+        self.assertFalse(la_paths.would_run(retention, ["runtime.lock.json"], "feature/x"))  # branches: [main, release/*/main]
+        pins = triggers("astrid-app__p61-workflow-pins.yml")["pull_request"]
+        self.assertFalse(la_paths.would_run(pins, [".github/workflows/x.yml"], "release/19/main"))  # only release/14/plan-61
+        self.assertTrue(la_paths.would_run(pins, [".github/workflows/x.yml"], "release/14/plan-61"))
+        journey = triggers("astrid-app__direct-journey.yml")
+        self.assertEqual(sorted(journey), ["pull_request", "schedule", "workflow_dispatch"])
+        self.assertTrue(la_paths.would_run(journey["pull_request"], ["scripts/dev-local-workspace-x.sh"], "main"))
+        self.assertFalse(la_paths.would_run(journey["pull_request"], ["README.md"], "main"))
+        for name in ("astrid-agent__windows-install-guard.yml", "astrid-app__installer-windows.yml",
+                     "astrid-app__p61-startup.yml", "astrid-app__public-vision.yml"):
+            self.assertIn("paths", triggers(name)["pull_request"], name)
 
     def test_a_path_filtered_workflow_that_ran_is_judged_strictly(self):
         self.guard()
@@ -814,8 +869,10 @@ class Findings(unittest.TestCase):
         self.policy["repositories"][REPO]["checks"].append(
             {"class": "comparable", "workflow_file": "retention.yml", "job": "retention", "family": "retention",
              "expect": 1, "evidence": "auto", "path_filtered": True, "base_events": ["push", "workflow_dispatch"]})
-        self.assertEqual(self.verdict(world())["verdict_reason"], "ok")  # absent on both sides
-        w = world()
+        retention_on = GUARD_ON.replace("guard", "retention")
+        quiet = self.filtered_world(["docs/a.md"], retention_on, "retention.yml")
+        self.assertEqual(self.verdict(quiet)["verdict_reason"], "ok")  # absent on both sides, and its filter excludes the PR
+        w = self.filtered_world(["src/app.py"], retention_on, "retention.yml")
         w["runs"][103] = dispatch_run([job("retention", "success", pytest_log(["r::1"], merge=(H, B)))],
                                       workflow_file="retention.yml", event="pull_request", workflow=8)
         self.refused(self.verdict(w), "missing_coverage", "dispatch it on the base tip")
@@ -965,6 +1022,19 @@ class Findings(unittest.TestCase):
         del w["runs"][200]
         self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
 
+    def test_pinning_a_base_run_adds_to_the_search_of_the_base_commit_and_never_narrows_it(self):
+        w = self.base_with_witness()  # run 200 is an earlier same-commit run where t::bad passed
+        for pins in ((), (201,), (200, 201)):
+            with self.subTest(pins):
+                ev = self.verdict(w, base_runs=pins)
+                self.refused(ev, "new_failure")
+                self.assertEqual(ev["tuple"]["run_ids"]["base"], [200, 201] if 200 in pins else [200, 201])
+        elsewhere = dict(w["runs"][200], sha=OLD, event="push")
+        w["runs"][199] = elsewhere  # another commit's run is not a witness and is not discovered
+        self.assertEqual(self.verdict(w, base_runs=(201,))["tuple"]["run_ids"]["base"], [200, 201])
+        w["runs"][202] = dict(w["runs"][200], sha=OLD)
+        self.refused(self.verdict(w, base_runs=(202,)), "missing_coverage", "not the pinned")
+
     def test_an_earlier_attempt_of_the_same_base_run_is_a_witness_too(self):
         w = world(candidate=candidate_jobs(failed=("t::bad",)), base=base_jobs(failed=("t::bad",)))
         w["runs"][201]["attempt"] = 2
@@ -1022,8 +1092,15 @@ class FakePublisherApi:
         self.tip, self.head, self.state, self.base_ref, self.posts = tip, head, state, base_ref, []
         self.policy = policy if policy is not None else POLICY
         self.runs = FakeGh(runs if runs is not None else world())
+        self.checks = []
 
     def get(self, path):
+        if path.startswith(f"repos/{REPO}/pulls?"):
+            return self.listing if hasattr(self, "listing") else [
+                {"number": 7, "draft": False, "head": {"sha": self.head}, "base": {"ref": self.base_ref}}]
+        if "/commits/" in path and "/check-runs?" in path:
+            sha = path.split("/commits/")[1].split("/")[0]
+            return {"check_runs": [c for c in self.checks if c["head_sha"] == sha]}
         if path.startswith(f"repos/{REPO}/pulls/"):
             return {"state": self.state, "head": {"sha": self.head}, "base": {"ref": self.base_ref}}
         if "/git/ref/heads/" in path:
@@ -1036,6 +1113,7 @@ class FakePublisherApi:
 
     def post(self, path, body):
         self.posts.append((path, body))
+        self.checks.append(dict(body, id=len(self.checks) + 1, app={"id": 5}))
         return {}
 
 
@@ -1175,22 +1253,28 @@ class Publish(unittest.TestCase):
         with self.assertRaisesRegex(pub.Refused, "run metadata"):
             pub.publish(FakePublisherApi(B, H), forged)
 
-    def test_the_publisher_workflow_is_dispatch_only_main_only_and_never_runs_candidate_code(self):
-        text = (HERE.parent / ".github" / "workflows" / "publish-landing-verdict.yml").read_text()
-        self.assertRegex(text, r"(?m)^on:\n  workflow_dispatch:")
-        for trigger in ("pull_request", "pull_request_target", "push:", "schedule:", "workflow_run", "issue_comment"):
-            self.assertNotIn(trigger, text.replace("candidate", ""), trigger)
+    def workflow_text(self):
+        return (HERE.parent / ".github" / "workflows" / "publish-landing-verdict.yml").read_text()
+
+    def test_the_publisher_workflow_runs_only_trusted_main_code_and_never_candidate_code(self):
+        text = self.workflow_text()
+        on = re.search(r"(?m)^on:\n((?:  .*\n|\n)+)", text).group(1)
+        self.assertEqual(sorted(re.findall(r"(?m)^  ([a-z_]+):", on)), ["repository_dispatch", "schedule", "workflow_dispatch"])
+        for trigger in ("pull_request", "pull_request_target", "push:", "workflow_run", "issue_comment"):
+            self.assertNotIn(trigger, on, trigger)
+        self.assertRegex(on, r'cron: "\*/10 \* \* \* \*"')
+        self.assertIn("types: [landing-verdict]", on)
         self.assertIn("if: github.ref == 'refs/heads/main'", text)
         self.assertRegex(text, r"ref: main\n\s+persist-credentials: false")
         self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")
         self.assertNotRegex(text, r"(?m)^\s+(contents|checks|pull-requests): write")
         scripts = re.findall(r"run: \|\n((?:          .*\n)+)", text)
-        self.assertEqual(len(scripts), 2)
+        self.assertEqual(len(scripts), 1)
         self.assertFalse([b for b in scripts if "${{" in b], "an expression inside a shell script (inputs go through env)")
-        self.assertIn("scripts/landing_verdict.py", text)
-        self.assertIn("scripts/publish_landing_verdict.py", text)
-        self.assertIn("--shadow", text)  # no App configured, or dry_run: print the body, post nothing
+        for script in ("landing_verdict.py", "publish_landing_verdict.py", "sweep_landing_verdicts.py"):
+            self.assertIn(f"scripts/{script}", text)
         self.assertIn("LANDING_PUBLISHER_APP_ID", text)
+        self.assertRegex(text, r"shell: bash\n")  # GitHub then runs it under `bash -e -o pipefail`
         self.assertNotRegex(text, r"(?i)\bgh pr merge\b|\bmerge_method\b|-X PUT")
 
     def test_the_publish_cli_prints_the_body_under_shadow_and_posts_nothing(self):
@@ -1204,6 +1288,262 @@ class Publish(unittest.TestCase):
         self.assertEqual(api.posts, [])
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(pub.main(["--evidence", str(path) + ".missing"], api=api), 1)
+
+
+class PublisherStep(unittest.TestCase):
+    """The workflow's one shell step, run for real under GitHub's `bash -e -o pipefail` with stub scripts."""
+
+    LEGACY = (
+        'set -u\n'
+        'python3 scripts/landing_verdict.py --repo "$INPUT_REPO" --pr "$INPUT_PR" --out evidence.json > /dev/null\n'
+        'rc=$?\n'
+        'case $rc in 0|1|3) exit 0 ;; *) exit "$rc" ;; esac\n'
+    )
+
+    def script(self):
+        text = (HERE.parent / ".github" / "workflows" / "publish-landing-verdict.yml").read_text()
+        block, = re.findall(r"run: \|\n((?:          .*\n)+)", text)
+        return "".join(line[10:] + "\n" for line in block.splitlines())
+
+    def run_step(self, evaluator_rc, *, repo="o/r", pr="7", app="true", dry="false", script=None, extra=None, sweep_rc=0):
+        import os
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "scripts").mkdir()
+            calls = root / "calls"
+            (root / "scripts" / "landing_verdict.py").write_text(
+                "import sys\nopen('calls','a').write('evaluate ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                "open('evidence.json','w').write('{}')\nsys.exit(%d)\n" % evaluator_rc)
+            (root / "scripts" / "publish_landing_verdict.py").write_text(
+                "import sys\nopen('calls','a').write('publish ' + ' '.join(sys.argv[1:]) + '\\n')\n")
+            (root / "scripts" / "sweep_landing_verdicts.py").write_text(
+                "import sys\nopen('calls','a').write(' '.join(['sweep'] + sys.argv[1:]) + '\\n')\nsys.exit(%d)\n" % sweep_rc)
+            env = dict(os.environ, INPUT_REPO=repo, INPUT_PR=pr, INPUT_CANDIDATE_RUNS="", INPUT_BASE_RUNS="",
+                       APP_CONFIGURED=app, DRY_RUN=dry, GH_TOKEN="x")
+            env.update(extra or {})
+            result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script or self.script()],
+                                    cwd=d, env=env, capture_output=True, text=True, timeout=30)
+            return result, calls.read_text().splitlines() if calls.exists() else []
+
+    def test_every_verdict_the_evaluator_exits_with_is_published_and_only_unreadable_evidence_is_not(self):
+        for rc, name in ((0, "ok"), (1, "refused"), (3, "waiting")):
+            with self.subTest(name):
+                result, calls = self.run_step(rc)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([c.split()[0] for c in calls], ["evaluate", "publish"])
+                self.assertEqual(calls[1], "publish --evidence evidence.json")
+        result, calls = self.run_step(2)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual([c.split()[0] for c in calls], ["evaluate"])  # nothing to publish
+        self.assertIn("could not read its evidence", result.stderr)
+
+    def test_the_step_that_exited_before_publishing_a_refusal_is_the_bug_this_test_exists_for(self):
+        result, calls = self.run_step(1, script=self.LEGACY + 'python3 scripts/publish_landing_verdict.py --evidence evidence.json\n')
+        self.assertEqual(result.returncode, 1)  # `rc=$?` is reached only for 0: a refusal ends the step first, unpublished
+        self.assertEqual([c for c in calls if c.startswith("publish")], [])  # the legacy form never publishes it; the shipped one does
+        _, shipped = self.run_step(1)
+        self.assertTrue([c for c in shipped if c.startswith("publish")])
+
+    def test_without_the_app_or_on_a_dry_run_the_publisher_only_prints(self):
+        for app, dry in (("false", "false"), ("true", "true"), ("", "")):
+            with self.subTest(app=app, dry=dry):
+                _, calls = self.run_step(1, app=app, dry=dry)
+                self.assertEqual(calls[1], "publish --evidence evidence.json --shadow")
+        _, calls = self.run_step(0, app="true", dry="")  # a schedule or repository_dispatch has no dry_run input
+        self.assertEqual(calls[1], "publish --evidence evidence.json")
+
+    def test_a_blank_target_sweeps_every_open_pull_request_and_its_exit_code_is_the_steps(self):
+        result, calls = self.run_step(0, repo="", pr="", app="true")
+        self.assertEqual((result.returncode, calls), (0, ["sweep"]))
+        result, calls = self.run_step(0, repo="", pr="", app="false", sweep_rc=1)
+        self.assertEqual((result.returncode, calls), (1, ["sweep --shadow"]))
+
+    def test_inputs_are_validated_before_anything_runs_and_pinned_runs_are_passed_through(self):
+        for kw in ({"repo": "not a repo"}, {"pr": "7; rm -rf /"}, {"repo": "o/r", "pr": ""},
+                   {"extra": {"INPUT_CANDIDATE_RUNS": "1 $(id)"}}, {"extra": {"INPUT_BASE_RUNS": "x"}}):
+            with self.subTest(kw):
+                result, calls = self.run_step(0, **kw)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(calls, [])
+        _, calls = self.run_step(0, extra={"INPUT_CANDIDATE_RUNS": "11 12", "INPUT_BASE_RUNS": "21"})
+        self.assertEqual(calls[0], "evaluate --repo o/r --pr 7 --out evidence.json --candidate-run 11 --candidate-run 12 --base-run 21")
+
+
+class WorkflowPaths(unittest.TestCase):
+    """GitHub's `on:` filters, read from the workflow file and evaluated against a pull request."""
+
+    def test_globs_follow_githubs_rules(self):
+        sel = la_paths.selects
+        self.assertTrue(sel(["src/**"], "src/a/b.py"))
+        self.assertFalse(sel(["src/*"], "src/a/b.py"))  # `*` stops at `/`
+        self.assertTrue(sel(["**/README.md"], "README.md"))  # `**/` also matches no directory
+        self.assertTrue(sel(["**/README.md"], "a/b/README.md"))
+        self.assertTrue(sel(["docs/*.md"], "docs/a.md"))
+        self.assertFalse(sel(["docs/*.md"], "docs/a.txt"))
+        self.assertTrue(sel(["release/*/main"], "release/19/main"))
+        self.assertFalse(sel(["release/*/main"], "release/19/plan-91"))
+        self.assertTrue(sel(["file[12].txt"], "file2.txt"))
+        self.assertTrue(sel(["colou?r.md"], "color.md"))  # `?` makes the preceding character optional
+        self.assertTrue(sel(["src/**", "!src/vendor/**"], "src/a.py"))
+        self.assertFalse(sel(["src/**", "!src/vendor/**"], "src/vendor/a.py"))
+        self.assertTrue(sel(["src/**", "!src/vendor/**", "src/vendor/keep.py"], "src/vendor/keep.py"))  # the last match wins
+        with self.assertRaises(ValueError):
+            sel(["bad[class"], "x")
+
+    def test_a_pull_request_runs_a_workflow_only_when_both_its_branch_and_path_filters_select_it(self):
+        both = {"branches": ["release/*/main"], "paths": ["src/**"]}
+        self.assertTrue(la_paths.would_run(both, ["src/a.py"], "release/19/main"))
+        self.assertFalse(la_paths.would_run(both, ["docs/a.md"], "release/19/main"))
+        self.assertFalse(la_paths.would_run(both, ["src/a.py"], "main"))
+        self.assertTrue(la_paths.would_run(both, ["src/a.py"], None))  # a branch that is not known never hides a workflow
+        self.assertTrue(la_paths.would_run({"branches-ignore": ["main"]}, ["x"], "release/19/main"))
+        self.assertFalse(la_paths.would_run({"branches-ignore": ["main"]}, ["x"], "main"))
+        self.assertTrue(la_paths.would_run({}, ["x"], "main"))
+        self.assertFalse(la_paths.would_run({"paths": ["src/**"]}, [], "main"))  # no changed file selects nothing
+        ignore = {"paths-ignore": ["docs/**"]}
+        self.assertFalse(la_paths.would_run(ignore, ["docs/a.md"], "main"))
+        self.assertTrue(la_paths.would_run(ignore, ["docs/a.md", "src/a.py"], "main"))
+
+    def test_the_on_block_is_read_in_every_shape_the_workflows_use_and_anything_else_fails_closed(self):
+        parse = la_paths.parse_triggers
+        self.assertEqual(parse("on: push\njobs: {}\n"), {"push": {}})
+        self.assertEqual(parse("on: [push, pull_request]\n"), {"push": {}, "pull_request": {}})
+        self.assertEqual(parse('"on":\n  pull_request:\n    paths: ["a/**", \'b, c\']\n'),
+                         {"pull_request": {"paths": ["a/**", "b, c"]}})
+        block = ("# a comment\non:\n  pull_request:\n    types: [opened]\n    branches:\n    - main  # trailing\n"
+                 "    paths:\n      - 'x/**'\n      - \"y/*.md\"\n  schedule:\n    - cron: '1 2 * * *'\n"
+                 "  workflow_dispatch:\n    inputs:\n      ref:\n        required: false\njobs:\n  j: {}\n")
+        self.assertEqual(parse(block), {"pull_request": {"branches": ["main"], "paths": ["x/**", "y/*.md"]},
+                                        "schedule": {}, "workflow_dispatch": {}})
+        for bad in ("name: x\n", "on:\n", "on:\n  pull_request:\n    paths: *shared\n",
+                    "on:\n  pull_request:\n    paths: ${{ vars.P }}\n", "on:\n  pull_request:\n    paths: [a\n",
+                    "on:\n  pull_request:\n    paths:\n      key: v\n", "on:\n  pull_request:\n    paths: []\n"):
+            with self.subTest(bad):
+                with self.assertRaises(ValueError):
+                    parse(bad)
+
+
+class FailingGh(FakeGh):
+    def api(self, path):
+        if "/pulls/8" in path:
+            raise cc.GhError("HTTP 500 for pull request 8")
+        return super().api(path)
+
+
+class Sweep(unittest.TestCase):
+    """Stale results are replaced without anyone dispatching: every open landing pull request is re-evaluated on a schedule,
+    a changed answer supersedes the newest check run on the same head, an unchanged one is not posted again."""
+
+    def setUp(self):
+        self.sweeper = load("sweep_landing_verdicts", HERE / "sweep_landing_verdicts.py")
+        self.sweeper.lv, self.sweeper.pub = lv, pub  # one module family, so the fakes' error classes are the script's
+        self.policy = copy.deepcopy(POLICY)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def run_sweep(self, api, w=None, *, policy=None, shadow=False, gh=None):
+        with tempfile.TemporaryDirectory() as cache:  # logs are cached by run and job: never across scenarios
+            return self.sweeper.sweep(gh or FakeGh(w or world()), api, policy or self.policy, cache, shadow=shadow,
+                                      app_id=5, policy_source=("banodoco/astrid-dev", "main"))
+
+    def latest(self, api):
+        return pub.latest_published(api, REPO, H, app_id=5)
+
+    def test_a_clean_pull_request_is_published_once_and_an_unchanged_answer_is_not_posted_again(self):
+        api = FakePublisherApi(B, H)
+        first, = self.run_sweep(api)
+        self.assertEqual((first["action"], first["conclusion"], first["verdict_reason"]), ("posted", "success", "ok"))
+        again, = self.run_sweep(api)
+        self.assertEqual((again["action"], len(api.posts)), ("unchanged", 1))
+        self.assertEqual(self.latest(api)["output"]["summary"].splitlines()[0], "verdict_reason=ok")
+
+    def test_a_published_success_is_withdrawn_by_a_failure_on_the_same_head_when_it_is_invalidated(self):
+        api = FakePublisherApi(B, H)
+        self.run_sweep(api)
+        self.assertEqual(self.latest(api)["conclusion"], "success")
+        moved = world(tip="e" * 40, compare={"status": "diverged", "behind_by": 2, "files": []})
+        cases = {
+            "a new run of the head fails a test": (world(candidate=candidate_jobs(failed=("t::bad", "t::fresh"))), False,
+                                                    None, "new_failure"),
+            "the policy gained a hard gate the head does not satisfy": (None, True, None, "missing_coverage"),
+            "the base moved": (moved, False, "e" * 40, "stale_base"),
+        }
+        for name, (w, gate, tip, reason) in cases.items():
+            with self.subTest(name):
+                api = FakePublisherApi(B, H)
+                self.run_sweep(api)
+                self.assertEqual(self.latest(api)["conclusion"], "success")
+                policy = copy.deepcopy(self.policy)
+                if gate:
+                    protected = copy.deepcopy(POLICY)
+                    for pol in (policy, protected):
+                        pol["repositories"][REPO]["checks"].append({"class": "hard", "workflow_file": "ci.yml", "job": "new gate"})
+                    api.policy = protected
+                if tip:
+                    api.tip = tip
+                before = len(api.posts)
+                record, = self.run_sweep(api, w, policy=policy)
+                self.assertEqual((record["action"], record["verdict_reason"]), ("posted", reason), record)
+                withdrawn = self.latest(api)
+                self.assertEqual((withdrawn["conclusion"], withdrawn["head_sha"]), ("failure", H))
+                self.assertEqual(withdrawn["output"]["summary"].splitlines()[0], f"verdict_reason={reason}")
+                self.assertEqual(len(api.posts), before + 1)  # the success stays in history; the newest run is the failure
+                self.assertEqual(self.run_sweep(api, w, policy=policy)[0]["action"], "unchanged")
+
+    def test_a_changed_protected_policy_withdraws_a_success_as_authority_even_before_the_local_copy_is_updated(self):
+        api = FakePublisherApi(B, H)
+        self.run_sweep(api)
+        changed = copy.deepcopy(POLICY)
+        changed["repositories"][REPO]["checks"].append({"class": "hard", "workflow_file": "ci.yml", "job": "new gate"})
+        api.policy = changed
+        record, = self.run_sweep(api)
+        self.assertEqual((record["action"], record["verdict_reason"]), ("posted", "authority"))
+        self.assertEqual(self.latest(api)["conclusion"], "failure")
+
+    def test_a_refusal_is_published_and_a_later_pass_replaces_it(self):
+        api = FakePublisherApi(B, H)
+        bad = world(candidate=candidate_jobs(failed=("t::bad", "t::fresh")))
+        self.assertEqual(self.run_sweep(api, bad)[0]["verdict_reason"], "new_failure")
+        self.assertEqual(self.latest(api)["conclusion"], "failure")
+        self.assertEqual(self.run_sweep(api)[0]["action"], "posted")
+        self.assertEqual(self.latest(api)["conclusion"], "success")
+
+    def test_shadow_posts_nothing_and_a_foreign_apps_check_run_is_not_the_published_result(self):
+        api = FakePublisherApi(B, H)
+        self.assertEqual(self.run_sweep(api, shadow=True)[0]["action"], "would-post")
+        self.assertEqual(api.posts, [])
+        api.checks.append({"id": 99, "name": lv.CHECK_NAME, "head_sha": H, "conclusion": "success", "app": {"id": 999},
+                           "external_id": "forged", "output": {"summary": "verdict_reason=ok"}})
+        self.assertIsNone(self.latest(api))
+        self.assertEqual(self.run_sweep(api)[0]["action"], "posted")
+
+    def test_only_open_non_draft_pull_requests_into_a_landing_branch_are_swept_and_one_failure_does_not_stop_the_rest(self):
+        api = FakePublisherApi(B, H)
+        api.listing = [
+            {"number": 7, "draft": False, "head": {"sha": H}, "base": {"ref": "release/19/main"}},
+            {"number": 8, "draft": False, "head": {"sha": OLD}, "base": {"ref": "release/19/main"}},
+            {"number": 9, "draft": True, "head": {"sha": OLD}, "base": {"ref": "release/19/main"}},
+            {"number": 10, "draft": False, "head": {"sha": OLD}, "base": {"ref": "main"}},
+        ]
+        records = self.run_sweep(api, gh=FailingGh(world()))
+        self.assertEqual([(r["pr"], r["action"].split(":")[0]) for r in records], [(7, "posted"), (8, "error")])
+        self.assertIn("HTTP 500", records[1]["action"])
+
+    def test_the_cli_reports_each_pull_request_and_exits_nonzero_when_one_could_not_be_read(self):
+        policy = Path(self.tmp.name) / "policy.json"
+        policy.write_text(json.dumps(self.policy))
+        api = FakePublisherApi(B, H)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = self.sweeper.main(["--policy", str(policy), "--shadow"], gh=FakeGh(world()), api=api, cache_root=self.tmp.name)
+        self.assertEqual((code, json.loads(out.getvalue())["action"]), (0, "would-post"))
+        api.listing = [{"number": 8, "draft": False, "head": {"sha": OLD}, "base": {"ref": "release/19/main"}}]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.sweeper.main(["--policy", str(policy)], gh=FailingGh(world()), api=api,
+                                               cache_root=self.tmp.name), 1)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(self.sweeper.main(["--policy", str(policy) + ".missing"]), 2)
 
 
 class Policy(unittest.TestCase):

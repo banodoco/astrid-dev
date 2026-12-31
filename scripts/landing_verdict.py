@@ -56,6 +56,7 @@ def _load(name, path):
 bd = _load("baseline_diff", _HERE.parent / "env" / "baseline-diff.py")
 cc = _load("ci_compare", _HERE / "ci_compare.py")
 la = _load("landing_artifacts", _HERE / "landing_artifacts.py")
+wp = _load("workflow_paths", _HERE / "workflow_paths.py")
 
 SCHEMA = "landing-verdict/v1"
 CHECK_NAME = "landing / no-regressions"
@@ -228,9 +229,10 @@ def _contents(gh, repo, path, ref):
 def collect(gh, policy, repo, pr, *, candidate_runs=(), base_runs=()):
     """Everything the verdict reads, pinned: PR, B, H, T, ancestry, the two run sets and the ceilings.
 
-    The candidate side is the newest run per (workflow, event) for H; the base side is every run of a permitted event for
-    B on the base branch, with the earlier attempts of each, because a pass on any of them is evidence the base cannot
-    be said to fail deterministically."""
+    The candidate side is the newest run per (workflow, event) for H, or the runs the caller pins. The base side is always
+    every run of a permitted event for B on the base branch, with the earlier attempts of each, plus any run the caller
+    pins: a pin adds evidence, it never narrows the search, because a pass on any same-commit run is evidence the base
+    cannot be said to fail deterministically."""
     rp = repo_policy(policy, repo)
     info = cc._api(gh, f"repos/{repo}/pulls/{pr}")
     base_ref, head = info["base"]["ref"], info["head"]["sha"]
@@ -242,24 +244,23 @@ def collect(gh, policy, repo, pr, *, candidate_runs=(), base_runs=()):
              "base_ref": base_ref, "base": tip, "head": head, "tree": tree,
              "ancestry": {"status": ahead.get("status"), "behind_by": int(ahead.get("behind_by") or 0)},
              # What the pull request touches; None when GitHub truncated the list (300 files), which proves nothing.
-             "changed": None if files is None or len(files) >= 300 else [f.get("filename") for f in files],
-             "pinned": {"candidate": bool(candidate_runs), "base": bool(base_runs)}}
+             "changed": None if files is None or len(files) >= 300 else [f.get("filename") for f in files]}
     events, base_events = set(policy["landing"]["candidate_events"]), set(policy["landing"]["base_events"])
     for entry in (rp or {}).get("checks", ()):
         events.update(entry_events(policy, entry, "candidate"))
         base_events.update(entry_events(policy, entry, "base"))
     if candidate_runs:
-        cand = [read_run(gh, repo, r) for r in candidate_runs]
+        cand = [dict(read_run(gh, repo, r), pinned=True) for r in candidate_runs]
     else:
         cand = [read_run(gh, repo, r["id"]) for r in _newest(
             [r for r in _runs_for(gh, repo, head) if r.get("event") in events])]
-    if base_runs:
-        base = [read_run(gh, repo, r) for r in base_runs]
-    else:
-        base = [read_run(gh, repo, r["id"]) for r in sorted(
-            (r for r in _runs_for(gh, repo, tip, branch=base_ref) if r.get("event") in base_events),
-            key=lambda r: r["id"])]
+    pinned = [int(r) for r in base_runs]
+    discovered = sorted(r["id"] for r in _runs_for(gh, repo, tip, branch=base_ref)
+                        if r.get("event") in base_events and r["id"] not in pinned)
+    base = [dict(read_run(gh, repo, r), pinned=True) for r in pinned] + [read_run(gh, repo, r) for r in discovered]
     facts.update(candidate=cand, base_runs=[w for run in base for w in _with_earlier_attempts(gh, repo, run)])
+    facts["workflows"] = {e["workflow_file"]: _contents(gh, repo, f".github/workflows/{e['workflow_file']}", tip)
+                          for e in (rp or {}).get("checks", ()) if e.get("path_filtered")}
     ceiling = (rp or {}).get("ceiling")
     facts["ceiling"] = ({"base": _contents(gh, repo, ceiling, tip), "head": _contents(gh, repo, ceiling, head),
                          "path": ceiling} if ceiling else {"base": None, "head": None, "path": None})
@@ -536,7 +537,7 @@ def _check_runs(policy, rp, facts, side, runs, blockers):
         elif side == "base" and run.get("branch") != facts["base_ref"]:
             blockers.add("missing_coverage", f"base run {run['id']} ran on {run.get('branch')!r}, not {facts['base_ref']!r}",
                          run=run["id"])
-        if facts["pinned"][side] and (run["workflow_file"], run["event"]) not in permitted:
+        if run.get("pinned") and (run["workflow_file"], run["event"]) not in permitted:
             blockers.add("missing_coverage", f"{side} run {run['id']} is {run['workflow_file']!r} on {run['event']!r}, "
                          "which the inventory does not permit for this side", run=run["id"])
 
@@ -564,6 +565,35 @@ def _witnessed(gh, repo, entry, lst, got, cache_root, blockers, side):
     return ids, kind
 
 
+def _filter_refusal(entry, events, facts):
+    """Why a path-filtered workflow that did not run on the candidate should have, or cannot be shown not to have; None
+    when its `on:` filters exclude this pull request (its base branch, or every changed file)."""
+    workflow = entry["workflow_file"]
+    text = facts.get("workflows", {}).get(workflow)
+    if text is None:
+        return f"the workflow file cannot be read at the base tip, so its path filter is unknown"
+    try:
+        triggers = wp.parse_triggers(text)
+    except ValueError as e:
+        return f"its `on:` filters cannot be parsed ({e})"
+    live = [ev for ev in ("pull_request", "push") if ev in events and ev in triggers]
+    if "pull_request" in live:
+        live = ["pull_request"]
+    if not live:
+        return f"it declares no pull_request or push trigger among {events}, so its absence is unexplained"
+    event = live[0]
+    try:
+        filters = triggers[event]
+        if not any(k in filters for k in wp.FILTER_KEYS):
+            return f"it has no branch or path filter on {event}, so it should have run"
+        if wp.would_run(filters, facts["changed"], facts["base_ref"] if event == "pull_request" else None):
+            hit = wp.matching_files(filters, facts["changed"])[:3]
+            return f"its {event} filter matches {', '.join(hit) or 'this pull request'}, so it should have run"
+    except ValueError as e:
+        return f"its filters cannot be evaluated ({e})"
+    return None
+
+
 def evaluate(gh, policy, facts, cache_root, *, shadow=False):
     """The verdict and its evidence record for collected `facts`."""
     repo = facts["repo"]
@@ -574,8 +604,8 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
     evidence = {"schema": SCHEMA, "mode": "shadow" if shadow else "publish",
                 "tuple": {"repo": repo, "pr": facts["pr"], "base_ref": facts["base_ref"], "base_sha": B,
                           "head_sha": H, "tree_sha": facts["tree"], "policy_sha": policy_sha(policy, repo),
-                          "run_ids": {"candidate": [r["id"] for r in facts["candidate"]],
-                                      "base": [r["id"] for r in live_runs(facts["base_runs"])]},
+                          "run_ids": {"candidate": sorted(r["id"] for r in facts["candidate"]),
+                                      "base": sorted(r["id"] for r in live_runs(facts["base_runs"]))},
                           "attempts": {str(r["id"]): r.get("attempt", 1)
                                        for r in facts["candidate"] + live_runs(facts["base_runs"])},
                           "run_meta": {str(r["id"]): {"workflow_file": r["workflow_file"], "event": r["event"],
@@ -614,17 +644,24 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
         proven = {}
 
         def not_triggered(entry, events, present, side_name):
-            """A path-filtered workflow that never ran on this side is not a missing job; one the pull request edits is."""
+            """A path-filtered workflow that never ran on this side is not a missing job, when its own filters say it had
+            no reason to: the workflow file's `branches` and `paths` are evaluated against the pull request's base and
+            changed files. One the pull request edits, one whose filters cannot be read, and one that should have run are
+            no result."""
             if not entry.get("path_filtered") or any((entry["workflow_file"], e) in present for e in events):
                 return False
+            why = f"{entry['workflow_file']} did not run"
             if side_name == "candidate":
                 workflow = f".github/workflows/{entry['workflow_file']}"
-                if facts["changed"] is None or workflow in facts["changed"]:
-                    blockers.add("missing_coverage",
-                                 f"path-filtered workflow {entry['workflow_file']} did not run on the candidate, but the "
-                                 + ("pull request edits it" if facts["changed"] is not None
-                                    else "changed-file list is too long to prove the pull request leaves it alone"),
-                                 job=entry["job"])
+                if facts["changed"] is None:
+                    why = "the changed-file list is too long to prove the pull request leaves it alone"
+                elif workflow in facts["changed"]:
+                    why = "the pull request edits it"
+                else:
+                    why = _filter_refusal(entry, events, facts)
+                if why:
+                    blockers.add("missing_coverage", f"path-filtered workflow {entry['workflow_file']} did not run on the "
+                                 f"candidate, but {why}", job=entry["job"])
                     return True
             untriggered.append({"side": side_name, "workflow_file": entry["workflow_file"], "job": entry["job"]})
             return True

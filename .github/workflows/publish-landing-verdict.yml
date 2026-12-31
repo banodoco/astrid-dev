@@ -1,24 +1,38 @@
 name: Publish landing verdict
 
-# Evaluates one pull request of a product repository against the landing contract (ci/required-checks.json) and posts the
-# `landing / no-regressions` check run on its head. Dispatch-only and main-only: it runs this repository's trusted code, never
-# checks out or executes the candidate, reads the product repositories' runs and logs read-only through the REST API, and
-# writes exactly one check run through the publisher. The publisher re-reads the pin, the protected policy and the runs
-# immediately before it posts, so a head, base, policy or run that moved is posted as a refusal, not as the success evaluated.
+# Evaluates pull requests of the product repositories against the landing contract (ci/required-checks.json) and posts the
+# `landing / no-regressions` check run on each head. Main-only: it runs this repository's trusted code, never checks out or
+# executes a candidate, reads the product repositories' runs and logs read-only through the REST API, and writes check runs
+# only through the publisher. The publisher re-reads the pin, the protected policy and the runs immediately before it posts,
+# so a head, base, policy or run that moved is posted as a refusal, not as the success evaluated.
+#
+# Three ways in, so a stale result is replaced without anyone remembering to dispatch:
+#   schedule             every ten minutes: re-evaluate every open pull request into a landing branch and post the ones whose
+#                        result changed (a success whose base, head, policy or runs moved is withdrawn by a failure on the
+#                        same head; an unchanged result is not posted again).
+#   repository_dispatch  type `landing-verdict` with client_payload {repo, pr}: one pull request now. A product repository's
+#                        workflow_run hook can send it when its CI finishes.
+#   workflow_dispatch    the same for one pull request by hand (repo and pr), or the whole sweep (leave both blank).
 #
 # Credentials: LANDING_PUBLISHER_APP_ID (variable) and LANDING_PUBLISHER_PRIVATE_KEY (secret) name the publisher App, whose
-# installation token reads the product repositories and creates the check run. Without them the run is a dry run: the
-# evidence is evaluated with the workflow token and the publisher prints the exact check-run body and posts nothing.
+# installation token reads the product repositories and creates the check run. Without them every run is a dry run: the
+# evidence is evaluated with the workflow token and the exact check-run bodies are printed, nothing is posted.
 on:
+  schedule:
+    - cron: "*/10 * * * *"
+  repository_dispatch:
+    types: [landing-verdict]
   workflow_dispatch:
     inputs:
       repo:
-        description: Product repository, owner/name
-        required: true
+        description: Product repository, owner/name (blank, with a blank pr, sweeps every open pull request)
+        required: false
+        default: ""
         type: string
       pr:
         description: Pull request number
-        required: true
+        required: false
+        default: ""
         type: string
       candidate_runs:
         description: Candidate run ids, space separated (default, the newest run per workflow for the head)
@@ -26,7 +40,7 @@ on:
         default: ""
         type: string
       base_runs:
-        description: Base run ids, space separated (default, every permitted run for the base tip)
+        description: Extra base run ids, space separated (the base tip's runs are always all read)
         required: false
         default: ""
         type: string
@@ -40,7 +54,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: landing-verdict-${{ inputs.repo }}-${{ inputs.pr }}
+  group: landing-verdict-${{ inputs.repo || github.event.client_payload.repo || 'sweep' }}-${{ inputs.pr || github.event.client_payload.pr || 'all' }}
   cancel-in-progress: false
 
 jobs:
@@ -61,40 +75,45 @@ jobs:
           app-id: ${{ vars.LANDING_PUBLISHER_APP_ID }}
           private-key: ${{ secrets.LANDING_PUBLISHER_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-      - name: Evaluate the landing verdict
+      - name: Evaluate and publish
+        shell: bash
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
-          INPUT_REPO: ${{ inputs.repo }}
-          INPUT_PR: ${{ inputs.pr }}
+          LANDING_PUBLISHER_APP_ID: ${{ vars.LANDING_PUBLISHER_APP_ID }}
+          APP_CONFIGURED: ${{ vars.LANDING_PUBLISHER_APP_ID != '' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_REPO: ${{ inputs.repo || github.event.client_payload.repo }}
+          INPUT_PR: ${{ inputs.pr || github.event.client_payload.pr }}
           INPUT_CANDIDATE_RUNS: ${{ inputs.candidate_runs }}
           INPUT_BASE_RUNS: ${{ inputs.base_runs }}
         run: |
           set -u
-          [[ "$INPUT_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "bad repo"; exit 2; }
-          [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "bad pr"; exit 2; }
+          flags=()
+          if [ "$APP_CONFIGURED" != "true" ] || [ "$DRY_RUN" = "true" ]; then flags+=(--shadow); fi
+          if [ -z "$INPUT_REPO" ] && [ -z "$INPUT_PR" ]; then
+            exec python3 scripts/sweep_landing_verdicts.py ${flags[@]+"${flags[@]}"}
+          fi
+          [[ "$INPUT_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "bad repo" >&2; exit 2; }
+          [[ "$INPUT_PR" =~ ^[0-9]+$ ]] || { echo "bad pr" >&2; exit 2; }
           args=(--repo "$INPUT_REPO" --pr "$INPUT_PR" --out evidence.json)
           for id in $INPUT_CANDIDATE_RUNS; do
-            [[ "$id" =~ ^[0-9]+$ ]] || { echo "bad candidate run id"; exit 2; }
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "bad candidate run id" >&2; exit 2; }
             args+=(--candidate-run "$id")
           done
           for id in $INPUT_BASE_RUNS; do
-            [[ "$id" =~ ^[0-9]+$ ]] || { echo "bad base run id"; exit 2; }
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "bad base run id" >&2; exit 2; }
             args+=(--base-run "$id")
           done
-          python3 scripts/landing_verdict.py "${args[@]}" > /dev/null
-          rc=$?
-          # 0 ok, 1 refused, 3 waiting for evidence: each is a verdict to publish. 2 is unreadable evidence: fail the run.
-          case $rc in 0|1|3) exit 0 ;; *) exit "$rc" ;; esac
-      - name: Publish the check run
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
-          APP_CONFIGURED: ${{ vars.LANDING_PUBLISHER_APP_ID != '' }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: |
-          set -eu
-          flags=()
-          if [ "$APP_CONFIGURED" != "true" ] || [ "$DRY_RUN" = "true" ]; then flags+=(--shadow); fi
-          python3 scripts/publish_landing_verdict.py --evidence evidence.json "${flags[@]}"
+          # GitHub runs this under `bash -e -o pipefail`: an evaluator exit of 1 (refused) or 3 (waiting) would end the step
+          # before the refusal is published, so the code is captured, never allowed to fail the step. 0, 1 and 3 are verdicts
+          # to publish; 2 is evidence that could not be read, which fails the run without publishing anything.
+          rc=0
+          python3 scripts/landing_verdict.py "${args[@]}" > /dev/null || rc=$?
+          case "$rc" in
+            0 | 1 | 3) ;;
+            *) echo "the evaluator could not read its evidence (exit $rc)" >&2; exit "$rc" ;;
+          esac
+          python3 scripts/publish_landing_verdict.py --evidence evidence.json ${flags[@]+"${flags[@]}"}
       - name: Keep the evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
