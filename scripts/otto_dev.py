@@ -5812,51 +5812,75 @@ _DEV_CHECK_RUN = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-
 
 
 def _dev_landing_policy(ctx):
-    """The workspace's landing policy (`ci/required-checks.json`), or None when it has none."""
+    """The workspace's landing policy (`ci/required-checks.json`). Unreadable or malformed refuses: coverage is
+    never guessed, so a covered product cannot fall back to an ordinary Actions run."""
     import json
 
     try:
-        text = (ctx.workspace.root / "ci" / "required-checks.json").read_text(encoding="utf-8")
-    except OSError:
-        return None
-    try:
-        policy = json.loads(text)
-    except ValueError as exc:
-        raise ValueError(f"ci/required-checks.json is not valid JSON: {exc}") from exc
-    return policy if isinstance(policy, dict) else None
+        policy = json.loads((ctx.workspace.root / "ci" / "required-checks.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read the landing policy ci/required-checks.json ({exc}); a direct landing "
+                         "closes only once its repository's landing coverage is known") from exc
+    if not (isinstance(policy, dict) and policy.get("version") == 2 and isinstance(policy.get("landing"), dict)
+            and isinstance(policy.get("repositories"), dict)):
+        raise ValueError("ci/required-checks.json is not a version 2 landing policy; a direct landing "
+                         "closes only once its repository's landing coverage is known")
+    return policy
 
 
-def _dev_landing_verdict(ctx, policy, repository, pull, merge, reference):
-    """The trusted `landing / no-regressions` check run `reference` names, which must be the newest of
-    the publisher App on the PR head, a success, and bound to that PR's exact base, head and tree."""
+def _dev_landing_verdict(policy, repository, pull, merge, reference):
+    """The trusted `landing / no-regressions` check run `reference` names: the newest of the publisher App's runs
+    bound to this PR (every page of the head's check runs) that completed by the time it merged, a success whose
+    summary starts `verdict_reason=ok`, bound to the PR's exact base, head and tree. A later run (a refusal posted
+    after the merge) or another PR's run on the same head is not the verdict the landing rested on."""
     import landing_verdict as lv
 
-    head, number = pull["head"]["sha"], pull.get("number")
+    head, number, base_ref = pull["head"]["sha"], pull.get("number"), (pull.get("base") or {}).get("ref")
     found = _DEV_CHECK_RUN.fullmatch(reference or "")
     if not found or found[1].casefold() != repository:
         raise ValueError(f"--run for a direct release-main landing in {repository}, which publishes "
                          f"`{lv.CHECK_NAME}`, must be that check run's URL "
                          f"https://github.com/{repository}/runs/<id> on the PR head {head}")
     app = ((policy.get("landing") or {}).get("publisher") or {}).get("app_id") or _DEV_LANDING_PUBLISHER_APP
-    listing = _dev_api("GET", f"/repos/{repository}/commits/{head}/check-runs"
-                              f"?check_name={lv.CHECK_NAME.replace(' ', '%20').replace('/', '%2F')}&per_page=100")
-    trusted = [item for item in (listing.get("check_runs") if isinstance(listing, dict) else None) or ()
-               if item.get("name") == lv.CHECK_NAME and (item.get("app") or {}).get("id") == int(app)]
-    if not trusted:
-        raise ValueError(f"PR head {head} has no `{lv.CHECK_NAME}` check run from the trusted publisher "
-                         f"(app {app}); a direct landing closes only on that verdict")
-    newest = max(trusted, key=lambda item: item["id"])
+    endpoint = (f"/repos/{repository}/commits/{head}/check-runs"
+                f"?check_name={lv.CHECK_NAME.replace(' ', '%20').replace('/', '%2F')}&per_page=100")
+    listed, page = [], 1
+    while True:
+        chunk = _dev_api("GET", f"{endpoint}&page={page}")
+        chunk = chunk.get("check_runs") if isinstance(chunk, dict) else None
+        if not isinstance(chunk, list):
+            raise ValueError(f"GitHub returned malformed check runs for {head}")
+        listed += chunk
+        if len(chunk) < 100:
+            break
+        page += 1
+    merged_at = pull.get("merged_at")
+    operative = []
+    for item in listed:
+        bound = lv.parse_external_id(item.get("external_id"))
+        if (item.get("name") != lv.CHECK_NAME or (item.get("app") or {}).get("id") != int(app) or not bound
+                or bound[0].casefold() != repository or bound[1] != number):
+            continue
+        done = item.get("completed_at")
+        if isinstance(done, str) and isinstance(merged_at, str) and done > merged_at:
+            continue
+        operative.append((item, bound))
+    if not operative:
+        raise ValueError(f"PR #{number} has no `{lv.CHECK_NAME}` check run from the trusted publisher "
+                         f"(app {app}) on {head} by the time it merged; a direct landing closes only on that verdict")
+    newest, bound = max(operative, key=lambda pair: pair[0]["id"])
     if str(newest["id"]) != found[2]:
-        raise ValueError(f"check run {found[2]} is not the newest trusted `{lv.CHECK_NAME}` verdict on "
-                         f"{head} ({newest['id']})")
+        raise ValueError(f"check run {found[2]} is not the newest trusted `{lv.CHECK_NAME}` verdict for PR "
+                         f"#{number} at its landing ({newest['id']})")
     if newest.get("status") != "completed" or newest.get("conclusion") != "success":
         raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} is not a success "
                          f"(status {newest.get('status')}, conclusion {newest.get('conclusion')})")
-    bound = lv.parse_external_id(newest.get("external_id"))
+    summary = (newest.get("output") or {}).get("summary")
+    if not isinstance(summary, str) or summary.split("\n", 1)[0] != "verdict_reason=ok":
+        raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} does not begin `verdict_reason=ok`")
     parents = (_dev_api("GET", f"/repos/{repository}/commits/{merge}").get("parents") or [{}])
     tree = (((_dev_api("GET", f"/repos/{repository}/commits/{head}").get("commit") or {}).get("tree")) or {}).get("sha")
-    expected = (repository, number, (pull.get("base") or {}).get("ref"), parents[0].get("sha"), head, tree)
-    if not bound or (bound[0].casefold(), *bound[1:]) != expected:
+    if (bound[2], bound[3], bound[4], bound[5]) != (base_ref, parents[0].get("sha"), head, tree):
         raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} is bound to {newest.get('external_id')}, "
                          "not this PR's exact base, head and tree")
     return f"https://github.com/{repository}/runs/{newest['id']}"
@@ -5866,13 +5890,14 @@ def _dev_direct_main_proof(ctx, repository, pull, merge, reference):
     """--run for a direct release-main landing: a passing verdict on that exact PR, never a warning.
 
     A repository the workspace's landing policy covers needs its trusted `landing / no-regressions`
-    check run (`_dev_landing_verdict`). Any other repository needs a completed, successful Actions
-    run of that repository on the PR head or on the merge. A failed, unfinished or missing run, or a
-    comment that merely names the merge, proves nothing.
+    check run (`_dev_landing_verdict`). Any other repository, once the policy is read and does not list
+    it, needs a completed, successful Actions run of that repository on the PR head `H` or on the
+    verified landing commit `M` (a descendant of either is refused). A failed, unfinished or missing
+    run, or a comment that merely names the merge, proves nothing.
     """
     policy = _dev_landing_policy(ctx)
-    if any(name.casefold() == repository for name in (policy or {}).get("repositories") or ()):
-        return _dev_landing_verdict(ctx, policy, repository, pull, merge, reference)
+    if any(name.casefold() == repository for name in policy["repositories"]):
+        return _dev_landing_verdict(policy, repository, pull, merge, reference)
     actions = _DEV_ACTIONS_RUN.fullmatch(reference or "")
     if not actions:
         raise ValueError(f"--run for a direct release-main landing must be "

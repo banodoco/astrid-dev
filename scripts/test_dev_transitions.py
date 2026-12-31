@@ -492,7 +492,7 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "
     result = {"sha": sha, "parents": [{"sha": parent} for parent in parents],
               "commit": {"tree": {"sha": tree}}}
 elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/check-runs", path)) and method == "GET":
-    result = {"check_runs": state.get("check_runs", {}).get(match[1], [])}
+    result = {"check_runs": state.get("check_runs", {}).get(match[1], [])[(page-1)*size:page*size]}
 elif path == "/commits" and method == "GET":
     import subprocess
 
@@ -753,6 +753,9 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
     def context(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+        (Path(directory.name) / "ci").mkdir()
+        (Path(directory.name) / "ci" / "required-checks.json").write_text(
+            '{"version": 2, "landing": {}, "repositories": {"banodoco/astrid-agent": {}}}', encoding="utf-8")
         return SimpleNamespace(
             repository="banodoco/astrid-dev",
             release=18,
@@ -783,7 +786,8 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
         self.assertEqual(dev._dev_pack_pr_repositories(ctx),
                          {"banodoco/steerable-motion", "banodoco/poms_packs"})
         runs = {"501": ("completed", "success", self.MERGE), "502": ("completed", "failure", self.MERGE),
-                "503": ("in_progress", None, self.MERGE), "504": ("completed", "success", "f" * 40)}
+                "503": ("in_progress", None, self.MERGE), "504": ("completed", "success", "f" * 40),
+                "505": ("completed", "success", "a" * 40)}
 
         def fake_api(method, path):
             if path == "/repos/banodoco/steerable-motion/pulls/102":
@@ -820,6 +824,15 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
                 dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(503))
             with self.assertRaisesRegex(ValueError, "neither the PR head"):
                 dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(504))
+            # With a squash-style landing the PR head H and the landing commit M differ: a green run on either
+            # is proof, a descendant of either is not.
+            pull["head"]["sha"] = "a" * 40
+            for run in (501, 505):
+                self.assertEqual(dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(run)),
+                                 f"https://github.com/banodoco/steerable-motion/actions/runs/{run}")
+            with self.assertRaisesRegex(ValueError, "neither the PR head"):
+                dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(504))
+            pull["head"]["sha"] = self.MERGE
             for reference in ("https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-7885211968",
                               "7885211968", f"https://github.com/{self.PACK_REPO}/pull/102"):
                 with self.assertRaisesRegex(ValueError, "a comment that names the merge is not proof"):
@@ -3956,13 +3969,15 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
                                       dev._dev_board_run(ctx.workspace, board)),
             ((self.REPOSITORY.casefold(), landed),))
 
-    def landing_verdict(self, pr_head, *, run_id=1001, app=6338541, conclusion="success", **bound):
+    def landing_verdict(self, pr_head, *, run_id=1001, app=6338541, conclusion="success", header="verdict_reason=ok",
+                        completed_at="2026-12-13T21:00:00Z", **bound):
         """A `landing / no-regressions` check run on the PR head, bound to the PR's exact base, head and tree."""
         fields = {"repo": self.REPOSITORY, "pr": 21, "base_ref": "release/17/main", "base": self.base,
                   "head": pr_head, "tree": self.git("rev-parse", f"{pr_head}^{{tree}}")}
         fields.update(bound)
         return {"id": run_id, "name": "landing / no-regressions", "app": {"id": app},
-                "status": "completed", "conclusion": conclusion,
+                "status": "completed", "conclusion": conclusion, "completed_at": completed_at,
+                "output": {"summary": f"{header}\nconclusion={conclusion}\npolicy_sha={'a' * 64}\n"},
                 "external_id": "landing-verdict/v1|" + "|".join(f"{key}={value}" for key, value in fields.items())}
 
     def publish_verdicts(self, head, *checks):
@@ -4011,22 +4026,73 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.refused("no `landing / no-regressions` check run from the trusted publisher", "task-close", *args())
         self.publish_verdicts(head, self.landing_verdict(head, app=1))
         self.refused("no `landing / no-regressions` check run from the trusted publisher", "task-close", *args())
-        # A failed verdict, or one bound to another PR, base, head or tree, never counts.
+        # A failed verdict, or one without the machine header, or bound to another base, head or tree, never counts.
         self.publish_verdicts(head, self.landing_verdict(head, conclusion="failure"))
         self.refused("is not a success", "task-close", *args())
+        for header in ("", "verdict_reason=stale_base", "verdict_reason=okay", "conclusion=success"):
+            self.publish_verdicts(head, self.landing_verdict(head, header=header))
+            self.refused("does not begin `verdict_reason=ok`", "task-close", *args())
         other = "e" * 40
-        for bound in ({"pr": 22}, {"base": other}, {"head": other}, {"tree": other},
-                      {"base_ref": "release/16/main"}):
+        for bound in ({"base": other}, {"head": other}, {"tree": other}, {"base_ref": "release/16/main"}):
             self.publish_verdicts(head, self.landing_verdict(head, **bound))
             self.refused("not this PR's exact base, head and tree", "task-close", *args())
-        # The newest verdict is the one the branch rules see: a later refusal withdraws an earlier pass.
+        # Another PR's verdict on the same head is not this PR's, whatever its number or time.
+        self.publish_verdicts(head, self.landing_verdict(head, pr=22))
+        self.refused("no `landing / no-regressions` check run from the trusted publisher", "task-close", *args())
+        # A refusal that superseded the green before the merge withdraws it, even beyond the first page.
         self.publish_verdicts(head, self.landing_verdict(head),
                               self.landing_verdict(head, run_id=1002, conclusion="failure"))
         self.refused("is not the newest trusted", "task-close", *args())
-        self.publish_verdicts(head, self.landing_verdict(head))
+        filler = [self.landing_verdict(head, run_id=2000 + n, app=1) for n in range(99)]
+        self.publish_verdicts(head, self.landing_verdict(head), *filler,
+                              self.landing_verdict(head, run_id=1002, conclusion="failure"))
+        self.refused("is not the newest trusted", "task-close", *args())
+        self.publish_verdicts(head, self.landing_verdict(head), *filler)
         self.accepted("task-close", *args())
         closed = self.state()["comments"][str(self.board)][-1]["body"]
         self.assertIn(f"closed: proof {verdict} (READY-PROOF {ready})", closed)
+
+    def test_close_direct_landing_never_downgrades_a_covered_product_when_the_policy_is_unreadable(self):
+        head, landed, ready = self.direct_landing()
+        policy = self.root / "ci" / "required-checks.json"
+        actions = self.direct_args(landed, ready)  # a green Actions run on the PR head, the ordinary proof
+        original = policy.read_text(encoding="utf-8")
+        policy.unlink()
+        self.refused("cannot read the landing policy", "task-close", *actions)
+        for text in ("{not json", "[]", '{"version": 1, "landing": {}, "repositories": {}}',
+                     '{"version": 2, "landing": {}, "repositories": []}'):
+            policy.write_text(text, encoding="utf-8")
+            self.refused("landing policy", "task-close", *actions)
+        # Established noncoverage (a readable policy that does not list the repository) still takes the Actions run.
+        policy.write_text(original, encoding="utf-8")
+        self.accepted("task-close", *actions)
+
+    def test_a_merged_direct_landing_keeps_its_verdict_after_later_refusals_and_other_prs(self):
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        self.cover_with_landing_policy()
+        verdict = f"https://github.com/{self.REPOSITORY}/runs/1001"
+        self.publish_verdicts(head, self.landing_verdict(head))
+        args = list(self.direct_args(landed, ready))
+        args[args.index("--run") + 1] = verdict
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-close", *args)
+        self.tasks.write_text(before, encoding="utf-8")
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # After the merge the old publisher's `stale_base` failure on the closed PR, and a second PR sharing the
+        # head, change nothing: the board-only dependent still starts.
+        self.publish_verdicts(
+            head, self.landing_verdict(head),
+            self.landing_verdict(head, run_id=1002, conclusion="failure", header="verdict_reason=stale_base",
+                                 completed_at="2026-12-13T22:00:00Z"),
+            self.landing_verdict(head, run_id=1003, conclusion="failure", pr=22,
+                                 header="verdict_reason=new_failure"))
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        # A refusal that superseded the green before it merged still stops the dependent.
+        self.publish_verdicts(
+            head, self.landing_verdict(head),
+            self.landing_verdict(head, run_id=1004, conclusion="failure", header="verdict_reason=new_failure"))
+        self.refused("is not the newest trusted", "task-claim", *claim)
 
     def test_a_verified_direct_landing_settles_its_dependent_without_a_tick_pr(self):
         head, landed, ready = self.direct_landing(two_tasks=True)

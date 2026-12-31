@@ -54,7 +54,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: landing-verdict-${{ inputs.repo || github.event.client_payload.repo || 'sweep' }}-${{ inputs.pr || github.event.client_payload.pr || 'all' }}
+  # One key for the sweep and every single-pull-request run: they post to the same heads, and two writers racing on one
+  # head could leave an older result as the newest check run. Queued work is superseded by the next sweep.
+  group: landing-verdict
   cancel-in-progress: false
 
 jobs:

@@ -12,10 +12,12 @@ re-verified rather than trusted:
     recomputed from its own tuple: a hand-edited or forged record is refused;
   - the conclusion is the literal `success` only when `verdict_reason` is `ok` and no blocker remains; every other result
     is `failure`. Never `neutral`, `skipped`, `cancelled` or `action_required`, and never a `success` for missing proof;
-  - the pin is re-read just before posting: if the pull request's head or the base tip moved, or the pull request closed,
-    the verdict is posted as a `stale_base` failure on the evidence's head, never as the success it recorded;
-  - the protected policy is re-read from the policy repository's protected branch (default banodoco/astrid-dev `main`): a
-    policy that is no longer the one the evidence was bound to is an `authority` failure;
+  - the pin is re-read just before posting: if the pull request's head or the base tip moved the verdict is posted as a
+    `stale_base` failure on the evidence's head, never as the success it recorded; a pull request that is already closed
+    or merged is not published at all (`Concluded`), so a landing is never answered by a later refusal on its own head;
+  - the protected policy is re-read from the policy repository's protected branch (default banodoco/astrid-dev `main`)
+    both while checking drift and again as the last read before the post: a policy that is no longer the one the evidence
+    was bound to, or cannot be read, is an `authority` failure, never a success;
   - the runs are re-read: a run of the evidence that was re-run (a later attempt), or a newer run of the same workflow and
     trigger for the same commit, supersedes the evidence, which is posted as a `waiting_for_evidence` failure so the
     gate is evaluated again rather than a stale answer standing.
@@ -56,6 +58,11 @@ CHECK_QUERY = lv.CHECK_NAME.replace(" ", "%20").replace("/", "%2F")
 
 class Refused(Exception):
     pass
+
+
+class Concluded(Refused):
+    """The pull request is closed or merged: no verdict is left to publish or to withdraw. A failure posted on a merged
+    head would supersede the success the landing rested on."""
 
 
 class Api:
@@ -123,11 +130,11 @@ def payload(evidence, *, drifted=None):
 
 def _policy_drift(api, t, policy_source):
     repo, ref = policy_source
-    got = api.get(f"repos/{repo}/contents/ci/required-checks.json?ref={ref}")
     try:
+        got = api.get(f"repos/{repo}/contents/ci/required-checks.json?ref={ref}")
         policy = json.loads(base64.b64decode(got["content"]))
         current = lv.policy_sha(policy, t["repo"])
-    except (KeyError, ValueError, TypeError) as e:
+    except (lv.cc.GhError, OSError, KeyError, ValueError, TypeError) as e:
         return ("authority", f"the protected policy {repo}@{ref} cannot be read ({e})")
     if current != t["policy_sha"]:
         return ("authority", f"the protected policy {repo}@{ref} is no longer the one evaluated "
@@ -160,11 +167,11 @@ def _runs_drift(api, t):
 
 def current_drift(api, t, policy_source=None):
     """`(verdict_reason, detail)` for why the evidence no longer describes the pull request, or None when it still does:
-    the pin moved (`stale_base`), the protected policy changed (`authority`), or a run of the evidence was superseded
-    (`waiting_for_evidence`)."""
+    the pin moved (`stale_base`), the protected policy changed or cannot be read (`authority`), or a run of the evidence
+    was superseded (`waiting_for_evidence`). Raises `Concluded` when the pull request is no longer open."""
     pr = api.get(f"repos/{t['repo']}/pulls/{t['pr']}")
     if pr.get("state") != "open":
-        return ("stale_base", f"pull request #{t['pr']} is {pr.get('state')}")
+        raise Concluded(f"pull request #{t['pr']} is {pr.get('state')}: nothing to publish")
     if pr["head"]["sha"] != t["head_sha"]:
         return ("stale_base", f"head moved to {pr['head']['sha'][:12]} (evaluated {t['head_sha'][:12]})")
     if pr["base"]["ref"] != t["base_ref"]:
@@ -194,10 +201,22 @@ def build_body(api, evidence, *, policy_source=None):
     return t, body
 
 
+def last_read(api, evidence, t, body, *, policy_source=None):
+    """`body`, or the `authority` failure that replaces a success, after the reads closest to the post: the pull request is
+    still open (else `Concluded`) and the protected policy is still the evaluated one and readable. The earlier drift read
+    precedes the run listing and the latest-check lookup; a revocation in that window must not publish a green."""
+    pr = api.get(f"repos/{t['repo']}/pulls/{t['pr']}")
+    if pr.get("state") != "open":
+        raise Concluded(f"pull request #{t['pr']} is {pr.get('state')}: nothing to publish")
+    drift = _policy_drift(api, t, policy_source or default_policy_source())
+    return payload(evidence, drifted=drift) if drift and body["conclusion"] == "success" else body
+
+
 def publish(api, evidence, *, shadow=False, policy_source=None):
     t, body = build_body(api, evidence, policy_source=policy_source)
     if shadow:
         return body
+    body = last_read(api, evidence, t, body, policy_source=policy_source)
     api.post(f"repos/{t['repo']}/check-runs", body)
     return body
 
@@ -237,6 +256,9 @@ def main(argv=None, api=None):
         source = default_policy_source()
         source = (args.policy_repo or source[0], args.policy_ref or source[1])
         body = publish(api or Api(), evidence, shadow=args.shadow, policy_source=source)
+    except Concluded as e:
+        print(f"publish landing verdict: not published: {e}", file=sys.stderr)
+        return 0
     except (Refused, OSError, ValueError, lv.cc.GhError, KeyError) as e:
         print(f"publish landing verdict: refused: {e}", file=sys.stderr)
         return 1

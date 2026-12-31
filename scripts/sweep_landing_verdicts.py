@@ -13,7 +13,9 @@ anyone dispatching anything.
 For each open, non-draft pull request into a landing branch of every repository in the policy it evaluates exactly as
 `scripts/landing_verdict.py` does, builds the body exactly as `scripts/publish_landing_verdict.py` does (re-reading the
 pin, the protected policy and the runs), and posts it only when it differs from the newest published result (same binding,
-conclusion and evidence digest): an unchanged answer is not posted again. One pull request that cannot be read is reported
+conclusion and evidence digest): an unchanged answer is not posted again. A pull request that merged or closed since it was
+listed is skipped, never answered by a refusal on its own head; the protected policy is read again immediately before each
+post, so a revoked or unreadable policy publishes a refusal, not a stale success. One pull request that cannot be read is reported
 and does not stop the others. `--shadow` posts nothing and says what it would post. Exit 0: every pull request was handled.
 1: at least one could not be (the others were still handled).
 """
@@ -85,16 +87,22 @@ def sweep(gh, api, policy, cache_root, *, shadow=False, app_id=None, policy_sour
             facts = lv.collect(gh, policy, repo, number)
             evidence = lv.evaluate(gh, policy, facts, cache_root)
             tup, body = pub.build_body(api, evidence, policy_source=policy_source)
-            record.update(head=tup["head_sha"], verdict_reason=body["output"]["summary"].split("\n", 1)[0].split("=", 1)[1],
-                          conclusion=body["conclusion"])
             last = pub.latest_published(api, repo, tup["head_sha"], app_id=app_id)
             if last is not None and pub.same_result(last, body):
                 record["action"] = "unchanged"
             elif shadow:
                 record["action"] = "would-post"
             else:
-                api.post(f"repos/{repo}/check-runs", body)
-                record["action"] = "posted"
+                body = pub.last_read(api, evidence, tup, body, policy_source=policy_source)
+                if last is not None and pub.same_result(last, body):
+                    record["action"] = "unchanged"
+                else:
+                    api.post(f"repos/{repo}/check-runs", body)
+                    record["action"] = "posted"
+            record.update(head=tup["head_sha"], verdict_reason=body["output"]["summary"].split("\n", 1)[0].split("=", 1)[1],
+                          conclusion=body["conclusion"])
+        except pub.Concluded as e:  # merged or closed since it was listed: its landing is not answered by a refusal
+            record["action"] = f"skipped: {e}"
         except Exception as e:  # the failure boundary of one pull request (see above)
             record["action"] = f"error: {type(e).__name__}: {e}"
         records.append(record)
