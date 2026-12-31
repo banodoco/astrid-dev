@@ -84,7 +84,7 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 - **Authority principal:** `ec2:i-0696339a7844f2720`
 - **Authority session:** `timeline-integration-orchestrator`
 - **Authority activation:** https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7912320569
-- **Authority approval:** pending
+- **Authority approval:** https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-8259817830
 - **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-app, banodoco/astrid-runtime
 - **Authority routes:** N=ember
 - **Authority spend:** ledger=timeline-integration; paid_gpu=none; publication=none

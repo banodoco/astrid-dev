@@ -478,7 +478,7 @@ class RealBriefTests(unittest.TestCase):
                 self.assertEqual(found["errors"], [], relative)
         self.assertEqual(sorted(holders), sorted(self.ACTIVE))
 
-    def test_each_assignment_builds_a_scope_and_awaits_its_independent_approval(self):
+    def test_each_assignment_builds_a_scope_and_its_owner_ruling_clears_the_hold(self):
         digests = set()
         for relative in self.ACTIVE:
             with self.subTest(relative):
@@ -487,7 +487,11 @@ class RealBriefTests(unittest.TestCase):
                 digests.add(scope["digest"])
                 self.assertEqual(scope["release"], "19")
                 self.assertTrue(scope["principal"].startswith("ec2:i-"), scope["principal"])
-                self.assertEqual(scope["holds"], ["authority approval is pending"])
+                # The owner's RULING is recorded, so the lane holds nothing. It names one comment on
+                # this lane's own board, which is where `verify_live_authority` looks it up by id.
+                self.assertEqual(scope["holds"], [])
+                self.assertEqual(scope["approval"].rpartition("/")[0], scope["board"])
+                self.assertRegex(scope["approval"], r"^[^/]+/[^#]+#\d+/\d+$")
                 self.assertTrue(scope["plans"])
                 self.assertEqual(scope["spend"]["paid_gpu"], "none")
                 self.assertEqual(scope["spend"]["publication"], "none")
