@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   pin-bump:
-    uses: banodoco/otto/.github/workflows/otto-pin-bump.yml@main
+    uses: banodoco/otto/.github/workflows/otto-pin-bump.yml@4480b667927c70980510bbd62b9d5c07fa37b9cc
     with:
       commit: ${{ inputs.commit }}
       instructions: ${{ inputs.instructions }}
