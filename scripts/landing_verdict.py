@@ -897,6 +897,12 @@ def main(argv=None, gh=None, cache_root=None):
         if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
             raise Refusal(f"bad --repo {args.repo!r}")
         if args.match_only:
+            # Day-0 release-branch-cut checklist item 1 reads this as "is the repository declared in
+            # the landing policy?" (ci/required-checks.json), so an undeclared repository is refused,
+            # never read as a match: without this a typo or an uncovered repo exits 0 and the gate
+            # passes (release-20-lead residual, #5476/8264484817).
+            if repo_policy(policy, args.repo) is None:
+                raise Refusal(f"{args.repo} has no inventory in the landing policy")
             return 0 if args.base_ref and landing_branch(policy, args.base_ref) else 1
         if args.pr is None:
             raise Refusal("--pr is required unless --match-only")
