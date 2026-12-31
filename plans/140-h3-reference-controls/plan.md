@@ -10,7 +10,7 @@
 
 **Estimate:** 12–21 engineering days plus separately authorized GPU time
 
-**Waiting on:** Release 18 resume and lane launch, integrated H3 and shot-input revisions for the joined proof, approved GPU limits for live work
+**Waiting on:** integrated H3 and shot-input revisions for the joined proof in [steerable-motion](../../releases/18/briefs/steerable-motion.md), and separately approved GPU limits for live qualification.
 
 **Start:** [Contributor guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Issue #4790](https://github.com/banodoco/astrid-dev/issues/4790)
 

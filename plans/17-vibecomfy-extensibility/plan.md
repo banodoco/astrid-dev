@@ -12,7 +12,7 @@
 
 **Estimate:** 4–6 engineering days for the Release 18 slice after Plan 12 W4, excluding installation and live inference.
 
-**Waiting on:** Supervised Plan 34 R18-0 acceptance and cleanup, the verified Agent release and plan branches, and landed F3, E1 and W4 replayed on the consumer branch. The [pause lift](inputs.md#owner-decisions) covers only this Release 18 slice.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md).
 

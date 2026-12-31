@@ -1,6 +1,6 @@
 # Release 19 qualification
 
-Release 19 qualification is owned by `release-19-lead` ([#5140](https://github.com/banodoco/astrid-dev/issues/5140)). Its release-specific claims and cut line live in [releases/19.md#qualification](../19.md#qualification).
+Release 19 qualification is owned by `release-19-lead` ([#5140](https://github.com/banodoco/astrid-dev/issues/5140)). Its qualification-template plan is [Plan 159](../../plans/159-release-19-qualification/plan.md) and its release-specific claims and cut line live in [releases/19.md#qualification](../19.md#qualification).
 
 ## Release 18 lessons carried into R19 (Chairman, [#5476#issuecomment-8010932427](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8010932427))
 

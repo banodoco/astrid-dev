@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** [Plan 142](../142-pack-relationships/plan.md) for K-5, unless it is stacked on that branch. Work after the first release waits for a later release and the owner's go.
+**Waiting on:** owner resume of `recorder-pack-kit-20261230` (or Lead `RS1` authorization, [#6711/8254409633](https://github.com/banodoco/astrid-dev/issues/6711#issuecomment-8254409633)), `banodoco/astrid-app#602` (`recorder-add-live.yml` `Workflows: write` + `RS1` first-release review) and `banodoco/astrid-agent#1159` clean CI; work after the first release waits for a later release and the owner's go.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

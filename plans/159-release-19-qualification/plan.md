@@ -10,7 +10,7 @@
 
 **Estimate:** Pre-freeze `$0` preparation (Phase 0 reference capture, coverage map and venue readiness) runs inside Lead check-ins; Phase 1 frozen-candidate execution starts only after owner approval, explicit freeze, and dedicated Qualifier activation under [releases/19/qualification.md](../../releases/19/qualification.md).
 
-**Waiting on:** Owner approval of this qualification-template plan and `Run start` ([#5140/8246233937](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8246233937)); landing of the 9 certified Release 19 PRs and `38-LAND`; and satisfaction of the four Release 19 Qualifier launch gates in [releases/19/qualification.md](../../releases/19/qualification.md#release-19-qualifier-launch-gates).
+**Waiting on:** Owner approval of this qualification-template plan and `Run start` ([#5140/8246233937](https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-8246233937)); landing of the 12 certified Release 19 PRs and `38-LAND`; and satisfaction of the four Release 19 Qualifier launch gates in [releases/19/qualification.md](../../releases/19/qualification.md#release-19-qualifier-launch-gates).
 
 **Vision gaps:** [F-001 — Reliability isn't proven across supported setups](../../vision/gaps/F-001-platform-reliability.md) (primary); [F-003 — Dependable creative execution](../../vision/gaps/F-003-creative-execution.md) (supporting).
 
