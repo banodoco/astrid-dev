@@ -29,7 +29,7 @@ source does not make it observed on the freeze-day tuple.
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runner; invocation `PIN AT FREEZE` (run9 `w1-online.sh`) |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
-| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) | 4-clip seed + 40-clip moderate + 136-clip heavy specs |
+| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
 ## Prior art to adapt at freeze
 
@@ -41,9 +41,13 @@ two runnable pieces of the same shape, which the freeze-day commands adapt rathe
   then `astrid-runtime up --profile astrid --data-root … --json`. This is the source for A.0a's install command.
 - [`generate.py`](../../../77-saving-holds-on-a-heavy-timeline/evidence/2026-11-23-head-busy/generate.py)
   — `Timeline.open(PROJECT, TIMELINE)` → `add_text(...)` on four title tracks → one `tl.commit`, driven by
-  `LE4_PROJECT`/`LE4_TIMELINE`/`LE4_PANELS`. This is the source for A.3's fixture generator.
+  `LE4_PROJECT`/`LE4_TIMELINE`/`LE4_PANELS`. This is the source for A.3's fixture generator, now adapted in
+  [`fixture-specs/generate-fixtures.py`](fixture-specs/generate-fixtures.py) and spec-checked offline (31 Dec 2026:
+  seed 4 clips/1 shot/0.768 s, moderate 40/3/149.8 s, heavy 136/8/479.8 s, all `spec check: OK`).
 
-Both were proven on the Plan 77 stack, **not** on the pinned R19 tuple: adapting them is prep, not proof.
+Both were proven on the Plan 77 stack, **not** on the pinned R19 tuple: adapting them is prep, not proof. The
+adapted fixture generator has run only its offline `--plan` check; its `--apply` path and both prior-art scripts
+have not run on the pinned R19 tuple.
 
 ## Pins to set at freeze
 
