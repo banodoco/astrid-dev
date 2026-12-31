@@ -1,0 +1,49 @@
+# Inputs — One safe way for packs to save their data
+
+[Plan](plan.md) · [Design](design.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Requested — on 31 December 2026 the owner asked for this project in the Plan 156 session, for other packs to use as well and "that includes migrating our recorder pack as well". That is the outcome, not a start; see [D1](#owner-decisions) to [D3](#owner-decisions).
+
+**Prior art:** Traced on 31 December 2026 in Plan 156's working branches; [design.md](design.md#1-what-exists) has the table.
+
+- Three packs hand-write versioned saves: the Recorder, the pack starter and World Explorer. Their rules differ, and only the Recorder recognises its own save after a lost reply.
+- The Recorder's review on 30 December 2026 found ways to lose or overwrite an edit. The fixes and their tests are the behaviour this plan keeps.
+- The App has another serialized writer, `useStrokePersistence.ts`, which stops on any failure. It is not pack code and is left alone.
+- Plan 57 already treats a revision as opaque and requires an expected version on every row change. Plan 139 IP-2 covers the Python records layer.
+- Open source: collaborative-editing libraries such as Yjs and Automerge merge without asking, need their own stored history, and would replace the document format. The need here is to ask a person on a real clash. **Not searched further;** SV-1 may borrow test ideas, not a dependency.
+
+**Approach:** Move proven code into the SDK and check it against three users. Rejected:
+
+- *Leave it to each pack:* every new pack would repeat the mistakes the review found.
+- *A set of declared collections with filters and links:* a second storage system beside Plan 57.
+- *Wait for Plan 57:* 58 to 75 engineering days, and small packs will stay on documents anyway.
+- *One automatic merge for everything:* it would silently change what a pack means.
+- *Copyable example code only:* fixes would not reach packs already made.
+
+**Challenge:** Pending — An independent judgment of the wider idea recommended this narrow piece ([platform judgment](evidence/platform-judgment.md), HOLD on the larger proposal). This written plan has not been checked. Next: run a [sense check](../../agent/shared/workstreams/sense-check.md) and record its findings here.
+
+**Proof and limits:** Completion is in [plan.md](plan.md#completion). The size of the saving is an estimate: 350 to 600 fewer lines in the Recorder. The stand-in store shows that the interface fits rows, not that Plan 57's design works. Hosted Astrid is not covered.
+
+**Review rounds:** Pending — Recommended: one review at the end, `R`, at most 1 round, because every later pack will copy this. No review stop: the check after SV-3 is a measured stop, not a review. Next: the owner confirms.
+
+**Run start:** Pending — No run is authorized. Next: the owner starts it once Plan 156's two "Add" buttons are in.
+
+## Owner decisions
+
+- **D1: Start.** Options: (a) start once the Recorder's two "Add" buttons are in; (b) wait for a later release. Recommended: (a). No default; it needs the owner's go.
+- **D2: Reviews.** Options: (a) one at the end; (b) none. Recommended: (a). No default; it needs the owner's answer.
+- **D3: World Explorer.** Options: (a) move it too, about half a day, as proof that the shared part fits an unrelated pack; (b) leave it. Recommended: (a). Default (a) when the owner starts the run.
+
+## Source identities
+
+- astrid-agent `a6d8607c1` and astrid-app `31220844b` are local Plan 156 joins, read for evidence only and not published.
+- Base for the work: stacked on `release/19/plan-156` in both repositories, or the release branch once Plan 156 has landed. Record the exact commits at the start.
+- astrid-runtime: read only; no change planned.
+
+## References
+
+- [Platform judgment](evidence/platform-judgment.md), 31 December 2026
+- [Plan 57 design](../57-pack-database-extensions/design.md), sections 3 and 8
+- [Plan 156 design](../156-recorder-and-pack-kit/design.md), sections 2 to 4
