@@ -1472,7 +1472,7 @@ class OneOffLifecycleAcrossPassesTests(unittest.TestCase):
         job = d.Job(self.spec, "alpha-66-C-1-e2", "muse", "m", None, ("a",), approval="9300")
         d.record(self.state, job, "CLAIMING")
         d.record(self.state, job, "READY-PROOF")
-        d.consume_approval(self.state, job.holder, "9301")    # the acceptance acted on the same holder's receipt
+        d.record(self.state, replace(job, approval="9301"), "ACCEPTED")  # the acceptance's ruling, on the same receipt
         d.record(self.state, job, "ACCEPTED")                  # a later write keeps both
         row = d.holder_receipt(self.state, job)
         self.assertEqual((row["approval"], row["consumed"]), ("9300", ["9300", "9301"]))
@@ -1501,6 +1501,90 @@ class OneOffLifecycleAcrossPassesTests(unittest.TestCase):
         job = d.Job(self.spec, "alpha-66-C-1-e2", "muse", "m", None, ("a",), approval="9300", one_off=grant["oneoffs"][self.key])
         d.record(self.state, job, "RUNNING")
         self.assertEqual(d.check_live(args, grant, spec)["generation"], 1)  # the attempt that spent it continues
+
+
+class MixedCaseRepositoryIdentityTests(unittest.TestCase):
+    """The checked-in Steerable Motion lane authorizes `banodoco/Steerable-Motion`; its resolved pack target is
+    `banodoco/steerable-motion`. Identity is the folded owner/repository, the spelling stays as signed."""
+
+    RELATIVE = "releases/18/briefs/steerable-motion.md"
+    SIGNED = "banodoco/Steerable-Motion"
+    RESOLVED = "banodoco/steerable-motion"
+
+    def setUp(self):
+        self.scope = d.authority_scope((REPO_ROOT / self.RELATIVE).read_text(encoding="utf-8"), self.RELATIVE)
+        self.permit = d.grant_from_scope(self.scope, dict(main="a" * 40, approvals={}))
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        self.args = SimpleNamespace(state_dir=self.state, base_dir=self.state / "base", native_parent=True, execute=True, plan=None)
+        self.spec = replace_spec()
+
+    def test_the_signed_spelling_is_kept_and_identity_folds_case_only(self):
+        self.assertIn(self.SIGNED, self.permit["allowed_repos"])
+        self.assertEqual(self.scope["repos"], sorted(self.scope["repos"]))
+        self.assertEqual(d.outside_repos([self.RESOLVED], self.permit["allowed_repos"]), [])
+        self.assertEqual(d.outside_repos(["other/Steerable-Motion", "banodoco/astrid-ghost"], self.permit["allowed_repos"]),
+                         ["banodoco/astrid-ghost", "other/Steerable-Motion"])  # another owner, an unlisted repo
+
+    def test_ready_admits_the_resolved_pack_target_and_refuses_another_owner_or_an_unlisted_repository(self):
+        def ready(*repos):
+            with patch.object(d.dev, "_dev_task_row", return_value=SimpleNamespace(task_id="PK-1")), \
+                    patch.object(d, "require_author_scope"), patch.object(d.dev, "_dev_board"), \
+                    patch.object(d.dev, "_dev_open_reservation", return_value=None), \
+                    patch.object(d, "card_repositories", return_value=list(repos)), patch.object(d, "card_paths", return_value=["a"]):
+                return d.ready_grant(self.permit, 142, "PK-1", object())
+
+        self.assertEqual(ready(self.RESOLVED)["repo"], self.RESOLVED)
+        with self.assertRaisesRegex(ValueError, "outside the lane assignment"):
+            ready("other/steerable-motion")
+        with self.assertRaisesRegex(ValueError, "outside the lane assignment"):
+            ready(self.RESOLVED, "banodoco/astrid-ghost")  # an unauthorized additional repository
+
+    def test_an_explicit_grant_naming_the_signed_spelling_is_admitted_and_others_are_not(self):
+        text = (REPO_ROOT / self.RELATIVE).read_text(encoding="utf-8")
+        live = Live(text, comments=[ruling(int(self.scope["approval"].rpartition("/")[2]), {
+            "authority": "approve", "lane": self.scope["lane"], "generation": self.scope["generation"],
+            "envelope_sha256": self.scope["digest"]})])
+        whole = lambda repo, **extra: dict(repo=repo, paths=["a"], claims_left="none", **extra)
+        for comment_id, (card, grant) in enumerate([("142/PK-1", whole(self.SIGNED)), ("142/PK-2", whole(self.RESOLVED)),
+                                                    ("142/PK-3", whole("OTHER/Steerable-Motion")),
+                                                    ("142/PK-4", whole(self.SIGNED, also={"astrid-ghost": {"paths": ["b"]}}))], 9400):
+            live.board.append(once(comment_id, card, grant, fields={"lane": self.scope["lane"]}))
+        with patch.object(d, "load_workspace", return_value=SimpleNamespace(config=SimpleNamespace(board_type_extensions=TYPES))):
+            found = live.verify(d.admitted_tuple(self.scope))
+        grant = d.grant_from_scope(self.scope, found)
+        self.assertEqual(sorted(grant["cards"]), ["142/PK-1", "142/PK-2"])  # both spellings of the one repository
+        self.assertEqual(grant["cards"]["142/PK-1"]["repo"], self.SIGNED)  # the spelling the ruling wrote is kept
+
+    def pending(self, **over):
+        row = dict(plan=self.spec.plan, card=self.spec.card, holder="steerable-motion-142-PK-1-1", repo=self.RESOLVED,
+                   status="PROOF_PENDING", lane=self.spec.lane, proof_venue=d.PACK_PR_VENUE, **over)
+        d.save(self.state / (row["holder"] + ".json"), row)
+        return row
+
+    def resume(self, permit):
+        with patch.object(d, "context"), patch.object(d, "ready_grant", return_value=dict(repo=self.RESOLVED, claims_left="none")), \
+                patch.object(d, "card_specs", side_effect=RuntimeError("progressed")):
+            return d.resume_proof(self.args, permit, "steerable-motion-142-PK-1-1")
+
+    def test_a_pending_pack_pr_proof_resumes_on_a_fresh_pass_for_the_same_repository_only(self):
+        row = self.pending()
+        before = (self.state / (row["holder"] + ".json")).read_bytes()
+        with self.assertRaisesRegex(RuntimeError, "progressed"):
+            self.resume(self.permit)                      # prepare -> pending -> fresh pass: the signed spelling holds
+        for name, permit, receipt in (
+                ("another owner", self.permit, dict(row, repo="other/steerable-motion")),
+                ("a removed grant", dict(self.permit, allowed_repos=["banodoco/astrid-dev"]), row),
+                ("an unauthorized additional repository", self.permit,
+                 dict(row, also={"banodoco/astrid-ghost": dict(repo="banodoco/astrid-ghost")}))):
+            d.save(self.state / (row["holder"] + ".json"), receipt)
+            with self.subTest(name), self.assertRaisesRegex(d.AuthorityRefused, "outside the lane assignment|does not admit"):
+                self.resume(permit)
+            # a refusal leaves the receipt exactly as it was written
+            self.assertEqual(json.loads((self.state / (row["holder"] + ".json")).read_text()), receipt)
+        d.save(self.state / (row["holder"] + ".json"), row)
+        self.assertEqual((self.state / (row["holder"] + ".json")).read_bytes(), before)
 
 
 if __name__ == "__main__":

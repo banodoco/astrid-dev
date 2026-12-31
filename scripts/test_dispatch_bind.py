@@ -254,6 +254,19 @@ class BindProofTests(unittest.TestCase):
                          ["admission.lock", self.holder + ".binding.json", self.holder + ".json",
                           self.holder + ".proof.lock"])
 
+    ACTIONS = ["claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap"]
+
+    def test_binding_publishes_one_proof_post_only_while_proof_is_permitted(self):
+        self.permit["actions"] = [a for a in self.ACTIONS if a != "proof"]
+        self.permit_file.write_text(json.dumps(self.permit))
+        self.refused("does not permit proof")      # zero posts, no binding, the receipt as it was
+        self.assertFalse(self.binding.exists())
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.permit["actions"] = self.ACTIONS
+        self.permit_file.write_text(json.dumps(self.permit))
+        self.assertEqual(d.bind_proof(self.args)["status"], "READY-PROOF")
+        self.post.assert_called_once()             # exactly one proof post
+
     def parted(self, selectors, *, jobs=PARTED_JOBS, artifacts=None, remote_job=None, remote_runs=None,
                main_log=None, remote_log=None, remote_head=None):
         """Serve a two-part proof (Agent PR #792) of `selectors`: the `main` job runs every selector that

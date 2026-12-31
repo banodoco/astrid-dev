@@ -801,6 +801,64 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.listings, 1)
         self.post.assert_not_called()
 
+    ALL_ACTIONS = ["claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap"]
+
+    def narrow(self, *omitted):
+        """A fresh pass whose live assignment no longer permits `omitted`, with every right the receipt was minted under."""
+        self.permit["actions"] = [a for a in self.ALL_ACTIONS if a not in omitted]
+        self.args.execute.write_text(json.dumps(self.permit))
+
+    def forward_started(self):
+        """A clean-integration proof, started and then green after its destination moved: the next fresh pass
+        forward-merges the task branch through `clean_forward`, whose guard runs before each push."""
+        self.permit["cards"][self.key]["integration"] = "clean"
+        self.permit["actions"] = self.ALL_ACTIONS
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.job = replace(self.job, integrate=True, authority=d.proof_authority(self.permit, self.spec))
+        self.start()
+        pushes = []
+
+        def forward(clone, spec, base, head, target, guard, **kwargs):
+            guard()  # the real clean_forward checks before it pushes
+            pushes.append(target)
+            return "d" * 40, None
+
+        self.stub(d, "clean_forward", side_effect=forward)
+        self.remote.return_value = "c" * 40
+        return pushes
+
+    def test_a_green_proof_on_a_moved_base_pushes_once_with_push_and_never_without_it(self):
+        pushes = self.forward_started()
+        self.narrow("reap")                       # unchanged rights for this effect
+        d.tick(self.args)
+        self.assertEqual(pushes, ["c" * 40])      # exactly one forward push
+        self.assertEqual(self.receipt()["base_sha"], "c" * 40)
+
+    def test_a_green_proof_on_a_moved_base_without_push_pushes_nothing_and_keeps_its_receipt(self):
+        pushes = self.forward_started()
+        before = self.receipt()
+        self.narrow("push")
+        d.tick(self.args)
+        self.assertEqual(pushes, [])              # zero pushes
+        after = self.receipt()
+        self.assertEqual((after["status"], after["base_sha"], after["head_sha"]),
+                         (before["status"], before["base_sha"], before["head_sha"]))
+        self.assertNotEqual(after["status"], "RECONCILE")  # custody kept, not lost to a known no-write refusal
+        self.post.assert_not_called()
+        # the same fresh pass under the full list pushes once: the refusal was the only thing in the way
+        self.narrow()
+        d.tick(self.args)
+        self.assertEqual(pushes, ["c" * 40])
+
+    def test_polling_an_unchanged_base_needs_no_push(self):
+        self.permit["actions"] = self.ALL_ACTIONS
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.start()
+        self.narrow("push")                       # the destination has not moved: nothing here pushes
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.post.assert_called_once()
+
     def test_changed_destination(self):
         self.start()
         self.remote.return_value = "c"*40

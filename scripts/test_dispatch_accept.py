@@ -166,6 +166,93 @@ class DispatchAcceptTests(unittest.TestCase):
     def status(self):
         return d.receipts(self.args.state_dir)[0]
 
+    def spent(self, **fields):
+        """The holder's receipt as an earlier retry left it: its ruling `9300` already consumed."""
+        target = self.args.state_dir / "worker.json"
+        row = json.loads(target.read_text())
+        d.save(target, dict(row, approval="9300", consumed=["9300"], **fields))
+
+    def ruling(self, approval):
+        """This pass's admitted acceptance ruling (`approvals`/`oneoffs`) beside its whole grant, or none at all."""
+        key = f"{self.spec.plan}/{self.spec.card}"
+        self.permit.update(cards={key: self.grant} if approval else {}, approvals={key: approval} if approval else {},
+                           oneoffs={key: self.grant} if approval else {})
+        self.args.execute.write_text(json.dumps(self.permit))
+
+    def test_an_acceptance_records_its_ruling_through_persist_and_a_fresh_tick_finishes_the_forward_proof(self):
+        """The real `integrate_ready -> accept_product -> persist` path for an ordinary receipt: forward merge on one
+        tick, acceptance on the next, the retry's id and the acceptance's both kept, nothing written twice."""
+        self.synthetic()
+        self.spent()
+        self.ruling("9301")
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)                       # the forward merge is pushed and its proof requested
+        row = self.status()
+        self.assertEqual((row["status"], row["consumed"], row["accept_grant"]), ("PROVING", ["9300", "9301"], self.grant))
+        self.assertEqual(self.clean.call_count, 1)
+        # a fresh tick: the ruling is spent and gone from the board, so no pass admits it, yet the proof is finished
+        self.ruling(None)
+        with contextlib.redirect_stderr(io.StringIO()):
+            report = d.tick(self.args)
+        row = self.status()
+        self.assertEqual((row["status"], row["consumed"]), ("ACCEPTED", ["9300", "9301"]))
+        self.assertEqual((self.clean.call_count, self.invoke.call_count), (1, 1))  # the forward merge and accept once each
+        self.assertEqual(report["integrations"], [f"{self.spec.plan}/{self.spec.card}: accepted, confirm closure PR lands"])
+        self.assertEqual(d.consumed_approvals(self.args.state_dir), {"9300", "9301"})
+        # nothing repeats afterwards
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        self.assertEqual((self.clean.call_count, self.invoke.call_count), (1, 1))
+
+    def test_a_continuation_stays_inside_the_lane_and_a_fresh_acceptance_is_not_a_continuation(self):
+        self.synthetic()
+        self.ruling("9301")
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        self.assertEqual(self.status()["status"], "PROVING")
+        # the lane no longer holds the attempt's repository: the recorded grant is not continued
+        self.ruling(None)
+        self.permit["allowed_repos"] = ["banodoco/astrid-app"]
+        self.args.execute.write_text(json.dumps(self.permit))
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        self.assertEqual((self.status()["status"], self.invoke.call_count), ("PROVING", 0))
+        # a receipt that never started an acceptance has no grant to continue
+        self.assertEqual(d.continued_acceptance(self.permit, dict(status="READY-PROOF")), {})
+        self.assertEqual(d.continued_acceptance(dict(self.permit, allowed_repos=[self.spec.repo]), self.status()), self.grant)
+
+    def test_an_external_binding_keeps_its_receipt_bytes_and_carries_the_consumed_ids_in_its_sidecar(self):
+        self.synthetic()
+        holder, folder = "worker", self.args.state_dir
+        target = folder / "worker.json"
+        row = json.loads(target.read_text())
+        d.save(target, dict(row, status="RECONCILE", approval="9300", consumed=["9300"]))
+        original = target.read_bytes()
+        digest = hashlib.sha256(original).hexdigest()
+        sidecar = d.binding_path(folder, holder)
+        base = dict(kind="external-proof", receipt=holder + ".json", receipt_sha256=digest, plan=row["plan"], card=row["card"],
+                    lane=row["lane"], holder=holder, repo=row["repo"], branch=f"task/{row['plan']}/{row['card']}",
+                    base_sha=row["base_sha"], head_sha=row["head_sha"], selectors=row["selectors"], run_id=9, run_attempt=1,
+                    run_url=self.run_url, proof_event="workflow_dispatch", status="READY-PROOF", comment=row["comment"])
+        d.save(sidecar, base)
+        self.ruling("9301")
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        bound = json.loads(sidecar.read_text())
+        self.assertEqual((bound["status"], bound["consumed"], bound["accept_grant"]), ("PROVING", ["9300", "9301"], self.grant))
+        self.assertEqual(target.read_bytes(), original)          # the digest-bound receipt is never rewritten
+        self.assertIsNotNone(d.read_binding(folder, d.receipts(folder)[0]))  # and the sidecar still describes it
+        self.ruling(None)
+        with contextlib.redirect_stderr(io.StringIO()):
+            d.tick(self.args)
+        bound = json.loads(sidecar.read_text())
+        self.assertEqual((bound["status"], self.invoke.call_count, self.clean.call_count), ("ACCEPTED", 1, 1))
+        self.assertEqual(target.read_bytes(), original)
+        self.assertIsNotNone(d.read_binding(folder, d.receipts(folder)[0]))
+        # both ids read back, from the receipt that spent the retry and the sidecar that spent the acceptance
+        self.assertEqual(d.consumed_approvals(folder), {"9300", "9301"})
+        self.assertEqual(d.consumed_of(folder, holder), {"9300", "9301"})
+
     def test_deferred_push_proof_recovers_listing_lag_and_pins_one_run(self):
         self.synthetic()
         self.lookup.side_effect = [None, 11]
@@ -496,6 +583,40 @@ class ReviewedDeliveryTests(unittest.TestCase):
         d.tick(self.args)
         self.assertEqual((self.post.call_count, self.invoke.call_count), (1, 1))
         self.assertNotIn("skipped", self.report)
+
+    ACTIONS = ["claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap"]
+
+    def test_a_reviewed_delivery_posts_its_proof_once_and_only_while_proof_is_permitted(self):
+        self.permit["actions"] = [a for a in self.ACTIONS if a != "proof"]
+        self.args.execute.write_text(json.dumps(self.permit))
+        report = d.tick(self.args)
+        self.assertRegex(report["skipped"][0]["reason"], "does not permit proof")
+        self.post.assert_not_called()               # zero proof posts, before acceptance could evaluate anything
+        self.invoke.assert_not_called()
+        self.assertFalse(self.binding.exists())
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.permit["actions"] = self.ACTIONS
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.report.pop("skipped", None)
+        d.tick(self.args)
+        self.post.assert_called_once()              # exactly one READY-PROOF with `proof`
+
+    def test_a_reviewed_acceptance_records_its_ruling_in_the_sidecar_and_never_in_the_receipt(self):
+        self.permit.update(approvals={self.key: "9301"}, oneoffs={self.key: self.grant})
+        self.args.execute.write_text(json.dumps(self.permit))
+        d.tick(self.args)
+        binding = self.binding_record()
+        self.assertEqual((binding["status"], binding["consumed"]), ("ACCEPTED", ["9301"]))
+        self.assertEqual(binding["accept_grant"], self.grant)
+        self.assertEqual(self.receipt.read_bytes(), self.original)
+        self.assertEqual(binding["receipt_sha256"], hashlib.sha256(self.original).hexdigest())
+        self.assertIsNotNone(d.read_binding(self.args.state_dir, d.receipts(self.args.state_dir)[0]))
+        self.assertEqual(d.consumed_approvals(self.args.state_dir), {"9301"})
+        # the ruling is gone on a fresh tick: nothing is written twice
+        self.permit.update(approvals={}, oneoffs={})
+        self.args.execute.write_text(json.dumps(self.permit))
+        d.tick(self.args)
+        self.assertEqual((self.post.call_count, self.invoke.call_count), (1, 1))
 
     def test_refuses_a_moved_head_another_heads_run_a_failed_run_and_a_missing_or_negative_review(self):
         other = "c" * 40
