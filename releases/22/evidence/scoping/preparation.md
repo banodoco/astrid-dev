@@ -1,0 +1,47 @@
+# Release 22 · Scope evidence and lane rehearsal
+
+31 Dec 2026 · [Master page](../../../22.md) · [Brief](../../briefs/cloud-activation.md) · [Handoff](../../handoff.md) · [Qualification](../../qualification.md)
+
+**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. The corrections below are proposed. A fresh reader must assess convergence. No operational readiness is implied.
+
+## Intake
+
+[Strategy](../../../../strategy.md) sets the milestone. The 0.4 minor directly targets [F-006](../../../../vision/gaps/F-006-fully-hosted-workspace.md). The [local-first principle](../../../../vision/principles/local-first-cloud-capable.md) requires an actual choice. Keep local-only use, a visible transfer decision, editable export and restored local ownership. No gap closes on placement parity alone.
+
+No moved entries or release-tagged issue rows appeared in the release views after `scripts/release_issues.py 22`. No separate sweep is justified by that intake. [Open PR snapshot](prs.md) covers 125 proposals, including older-release work. Refresh at opening and freeze. [Lane options](https://github.com/banodoco/astrid-dev/issues/6897#issuecomment-8264518136) record the delegated grouping and the alternatives.
+
+## Source comparison
+
+Inspection only. R18 (0.1.2) is the published reference in [Publication](../../../18.md#publication) and App main's `public/install-manifest.json`. R19 is open and unpublished. Its App tree still points at an earlier install manifest, so that checkout cannot identify the served update baseline. R20 is a draft with [preparation work](https://github.com/banodoco/astrid-dev/pull/6300). Consult [the R20 Lead](https://github.com/banodoco/astrid-dev/issues/5819) and [the initiative board](https://github.com/banodoco/astrid-dev/issues/5476#issuecomment-8264484817) for concurrent work.
+
+| Repository | Published R18 source | Inspected main | Inspected release/19/main |
+| --- | --- | --- | --- |
+| astrid-runtime | `319f9492eb8ce8237cd335e706cad25509489fe3` | `bf2ee05eafed234a94e75b0b94f0549181bfb75c` | `5b6dbea4bcf18cd07d29d19625676019fb46e385` |
+| astrid-agent | `3e5ee204d16b82057cf71b2476a3193448f96b43` | `2f46c6bb8d357d283bc7e41340f4efec865c4f9f` | `ffe5dcab4058388848b3b6169434a2758b4d0d2c` |
+| astrid-app | `787d6f0ca109762384a478ea66fac0c8ac219dfb` | `fcbaec4fff91e7783064570d19d80219508d1899` | `8bcbb517ddc3092100bc94669a348291ddb83e41` |
+| astrid-dev | Records | `b0ff7534e9c47cb4a0f51588792b57bbefedae4a` | Read release records on main |
+
+**Plan findings and dispositions.** [Plan 105](../../../../plans/105-one-local-cloud-runtime/evidence/r22-scope.md) · [Plan 26](../../../../plans/26-fully-hosted-v2/evidence/r22-scope.md). References in each note point to the inspected heads. Accept the path, order, scope, evidence and review-limit corrections there. The proposed card counts include review rows. No product work is marked done. Treat the [148a](../../../../plans/148-personal-cloud-workspaces/plan.md) synthetic fixtures as inputs when available. They supply no published integration, spending permission or dependency on PC-4 or PC-6.
+
+[Plan 25](../../../../plans/25-cloud-assist-v1/tasks.md) moved from [R18](../../../18/briefs/portable-generation.md) to [R19](../../../19.md). Agent [#1065](https://github.com/banodoco/astrid-agent/pull/1065) at `6fc4b509cec184b2b1ed3ab6ccba88d78280aac4` is in the inspected R19 head. See `tests/core/execution/test_remote_step.py:177,245` and `tests/integrations/` cases `test_managed_service_cpu.py:326,349`, `test_rented_render_cpu.py:261,310,331` and `test_local_cloud_roundtrip.py:248,300,378`. They cover controlled delegation and local custody. They supply no live billing, durable hosting or browser proof.
+
+R22 Lead verifies the actual published Plan 25 execution and return receipts at C26-01. Use 100 NF-3 roles and NF-5 vectors at LC-1 and 103's signed core at LC-3. Obtain all four accepted interface versions and negative cases from R21. The Lead records the accepted LC-2 and RS1 contract for C26-03 and the landed 105 role manifest and receipts for C26-04. Reuse 130 AOT-FC as the canonical format. A Python launch import remaining in the RunPod path needs reconciliation with the public replacement before packaging.
+
+## Lane rehearsal
+
+**Proposal under review.** On the corrected records `python3 scripts/astrid_dev.py release status 22 --cards` shows 105 with 7 open rows and 26 with 8. All are queued. For the first admission and controller responsibilities use [the handoff](../../handoff.md#orchestrator). The single supervised dispatcher can admit independent work after its approved first pass.
+
+A local client could silently save the only copy while remote execution and sign-in both appear healthy. With loopback blocked on a clean device, the orchestrator creates a film, loses a reply, signs out and resumes on another device. Compare the same project, media, edit history and single billed effect. Deny a second account, then restore and edit offline. The Qualifier repeats on the frozen deployment.
+
+1. **Surviving files and authority.** 103 retains storage, event, auth and process authority. 105 owns the native placement and worker manifest, RunPod boundary, lease and verification. 26 owns App sign-in, project creation, media access, account adapters and recovery. Serialize shared manifest and permission changes through 105. Do not fork the scheduler, keep a private Python launcher or add a second writer. Test conditional writes by epoch, authenticated ranges, backup key separation and deletion.
+2. **Remove 26.** After valid admission, LC-1 through LC-5 and R can prove two placements with one core under their own prerequisites. Only a reduced placement claim could ship by owner decision. Without 105, C26-01, C26-02 and policy review can proceed. C26-03 needs the accepted placement contract and RS1. C26-04 needs landed 105. Without 103, read-only mapping can continue but the launch gate stays closed.
+3. **Change a pin.** No release or plan heads exist yet. A changed grant or manifest reopens LC-2 review and the affected C26 storage, cost and recovery checks. Reconcile ancestry and rerun after forward-merge. The 104 provider handoff adds no independent activation dependency.
+4. **Last HOLD or venue missing.** The lane fixes bounded findings under the rule below. If a browser, real provider or recovery venue is unavailable, exercise isolated roles and failure cases. Hold affected claims. Without billing and isolation evidence, the full hosted release stays blocked.
+
+**Review and capacity.** Apply [the review procedure](../../../../agent/roles/manager/review.md). Within the limit use fresh review. At the limit return evidence of each blocking fix to the original reviewer for verification only. Unresolved findings go to the Lead and owner. Keep unrelated passes moving. Missing mandatory hardware, cross-repository proof or a full suite holds the affected claim. Stagger CI and isolate measurements on a quiet machine. Do not silently substitute CPU or a different tuple.
+
+**Rehearsal boundary.** With all four clones, `scripts/release_branches.py freshness 22` checked zero open plan heads. `intersections 22` with forecast scopes compared zero pairs. Both reported four unverified repositories because `release/22/main` is absent. The path analysis above is a forecast. Repeat on actual heads with per-plan diffs, ancestry checks, merge simulation and behavioral proof. The three product refs match the landing policy under `--match-only`. Matching a name does not install protection. Verify the ruleset, broker, trusted publisher and real shadow result per repository on Day 0.
+
+**First-message rehearsal.** With the gate closed for an hour, the appointed Lead can compare sources and report on [#6897](https://github.com/banodoco/astrid-dev/issues/6897). An orientation reader of [#6899](https://github.com/banodoco/astrid-dev/issues/6899) returns the assignment and waits. Neither starts a timer or worker. If the incumbent has a verified wake, preserve it. For an unreachable host reconcile custody before transfer. At launch require the actual parent wake and a distinct first worker receipt. A failed pass requires holder and log reconciliation, a repeated card failure goes to the owning Lead with evidence. Rehearse the final messages again against actual controllers before delivery.
+
+**UX limit.** This is a source-based rehearsal. No live user walkthrough of the proposed product or hosted service has been demonstrated. Keep the live UX lens outstanding and retain Draft until the required evidence and independent review are recorded.

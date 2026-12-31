@@ -6,11 +6,11 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** [Release 22 · cloud-activation](../../releases/22/briefs/cloud-activation.md) orchestrator (appointment pending). The [Release Lead](../../releases/22.md#lanes) owns scope until handoff.
 
 **Target milestone:** 0.4
 
-**Estimate:** TBD
+**Estimate:** 15–35 engineering days provisionally from the [architecture allowances](../100-language-independent-foundation/architecture.md). Re-estimate on the first pinned inventory.
 
 **Waiting on:** Plan 100 worker contract, Plan 103 native core and accepted placement contract; independent scope/release review; coordinate Plans 25, 26 and 32 rather than duplicate them.
 
@@ -22,7 +22,7 @@
 
 ## Outcome and scope
 
-**Draft proposal — owner agreed the direction on 26 November 2026, but detailed project scope, independent challenge and release placement are pending. No implementation authorized.**
+**Proposed in [Release 22](../../releases/22.md).** The [cloud-activation](../../releases/22/briefs/cloud-activation.md) lane remains prepared. The owner has authorized Lead appointments. Scope acceptance, release opening and lane launch remain separate.
 
 Package and qualify the same native workspace core and worker contract for local use and an isolated headless remote deployment. Runtime roles can be configured as workspace authority or scoped worker, with one selected authority per workspace. Local-first work stays local unless explicit delegation sends scoped inputs to an authorized remote worker. A fully hosted deployment may own its workspace explicitly; it is not a second writer of the local realm. Use same typed task, capability/engine/machine placement, grants, event, cancellation, receipts and output identity contracts in both environments.
 
@@ -36,7 +36,7 @@ Runtime has remote_worker_activation.py/deployment.py and local worker compositi
 
 ## Sequence and readiness
 
-Inventory actual remote/local role contracts and cloud plan scope; agree smallest deployment parity slice with Plan 100. Build reproducible local and isolated remote artifacts using Plan 103 native core; run same task corpus and scoped transfer/recovery. Coordinate any real remote provider proof and integration with existing cloud plan owners. Do not assign a cloud release or perform spend by planning. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
+Inventory actual remote/local role contracts and cloud plan scope; agree smallest deployment parity slice with Plan 100. Build reproducible local and isolated remote artifacts using Plan 103 native core; run same task corpus and scoped transfer/recovery. Coordinate any real remote provider proof and integration with existing cloud plan owners. Do not assign a cloud release or perform spend by planning. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; wait for the recorded launch before starting product work.
 
 ## Interfaces and handoff
 
