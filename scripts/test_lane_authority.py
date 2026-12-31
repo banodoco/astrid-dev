@@ -681,6 +681,12 @@ class GrantTests(unittest.TestCase):
                                        attention))
         self.assertIn("route X is not bound by the lane assignment", attention[0])
 
+    def test_a_managed_lane_still_takes_x_from_the_supervising_parent(self):
+        scope = scope_of(routes="N=ember; X=glm; S=pending",
+                         spend="ledger=shared; glm_ceiling=100; paid_gpu=none; publication=none")
+        grant = d.grant_from_scope(dict(scope, managed_profile="modal-v1"), dict(main="a" * 40, approvals={}))
+        self.assertEqual((grant["managed_profile"], grant["allowed_routes"]), ("modal-v1", ["N", "X"]))
+
     def test_ready_is_confined_to_the_assignments_repositories(self):
         scope = scope_of(exceptions="66/C-9")
         grant = d.grant_from_scope(scope, dict(main="a" * 40, approvals={}))
@@ -733,6 +739,18 @@ class PassGrantTests(unittest.TestCase):
                 code = d.main()
             files = sorted(str(p.relative_to(state)) for p in state.rglob("*") if p.is_file()) if state.exists() else []
             return code, json.loads(out.getvalue()), files
+
+    def test_the_lanes_that_ran_the_managed_profile_still_do(self):
+        """Their permits carried `managed_profile: modal-v1`; the assignment reads it from the brief's Roles, so
+        a brief without the line quietly turned an in-flight managed attempt into a refused acceptance (#4423,
+        63/CC-23). The profile is not part of the digest the RULING approves, so recording it needs no re-approval."""
+        for relative, managed in (("releases/18/briefs/steerable-motion.md", ""), ("releases/18/briefs/portable-generation.md", "modal-v1"),
+                                  ("releases/18/briefs/fixes.md", "modal-v1"), ("releases/18/briefs/agent-green.md", "modal-v1"),
+                                  ("releases/19/briefs/timeline-integration.md", "")):
+            with self.subTest(relative):
+                scope = d.authority_scope((REPO_ROOT / relative).read_text(encoding="utf-8"), relative)
+                self.assertEqual(scope["managed_profile"], managed)
+                self.assertEqual(scope["holds"], [])
 
     def test_a_lane_dispatches_with_no_permit_file_anywhere(self):
         """Steerable Motion lost a pass to a missing permit file, and Portable Generation to an absent custody

@@ -88,6 +88,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan boards:** task claims, reservations, receipts and MERGED markers go on each plan's board above; lane status stays on #4423. Track individual sweep items in [items.md](../../../plans/135-release-18-friction-sweep/items.md).
 - **Dispatcher:** `fixes-orchestrator`. Plans: 30, 35, 09, 38, 63, 31, 87 and 147. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026). **Two-repository cards this lane admits by name** (the dispatcher's two-repository guard in `scripts/otto_dev.py`; owner, 16 Dec 2026): `LA-7` (30, astrid-app + astrid-runtime). `UR-16a` was split into single-repo rows `UR-16a` (Runtime) and `UR-16a-agent` (Agent) under `R19-FIXES-UR16A-SPLIT-AND-PROOF-VENUE`, so it no longer needs the two-repository guard bypass.
 - **Programmatic dispatch:** on
+- **Managed profile:** modal-v1
 - **Authority generation:** 1
 - **Authority release:** 19
 - **Authority board:** https://github.com/banodoco/astrid-dev/issues/4423
