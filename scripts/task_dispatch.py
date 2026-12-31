@@ -2936,6 +2936,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
         return persist(sent["status"], comment=sent["comment"])
     except Exception as exc:
         if isinstance(exc, AuthorityRefused) and exc.code == "action":
+            if defer:
+                raise  # a child's refusal belongs to its holder, which must not count the unchanged row as green
             return row  # The assignment withholds this write: nothing was written, so the receipt is whole.
         if row["status"] == "PUBLISHING" and not recovering_post:
             raise  # Leave the durable publication intent for the next pass.
@@ -5302,12 +5304,20 @@ def unacted(row, binding, grant):
     return None
 
 
+def without_ruling(permit, key):
+    """The pass's grant with no single-use ruling for card `key`: what an attempt that already spent its own is
+    judged against."""
+    return dict(permit, **{name: {k: v for k, v in (permit.get(name) or {}).items() if k != key}
+                           for name in ("cards", "overlays", "approvals", "oneoffs")})
+
+
 def continued_acceptance(permit, row):
-    """The acceptance grant an already-started acceptance continues under, from its own record: once its ruling
-    is spent no pass admits it again, yet a forward merge still proving (`PROVING`) or an acceptance cut short
-    (`INTEGRATING`) must finish exactly as it began, inside the lane's repositories. `{}` for anything else."""
+    """The acceptance grant a forward merge still proving (`PROVING`) continues under, from its own record: once its
+    ruling is spent no pass admits it again, yet it must finish exactly as it began, inside the lane's repositories.
+    `{}` for anything else. An acceptance cut short (`INTEGRATING`) is deliberately not continued: its write may
+    have happened, so it waits for a readback, never an automatic replay."""
     one = row.get("accept_grant")
-    if (row["status"] not in {"PROVING", "INTEGRATING"} or not isinstance(one, dict) or "accept_sha" not in one):
+    if (row["status"] != "PROVING" or not isinstance(one, dict) or "accept_sha" not in one):
         return {}
     if "allowed_repos" in permit and outside_repos(grant_repositories(one) - {None}, permit["allowed_repos"]):
         return {}
@@ -5315,8 +5325,8 @@ def continued_acceptance(permit, row):
 
 
 def acceptance_continues(folder):
-    """Whether a receipt or its binding records an acceptance already started and not yet accepted."""
-    return any(bound_row(folder, r)[0].get("accept_grant") and bound_row(folder, r)[0]["status"] in {"PROVING", "INTEGRATING"}
+    """Whether a receipt or its binding records an acceptance whose forward proof is still running."""
+    return any(bound_row(folder, r)[0].get("accept_grant") and bound_row(folder, r)[0]["status"] == "PROVING"
                for r in receipts(folder))
 
 
@@ -5332,9 +5342,14 @@ def integrate_ready(args, permit, report):
     for receipt in sorted(rows, key=lambda r: r["status"] != "PROVING"):
         row, binding = bound_row(args.state_dir, receipt)
         key = f"{row['plan']}/{row['card']}"
-        grant = permit_cards(permit).get(key)
-        if grant is None:
-            grant = continued_acceptance(permit, row)
+        grant, held = permit_cards(permit).get(key), permit
+        if continuing := continued_acceptance(permit, row):
+            # A started acceptance is bound to the grant it began under and to the ruling it already spent. A
+            # different ruling for the same card is a new admission: never spent here, never substituted, and
+            # never what this attempt's live checks compare against.
+            grant, held = continuing, without_ruling(permit, key)
+        elif grant is None:
+            grant = {}
         if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
                 or "accept_sha" not in grant or row["plan"] in busy):
             continue
@@ -5373,7 +5388,7 @@ def integrate_ready(args, permit, report):
                 save(binding_path(args.state_dir, row["holder"]), binding)
 
         try:
-            action = accept_product(args, permit, row, grant, persist,
+            action = accept_product(args, held, row, grant, persist,
                                     reviewed=binding is not None and binding.get("kind") == REVIEWED_DELIVERY)
         except Exception as exc:
             if isinstance(exc, AuthorityRefused) and exc.code == "action":
