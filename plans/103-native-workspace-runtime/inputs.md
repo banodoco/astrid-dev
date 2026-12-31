@@ -4,29 +4,33 @@
 
 ## Planning evidence
 
-**Scope decision:** Pending — Direction agreed in owner conversation, 2026-11-26: pursue a Rust native foundation, shared timeline semantics, React and managed Python/Node, replaceable agents, common local/cloud architecture. Recorded in [idea #2038](https://github.com/banodoco/astrid-dev/issues/2038). This precise independent project scope, overlap disposition and release placement have not been independently reviewed or approved. Next: review these documents and obtain the specific scope decision.
+**Scope decision:** Pending — [Release 21](../../releases/21.md) proposes this plan under [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md). Next: the incoming Lead reconciles the evidence and asks the owner to accept or return the Included plans PR.
 
 **Prior art:** Runtime runtime_protocol/{service,store,backup,upgrade,daemon,platform,dirfd,door,local_worker,local_execution_supervisor}.py and astrid_runtime/bootstrap.py; source and sizes in shared architecture; current tests and Plan 100 corpus. Existing Plans 35,36,38,39,50,62,63,75. [Architecture proposal](../100-language-independent-foundation/architecture.md) records dated source observations, not live qualification.
 
 **Approach:** Build modular native implementation behind versioned existing contract, progressively qualify slices against Python oracle. Retain SQLite/CAS and current data semantics where possible. Reject big-bang translation, independent dual writes, or a new database solely for language migration.
 
-**Challenge:** Pending — this is material architecture with cross-repo risks. Next: independent advisor checks actual code, source identities, alternative reuse/deletions, dependency/ownership map, overlap with accepted plans, security and negative proof; record findings and accepted/rejected dispositions here. This author is not an independent reviewer.
+**Challenge:** Reviewed — [R21 source findings, Astra Max review and dispositions](../../releases/21/evidence/scoping/preparation.md). Check the verdict against the current proposal before approval.
 
-**Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source review only, no executed tests or product qualification; selected release pins and actual fixtures must be refreshed, installed and recorded before implementation or acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
+**Proof and limits:** Completion in [plan.md](plan.md#completion) names positive and negative product evidence. Source checks and a current App baseline establish no product qualification. Refresh and record the selected release pins and fixtures before implementation. Verify them on the installed candidate before acceptance. No inference of GPU, platform or migration support from CPU or source inspection.
 
-**Review rounds:** Pending — propose one early load-bearing review stop and up to three final independent review rounds due to cross-repo contracts and user-work/security risks; next: owner agrees exact bounds and advisor.
+**Review rounds:** Proposed for owner acceptance — RS1 maximum 1 round. R maximum 2 rounds. Use independent reviewers. Confirm the limits before activation.
 
-**Run start:** Pending — no run is authorized. Next: owner records date, accountable session, accepted scope, release branches and limits on product work, hardware/spend, migration and promotion.
+**Run start:** Lane [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md): the brief records the owner's go, authority and limits.
+
+- **Check-ins:** [Lane schedule](../../releases/21/briefs/native-rust-runtime.md#check-ins). Parent every 15 minutes after launch until pause or closure. Worker schedule off. No timer for preparation.
+
+See the [plan-specific review](evidence/r21-scope.md) for findings and proof owed.
 
 ## Owner decisions
 
 - **D1 — Pending (26 November 2026):** Crate/module boundaries, supported contract and migration floor, retained SQLite/CAS formats; select after reference inventory and security review.
 - **D2 — Pending (26 November 2026):** Cutover, backup custody, rollback eligibility and supported data migration matrix; owner explicitly approves before changing a real installation.
-- **D3 — Pending (26 November 2026):** Release placement, required platform evidence and performance gates; choose after vertical slice and estimate, no current release disruption.
+- **D3 — Pending (26 November 2026):** Confirm the proposed R21 platform matrix and performance gates on the measured read-only slice.
 
 ## Source identities
 
-Planning reference observations (not a run base): Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, Agent `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5`, App `cc1d48f016fde55ad6b0609c619d8a4bcec56823`, Dev `890f8acafa2cd5b5e0b68dbc2d1576e0f7856202`. See [Architecture proposal](../100-language-independent-foundation/architecture.md) for exact file links. Pin the integrated published/candidate tuple, retained work, actual dependencies and selected release branch bases before code; no release assigned, no product branches authorized.
+Planning reference observations (not a run base): Runtime `686ca695469bda48cd40a70824c4ccef2a137284`, Agent `dc45d97c6bc2734cbfb9b2a25b43cb40ed5757e5`, App `cc1d48f016fde55ad6b0609c619d8a4bcec56823`, Dev `890f8acafa2cd5b5e0b68dbc2d1576e0f7856202`. See [Architecture proposal](../100-language-independent-foundation/architecture.md) for exact file links. Pin the integrated published/candidate tuple, retained work, actual dependencies and selected release branch bases before code; see the [R21 source comparison](../../releases/21/evidence/scoping/preparation.md#source-comparison). No product branches authorized.
 
 ## References
 
