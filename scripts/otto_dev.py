@@ -1606,6 +1606,8 @@ def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
             raise ValueError(f"{row.task_id}: cross-plan dependency Plan {number} {card}: {exc}") from exc
 
     def check_cross_plan(number, card, matches):
+        if len(matches) == 1 and not matches[0].progress.startswith("[x]"):
+            matches = [_dev_cross_plan_closure(ctx, number, matches[0]) or matches[0]]
         if len(matches) != 1 or not matches[0].progress.startswith("[x]"):
             message = (f"{row.task_id}: cross-plan dependency Plan {number} {card} "
                        "is missing, ambiguous or not closed")
@@ -1717,6 +1719,23 @@ def _dev_dependencies(ctx, row, ignored=None, *, cross_plan=None):
                              "record the released Otto tag and source revision in inputs.md "
                              "Owner decisions and verify the tag in banodoco/otto") from exc
     return tuple(local)
+
+
+def _dev_cross_plan_closure(ctx, number, card):
+    """`card`, a row of Plan `number` whose tick has not reached main, as that plan's board closed it
+    (`_dev_board_closed_row`) once the close verifies (`_dev_dependency_merge`); else None. A dependency
+    on another plan is then settled by the same closure a card of this plan is, with no ticking PR."""
+    try:
+        source = _dev_context(ctx.workspace, SimpleNamespace(plan=str(number)))
+        closed = _dev_board_closed_row(source, card, _dev_plan_closures(source))
+        if closed is None:
+            return None
+        board = _dev_board(source, allow_closed=True)
+        _dev_dependency_merge(source, closed, board,
+                              _dev_dependency_message(board.get("body") or "", "STATUS").run)
+    except (ValueError, OSError, RuntimeError):
+        return None
+    return closed
 
 
 def _dev_otto_release(ctx):
@@ -1976,36 +1995,28 @@ def _dev_dependency_merge(ctx, row, board, run):
             or not (ordinary or fast_forward)):
         raise ValueError("MERGED closed line does not match the recorded dependency evidence")
 
-    try:
+    if direct:
+        # task close --pr checked this landing on its own PR and proof, never on a plan branch, so
+        # the same facts settle it whether or not a plan branch also holds the merge.
+        if int(direct[2]) != ctx.release:
+            raise ValueError(f"dependency landed into release/{direct[2]}/main, not Plan {ctx.number}'s "
+                             f"release/{ctx.release}/main")
+        try:
+            repository, pull, _ = _dev_direct_main_landing(ctx, row, merge, direct[1])
+            checked = _dev_direct_main_proof(ctx, repository, pull, merge, proof)
+        except ValueError as exc:
+            raise ValueError(f"recorded direct release-main landing does not verify: {exc}") from exc
+    else:
         repository, branch = _dev_merge_repository(ctx, merge, proof, row)
-    except ValueError:
-        if not direct:
-            raise
-        repository = branch = None
-    tip = repository and _dev_remote_tip(repository, branch)
-    if not tip and not direct:
-        raise ValueError(f"cannot resolve recorded plan branch {repository}:{branch}")
-    pull = None
-    if not (tip and _dev_dependency_ancestor(repository, merge, tip)):
-        landed = _DEV_RELEASE_LANDING.search(closed[0])
-        if direct:
-            # Verified on the facts task close --pr checked: that PR merged with this merge
-            # commit, based on this plan's release/<N>/main, whose tip still holds the merge.
-            if int(direct[2]) != ctx.release:
-                raise ValueError(f"dependency merge is not on the recorded plan branch, and it landed "
-                                 f"into release/{direct[2]}/main, not Plan {ctx.number}'s "
-                                 f"release/{ctx.release}/main")
-            try:
-                repository, pull, _ = _dev_direct_main_landing(ctx, row, merge, direct[1])
-            except ValueError as exc:
-                raise ValueError(f"dependency merge is not on the recorded plan branch, and its "
-                                 f"recorded direct release-main landing does not verify: {exc}") from exc
-        elif not (landed and landed[1] == tip
-                  and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
-            raise ValueError("dependency merge is not on the recorded plan branch")
-    # task close --pr accepted a run on the PR head as well as on the merge.
-    checked = (_dev_direct_main_run(ctx, repository, pull, merge, proof, []) if pull
-               else _dev_close_run(ctx, repository, merge, proof, []))
+        tip = _dev_remote_tip(repository, branch)
+        if not tip:
+            raise ValueError(f"cannot resolve recorded plan branch {repository}:{branch}")
+        if not _dev_dependency_ancestor(repository, merge, tip):
+            landed = _DEV_RELEASE_LANDING.search(closed[0])
+            if not (landed and landed[1] == tip
+                    and _dev_plan_merged_into_release(ctx, repository, merge, tip)):
+                raise ValueError("dependency merge is not on the recorded plan branch")
+        checked = _dev_close_run(ctx, repository, merge, proof, [])
     if checked != proof:
         raise ValueError("dependency proof is not the recorded canonical proof link")
     pairs = _dev_branch_pairs(ctx) if others else {}
@@ -3604,7 +3615,7 @@ def _dev_task_ready_run(workspace, args):
                                  "before resuming or answering it; do not start a duplicate")
             # A hold whose conditions already hold is the orchestrator's or the Lead's to clear or
             # restate, so it is a CHECK and never a silent rewrite here (`_dev_stale_wait`).
-            stale = _dev_stale_wait(row, ctx)
+            stale = _dev_stale_wait(row, ctx, closures)
             if stale:
                 return "CHECK", stale
             # A row carried to a later release, on a recorded hold, or the owner's to run is no card
@@ -4085,7 +4096,7 @@ def _dev_card_named(text, card):
     return match
 
 
-def _dev_hold_cards(ctx, row, text):
+def _dev_hold_cards(ctx, row, text, closures=None):
     """The cards a recorded hold names, as `(position, label, closed)` in the order the hold writes
     them. The row's own `Depends on` cell is read first: it is the card's authoritative dependency
     list and the hold is its Progress note, so a bare id it places in another plan resolves there
@@ -4119,12 +4130,15 @@ def _dev_hold_cards(ctx, row, text):
         if other is None:
             continue  # Prose, not a card this workspace records.
         seen.add((number, card))
-        cards.append((position, f"Plan {number} {card}" if number is not None else card,
-                      _dev_closed(other)))
+        # A board close counts before its tick reaches main, as the claim and ready checks read it.
+        closed = (_dev_closed(other)
+                  or (card in (closures or {}) if number is None
+                      else _dev_cross_plan_closure(ctx, number, other) is not None))
+        cards.append((position, f"Plan {number} {card}" if number is not None else card, closed))
     return cards
 
 
-def _dev_stale_wait(row, ctx):
+def _dev_stale_wait(row, ctx, closures=None):
     """The STALE_WAIT flag of a recorded hold whose condition already holds, or None.
 
     `task ready` reports it as a CHECK for the orchestrator or the Lead to clear or restate; nothing
@@ -4134,7 +4148,7 @@ def _dev_stale_wait(row, ctx):
       `releases/<N>.md` recording `State: Released`. Only `N < ctx.release` would keep a released
       hold alive, since a number can repeat across lanes.
     - `[ ] waiting on <cards>` where every card the hold names — local (`ctx.rows`) or cross-plan
-      (`Plan N <card>`, `<N>/<card>`) — is already closed (`_dev_hold_cards`).
+      (`Plan N <card>`, `<N>/<card>`) — is already closed (`_dev_hold_cards`), on main or on its board.
     """
     hold = _DEV_RECORDED_HOLD.match(row.progress)
     if not hold or hold[1] != "waiting on":
@@ -4151,7 +4165,7 @@ def _dev_stale_wait(row, ctx):
                else f"this plan is on Release {current}")
         return (f"{row.task_id}: STALE_WAIT on Release {number} — {why}, so the recorded hold no "
                 "longer gates it; orchestrator or Lead: clear the hold or restate what still gates the card")
-    cards = _dev_hold_cards(ctx, row, text)
+    cards = _dev_hold_cards(ctx, row, text, closures)
     if not cards or not all(closed for _, _, closed in cards):
         return None
     return (f"{row.task_id}: STALE_WAIT on {', '.join(label for _, label, _ in cards)} — closed, "
@@ -5791,28 +5805,79 @@ def _dev_direct_main_landing(ctx, row, merge, reference):
     return repository, pull, link
 
 
-def _dev_direct_main_run(ctx, repository, pull, merge, reference, warnings):
-    """--run for a direct release-main landing: an Actions run of that PR's repository on the
-    PR head or on the merge, or — for a pack repository the plan routes `by pack PR` (no
-    dispatched Actions workflow) — an astrid-dev receipt comment URL naming the full merge SHA.
-    An Actions run's outcome only warns, as for a plan-branch close."""
+# The trusted publisher App of `landing / no-regressions` (`scripts/publish_landing_verdict.py`). A
+# policy that records `landing.publisher.app_id` overrides it.
+_DEV_LANDING_PUBLISHER_APP = 6338541
+_DEV_CHECK_RUN = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/runs/([1-9]\d*)/?")
+
+
+def _dev_landing_policy(ctx):
+    """The workspace's landing policy (`ci/required-checks.json`), or None when it has none."""
+    import json
+
+    try:
+        text = (ctx.workspace.root / "ci" / "required-checks.json").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        policy = json.loads(text)
+    except ValueError as exc:
+        raise ValueError(f"ci/required-checks.json is not valid JSON: {exc}") from exc
+    return policy if isinstance(policy, dict) else None
+
+
+def _dev_landing_verdict(ctx, policy, repository, pull, merge, reference):
+    """The trusted `landing / no-regressions` check run `reference` names, which must be the newest of
+    the publisher App on the PR head, a success, and bound to that PR's exact base, head and tree."""
+    import landing_verdict as lv
+
+    head, number = pull["head"]["sha"], pull.get("number")
+    found = _DEV_CHECK_RUN.fullmatch(reference or "")
+    if not found or found[1].casefold() != repository:
+        raise ValueError(f"--run for a direct release-main landing in {repository}, which publishes "
+                         f"`{lv.CHECK_NAME}`, must be that check run's URL "
+                         f"https://github.com/{repository}/runs/<id> on the PR head {head}")
+    app = ((policy.get("landing") or {}).get("publisher") or {}).get("app_id") or _DEV_LANDING_PUBLISHER_APP
+    listing = _dev_api("GET", f"/repos/{repository}/commits/{head}/check-runs"
+                              f"?check_name={lv.CHECK_NAME.replace(' ', '%20').replace('/', '%2F')}&per_page=100")
+    trusted = [item for item in (listing.get("check_runs") if isinstance(listing, dict) else None) or ()
+               if item.get("name") == lv.CHECK_NAME and (item.get("app") or {}).get("id") == int(app)]
+    if not trusted:
+        raise ValueError(f"PR head {head} has no `{lv.CHECK_NAME}` check run from the trusted publisher "
+                         f"(app {app}); a direct landing closes only on that verdict")
+    newest = max(trusted, key=lambda item: item["id"])
+    if str(newest["id"]) != found[2]:
+        raise ValueError(f"check run {found[2]} is not the newest trusted `{lv.CHECK_NAME}` verdict on "
+                         f"{head} ({newest['id']})")
+    if newest.get("status") != "completed" or newest.get("conclusion") != "success":
+        raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} is not a success "
+                         f"(status {newest.get('status')}, conclusion {newest.get('conclusion')})")
+    bound = lv.parse_external_id(newest.get("external_id"))
+    parents = (_dev_api("GET", f"/repos/{repository}/commits/{merge}").get("parents") or [{}])
+    tree = (((_dev_api("GET", f"/repos/{repository}/commits/{head}").get("commit") or {}).get("tree")) or {}).get("sha")
+    expected = (repository, number, (pull.get("base") or {}).get("ref"), parents[0].get("sha"), head, tree)
+    if not bound or (bound[0].casefold(), *bound[1:]) != expected:
+        raise ValueError(f"`{lv.CHECK_NAME}` check run {newest['id']} is bound to {newest.get('external_id')}, "
+                         "not this PR's exact base, head and tree")
+    return f"https://github.com/{repository}/runs/{newest['id']}"
+
+
+def _dev_direct_main_proof(ctx, repository, pull, merge, reference):
+    """--run for a direct release-main landing: a passing verdict on that exact PR, never a warning.
+
+    A repository the workspace's landing policy covers needs its trusted `landing / no-regressions`
+    check run (`_dev_landing_verdict`). Any other repository needs a completed, successful Actions
+    run of that repository on the PR head or on the merge. A failed, unfinished or missing run, or a
+    comment that merely names the merge, proves nothing.
+    """
+    policy = _dev_landing_policy(ctx)
+    if any(name.casefold() == repository for name in (policy or {}).get("repositories") or ()):
+        return _dev_landing_verdict(ctx, policy, repository, pull, merge, reference)
     actions = _DEV_ACTIONS_RUN.fullmatch(reference or "")
-    if (not actions and repository in _dev_pack_pr_repositories(ctx)
-            and (_DEV_COMMENT_LINK.fullmatch(reference or "")
-                 or re.fullmatch(r"[1-9]\d*", reference or ""))):
-        item, link = _dev_issue_comment(ctx, reference)
-        if not re.search(rf"(?<![0-9a-fA-F]){merge}(?![0-9a-fA-F])", item.get("body") or ""):
-            raise ValueError(f"receipt {link} does not contain the exact merged SHA {merge}; "
-                             "post a receipt that names the full merge SHA and pass its URL")
-        return link
     if not actions:
-        if repository in _dev_pack_pr_repositories(ctx):
-            raise ValueError(
-                f"--run for a direct release-main landing in pack-PR repository {repository} must be "
-                f"https://github.com/{repository}/actions/runs/<id> on the PR head or the merge, or "
-                f"an issue comment URL on {ctx.repository} that contains the full merge SHA {merge}")
         raise ValueError(f"--run for a direct release-main landing must be "
-                         f"https://github.com/{repository}/actions/runs/<id> on the PR head or the merge")
+                         f"https://github.com/{repository}/actions/runs/<id>, a completed successful run "
+                         "on the PR head or the merge; a comment that names the merge is not proof")
     if actions[1].casefold() != repository:
         raise ValueError(f"Actions run belongs to {actions[1]}, but the merge is in {repository}")
     run_id = actions[2]
@@ -5821,13 +5886,10 @@ def _dev_direct_main_run(ctx, repository, pull, merge, reference, warnings):
     if head not in {pull["head"]["sha"], merge}:
         raise ValueError(f"Actions run {run_id} ran on {head}, which is neither the PR head "
                          f"{pull['head']['sha']} nor the merge {merge}")
-    if run.get("status") != "completed":
-        warnings.append(f"Actions run {run_id} has not completed (status {run.get('status')}); when it "
-                        "finishes, compare its failures with the base by test id and confirm "
-                        "`0 new failures` in --claims-left")
-    elif run.get("conclusion") != "success":
-        warnings.append(f"Actions run {run_id} concluded {run.get('conclusion')}; compare its failures "
-                        "with the base by test id and confirm `0 new failures` in --claims-left")
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        raise ValueError(f"Actions run {run_id} is not a completed successful run "
+                         f"(status {run.get('status')}, conclusion {run.get('conclusion')}); a direct "
+                         "landing closes only on passing CI for its exact head")
     return f"https://github.com/{repository}/actions/runs/{run_id}"
 
 
@@ -6099,7 +6161,7 @@ def _dev_close_evidence(workspace, args, warnings=None):
         head = pull["head"]["sha"] if pull else None
         task, task_branch = _dev_close_task_commit(ctx, row, repository, merge, args, names, tips, ready_item,
                                                    landed_head=head)
-        proof = (_dev_direct_main_run(ctx, repository, pull, merge, args.run, warnings) if pull
+        proof = (_dev_direct_main_proof(ctx, repository, pull, merge, args.run) if pull
                  else _dev_close_run(ctx, repository, merge, args.run, warnings))
         # An explicit task SHA may name a commit whose task branch still exists.
         kept = task if task_branch else tips[0][1] if tips else None

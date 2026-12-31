@@ -487,7 +487,12 @@ elif (match := re.fullmatch(r"/commits/([0-9a-f]{7,40})", path)) and method == "
     if resolved.returncode:
         raise SystemExit("commit unavailable")
     sha, *parents = resolved.stdout.split()
-    result = {"sha": sha, "parents": [{"sha": parent} for parent in parents]}
+    tree = subprocess.run(["git", "rev-parse", sha + "^{tree}"],
+                          cwd=file.parent / "repo", text=True, capture_output=True).stdout.strip()
+    result = {"sha": sha, "parents": [{"sha": parent} for parent in parents],
+              "commit": {"tree": {"sha": tree}}}
+elif (match := re.fullmatch(r"/commits/([0-9a-f]{40})/check-runs", path)) and method == "GET":
+    result = {"check_runs": state.get("check_runs", {}).get(match[1], [])}
 elif path == "/commits" and method == "GET":
     import subprocess
 
@@ -740,16 +745,19 @@ class DevLegacyWorkspaceMainTests(unittest.TestCase):
 
 
 class DevPackPrDirectLandingTests(unittest.TestCase):
-    """task close --pr accepts a pack repository the plan explicitly routes `by pack PR` and a receipt."""
+    """task close --pr accepts a pack repository the plan explicitly routes `by pack PR`, on passing CI only."""
 
     PACK_REPO = "banodoco/Steerable-Motion"
     MERGE = "2e30449add5c05fff467f02e6a4930f8d42a320a"
 
     def context(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
         return SimpleNamespace(
             repository="banodoco/astrid-dev",
             release=18,
             number=141,
+            workspace=SimpleNamespace(root=Path(directory.name)),
             branch_record=("`banodoco/astrid-agent: release/18/plan-141`; "
                            "`banodoco/astrid-dev: release/18/plan-141`, "
                            "Steerable-Motion and poms_packs by pack PR"),
@@ -767,30 +775,30 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
             "base": {"ref": "release/18/main", "repo": {"full_name": repo}},
         }
 
-    def test_direct_main_landing_accepts_recorded_pack_pr_repo_and_receipt(self):
+    def test_direct_main_landing_accepts_recorded_pack_pr_repo_on_a_green_run_only(self):
         import otto_dev as dev
         from unittest import mock
 
         ctx, row, pull_obj = self.context(), self.row(), self.pull()
         self.assertEqual(dev._dev_pack_pr_repositories(ctx),
                          {"banodoco/steerable-motion", "banodoco/poms_packs"})
+        runs = {"501": ("completed", "success", self.MERGE), "502": ("completed", "failure", self.MERGE),
+                "503": ("in_progress", None, self.MERGE), "504": ("completed", "success", "f" * 40)}
 
         def fake_api(method, path):
             if path == "/repos/banodoco/steerable-motion/pulls/102":
                 return pull_obj
             if path == f"/repos/banodoco/steerable-motion/commits/{self.MERGE}":
                 return {"sha": self.MERGE}
-            if path == "/repos/banodoco/astrid-dev/issues/comments/7885211968":
-                return {"id": 7885211968,
-                        "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/4870",
-                        "body": f"READY-PROOF EX-12 {self.MERGE}\n37 passed"}
-            if path == "/repos/banodoco/astrid-dev/issues/comments/999":
-                return {"id": 999,
-                        "issue_url": "https://api.github.com/repos/banodoco/astrid-dev/issues/4870",
-                        "body": "READY-PROOF EX-12 without full sha"}
+            found = re.fullmatch(r"/repos/banodoco/steerable-motion/actions/runs/(\d+)", path)
+            if found and found[1] in runs:
+                status, conclusion, head = runs[found[1]]
+                return {"status": status, "conclusion": conclusion, "head_sha": head}
             raise AssertionError(f"unexpected {method} {path}")
 
-        receipt = "https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-7885211968"
+        def run_url(run_id):
+            return f"https://github.com/{self.PACK_REPO}/actions/runs/{run_id}"
+
         with mock.patch.object(dev, "_dev_api", side_effect=fake_api), \
                 mock.patch.object(dev, "_dev_remote_tip", return_value=self.MERGE), \
                 mock.patch.object(dev, "_dev_dependency_ancestor", return_value=True):
@@ -798,22 +806,24 @@ class DevPackPrDirectLandingTests(unittest.TestCase):
                 ctx, row, self.MERGE, f"https://github.com/{self.PACK_REPO}/pull/102")
             self.assertEqual((repo, link),
                              ("banodoco/steerable-motion", "https://github.com/banodoco/steerable-motion/pull/102"))
-            self.assertEqual(dev._dev_direct_main_run(ctx, repo, pull, self.MERGE, receipt, []), receipt)
+            self.assertEqual(dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(501)),
+                             "https://github.com/banodoco/steerable-motion/actions/runs/501")
             # An unrecorded pack repository is still refused.
             with self.assertRaisesRegex(ValueError, "not one of the workspace's code repositories"):
                 dev._dev_direct_main_landing(ctx, row, self.MERGE,
                                              "https://github.com/banodoco/unknown-pack/pull/102")
-            # A receipt comment missing the exact 40-character merged SHA is refused.
-            with self.assertRaisesRegex(ValueError, "does not contain the exact merged SHA"):
-                dev._dev_direct_main_run(ctx, repo, pull, self.MERGE,
-                                         "https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-999", [])
-            # A non-pack repository still requires an Actions run URL for --pr.
-            with self.assertRaisesRegex(ValueError, "--run for a direct release-main landing must be"):
-                dev._dev_direct_main_run(ctx, "banodoco/astrid-agent", pull, self.MERGE, receipt, [])
-            # Passing a PR URL instead of a receipt comment URL on a pack-PR repo explains the receipt option.
-            with self.assertRaisesRegex(ValueError, "an issue comment URL on banodoco/astrid-dev that contains the full merge SHA"):
-                dev._dev_direct_main_run(ctx, repo, pull, self.MERGE,
-                                         f"https://github.com/{self.PACK_REPO}/pull/102", [])
+            # A failed or unfinished run, a run of another commit, and a comment or PR URL that merely
+            # names the merge are no proof: close refuses, it does not warn.
+            with self.assertRaisesRegex(ValueError, "not a completed successful run"):
+                dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(502))
+            with self.assertRaisesRegex(ValueError, "not a completed successful run"):
+                dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(503))
+            with self.assertRaisesRegex(ValueError, "neither the PR head"):
+                dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, run_url(504))
+            for reference in ("https://github.com/banodoco/astrid-dev/issues/4870#issuecomment-7885211968",
+                              "7885211968", f"https://github.com/{self.PACK_REPO}/pull/102"):
+                with self.assertRaisesRegex(ValueError, "a comment that names the merge is not proof"):
+                    dev._dev_direct_main_proof(ctx, repo, pull, self.MERGE, reference)
 
 
 class DevHandRecordedLandedUpgradeTests(unittest.TestCase):
@@ -3927,8 +3937,7 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         # Refused: a PR not based on release/17/main.
         state["pulls"]["21"]["base"]["ref"] = f"release/17/plan-{self.plan}"
         self.set_state(state)
-        self.refused("not on the recorded plan branch, and its recorded direct release-main "
-                     "landing does not verify", "task-claim", *claim)
+        self.refused("recorded direct release-main landing does not verify", "task-claim", *claim)
         state["pulls"]["21"]["base"]["ref"] = "release/17/main"
         self.set_state(state)
         result = self.accepted("task-claim", *claim)
@@ -3946,6 +3955,122 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
             dev._dev_dependency_merge(ctx, dev._dev_task_row(ctx, "D-1"), board,
                                       dev._dev_board_run(ctx.workspace, board)),
             ((self.REPOSITORY.casefold(), landed),))
+
+    def landing_verdict(self, pr_head, *, run_id=1001, app=6338541, conclusion="success", **bound):
+        """A `landing / no-regressions` check run on the PR head, bound to the PR's exact base, head and tree."""
+        fields = {"repo": self.REPOSITORY, "pr": 21, "base_ref": "release/17/main", "base": self.base,
+                  "head": pr_head, "tree": self.git("rev-parse", f"{pr_head}^{{tree}}")}
+        fields.update(bound)
+        return {"id": run_id, "name": "landing / no-regressions", "app": {"id": app},
+                "status": "completed", "conclusion": conclusion,
+                "external_id": "landing-verdict/v1|" + "|".join(f"{key}={value}" for key, value in fields.items())}
+
+    def publish_verdicts(self, head, *checks):
+        state = self.state()
+        state.setdefault("check_runs", {})[head] = list(checks)
+        self.set_state(state)
+
+    def cover_with_landing_policy(self):
+        """The workspace's landing policy covers the repository, as it does astrid-agent, runtime and app."""
+        import json
+
+        path = self.root / "ci" / "required-checks.json"
+        policy = json.loads(path.read_text(encoding="utf-8"))
+        policy["repositories"][self.REPOSITORY] = {"checks": []}
+        path.write_text(json.dumps(policy), encoding="utf-8")
+
+    def test_close_direct_landing_refuses_failed_unfinished_or_comment_only_proof(self):
+        head, landed, ready = self.direct_landing()
+        state = self.state()
+        self.actions_job(state, "90023", head, conclusion="failure")
+        self.actions_job(state, "90024", head, status="in_progress", conclusion=None)
+        self.set_state(state)
+        for run in ("90023", "90024"):
+            self.refused("is not a completed successful run", "task-close",
+                         *self.direct_args(landed, ready, run=run))
+        receipt = self.append_receipt(f"PROOF {landed}: 37 passed (checks run elsewhere)")
+        args = list(self.direct_args(landed, ready))
+        args[args.index("--run") + 1] = receipt
+        self.refused("a comment that names the merge is not proof", "task-close", *args)
+        # Only the passing run on the exact PR head closes it.
+        self.accepted("task-close", *self.direct_args(landed, ready))
+
+    def test_close_direct_landing_requires_the_trusted_landing_verdict_where_one_is_configured(self):
+        head, landed, ready = self.direct_landing()
+        self.cover_with_landing_policy()
+        verdict = f"https://github.com/{self.REPOSITORY}/runs/1001"
+
+        def args(run=verdict):
+            found = list(self.direct_args(landed, ready))
+            found[found.index("--run") + 1] = run
+            return found
+
+        # A green Actions run is not the verdict, and no verdict at all is not a pass.
+        self.refused("must be that check run's URL", "task-close", *args(
+            f"https://github.com/{self.REPOSITORY}/actions/runs/90021"))
+        self.refused("no `landing / no-regressions` check run from the trusted publisher", "task-close", *args())
+        self.publish_verdicts(head, self.landing_verdict(head, app=1))
+        self.refused("no `landing / no-regressions` check run from the trusted publisher", "task-close", *args())
+        # A failed verdict, or one bound to another PR, base, head or tree, never counts.
+        self.publish_verdicts(head, self.landing_verdict(head, conclusion="failure"))
+        self.refused("is not a success", "task-close", *args())
+        other = "e" * 40
+        for bound in ({"pr": 22}, {"base": other}, {"head": other}, {"tree": other},
+                      {"base_ref": "release/16/main"}):
+            self.publish_verdicts(head, self.landing_verdict(head, **bound))
+            self.refused("not this PR's exact base, head and tree", "task-close", *args())
+        # The newest verdict is the one the branch rules see: a later refusal withdraws an earlier pass.
+        self.publish_verdicts(head, self.landing_verdict(head),
+                              self.landing_verdict(head, run_id=1002, conclusion="failure"))
+        self.refused("is not the newest trusted", "task-close", *args())
+        self.publish_verdicts(head, self.landing_verdict(head))
+        self.accepted("task-close", *args())
+        closed = self.state()["comments"][str(self.board)][-1]["body"]
+        self.assertIn(f"closed: proof {verdict} (READY-PROOF {ready})", closed)
+
+    def test_a_verified_direct_landing_settles_its_dependent_without_a_tick_pr(self):
+        head, landed, ready = self.direct_landing(two_tasks=True)
+        before = self.tasks.read_text(encoding="utf-8")
+        self.accepted("task-close", *self.direct_args(landed, ready))
+        # The records PR that ticks D-1 never lands, and the plan branch has since merged the landing.
+        self.tasks.write_text(before, encoding="utf-8")
+        plan_ref = f"refs/remotes/origin/{self.plan_branch}"
+        tip = self.git("rev-parse", plan_ref)
+        self.git("update-ref", plan_ref, self.git("commit-tree", self.git("rev-parse", f"{tip}^{{tree}}"),
+                                                   "-p", tip, "-p", landed, "-m", "plan branch holds the landing"))
+        claim = (self.plan, "D-2", "--session", self.MANAGER, "--holder", "worker-2")
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        import otto_dev as dev
+
+        ctx = dev._dev_context(self.workspace, SimpleNamespace(plan=self.plan))
+        board = dev._dev_board(ctx)
+        closure = dev._dev_board_closed_row(ctx, dev._dev_task_row(ctx, "D-1"), dev._dev_plan_closures(ctx))
+        self.assertEqual(dev._dev_dependency_merge(ctx, closure, board, dev._dev_board_run(ctx.workspace, board)),
+                         ((self.REPOSITORY.casefold(), landed),))
+        # A moved PR head, a failed run, a wrong base or a hold on the dependent still refuse.
+        state = self.state()
+        pull = state["pulls"]["21"]
+        moved = self.git("commit-tree", self.git("rev-parse", f"{head}^{{tree}}"), "-p", self.base, "-m", "moved")
+        pull["head"]["sha"] = moved
+        self.set_state(state)
+        self.refused("neither the PR head", "task-claim", *claim)
+        pull["head"]["sha"] = head
+        state["runs"]["90021"]["conclusion"] = "failure"
+        self.set_state(state)
+        self.refused("is not a completed successful run", "task-claim", *claim)
+        state["runs"]["90021"]["conclusion"] = "success"
+        pull["base"]["ref"] = "release/16/main"
+        self.set_state(state)
+        self.refused("recorded direct release-main landing does not verify", "task-claim", *claim)
+        pull["base"]["ref"] = "release/17/main"
+        self.set_state(state)
+        self.assertEqual(self.invoke("task-claim", *claim, dry_run=True).status, "dry-run")
+        text = self.tasks.read_text(encoding="utf-8")
+        held = text.replace("python3 -m unittest test_demo | [ ] |\n| R", "python3 -m unittest test_demo | "
+                            "[ ] blocked: the owner has not ruled |\n| R", 1)
+        self.assertNotEqual(held, text)
+        self.tasks.write_text(held, encoding="utf-8")
+        self.refused("Progress records a hold", "task-claim", *claim)
 
     def carried_landing(self, *, two_tasks=False):
         """An open carried row whose claimed commit is only on release/16/main."""
