@@ -345,12 +345,16 @@
     },
     "sweep-runtime": {
       "inputs": [
+        "ci/required-checks.json",
         "env/**",
         "scripts/ci_compare.py",
+        "scripts/landing_verdict.py",
+        "scripts/publish_landing_verdict.py",
         "scripts/sweep_check.py",
         "scripts/test_baseline_diff.py",
         "scripts/test_ci_compare.py",
         "scripts/test_codex_cloud.py",
+        "scripts/test_landing_verdict.py",
         "scripts/test_otto_setup_repin.py",
         "scripts/test_runtime_fixture_preflight.py",
         "scripts/test_sweep_check.py"
