@@ -10,7 +10,7 @@
 
 **Estimate:** A only — about 12–15 engineering days, by card. B and C are separate records ([Plan 162 — Dependable Execution Across Astrid](../162-dependable-execution/plan.md), [Plan 163 — Process Ownership Architecture](../163-process-ownership-architecture/plan.md)), which activates and authorizes neither.
 
-**Waiting on:** the `38-LAND` landing RR-1 reconciles first; a fresh-supervisor witness before RS1; the separately owned F55 fix; RS1/R one round each, pending D2.
+**Waiting on:** the `38-LAND` landing RR-1 reconciles first; an accepted execution base ([D7](inputs.md#owner-decisions) — proposed, not assigned); a fresh-supervisor witness before RS1; the separately owned F55 fix; RS1/R one round each, pending D2.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md).
 
@@ -32,7 +32,9 @@ Reviews: one HOLD on the earlier local draft; the other HOLD on the draft, ACCEP
 
 ## Sequence and readiness
 
-[tasks.md](tasks.md) is authoritative. **RR-1** pins the pair as sole pin writer; nothing dependent starts before its accepted pin. **RR-2**/**RR-3** are independent of the pin, witness and RS1; RR-3's combined witness — detached writer survives parent death, the waiter disappears, a fresh supervisor and lease refuse until absence is proved — lands before **RS1** (D2). Three proofs stay separate: affected red, pre-repair joined comparison, repaired green. **RR-4** carries the demonstrated repair after RS1; **RR-5** waits on RS1, RR-2, RR-4; **RR-6** is the installed smoke; **RR-7**'s timing check runs in parallel but must be green before the private window, then the film, with separate receipts (D5); **RR-8** audits the frozen result before **R**. Cancellation and host loss are proved separately. Effort: ~3/1/1/4/3/1 days (RR-7 unestimated).
+[tasks.md](tasks.md) is authoritative. **RR-1** pins the pair as sole pin writer; nothing dependent starts before its accepted pin. **RR-2**/**RR-3** are independent of the pin, witness and RS1 for their fixtures and receipts, though RR-2's shared `services.py` write waits on the accepted aligned pair ([D7](inputs.md#owner-decisions)); RR-3's combined witness — detached writer survives parent death, the waiter disappears, a fresh supervisor and lease refuse until absence is proved — lands before **RS1** (D2). Three proofs stay separate: affected red, pre-repair joined comparison, repaired green. **RR-4** carries the demonstrated repair after RS1; **RR-5** waits on RS1, RR-2, RR-4; **RR-6** is the installed smoke; **RR-7**'s timing check runs in parallel but must be green before the private window, then the film, then a next job on the same pack-host launch identity, with separate receipts (D5); **RR-8** audits the frozen result before **R**. Cancellation and host loss are proved separately. Effort: ~3/1/1/4/3/1 days (RR-7 unestimated).
+
+**Execution base — proposed, not assigned.** [D7](inputs.md#owner-decisions) holds the proposal; it assigns nothing, and the dated `#1112` observation is in [inputs.md](inputs.md#source-identities). Once a run is authorized, investigation and general fixture preparation run in parallel **before** the upstream pin is taken — preparation only, never production edits.
 
 ## Interfaces and handoff
 
@@ -42,4 +44,6 @@ Consumes the reconciled landing and pins, the separately owned F55 fix and the s
 
 ## Completion
 
-Measurable acceptance: the fixture is red pre-repair and green after on both adapters — admit, settle, cancel, next job on the same launch after a clean or cancelled render, readiness withdrawn before cleanup, refusal after host loss until retirement is proved — then the native macOS joined run on the final pinned candidate; a window receipt (managed readback, full decode 1280×720, 170 frames, `[235,405)`, cuts at output frames 20 and 166) and, separately, a full-film receipt (11,953 frames, ~8:18). Limits: fixtures prove code, not macOS. Items beyond A stay open on #6795, and completion here closes nothing in Plan 162 or Plan 163: each record has its own outcome, evidence and owner decision.
+Measurable acceptance: the fixture is red pre-repair and green after on both adapters — admit, settle, cancel, next job on the same launch after a clean or cancelled render, readiness withdrawn before cleanup, refusal after host loss until retirement is proved — then the native macOS joined run on the final pinned candidate; three owner legs, separately and in that order — a window receipt (managed readback, full decode 1280×720, 170 frames, `[235,405)`, cuts at output frames 20 and 166), then a full-film receipt (11,953 frames, ~8:18), then a next job on the same pack-host launch identity — with none of the three falling back to a fixture, a smaller render, a draft or RC render, a local patch or the hand FFmpeg readback that finished the film. Limits: fixtures prove code, not macOS. Items beyond A stay open on #6795, and completion here closes nothing in Plan 162 or Plan 163: each record has its own outcome, evidence and owner decision.
+
+**General, not film-specific.** No production branch is cut for a particular film: the cards build general reliability — one honest managed-render outcome — the fixtures stay general, and the owner's acceptance is still required ([D5](inputs.md#owner-decisions)).
