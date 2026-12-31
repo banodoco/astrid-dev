@@ -160,3 +160,37 @@ Both inside the ≈USD 3 per-run sub-cap and the shared USD 50 window.
 
 **Not yet re-run.** A re-run with the fix needs ≈32 min (image) plus up to ≈50 min (video) of T4 and
 is left to the next tick; no phase number in this file is claimed until it is collected.
+
+## Result — 2026-12-31 02:27Z re-run: NO-RESULT #2 (harness defect, UI-format prompt)
+
+The `/root` fix worked: this run's image facet (`raw/image.json`, 19,852 bytes, completed 02:59Z) had
+its tasks **admitted and claimed** (`task.admitted`/`task.claimed` at 02:29:21Z) and the pack command
+ran to the point of submitting to ComfyUI. But **every cell failed at execution** — `execution`,
+`settle` and `fetch+hash` are `0` for all five cells, and the ComfyUI server log ends with:
+
+```text
+File "/opt/ComfyUI/app/node_replace_manager.py", line 65, in apply_replacements
+  if "class_type" not in node_struct or "inputs" not in node_struct:
+TypeError: argument of type 'int' is not iterable
+```
+
+**Cause.** The throwaway `comfy_runner.py` (the pack's command) loads `workflow-sd15.json` — a
+ComfyUI **UI/graph** document, top level `last_node_id`/`last_link_id`/`nodes`/`links`/… — and POSTs
+it verbatim as `{"prompt": workflow}` to ComfyUI's `/prompt`, which wants the **API format** (a map of
+`{node_id: {class_type, inputs}}`). ComfyUI's `apply_replacements` then iterates the UI document's
+top-level values, hits the integer `last_node_id`, and raises. No product code is involved on this
+path; the throwaway pack command is malformed.
+
+**Not a product failure.** The measured product phases that did run — `create` 8–22 ms and `claim`
+33–126 ms, cross-checked against the Runtime's own `task.admitted`/`task.claimed` events — show the
+control plane is healthy. `execution`/`settle` were never reached, so **no product phase number is
+claimed** here.
+
+**Fix owed (next tick).** Ship API-format workflow JSONs (or convert `nodes`/`links` → the API graph
+in `comfy_runner.py`) before the next run. The video facet (started 02:59Z) fails identically and was
+stopped at 03:02Z to avoid spend.
+
+**Cost.** Image facet ≈32 min T4 ≈ USD 0.32 (ComfyUI boot 22.2 s, then the four failed cells); the
+video facet was stopped ≈3 min in ≈ USD 0.03. Total this re-run ≈ USD 0.35, inside the ≈ USD 3
+per-run sub-cap and the shared USD 50 window. Running total for the whole step-(b) exercise
+≈ USD 0.68.

@@ -1,0 +1,18 @@
+=== chain start 2026-12-31T02:27:44Z pid=3017113 ===
+--- step preflight (attempt 1): omp-modal-python modal-runner.py --preflight-only ---
+--- credential probe ok (attempt 1) ---
+{
+  "probe_rc": 0,
+  "probe_stdout": "ok /usr/local/lib/python3.11/site-packages/astrid/__init__.py sha256:74f48b880ff3daad83e303f3d906ce3a55cb60722d373342b24e7e4211b735a2 ['handshake', 'worker:register']",
+  "probe_stderr_tail": [],
+  "comfyui_revision": "6bfaacc67c2103481e5f0c84d75257cd0581d86a",
+  "vibecomfy_revision": "5ec3c25fb5641e12d2a2ca29dfd9915563ef4902",
+  "astrid_runtime_revision": "e3abe421799b78b65800594d7ac1c266b172e768"
+}
+--- step preflight attempt=1 exit=0 ---
+--- step image (attempt 1): omp-modal-python modal-runner.py --facet image --out raw/image.json ---
+--- credential probe ok (attempt 1) ---
+{"wrote": "raw/image.json", "bytes": 19852}
+--- step image attempt=1 exit=0 ---
+--- step video (attempt 1): omp-modal-python modal-runner.py --facet video --out raw/video.json ---
+--- credential probe ok (attempt 1) ---

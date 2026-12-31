@@ -13,7 +13,7 @@
     "--artifact-type",
     "image/png",
     "--out",
-    "/tmp/ls1b-image",
+    "/root/ls1b-image",
     "--deadline-s",
     "1860.0"
   ],
@@ -22,10 +22,10 @@
     "kind": "ls1b-comfy",
     "object_info_classes": 960,
     "ready": true,
-    "boot_ms": 15774.323778,
+    "boot_ms": 22236.735623,
     "gpu": "Tesla T4, 15360 MiB, 620.70.10"
   },
-  "runtime_endpoint": "http://127.0.0.1:42614",
+  "runtime_endpoint": "http://127.0.0.1:64058",
   "pack_capture": "portable",
   "capability_id": "ls1b.run",
   "hosts_registered": [
@@ -39,42 +39,31 @@
       "caller_count": 1,
       "callers": [
         {
-          "task_id": "80a996aebb78433ba9e24be57a230d47",
-          "state": "queued",
+          "task_id": "eb2cbf3a27c3457997686fc4846877f1",
+          "state": "failed",
           "marks": {
-            "import_ms": 0.00399600000022815,
-            "handshake_ms": 6.6403129999983435,
-            "project_ms": 8.07819099999918,
-            "create_ms": 57.46202899999986,
-            "wait_ms": 1200037.000539,
+            "import_ms": 0.006335999998441366,
+            "handshake_ms": 9.81120699999849,
+            "project_ms": 11.201313000000823,
+            "create_ms": 83.37416799999886,
+            "wait_ms": 790.2052769999983,
             "fetch_hash_ms": 0.0
           },
           "outputs": [],
-          "entry_perf": 25.817093877
+          "entry_perf": 35.867271206
         }
       ],
-      "wall_ms": 1200001.602892
+      "wall_ms": 895.431116999994
     },
-    "host": [
+    "host": [],
+    "host_marks": [
       {
-        "error": "HostError: private default attempt base refused at /tmp: group/world-writable ancestor without sticky bit; repair ownership/permissions or remove the unsafe path before restarting",
-        "traceback_tail": [
-          "    identity = self._ensure_private_attempt_directory(base, private_root=private / \"attempts\")",
-          "               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
-          "  File \"/usr/local/lib/python3.11/site-packages/astrid/core/execution/generic_host.py\", line 6711, in _ensure_private_attempt_directory",
-          "    with GenericPackHost._open_attempt_directory(base, private_root=private_root or base, create=True) as (_, metadata):",
-          "  File \"/usr/local/lib/python3.11/contextlib.py\", line 137, in __enter__",
-          "    return next(self.gen)",
-          "           ^^^^^^^^^^^^^^",
-          "  File \"/usr/local/lib/python3.11/site-packages/astrid/core/execution/generic_host.py\", line 6670, in _open_attempt_directory",
-          "    GenericPackHost._check_attempt_directory(",
-          "  File \"/usr/local/lib/python3.11/site-packages/astrid/core/execution/generic_host.py\", line 6632, in _check_attempt_directory",
-          "    raise HostError(f\"private default attempt base refused at {path}: {reason}; \"",
-          "astrid.core.execution.host_errors.HostError: private default attempt base refused at /tmp: group/world-writable ancestor without sticky bit; repair ownership/permissions or remove the unsafe path before restarting"
-        ]
+        "op": "claim",
+        "t_start": 35.989413163,
+        "t_end": 36.013689936,
+        "task_id": "eb2cbf3a27c3457997686fc4846877f1"
       }
-    ],
-    "host_marks": []
+    ]
   },
   "measured": [
     {
@@ -84,24 +73,37 @@
         "caller_count": 1,
         "callers": [
           {
-            "task_id": "a2da1626c6c54bc6845a9b66ac09bf20",
-            "state": "queued",
+            "task_id": "e4405b26222a4c2da173dbc5716b96ec",
+            "state": "failed",
             "marks": {
-              "import_ms": 0.004693999926530523,
-              "handshake_ms": 4.919795999967391,
-              "project_ms": 5.3234310000789264,
-              "create_ms": 9.190597000042544,
-              "wait_ms": 636535.5127610001,
+              "import_ms": 0.008610999884695048,
+              "handshake_ms": 6.916208999882656,
+              "project_ms": 6.416962999992393,
+              "create_ms": 12.67754400009835,
+              "wait_ms": 1162.8025400000297,
               "fetch_hash_ms": 0.0
             },
             "outputs": [],
-            "entry_perf": 25.817093877
+            "entry_perf": 35.867271206
           }
         ],
-        "wall_ms": 636527.677947
+        "wall_ms": 1189.603378999891
       },
       "served": [],
-      "host_marks": []
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 1236.795497643,
+          "t_end": 1236.812495154,
+          "task_id": "e4405b26222a4c2da173dbc5716b96ec"
+        },
+        {
+          "op": "claim",
+          "t_start": 1236.800539583,
+          "t_end": 1236.816684996,
+          "task_id": null
+        }
+      ]
     },
     {
       "cell": {
@@ -110,16 +112,45 @@
         "caller_count": 1,
         "callers": [
           {
-            "ok": false,
-            "rc": -9,
-            "stdout_tail": "\n<caller exceeded the run deadline and was killed>",
-            "stderr_tail": ""
+            "task_id": "71159d9621fe4d3e90718e6a131930e3",
+            "state": "failed",
+            "marks": {
+              "import_ms": 118.83233000003202,
+              "handshake_ms": 5.8393049998812785,
+              "project_ms": 5.126975999928618,
+              "create_ms": 8.459265999817944,
+              "wait_ms": 622.5523170000997,
+              "fetch_hash_ms": 0.0
+            },
+            "outputs": [],
+            "entry_perf": 1864.058704735,
+            "ok": true,
+            "process_start_overhead_ms": 826.2448310852051
           }
         ],
-        "wall_ms": 1005.3569290000723
+        "wall_ms": 845.3954359999898
       },
       "served": [],
-      "host_marks": []
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 1864.210245467,
+          "t_end": 1864.234655188,
+          "task_id": "71159d9621fe4d3e90718e6a131930e3"
+        },
+        {
+          "op": "claim",
+          "t_start": 1864.215109464,
+          "t_end": 1864.238163157,
+          "task_id": null
+        },
+        {
+          "op": "claim",
+          "t_start": 1864.222131992,
+          "t_end": 1864.240934903,
+          "task_id": null
+        }
+      ]
     },
     {
       "cell": {
@@ -128,38 +159,51 @@
         "caller_count": 2,
         "callers": [
           {
-            "task_id": "f24c60305453420c9626c514365e9fee",
-            "state": "queued",
+            "task_id": "3e3f24711f6a4c37aa5e644d722f9539",
+            "state": "running",
             "marks": {
-              "import_ms": 0.006255000016608392,
-              "handshake_ms": 9.45798900011141,
-              "project_ms": 10.717800000065836,
-              "create_ms": 24.49313300007816,
-              "wait_ms": 1101.2136480001118,
+              "import_ms": 0.0076169999374542385,
+              "handshake_ms": 22.65509199992266,
+              "project_ms": 17.956623999907606,
+              "create_ms": 48.51534800013724,
+              "wait_ms": 1076.1313730001802,
               "fetch_hash_ms": 0.0
             },
             "outputs": [],
-            "entry_perf": 25.817093877
+            "entry_perf": 35.867271206
           },
           {
-            "task_id": "dcfcf5a3e3864dfbabd8e9639f60cedc",
-            "state": "queued",
+            "task_id": "31c373b561444d1f9355380593b0a43f",
+            "state": "failed",
             "marks": {
-              "import_ms": 0.004293000074540032,
-              "handshake_ms": 14.718979999997828,
-              "project_ms": 11.986047999926086,
-              "create_ms": 36.46423500003948,
-              "wait_ms": 1064.2723870000736,
+              "import_ms": 0.006484000095952069,
+              "handshake_ms": 12.485787000059645,
+              "project_ms": 21.633016999885513,
+              "create_ms": 43.288423999911174,
+              "wait_ms": 1036.4034510000693,
               "fetch_hash_ms": 0.0
             },
             "outputs": [],
-            "entry_perf": 25.817093877
+            "entry_perf": 35.867271206
           }
         ],
-        "wall_ms": 1002.9340759999741
+        "wall_ms": 1002.3189860000912
       },
       "served": [],
-      "host_marks": []
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 1865.118772845,
+          "t_end": 1865.161782488,
+          "task_id": "31c373b561444d1f9355380593b0a43f"
+        },
+        {
+          "op": "claim",
+          "t_start": 1865.145864936,
+          "t_end": 1865.175961597,
+          "task_id": "3e3f24711f6a4c37aa5e644d722f9539"
+        }
+      ]
     },
     {
       "cell": {
@@ -174,26 +218,57 @@
             "stderr_tail": ""
           },
           {
-            "task_id": "235671450232476ab72742e36e8b02fc",
-            "state": "queued",
+            "task_id": "c792e942985f414d971cf4b4e4b43341",
+            "state": "failed",
             "marks": {
-              "import_ms": 106.2647209998886,
-              "handshake_ms": 30.470335000018167,
-              "project_ms": 22.98005799980274,
-              "create_ms": 36.95000100015022,
-              "wait_ms": 1102.4437149999358,
+              "import_ms": 121.22464300000502,
+              "handshake_ms": 17.003945999931602,
+              "project_ms": 10.16669500017997,
+              "create_ms": 21.518648999972356,
+              "wait_ms": 948.3715209998991,
               "fetch_hash_ms": 0.0
             },
             "outputs": [],
-            "entry_perf": 1864.464364799,
+            "entry_perf": 1866.06223189,
             "ok": true,
-            "process_start_overhead_ms": 1369.3740367889404
+            "process_start_overhead_ms": 1176.7282485961914
           }
         ],
-        "wall_ms": 1414.3991800001459
+        "wall_ms": 1202.2027089999483
       },
       "served": [],
-      "host_marks": []
+      "host_marks": [
+        {
+          "op": "claim",
+          "t_start": 1866.246276349,
+          "t_end": 1866.294459289,
+          "task_id": "cef2dbd9bd924069a17ababbab2361e2"
+        },
+        {
+          "op": "claim",
+          "t_start": 1866.253089933,
+          "t_end": 1866.30188127,
+          "task_id": null
+        },
+        {
+          "op": "claim",
+          "t_start": 1866.26419905,
+          "t_end": 1866.306928144,
+          "task_id": null
+        },
+        {
+          "op": "claim",
+          "t_start": 1866.272668696,
+          "t_end": 1866.312082035,
+          "task_id": "c792e942985f414d971cf4b4e4b43341"
+        },
+        {
+          "op": "claim",
+          "t_start": 1866.277777936,
+          "t_end": 1866.316313355,
+          "task_id": null
+        }
+      ]
     }
   ],
   "cells": [
@@ -202,30 +277,56 @@
       "mode": "sdk",
       "callers": 1,
       "phases_ms": {
-        "create": 0.0,
-        "claim": 0.0,
+        "create": 12.678,
+        "claim": 33.143,
         "execution": 0.0,
         "settle": 0.0,
         "fetch+hash": 0.0,
-        "wall": 636527.678,
-        "unaccounted": 636527.678
+        "wall": 1189.603,
+        "unaccounted": 1143.783
       },
-      "tasks": []
+      "tasks": [
+        {
+          "task_id": "e4405b26222a4c2da173dbc5716b96ec",
+          "claim_ms": 16.997510999999577,
+          "execution_ms": null,
+          "settle_ms": null
+        },
+        {
+          "task_id": null,
+          "claim_ms": 16.145413000003828,
+          "execution_ms": null,
+          "settle_ms": null
+        }
+      ]
     },
     {
       "label": "one-caller-cli",
       "mode": "cli",
       "callers": 1,
       "phases_ms": {
-        "create": 0.0,
-        "claim": 0.0,
+        "create": 8.459,
+        "claim": 43.213,
         "execution": 0.0,
         "settle": 0.0,
         "fetch+hash": 0.0,
-        "wall": 1005.357,
-        "unaccounted": 1005.357
+        "wall": 845.395,
+        "unaccounted": 793.724
       },
-      "tasks": []
+      "tasks": [
+        {
+          "task_id": "71159d9621fe4d3e90718e6a131930e3",
+          "claim_ms": 24.40972099998362,
+          "execution_ms": null,
+          "settle_ms": null
+        },
+        {
+          "task_id": null,
+          "claim_ms": 18.802910999966116,
+          "execution_ms": null,
+          "settle_ms": null
+        }
+      ]
     },
     {
       "label": "two-caller-sdk",
@@ -233,249 +334,351 @@
       "callers": 2,
       "phases_ms": {
         "create": 0.0,
-        "claim": 0.0,
+        "claim": 73.106,
         "execution": 0.0,
         "settle": 0.0,
         "fetch+hash": 0.0,
-        "wall": 1002.934,
-        "unaccounted": 1002.934
+        "wall": 1002.319,
+        "unaccounted": 929.213
       },
-      "tasks": []
+      "tasks": [
+        {
+          "task_id": "31c373b561444d1f9355380593b0a43f",
+          "claim_ms": 43.00964300000487,
+          "execution_ms": null,
+          "settle_ms": null
+        },
+        {
+          "task_id": "3e3f24711f6a4c37aa5e644d722f9539",
+          "claim_ms": 30.096661000015956,
+          "execution_ms": null,
+          "settle_ms": null
+        }
+      ]
     },
     {
       "label": "two-caller-cli",
       "mode": "cli",
       "callers": 2,
       "phases_ms": {
-        "create": 36.95,
-        "claim": 0.0,
+        "create": 21.519,
+        "claim": 126.132,
         "execution": 0.0,
         "settle": 0.0,
         "fetch+hash": 0.0,
-        "wall": 1414.399,
-        "unaccounted": 1377.449
+        "wall": 1202.203,
+        "unaccounted": 1054.552
       },
-      "tasks": []
+      "tasks": [
+        {
+          "task_id": "cef2dbd9bd924069a17ababbab2361e2",
+          "claim_ms": 48.182940000060626,
+          "execution_ms": null,
+          "settle_ms": null
+        },
+        {
+          "task_id": null,
+          "claim_ms": 38.535419000027105,
+          "execution_ms": null,
+          "settle_ms": null
+        },
+        {
+          "task_id": "c792e942985f414d971cf4b4e4b43341",
+          "claim_ms": 39.41333900002064,
+          "execution_ms": null,
+          "settle_ms": null
+        }
+      ]
     }
   ],
   "phases_ms": {
     "one-caller-sdk": {
-      "create": 0.0,
-      "claim": 0.0,
+      "create": 12.678,
+      "claim": 33.143,
       "execution": 0.0,
       "settle": 0.0,
       "fetch+hash": 0.0,
-      "wall": 636527.678,
-      "unaccounted": 636527.678
+      "wall": 1189.603,
+      "unaccounted": 1143.783
     },
     "one-caller-cli": {
-      "create": 0.0,
-      "claim": 0.0,
+      "create": 8.459,
+      "claim": 43.213,
       "execution": 0.0,
       "settle": 0.0,
       "fetch+hash": 0.0,
-      "wall": 1005.357,
-      "unaccounted": 1005.357
+      "wall": 845.395,
+      "unaccounted": 793.724
     },
     "two-caller-sdk": {
       "create": 0.0,
-      "claim": 0.0,
+      "claim": 73.106,
       "execution": 0.0,
       "settle": 0.0,
       "fetch+hash": 0.0,
-      "wall": 1002.934,
-      "unaccounted": 1002.934
+      "wall": 1002.319,
+      "unaccounted": 929.213
     },
     "two-caller-cli": {
-      "create": 36.95,
-      "claim": 0.0,
+      "create": 21.519,
+      "claim": 126.132,
       "execution": 0.0,
       "settle": 0.0,
       "fetch+hash": 0.0,
-      "wall": 1414.399,
-      "unaccounted": 1377.449
+      "wall": 1202.203,
+      "unaccounted": 1054.552
     }
   },
   "runtime_events": [
     {
-      "task_id": "80a996aebb78433ba9e24be57a230d47",
+      "task_id": "eb2cbf3a27c3457997686fc4846877f1",
       "kind": "task.admitted",
-      "created_at": "2026-12-31T01:28:42.769+00:00"
+      "created_at": "2026-12-31T02:29:21.877+00:00"
     },
     {
-      "task_id": "a2da1626c6c54bc6845a9b66ac09bf20",
-      "kind": "task.admitted",
-      "created_at": "2026-12-31T01:48:42.720+00:00"
+      "task_id": "eb2cbf3a27c3457997686fc4846877f1",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:29:21.924+00:00"
     },
     {
-      "task_id": "6a2be4a199a342b6a99b8667749fa2d1",
-      "kind": "task.admitted",
-      "created_at": "2026-12-31T01:59:19.559+00:00"
+      "task_id": "eb2cbf3a27c3457997686fc4846877f1",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:29:22.619+00:00"
     },
     {
-      "task_id": "f24c60305453420c9626c514365e9fee",
+      "task_id": "e4405b26222a4c2da173dbc5716b96ec",
       "kind": "task.admitted",
-      "created_at": "2026-12-31T01:59:20.277+00:00"
+      "created_at": "2026-12-31T02:49:22.700+00:00"
     },
     {
-      "task_id": "dcfcf5a3e3864dfbabd8e9639f60cedc",
-      "kind": "task.admitted",
-      "created_at": "2026-12-31T01:59:20.295+00:00"
+      "task_id": "e4405b26222a4c2da173dbc5716b96ec",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:49:22.724+00:00"
     },
     {
-      "task_id": "f7f169ca3d9649378446dae8f540d5eb",
-      "kind": "task.admitted",
-      "created_at": "2026-12-31T01:59:21.470+00:00"
+      "task_id": "e4405b26222a4c2da173dbc5716b96ec",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:49:23.839+00:00"
     },
     {
-      "task_id": "235671450232476ab72742e36e8b02fc",
+      "task_id": "71159d9621fe4d3e90718e6a131930e3",
       "kind": "task.admitted",
-      "created_at": "2026-12-31T01:59:21.540+00:00"
+      "created_at": "2026-12-31T02:59:50.117+00:00"
+    },
+    {
+      "task_id": "71159d9621fe4d3e90718e6a131930e3",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:59:50.146+00:00"
+    },
+    {
+      "task_id": "71159d9621fe4d3e90718e6a131930e3",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:59:50.690+00:00"
+    },
+    {
+      "task_id": "31c373b561444d1f9355380593b0a43f",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T02:59:50.988+00:00"
+    },
+    {
+      "task_id": "3e3f24711f6a4c37aa5e644d722f9539",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T02:59:51.002+00:00"
+    },
+    {
+      "task_id": "31c373b561444d1f9355380593b0a43f",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:59:51.072+00:00"
+    },
+    {
+      "task_id": "3e3f24711f6a4c37aa5e644d722f9539",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:59:51.086+00:00"
+    },
+    {
+      "task_id": "31c373b561444d1f9355380593b0a43f",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:59:51.946+00:00"
+    },
+    {
+      "task_id": "3e3f24711f6a4c37aa5e644d722f9539",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:59:52.053+00:00"
+    },
+    {
+      "task_id": "cef2dbd9bd924069a17ababbab2361e2",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T02:59:52.147+00:00"
+    },
+    {
+      "task_id": "c792e942985f414d971cf4b4e4b43341",
+      "kind": "task.admitted",
+      "created_at": "2026-12-31T02:59:52.152+00:00"
+    },
+    {
+      "task_id": "cef2dbd9bd924069a17ababbab2361e2",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:59:52.205+00:00"
+    },
+    {
+      "task_id": "c792e942985f414d971cf4b4e4b43341",
+      "kind": "task.claimed",
+      "created_at": "2026-12-31T02:59:52.224+00:00"
+    },
+    {
+      "task_id": "cef2dbd9bd924069a17ababbab2361e2",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:59:53.054+00:00"
+    },
+    {
+      "task_id": "c792e942985f414d971cf4b4e4b43341",
+      "kind": "task.failed",
+      "created_at": "2026-12-31T02:59:53.066+00:00"
     }
   ],
   "media": [
     {
-      "path": "/tmp/ls1b-image/ls1b/actions/comfy_runner.py",
+      "path": "/root/ls1b-image/ls1b/actions/comfy_runner.py",
       "bytes": 4993,
       "sha256": "938651e0c87ecdc6acd3697a7f2331938397aa37c7ffccda9b0457d88d38956c"
     },
     {
-      "path": "/tmp/ls1b-image/ls1b/pack.yaml",
+      "path": "/root/ls1b-image/ls1b/pack.yaml",
       "bytes": 927,
       "sha256": "b804b33e8acb9d27e817d59b3394215aee2fce5b2260982ee19524edfcde2ec4"
     },
     {
-      "path": "/tmp/ls1b-image/realm/admission-state.json",
+      "path": "/root/ls1b-image/realm/admission-state.json",
       "bytes": 406,
-      "sha256": "d576bc54437722231a95c47cdf5035d1ee1af66d9308680445b02dced79f8d09"
+      "sha256": "c75c105a0d85be1facd53d17d10df13d31e6980cd3bd5c37fcff34f5ab4f8a3f"
     },
     {
-      "path": "/tmp/ls1b-image/realm/owner.lock",
+      "path": "/root/ls1b-image/realm/owner.lock",
       "bytes": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "/tmp/ls1b-image/realm/realm.sqlite3",
+      "path": "/root/ls1b-image/realm/realm.sqlite3",
       "bytes": 4096,
       "sha256": "44e9b382070d7cf97c2d422aaa250eee7edbe9a9fa39516c42c54ccea43cae81"
     },
     {
-      "path": "/tmp/ls1b-image/realm/realm.sqlite3-shm",
+      "path": "/root/ls1b-image/realm/realm.sqlite3-shm",
       "bytes": 32768,
-      "sha256": "8077f84d42a39a14b19eda83a473cf26152b0f451317e27104fcdda8f2dd1100"
+      "sha256": "2b46e5fd13ceb88a9038c6a0293f4afc5ff55300886bb75f496e12b9714c1016"
     },
     {
-      "path": "/tmp/ls1b-image/realm/realm.sqlite3-wal",
-      "bytes": 2047672,
-      "sha256": "f1fad176fc9e69802276882e107553e62e7832c9b223029331e0889d83ff607d"
+      "path": "/root/ls1b-image/realm/realm.sqlite3-wal",
+      "bytes": 2999392,
+      "sha256": "d257f2c5c683da19731fe7b7e16d9e61e25aaef131f286e189adf5760637990e"
     },
     {
-      "path": "/tmp/ls1b-image/support/catalog.json",
-      "bytes": 416,
-      "sha256": "1d3bd542b31d4616837901431f16d295b670f134cf1fe58f93e454c67426b6b5"
+      "path": "/root/ls1b-image/support/catalog.json",
+      "bytes": 417,
+      "sha256": "a9fa05cb0e71d60a26e76b8e4f9bb042112052e214ee212cb784c4d2dba3c36d"
     },
     {
-      "path": "/tmp/ls1b-image/support/catalog.json.lock",
+      "path": "/root/ls1b-image/support/catalog.json.lock",
       "bytes": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/astrid-pack-host.commit",
+      "path": "/root/ls1b-image/support/credentials/astrid-pack-host.commit",
       "bytes": 230,
-      "sha256": "96639133fe1fe2c74adfb20275fce01f33422e4a85533e5c617dc1276517d8ad"
+      "sha256": "d47946212144ac1237407f696fdc51d02df3d7510d9d302695feda8a0d002af6"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/astrid-pack-host.json",
+      "path": "/root/ls1b-image/support/credentials/astrid-pack-host.json",
       "bytes": 155,
       "sha256": "51070f9d771b955e3011799cfe55f1f1067a5c9ba8dc09c157b542ae2a253d95"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/astrid-pack-host.token",
+      "path": "/root/ls1b-image/support/credentials/astrid-pack-host.token",
       "bytes": 43,
-      "sha256": "2afbd0ee9de8699fdfe659c214d8975ca63626ce8489b5628bea3fd75fb958b9"
+      "sha256": "00c698d22ab729b1cfdbc35a3830b8e2c0e651ef55ec0d8ec2e921278eca025a"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-1.commit",
+      "path": "/root/ls1b-image/support/credentials/ls1b-host-1.commit",
       "bytes": 230,
-      "sha256": "315893e4e659326ba2962daa338d7777df7e976169325a1a27d2e2dcfd72fcb2"
+      "sha256": "29c20b4a6d49e8ba23923080b26cebb6809ed11c899db087d49202415812f3c0"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-1.json",
+      "path": "/root/ls1b-image/support/credentials/ls1b-host-1.json",
       "bytes": 150,
       "sha256": "8b8f22d97082c763485c4ce5249c4d4e69ecc32546cda7c92c3cc6f1c5eac171"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-1.token",
+      "path": "/root/ls1b-image/support/credentials/ls1b-host-1.token",
       "bytes": 43,
-      "sha256": "fdeb3f2de2b3f75601aa597d9a07a6b9852819b52e3b5bb9ada735c6f52ce4c0"
+      "sha256": "01a8ad2981a64b2314594b583a7d1b9b59b21ed8b048d63e2da1105a09521e78"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-2.commit",
+      "path": "/root/ls1b-image/support/credentials/ls1b-host-2.commit",
       "bytes": 230,
-      "sha256": "f969684e7bd1ed2d0130d47f98e5c5fc02c26e06da3ae6f26a07ac634b19b9a2"
+      "sha256": "e6eb7d74f8cf5123cee709041c9c69ff336dad1f3d9d14293d51198004031887"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-2.json",
+      "path": "/root/ls1b-image/support/credentials/ls1b-host-2.json",
       "bytes": 150,
       "sha256": "ccd43144035da9f624154cf4ca5631f950c6eb7b98a9f6f50592c1a755c91a3d"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/ls1b-host-2.token",
+      "path": "/root/ls1b-image/support/credentials/ls1b-host-2.token",
       "bytes": 43,
-      "sha256": "2e76949e31433fe86e015a50c185f20527cd04510fd01a93a2c57695a7928f0a"
+      "sha256": "feb38fcd96eeae2642c70dd662b0337284df263b33eaace9532828c73eef48ae"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/owner.commit",
+      "path": "/root/ls1b-image/support/credentials/owner.commit",
       "bytes": 230,
-      "sha256": "174a21875abd88d36eef0f869fb58d692d745ed9560ad0544e8341dca943462d"
+      "sha256": "b0989ae9f11e73454b5f5617f4d2522566854a612bbcf66c850900d921234426"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/owner.json",
+      "path": "/root/ls1b-image/support/credentials/owner.json",
       "bytes": 211,
       "sha256": "2d323bd530d99b66f18943fd5ca7b8b77c5d6ffbcb7c362da0749f43619a00d0"
     },
     {
-      "path": "/tmp/ls1b-image/support/credentials/owner.token",
+      "path": "/root/ls1b-image/support/credentials/owner.token",
       "bytes": 43,
-      "sha256": "2a1671417c23da1f0e2a7a4ac21b3fff4c8945f373e623bbfb18dd5b2ccda598"
+      "sha256": "9e5a47c3ed6ad240cb6abe43940928c4b4bdc976405f3a6831ee17d2632e5332"
     },
     {
-      "path": "/tmp/ls1b-image/support/discovery.json",
-      "bytes": 930,
-      "sha256": "653ee87c3da3ef0707f839332ea81a2748b2425ffb63dbde4101bc98962c9469"
+      "path": "/root/ls1b-image/support/discovery.json",
+      "bytes": 933,
+      "sha256": "5a46fc56675f2bcc0f758a6198d87163ae3c33104a87706e930cb7ccb1aec50b"
     },
     {
-      "path": "/tmp/ls1b-image/support/runtime-epoch-floor.json",
+      "path": "/root/ls1b-image/support/runtime-epoch-floor.json",
       "bytes": 54,
       "sha256": "18e89dba6a9b734d4f3bb89428cfa9a3f8e7d7e584d46d546ba44d9571ca4746"
     }
   ],
   "comfyui_exit": -15,
   "comfyui_log_tail": [
-    "\u001b[32m[INFO]\u001b[0m No OpenGL_accelerate module loaded: No module named 'OpenGL_accelerate'",
-    "\u001b[32m[INFO]\u001b[0m ",
-    "Import times for custom nodes:",
-    "\u001b[32m[INFO]\u001b[0m    0.0 seconds: /opt/ComfyUI/custom_nodes/websocket_image_save.py",
-    "\u001b[32m[INFO]\u001b[0m ",
-    "\u001b[32m[INFO]\u001b[0m Context impl SQLiteImpl.",
-    "\u001b[32m[INFO]\u001b[0m Will assume non-transactional DDL.",
-    "\u001b[32m[INFO]\u001b[0m Context impl SQLiteImpl.",
-    "\u001b[32m[INFO]\u001b[0m Will assume non-transactional DDL.",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade  -> 0001_assets, Initial assets schema",
-    "Revision ID: 0001_assets",
-    "Revises: None",
-    "Create Date: 2025-12-10 00:00:00",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade 0001_assets -> 0002_merge_to_asset_references, Merge AssetInfo and AssetCacheState into unified asset_references table.",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade 0002_merge_to_asset_references -> 0003_add_metadata_job_id, Add system_metadata and job_id columns to asset_references.",
-    "Change preview_id FK from assets.id to asset_references.id.",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade 0003_add_metadata_job_id -> 0004_drop_tag_type, Drop the vestigial tags.tag_type column.",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade 0004_drop_tag_type -> 0005_allow_case_sensitive_tags, Allow case-sensitive tag names.",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade 0005_allow_case_sensitive_tags -> 0006_add_loader_path, Add loader_path column to asset_references.",
-    "\u001b[32m[INFO]\u001b[0m Running upgrade 0006_add_loader_path -> 0007_record_content_split, Record/content split.",
-    "\u001b[32m[INFO]\u001b[0m Database upgraded from None to 0007_record_content_split",
-    "\u001b[32m[INFO]\u001b[0m Using RAM pressure cache.",
-    "\u001b[32m[INFO]\u001b[0m Starting server",
-    "",
-    "\u001b[32m[INFO]\u001b[0m To see the GUI go to: http://127.0.0.1:8188"
+    "Traceback (most recent call last):",
+    "  File \"/usr/local/lib/python3.11/site-packages/aiohttp/web_protocol.py\", line 577, in _handle_request",
+    "    resp = await request_handler(request)",
+    "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/usr/local/lib/python3.11/site-packages/aiohttp/web_app.py\", line 563, in _handle",
+    "    return await handler(request)",
+    "           ^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/usr/local/lib/python3.11/site-packages/aiohttp/web_middlewares.py\", line 117, in impl",
+    "    return await handler(request)",
+    "           ^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/opt/ComfyUI/middleware/cache_middleware.py\", line 27, in cache_control",
+    "    response: web.Response = await handler(request)",
+    "                             ^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/opt/ComfyUI/server.py\", line 98, in deprecation_warning",
+    "    response: web.Response = await handler(request)",
+    "                             ^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/opt/ComfyUI/server.py\", line 193, in origin_only_middleware",
+    "    response = await handler(request)",
+    "               ^^^^^^^^^^^^^^^^^^^^^^",
+    "  File \"/opt/ComfyUI/server.py\", line 1113, in post_prompt",
+    "    self.node_replace_manager.apply_replacements(prompt)",
+    "  File \"/opt/ComfyUI/app/node_replace_manager.py\", line 65, in apply_replacements",
+    "    if \"class_type\" not in node_struct or \"inputs\" not in node_struct:",
+    "       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+    "TypeError: argument of type 'int' is not iterable"
   ]
 }
