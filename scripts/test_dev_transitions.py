@@ -932,6 +932,91 @@ class DevPackVenuePairsTests(unittest.TestCase):
             repository, branch = dev._dev_merge_repository(ctx, self.MERGE, None, row)
         self.assertEqual((repository, branch), ("banodoco/poms_packs", "main"))
 
+    def test_branch_pairs_recognizes_pack_short_names(self):
+        import otto_dev as dev
+
+        ctx = SimpleNamespace(
+            repository="banodoco/astrid-dev", release=19, number=157,
+            branch_record=("Steerable-Motion: `release/19/plan-157` "
+                           "(cut from `release/19/main@29cd2d7b89`, pack PR); "
+                           "astrid-dev: `release/19/plan-157` (not yet cut)"))
+        self.assertEqual(dev._dev_branch_pairs(ctx), {
+            "banodoco/steerable-motion": "release/19/plan-157",
+            "banodoco/astrid-dev": "release/19/plan-157",
+        })
+        poms_ctx = SimpleNamespace(
+            repository="banodoco/astrid-dev", release=19, number=157,
+            branch_record="poms_packs: `release/19/plan-157`; astrid-dev: `release/19/plan-157`")
+        self.assertEqual(dev._dev_branch_pairs(poms_ctx), {
+            "banodoco/poms_packs": "release/19/plan-157",
+            "banodoco/astrid-dev": "release/19/plan-157",
+        })
+
+    def test_finding_rows_accepts_per_repo_split_cards_when_bare_row_absent(self):
+        import otto_dev as dev
+
+        r1_rt = SimpleNamespace(task_id="R1.1-runtime")
+        r1_ag = SimpleNamespace(task_id="R1.1-agent")
+        r1_6 = SimpleNamespace(task_id="R1.6")
+        ctx = SimpleNamespace(rows=[r1_rt, r1_ag, r1_6])
+        self.assertEqual(dev._dev_finding_rows(ctx, "R1.1"), [r1_rt, r1_ag])
+        self.assertEqual(dev._dev_finding_rows(ctx, "R1.6"), [r1_6])
+        with self.assertRaisesRegex(ValueError, "expected exactly one card 'R1.2'"):
+            dev._dev_finding_rows(ctx, "R1.2")
+        dup_ctx = SimpleNamespace(rows=[r1_rt, SimpleNamespace(task_id="R1.1-runtime")])
+        with self.assertRaisesRegex(ValueError, "duplicate split finding cards for 'R1.1'"):
+            dev._dev_finding_rows(dup_ctx, "R1.1")
+
+    def test_verified_review_record_reconciles_per_repo_split_findings(self):
+        import otto_dev as dev
+        from unittest import mock
+
+        head = "a" * 40
+        base = "b" * 40
+        link = "https://github.com/banodoco/astrid-dev/issues/6316#issuecomment-1"
+        ruling = "https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-2"
+        finding = {"outcome": "Fix boundary", "route": "X", "depends on": "EA-2g",
+                   "scope": "Runtime + Agent", "focused proof": "pytest", "blocking": "yes"}
+        review = SimpleNamespace(
+            task_id="R",
+            progress=(f"[x] rounds used: 1 of 1; reviewed: {base}...{head}; "
+                      f"verdict: HOLD {link}; findings: R1.1"))
+        r1_rt = SimpleNamespace(
+            task_id="R1.1-runtime", route="X", depends_on="EA-2g", scope="Runtime",
+            proof="pytest rt", progress="[x] merged " + "c" * 40,
+            outcome=f"Fix boundary (Runtime half) rescoped by {ruling}")
+        r1_ag = SimpleNamespace(
+            task_id="R1.1-agent", route="X", depends_on="EA-2g", scope="Agent",
+            proof="pytest ag", progress="[x] merged " + "d" * 40,
+            outcome=f"Fix boundary (Agent half) rescoped by {ruling}")
+        ctx = SimpleNamespace(number=125, rows=[review, r1_rt, r1_ag])
+        board = SimpleNamespace(number=6316)
+
+        with (mock.patch.object(dev, "_dev_review_row", return_value=(review, 1, 1)),
+              mock.patch.object(dev, "_dev_marked_link", return_value=link),
+              mock.patch.object(dev, "_dev_linked_comment", return_value={"body": "verdict"}),
+              mock.patch.object(dev, "_dev_verdict_document",
+                                return_value=(SimpleNamespace(run="r19"), "HOLD", [finding])),
+              mock.patch.object(dev, "_dev_board_run", return_value="r19"),
+              mock.patch.object(dev, "_dev_review_recorded_ranges",
+                                return_value=[("banodoco/astrid-runtime", base, head)]),
+              mock.patch.object(dev, "_dev_finding_rescoped",
+                                side_effect=lambda _c, r: "rescoped by" in r.outcome),
+              mock.patch.object(dev, "_dev_closed",
+                                side_effect=lambda r, _c: r.progress.startswith("[x]"))):
+            self.assertEqual(
+                dev._dev_verified_review_record(SimpleNamespace(), ctx, board, review),
+                [("banodoco/astrid-runtime", head)])
+            # Missing rescoped-by on one split part refuses.
+            r1_ag.outcome = "Fix boundary (Agent half)"
+            with self.assertRaisesRegex(ValueError, "R1.1-agent: finding card fields differ"):
+                dev._dev_verified_review_record(SimpleNamespace(), ctx, board, review)
+            # Open split part refuses even when rescoped.
+            r1_ag.outcome = f"Fix boundary (Agent half) rescoped by {ruling}"
+            r1_ag.progress = "[ ] waiting"
+            with self.assertRaisesRegex(ValueError, "R1.1-agent: finding needs a merged or declined"):
+                dev._dev_verified_review_record(SimpleNamespace(), ctx, board, review)
+
 
 class DevMergeRepositoryTransientErrorTests(unittest.TestCase):
     """A transient Dev API failure is never reported as a missing commit (#5476, RM#22/8137747536).
