@@ -462,11 +462,16 @@ class EmberRunnerTests(unittest.TestCase):
             self.assertLess(len(result["reason"]), 600)
 
     def test_native_start_message_farms_work_out_and_the_plain_one_does_not(self):
-        """Only a native author, the judge and not the typist, is told to call the unit helper."""
+        """Only a native author, the judge and not the typist, is told to call the unit helper by its
+        absolute path — the author's cwd is its task worktree, which may be another repository — and to
+        do the work itself rather than stop when that helper is absent."""
         plain = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x")
         native = ember_runner.build_task_start_message(self._cc_spec(), "h-e1", "abc", "task/32/R1.11", "32-x",
                                                        native=True)
-        for phrase in ("judge, not the typist", "`scripts/unit_helper.py`", "route N", "route X",
+        helper = f"`python3 {ember_runner.UNIT_HELPER}`"
+        self.assertTrue(ember_runner.UNIT_HELPER.is_absolute(), ember_runner.UNIT_HELPER)
+        for phrase in ("judge, not the typist", helper, "route N", "route X",
+                       "If that helper is unavailable in this workspace, do the work yourself",
                        "Review each returned diff", "name each helper call in your reply"):
             self.assertIn(phrase, native)
             self.assertNotIn(phrase, plain)

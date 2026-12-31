@@ -1393,11 +1393,17 @@ INTEGRATION_LOCAL_NOTE = ("Locally, run only the commands without `-m integratio
                           "integration suites on your pushed commit. Commit before you finish. ")
 
 # A native author judges instead of typing: its routine work goes to scripts/unit_helper.py
-# (owner, 14 Dec 2026: Opus provides judgment and Muse or GLM do the work).
+# (owner, 14 Dec 2026: Opus provides judgment and Muse or GLM do the work). Name it by absolute path:
+# the author runs with cwd set to its task worktree, which may belong to another repository with no
+# `scripts/unit_helper.py`, so a relative call finds nothing and the card silently makes no change
+# (#5476/8248700752, RM#22/8248716166). A missing helper is not a reason to stop — the author does the
+# work itself and still runs the focused tests.
+UNIT_HELPER = SCRIPTS_DIR / "unit_helper.py"
 FARM_OUT_NOTE = (
     "You are the judge, not the typist: send implementation, search, test runs and mechanical edits to "
-    "`scripts/unit_helper.py` (route N for routine work, route X for hard work), which runs one bounded "
-    "sub-task in a scratch worktree and returns its diff. Review each returned diff, apply what is right, "
+    f"`python3 {UNIT_HELPER}` (route N for routine work, route X for hard work), which runs one bounded "
+    "sub-task in a scratch worktree and returns its diff. If that helper is unavailable in this workspace, "
+    "do the work yourself. Review each returned diff, apply what is right, "
     "write yourself only what needs your judgment, and name each helper call in your reply.\n")
 
 
