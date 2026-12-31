@@ -129,3 +129,34 @@ already fetched the same secret successfully, and three direct
 `aws secretsmanager get-secret-value --secret-id omp/mycelial/providers` calls returned `ok` in ~1 s
 each while the run was in flight. The launcher's probe/retry (in this directory's `launch.sh`) is the
 workaround; the wrapper itself is shared machinery and was left untouched.
+
+## Result — 2026-12-31 image facet: NO-RESULT (harness defect, ≈USD 0.32 of T4)
+
+The 01:27Z image facet completed at 01:59Z (`raw/image.json`, 15,667 bytes) with **every cell
+unserved** — no phase was measured.
+
+`GenericPackHost` refused to start: the driver set `ASTRID_RUNTIME_DATA_ROOT` under `/tmp`
+(`/tmp/ls1b-image/astrid-data`), and the product's own guard
+(`astrid/core/execution/generic_host.py::_check_attempt_directory`) walks the base's ancestor
+chain and refuses a base whose ancestor is group/world-writable without the sticky bit:
+
+```text
+HostError: private default attempt base refused at /tmp: group/world-writable ancestor
+without sticky bit; repair ownership/permissions or remove the unsafe path before restarting
+```
+
+The Runtime admitted all four tasks (`task.admitted` events at 01:28:42Z and 01:48:42Z) but no host
+ever claimed them, so `one-caller-sdk` waited out its 600 s client timeout (`wall 636 527 ms`) and
+the later cells returned in ~1 s each. The product guard is behaving exactly as designed; the defect
+is in this throwaway harness's choice of directory.
+
+**Fix (applied in this directory).** `modal-runner.py` now runs the driver with `--out
+/root/ls1b-<facet>` (was `/tmp/ls1b-<facet>`), and `driver.py` creates that tree `mode=0o700` and
+`chmod 0700`s it, so neither the runtime data root nor any ancestor is group/world-writable.
+`/root` is owner-only in the image, so the guard passes.
+
+**Cost.** One T4 for ≈32 min ≈ USD 0.32 (image); the video facet was stopped at 02:00Z, ≈USD 0.01.
+Both inside the ≈USD 3 per-run sub-cap and the shared USD 50 window.
+
+**Not yet re-run.** A re-run with the fix needs ≈32 min (image) plus up to ≈50 min (video) of T4 and
+is left to the next tick; no phase number in this file is claimed until it is collected.

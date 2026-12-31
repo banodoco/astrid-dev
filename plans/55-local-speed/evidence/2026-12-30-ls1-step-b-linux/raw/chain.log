@@ -12,3 +12,7 @@
 --- step preflight attempt=1 exit=0 ---
 --- step image (attempt 1): omp-modal-python modal-runner.py --facet image --out raw/image.json ---
 --- credential probe ok (attempt 1) ---
+{"wrote": "raw/image.json", "bytes": 15667}
+--- step image attempt=1 exit=0 ---
+--- step video (attempt 1): omp-modal-python modal-runner.py --facet video --out raw/video.json ---
+--- credential probe ok (attempt 1) ---
