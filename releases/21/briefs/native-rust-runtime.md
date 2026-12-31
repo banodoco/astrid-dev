@@ -4,9 +4,9 @@
 **Releases:** 21
 **State:** prepared — not launched; waits on Release 20 publication and the owner's go
 **Go:** Pending — no start is authorized. The owner names the orchestrator and sends the launch after Release 20 publishes and this brief's entry gates are met. Until then the lane is read-only preparation: no branch, dispatch, migration, spend or product write.
-**Orchestrator:** not yet named; reserved for a dedicated Release 21 AWS host at launch, signing `native-rust-runtime-orchestrator` and never sharing `~/astrid/` with Release 20, Release 19 or Release 18.
-**Reviewer:** independent high-judgment route per the [review workstream](../../../agent/roles/manager/review.md): one reviewer per plan `R`, plus a pre-freeze design review of Plan 103's tenant-scoped interfaces before any implementation card starts.
-**Board:** `board: lane native-rust-runtime`, opened when the owner launches; no Lead board exists yet.
+**Orchestrator:** `native-rust-runtime-orchestrator`, route S. The owner has not named a session. Reserve a dedicated R21 host at launch and isolate its checkout and state from other releases.
+**Reviewer:** Independent GPT-6.3 Astra high for each approved RS1 and R under the [review workstream](../../../agent/roles/manager/review.md). Review 103’s interfaces before NR-2.
+**Board:** [board: lane native-rust-runtime](https://github.com/banodoco/astrid-dev/issues/6898) · [Lead board](https://github.com/banodoco/astrid-dev/issues/6896) · [Rehearsal](../evidence/scoping/preparation.md#lane-rehearsal)
 
 This brief is the orchestrator's master document ([orchestrator](../../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the native runtime lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
@@ -16,7 +16,7 @@ Astrid's workspace runs headlessly on one native Rust runtime, proved on Release
 
 - **Plan 103 replaces the Python runtime.** The workspace opens, edits, saves and recovers through the native runtime behind Plan 100's conformance ABI, with one authoritative writer, no compatibility shim and no second mutation path. Before it freezes, it defines **tenant-scoped transactional storage, object-store, auth and realtime event-replay interfaces**, so Release 22's hosted work is built directly on it.
 - **Plan 104 makes agent work provider-independent.** An admitted job survives a provider or agent process failure; another authorized agent recovers and continues it with matching receipts, proved by an ACP restart witness. `AG-4` gates on `103` and gates no cloud claim.
-- **Plan 18 Phase A lands a bounded command layer** against the qualified Release 20 Rust+WASM engine: every timeline gesture is one named command that people, agents and extensions all send, with refusals that say why. Phases B and C stay out.
+- **Plan 18 Phase A** adds a client-side pack operation, dry run, exact frame selection and one reversible commit across CLI, Python and MCP. Gesture conversion and an alternate view remain outside this lane.
 
 The Python runtime is retired only through the recorded retirement path, after the owner accepts the data-migration cutover, and a failed native start preserves the existing workspace.
 
@@ -26,35 +26,35 @@ The Python runtime is retired only through the recorded retirement path, after t
 
 | Plan | Release | Starts when | Branches |
 | --- | --- | --- | --- |
-| [103 A native authoritative workspace runtime](../../../plans/103-native-workspace-runtime/plan.md) | 21 | `NR-1` needs Plan 100's contract (frozen in Release 20). The tenant-scoped storage, object-store, auth and realtime event-replay interfaces are defined and reviewed before any implementation card starts. `NR-5` needs Release 20's `102`, and `NR-7` needs `101`. | `banodoco/astrid-runtime: release/21/plan-103`; `banodoco/astrid-agent: release/21/plan-103`; `banodoco/astrid-dev: release/21/plan-103` |
-| [104 Provider-independent agent infrastructure](../../../plans/104-provider-independent-agents/plan.md) | 21 | `AG-1` needs Plan 100's contract; `AG-4` needs `AG-3` and Plan `103`. Kept off Release 22's critical path: the hosted work consumes `103`'s interfaces, not this plan. | `banodoco/astrid-agent: release/21/plan-104`; `banodoco/astrid-runtime: release/21/plan-104`; `banodoco/astrid-dev: release/21/plan-104` |
-| [18 Extensible timeline editing](../../../plans/18-timeline-editing/plan.md) | 21 | **Phase A only**, against the qualified Release 20 Rust+WASM engine. It needs Release 20 published; Phases B (25–40 engineering days) and C stay off the critical path and are not dispatched here. | `banodoco/astrid-app: release/21/plan-18`; `banodoco/astrid-agent: release/21/plan-18`; `banodoco/astrid-runtime: release/21/plan-18`; `banodoco/astrid-dev: release/21/plan-18` |
+| [103 A native authoritative workspace runtime](../../../plans/103-native-workspace-runtime/plan.md) | 21 | `NR-1` needs Plan 100's contract (frozen in Release 20). The tenant-scoped storage, object-store, auth and realtime event-replay interfaces are defined and reviewed before NR-2. `NR-5` needs Release 20's `102`, and `NR-7` needs `101`. | `banodoco/astrid-runtime: release/21/plan-103`; `banodoco/astrid-agent: release/21/plan-103`; `banodoco/astrid-dev: release/21/plan-103` |
+| [104 Provider-independent agent infrastructure](../../../plans/104-provider-independent-agents/plan.md) | 21 | `AG-1` needs Plan 100's contract; `AG-4` needs `AG-3` and Plan `103`. Kept off Release 22's critical path: the hosted work consumes `103`'s interfaces, not this plan. | `banodoco/astrid-agent: release/21/plan-104`; `banodoco/astrid-runtime: release/21/plan-104`; `banodoco/astrid-app: release/21/plan-104`; `banodoco/astrid-dev: release/21/plan-104` |
+| [18 Extensible timeline editing](../../../plans/18-timeline-editing/plan.md) | 21 | **Phase A only**, against the qualified Release 20 Rust+WASM engine. It needs Release 20 published; Phases B (25–40 engineering days) and C stay off the critical path and are not dispatched here. | `banodoco/astrid-agent: release/21/plan-18`; `banodoco/astrid-dev: release/21/plan-18` |
 
-Plan 103 owns the runtime crate and the Python `service.py`/`store.py` retirement; Plan 104 owns the agent session/handoff seam; Plan 18 Phase A owns the command layer, App-first. `54 SP-0a`'s shared execution and receipt contract is reused as a Plan 32 conformance fixture across `103` and `105`. Sequence `103` before `104`: the runtime's interfaces are what the handoff proves against.
+Plan 103 owns the native store, task authority, watchdog, Rust writer and Python retirement. Plan 104 owns provider adapters and App session readback. Its Runtime session changes consume the landed 103 contract. Plan 18 owns Agent pack commands only. Reuse 54 SP-0a receipt fixtures in 103 and 105.
 
 ## Queue
 
 - [103 native runtime, interfaces and retirement rows](../../../plans/103-native-workspace-runtime/tasks.md)
 - [104 provider-independent session, handoff and restart rows](../../../plans/104-provider-independent-agents/tasks.md)
-- [18 named-command and gesture rows, Phase A only](../../../plans/18-timeline-editing/tasks.md)
+- [18 pack commands and frame selection, Phase A only](../../../plans/18-timeline-editing/tasks.md)
 
 ## How it runs
 
-**Option:** hosted with one [dispatcher](../../../agent/roles/dispatcher.md) for this lane. The [shared dispatch instructions](../../18/timeline-dispatch.md) govern the shared parent and each worker gate.
+**Option:** hosted with one supervised [managed dispatcher](../../../docs/task-dispatch.md#managed-projects), subject to approval. The S orchestrator owns writer identity, migration, pins and the order of integrations. No per-plan managers. Read the [handoff](../handoff.md) before activation.
 
-- **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). The lane is `prepared`: nothing starts until the owner names the orchestrator, records `**Opened:**` on [Release 21](../../21.md), confirms Release 20 has published with `102 R` and the `101` native controller, and sends the launch. Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability, and open the board with artifact hashes, product pins, pending external dependencies and the recovery owner.
-- **Dispatch.** Use the [deployer lane procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) and [routes](../../../agent/shared/run-contract.md#routing-and-bindings). Start the Plan 103 interface definition first, alone; then overlap at most three disjoint tasks across `103`, `104` and Plan 18 Phase A. Never two writers on the runtime crate, the workspace store or the Python retirement path.
+- **Start.** Follow [session setup](../../../agent/shared/workstreams/start-session.md). The lane is `prepared`: nothing starts until the owner names the orchestrator, records `**Opened:**` on [Release 21](../../21.md), confirms Release 20 has published with `102 R` and the `101` native controller, and sends the launch. Before dispatch confirm the go on main, review budget, plan readiness, run limits, actual base and branch availability, and update the existing board with artifact hashes, product pins, pending external dependencies and the recovery owner.
+- **Dispatch.** Follow the [dispatcher procedure](../../../agent/roles/orchestrator/orchestrate-dispatcher-lane.md) after the owner launches. With the R21-0 rewrites and prerequisites verified, prove one supervised admission first. NR-1, AG-1 and A0 can run together within approved capacity. FR-1 can substitute or follow when a slot opens. Serialize the CLI surface edits in FR-1 and A1–A3. NR-1 and its independent interface review precede NR-2. AG-3 can test adapters in isolation. AG-4 waits for 103.
 - **Proof.** The orchestrator verifies each focused case on the merged task tree, runs the runtime with Python and Node absent from the path, and proves the integrated candidate on the installed environment. The retirement proof is that the Python path is gone rather than bypassed. Give the release qualifier the exact pins and claims for headless operation, migration, recovery and provider failure.
-- **Reviews.** A pre-freeze design review covers Plan 103's tenant-scoped interfaces and their fit with Release 22's needs; `103 R` closes the runtime, `104 R` the restart witness, Plan 18 `R` the bounded command layer. At most one `RS1` round and at most two `R` rounds per plan, independent of the authors. Reopen affected evidence on any changed pin.
-- **Merges.** Follow the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). The orchestrator merges task branches into their plan branch; the Lead lands `103`, then `104`, then Plan 18 Phase A into `release/21/main`, with no unreviewed staging branch landing to unblock a test.
+- **Reviews.** One RS1 per plan. Review the four 103 interfaces with the R22 consumer before NR-2. Allow at most two final rounds for each of 103 and 104 and one for 18. Respect lower approved limits. Refresh affected proof when pins change.
+- **Merges.** Use the [pipeline](../../../agent/shared/pipeline.md#branches-and-pull-requests). The orchestrator integrates tasks. The Lead lands 103 before the dependent 104 integration. Phase A can land independently after its own proofs. Forward-merge the combined candidate and replay all three journeys before qualification.
 - **Check-ins.** Follow [check-ins](../../../agent/shared/workstreams/check-in.md) and the schedule below.
 
 ## Check-ins
 
 | Depth | Every | Additions | Until |
 | --- | --- | --- | --- |
-| Parent check-in | 15 min, shared parent | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
-| Programmatic dispatch | Off until the owner authorizes a worker schedule | none | — |
+| Parent check-in | 15 min after launch, parent only | Current candidate pins, next join and any recovery risk | Lane closes or pauses |
+| Programmatic dispatch | Off, schedule pending approval | Dedicated R21 host and state held by the appointed dispatcher | Stop on pause, revocation or expiry |
 | Zoom-out | off | none | — |
 
 ## Roles
@@ -62,9 +62,9 @@ Plan 103 owns the runtime crate and the Python `service.py`/`store.py` retiremen
 - **Orchestrator:** accountable for Plans 103, 104 and 18 (Phase A), signs as `native-rust-runtime-orchestrator` once the owner names it. Owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
 - **Plan boards:** opened at launch, one per plan; the lane board is `board: lane native-rust-runtime`.
 - **Dispatcher:** unassigned. Plans: 103, 104 and 18. Before activation replace with the [dispatcher](../../../agent/roles/dispatcher.md) session in backticks, its plans, proof exceptions and approved limits as read by `task ready`.
-- **Ember:** on, at most 3 workers; routing declaration only, held until the lane runs.
-- **Programmatic dispatch:** off.
-- **Reviewer:** one independent reviewer per [review](../../../agent/roles/manager/review.md); plan sense checks use `plan_judgment`, final `R` rows use `completion_reviewer`.
+- **Managed profile:** modal-v1
+- **Programmatic dispatch:** off
+- **Reviewer:** one independent GPT-6.3 Astra high reader per approved review. Record the route and the evidence. Keep authors separate.
 - **Advisor:** the chain in the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run).
 - **Owner:** retains the decisions under Owner only.
 
@@ -92,7 +92,7 @@ Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/rele
 
 - **Never slips:** one authoritative native runtime with Python and Node absent; preserved identity, history and recovery; the retirement of the Python path rather than a shim beside it; the tenant-scoped interfaces Release 22 depends on.
 - **Slips first:** Plan 18 Phase A, then `104`'s coverage beyond the restart witness. The runtime itself and its interfaces never slip.
-- **Other lanes:** Release 20's [rust-timeline-cutover](../../20/briefs/rust-timeline-cutover.md) hands over the kernel and commit contract; Release 22's [cloud-activation](../../22/briefs/cloud-activation.md) consumes this lane's interfaces; Release 18's [fixes](../../18/briefs/fixes.md) and [portable-generation](../../18/briefs/portable-generation.md) lanes may still hold shared files when this lane starts. Bring a shared change through its owner first.
+- **Other lanes:** Release 20's [rust-timeline-cutover](../../20/briefs/rust-timeline-cutover.md) hands over the kernel and commit contract; Release 22's [cloud-activation](../../22/briefs/cloud-activation.md) consumes this lane's interfaces. Recheck the [R19](../../19.md) contributions and R20 retirement ledger at opening. Bring a shared change through its owner first.
 - **CI:** reserve shared runners with the Lead. Run narrow cases locally, stagger integrated checks with other lanes and record the exact revision under test.
 
 ## Owner only
@@ -101,12 +101,12 @@ Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/rele
 
 ## Launch
 
-The owner's launch is required before anything in this lane starts: name the orchestrator, record `**Opened:**` on [Release 21](../../21.md), confirm the entry gates, then send the message. This section is the recovery pointer only.
+Read-only orientation only. Use [the role instructions](../handoff.md#orchestrator) and [the session workstream](../../../agent/shared/workstreams/start-session.md#choose-the-first-message). The owner sends the operational launch after opening and a recorded go.
 
 ```text
-Follow astrid-dev-orchestrator at “Taking this role” with releases/21/briefs/native-rust-runtime.md on banodoco/astrid-dev main. Once authorized, set or reuse the parent check-in from the Check-ins table and post STATUS now. Use the recorded mode.
+Name this chat r21-native-rust-runtime-orchestrator. Read astrid-dev-orchestrator at “Taking this role” with releases/21/briefs/native-rust-runtime.md on banodoco/astrid-dev main. Inspect #6898 and #6896. Reply here only with the applicable authority, entry evidence, first eligible work and holds. Stay read-only. Do not start a timer, dispatcher or worker.
 ```
 
 ## Status
 
-Read `python3 scripts/astrid_dev.py release status 21` and the lane board once opened. Progress lives in the linked task tables.
+Read `python3 scripts/astrid_dev.py release status 21 --cards` and the linked boards. Progress lives in the linked task tables.

@@ -6,11 +6,11 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** [Release 21 · native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) orchestrator (appointment pending). The [Release Lead](../../releases/21.md#lanes) owns scope until handoff.
 
 **Target milestone:** 0.3
 
-**Estimate:** TBD
+**Estimate:** 15–35 engineering days provisionally from the [architecture allowances](../100-language-independent-foundation/architecture.md). Re-estimate on the first pinned inventory.
 
 **Waiting on:** Plan 100 agent/worker contracts and Plan 103 native authority for final proof; independent scope/release review; preserve current ACP and skill integrations.
 
@@ -22,7 +22,7 @@
 
 ## Outcome and scope
 
-**Draft proposal — owner agreed the direction on 26 November 2026, but detailed project scope, independent challenge and release placement are pending. No implementation authorized.**
+**Proposed in [Release 21](../../releases/21.md).** The [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) lane remains prepared. The owner has authorized Lead appointments. Scope acceptance, release opening and lane launch remain separate.
 
 Give the common runtime durable agent-session identity, actor grants, project/context references, task/receipt linkage, user-visible checkpoints, cancellation and lifecycle coordination. External agents (Claude Code, Codex, local/custom) use provider adapters, CLI/SDK/MCP and the same capability discovery and typed operations. Keep provider-specific prompts, conversation data, reasoning and tool-loop implementation in adapters where appropriate. Explicitly distinguish portable project/task/checkpoint state from nonportable provider sessions or hidden reasoning. Do not promise transparent resume of arbitrary provider internals.
 
@@ -36,11 +36,11 @@ Agent astrid/chat has Node/TypeScript ACP process host, project chat, shared ses
 
 ## Sequence and readiness
 
-Inventory current chat/session/provider authority and durable versus ephemeral state; design a portable checkpoint and scoped capability contract with Plan 100; prove a CPU fake adapter and real local/reference agent where available. Integrate with Plan 103's authoritative native state; run provider termination/replacement and task settlement journeys. Do not change provider UX or add a duplicate chat store without review. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
+Inventory current chat/session/provider authority and durable versus ephemeral state; design a portable checkpoint and scoped capability contract with Plan 100; prove a CPU fake adapter and real local/reference agent where available. Integrate with Plan 103's authoritative native state; run provider termination/replacement and task settlement journeys. Do not change provider UX or add a duplicate chat store without review. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; wait for the recorded launch before starting product work.
 
 ## Interfaces and handoff
 
-Consumes Plan 100 contract, existing ACP adapters and session behavior, Plan 103 native workspace/task authority, scoped credential and permission contracts from existing plans. Produces provider adapter/session/checkpoint contract, durable recoverable session records, portable receipt-based handoff, and positive/negative integrated proof. Plan 105 may consume headless agent service, not provider-private state.
+Consumes Plan 100 contract, existing ACP adapters and session behavior, Plan 103 native workspace/task authority, scoped credential and permission contracts from existing plans. Produces provider adapter/session/checkpoint contract, durable recoverable session records, portable receipt-based handoff, and positive/negative integrated proof. Plan 105 consumes 103 directly. Provider-specific state remains private to each adapter.
 
 ## Completion
 

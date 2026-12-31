@@ -6,11 +6,11 @@
 
 **Status:** queued
 
-**Owner:** Unassigned
+**Owner:** [Release 21 · native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) orchestrator (appointment pending). The [Release Lead](../../releases/21.md#lanes) owns scope until handoff.
 
 **Target milestone:** 0.3
 
-**Estimate:** TBD
+**Estimate:** 80–180 engineering days provisionally from the [architecture allowances](../100-language-independent-foundation/architecture.md). Re-estimate on the first pinned inventory.
 
 **Waiting on:** Plan 100 conformance and ownership boundary, Plan 102 kernel/commit contract, Plan 101 native controller for distribution; independent scope/release and data migration approval.
 
@@ -22,7 +22,7 @@
 
 ## Outcome and scope
 
-**Draft proposal — owner agreed the direction on 26 November 2026, but detailed project scope, independent challenge and release placement are pending. No implementation authorized.**
+**Proposed in [Release 21](../../releases/21.md).** The [native-rust-runtime](../../releases/21/briefs/native-rust-runtime.md) lane remains prepared. The owner has authorized Lead appointments. Scope acceptance, release opening and lane launch remain separate.
 
 Implement the existing authoritative workspace Runtime in modular Rust crates: typed contracts/auth, durable project/resource store (SQLite and CAS), event/receipt ledger, task admission/leases/fencing/cancel/retry, media transfer/verification, worker coordination, permissions/credential grants, backup/restore and crash recovery. Native timeline kernel from Plan 102 is integrated by the single commit coordinator. Keep deterministic core separate from provider-specific behavior. Prefer explicit types and bounded transactions, no giant service/store translation or new language-specific extension requirement.
 
@@ -36,11 +36,11 @@ Runtime inventory ~103 Python implementation files/~3.98 MB and ~400 test files;
 
 ## Sequence and readiness
 
-After reference and interface review, build read-only project/CAS and contract smoke in isolated roots, then durable mutation, task lifecycle, auth/custody and timeline integration with incremental parity. Stage migration/adoption against copies; rehearse interruption and rollback before release qualification. Cut over only after independent full integrated parity and explicit owner approval. Remove obsolete Python daemon ownership paths when qualified; retain client/support Python modules as needed. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; do not assign to a release or start product work without a recorded run decision.
+After reference and interface review, build read-only project/CAS and contract smoke in isolated roots, then durable mutation, task lifecycle, auth/custody and timeline integration with incremental parity. Stage migration/adoption against copies; rehearse interruption and rollback before release qualification. Cut over only after independent full integrated parity and explicit owner approval. Remove obsolete Python daemon ownership paths when qualified; retain client/support Python modules as needed. The [task outline](tasks.md) is not a dispatch packet. Re-estimate after the first bounded evidence slice; wait for the recorded launch before starting product work.
 
 ## Interfaces and handoff
 
-Consumes Plan 100 versioned conformance suite and ABI, Plan 102 pinned kernel, current SQLite/CAS and backup formats, Plan 101 controller manifest/custody, accepted identity/state/credential contracts. Produces native Runtime executable(s), versioned crates, contract-compatible endpoints/clients, migration/recovery receipts and three-OS qualification with exact source/artifact IDs. Plans 104/105 consume this core. Release and data cutover are distinct owner decisions.
+Consumes Plan 100 versioned conformance suite and ABI, Plan 102 pinned kernel, current SQLite/CAS and backup formats, Plan 101 controller manifest/custody, accepted identity/state/credential contracts. Defines tenant-scoped transactions, object access, authorization and resumable event replay before implementation. Publish versioned positive and negative cases for 105 and 26 before freeze. Produces native Runtime executable(s), versioned crates, contract-compatible endpoints/clients, migration/recovery receipts and three-OS qualification with exact source/artifact IDs. Plans 104/105 consume this core. Release and data cutover are distinct owner decisions.
 
 ## Completion
 
