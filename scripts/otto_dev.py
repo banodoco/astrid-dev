@@ -5260,7 +5260,8 @@ def _dev_branch_pairs(ctx):
             repository = (ctx.repository.split("/")[0] + "/" + short[1].casefold()
                           if short and short[1] in {"astrid-dev", "astrid-agent", "astrid-app",
                                                    "astrid-runtime", "otto", "VibeComfy",
-                                                   "astrid-pinokio"} else ctx.repository)
+                                                   "astrid-pinokio", "Steerable-Motion",
+                                                   "poms_packs"} else ctx.repository)
         names = set(re.findall(r"(?<![\w/-])(?:release/\d+/plan-\d+|project/[A-Za-z0-9_.-]+)"
                                r"(?![\w/-])", chunk))
         if not names:
@@ -8494,17 +8495,36 @@ def _dev_verified_review_record(workspace, ctx, board, row):
         raise ValueError(f"{row.task_id}: recorded finding IDs differ from the linked verdict")
 
     for number, (identity, finding) in enumerate(zip(ids, findings), 1):
-        existing = _dev_task_row(ctx, identity)
         blocking = finding["blocking"].casefold() in {"yes", "blocking", "true"}
         outcome = finding["outcome"] + (" (blocking)" if blocking else " (nonblocking)")
-        recorded = (used == maximum and _dev_recorded_finding_disposition(
-            existing, number, link))
-        if not _dev_finding_reconciled(ctx, existing, finding, outcome, recorded):
-            raise ValueError(f"{identity}: finding card fields differ from the linked verdict; "
-                             f"{_DEV_RESCOPED_HINT}`{_DEV_RESCOPED_FORM}`")
-        if not _dev_closed(existing, ctx):
-            raise ValueError(f"{identity}: finding needs a merged or declined disposition")
+        for existing in _dev_finding_rows(ctx, identity):
+            recorded = (used == maximum and _dev_recorded_finding_disposition(
+                existing, number, link))
+            if not _dev_finding_reconciled(ctx, existing, finding, outcome, recorded):
+                raise ValueError(f"{existing.task_id}: finding card fields differ from the linked verdict; "
+                                 f"{_DEV_RESCOPED_HINT}`{_DEV_RESCOPED_FORM}`")
+            if not _dev_closed(existing, ctx):
+                raise ValueError(f"{existing.task_id}: finding needs a merged or declined disposition")
     return [(repository, head) for repository, _, head in ranges]
+
+
+def _dev_finding_rows(ctx, identity):
+    """The card(s) standing for a final-review finding identity.
+
+    A bare row keeps the exact-one contract. When a Lead ruling splits a multi-repository finding
+    into `<identity>-<suffix>` rows (e.g. `R1.1-runtime`, `R1.1-agent`) with no bare row left,
+    return all split parts so each must still satisfy reconciliation (`rescoped by <ruling>`) and
+    closure.
+    """
+    if any(row.task_id == identity for row in ctx.rows):
+        return [_dev_task_row(ctx, identity)]
+    parts = [row for row in ctx.rows
+             if re.fullmatch(re.escape(identity) + r"-[A-Za-z0-9._-]+", row.task_id)]
+    if not parts:
+        raise ValueError(f"expected exactly one card {identity!r}")
+    if len({row.task_id for row in parts}) != len(parts):
+        raise ValueError(f"duplicate split finding cards for {identity!r}")
+    return parts
 
 
 def _dev_release_cut(workspace, ctx, repository):
