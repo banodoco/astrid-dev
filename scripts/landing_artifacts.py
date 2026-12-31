@@ -6,8 +6,8 @@ Each reader turns one artifact file (untrusted bytes: the pull request controls 
 
 `ids` maps a test identity to `PASS` or `FAIL`; a skipped test has no identity, exactly as a skipped pytest test prints no
 id, so a test that passed on the base and is skipped now is *missing*, never quietly green. `problems` are conditions that
-mean the file shows less than the run did (a suite that failed to load, a report that does not account for its own
-totals): the evaluator treats any problem as no result. `flaky` names the ids that passed only on a retry; they count as
+mean the file shows less than the run did: a setup, collection or import error (a test that never got to run), a suite that failed to load, a report that does not account for its own totals. The evaluator treats any problem
+as no result (`missing_coverage`), so an error is never a failure the base can be said to have had. `flaky` names the ids that passed only on a retry; they count as
 `FAIL`, because a retry to green is not a pass.
 
 Formats, each verified against the real artifacts of banodoco/astrid-runtime#226, astrid-app#604 and VibeComfy#266
@@ -51,18 +51,33 @@ def parse_junit(name, data):
         root = ET.fromstring(text)
     except ET.ParseError as e:
         return {}, [f"{name}: not well-formed XML ({e})"], []
-    ids, problems = {}, []
-    for suite in root.iter("testsuite"):
-        broken = int(suite.get("errors") or 0) + int(suite.get("failures") or 0)
-        cases = list(suite.findall("testcase"))
-        shown = sum(1 for c in cases if c.find("failure") is not None or c.find("error") is not None)
-        if broken > shown:
-            _merge(ids, f"{suite.get('name') or 'suite'}::suite-error", FAIL)
+    ids, problems, errored = {}, [], []
+    suites = list(root.iter("testsuite"))
+    if not suites:
+        return {}, [f"{name}: no testsuite element"], []
+    for suite in suites:
+        cases = suite.findall("testcase")
+        shown = sum(1 for c in cases if c.find("error") is not None)
+        declared = int(suite.get("errors") or 0)
+        if declared > shown:
+            problems.append(f"{name}: suite {suite.get('name') or '?'} reports {declared} error(s), {shown} shown")
+        if suite.get("tests") is not None and int(suite.get("tests")) != len(cases):
+            problems.append(f"{name}: suite {suite.get('name') or '?'} reports {suite.get('tests')} tests but holds "
+                            f"{len(cases)} (a partial or truncated report)")
+    results = []
     for case in root.iter("testcase"):
         node = f"{case.get('classname')}::{case.get('name')}" if case.get("classname") else str(case.get("name"))
-        if case.find("skipped") is not None:
-            continue
-        _merge(ids, node, FAIL if case.find("failure") is not None or case.find("error") is not None else PASS)
+        if case.find("skipped") is None:
+            results.append((node, case.find("error") is not None, case.find("failure") is not None))
+    ran = {node for node, error, _ in results if not error}
+    for node, error, failure in results:
+        if error and node not in ran:
+            errored.append(node)  # errored before it could run (setup, collection, import): no result
+        else:
+            _merge(ids, node, FAIL if error or failure else PASS)  # an error after a recorded result is a failure
+    if errored:
+        problems.append(f"{name}: {len(errored)} test(s) errored in setup, teardown, collection or import, so they did "
+                        f"not run to a result: {', '.join(sorted(errored)[:5])}{' ...' if len(errored) > 5 else ''}")
     return ids, problems, []
 
 
@@ -72,10 +87,11 @@ def parse_vitest(name, data):
         results = report["testResults"]
     except (ValueError, KeyError, TypeError) as e:
         return {}, [f"{name}: not a Vitest JSON report ({e})"], []
-    ids, problems = {}, []
+    ids, problems, seen = {}, [], 0
     for suite in results:
         rel = _relative(suite.get("name"))
         shown = suite.get("assertionResults") or []
+        seen += len(shown)
         if suite.get("status") == "failed" and not shown:
             problems.append(f"{name}: suite {rel} failed to load, so its tests did not run")
             continue
@@ -86,7 +102,10 @@ def parse_vitest(name, data):
                 _merge(ids, f"{rel}::{a.get('fullName') or a.get('title')}", PASS if status == "passed" else FAIL)
                 failed_here = failed_here or status == "failed"
         if suite.get("status") == "failed" and not failed_here:
-            _merge(ids, f"{rel}::suite", FAIL)  # the file failed where no test shows it (a hook, a teardown)
+            problems.append(f"{name}: suite {rel} failed with no failing test (a hook or teardown error)")
+    total = report.get("numTotalTests")
+    if total is not None and total != seen:
+        problems.append(f"{name}: the report counts {total} tests but lists {seen} (a partial or truncated report)")
     return ids, problems, []
 
 

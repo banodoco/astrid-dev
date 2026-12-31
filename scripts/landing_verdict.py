@@ -10,16 +10,20 @@ through `gh api` and job logs as text; it never runs candidate code, so it needs
 
 Pass condition (agent/shared/workstreams/release.md#land-continuously, green.md 3A):
   1. Pin (repo, PR, base ref, B, H, T, policy, run ids, attempts). B is the base branch's live tip, H the PR head, T H's
-     tree. B must be an ancestor of H (else `stale_base`); a pull_request run must have tested a merge into exactly B; the
-     base evidence must be a completed push run for exactly B, never "last green" or an arbitrary older run.
+     tree. B must be an ancestor of H (else `stale_base`); every job the verdict relies on must show, in its own log, a
+     checkout of exactly H or a merge of H into exactly B; the base evidence must be completed runs for exactly B on the
+     base branch, never "last green" or an arbitrary older run. A job is read only from the workflow and trigger its
+     inventory entry names, so one trigger's skipped job never overwrites another's.
   2. Prove coverage before comparing. Against the trusted inventory (ci/required-checks.json, never the PR's): every hard
      and comparable job present with the expected count, completed (not skipped, cancelled or timed out), logs complete,
-     tests collected. Anything else is `missing_coverage` (NO-RESULT), never inherited. A run still in progress is
+     tests collected, ids named by the job's own -rA log or results artifact (no conclusion stand-in; a test that errored
+     before it ran is no result). Anything else is `missing_coverage` (NO-RESULT), never inherited. A run still in progress is
      `waiting_for_evidence`.
   3. Compare identities, not counts: per (job family, test id) `new = 0`, `unexplained missing = 0`, every hard check
      `success`, and a ceiling (ci/*-ceiling.tsv at B) only ever shrinks: a failure not on it is re-entry, and a PR that
      adds a row to it is refused. A failure the completed base also had is inherited only under the policy's recorded
-     `inherited_red` decision.
+     `inherited_red` decision (exact entries scoped to this repository and base ref), judged after coverage, freshness
+     and new failures; a test that passed on any same-commit base run is never a failure the base had.
   4. Emit one evidence record bound to the exact tuple and a compact `external_id`:
         landing-verdict/v1|repo=<owner/repo>|pr=<n>|base_ref=<ref>|base=<B>|head=<H>|tree=<T>
      whose first summary line is `verdict_reason=<ok|waiting_for_evidence|stale_base|new_failure|missing_coverage|
@@ -63,8 +67,6 @@ _SHA = r"[0-9a-f]{40}"
 EXTERNAL_ID = re.compile(rf"^{re.escape(SCHEMA)}\|repo=([\w.-]+/[\w.-]+)\|pr=(\d+)\|base_ref=([^|\s]+)"
                          rf"\|base=({_SHA})\|head=({_SHA})\|tree=({_SHA})$")
 USABLE = ("success", "failure")
-JOB_ID = "::job-conclusion"  # the one identity of a job whose result is its conclusion, or whose failure no test shows
-_COLLECTION = re.compile(r"^(ERROR collecting\b|.*\b\d+ errors? during collection\b|Interrupted: .*collection)", re.I)
 
 
 class Refusal(Exception):
@@ -119,22 +121,79 @@ def _match(entry, name):
     return re.fullmatch(entry["job"], name) is not None
 
 
-def classify_job(rp, name):
-    """The inventory entry a job belongs to; hard before comparable before aggregate before qualification_only."""
+def entry_events(policy, entry, side):
+    """The triggers a job of `entry` may be read from on one side: its own list, else (for a `scope: candidate` job, which
+    exists only on pull requests) pull_request, else the landing defaults."""
+    if side == "candidate":
+        return entry.get("candidate_events") or (["pull_request"] if entry.get("scope") == "candidate"
+                                                 else policy["landing"]["candidate_events"])
+    return entry.get("base_events") or policy["landing"]["base_events"]
+
+
+def classify_job(rp, workflow_file, name):
+    """The inventory entry a job of `workflow_file` belongs to; hard before comparable before aggregate before
+    qualification_only. A job name alone never classifies: two workflows may both have a `proof` or a `boundary`."""
     for cls in ("hard", "comparable", "aggregate", "qualification_only"):
         for entry in rp["checks"]:
-            if entry["class"] == cls and _match(entry, name):
+            if entry["class"] == cls and entry["workflow_file"] == workflow_file and _match(entry, name):
                 return entry
     return None
 
 
+DECISION_KEYS = frozenset({"repository", "base_ref", "authority", "scope"})
+
+
+def inherited_red_covers(policy, repo, base_ref):
+    """(True, None) when a recorded decision lets a failure the completed base also had stand for `repo` on `base_ref`,
+    else (False, why). The decision is a list of exact entries {repository, base_ref, authority, scope}: null, a truthy
+    string, an entry with other or missing keys, a blank field, or an entry for another repository, base ref or scope
+    never covers anything."""
+    block = policy["landing"].get("inherited_red") or {}
+    decision = block.get("decision")
+    if decision is None:
+        return False, "no inherited-red decision is recorded (landing.inherited_red.decision is null)"
+    if not isinstance(decision, list) or not decision:
+        return False, "landing.inherited_red.decision is not a list of scoped entries"
+    for entry in decision:
+        if not isinstance(entry, dict) or set(entry) != DECISION_KEYS \
+                or not all(isinstance(entry[k], str) and entry[k].strip() for k in DECISION_KEYS):
+            return False, ("an inherited-red decision entry is not exactly {repository, base_ref, authority, scope} "
+                           "with a non-blank string for each")
+    scope = "completed_base_failure"
+    if scope not in block.get("allowed_classes", ()):
+        return False, f"landing.inherited_red.allowed_classes does not allow {scope}"
+    if not any(e["repository"] == repo and e["base_ref"] == base_ref and e["scope"] == scope for e in decision):
+        return False, f"no inherited-red decision is scoped to {repo} on {base_ref} for {scope}"
+    return True, None
+
+
 # ----- reading GitHub ------------------------------------------------------------------------------------------------
 
-def read_run(gh, repo, run_id):
-    raw = cc._api(gh, f"repos/{repo}/actions/runs/{run_id}")
-    run = cc.read_run(gh, repo, run_id)
-    run.update(event=raw.get("event"), branch=raw.get("head_branch"), attempt=int(raw.get("run_attempt") or 1))
-    return run
+def _workflow_file(path):
+    return (path or "").rsplit("/", 1)[-1].split("@", 1)[0]
+
+
+def read_run(gh, repo, run_id, attempt=None):
+    """One run and its jobs as GitHub reports them: the latest attempt, or `attempt` (an earlier one, `superseded`)."""
+    root = f"repos/{repo}/actions/runs/{run_id}" + (f"/attempts/{attempt}" if attempt else "")
+    raw = cc._api(gh, root)
+    jobs, page = [], 1
+    while True:
+        got = cc._api(gh, f"{root}/jobs?per_page=100&page={page}").get("jobs", [])
+        jobs += got
+        if len(got) < 100:
+            break
+        page += 1
+    return {"id": int(raw["id"]), "name": raw.get("name"), "workflow_id": raw.get("workflow_id"),
+            "workflow_file": _workflow_file(raw.get("path")), "sha": raw["head_sha"], "status": raw.get("status"),
+            "conclusion": raw.get("conclusion"), "created": raw.get("created_at") or "", "jobs": jobs,
+            "event": raw.get("event"), "branch": raw.get("head_branch"), "attempt": int(raw.get("run_attempt") or 1),
+            "superseded": bool(attempt)}
+
+
+def _with_earlier_attempts(gh, repo, run):
+    """The run and, for a re-run, each earlier attempt of it: a same-commit pass on any of them is a witness."""
+    return [read_run(gh, repo, run["id"], n) for n in range(1, run["attempt"])] + [run]
 
 
 def _runs_for(gh, repo, sha, *, branch=None):
@@ -167,31 +226,40 @@ def _contents(gh, repo, path, ref):
 
 
 def collect(gh, policy, repo, pr, *, candidate_runs=(), base_runs=()):
-    """Everything the verdict reads, pinned: PR, B, H, T, ancestry, the two run sets and the ceilings."""
+    """Everything the verdict reads, pinned: PR, B, H, T, ancestry, the two run sets and the ceilings.
+
+    The candidate side is the newest run per (workflow, event) for H; the base side is every run of a permitted event for
+    B on the base branch, with the earlier attempts of each, because a pass on any of them is evidence the base cannot
+    be said to fail deterministically."""
     rp = repo_policy(policy, repo)
     info = cc._api(gh, f"repos/{repo}/pulls/{pr}")
     base_ref, head = info["base"]["ref"], info["head"]["sha"]
     tip = cc._api(gh, f"repos/{repo}/git/ref/heads/{base_ref}")["object"]["sha"]
     tree = cc._api(gh, f"repos/{repo}/git/commits/{head}")["tree"]["sha"]
     ahead = cc._api(gh, f"repos/{repo}/compare/{tip}...{head}")
+    files = ahead.get("files")
     facts = {"repo": repo, "pr": int(pr), "state": info.get("state"), "draft": bool(info.get("draft")),
              "base_ref": base_ref, "base": tip, "head": head, "tree": tree,
-             "ancestry": {"status": ahead.get("status"), "behind_by": int(ahead.get("behind_by") or 0)}}
+             "ancestry": {"status": ahead.get("status"), "behind_by": int(ahead.get("behind_by") or 0)},
+             # What the pull request touches; None when GitHub truncated the list (300 files), which proves nothing.
+             "changed": None if files is None or len(files) >= 300 else [f.get("filename") for f in files],
+             "pinned": {"candidate": bool(candidate_runs), "base": bool(base_runs)}}
+    events, base_events = set(policy["landing"]["candidate_events"]), set(policy["landing"]["base_events"])
+    for entry in (rp or {}).get("checks", ()):
+        events.update(entry_events(policy, entry, "candidate"))
+        base_events.update(entry_events(policy, entry, "base"))
     if candidate_runs:
         cand = [read_run(gh, repo, r) for r in candidate_runs]
     else:
-        events = policy["landing"]["candidate_events"]
         cand = [read_run(gh, repo, r["id"]) for r in _newest(
             [r for r in _runs_for(gh, repo, head) if r.get("event") in events])]
     if base_runs:
         base = [read_run(gh, repo, r) for r in base_runs]
     else:
-        allowed = set(policy["landing"]["base_events"])
-        for entry in (rp or {}).get("checks", ()):
-            allowed.update(entry.get("base_events", ()))
-        base = [read_run(gh, repo, r["id"]) for r in _newest(
-            [r for r in _runs_for(gh, repo, tip, branch=base_ref) if r.get("event") in allowed])]
-    facts.update(candidate=cand, base_runs=base)
+        base = [read_run(gh, repo, r["id"]) for r in sorted(
+            (r for r in _runs_for(gh, repo, tip, branch=base_ref) if r.get("event") in base_events),
+            key=lambda r: r["id"])]
+    facts.update(candidate=cand, base_runs=[w for run in base for w in _with_earlier_attempts(gh, repo, run)])
     ceiling = (rp or {}).get("ceiling")
     facts["ceiling"] = ({"base": _contents(gh, repo, ceiling, tip), "head": _contents(gh, repo, ceiling, head),
                          "path": ceiling} if ceiling else {"base": None, "head": None, "path": None})
@@ -200,13 +268,44 @@ def collect(gh, policy, repo, pr, *, candidate_runs=(), base_runs=()):
 
 # ----- evaluating ----------------------------------------------------------------------------------------------------
 
-def _jobs(runs):
-    """{job name: (run, job)}: each name once, from the newest run that has it (a later attempt supersedes)."""
-    out = {}
-    for run in sorted(runs, key=lambda r: (r.get("created") or "", r["id"])):
+def _live(job):
+    """A job that ran, or is running: skipped jobs and unexpanded matrix names count as absent."""
+    return job.get("conclusion") != "skipped" and "${{" not in job["name"]
+
+
+def _index(runs):
+    """({(workflow file, event): {job name: [(run, job), ...oldest first]}}, {(workflow file, event) with a run}).
+
+    A job is keyed by the workflow and trigger it ran under, never by its name alone: a pull-request run's green
+    `landing reference` and a later dispatch run's skipped one are two jobs of two intended runs, and the second must not
+    overwrite the first."""
+    idx, present = {}, set()
+    for run in sorted(runs, key=lambda r: (r.get("created") or "", r["id"], r.get("attempt", 1))):
+        key = (run["workflow_file"], run["event"])
+        present.add(key)
         for job in run["jobs"]:
-            out[job["name"]] = (run, job)
+            idx.setdefault(key, {}).setdefault(job["name"], []).append((run, job))
+    return idx, present
+
+
+def _groups(idx, entry, events):
+    """[(event, {job name: [(run, job)]})] of the live jobs of `entry`, one group per permitted trigger, in order."""
+    out = []
+    for event in events:
+        jobs = {n: lst for n, lst in idx.get((entry["workflow_file"], event), {}).items()
+                if _match(entry, n) and _live(lst[-1][1])}
+        if jobs:
+            out.append((event, jobs))
     return out
+
+
+def _choose(groups, expect):
+    """The one (event, jobs) group a comparable entry is read from: the first whose live job count is the expected one,
+    else the fullest (so the coverage blocker names the real shortfall), else (None, {})."""
+    for event, jobs in groups:
+        if not expect or len(jobs) == expect:
+            return event, jobs
+    return max(groups, key=lambda g: len(g[1])) if groups else (None, {})
 
 
 def _read_ceiling(text):
@@ -243,11 +342,23 @@ def _run_artifacts(gh, repo, run):
     return run["_artifacts"]
 
 
+def _produced_by(art, run):
+    """Why `art` is not provably this run's own upload, or None. The artifact list of a run names its producer; an
+    artifact of an earlier attempt of the same run id cannot be told from a later one, so it proves nothing."""
+    if run.get("superseded"):
+        return "an earlier attempt's artifacts are not separable from the later attempt's"
+    producer = art.get("workflow_run") or {}
+    if producer.get("id") != run["id"] or producer.get("head_sha") != run["sha"]:
+        return (f"it was produced by run {producer.get('id')} at {str(producer.get('head_sha'))[:12]}, not by run "
+                f"{run['id']} at {run['sha'][:12]}")
+    return None
+
+
 def _artifact_ids(gh, repo, run, job, entry):
     """(ids, flaky, problems, kind) read from the structured artifacts the inventory ties to this job, or None when the
-    run uploaded none for it (the log is then the evidence). An entry's `artifacts` rows are
+    run uploaded none for it. An entry's `artifacts` rows are
     {match: artifact-name regex, format, files: member glob, job: name template over match's groups}; with no `job` the
-    artifact belongs to the entry's only job."""
+    artifact belongs to the entry's only job. An artifact that is not provably this run's own upload is a problem."""
     specs = entry.get("artifacts")
     if not specs:
         return None
@@ -260,6 +371,11 @@ def _artifact_ids(gh, repo, run, job, entry):
                 continue
             if not spec.get("job") and not _match(entry, job["name"]):
                 continue
+            kinds.add(spec["format"])
+            why = _produced_by(art, run)
+            if why:
+                problems.append(f"artifact {art_name!r}: {why}")
+                continue
             try:
                 blob = gh.artifact_zip(repo, art["id"])
             except cc.GhError as e:
@@ -271,7 +387,6 @@ def _artifact_ids(gh, repo, run, job, entry):
                     ids[node] = st
             problems += [f"artifact {art_name!r}: {b}" for b in bad]
             flaky += flk
-            kinds.add(spec["format"])
     return (ids, flaky, problems, "+".join(sorted(kinds))) if kinds or problems else None
 
 
@@ -284,102 +399,169 @@ def _failing_ids(gh, repo, run, job, entry):
     return sorted(i for i, st in got[0].items() if st == bd.FAIL) if got and not got[2] else []
 
 
+def _pytest_ids(path):
+    """({id: status}, errored ids) of a -rA log. A test that errored before it could run (setup, collection, import) has
+    no result: it is listed apart and is never a failure the base can be said to have. A test that errored in teardown
+    after a PASSED or FAILED row did run: it keeps its identity and fails."""
+    rows = list(bd._result_lines(str(path)))
+    ran = {node for status, node in rows if status != "ERROR"}
+    ids, errored = {}, set()
+    for status, node in rows:
+        if status == "ERROR" and node not in ran:
+            errored.add(node)
+        elif status in ("ERROR", "FAILED"):
+            ids[node] = bd.FAIL
+        elif ids.get(node) != bd.FAIL:
+            ids[node] = bd.PASS
+    return ids, errored
+
+
 def _job_evidence(gh, repo, run, job, entry, cache_root, blockers, side):
-    """({id: status}, kind) for one job, or None after adding the blocker that keeps it from being compared."""
+    """({id: status}, kind) for one job, or None after adding the blocker that keeps it from being compared.
+
+    The ids are the job's own: from the structured artifact the inventory names for it, else from its -rA log. There is no
+    third source: a job whose tests cannot be named (no pytest output, a failure no test shows) is no result, never a
+    stand-in identity, so an incomplete job can never become a failure the base also had."""
     name = job["name"]
     where = f"{side} job {name!r} (run {run['id']})"
+
+    def refuse(detail):
+        blockers.add("missing_coverage", f"{where}: {detail}", job=name, run=run["id"])
+
     if job.get("status") != "completed" or job.get("conclusion") not in USABLE:
-        blockers.add("missing_coverage", f"{where} concluded {job.get('conclusion')!r}, not success or failure",
-                     job=name, run=run["id"])
+        refuse(f"concluded {job.get('conclusion')!r}, not success or failure")
         return None
     art = _artifact_ids(gh, repo, run, job, entry)
     if art is not None:
         ids, flaky, problems, kind = art
         for problem in problems:
-            blockers.add("missing_coverage", f"{where}: {problem}", job=name, run=run["id"])
+            refuse(problem)
         if problems:
             return None
         if not ids:
-            blockers.add("missing_coverage", f"{where}: its results artifact holds zero tests", job=name, run=run["id"])
+            refuse("its results artifact holds zero tests")
             return None
         blockers.flaky += [{"side": side, "job": name, "id": i} for i in flaky]
         if job["conclusion"] == "failure" and bd.FAIL not in ids.values():
-            ids[JOB_ID] = bd.FAIL
+            refuse("it failed but its results artifact shows no failing test (a setup, teardown or upload failure)")
+            return None
         return ids, kind
-    want = entry.get("evidence", "auto")
-    if want == "job":
-        return {JOB_ID: bd.PASS if job["conclusion"] == "success" else bd.FAIL}, "job"
     try:
         path = cc.get_log(gh, repo, run, job, cache_root)
     except cc.Refusal as e:
-        blockers.add("missing_coverage", f"{where}: {e}", job=name, run=run["id"])
+        refuse(str(e))
         return None
-    text = Path(path).read_text(errors="replace")
     if not cc._has_pytest(path):
-        if want == "pytest":
-            blockers.add("missing_coverage", f"{where} has no pytest output; it never ran its tests",
-                         job=name, run=run["id"])
-            return None
-        return {JOB_ID: bd.PASS if job["conclusion"] == "success" else bd.FAIL}, "job"
-    if any(_COLLECTION.search(bd._STAMP.sub("", raw).strip()) for raw in text.splitlines()):
-        blockers.add("missing_coverage", f"{where} has a collection error that hides tests", job=name, run=run["id"])
+        refuse("it has no pytest output and no results artifact; it never named its tests")
         return None
     if not cc._has_final(path):
-        blockers.add("missing_coverage", f"{where} has a partial log (no pytest final result line)",
-                     job=name, run=run["id"])
+        refuse("it has a partial log (no pytest final result line)")
         return None
     try:
-        ids = dict(bd.parse([str(path)]))
+        ids, errored = _pytest_ids(path)
     except (bd.TruncatedLog, OSError) as e:
-        blockers.add("missing_coverage", f"{where}: {e}", job=name, run=run["id"])
+        refuse(str(e))
+        return None
+    if errored:
+        refuse(f"{len(errored)} test(s) errored in setup, teardown or collection and did not run to a result: "
+               f"{', '.join(sorted(errored)[:5])}{' ...' if len(errored) > 5 else ''}")
         return None
     if not ids:
-        blockers.add("missing_coverage", f"{where} ran zero tests", job=name, run=run["id"])
+        refuse("it ran zero tests")
         return None
     if job["conclusion"] == "failure" and bd.FAIL not in ids.values():
-        ids[JOB_ID] = bd.FAIL  # the job failed where no test shows it (setup, teardown, a plugin): still a failure
+        refuse("it failed but its log shows no failing test (a setup, teardown or plugin failure)")
+        return None
     return ids, "pytest"
 
 
-def _provenance(gh, repo, side_name, runs, facts, cache_root, blockers, read):
-    """Every run is for the pinned sha, and every log that names what it tested names the pinned commit."""
+def _merge_heads(path):
+    """The head shas of every PR merge checkout ("HEAD is now at X Merge <head> into <base>") in a job log."""
+    return {m.group(2) for m in map(bd._MERGE_HEAD.match, bd._log_lines(path)) if m}
+
+
+def _prove(gh, repo, side, run, job, facts, cache_root, blockers, proven):
+    """The job's own log shows it checked out the pinned commit. A job's checkout is proven by that job's log alone:
+    another job's readable log in the same run says nothing about it."""
+    if job["id"] in proven:
+        return proven[job["id"]]
     B, H = facts["base"], facts["head"]
+    want = H if side == "candidate" else B
+    name = job["name"]
+    where = f"{side} job {name!r} (run {run['id']})"
+    ok = False
+    try:
+        path = cc.get_log(gh, repo, run, job, cache_root)
+    except cc.Refusal as e:
+        blockers.add("missing_coverage", f"{where}: its log cannot be read, so its checkout is unproven ({e})",
+                     job=name, run=run["id"])
+    else:
+        mine = [c for c in bd.checkouts(path) if c[0] is None or c[0].lower() == repo.lower()]
+        tested = next((c for c in mine if c[2]), mine[0] if mine else None)
+        if tested is None:
+            blockers.add("missing_coverage", f"{where}: its own log shows no checkout of {repo} "
+                         "(unverifiable provenance)", job=name, run=run["id"])
+        elif side == "candidate" and run["event"] == "pull_request" and tested[2]:
+            # The default pull_request checkout: a merge of the head into the base as it was when the run began.
+            if not bd._same_commit(tested[1], B):
+                blockers.add("stale_base", f"{where} tested a merge into {tested[1][:12]}, not the base tip {B[:12]}",
+                             job=name, run=run["id"])
+            elif H not in _merge_heads(path):
+                blockers.add("missing_coverage", f"{where} merged a head other than the pinned {H[:12]}",
+                             job=name, run=run["id"])
+            else:
+                ok = True
+        elif not bd._same_commit(tested[1], want):  # a job that checks out the head itself, or any push or dispatch job
+            blockers.add("missing_coverage", f"{where} tested {tested[1][:12]}, not {want[:12]}", job=name, run=run["id"])
+        else:
+            ok = True
+    proven[job["id"]] = ok
+    return ok
+
+
+def _check_runs(policy, rp, facts, side, runs, blockers):
+    """Run-level pins: the pinned commit, the right kind of run, and (for runs the caller chose) a workflow and trigger
+    the inventory permits on this side."""
+    want = facts["head"] if side == "candidate" else facts["base"]
+    permitted = {(e["workflow_file"], ev) for e in rp["checks"] for ev in entry_events(policy, e, side)}
     for run in runs:
-        want = H if side_name == "candidate" else B
         if run["sha"] != want:
             blockers.add("missing_coverage",
-                         f"{side_name} run {run['id']} is for {run['sha'][:12]}, not the pinned {want[:12]}"
-                         + ("" if side_name == "candidate" else " (the base evidence must be the push for exactly B)"),
+                         f"{side} run {run['id']} is for {run['sha'][:12]}, not the pinned {want[:12]}"
+                         + ("" if side == "candidate" else " (the base evidence must be the push for exactly B)"),
                          run=run["id"])
             continue
-        if side_name == "base" and run.get("event") == "pull_request":
-            blockers.add("missing_coverage", f"base run {run['id']} is a pull_request run, not a branch run",
+        if side == "base" and run["event"] == "pull_request":
+            blockers.add("missing_coverage", f"base run {run['id']} is a pull_request run, not a branch run", run=run["id"])
+        elif side == "base" and run.get("branch") != facts["base_ref"]:
+            blockers.add("missing_coverage", f"base run {run['id']} ran on {run.get('branch')!r}, not {facts['base_ref']!r}",
                          run=run["id"])
+        if facts["pinned"][side] and (run["workflow_file"], run["event"]) not in permitted:
+            blockers.add("missing_coverage", f"{side} run {run['id']} is {run['workflow_file']!r} on {run['event']!r}, "
+                         "which the inventory does not permit for this side", run=run["id"])
+
+
+def _witnessed(gh, repo, entry, lst, got, cache_root, blockers, side):
+    """`got` (the newest job's ids) with every earlier same-commit run of the job folded in: a test that passed on any
+    of them is a pass, because a base that passed it once did not deterministically fail it. An earlier run that cannot
+    be read cannot rule a pass out, so while the newest run has failures that is no result."""
+    ids, kind = got
+    for run, job in lst[:-1]:
+        if job.get("status") != "completed" or job.get("conclusion") not in USABLE:
             continue
-        stated = []
-        jobs = [j for j in run["jobs"] if j.get("status") == "completed" and cc._usable(j)]
-        for job in (jobs if run["id"] in read else jobs[:1]):
-            try:
-                path = cc.get_log(gh, repo, run, job, cache_root)
-            except cc.Refusal:
-                continue
-            tested = bd.checkouts(path)
-            if tested:
-                stated.append(next((c for c in tested if c[2]), tested[0]))
-        if jobs and not stated:
-            blockers.add("missing_coverage", f"{side_name} run {run['id']}: no job log states which commit it tested "
-                         "(unverifiable provenance)", run=run["id"])
-        for _, sha, merged in stated:
-            if side_name == "candidate" and run.get("event") == "pull_request":
-                if not merged:
-                    blockers.add("missing_coverage", f"candidate run {run['id']} is a pull_request run that did not "
-                                 "test a merge into the base", run=run["id"])
-                elif not bd._same_commit(sha, B):
-                    blockers.add("stale_base", f"candidate run {run['id']} tested a merge into {sha[:12]}, "
-                                 f"not the base tip {B[:12]}", run=run["id"])
-            elif not bd._same_commit(sha, want):
-                blockers.add("missing_coverage", f"{side_name} run {run['id']} tested {sha[:12]}, not {want[:12]}",
-                             run=run["id"])
+        earlier = _job_evidence(gh, repo, run, job, entry, cache_root, _Blockers(), side)
+        if earlier is None:
+            if bd.FAIL in ids.values():
+                blockers.add("missing_coverage", f"{side} job {job['name']!r}: an earlier same-commit run "
+                             f"({run['id']}, attempt {run.get('attempt', 1)}) cannot be read, so a pass on it cannot be "
+                             "ruled out", job=job["name"], run=run["id"])
+            continue
+        for node, status in earlier[0].items():
+            if status == bd.PASS and ids.get(node) == bd.FAIL:
+                ids[node] = bd.PASS
+            elif node not in ids:
+                ids[node] = status
+    return ids, kind
 
 
 def evaluate(gh, policy, facts, cache_root, *, shadow=False):
@@ -388,15 +570,21 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
     rp = repo_policy(policy, repo)
     blockers = _Blockers()
     B, H = facts["base"], facts["head"]
+    live_runs = lambda runs: [r for r in runs if not r.get("superseded")]
     evidence = {"schema": SCHEMA, "mode": "shadow" if shadow else "publish",
                 "tuple": {"repo": repo, "pr": facts["pr"], "base_ref": facts["base_ref"], "base_sha": B,
                           "head_sha": H, "tree_sha": facts["tree"], "policy_sha": policy_sha(policy, repo),
                           "run_ids": {"candidate": [r["id"] for r in facts["candidate"]],
-                                      "base": [r["id"] for r in facts["base_runs"]]},
+                                      "base": [r["id"] for r in live_runs(facts["base_runs"])]},
                           "attempts": {str(r["id"]): r.get("attempt", 1)
-                                       for r in facts["candidate"] + facts["base_runs"]}}}
+                                       for r in facts["candidate"] + live_runs(facts["base_runs"])},
+                          "run_meta": {str(r["id"]): {"workflow_file": r["workflow_file"], "event": r["event"],
+                                                      "created": r["created"]}
+                                       for r in facts["candidate"] + live_runs(facts["base_runs"])},
+                          "witnesses": sorted(f"{r['id']}#{r['attempt']}" for r in facts["base_runs"]
+                                              if r.get("superseded"))}}
     evidence["external_id"] = external_id(repo, facts["pr"], facts["base_ref"], B, H, facts["tree"])
-    hard, families = [], {}
+    hard, selection, untriggered = [], [], []
 
     if rp is None:
         blockers.add("authority", f"{repo} has no inventory in the landing policy")
@@ -410,7 +598,7 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
                      f"(compare: {anc['status']}, behind by {anc['behind_by']})")
 
     if rp is not None:
-        for side_name, runs in (("candidate", facts["candidate"]), ("base", facts["base_runs"])):
+        for side_name, runs in (("candidate", facts["candidate"]), ("base", live_runs(facts["base_runs"]))):
             if not runs:
                 blockers.add("waiting_for_evidence" if side_name == "candidate" else "missing_coverage",
                              "no candidate run for the pinned head yet" if side_name == "candidate"
@@ -419,64 +607,113 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
                 if run["status"] != "completed" or any(j.get("status") != "completed" for j in run["jobs"]):
                     blockers.add("waiting_for_evidence", f"{side_name} run {run['id']} is still {run['status']}",
                                  run=run["id"])
+            _check_runs(policy, rp, facts, side_name, runs, blockers)
         pending = any(b["reason"] == "waiting_for_evidence" for b in blockers.items)
-        cand_jobs, base_jobs = _jobs(facts["candidate"]), _jobs(facts["base_runs"])
-        read = set()
+        cand_idx, cand_present = _index(facts["candidate"])
+        base_idx, base_present = _index(facts["base_runs"])
+        proven = {}
 
-        # Hard checks: success on the candidate, unconditionally.
-        for entry in (e for e in rp["checks"] if e["class"] == "hard"):
-            found = [(n, j) for n, (r, j) in cand_jobs.items() if _match(entry, n)]
-            row = {"job": entry["job"], "jobs": {n: j.get("conclusion") for n, j in found}}
-            hard.append(row)
-            if not found:
-                if not entry.get("when_present") and not pending:
-                    blockers.add("missing_coverage", f"hard check {entry['job']!r} has no job on the candidate",
+        def not_triggered(entry, events, present, side_name):
+            """A path-filtered workflow that never ran on this side is not a missing job; one the pull request edits is."""
+            if not entry.get("path_filtered") or any((entry["workflow_file"], e) in present for e in events):
+                return False
+            if side_name == "candidate":
+                workflow = f".github/workflows/{entry['workflow_file']}"
+                if facts["changed"] is None or workflow in facts["changed"]:
+                    blockers.add("missing_coverage",
+                                 f"path-filtered workflow {entry['workflow_file']} did not run on the candidate, but the "
+                                 + ("pull request edits it" if facts["changed"] is not None
+                                    else "changed-file list is too long to prove the pull request leaves it alone"),
                                  job=entry["job"])
+                    return True
+            untriggered.append({"side": side_name, "workflow_file": entry["workflow_file"], "job": entry["job"]})
+            return True
+
+        # Hard checks: success on the candidate, unconditionally, from every trigger the entry permits.
+        for entry in (e for e in rp["checks"] if e["class"] == "hard"):
+            events = entry_events(policy, entry, "candidate")
+            groups = _groups(cand_idx, entry, events)
+            row = {"job": entry["job"], "workflow_file": entry["workflow_file"],
+                   "jobs": {f"{ev}:{n}": lst[-1][1].get("conclusion") for ev, jobs in groups for n, lst in jobs.items()}}
+            hard.append(row)
+            if not groups:
+                if not_triggered(entry, events, cand_present, "candidate"):
+                    continue
+                if not entry.get("when_present") and not pending:
+                    blockers.add("missing_coverage", f"hard check {entry['job']!r} ({entry['workflow_file']}) has no "
+                                 f"live job on the candidate under {events}", job=entry["job"])
                 continue
-            if entry.get("expect") and len(found) != entry["expect"] and not pending:
-                blockers.add("missing_coverage", f"hard check {entry['job']!r}: {len(found)} jobs, expected "
-                             f"{entry['expect']}", job=entry["job"])
-            for n, j in found:
-                if j.get("status") != "completed":
-                    continue
-                if j.get("conclusion") == "success":
-                    continue
-                # A genuine failure must pass on its own; a skip, cancel or timeout is no result, not a pass.
-                named = _failing_ids(gh, repo, cand_jobs[n][0], j, entry) if j.get("conclusion") == "failure" else []
-                blockers.add("hard_gate" if j.get("conclusion") == "failure" else "missing_coverage",
-                             f"hard check {n!r} concluded {j.get('conclusion')!r}"
-                             + (f"; failing: {', '.join(named[:5])}" + (" ..." if len(named) > 5 else "") if named else ""),
-                             job=n, **({"ids": named[:50]} if named else {}))
+            for ev, jobs in groups:
+                if entry.get("expect") and len(jobs) != entry["expect"] and not pending:
+                    blockers.add("missing_coverage", f"hard check {entry['job']!r}: {len(jobs)} jobs on {ev}, expected "
+                                 f"{entry['expect']}", job=entry["job"])
+                for n, lst in sorted(jobs.items()):
+                    run, j = lst[-1]
+                    if j.get("status") != "completed":
+                        continue
+                    if j.get("conclusion") == "success":
+                        if entry.get("checkout") is not False:
+                            _prove(gh, repo, "candidate", run, j, facts, cache_root, blockers, proven)
+                        continue
+                    # A genuine failure must pass on its own; a skip, cancel or timeout is no result, not a pass.
+                    named = _failing_ids(gh, repo, run, j, entry) if j.get("conclusion") == "failure" else []
+                    blockers.add("hard_gate" if j.get("conclusion") == "failure" else "missing_coverage",
+                                 f"hard check {n!r} concluded {j.get('conclusion')!r}"
+                                 + (f"; failing: {', '.join(named[:5])}" + (" ..." if len(named) > 5 else "") if named else ""),
+                                 job=n, **({"ids": named[:50]} if named else {}))
 
         # Unclassified contexts that did not succeed are unknown failing contexts: no result.
-        for side_name, jobs in (("candidate", cand_jobs), ("base", base_jobs)):
-            for n, (r, j) in jobs.items():
-                if j.get("status") == "completed" and classify_job(rp, n) is None \
-                        and j.get("conclusion") not in ("success", "skipped", "neutral"):
-                    blockers.add("missing_coverage", f"{side_name} job {n!r} is in no inventory class and concluded "
-                                 f"{j.get('conclusion')!r} (unknown failing context)", job=n)
+        for side_name, runs in (("candidate", facts["candidate"]), ("base", facts["base_runs"])):
+            for run in runs:
+                for j in run["jobs"]:
+                    if j.get("status") == "completed" and classify_job(rp, run["workflow_file"], j["name"]) is None \
+                            and j.get("conclusion") not in ("success", "skipped", "neutral"):
+                        blockers.add("missing_coverage", f"{side_name} job {j['name']!r} of {run['workflow_file']} is in "
+                                     f"no inventory class and concluded {j.get('conclusion')!r} (unknown failing context)",
+                                     job=j["name"], run=run["id"])
 
-        # Comparable checks: coverage on both sides, then identities.
+        # Comparable checks: coverage on both sides from the intended run, then identities.
         sides = {"candidate": {}, "base": {}}
         for entry in (e for e in rp["checks"] if e["class"] == "comparable"):
-            for side_name, jobs in (("candidate", cand_jobs), ("base", base_jobs)):
-                found = {n: rj for n, rj in jobs.items() if _match(entry, n)}
-                if entry.get("expect") and len(found) != entry["expect"]:
+            cand_events, base_events = entry_events(policy, entry, "candidate"), entry_events(policy, entry, "base")
+            if not_triggered(entry, cand_events, cand_present, "candidate"):
+                continue
+            chosen = {"candidate": _choose(_groups(cand_idx, entry, cand_events), entry.get("expect")),
+                      "base": _choose(_groups(base_idx, entry, base_events), entry.get("expect"))}
+            if entry.get("path_filtered") and not any((entry["workflow_file"], e) in base_present for e in base_events):
+                # The candidate ran it (else it was skipped above): the base tip has no run to compare with.
+                blockers.add("missing_coverage", f"the candidate ran path-filtered workflow {entry['workflow_file']} but "
+                             f"the base tip has no {base_events} run of it to compare with (dispatch it on the base tip)",
+                             job=entry["job"])
+                continue
+            for side_name in ("candidate", "base"):
+                event, jobs = chosen[side_name]
+                if entry.get("expect") and len(jobs) != entry["expect"]:
                     if not pending:
-                        blockers.add("missing_coverage", f"{side_name} has {len(found)} of the {entry['expect']} "
-                                     f"{entry['family']!r} jobs the inventory expects", job=entry["job"])
+                        blockers.add("missing_coverage", f"{side_name} has {len(jobs)} of the {entry['expect']} "
+                                     f"{entry['family']!r} jobs the inventory expects (in {entry['workflow_file']})",
+                                     job=entry["job"])
                     continue
-                if not found and not pending:
-                    blockers.add("missing_coverage", f"{side_name} has no {entry['family']!r} job", job=entry["job"])
-                for n, (run, job) in sorted(found.items()):
+                if not jobs:
+                    if not pending:
+                        blockers.add("missing_coverage", f"{side_name} has no {entry['family']!r} job "
+                                     f"(in {entry['workflow_file']} on {entry_events(policy, entry, side_name)})",
+                                     job=entry["job"])
+                    continue
+                selection.append({"entry": entry["job"], "family": entry["family"], "side": side_name,
+                                  "workflow_file": entry["workflow_file"], "event": event,
+                                  "runs": sorted({lst[-1][0]["id"] for lst in jobs.values()}), "jobs": len(jobs)})
+                for n, lst in sorted(jobs.items()):
+                    run, job = lst[-1]
                     if job.get("status") != "completed":
                         continue
-                    read.add(run["id"])
                     got = _job_evidence(gh, repo, run, job, entry, cache_root, blockers, side_name)
-                    if got is not None:
-                        sides[side_name][n] = (entry, got)
-        _provenance(gh, repo, "candidate", facts["candidate"], facts, cache_root, blockers, read)
-        _provenance(gh, repo, "base", facts["base_runs"], facts, cache_root, blockers, read)
+                    if got is None:
+                        continue
+                    if side_name == "base":
+                        got = _witnessed(gh, repo, entry, lst, got, cache_root, blockers, side_name)
+                    _prove(gh, repo, side_name, run, job, facts, cache_root, blockers, proven)
+                    sides[side_name][n] = (entry, got)
 
         # Identity comparison per job family (the job with shard numbers dropped, OS kept: tests move between shards).
         fam = {"candidate": {}, "base": {}}
@@ -503,7 +740,9 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
                 continue
             part = bd.sort_results({"base": fam["base"][key]}, fam["candidate"][key])
             new = sorted(part["regression"] + part["no-baseline"])
-            missing = sorted(i for i in part["missing"] if (key, i) not in explained)
+            # Any base id the candidate no longer reports is lost coverage, whether it passed or failed there: a failing
+            # test that vanished may be a failure that moved out of sight.
+            missing = sorted(i for i in set(fam["base"][key]) - set(fam["candidate"][key]) if (key, i) not in explained)
             if ceiling_base is not None:
                 fam_labels = {key, *(e["family"] for n, (e, _) in sides["candidate"].items() if cc.job_key(n) == key)}
                 on_ceiling = {i for (f, i) in ceiling_base if f in fam_labels}
@@ -518,14 +757,16 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
             if new:
                 blockers.add("new_failure", f"{len(new)} new failing id(s) in {key!r}", family=key, ids=new[:50])
             if missing:
-                blockers.add("missing_coverage", f"{len(missing)} id(s) passed on the base and are absent in {key!r} "
+                blockers.add("missing_coverage", f"{len(missing)} id(s) the base reported are absent in {key!r} "
                              "with no reviewed coverage mapping (unexplained missing)", family=key, ids=missing[:50])
             residual += [(key, i) for i in part["preexisting"] if i not in new]
-        if residual:
-            decision = policy["landing"].get("inherited_red", {})
-            if "completed_base_failure" not in decision.get("allowed_classes", ()) or not decision.get("decision"):
-                blockers.add("authority", f"{len(residual)} failure(s) the completed base also had are not covered by "
-                             "a recorded inherited-red decision", ids=[f"{f}::{i}" for f, i in residual[:50]])
+        if residual and not blockers.items:
+            # Coverage, freshness and new failures are settled first: only a clean comparison asks whether the recorded
+            # decision lets the base's own failures stand.
+            covered, why = inherited_red_covers(policy, repo, facts["base_ref"])
+            if not covered:
+                blockers.add("authority", f"{len(residual)} failure(s) the completed base also had are not covered by a "
+                             f"recorded inherited-red decision: {why}", ids=[f"{f}::{i}" for f, i in residual[:50]])
         evidence["inherited"] = [{"family": f, "id": i} for f, i in residual]
         if ceiling_base is not None and ceiling_head is not None:
             grown = sorted(ceiling_head - ceiling_base)
@@ -535,6 +776,8 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
         evidence["ceiling"] = {"path": facts["ceiling"]["path"], "enforced": ceiling_base is not None,
                                "rows": len(ceiling_base) if ceiling_base is not None else None}
     evidence["hard"] = hard
+    evidence["selection"] = selection
+    evidence["not_triggered"] = untriggered
     evidence["flaky"] = blockers.flaky
     evidence["blockers"] = blockers.items
     reason = next((r for r in PRIORITY if any(b["reason"] == r for b in blockers.items)), "ok")

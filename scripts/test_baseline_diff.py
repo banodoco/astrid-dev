@@ -203,6 +203,37 @@ class SequentialRunTests(unittest.TestCase):
         log = self.HEAD + inner + self.SUM + "PASSED tests/a.py::one\n= 1 passed in 0.2s =\n"
         self.assertEqual(self._parse(log), {"tests/a.py::one": "passed"})
 
+    def test_a_quiet_inner_run_printed_in_captured_output_is_not_the_outer_runs_result(self):
+        # astrid-agent unit shard 11/32: tests print `pytest -q` runs under "Captured stdout call"; the inner `=== PASSES ===`
+        # rule ends the captured block early and the inner "1 passed, 2 deselected" line looked like the outer's result.
+        outer = ("##[group]Run python scripts/ci/run_shard.py\n" + self.HEAD
+                 + "tests/a.py::one PASSED [ 50%]\ntests/a.py::two FAILED [100%]\n"
+                 "=================================== FAILURES ===================================\n"
+                 "____________________________ test_mixed_run ____________________________\n"
+                 "----------------------------- Captured stdout call -----------------------------\n"
+                 "Running tests/test_plain_example.py\n.   [100%]\n"
+                 "==================================== PASSES ====================================\n" + self.SUM
+                 + "PASSED tests/test_plain_example.py::test_plain\n1 passed, 2 deselected in 0.01s\n"
+                 "_____________________ test_after ______________________\n"
+                 + self.SUM + "PASSED tests/a.py::one\nFAILED tests/a.py::two - boom\n= 1 failed, 1 passed in 1.2s =\n")
+        self.assertEqual(self._parse(outer), {"tests/a.py::one": "passed", "tests/a.py::two": "failed"})
+
+    def test_a_headed_inner_session_without_ids_inside_the_outer_one_closes_only_itself(self):
+        # astrid-agent unit shards 5/8/17/24/25/27/28/30/32: an inner `test session starts` run that prints no -rA rows
+        # must not leave the outer session open and swallow its result line.
+        log = (self.HEAD + "tests/a.py::one PASSED [100%]\n" + self.HEAD + "============ 2 passed in 0.01s ============\n"
+               + self.SUM + "PASSED tests/a.py::one\n= 1 passed in 0.2s =\n")
+        self.assertEqual(self._parse(log), {"tests/a.py::one": "passed"})
+
+    def test_a_result_line_that_does_not_match_its_ids_stays_bad_input_when_nothing_follows(self):
+        log = ("##[group]Run pytest\n" + self.HEAD + "tests/a.py::one PASSED [ 50%]\ntests/a.py::two PASSED [100%]\n"
+               + self.SUM + "= 1 passed in 0.1s =\n")
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t, "x.log")
+            p.write_text(log)
+            with self.assertRaises(bd.TruncatedLog):
+                bd.parse([str(p)])
+
     def test_unmatched_sessions_or_a_cancel_line_are_truncated(self):
         for log in (self.HEAD + self.SUM + "PASSED tests/a.py::one\n= 1 passed in 0.1s =\n" + self.HEAD + "PASSED x\n",
                     "##[group]Run pytest\n" + self.SUM + "PASSED tests/a.py::one\n= 1 passed in 0.1s =\n"

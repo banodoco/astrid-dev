@@ -139,6 +139,21 @@ def _captured_lines(lines, a, b):
     return out
 
 
+def _unaccounted_nested_final(lines, begin, summary, end, stop, captured):
+    """True when a result line closing the open session at `begin` is a session a test printed inside its own output.
+
+    A test that runs pytest inside itself (`-q` prints no session header) leaves that run's section rules, summary and
+    result line in the outer run's captured output; the section rule ends the "Captured" block early, so the inner
+    result line looks like the open outer session's own. The outer's result line accounts for every test it ran; an
+    inner line does not. So a result line whose count does not match the ids read since the session opened, and that is
+    followed by a later result line that could still close the session, is nested and is not the session's end. A
+    session that has no later result line keeps this one, and the mismatch is reported as bad input (gap 2).
+    """
+    if len(set(_run_rows(lines, begin, summary, end))) == _counted_tests(lines[end]):
+        return False
+    return any(_FINAL.match(lines[k]) and k not in captured for k in range(end + 1, stop))
+
+
 def _run_spans(lines, a, b):
     """Every top-level pytest session in lines[a:b] as [(start, summary_start or None, final)], and problems.
 
@@ -159,14 +174,16 @@ def _run_spans(lines, a, b):
         if _HEADER.match(lines[i]):
             stack.append(i)
         elif _FINAL.match(lines[i]):
+            begin = stack[-1] if stack else last_end + 1
+            starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k]) and k not in captured]
+            summary = starts[-1] if starts else None
             if stack:
-                begin = stack.pop()
+                if len(stack) == 1 and _unaccounted_nested_final(lines, begin, summary, i, b, captured):
+                    continue
+                stack.pop()
                 if stack:  # an inner session printed inside an outer one
                     continue
-            else:
-                begin = last_end + 1
-            starts = [k for k in range(begin, i) if _SUMMARY.match(lines[k]) and k not in captured]
-            runs.append((begin, starts[-1] if starts else None, i))
+            runs.append((begin, summary, i))
             last_end = i
     if stack:
         problems.append(f"a pytest session from line {stack[0] + 1} has no final result line")
@@ -217,6 +234,29 @@ def _progress_lines(lines):
             yield m.group(1), lines[i - 1]
 
 
+def _run_rows(lines, begin, summary, end):
+    """[(status, node id)] one run read: its -rA summary rows, verbose progress rows and failed subtests.
+
+    The -rA summary rows are the count, kept verbatim: a test that fails in call and errors in teardown has a FAILED
+    and an ERROR row, and the result line counts both. A summary without -rA lists only failures, so a verbose progress
+    line is added only for an id the summary does not already list."""
+    got = []
+    if summary is not None:
+        for line in lines[summary + 1:end]:
+            m = _LINE.match(line)
+            if m and _is_test_id(m.group(2)):
+                got.append((m.group(1), _node_id(m.group(2))))
+    listed = {i for _, i in got}
+    got += [row for row in _progress_lines(lines[begin:end]) if row[1] not in listed]
+    seen = set()
+    for line in lines[begin:end]:
+        m = _SUBFAILED.match(line)
+        if m and line not in seen:
+            seen.add(line)
+            got.append(("FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"))
+    return got
+
+
 def _result_lines(path):
     """(status, node id) for the lines of one log that count: each of the log's own runs' summary sections and failed
     subtests (see _top_level_runs), or every line of a log with no summary section at all (bare PASSED/FAILED lines)."""
@@ -233,23 +273,7 @@ def _result_lines(path):
         raise TruncatedLog(f"{path}: " + ("; ".join(problems) or "no final result line")
                            + " (cancelled, timed out or truncated job)")
     for begin, summary, end in runs:
-        # The -rA summary rows are the count, kept verbatim: a test that fails in call and errors in teardown has a
-        # FAILED and an ERROR row, and the result line counts both. A summary without -rA lists only failures, so a
-        # verbose progress line is added only for an id the summary does not already list.
-        got = []
-        if summary is not None:
-            for line in lines[summary + 1:end]:
-                m = _LINE.match(line)
-                if m and _is_test_id(m.group(2)):
-                    got.append((m.group(1), _node_id(m.group(2))))
-        listed = {i for _, i in got}
-        got += [row for row in _progress_lines(lines[begin:end]) if row[1] not in listed]
-        seen = set()
-        for line in lines[begin:end]:
-            m = _SUBFAILED.match(line)
-            if m and line not in seen:
-                seen.add(line)
-                got.append(("FAILED", f"{m.group(1)} SUBFAILED{m.group(2)}"))
+        got = _run_rows(lines, begin, summary, end)
         rows = set(got)
         want = _counted_tests(lines[end])
         if len(rows) != want:

@@ -345,6 +345,7 @@
     },
     "sweep-runtime": {
       "inputs": [
+        ".github/workflows/publish-landing-verdict.yml",
         "ci/required-checks.json",
         "env/**",
         "scripts/ci_compare.py",
