@@ -977,9 +977,11 @@ class DevPackVenuePairsTests(unittest.TestCase):
         ruling = "https://github.com/banodoco/astrid-dev/issues/4080#issuecomment-2"
         finding = {"outcome": "Fix boundary", "route": "X", "depends on": "EA-2g",
                    "scope": "Runtime + Agent", "focused proof": "pytest", "blocking": "yes"}
+        marker = "<!-- otto:plan:125:review:R:round:1:verdict -->"
         review = SimpleNamespace(
-            task_id="R",
-            progress=(f"[x] rounds used: 1 of 1; reviewed: {base}...{head}; "
+            task_id="R", outcome="R Final review",
+            progress=(f"[x] rounds used: 1 of 1; reviewer: rev-1; "
+                      f"repository: banodoco/astrid-runtime; reviewed: {base}...{head}; "
                       f"verdict: HOLD {link}; findings: R1.1"))
         r1_rt = SimpleNamespace(
             task_id="R1.1-runtime", route="X", depends_on="EA-2g", scope="Runtime",
@@ -991,15 +993,15 @@ class DevPackVenuePairsTests(unittest.TestCase):
             outcome=f"Fix boundary (Agent half) rescoped by {ruling}")
         ctx = SimpleNamespace(number=125, rows=[review, r1_rt, r1_ag])
         board = SimpleNamespace(number=6316)
+        msg = SimpleNamespace(run="r19", from_session="rev-1", from_role="reviewer",
+                              body=f"HOLD {head}\n\n{marker}")
 
         with (mock.patch.object(dev, "_dev_review_row", return_value=(review, 1, 1)),
-              mock.patch.object(dev, "_dev_marked_link", return_value=link),
-              mock.patch.object(dev, "_dev_linked_comment", return_value={"body": "verdict"}),
-              mock.patch.object(dev, "_dev_verdict_document",
-                                return_value=(SimpleNamespace(run="r19"), "HOLD", [finding])),
+              mock.patch.object(dev, "_dev_verdict_post", return_value=({"body": msg.body}, board)),
+              mock.patch.object(dev, "_dev_verdict_document", return_value=(msg, "HOLD", [finding])),
               mock.patch.object(dev, "_dev_board_run", return_value="r19"),
-              mock.patch.object(dev, "_dev_review_recorded_ranges",
-                                return_value=[("banodoco/astrid-runtime", base, head)]),
+              mock.patch.object(dev, "_dev_marked_link", return_value=link),
+              mock.patch.object(dev, "_dev_message_link", return_value=link),
               mock.patch.object(dev, "_dev_finding_rescoped",
                                 side_effect=lambda _c, r: "rescoped by" in r.outcome),
               mock.patch.object(dev, "_dev_closed",
