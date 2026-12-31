@@ -2,8 +2,9 @@
 """LS-1 step (b) throwaway pack command: run one ComfyUI workflow and publish its media.
 
 NOT product code. The GenericPackHost (product) invokes this as the pack's command with
-argv ``<task_spec_json> <out>``. It submits the named UI workflow to the real ComfyUI
-server, waits for completion, fetches the produced media, writes it to a deterministic
+argv ``<task_spec_json> <out>``. It converts the named UI workflow to ComfyUI **API**
+format (``/prompt`` rejects UI graphs), submits it to the real ComfyUI server, waits for
+completion, fetches the produced media, writes it to a deterministic
 ``<out>/out.<ext>`` name (declared by the pack's ``path_template``, a direct leaf
 because the Runtime managed-output contract carries only a direct filename), and writes the
 universal ``<out>/manifest.json`` receipt.
@@ -20,6 +21,95 @@ import urllib.request
 from pathlib import Path
 
 COMFY = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
+
+# Roots added to sys.path so the converters resolve inside the ComfyUI image:
+# VibeComfy is vendored at /opt/VibeComfy, the ComfyUI checkout at /opt/ComfyUI.
+_API_ROOTS = ("/opt/VibeComfy", "/opt/ComfyUI")
+
+
+def _looks_like_api_graph(doc) -> bool:
+    """True when *doc* is already a ComfyUI API graph (``{node_id: {class_type, inputs}}``)."""
+    if not isinstance(doc, dict) or not doc:
+        return False
+    return all(isinstance(node, dict) and "class_type" in node for node in doc.values())
+
+
+def _canonical_prompt(api: dict) -> dict:
+    """Reduce a converter result to ComfyUI's exact API form: ``{id: {class_type, inputs}}``.
+
+    VibeComfy's normalizer attaches extra node-level evidence keys (``_ui``,
+    ``_input_provenance``, ``native_*``, ``_raw_widgets``); ComfyUI ignores them
+    but they are not part of the API prompt, so they are dropped.
+    """
+    return {
+        str(node_id): {"class_type": node["class_type"], "inputs": node.get("inputs", {})}
+        for node_id, node in api.items()
+    }
+
+
+def _schema_provider():
+    """Build a VibeComfy schema provider from the live server's ``/object_info``.
+
+    ComfyUI's ``/prompt`` rejects a node whose real input names are missing, and
+    the newer ComfyUI frontend no longer lists every widget as a node input: with
+    no schema VibeComfy's normalizer leaves those widgets as ``widget_0``/``widget_1``
+    and ComfyUI then reports "Required input is missing". The running server's
+    ``/object_info`` is the authoritative node schema, so the conversion is driven
+    by it. Returns ``None`` when VibeComfy or the server is unavailable.
+    """
+    try:
+        payload = json.loads(_get("/object_info"))
+        from vibecomfy.schema.provider import TargetSchemaProvider
+
+        return TargetSchemaProvider.from_object_info(payload, server_url=COMFY)
+    except Exception:  # noqa: BLE001 - fall back to schema-less normalization
+        return None
+
+
+def _to_api_graph(doc: dict) -> dict:
+    """Convert a UI/graph workflow document to ComfyUI API format.
+
+    ComfyUI's ``/prompt`` endpoint only accepts API-format graphs
+    (``{node_id: {"class_type": ..., "inputs": {...}}}``); posting a LiteGraph UI
+    document (keys ``last_node_id``/``nodes``/``links``) is rejected, so the
+    document is converted before submission.  A document that is already
+    API-shaped is passed through unchanged.
+
+    Preferred converter is VibeComfy's ``normalize_to_api`` (vendored at
+    ``/opt/VibeComfy``), driven by the live server's object_info schema so widget
+    values take their real input names. Falls back to schema-less normalization,
+    then to the ComfyUI ``convert_ui_to_api`` converter.
+    """
+    if _looks_like_api_graph(doc):
+        return doc
+    for root in _API_ROOTS:
+        if os.path.isdir(root) and root not in sys.path:
+            sys.path.append(root)
+    api = None
+    try:
+        from vibecomfy.ingest.normalize import normalize_to_api
+    except Exception:  # noqa: BLE001 - VibeComfy absent; use the ComfyUI converter
+        normalize_to_api = None
+    if normalize_to_api is not None:
+        schema_provider = _schema_provider()
+        attempts = []
+        if schema_provider is not None:
+            attempts.append({"schema_provider": schema_provider, "use_comfy_converter": False})
+        attempts.extend(({"use_comfy_converter": False}, {}))
+        for kwargs in attempts:
+            try:
+                candidate = normalize_to_api(doc, **kwargs)
+            except Exception:  # noqa: BLE001 - try the next converter
+                continue
+            if _looks_like_api_graph(candidate):
+                api = candidate
+                break
+    if api is None:
+        from comfy.component_model.workflow_convert import convert_ui_to_api
+        api = convert_ui_to_api(doc)
+    if not _looks_like_api_graph(api):
+        raise ValueError("workflow conversion produced no API-format nodes")
+    return _canonical_prompt(api)
 
 
 def _get(path: str) -> bytes:
@@ -59,7 +149,7 @@ def main(argv: list[str]) -> int:
     params = dict(envelope.get("spec", {}).get("params") or {})
     workflow_path = params["workflow"]
     ext = str(params.get("ext", "png")).lstrip(".")
-    workflow = json.loads(Path(workflow_path).read_text(encoding="utf-8"))
+    workflow = _to_api_graph(json.loads(Path(workflow_path).read_text(encoding="utf-8")))
     _apply_overrides(workflow, params)
 
     t_submit = time.perf_counter()

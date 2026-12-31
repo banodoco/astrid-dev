@@ -48,6 +48,85 @@ WAN_FILES = {
 }
 _WAN_BASE = f"https://huggingface.co/{WAN_REPO}/resolve/{WAN_REVISION}/split_files"
 
+# CPU-only proof (run by preflight) that a UI workflow actually converts to a
+# ComfyUI API graph inside the built image. Boots ComfyUI on CPU so its live
+# /object_info schema names every widget, runs the harness's OWN conversion
+# function (comfy_runner._to_api_graph) for both workflows, asserts each is a
+# non-empty API graph with no unnamed widget_N inputs, and has ComfyUI validate
+# the converted image prompt via /prompt. Any failure here means a GPU facet
+# would fail the same way, so it is caught before any GPU is spent.
+_CONVERSION_CHECK = r'''
+import importlib.util, json, os, subprocess, sys, time, urllib.request
+
+COMFY = "http://127.0.0.1:8188"
+os.environ["COMFY_URL"] = COMFY
+
+
+def _get(path):
+    with urllib.request.urlopen(COMFY + path, timeout=30) as resp:
+        return resp.read()
+
+
+def _post(path, payload):
+    req = urllib.request.Request(COMFY + path, data=json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return json.loads(resp.read())
+
+
+log = open("/tmp/preflight-comfyui.log", "wb")
+server = subprocess.Popen(
+    [sys.executable, "/opt/ComfyUI/main.py", "--cpu", "--listen", "127.0.0.1", "--port", "8188"],
+    stdout=log, stderr=subprocess.STDOUT,
+)
+try:
+    info = None
+    deadline = time.time() + 300
+    while time.time() < deadline:
+        if server.poll() is not None:
+            raise SystemExit("ComfyUI exited rc=%s\n%s"
+                             % (server.returncode, open("/tmp/preflight-comfyui.log").read()[-2000:]))
+        try:
+            info = json.loads(_get("/object_info"))
+            break
+        except Exception:
+            time.sleep(2)
+    assert info, "ComfyUI /object_info never became ready"
+
+    spec = importlib.util.spec_from_file_location("ls1b_comfy_runner", "/opt/ls1b/comfy_runner.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+
+    summary = {"object_info_classes": len(info)}
+    prompts = {}
+    for name, path in (("image", "/opt/ls1b/workflow-sd15.json"),
+                       ("video", "/opt/ls1b/workflow-wan21-t2v.json")):
+        doc = json.loads(open(path, encoding="utf-8").read())
+        api = runner._to_api_graph(doc)
+        assert isinstance(api, dict) and api, name + ": empty API graph"
+        for nid, node in api.items():
+            assert set(node) == {"class_type", "inputs"}, (name, nid, sorted(node))
+            assert isinstance(node["inputs"], dict), (name, nid)
+        leaks = sorted({key for n in api.values() for key in n["inputs"] if key.startswith("widget_")})
+        assert not leaks, name + ": unnamed widget inputs " + str(leaks)
+        classes = sorted({n["class_type"] for n in api.values()})
+        summary[name] = {"nodes": len(api), "sample_class_types": classes[:6],
+                         "unnamed_widget_inputs": leaks}
+        prompts[name] = api
+
+    runner._apply_overrides(prompts["image"], {"prompt": "a red cube on a white table", "seed": 1234})
+    reply = _post("/prompt", {"prompt": prompts["image"], "client_id": "ls1b-preflight"})
+    assert reply.get("prompt_id"), reply
+    summary["prompt_accepted"] = True
+    print(json.dumps(summary))
+finally:
+    server.terminate()
+    try:
+        server.wait(timeout=15)
+    except Exception:
+        server.kill()
+'''
+
 _common = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("git", "curl", "ffmpeg", "libgl1", "libglib2.0-0")
@@ -95,6 +174,10 @@ image = (
     .add_local_file(os.path.join(HERE, "caller.py"), "/opt/ls1b/caller.py", copy=True)
     .add_local_file(os.path.join(HERE, "comfy_runner.py"), "/opt/ls1b/comfy_runner.py", copy=True)
     .add_local_file(os.path.join(HERE, "workflow-sd15.json"), "/opt/ls1b/workflow-sd15.json", copy=True)
+    # Both workflows are staged here (not just the image one) so the CPU preflight
+    # can prove the UI->API conversion for BOTH inside the built image.
+    .add_local_file(os.path.join(HERE, "workflow-wan21-t2v.json"),
+                    "/opt/ls1b/workflow-wan21-t2v.json", copy=True)
 )
 
 video_image = (
@@ -134,6 +217,16 @@ def preflight() -> str:
         report["comfyui_revision"] = Path("/opt/comfyui-revision.txt").read_text().strip()
         report["vibecomfy_revision"] = Path("/opt/vibecomfy-revision.txt").read_text().strip()
         report["astrid_runtime_revision"] = Path("/opt/astrid-runtime-revision.txt").read_text().strip()
+        # CPU-only conversion proof: the harness POSTs a UI workflow to ComfyUI's
+        # /prompt, which only accepts API-format graphs, so the UI->API conversion
+        # MUST work inside the built image. Prove it here (no GPU) for BOTH
+        # workflows before any GPU facet runs, so a broken conversion can never
+        # burn GPU time again.
+        conv = subprocess.run([sys.executable, "-c", _CONVERSION_CHECK],
+                              capture_output=True, text=True)
+        report["conversion_rc"] = conv.returncode
+        report["conversion"] = conv.stdout.strip()
+        report["conversion_stderr_tail"] = conv.stderr.strip().splitlines()[-25:]
     except BaseException:  # noqa: BLE001
         report["error"] = traceback.format_exc()
     text = json.dumps(report, indent=2)
