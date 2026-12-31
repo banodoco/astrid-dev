@@ -13,16 +13,23 @@ re-verified rather than trusted:
   - the conclusion is the literal `success` only when `verdict_reason` is `ok` and no blocker remains; every other result
     is `failure`. Never `neutral`, `skipped`, `cancelled` or `action_required`, and never a `success` for missing proof;
   - the pin is re-read just before posting: if the pull request's head or the base tip moved, or the pull request closed,
-    the verdict is posted as a `stale_base` failure on the evidence's head, never as the success it recorded.
+    the verdict is posted as a `stale_base` failure on the evidence's head, never as the success it recorded;
+  - the protected policy is re-read from the policy repository's protected branch (default banodoco/astrid-dev `main`): a
+    policy that is no longer the one the evidence was bound to is an `authority` failure;
+  - the runs are re-read: a run of the evidence that was re-run (a later attempt), or a newer run of the same workflow and
+    trigger for the same commit, supersedes the evidence, which is posted as a `waiting_for_evidence` failure so the
+    gate is evaluated again rather than a stale answer standing.
 
 The check run's name is `landing / no-regressions`, its `external_id` the tuple's binding string, and the first line of
 `output.summary` the machine header `verdict_reason=<reason>`; the Lead broker verifies the App identity, that string and
-the head before it merges. `--shadow` prints the exact request body and posts nothing. Exit 0: published (or printed).
-1: refused or the post failed.
+the head before it merges. A `success` check run's summary therefore begins `verdict_reason=ok`. `--shadow` prints the exact
+request body and posts nothing. Exit 0: published (or printed). 1: refused or the post failed.
 """
 import argparse
+import base64
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -61,9 +68,12 @@ def verify_evidence(evidence):
         bound = lv.external_id(t["repo"], t["pr"], t["base_ref"], t["base_sha"], t["head_sha"], t["tree_sha"])
     except (KeyError, ValueError, TypeError) as e:
         raise Refused(f"evidence tuple is incomplete: {e}")
-    for key in ("policy_sha", "run_ids", "attempts"):
+    for key in ("policy_sha", "run_ids", "attempts", "run_meta"):
         if not t.get(key):
             raise Refused(f"evidence tuple lacks {key}")
+    evidenced = {str(r) for ids in t["run_ids"].values() for r in ids}
+    if evidenced != set(t["attempts"]) or evidenced != set(t["run_meta"]):
+        raise Refused("evidence run ids, attempts and run metadata do not describe the same runs")
     if evidence.get("external_id") != bound:
         raise Refused("external_id does not match the evidence tuple")
     if evidence.get("evidence_sha256") != lv.digest({k: v for k, v in evidence.items() if k != "evidence_sha256"}):
@@ -78,12 +88,14 @@ def verify_evidence(evidence):
 
 
 def payload(evidence, *, drifted=None):
-    """The check-run request body. A drifted pin turns any record into a `stale_base` failure."""
+    """The check-run request body. A drifted pin, policy or run set turns any record into a failure for that reason
+    (`drifted` is `(verdict_reason, detail)`)."""
     t = evidence["tuple"]
     if drifted:
-        reason, conclusion = "stale_base", "failure"
+        reason, detail = drifted
+        conclusion = "failure"
         text = "\n".join([f"verdict_reason={reason}", "conclusion=failure",
-                          f"evidence_sha256={evidence['evidence_sha256']}", "", f"- stale_base: {drifted}"])
+                          f"evidence_sha256={evidence['evidence_sha256']}", "", f"- {reason}: {detail}"])
     else:
         reason, conclusion = evidence["verdict_reason"], evidence["conclusion"]
         text = lv.summary_text(evidence)
@@ -94,26 +106,77 @@ def payload(evidence, *, drifted=None):
             "output": {"title": title, "summary": text}}
 
 
-def current_drift(api, t):
-    """Why the evidence no longer describes the pull request, or None when it still does."""
-    pr = api.get(f"repos/{t['repo']}/pulls/{t['pr']}")
-    if pr.get("state") != "open":
-        return f"pull request #{t['pr']} is {pr.get('state')}"
-    if pr["head"]["sha"] != t["head_sha"]:
-        return f"head moved to {pr['head']['sha'][:12]} (evaluated {t['head_sha'][:12]})"
-    if pr["base"]["ref"] != t["base_ref"]:
-        return f"base ref is {pr['base']['ref']!r} (evaluated {t['base_ref']!r})"
-    tip = api.get(f"repos/{t['repo']}/git/ref/heads/{t['base_ref']}")["object"]["sha"]
-    if tip != t["base_sha"]:
-        return f"base tip moved to {tip[:12]} (evaluated {t['base_sha'][:12]})"
+def _policy_drift(api, t, policy_source):
+    repo, ref = policy_source
+    got = api.get(f"repos/{repo}/contents/ci/required-checks.json?ref={ref}")
+    try:
+        policy = json.loads(base64.b64decode(got["content"]))
+        current = lv.policy_sha(policy, t["repo"])
+    except (KeyError, ValueError, TypeError) as e:
+        return ("authority", f"the protected policy {repo}@{ref} cannot be read ({e})")
+    if current != t["policy_sha"]:
+        return ("authority", f"the protected policy {repo}@{ref} is no longer the one evaluated "
+                f"(now {current[:12]}, evaluated {t['policy_sha'][:12]})")
     return None
 
 
-def publish(api, evidence, *, shadow=False):
+def _runs_drift(api, t):
+    for side, sha in (("candidate", t["head_sha"]), ("base", t["base_sha"])):
+        q = f"repos/{t['repo']}/actions/runs?head_sha={sha}&per_page=100"
+        if side == "base":
+            q += f"&branch={t['base_ref']}"
+        listing = api.get(q).get("workflow_runs", [])
+        evidenced = {int(r) for r in t["run_ids"][side]}
+        current = {int(r["id"]): r for r in listing}
+        for rid in sorted(evidenced):
+            run = current.get(rid) or api.get(f"repos/{t['repo']}/actions/runs/{rid}")
+            if int(run.get("run_attempt") or 1) != t["attempts"][str(rid)]:
+                return ("waiting_for_evidence", f"{side} run {rid} was re-run (attempt {t['attempts'][str(rid)]} "
+                        f"evaluated, attempt {run.get('run_attempt')} now)")
+        for run in listing:
+            if int(run["id"]) in evidenced:
+                continue
+            file = (run.get("path") or "").rsplit("/", 1)[-1].split("@", 1)[0]
+            for rid in evidenced:
+                meta = t["run_meta"][str(rid)]
+                if (meta["workflow_file"], meta["event"]) == (file, run.get("event")) \
+                        and (run.get("created_at") or "", int(run["id"])) > (meta["created"], rid):
+                    return ("waiting_for_evidence", f"{side} run {run['id']} ({file}, {run.get('event')}) is newer than "
+                            f"the evaluated run {rid}")
+    return None
+
+
+def current_drift(api, t, policy_source=None):
+    """`(verdict_reason, detail)` for why the evidence no longer describes the pull request, or None when it still does:
+    the pin moved (`stale_base`), the protected policy changed (`authority`), or a run of the evidence was superseded
+    (`waiting_for_evidence`)."""
+    pr = api.get(f"repos/{t['repo']}/pulls/{t['pr']}")
+    if pr.get("state") != "open":
+        return ("stale_base", f"pull request #{t['pr']} is {pr.get('state')}")
+    if pr["head"]["sha"] != t["head_sha"]:
+        return ("stale_base", f"head moved to {pr['head']['sha'][:12]} (evaluated {t['head_sha'][:12]})")
+    if pr["base"]["ref"] != t["base_ref"]:
+        return ("stale_base", f"base ref is {pr['base']['ref']!r} (evaluated {t['base_ref']!r})")
+    tip = api.get(f"repos/{t['repo']}/git/ref/heads/{t['base_ref']}")["object"]["sha"]
+    if tip != t["base_sha"]:
+        return ("stale_base", f"base tip moved to {tip[:12]} (evaluated {t['base_sha'][:12]})")
+    return _policy_drift(api, t, policy_source or default_policy_source()) or _runs_drift(api, t)
+
+
+def default_policy_source():
+    """The protected policy: this repository's default branch, wherever the publisher runs."""
+    return (os.environ.get("LANDING_POLICY_REPO", "banodoco/astrid-dev"), os.environ.get("LANDING_POLICY_REF", "main"))
+
+
+def publish(api, evidence, *, shadow=False, policy_source=None):
     t = verify_evidence(evidence)
-    body = payload(evidence, drifted=current_drift(api, t))
+    body = payload(evidence, drifted=current_drift(api, t, policy_source))
     if body["conclusion"] not in ("success", "failure"):
         raise Refused("only success or failure is ever published")
+    first = body["output"]["summary"].split("\n", 1)[0]
+    reason = first.removeprefix("verdict_reason=")
+    if not first.startswith("verdict_reason=") or reason not in lv.REASONS or (reason == "ok") != (body["conclusion"] == "success"):
+        raise Refused(f"the summary must begin with the verdict_reason of the conclusion, not {first!r}")
     if shadow:
         return body
     api.post(f"repos/{t['repo']}/check-runs", body)
@@ -124,13 +187,17 @@ def main(argv=None, api=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--evidence", required=True, metavar="FILE")
     ap.add_argument("--shadow", action="store_true", help="print the request body; post nothing")
+    ap.add_argument("--policy-repo", help="repository holding the protected policy (default $LANDING_POLICY_REPO or banodoco/astrid-dev)")
+    ap.add_argument("--policy-ref", help="its protected ref (default $LANDING_POLICY_REF or main)")
     try:
         args = ap.parse_args(argv)
     except SystemExit as e:
         return 1 if e.code else 0
     try:
         evidence = json.loads(Path(args.evidence).read_text())
-        body = publish(api or Api(), evidence, shadow=args.shadow)
+        source = default_policy_source()
+        source = (args.policy_repo or source[0], args.policy_ref or source[1])
+        body = publish(api or Api(), evidence, shadow=args.shadow, policy_source=source)
     except (Refused, OSError, ValueError, lv.cc.GhError, KeyError) as e:
         print(f"publish landing verdict: refused: {e}", file=sys.stderr)
         return 1

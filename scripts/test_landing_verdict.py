@@ -36,19 +36,21 @@ POLICY = {
     "version": 2,
     "landing": {"check": lv.CHECK_NAME, "wire": lv.SCHEMA, "branches": ["^release/[0-9]+/main$"],
                 "candidate_events": ["pull_request", "push", "workflow_dispatch"], "base_events": ["push"],
-                "inherited_red": {"allowed_classes": ["completed_base_failure"], "decision": "R19 Step 0"}},
+                "inherited_red": {"allowed_classes": ["completed_base_failure"],
+                                  "decision": [{"repository": "o/r", "base_ref": "release/19/main",
+                                                "authority": "R19 Step 0", "scope": "completed_base_failure"}]}},
     "repositories": {REPO: {"ceiling": "ci/ceiling.tsv", "explained_missing": [], "checks": [
-        {"class": "hard", "job": "fast checks"},
-        {"class": "hard", "job": "landing reference", "scope": "candidate"},
-        {"class": "comparable", "job": r"unit shard [0-9]+ / 2 \(ubuntu-latest\)", "family": "unit", "expect": 2,
-         "evidence": "pytest"},
-        {"class": "comparable", "job": "chat", "family": "chat", "expect": 1, "evidence": "auto"},
-        {"class": "aggregate", "job": "unit"},
-        {"class": "qualification_only", "job": "darwin native"}]}},
+        {"class": "hard", "workflow_file": "ci.yml", "job": "fast checks"},
+        {"class": "hard", "workflow_file": "ci.yml", "job": "landing reference", "scope": "candidate", "checkout": False},
+        {"class": "comparable", "workflow_file": "ci.yml", "job": r"unit shard [0-9]+ / 2 \(ubuntu-latest\)",
+         "family": "unit", "expect": 2, "evidence": "pytest"},
+        {"class": "comparable", "workflow_file": "ci.yml", "job": "chat", "family": "chat", "expect": 1, "evidence": "auto"},
+        {"class": "aggregate", "workflow_file": "ci.yml", "job": "unit"},
+        {"class": "qualification_only", "workflow_file": "ci.yml", "job": "darwin native"}]}},
 }
 
 
-def pytest_log(passed=(), failed=(), *, merge=None, push=None, final=True, collection=False):
+def pytest_log(passed=(), failed=(), *, merge=None, push=None, final=True, errored=()):
     """A GitHub job log: its checkout (`merge=(head, base)` for a PR merge, `push=sha` otherwise) and a pytest -rA run."""
     rows = ["Syncing repository: " + REPO, "##[group]Checking out the ref"]
     if merge:
@@ -56,13 +58,12 @@ def pytest_log(passed=(), failed=(), *, merge=None, push=None, final=True, colle
     elif push:
         rows += ["[command]/usr/bin/git log -1 --format=%H", push]
     rows += ["##[group]Run pytest", "============================= test session starts =============================="]
-    if collection:
-        rows.append("ERROR collecting tests/test_x.py")
     rows += [f"{t} PASSED [ 50%]" for t in passed] + [f"{t} FAILED [100%]" for t in failed]
     rows.append("=========================== short test summary info ============================")
     rows += [f"FAILED {t} - assert" for t in failed]
+    rows += [f"ERROR {t} - fixture" for t in errored]
     if final:
-        rows.append(f"= {len(failed)} failed, {len(passed)} passed in 1.00s =")
+        rows.append(f"= {len(failed)} failed, {len(passed)} passed{f', {len(errored)} errors' if errored else ''} in 1.00s =")
     return "".join(STAMP + r + "\n" for r in rows)
 
 
@@ -77,6 +78,11 @@ def plain_log(*, merge=None, push=None):
 
 def job(name, conclusion="success", log="", status="completed"):
     return (name, status, conclusion, log)
+
+
+def checked(name, base_side=False, conclusion="success"):
+    """A job with a log that shows its checkout and nothing else (a hard check)."""
+    return job(name, conclusion, plain_log(**({"push": B} if base_side else {"merge": (H, B)})))
 
 
 def shards(*, base_side, failed=(), passed=("t::ok",), per_shard=None, count=2, conclusion=None, extra=()):
@@ -111,7 +117,7 @@ class FakeGh:
         if bare == f"repos/{REPO}/git/commits/{H}":
             return {"tree": {"sha": T}}
         if parts[3] == "compare":
-            return w.get("compare", {"status": "ahead", "behind_by": 0})
+            return w.get("compare", {"status": "ahead", "behind_by": 0, "files": []})
         if parts[3] == "contents":
             key = (parts[4] + "/" + parts[5], q["ref"])
             if key not in w.get("contents", {}):
@@ -122,26 +128,33 @@ class FakeGh:
                                       and (not q.get("branch") or r.get("branch") == q["branch"])]}
         if parts[3:5] == ["actions", "runs"] and parts[-1] == "artifacts":
             rid = int(parts[5])
-            return {"artifacts": [{"id": rid * 1000 + i, "name": n, "expired": False}
+            return {"artifacts": [{"id": rid * 1000 + i, "name": n, "expired": False,
+                                   "workflow_run": {"id": rid, "head_sha": w["runs"][rid]["sha"]}}
                                   for i, (n, _) in enumerate(w.get("artifacts", {}).get(rid, ()))]}
-        if parts[3:5] == ["actions", "runs"] and len(parts) == 6:
-            return self.run(int(parts[5]))
+        if parts[3:5] == ["actions", "runs"] and len(parts) in (6, 8):
+            return self.run(int(parts[5]), int(parts[7]) if len(parts) == 8 else None)
         if parts[3:5] == ["actions", "runs"] and parts[-1] == "jobs":
-            rid = int(parts[5])
-            return {"jobs": [{"id": rid * 100 + i, "name": n, "status": s, "conclusion": c}
-                             for i, (n, s, c, _) in enumerate(w["runs"][rid]["jobs"])]}
+            rid, attempt = int(parts[5]), int(parts[7]) if len(parts) == 9 else None
+            return {"jobs": [{"id": rid * 10000 + (attempt or 0) * 100 + i, "name": n, "status": s, "conclusion": c}
+                             for i, (n, s, c, _) in enumerate(self.jobs_of(rid, attempt))]}
         raise AssertionError(path)
 
-    def run(self, rid):
+    def jobs_of(self, rid, attempt):
         r = self.w["runs"][rid]
-        return {"id": rid, "name": "CI", "workflow_id": r.get("workflow", rid), "head_sha": r["sha"],
+        return r["earlier"][attempt] if attempt and attempt < r.get("attempt", 1) else r["jobs"]
+
+    def run(self, rid, attempt=None):
+        r = self.w["runs"][rid]
+        return {"id": rid, "name": "CI", "workflow_id": r.get("workflow", rid),
+                "path": f".github/workflows/{r.get('workflow_file', 'ci.yml')}", "head_sha": r["sha"],
                 "status": r.get("status", "completed"), "conclusion": r.get("conclusion", "failure"),
                 "created_at": r.get("created", "2026-12-31T09:00:00Z"), "event": r["event"],
-                "head_branch": r.get("branch"), "run_attempt": r.get("attempt", 1)}
+                "head_branch": r.get("branch"), "run_attempt": attempt or r.get("attempt", 1)}
 
     def job_log(self, repo, job_id):
-        rid, i = divmod(job_id, 100)
-        return self.w["runs"][rid]["jobs"][i][3]
+        rid, rest = divmod(job_id, 10000)
+        attempt, i = divmod(rest, 100)
+        return self.jobs_of(rid, attempt or None)[i][3]
 
     def artifact_zip(self, repo, artifact_id):
         rid, i = divmod(artifact_id, 1000)
@@ -152,13 +165,13 @@ class FakeGh:
 
 
 def candidate_jobs(**kw):
-    return [job("fast checks"), job("landing reference"), job("unit"),
+    return [checked("fast checks"), job("landing reference"), job("unit"),
             job("darwin native", "skipped"), job("chat", "success", pytest_log(["c::1"], merge=(H, B)))] + \
         shards(base_side=False, **kw)
 
 
 def base_jobs(**kw):
-    return [job("fast checks"), job("landing reference", "skipped"), job("unit", "failure"),
+    return [checked("fast checks", True), job("landing reference", "skipped"), job("unit", "failure"),
             job("darwin native", "failure", pytest_log(["d::1"], push=B)),
             job("chat", "success", pytest_log(["c::1"], push=B))] + shards(base_side=True, **kw)
 
@@ -230,7 +243,7 @@ class Evaluate(unittest.TestCase):
 
     def test_a_test_that_passed_on_the_base_and_fails_now_is_a_regression_even_if_the_count_fell(self):
         base = base_jobs(failed=("t::old1", "t::old2"))
-        ev = self.verdict(world(candidate=candidate_jobs(failed=("t::ok",), passed=("t::fine",)), base=base))
+        ev = self.verdict(world(candidate=candidate_jobs(failed=("t::ok",), passed=("t::fine", "t::old1", "t::old2")), base=base))
         self.refused(ev, "new_failure")
         self.assertIn("t::ok", ev["comparison"]["unit shard (ubuntu-latest)"]["new"])
 
@@ -255,8 +268,8 @@ class Evaluate(unittest.TestCase):
     def test_a_collection_error_that_hides_tests_is_no_result_not_inherited(self):
         cand = candidate_jobs(failed=("t::bad",))
         cand[-1] = job("unit shard 2 / 2 (ubuntu-latest)", "failure",
-                       pytest_log(["t2::only"], [], merge=(H, B), collection=True))
-        self.refused(self.verdict(world(candidate=cand)), "missing_coverage", "collection error")
+                       pytest_log(["t2::only"], [], merge=(H, B), errored=["tests/test_x.py"]))
+        self.refused(self.verdict(world(candidate=cand)), "missing_coverage", "errored in setup")
 
     def test_a_partial_log_and_a_zero_test_job_are_no_result(self):
         cand = candidate_jobs(failed=("t::bad",))
@@ -310,7 +323,7 @@ class Evaluate(unittest.TestCase):
     def test_a_job_kind_that_changes_between_base_and_candidate_is_not_compared(self):
         cand = candidate_jobs(failed=("t::bad",))
         cand[4] = job("chat", "success", plain_log(merge=(H, B)))  # tests no longer report
-        self.refused(self.verdict(world(candidate=cand)), "missing_coverage", "family 'chat'")
+        self.refused(self.verdict(world(candidate=cand)), "missing_coverage", "no pytest output")
 
     # ---- the base moved ----
 
@@ -340,7 +353,7 @@ class Evaluate(unittest.TestCase):
         cand[1] = job("landing reference", "skipped")
         self.refused(self.verdict(world(candidate=cand)), "missing_coverage", "landing reference")
         self.refused(self.verdict(world(candidate=[j for j in candidate_jobs(failed=("t::bad",)) if j[0] != "landing reference"])),
-                     "missing_coverage", "no job on the candidate")
+                     "missing_coverage", "no live job on the candidate")
 
     # ---- the ceiling only shrinks ----
 
@@ -503,12 +516,14 @@ class ArtifactReaders(unittest.TestCase):
         self.assertEqual(self.read("junit", "junit-boundary.xml")[0],
                          {"tests.test_second_client_e2e::test_second_client_core_journey_is_executable": "passed"})
 
-    def test_junit_skips_have_no_identity_and_a_suite_error_with_no_failing_case_is_a_failure(self):
-        ids, _, _ = la.parse_junit("x", junit_xml(passed=["a"], failed=["b"], skipped=["c"]).encode())
-        self.assertEqual(ids, {"tests.t::a": "passed", "tests.t::b": "failed"})
+    def test_junit_skips_have_no_identity_and_a_suite_error_with_no_erroring_case_is_a_problem(self):
+        ids, problems, _ = la.parse_junit("x", junit_xml(passed=["a"], failed=["b"], skipped=["c"]).encode())
+        self.assertEqual((ids, problems), ({"tests.t::a": "passed", "tests.t::b": "failed"}, []))
         broken = ('<testsuites><testsuite name="pytest" errors="1" failures="0" tests="1">'
                   '<testcase classname="t" name="a"/></testsuite></testsuites>')
-        self.assertEqual(la.parse_junit("x", broken.encode())[0], {"t::a": "passed", "pytest::suite-error": "failed"})
+        ids, problems, _ = la.parse_junit("x", broken.encode())
+        self.assertEqual(ids, {"t::a": "passed"})
+        self.assertIn("reports 1 error(s), 0 shown", problems[0])
 
     def test_junit_refuses_entity_declarations_and_malformed_xml(self):
         bomb = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><testsuites>&a;</testsuites>'
@@ -529,8 +544,12 @@ class ArtifactReaders(unittest.TestCase):
         self.assertEqual(ids, {})
         self.assertIn("failed to load", problems[0])
         report["testResults"][0]["assertionResults"] = [{"fullName": "t", "status": "passed"}]
-        self.assertEqual(la.parse_vitest("v.json", json.dumps(report).encode())[0], {"src/a.test.ts::t": "passed",
-                                                                                      "src/a.test.ts::suite": "failed"})
+        ids, problems, _ = la.parse_vitest("v.json", json.dumps(report).encode())
+        self.assertEqual(ids, {"src/a.test.ts::t": "passed"})
+        self.assertIn("failed with no failing test", problems[0])  # a hook error is a problem, not an invented failure
+        report["numTotalTests"] = 3
+        report["testResults"][0]["status"] = "passed"
+        self.assertIn("partial or truncated", la.parse_vitest("v.json", json.dumps(report).encode())[1][0])
 
     def test_playwright_counts_unexpected_and_flaky_as_failures_and_names_the_flakes(self):
         ids, problems, flaky = self.read("playwright", "playwright-three-products.json")
@@ -586,7 +605,7 @@ class ArtifactReaders(unittest.TestCase):
                     re.compile(spec["match"])
 
 
-ART_ENTRY = {"class": "comparable", "job": r"host-spawn \((ubuntu|macos)-latest\)", "family": "host-spawn", "expect": 2,
+ART_ENTRY = {"class": "comparable", "workflow_file": "ci.yml", "job": r"host-spawn \((ubuntu|macos)-latest\)", "family": "host-spawn", "expect": 2,
              "evidence": "auto",
              "artifacts": [{"match": "^results-(?P<os>ubuntu|macos)$", "format": "junit", "files": "*.xml",
                             "job": "host-spawn ({os}-latest)"}]}
@@ -640,8 +659,8 @@ class ArtifactEvidence(unittest.TestCase):
         base = self.arts(junit_xml(["u1"], ["ub"]))
         ev = self.verdict(self.world([], base))
         self.assertEqual(ev["verdict_reason"], "missing_coverage")
-        self.assertTrue(any("host-spawn (ubuntu-latest)" in b["detail"] and "junit" in b["detail"] for b in ev["blockers"]),
-                        ev["blockers"])
+        self.assertTrue(any("host-spawn (ubuntu-latest)" in b["detail"] and "no pytest output" in b["detail"]
+                            for b in ev["blockers"]), ev["blockers"])
 
     def test_an_unreadable_empty_or_unavailable_artifact_is_no_result(self):
         base = self.arts(junit_xml(["u1"], ["ub"]))
@@ -654,7 +673,7 @@ class ArtifactEvidence(unittest.TestCase):
 
     def test_a_flaky_pass_is_a_failure_that_the_base_may_share_and_is_surfaced(self):
         self.policy["repositories"][REPO]["checks"].append(
-            {"class": "comparable", "job": "three-products", "family": "three-products", "expect": 1, "evidence": "auto",
+            {"class": "comparable", "workflow_file": "ci.yml", "job": "three-products", "family": "three-products", "expect": 1, "evidence": "auto",
              "artifacts": [{"match": "^three-products$", "format": "playwright", "files": "*.json"}]})
         real = (FIXTURES / "playwright-three-products.json").read_text()
         spec = real.replace("LM-4 non-image drop save and reopen: video", "LM-4 non-image drop save and reopen: video")
@@ -688,15 +707,331 @@ class ArtifactEvidence(unittest.TestCase):
         self.assertIn("lint_fails", hard["detail"])
 
 
+def dispatch_run(jobs, *, sha=H, created="2026-12-31T09:30:00Z", workflow_file="ci.yml", event="workflow_dispatch", **kw):
+    return dict({"sha": sha, "event": event, "workflow_file": workflow_file, "created": created, "workflow": 99,
+                 "jobs": jobs}, **kw)
+
+
+def full_shards(*, base_side=False, failed=("t::bad",)):
+    """The unit shards of a full run whose logs state a plain checkout of H (dispatch) or of B (push)."""
+    out = []
+    for j in shards(base_side=base_side, failed=failed):
+        ids_ok = re.findall(r"(\S+) PASSED", j[3])
+        ids_bad = re.findall(r"(\S+) FAILED \[", j[3])
+        out.append((j[0], j[1], j[2], pytest_log(ids_ok, ids_bad, **({"push": B} if base_side else {"push": H}))))
+    return out
+
+
+class Findings(unittest.TestCase):
+    """The six blocking findings of the Astra Max audit of #6850, each red before its fix."""
+
+    def setUp(self):
+        self.policy = copy.deepcopy(POLICY)
+
+    def verdict(self, w, *, policy=None, **kw):
+        gh = FakeGh(w)
+        policy = policy or self.policy
+        facts = lv.collect(gh, policy, REPO, 7, **kw)
+        with tempfile.TemporaryDirectory() as cache:
+            return lv.evaluate(gh, policy, facts, cache)
+
+    def refused(self, ev, reason, text=None):
+        self.assertEqual(ev["verdict_reason"], reason, ev["blockers"])
+        self.assertEqual(ev["conclusion"], "failure")
+        if text:
+            self.assertTrue(any(text in b["detail"] for b in ev["blockers"]), ev["blockers"])
+
+    # ---- Finding 1: jobs are keyed by workflow and trigger, not by name ----
+
+    def pr_subset_and_full_dispatch(self):
+        """Agent #1156's shape: the pull_request run is a subset (one failing shard) with the green `landing reference`;
+        a later full dispatch run has every shard and a skipped `landing reference`."""
+        pr = [checked("fast checks"), job("landing reference", "success"), job("chat", "success", pytest_log(["c::1"], merge=(H, B))),
+              job("unit shard 1 / 2 (ubuntu-latest)", "failure", pytest_log(["t1::only", "t::ok"], ["t::bad"], merge=(H, B)))]
+        full = [job("fast checks", "success", plain_log(push=H)), job("landing reference", "skipped")] + full_shards()
+        base = [checked("fast checks", True), job("landing reference", "skipped"),
+                job("chat", "success", pytest_log(["c::1"], push=B))] + shards(base_side=True, failed=("t::bad",))
+        w = {"runs": {101: {"sha": H, "event": "pull_request", "jobs": pr},
+                      102: dispatch_run(full),
+                      201: {"sha": B, "event": "push", "branch": "release/19/main", "jobs": base}}}
+        w["runs"][201]["workflow"] = 99
+        return w
+
+    def test_a_later_dispatch_runs_skipped_job_does_not_overwrite_the_pull_request_runs_green_one(self):
+        ev = self.verdict(self.pr_subset_and_full_dispatch())
+        self.assertEqual(ev["verdict_reason"], "ok", ev["blockers"])
+        hard = {h["job"]: h["jobs"] for h in ev["hard"]}
+        self.assertEqual(hard["landing reference"], {"pull_request:landing reference": "success"})
+        self.assertEqual(hard["fast checks"], {"pull_request:fast checks": "success", "workflow_dispatch:fast checks": "success"})
+
+    def test_each_comparable_entry_is_read_from_the_run_that_is_complete_for_it(self):
+        ev = self.verdict(self.pr_subset_and_full_dispatch())
+        picked = {(s["family"], s["side"]): (s["event"], s["runs"]) for s in ev["selection"]}
+        self.assertEqual(picked, {("unit", "candidate"): ("workflow_dispatch", [102]), ("unit", "base"): ("push", [201]),
+                                  ("chat", "candidate"): ("pull_request", [101]), ("chat", "base"): ("push", [201])})
+
+    def test_a_job_is_read_only_from_the_workflow_its_entry_names(self):
+        w = world()
+        w["runs"][103] = dispatch_run([job("fast checks", "failure"), job("surprise")], workflow_file="other.yml",
+                                      event="pull_request", workflow=7)
+        ev = self.verdict(w)
+        self.assertEqual(ev["verdict_reason"], "missing_coverage", ev["blockers"])  # an unknown failing context
+        self.assertIn("other.yml", " ".join(b["detail"] for b in ev["blockers"]))
+        self.assertNotIn("hard_gate", {b["reason"] for b in ev["blockers"]})  # it is not the entry's `fast checks`
+        w["runs"][103]["jobs"] = [job("fast checks", "success"), job("surprise")]
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+
+    def guard(self, **extra):
+        entry = {"class": "hard", "workflow_file": "guard.yml", "job": "guard", "path_filtered": True}
+        entry.update(extra)
+        self.policy["repositories"][REPO]["checks"].append(entry)
+
+    def test_a_path_filtered_workflow_that_never_ran_is_not_required_and_is_recorded(self):
+        self.guard()
+        ev = self.verdict(world())
+        self.assertEqual(ev["verdict_reason"], "ok", ev["blockers"])
+        self.assertEqual(ev["not_triggered"], [{"side": "candidate", "workflow_file": "guard.yml", "job": "guard"}])
+
+    def test_a_path_filtered_workflow_that_ran_is_judged_strictly(self):
+        self.guard()
+        w = world()
+        w["runs"][103] = dispatch_run([checked("guard", conclusion="failure")], workflow_file="guard.yml",
+                                      event="pull_request", workflow=8)
+        self.refused(self.verdict(w), "hard_gate", "guard")
+        w["runs"][103]["jobs"] = [job("guard", "skipped")]
+        self.refused(self.verdict(w), "missing_coverage", "guard")
+        w["runs"][103]["jobs"] = [checked("guard")]
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+
+    def test_a_pull_request_that_edits_a_path_filtered_workflow_cannot_skip_it_by_not_triggering_it(self):
+        self.guard()
+        w = world(compare={"status": "ahead", "behind_by": 0, "files": [{"filename": ".github/workflows/guard.yml"}]})
+        self.refused(self.verdict(w), "missing_coverage", "pull request edits it")
+        unknown = world(compare={"status": "ahead", "behind_by": 0})
+        self.refused(self.verdict(unknown), "missing_coverage", "too long to prove")
+
+    def test_a_path_filtered_comparable_workflow_the_candidate_ran_needs_a_base_run_to_compare_with(self):
+        self.policy["repositories"][REPO]["checks"].append(
+            {"class": "comparable", "workflow_file": "retention.yml", "job": "retention", "family": "retention",
+             "expect": 1, "evidence": "auto", "path_filtered": True, "base_events": ["push", "workflow_dispatch"]})
+        self.assertEqual(self.verdict(world())["verdict_reason"], "ok")  # absent on both sides
+        w = world()
+        w["runs"][103] = dispatch_run([job("retention", "success", pytest_log(["r::1"], merge=(H, B)))],
+                                      workflow_file="retention.yml", event="pull_request", workflow=8)
+        self.refused(self.verdict(w), "missing_coverage", "dispatch it on the base tip")
+        w["runs"][203] = dispatch_run([job("retention", "success", pytest_log(["r::1"], push=B))], sha=B,
+                                      workflow_file="retention.yml", event="workflow_dispatch", workflow=8,
+                                      branch="release/19/main")
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+
+    # ---- Finding 2: incomplete evidence is never an inherited red ----
+
+    def test_a_job_that_failed_with_no_failing_test_is_no_result_never_a_conclusion_id_the_base_shares(self):
+        def jobs(base_side):
+            log = pytest_log(["t::ok", "t1::only"], [], **({"push": B} if base_side else {"merge": (H, B)}))
+            return [job("unit shard 1 / 2 (ubuntu-latest)", "failure", log)] + shards(base_side=base_side)[1:]
+        w = world(candidate=[checked("fast checks"), job("landing reference"), job("chat", "success", pytest_log(["c::1"], merge=(H, B)))] + jobs(False),
+                  base=[checked("fast checks", True), job("chat", "success", pytest_log(["c::1"], push=B))] + jobs(True))
+        ev = self.verdict(w)
+        self.refused(ev, "missing_coverage", "shows no failing test")
+        self.assertEqual(ev["inherited"], [])
+
+    def test_a_job_without_pytest_output_has_no_identity_to_compare_on_either_side(self):
+        w = world(candidate=candidate_jobs(failed=("t::bad",)), base=base_jobs(failed=("t::bad",)))
+        w["runs"][101]["jobs"][4] = job("chat", "success", plain_log(merge=(H, B)))
+        w["runs"][201]["jobs"][4] = job("chat", "success", plain_log(push=B))
+        ev = self.verdict(w)
+        self.refused(ev, "missing_coverage", "no pytest output")
+        self.assertEqual({b["detail"].split()[0] for b in ev["blockers"]}, {"candidate", "base"})
+        self.assertNotIn("chat", ev.get("comparison", {}))
+
+    def test_a_test_that_errored_before_it_ran_has_no_result_but_a_teardown_error_after_a_result_is_a_failure(self):
+        base = base_jobs(failed=("t::bad",))
+        w = world(candidate=candidate_jobs(failed=("t::bad",)), base=base)
+        w["runs"][101]["jobs"][-1] = job("unit shard 2 / 2 (ubuntu-latest)", "failure",
+                                         pytest_log(["t::ok", "t2::only"], [], merge=(H, B), errored=["t::setup"]))
+        self.refused(self.verdict(w), "missing_coverage", "errored in setup")
+        teardown = pytest_log(["t::ok", "t2::only"], [], merge=(H, B)).replace(
+            "= 0 failed, 2 passed in 1.00s =",
+            "PASSED t2::only\nERROR t2::only - teardown\n= 0 failed, 2 passed, 1 errors in 1.00s =")
+        w["runs"][101]["jobs"][-1] = job("unit shard 2 / 2 (ubuntu-latest)", "failure", teardown)
+        ev = self.verdict(w)
+        self.refused(ev, "new_failure")
+        self.assertEqual(ev["comparison"]["unit shard (ubuntu-latest)"]["new"], ["t2::only"])
+
+    def test_junit_errors_before_a_result_are_a_problem_and_after_a_result_a_failure(self):
+        setup = ('<testsuites><testsuite name="pytest" errors="1" failures="0" tests="2">'
+                 '<testcase classname="t" name="ok"/><testcase classname="t" name="boom"><error message="setup"/></testcase>'
+                 '</testsuite></testsuites>')
+        ids, problems, _ = la.parse_junit("x.xml", setup.encode())
+        self.assertEqual(ids, {"t::ok": "passed"})
+        self.assertIn("errored in setup, teardown, collection or import", problems[0])
+        teardown = ('<testsuites><testsuite name="pytest" errors="1" failures="0" tests="2">'
+                    '<testcase classname="t" name="ok"/><testcase classname="t" name="ok"><error message="teardown"/></testcase>'
+                    '</testsuite></testsuites>')
+        ids, problems, _ = la.parse_junit("x.xml", teardown.encode())
+        self.assertEqual((ids, problems), ({"t::ok": "failed"}, []))
+
+    def test_a_previously_failing_id_that_disappears_is_unexplained_missing_coverage(self):
+        w = world(candidate=candidate_jobs(failed=(), passed=("t::ok",)))  # t::bad failed on the base and is gone
+        ev = self.verdict(w)
+        self.refused(ev, "missing_coverage", "unexplained missing")
+        self.assertEqual(ev["comparison"]["unit shard (ubuntu-latest)"]["missing"], ["t::bad"])
+        self.policy["repositories"][REPO]["explained_missing"] = [
+            {"family": "unit shard (ubuntu-latest)", "id": "t::bad", "reviewed": "moved to t::renamed"}]
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+
+    def artifact_world(self, candidate_art, base_art):
+        self.policy["repositories"][REPO]["checks"].append(copy.deepcopy(ART_ENTRY))
+        def spawn(base_side):
+            log = plain_log(push=B) if base_side else plain_log(merge=(H, B))
+            return [job(f"host-spawn ({os}-latest)", "success", log) for os in ("ubuntu", "macos")]
+        w = world(candidate=candidate_jobs(failed=("t::bad",)) + spawn(False), base=base_jobs(failed=("t::bad",)) + spawn(True))
+        w["artifacts"] = {101: candidate_art, 201: base_art}
+        return w
+
+    def arts(self, ubuntu, macos=None):
+        return [("results-ubuntu", zip_of(r__xml=ubuntu)), ("results-macos", zip_of(r__xml=macos or junit_xml(["m1"])))]
+
+    def test_an_artifact_must_be_this_runs_own_upload_and_account_for_its_own_totals(self):
+        base = self.arts(junit_xml(["u1"], ["ub"]))
+        good = self.arts(junit_xml(["u1"], ["ub"]))
+        self.assertEqual(self.verdict(self.artifact_world(good, base))["verdict_reason"], "ok")
+        w = self.artifact_world(good, base)
+        listing = FakeGh.api
+        def foreign(self_, path):
+            got = listing(self_, path)
+            if path.endswith("/runs/101/artifacts?per_page=100&page=1"):
+                got["artifacts"][0]["workflow_run"] = {"id": 999, "head_sha": H}
+            return got
+        FakeGh.api = foreign
+        try:
+            self.refused(self.verdict(w), "missing_coverage", "was produced by run 999")
+        finally:
+            FakeGh.api = listing
+        partial = junit_xml(["u1"], ["ub"]).replace('tests="2"', 'tests="5"')
+        self.refused(self.verdict(self.artifact_world(self.arts(partial), base)), "missing_coverage", "partial or truncated")
+        quiet = junit_xml(["u1"], [])  # the job failed on the candidate but its artifact shows no failure
+        w = self.artifact_world(self.arts(quiet), base)
+        w["runs"][101]["jobs"][-2] = job("host-spawn (ubuntu-latest)", "failure", plain_log(merge=(H, B)))
+        self.refused(self.verdict(w), "missing_coverage", "shows no failing test")
+
+    # ---- Finding 3: workflow, trigger, checkout and same-commit provenance ----
+
+    def test_pinning_a_run_does_not_waive_its_workflow_or_trigger(self):
+        w = world()
+        w["runs"][103] = dispatch_run(candidate_jobs(failed=("t::bad",)), event="schedule", workflow=9)
+        self.refused(self.verdict(w, candidate_runs=(103,)), "missing_coverage", "does not permit")
+        w["runs"][104] = dispatch_run(candidate_jobs(failed=("t::bad",)), workflow_file="rogue.yml", event="pull_request", workflow=9)
+        self.refused(self.verdict(w, candidate_runs=(101, 104)), "missing_coverage", "'rogue.yml' on 'pull_request'")
+        w["runs"][202] = dict(w["runs"][201], branch="feature/x")
+        self.refused(self.verdict(w, base_runs=(202,)), "missing_coverage", "not 'release/19/main'")
+
+    def test_every_job_the_verdict_relies_on_proves_its_own_checkout(self):
+        w = world()
+        w["runs"][101]["jobs"][-1] = job("unit shard 2 / 2 (ubuntu-latest)", "success",
+                                         pytest_log(["t::ok", "t2::only"], [], merge=None))  # no checkout lines
+        ev = self.verdict(w)
+        self.refused(ev, "missing_coverage", "its own log shows no checkout")
+        self.assertTrue(any("unit shard 2 / 2" in b["detail"] for b in ev["blockers"]))
+        w = world()
+        w["runs"][101]["jobs"][0] = job("fast checks", "success", "no checkout here")  # a hard job proves itself too
+        self.refused(self.verdict(w), "missing_coverage", "'fast checks'")
+        self.policy["repositories"][REPO]["checks"][0]["checkout"] = False  # a metadata-only job is pinned by its run
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+
+    def test_a_pull_request_job_may_check_out_the_head_itself_but_not_another_commit(self):
+        w = world()
+        w["runs"][101]["jobs"][0] = job("fast checks", "success", plain_log(push=H))
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+        w["runs"][101]["jobs"][0] = job("fast checks", "success", plain_log(push=OLD))
+        self.refused(self.verdict(w), "missing_coverage", "tested")
+        w["runs"][101]["jobs"][0] = job("fast checks", "success", plain_log(merge=(OLD, B)))
+        self.refused(self.verdict(w), "missing_coverage", "merged a head other than the pinned")
+
+    def base_with_witness(self, earlier_failing=True):
+        w = world(candidate=candidate_jobs(failed=("t::bad",)), base=base_jobs(failed=("t::bad",)))
+        # an earlier push run of the same commit where t::bad PASSED (a flaky base test)
+        w["runs"][200] = {"sha": B, "event": "push", "branch": "release/19/main", "created": "2026-12-31T08:00:00Z",
+                          "workflow": 201, "jobs": base_jobs(failed=(), passed=("t::ok", "t::bad"))}
+        w["runs"][201]["workflow"] = 201
+        return w
+
+    def test_an_earlier_same_commit_pass_of_a_failing_base_test_defeats_inheritance(self):
+        w = self.base_with_witness()
+        ev = self.verdict(w)
+        self.refused(ev, "new_failure")
+        self.assertEqual(ev["comparison"]["unit shard (ubuntu-latest)"]["new"], ["t::bad"])
+        del w["runs"][200]
+        self.assertEqual(self.verdict(w)["verdict_reason"], "ok")
+
+    def test_an_earlier_attempt_of_the_same_base_run_is_a_witness_too(self):
+        w = world(candidate=candidate_jobs(failed=("t::bad",)), base=base_jobs(failed=("t::bad",)))
+        w["runs"][201]["attempt"] = 2
+        w["runs"][201]["earlier"] = {1: base_jobs(failed=(), passed=("t::ok", "t::bad"))}
+        ev = self.verdict(w)
+        self.refused(ev, "new_failure")
+        self.assertEqual(ev["tuple"]["witnesses"], ["201#1"])
+        self.assertEqual(ev["tuple"]["attempts"]["201"], 2)
+        self.assertEqual(ev["tuple"]["run_ids"]["base"], [201])
+
+    def test_an_earlier_same_commit_run_that_cannot_be_read_cannot_rule_a_pass_out(self):
+        w = self.base_with_witness()
+        w["runs"][200]["jobs"] = [job(n, "success", "unreadable") if n.startswith("unit shard") else (n, s, c, l)
+                                  for n, s, c, l in w["runs"][200]["jobs"]]
+        self.refused(self.verdict(w), "missing_coverage", "cannot be read, so a pass on it cannot be ruled out")
+
+    # ---- Finding 6 and priority: a scoped inherited-red decision, judged after coverage ----
+
+    def with_decision(self, decision, allowed=("completed_base_failure",)):
+        self.policy["landing"]["inherited_red"] = {"allowed_classes": list(allowed), "decision": decision}
+        return self.verdict(world())
+
+    def test_only_an_exact_scoped_decision_for_this_repository_and_base_lets_a_shared_red_stand(self):
+        good = {"repository": REPO, "base_ref": "release/19/main", "authority": "R19 Step 0", "scope": "completed_base_failure"}
+        self.assertEqual(self.with_decision([good])["verdict_reason"], "ok")
+        bad = {"null": None, "truthy string": "R19 Step 0", "true": True, "empty list": [], "bare entry": good,
+               "extra key": [dict(good, waiver="all")], "missing key": [{k: v for k, v in good.items() if k != "authority"}],
+               "blank authority": [dict(good, authority="  ")], "non-string": [dict(good, authority=7)],
+               "other repository": [dict(good, repository="o/other")], "other base": [dict(good, base_ref="release/20/main")],
+               "other scope": [dict(good, scope="anything")], "one bad entry spoils the list": [good, dict(good, authority="")]}
+        for name, decision in bad.items():
+            with self.subTest(name):
+                self.assertEqual(self.with_decision(decision)["verdict_reason"], "authority")
+        with self.subTest("class not allowed"):
+            self.assertEqual(self.with_decision([good], allowed=())["verdict_reason"], "authority")
+        shipped = lv.load_policy()["landing"]["inherited_red"]
+        self.assertIsNone(shipped["decision"])
+        self.assertEqual(shipped["allowed_classes"], ["completed_base_failure"])
+
+    def test_incomplete_coverage_surfaces_before_the_inherited_red_is_judged(self):
+        self.policy["landing"]["inherited_red"]["decision"] = None
+        self.refused(self.verdict(world()), "authority", "inherited-red decision")  # a clean comparison with a shared red
+        w = world(candidate=candidate_jobs(failed=("t::bad",))[:-1])  # a shard is missing as well
+        ev = self.verdict(w)
+        self.refused(ev, "missing_coverage")
+        self.assertNotIn("authority", {b["reason"] for b in ev["blockers"]})
+        w = world(candidate=candidate_jobs(failed=("t::bad", "t::fresh")))
+        self.refused(self.verdict(w), "new_failure")
+
+
 class FakePublisherApi:
-    def __init__(self, tip, head, state="open", base_ref="release/19/main"):
+    """GitHub as the publisher sees it just before posting: the pin, the protected policy and the runs."""
+
+    def __init__(self, tip, head, state="open", base_ref="release/19/main", *, policy=None, runs=None):
         self.tip, self.head, self.state, self.base_ref, self.posts = tip, head, state, base_ref, []
+        self.policy = policy if policy is not None else POLICY
+        self.runs = FakeGh(runs if runs is not None else world())
 
     def get(self, path):
         if path.startswith(f"repos/{REPO}/pulls/"):
             return {"state": self.state, "head": {"sha": self.head}, "base": {"ref": self.base_ref}}
         if "/git/ref/heads/" in path:
             return {"object": {"sha": self.tip}}
+        if path.startswith("repos/banodoco/astrid-dev/contents/ci/required-checks.json?ref=main"):
+            return {"content": base64.b64encode(json.dumps(self.policy).encode()).decode()}
+        if "/actions/runs" in path:
+            return self.runs.api(path)
         raise AssertionError(path)
 
     def post(self, path, body):
@@ -732,7 +1067,7 @@ class Publish(unittest.TestCase):
         cases = {"new_failure": world(candidate=candidate_jobs(failed=("t::bad", "t::new"))),
                  "missing_coverage": world(candidate=candidate_jobs(failed=("t::bad",))[:-1]),
                  "stale_base": world(compare={"status": "diverged", "behind_by": 1}),
-                 "hard_gate": world(candidate=[job("fast checks", "failure")] + candidate_jobs(failed=("t::bad",))[1:])}
+                 "hard_gate": world(candidate=[checked("fast checks", conclusion="failure")] + candidate_jobs(failed=("t::bad",))[1:])}
         for reason, w in cases.items():
             with self.subTest(reason):
                 api = FakePublisherApi(B, H)
@@ -792,6 +1127,72 @@ class Publish(unittest.TestCase):
                 self.assertEqual(body["output"]["summary"].splitlines()[0], "verdict_reason=stale_base")
                 self.assertEqual(len(api.posts), 1)
 
+    def test_the_protected_policy_is_re_read_and_a_changed_one_is_an_authority_failure(self):
+        evidence = self.evidence()
+        changed = copy.deepcopy(POLICY)
+        changed["repositories"][REPO]["checks"].append({"class": "hard", "workflow_file": "ci.yml", "job": "new gate"})
+        other = copy.deepcopy(POLICY)
+        other["repositories"]["o/other"] = {"checks": []}
+        api = FakePublisherApi(B, H, policy=other)  # another repository's rows are not this verdict's policy
+        self.assertEqual(pub.publish(api, evidence)["conclusion"], "success")
+        api = FakePublisherApi(B, H, policy=changed)
+        body = pub.publish(api, evidence)
+        self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]), ("failure", "verdict_reason=authority"))
+        self.assertIn("no longer the one evaluated", body["output"]["summary"])
+        self.assertEqual(len(api.posts), 1)
+        api.get = lambda path: (_ for _ in ()).throw(lv.cc.GhError("HTTP 404")) if "required-checks" in path else FakePublisherApi.get(api, path)
+        with self.assertRaises(lv.cc.GhError):
+            pub.publish(api, evidence)  # an unreadable policy is never published over
+
+    def test_a_rerun_or_a_newer_run_supersedes_the_evidence_and_is_never_published_as_a_success(self):
+        evidence = self.evidence()
+        self.assertEqual(pub.publish(FakePublisherApi(B, H), evidence)["conclusion"], "success")
+        rerun = world()
+        rerun["runs"][101]["attempt"] = 2
+        newer_candidate = world()
+        newer_candidate["runs"][105] = {"sha": H, "event": "pull_request", "created": "2026-12-31T11:00:00Z",
+                                        "workflow": 101, "jobs": candidate_jobs(failed=("t::bad",))}
+        newer_base = world()
+        newer_base["runs"][205] = {"sha": B, "event": "push", "branch": "release/19/main", "created": "2026-12-31T11:00:00Z",
+                                   "workflow": 201, "jobs": base_jobs(failed=("t::bad",))}
+        for name, w in {"re-run": rerun, "newer candidate run": newer_candidate, "newer base run": newer_base}.items():
+            with self.subTest(name):
+                api = FakePublisherApi(B, H, runs=w)
+                body = pub.publish(api, evidence)
+                self.assertEqual((body["conclusion"], body["output"]["summary"].splitlines()[0]),
+                                 ("failure", "verdict_reason=waiting_for_evidence"))
+                self.assertEqual(len(api.posts), 1)
+        other_workflow = world()
+        other_workflow["runs"][106] = {"sha": H, "event": "pull_request", "created": "2026-12-31T11:00:00Z",
+                                       "workflow": 555, "workflow_file": "unrelated.yml", "jobs": []}
+        self.assertEqual(pub.publish(FakePublisherApi(B, H, runs=other_workflow), evidence)["conclusion"], "success")
+
+    def test_evidence_that_does_not_describe_one_consistent_run_set_is_refused(self):
+        good = self.evidence()
+        forged = copy.deepcopy(good)
+        del forged["tuple"]["run_meta"]["101"]
+        forged["evidence_sha256"] = lv.digest({k: v for k, v in forged.items() if k != "evidence_sha256"})
+        with self.assertRaisesRegex(pub.Refused, "run metadata"):
+            pub.publish(FakePublisherApi(B, H), forged)
+
+    def test_the_publisher_workflow_is_dispatch_only_main_only_and_never_runs_candidate_code(self):
+        text = (HERE.parent / ".github" / "workflows" / "publish-landing-verdict.yml").read_text()
+        self.assertRegex(text, r"(?m)^on:\n  workflow_dispatch:")
+        for trigger in ("pull_request", "pull_request_target", "push:", "schedule:", "workflow_run", "issue_comment"):
+            self.assertNotIn(trigger, text.replace("candidate", ""), trigger)
+        self.assertIn("if: github.ref == 'refs/heads/main'", text)
+        self.assertRegex(text, r"ref: main\n\s+persist-credentials: false")
+        self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")
+        self.assertNotRegex(text, r"(?m)^\s+(contents|checks|pull-requests): write")
+        scripts = re.findall(r"run: \|\n((?:          .*\n)+)", text)
+        self.assertEqual(len(scripts), 2)
+        self.assertFalse([b for b in scripts if "${{" in b], "an expression inside a shell script (inputs go through env)")
+        self.assertIn("scripts/landing_verdict.py", text)
+        self.assertIn("scripts/publish_landing_verdict.py", text)
+        self.assertIn("--shadow", text)  # no App configured, or dry_run: print the body, post nothing
+        self.assertIn("LANDING_PUBLISHER_APP_ID", text)
+        self.assertNotRegex(text, r"(?i)\bgh pr merge\b|\bmerge_method\b|-X PUT")
+
     def test_the_publish_cli_prints_the_body_under_shadow_and_posts_nothing(self):
         path = Path(self.cache) / "e.json"
         path.write_text(json.dumps(self.evidence()))
@@ -823,7 +1224,12 @@ class Policy(unittest.TestCase):
                 re.compile(e["job"])
                 if e["class"] == "comparable":
                     self.assertTrue(e.get("family"), (repo, e))
-                    self.assertIn(e.get("evidence", "auto"), ("pytest", "auto", "job"))
+                    self.assertIn(e.get("evidence", "auto"), ("pytest", "auto"))  # there is no job-conclusion stand-in
+                self.assertRegex(e["workflow_file"], r"^[\w.-]+\.yml$", (repo, e))
+                for key in ("candidate_events", "base_events"):
+                    self.assertLessEqual(set(e.get(key, ())), {"pull_request", "push", "workflow_dispatch", "schedule"}, (repo, e))
+                if e.get("path_filtered"):
+                    self.assertIn(e["class"], ("hard", "comparable"), (repo, e))
             self.assertTrue(any(e["job"] == "landing reference" and e["class"] == "hard" for e in rp["checks"]), repo)
             self.assertTrue(rp["ceiling"].startswith("ci/") and rp["ceiling"].endswith("-ceiling.tsv"), repo)
 
@@ -838,7 +1244,7 @@ class Policy(unittest.TestCase):
                           ("darwin native", "qualification_only"), ("windows-native-and-installer", "qualification_only"),
                           ("release wheel / Python 3.11", "qualification_only"), ("fast checks", "hard"),
                           ("landing reference", "hard"), ("boundary", "hard"), ("engine deps", "hard")):
-            self.assertEqual(lv.classify_job(rp, name)["class"], cls, name)
+            self.assertEqual(lv.classify_job(rp, "ci.yml", name)["class"], cls, name)
 
     def test_every_release_branch_inherits_the_policy_and_nothing_else_does(self):
         for ref in ("release/19/main", "release/20/main", "release/21/main", "release/100/main"):
@@ -858,17 +1264,99 @@ class Policy(unittest.TestCase):
         self.assertEqual(set(landing["reasons"]), set(lv.REASONS))
         self.assertEqual((landing["check"], landing["wire"]), (lv.CHECK_NAME, lv.SCHEMA))
 
+    def test_the_path_filtered_workflows_of_the_four_products_are_marked_and_the_real_pinning_ones_are_not(self):
+        marked = {(repo, e["workflow_file"]) for repo, rp in self.policy["repositories"].items() for e in rp["checks"]
+                  if e.get("path_filtered")}
+        self.assertEqual(marked, {("banodoco/astrid-agent", "windows-install-guard.yml"),
+                                  ("banodoco/astrid-agent", "windows-runtime-retention.yml"),
+                                  ("banodoco/astrid-app", "p61-workflow-pins.yml"), ("banodoco/astrid-app", "public-vision.yml"),
+                                  ("banodoco/astrid-app", "p61-startup.yml"), ("banodoco/astrid-app", "installer-windows.yml"),
+                                  ("banodoco/astrid-app", "direct-journey.yml")})
+        app = lv.repo_policy(self.policy, "banodoco/astrid-app")
+        self.assertEqual({e["workflow_file"] for e in app["checks"] if e["job"] in ("three-products", "direct-journey")},
+                         {"direct-journey.yml"})  # three-products lives in direct-journey.yml, never test.yml or e2e.yml
+        for repo, rp in self.policy["repositories"].items():
+            for e in rp["checks"]:
+                if e["job"] == "landing reference":
+                    self.assertIs(e.get("checkout"), False, repo)  # it reads pull request metadata and checks out nothing
+        for e in lv.repo_policy(self.policy, "banodoco/astrid-agent")["checks"]:
+            if e["workflow_file"] == "windows-runtime-retention.yml":
+                self.assertIn("workflow_dispatch", e["base_events"])  # a base run can be dispatched when the path filter skipped it
+
     def test_the_shipped_policy_records_no_inherited_red_decision_so_a_shared_red_is_an_authority_refusal(self):
         self.assertIsNone(self.policy["landing"]["inherited_red"]["decision"])
         self.assertEqual(self.policy["landing"]["check"], "landing / no-regressions")
 
 
 class MergeWhenGreen(unittest.TestCase):
-    def test_the_script_defers_a_landing_branch_to_the_one_evaluator_and_keeps_no_second_predicate_for_it(self):
+    """The legacy waiter keeps no way to land a release branch: for a landing branch it only evaluates."""
+
+    def run_script(self, base, verdict_code, *, head="abc123"):
+        import os
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "env").mkdir()
+            (root / "scripts").mkdir()
+            (root / "env" / "merge-when-green.sh").write_text((HERE.parent / "env" / "merge-when-green.sh").read_text())
+            (root / "env" / "merge-when-green.sh").chmod(0o755)
+            evidence = {"tuple": {"head_sha": head}, "verdict_reason": "ok" if verdict_code == 0 else "new_failure",
+                        "blockers": [{"reason": "new_failure", "detail": "1 new failing id"}]}
+            (root / "scripts" / "landing_verdict.py").write_text(f"""import json, sys
+args = sys.argv[1:]
+if "--match-only" in args:
+    sys.exit(0 if args[args.index("--base-ref") + 1].startswith("release/") else 1)
+out = args[args.index("--out") + 1]
+open(out, "w").write(json.dumps({evidence!r}))
+sys.exit({verdict_code})
+""")
+            calls = root / "calls"
+            gh = root / "gh"
+            gh.write_text(f"""#!{sys.executable}
+import sys
+from pathlib import Path
+Path({str(calls)!r}).open("a").write(" ".join(sys.argv[1:]) + "\\n")
+if "-X" in sys.argv:
+    print("merged " + "x" * 6)
+elif sys.argv[2].startswith("repos/example/project/pulls/7"):
+    print("false"); print("{head}"); print("{base}")
+else:
+    print("1\\t0\\t")
+""")
+            gh.chmod(0o755)
+            sleep = root / "sleep"
+            sleep.write_text("#!/bin/sh\nexit 0\n")
+            sleep.chmod(0o755)
+            env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+            result = subprocess.run([str(root / "env" / "merge-when-green.sh"), "example/project", "7"], capture_output=True,
+                                    text=True, env=env, timeout=20)
+            return result, calls.read_text() if calls.exists() else ""
+
+    def test_a_landing_branch_is_evaluated_and_never_merged_by_this_script(self):
+        ok, calls = self.run_script("release/19/main", 0)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("landing verdict ok", ok.stdout)
+        self.assertIn("not merged here", ok.stdout)
+        self.assertNotIn("-X", calls)
+        self.assertEqual(calls.splitlines(), ["api repos/example/project/pulls/7 --jq .merged, .head.sha, .base.ref"])  # one read
+        refused, calls = self.run_script("release/19/main", 1)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("verdict_reason=new_failure", refused.stdout)
+        self.assertNotIn("-X", calls)
+
+    def test_a_base_that_is_not_a_landing_branch_keeps_the_ordinary_all_green_rule(self):
+        done, calls = self.run_script("main", 0)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("-X PUT", calls)
+
+    def test_the_only_merge_in_the_script_is_unreachable_from_the_landing_branch_path(self):
         text = (HERE.parent / "env" / "merge-when-green.sh").read_text()
         self.assertIn("scripts/landing_verdict.py", text)
         self.assertIn("--match-only", text)
-        self.assertRegex(text, r"merge_method=.\$method")
+        landing = text.split("--match-only", 1)[1].split("fi\n  if ! out=", 1)[0]
+        self.assertNotIn("break", landing)  # the landing path leaves the loop only by exiting
+        self.assertNotIn("-X PUT", landing)
 
 
 if __name__ == "__main__":
