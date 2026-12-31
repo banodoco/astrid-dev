@@ -103,7 +103,7 @@ Inherits every rung above ([brief ladder](../../../agent/shared/workstreams/rele
 Read-only orientation only. Use [the role instructions](../handoff.md#orchestrator) and [the session workstream](../../../agent/shared/workstreams/start-session.md#choose-the-first-message). The owner sends the operational launch after opening and a recorded go.
 
 ```text
-Name this chat r22-cloud-activation-orchestrator. Read astrid-dev-orchestrator at “Taking this role” with releases/22/briefs/cloud-activation.md on banodoco/astrid-dev main. Inspect #6899 and #6897. Reply here only with the applicable authority, entry evidence, first eligible work and holds. Stay read-only. Do not start a timer, dispatcher or worker.
+Name this chat r22-cloud-activation-orchestrator. Read astrid-dev-orchestrator at “Taking this role” with releases/22/briefs/cloud-activation.md on banodoco/astrid-dev main. Inspect #6899, #6897 and the exact head of scope PR #6904. Distinguish the proposal from current authority on main. Reply here only with the applicable authority, entry evidence, first eligible work and holds. Stay read-only. Do not start a timer, dispatcher or worker.
 ```
 
 ## Status

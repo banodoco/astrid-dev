@@ -10,7 +10,7 @@
 
 **Approach:** Bind a hosted project and its media to one account-scoped authority. Use the same task and receipt contracts as local delegation. Start with a synthetic project in two isolated accounts. Keep local-only projects local until the creator chooses otherwise.
 
-**Challenge:** Reviewed — [R22 independent scope findings and rehearsal](../../releases/22/evidence/scoping/preparation.md). Initial HOLD. Recheck the joined placement and recovery proof before approval.
+**Challenge:** Reviewed — [R22 source findings, Astra Max review and dispositions](../../releases/22/evidence/scoping/preparation.md). Check the verdict against the current proposal before approval.
 
 **Proof and limits:** The [draft bar](../../releases/22/qualification.md) includes cross-device reopen, isolation, revocation, interruption, a clean offline restore, deletion and a measured cost cap. No hosted deployment, real data or provider authorization is inferred.
 

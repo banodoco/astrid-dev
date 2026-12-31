@@ -2,7 +2,7 @@
 
 31 Dec 2026 · [Master page](../../../22.md) · [Brief](../../briefs/cloud-activation.md) · [Handoff](../../handoff.md) · [Qualification](../../qualification.md)
 
-**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. The corrections below are proposed. A fresh reader must assess convergence. No operational readiness is implied.
+**Tier 3.** This release changes authority across repositories and the full set of release claims. The [seven lenses](../../../../agent/shared/workstreams/sense-check.md#the-seven-lenses) apply. The first independent source review returned **HOLD** on the inherited draft. Use the independent review record below to check the corrected proposal. No operational readiness is implied.
 
 ## Intake
 
@@ -63,3 +63,13 @@ A local client could silently save the only copy while remote execution and sign
 - The build passed its remote-host check. Five Vitest files passed, 88 tests in total. These cover `WelcomeConnection`, its same-origin variant, `CreateProjectModal`, `useProjectCRUD.local-workspace` and `useAgentSession`. The tests use doubles and the agent-session suite reported project-element warnings. They do not prove an installed or cross-device journey.
 
 For C26-05 make the hosted path reachable without the local permission prompt. Exercise project creation, an agent instruction, generation, editing and rendering in a clean browser with the local door blocked. Retain the local connection choice. Prove persistence from a second device and an editable local exit. The current connection failure does not establish any hosted result.
+
+## Independent scope review
+
+**GPT-6.3 Astra Max · plan_judgment · 31 Dec 2026.** A fresh reviewer read [the first scope commit](https://github.com/banodoco/astrid-dev/commit/b64a10b646327e9d8ed9477cd6753ea5296727e3), the companion proposal, workstreams, strategy and product sources. **HOLD** on scope and operational rehearsal, **ACCEPT** on the one-lane grouping. The planner accepted the following corrections. Review of scope does not consume any implementation review rounds.
+
+- **Integration.** Reserve the App branch, lock sequence, generated contract and installed replay for the producing plan. Check the mismatched inspection digests above before any handoff.
+- **Parallel start.** C26-01 consumes Plan 25. Require the reviewed manifest at the first consumer, then landed 105 at C26-04. Move restore tests behind C26-03 and join on a rendered project before final review.
+- **Hosted witnesses.** LC-4 covers an independent remote authority. C26-03 tests foreign ranges, cursors and revocation. C26-04 accounts for ambiguous provider acceptance. C26-05 covers import and agent direction. C26-06 protects a sibling during restore.
+- **Role and run records.** Point every Run start to the prepared lane with its check-in schedule. Distinguish the PR from main, return the assessment in chat, establish parent supervision before rewriting and claiming plans, and verify issuer, generation and digest before worker admission.
+- **UX and handover.** Use the live App walkthrough above as a baseline only. Rehearse the four read-only messages in the isolated agent-test checkout. The first sender flagged an ambiguous pilot link and missing proposal references in the lane orientations. Name the PR and the source of each decision explicitly.
