@@ -17,6 +17,112 @@ import authority_fixture
 import test_ember_runner
 
 
+
+class TwoRepositoryResumeTests(unittest.TestCase):
+    """A holder that wrote two repositories, resumed by a fresh pass: the child's proof is settled and green, only its
+    destination moved, and the primary finishes green. `proof` is permitted throughout; `push` is what varies."""
+
+    ACTIONS = ["claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap"]
+
+    def stub(self, obj, name, value=None, **options):
+        mock = patch.object(obj, name, return_value=value, **options)
+        self.addCleanup(mock.stop)
+        return mock.start()
+
+    def setUp(self):
+        self.live = authority_fixture.install(self, None)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.args = SimpleNamespace(state_dir=home / "state", execute=home / "permit", plan=125, lane=None,
+                                    base_dir=home, limit=1, muse_cli_login=True)
+        fixture = test_ember_runner.EmberRunnerTests()
+        self.primary = fixture._spec(repo="banodoco/astrid-agent", proof="tests/test_inputs.py")
+        self.child = replace(self.primary, repo="banodoco/astrid-app")
+        s = self.primary
+        self.key, self.holder = f"{s.plan}/{s.card}", f"{s.lane}-{s.plan}-{s.card}-e1"
+        self.grant = dict(repo=s.repo, paths=["src"], claims_left="none", integration="clean",
+                          also={"astrid-app": {"paths": ["ui"]}})
+        self.permit = dict(session="deploy", brief_sha256="x", activation="approved", cards={self.key: self.grant},
+                           actions=self.ACTIONS)
+        self.write_permit()
+        branch = f"task/{self.key}"
+
+        def row(spec, base, head, **over):
+            return dict(dict(plan=s.plan, card=s.card, lane=s.lane, holder=self.holder, repo=spec.repo, branch=branch,
+                        base_sha=base, head_sha=head, worker_sha=head, worker_base=base, selectors=s.proof, run_id=5,
+                        run_url=f"https://github.com/{spec.repo}/actions/runs/5", run_attempt=1,
+                        workflow=".github/workflows/focused-proof.yml", claims_left="none", status="PROOF_PENDING",
+                        proof_state="success", proof_deadline="2099-01-01T00:00:00+00:00", paths=["src"],
+                        model=d.runner.DEFAULT_MODEL, effort=None, transport="cli", authority="x"), **over)
+
+        self.receipt_path = self.args.state_dir / (self.holder + ".json")
+        self.args.state_dir.mkdir(parents=True)
+        d.save(self.receipt_path, row(self.primary, "a" * 40, "b" * 40, proof_state="active",
+                                      also={self.child.repo: row(self.child, "1" * 40, "2" * 40)}))
+        self.pushes, self.posts, self.dispatches = [], [], []
+        self.child_green = False
+        self.stub(d, "context")
+        self.stub(d, "card_specs", [replace(self.primary, claims_left="none"), replace(self.child, claims_left="none")])
+        self.stub(d, "proof_job", side_effect=lambda permit, holder, row_, part, spec, grant=None: d.Job(
+            spec, holder, "muse", d.runner.DEFAULT_MODEL, None, ("src",), row_["worker_base"], False, True, "x"))
+        self.stub(d, "check_attempt_row")
+        self.stub(d, "guard_recorded_attempt")
+        self.stub(d, "check_holder")
+        self.stub(d, "remote_base", side_effect=lambda clone, spec, head=None: "a" * 40 if spec.repo == self.primary.repo else "c" * 40)
+        self.stub(d.runner, "automatic_focus", False)
+        self.stub(d.runner, "dispatch_focus", side_effect=lambda *a, **k: self.dispatches.append(a) or 77)
+        self.stub(d.runner, "focus_green", side_effect=lambda repo, branch, head, selectors, run_id, deadline, workflow, **k: (
+            repo == self.primary.repo or run_id != 77 or self.child_green))
+        self.stub(d.runner, "focus_result", side_effect=lambda spec, holder, *a, **k: dict(
+            status="READY-PROOF", post=f"READY-PROOF {spec.repo}"))
+        self.stub(d.runner, "note_scope", side_effect=lambda result, *a, **k: result)
+        self.stub(d.runner, "format_board_post", side_effect=lambda spec, holder, kind, body: body)
+        self.stub(d.runner, "publish_result", side_effect=lambda spec, result, flag, before_post: (
+            before_post(None), self.posts.append(result["post"]), dict(status="READY-PROOF", comment="https://x/#issuecomment-3"))[2])
+
+        def forward(clone, spec, base, head, target, guard, **kwargs):
+            guard()  # the real clean_forward checks before it pushes
+            self.pushes.append((spec.repo, target))
+            return "e" * 40, None
+
+        self.stub(d, "clean_forward", side_effect=forward)
+
+    def write_permit(self, *omitted):
+        self.permit["actions"] = [a for a in self.ACTIONS if a not in omitted]
+        self.args.execute.write_text(json.dumps(self.permit))
+
+    def resume(self):
+        return d.resume_proof(self.args, d.pass_grant(self.args), self.holder)
+
+    def test_a_refused_child_push_leaves_the_whole_receipt_whole(self):
+        self.write_permit("push")
+        before = self.receipt_path.read_bytes()
+        self.resume()
+        self.assertEqual((self.pushes, self.posts, self.dispatches), ([], [], []))   # zero pushes, zero posts
+        self.assertEqual(self.receipt_path.read_bytes(), before)                     # byte-identical: not RECONCILE
+        self.assertEqual(d.receipts(self.args.state_dir)[0]["status"], "PROOF_PENDING")
+
+    def test_the_authorized_child_refresh_is_proved_and_published_once_with_the_primary(self):
+        self.write_permit()
+        self.resume()                                           # the child's one refresh push and proof dispatch
+        self.assertEqual((self.pushes, len(self.dispatches), self.posts), ([(self.child.repo, "c" * 40)], 1, []))
+        row = d.receipts(self.args.state_dir)[0]
+        self.assertEqual((row["status"], row["also"][self.child.repo]["head_sha"], row["also"][self.child.repo]["base_sha"]),
+                         ("PROOF_PENDING", "e" * 40, "c" * 40))
+        self.child_green = True                                 # its new head proved: one combined publication
+        self.resume()
+        self.assertEqual(len(self.pushes), 1)                   # no second push
+        self.assertEqual(len(self.posts), 1)
+        self.assertEqual(d.receipts(self.args.state_dir)[0]["status"], "READY-PROOF")
+
+    def test_a_settled_child_on_an_unchanged_base_publishes_without_push(self):
+        self.write_permit("push")
+        d.save(self.receipt_path, dict(json.loads(self.receipt_path.read_text()), also={
+            self.child.repo: dict(json.loads(self.receipt_path.read_text())["also"][self.child.repo], base_sha="c" * 40)}))
+        self.resume()
+        self.assertEqual((self.pushes, len(self.posts)), ([], 1))
+
 class HostedProofTests(unittest.TestCase):
     def stub(self, obj, name, value=None, **options):
         mock = patch.object(obj, name, return_value=value, **options)
@@ -800,6 +906,64 @@ class HostedProofTests(unittest.TestCase):
         self.assertEqual(self.dispatches, [])
         self.assertEqual(self.listings, 1)
         self.post.assert_not_called()
+
+    ALL_ACTIONS = ["claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap"]
+
+    def narrow(self, *omitted):
+        """A fresh pass whose live assignment no longer permits `omitted`, with every right the receipt was minted under."""
+        self.permit["actions"] = [a for a in self.ALL_ACTIONS if a not in omitted]
+        self.args.execute.write_text(json.dumps(self.permit))
+
+    def forward_started(self):
+        """A clean-integration proof, started and then green after its destination moved: the next fresh pass
+        forward-merges the task branch through `clean_forward`, whose guard runs before each push."""
+        self.permit["cards"][self.key]["integration"] = "clean"
+        self.permit["actions"] = self.ALL_ACTIONS
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.job = replace(self.job, integrate=True, authority=d.proof_authority(self.permit, self.spec))
+        self.start()
+        pushes = []
+
+        def forward(clone, spec, base, head, target, guard, **kwargs):
+            guard()  # the real clean_forward checks before it pushes
+            pushes.append(target)
+            return "d" * 40, None
+
+        self.stub(d, "clean_forward", side_effect=forward)
+        self.remote.return_value = "c" * 40
+        return pushes
+
+    def test_a_green_proof_on_a_moved_base_pushes_once_with_push_and_never_without_it(self):
+        pushes = self.forward_started()
+        self.narrow("reap")                       # unchanged rights for this effect
+        d.tick(self.args)
+        self.assertEqual(pushes, ["c" * 40])      # exactly one forward push
+        self.assertEqual(self.receipt()["base_sha"], "c" * 40)
+
+    def test_a_green_proof_on_a_moved_base_without_push_pushes_nothing_and_keeps_its_receipt(self):
+        pushes = self.forward_started()
+        before = self.receipt()
+        self.narrow("push")
+        d.tick(self.args)
+        self.assertEqual(pushes, [])              # zero pushes
+        after = self.receipt()
+        self.assertEqual((after["status"], after["base_sha"], after["head_sha"]),
+                         (before["status"], before["base_sha"], before["head_sha"]))
+        self.assertNotEqual(after["status"], "RECONCILE")  # custody kept, not lost to a known no-write refusal
+        self.post.assert_not_called()
+        # the same fresh pass under the full list pushes once: the refusal was the only thing in the way
+        self.narrow()
+        d.tick(self.args)
+        self.assertEqual(pushes, ["c" * 40])
+
+    def test_polling_an_unchanged_base_needs_no_push(self):
+        self.permit["actions"] = self.ALL_ACTIONS
+        self.args.execute.write_text(json.dumps(self.permit))
+        self.start()
+        self.narrow("push")                       # the destination has not moved: nothing here pushes
+        d.tick(self.args)
+        self.assertEqual(self.receipt()["status"], "READY-PROOF")
+        self.post.assert_called_once()
 
     def test_changed_destination(self):
         self.start()

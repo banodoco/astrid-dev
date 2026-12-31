@@ -773,7 +773,7 @@ def ready_grant(permit, plan, card, ctx, *, start=False, continuing=None):
     if permit.get("allowed_repos") is not None:
         # READY is not authority for every repository: the lane's assignment names them, and a card that
         # spans several is admitted by name or not at all.
-        if outside := sorted(set(repos) - set(permit["allowed_repos"])):
+        if outside := outside_repos(repos, permit["allowed_repos"]):
             raise ValueError(f"[{plan}] {card} names {outside}, outside the lane assignment's repositories")
         if len(repos) > 1 and f"{plan}/{card}" not in permit.get("named_multi", ()):
             raise ValueError(f"[{plan}] {card} spans {len(repos)} repositories and the assignment does not admit it by name")
@@ -815,7 +815,7 @@ def continuing_grant(permit, row):
         return None, None
     if "repo" in one:
         repos = grant_repositories(one) - {None}
-        if "allowed_repos" in permit and not repos <= set(permit["allowed_repos"]):
+        if "allowed_repos" in permit and outside_repos(repos, permit["allowed_repos"]):
             raise ValueError("the attempt's recorded grant names a repository outside the lane assignment")
         return dict(one), None
     return None, dict(one)
@@ -987,6 +987,20 @@ def never_started(row):
     """Whether a receipt shows that no worker of its holder ever started, in its repository or any
     other one (`also`): claimed at most, never RUNNING."""
     return all(r["status"] in {"CLAIMING", "CLAIMED"} for r in attempt_rows(row))
+
+
+def explicit_intent(permit, key, delivery):
+    """Whether the pass holds an explicit grant that takes a card past its spent delivery: a whole grant for the
+    card, or a short single-use ruling that names the very holder that spent it (`retry_after`, `holder`) or opts
+    into its guarded recovery (`reconcile_recovery`). No other overlay lifts the fence."""
+    if permit is None:
+        return False
+    if key in permit_cards(permit):
+        return True
+    overlay = (permit.get("overlays") or {}).get(key)
+    return bool(overlay) and delivery is not None and (
+        overlay.get("retry_after") == delivery[0] or overlay.get("holder") == delivery[0]
+        or "reconcile_recovery" in overlay)
 
 
 def spent_deliveries(rows):
@@ -2151,7 +2165,22 @@ def consumed_approvals(state_dir):
     spent = set()
     for row in receipts(state_dir):
         spent |= {str(row["approval"])} if row.get("approval") else set()
-        spent |= {str(item) for item in row.get("consumed", ())}
+        spent |= consumed_of(state_dir, row["holder"])
+    return spent
+
+
+def consumed_of(state_dir, holder):
+    """Every single-use ruling the holder consumed, from its receipt and from its binding sidecar: a bound
+    RECONCILE receipt's bytes are digest-checked and never rewritten, so what an acceptance spends on it lives
+    in the sidecar. A sidecar is read as written; an extra spent id only ever refuses more."""
+    spent = set()
+    for target in (Path(state_dir) / (holder + ".json"), binding_path(Path(state_dir), holder)):
+        try:
+            data = json.loads(target.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            spent |= {str(item) for item in data.get("consumed", ()) if item}
     return spent
 
 
@@ -2251,8 +2280,8 @@ def authorize_card(scope_, ctx, plan, card, *, route=None):
     repos = card_repositories(ctx, row)
     if not repos:
         raise ValueError(f"[{plan}] {card} names no one repository the assignment can bound")
-    if not set(repos) <= set(scope_["repos"]):
-        raise ValueError(f"[{plan}] {card} names {sorted(set(repos) - set(scope_['repos']))}, outside the assignment's repositories")
+    if outside := outside_repos(repos, scope_["repos"]):
+        raise ValueError(f"[{plan}] {card} names {outside}, outside the assignment's repositories")
     if len(repos) > 1 and f"{plan}/{card}" not in scope_["exceptions"]:
         raise ValueError(f"[{plan}] {card} spans {len(repos)} repositories and is not admitted by name")
     alias = (route or row.route.strip().upper())
@@ -2284,6 +2313,14 @@ def check_spend(scope_, route_kind, ledger):
     return ceiling - totals["settled"] - totals["reserved"]
 
 
+def outside_repos(repos, allowed):
+    """The `repos` (as spelled) that `allowed` does not hold. GitHub names are case-insensitive and a resolved
+    target is case-folded (`banodoco/steerable-motion`), so owner and repository compare folded, while every
+    list keeps the spelling it was written in (`banodoco/Steerable-Motion`)."""
+    held = {name.casefold() for name in allowed}
+    return sorted(name for name in repos if name.casefold() not in held)
+
+
 def grant_repositories(grant):
     """Every repository an explicit grant writes: its own and each `also`, as owner/name."""
     named = [grant.get("repo"), *(grant.get("also") or {})]
@@ -2307,8 +2344,8 @@ def grant_from_scope(scope_, live):
             # A whole grant for one card: it names its own repositories, held to what READY is, and its
             # claims. (Acceptance and its kin are whole grants: they repeat the receipt's own scope.)
             repos = grant_repositories(one) - {None}
-            if ("repo" not in one or "claims_left" not in one or not repos <= allowed
-                    or (len(repos) > 1 and key not in scope_["exceptions"])):
+            if ("repo" not in one or "claims_left" not in one or outside_repos(repos, allowed)
+                    or (len({name.casefold() for name in repos}) > 1 and key not in scope_["exceptions"])):
                 continue
             cards[key] = dict(one)
         elif set(one) <= set(OVERLAY_KEYS):
@@ -2377,25 +2414,15 @@ def require_acceptance(permit, stage):
     require_actions(permit, *ACCEPTANCE_ACTIONS[stage])
 
 
-def consume_approval(state_dir, holder, approval):
-    """Record, on the holder's receipt, a single-use ruling it just acted on, beside any it consumed before."""
-    if not approval:
-        return
-    target = Path(state_dir) / (holder + ".json")
-    with record_lock(target):
-        row = read_record(target)
-        save(target, dict(row, consumed=sorted({*map(str, row.get("consumed", ())), str(approval)})))
-
-
 def check_resumed_scope(permit, row):
     """A resumed write lands only on repositories the live assignment still holds: the receipt's own and each
     `also`, and a holder that wrote several stays one the assignment admits by name."""
     if "allowed_repos" not in permit:
         return
     repos = {item["repo"] for item in attempt_rows(row)}
-    if outside := sorted(repos - set(permit["allowed_repos"])):
+    if outside := outside_repos(repos, permit["allowed_repos"]):
         raise AuthorityRefused("scope", f"the attempt's repositories {outside} are outside the lane assignment")
-    if len(repos) > 1 and f"{row['plan']}/{row['card']}" not in permit.get("named_multi", ()):
+    if len({name.casefold() for name in repos}) > 1 and f"{row['plan']}/{row['card']}" not in permit.get("named_multi", ()):
         raise AuthorityRefused("scope", f"{row['plan']}/{row['card']} wrote {len(repos)} repositories and the "
                                         "assignment does not admit it by name")
 
@@ -2404,7 +2431,7 @@ def attempt_started(state_dir, approval):
     """Whether a receipt that recorded the single-use `approval` has gone past its claim: the attempt is then
     continuing, and no longer needs the ruling to stand."""
     return state_dir is not None and any(
-        str(approval) in {str(row.get("approval")), *map(str, row.get("consumed", ()))}
+        str(approval) in {str(row.get("approval")), *consumed_of(state_dir, row["holder"])}
         and row.get("status") not in ("CLAIMING", "CLAIMED") for row in receipts(state_dir))
 
 
@@ -2677,13 +2704,17 @@ def check_managed_receipt(permit, spec, row):
         raise ValueError("managed route changed since the original attempt")
 
 
-def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False, store=None, others=()):
+def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False, store=None, others=(), push=None):
     """Run at most one poll per dispatched head, under the holder lock.
 
     `others` are the other repositories of a holder that wrote several, each a dict with its `job`,
     `clone`, `row` and `store`: each is polled once here, and nothing is published until every
     proof is green or one failed. `defer` polls one repository without publishing, for a worker
-    whose holder publishes later; `store` then persists its row inside the holder's receipt."""
+    whose holder publishes later; `store` then persists its row inside the holder's receipt.
+
+    `push()` runs before a forward merge of the pushed task branch onto a moved destination, the one push a
+    resumed proof can make; it refuses (`AuthorityRefused`, code `action`) when the live assignment no longer
+    permits `push`. Polling a proof whose base has not moved never pushes, so it never asks."""
     spec, branch = job.spec, row["branch"]
     target = folder / (job.holder + ".json")
     recovering_post = row["status"] == "PUBLISHING" and not defer
@@ -2728,7 +2759,8 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
         failure, result = "", None
         for other in others:
             state = other["row"] if other["row"]["status"] == "BLOCKED" else proof_step(
-                other["job"], folder, other["clone"], other["row"], authorize, defer=True, store=other["store"])
+                other["job"], folder, other["clone"], other["row"], authorize, defer=True, store=other["store"],
+                push=push)
             if state["status"] == "RECONCILE":
                 return reconcile(f"{other['job'].spec.repo}: {state.get('reason', state['status'])}")
             if state["status"] == "BLOCKED":
@@ -2757,7 +2789,12 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
                     raise ValueError("base advanced during proof, integrate and retest")
                 if head != row["worker_sha"]:
                     raise ValueError("destination advanced twice, coordinate the next landing")
-                head, _ = clean_forward(clone, spec, base, head, tip, guard)
+                def forward():
+                    if push is not None:
+                        push()
+                    return guard()
+
+                head, _ = clean_forward(clone, spec, base, head, tip, forward)
                 if row.get("run_id"):
                     row["worker_run"] = row["run_id"]
                 row.update(base_sha=tip, head_sha=head, run_id=None, run_url=None)
@@ -2898,6 +2935,10 @@ def proof_step(job, folder, clone, row, authorize, *, initial=False, defer=False
             row.update(reason=failure, escalate_to=spec.orchestrator, action="Inspect the failed run before retrying.")
         return persist(sent["status"], comment=sent["comment"])
     except Exception as exc:
+        if isinstance(exc, AuthorityRefused) and exc.code == "action":
+            if defer:
+                raise  # a child's refusal belongs to its holder, which must not count the unchanged row as green
+            return row  # The assignment withholds this write: nothing was written, so the receipt is whole.
         if row["status"] == "PUBLISHING" and not recovering_post:
             raise  # Leave the durable publication intent for the next pass.
         return reconcile(reason(exc))
@@ -3279,7 +3320,7 @@ def queue(args, permit=None, *, snapshot=None):
         # awaits review or reconciliation, so it is neither warned of as ungranted nor granted by
         # `grant_ready`. Only an explicit grant, a retry's, takes it.
         key = f"{number}/{card}"
-        delivery = spent.get(key) if permit is None or key not in cards else None
+        delivery = spent.get(key) if permit is None or not explicit_intent(permit, key, spent.get(key)) else None
         if delivery:
             note = (f"SPENT [{number}] {card}: spent delivery awaiting review/reconcile: not new work "
                     f"({delivery[0]} {delivery[1]})")
@@ -3474,7 +3515,8 @@ def reserved_starts(permit, lines, ws, ember, plan, attention, local=(), *, args
         if any(s.startswith(f"REVIEW [{m[1]}] ") and "verdict:" not in s for s in attention):
             continue  # Keep a later re-selection after a refusal behind the same review gate.
         grant = cards.get(f"{m[1]}/{m[2]}")
-        named = isinstance(grant, dict) and grant.get("holder") == m[3]
+        overlay = (permit.get("overlays") or {}).get(f"{m[1]}/{m[2]}") or {}
+        named = (isinstance(grant, dict) and grant.get("holder") == m[3]) or overlay.get("holder") == m[3]
         if len(m.groups()) == 3:
             # An explicit grant starts the board's holder only when it names it; a derived grant takes
             # the reservation the board holds (`ready_grant`).
@@ -5159,6 +5201,14 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
         return "original proof still running"
     argv = [plan, card, "--session", permit["session"], "--ready-proof", row["comment"]]
 
+    def spend():
+        """What this step records, in the same write that moves the row: the acceptance grant the attempt acts
+        under (so a fresh tick continues exactly it once its ruling is spent) and the ruling consumed."""
+        changes = dict(accept_grant=grant)
+        if approval := (permit.get("approvals") or {}).get(f"{plan}/{card}"):
+            changes["consumed"] = sorted(consumed_of(args.state_dir, row["holder"]) | {str(approval)})
+        return changes
+
     def guard():
         current()
         found = check_holder(job)
@@ -5187,8 +5237,8 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
             return "proposed integration and focused rerun"
         # The forward merge is a push and its rerun a proof dispatch: the live assignment must permit both.
         require_acceptance(permit, "forward")
-        consume_approval(args.state_dir, row["holder"], (permit.get("approvals") or {}).get(f"{plan}/{card}"))
-        persist(status="INTEGRATING", forward_base=base)
+        guard()  # the ruling must still stand at this first effect
+        persist(status="INTEGRATING", forward_base=base, **spend())
         tip, _ = clean_forward(clone, spec, row["base_sha"], head, base, guard)
         persist(forward_sha=tip)
         if runner.automatic_focus(spec.repo, branch):
@@ -5207,8 +5257,7 @@ def accept_product(args, permit, row, grant, persist, *, reviewed=False):
     require_acceptance(permit, "accept")
     if remote_base(clone, spec, tip) != base:
         raise ValueError("destination changed before acceptance")
-    consume_approval(args.state_dir, row["holder"], (permit.get("approvals") or {}).get(f"{plan}/{card}"))
-    persist(status="INTEGRATING")
+    persist(status="INTEGRATING", **spend())
 
     def accept(ws, progress_branch):
         guard_recorded_attempt(args.state_dir, row, job)
@@ -5255,6 +5304,32 @@ def unacted(row, binding, grant):
     return None
 
 
+def without_ruling(permit, key):
+    """The pass's grant with no single-use ruling for card `key`: what an attempt that already spent its own is
+    judged against."""
+    return dict(permit, **{name: {k: v for k, v in (permit.get(name) or {}).items() if k != key}
+                           for name in ("cards", "overlays", "approvals", "oneoffs")})
+
+
+def continued_acceptance(permit, row):
+    """The acceptance grant a forward merge still proving (`PROVING`) continues under, from its own record: once its
+    ruling is spent no pass admits it again, yet it must finish exactly as it began, inside the lane's repositories.
+    `{}` for anything else. An acceptance cut short (`INTEGRATING`) is deliberately not continued: its write may
+    have happened, so it waits for a readback, never an automatic replay."""
+    one = row.get("accept_grant")
+    if (row["status"] != "PROVING" or not isinstance(one, dict) or "accept_sha" not in one):
+        return {}
+    if "allowed_repos" in permit and outside_repos(grant_repositories(one) - {None}, permit["allowed_repos"]):
+        return {}
+    return dict(one)
+
+
+def acceptance_continues(folder):
+    """Whether a receipt or its binding records an acceptance whose forward proof is still running."""
+    return any(bound_row(folder, r)[0].get("accept_grant") and bound_row(folder, r)[0]["status"] == "PROVING"
+               for r in receipts(folder))
+
+
 def integrate_ready(args, permit, report):
     """One card per plan at a time. Persist intent before non-repeatable writes. An explicit
     acceptance grant never skips a row of this pass silently: one it cannot act on is refused
@@ -5267,7 +5342,14 @@ def integrate_ready(args, permit, report):
     for receipt in sorted(rows, key=lambda r: r["status"] != "PROVING"):
         row, binding = bound_row(args.state_dir, receipt)
         key = f"{row['plan']}/{row['card']}"
-        grant = permit_cards(permit).get(key, {})
+        grant, held = permit_cards(permit).get(key), permit
+        if continuing := continued_acceptance(permit, row):
+            # A started acceptance is bound to the grant it began under and to the ruling it already spent. A
+            # different ruling for the same card is a new admission: never spent here, never substituted, and
+            # never what this attempt's live checks compare against.
+            grant, held = continuing, without_ruling(permit, key)
+        elif grant is None:
+            grant = {}
         if (row["lane"] != report["lane"] or (args.plan and str(args.plan) != row["plan"])
                 or "accept_sha" not in grant or row["plan"] in busy):
             continue
@@ -5306,7 +5388,7 @@ def integrate_ready(args, permit, report):
                 save(binding_path(args.state_dir, row["holder"]), binding)
 
         try:
-            action = accept_product(args, permit, row, grant, persist,
+            action = accept_product(args, held, row, grant, persist,
                                     reviewed=binding is not None and binding.get("kind") == REVIEWED_DELIVERY)
         except Exception as exc:
             if isinstance(exc, AuthorityRefused) and exc.code == "action":
@@ -5642,7 +5724,8 @@ VERDICT_LINE = re.compile(r"(?im)^(?:\*\*)?verdict:[ \t]*accept[^\w\s]*[ \t\r]*$
 LEAD_BOARD = 4341  # The Lead's board on the records repository: where a review may stand besides the card's own.
 # What acceptance persists into the binding, read back as the row's own later fields.
 BINDING_FIELDS = ("status", "run_id", "run_url", "proof_event", "selectors", "comment", "updated",
-                  "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing")
+                  "forward_base", "forward_sha", "forward_event", "forward_run", "closure_branch", "landing",
+                  "accept_grant")
 REVIEWED_FIELDS = ("head_sha", "base_sha")  # A reviewed delivery's head and base, which the receipt lacks.
 
 
@@ -5832,7 +5915,8 @@ def resume_native(args, permit, original):
             guard_recorded_attempt(folder, ready, job)
             check_live(args, permit, spec)
 
-        return proof_step(job, folder, clone, ready, authorize_proof, initial=True)
+        return proof_step(job, folder, clone, ready, authorize_proof, initial=True,
+                          push=lambda: require_actions(permit, "push"))
 
 
 def resume_proof(args, permit, holder):
@@ -5895,7 +5979,8 @@ def resume_proof(args, permit, holder):
 
         check_attempt_row(folder, row)
         return proof_step(job, folder, args.base_dir / job.spec.repo.split("/")[1], row,
-                          authorize_proof, others=others, initial=resumed)
+                          authorize_proof, others=others, initial=resumed,
+                          push=lambda: require_actions(permit, "push"))
 
 
 def proof_job(permit, holder, row, part, spec, grant=None):
@@ -6260,6 +6345,7 @@ def bind_proof(args):
         with (folder / (args.holder + ".proof.lock")).open("a") as lock:
             try_lock(lock)
             check_live(args, permit, lane=row["lane"])
+            require_actions(permit, "proof")  # binding publishes a READY-PROOF: refuse before reading anything
             return bind_step(args, permit, row)
 
 
@@ -6309,7 +6395,7 @@ def bind_step(args, permit, row):
         checked = (dict(proof, status="PUBLISHING", post=published["post"], publication=published["publication"])
                    if published is not None else proof)
         comment = check_holder(job, proof=checked)
-        check_live(args, permit, spec)
+        check_live(args, permit, spec, action="proof")
         return comment
 
     def save_binding(status, **changes):
@@ -6360,7 +6446,7 @@ def bind_step(args, permit, row):
         guard()
         save_binding("PUBLISHING", publication=result["status"], post=result["post"])
 
-    with dispatch_guard.checking(lambda: check_live(args, permit, spec)):
+    with dispatch_guard.checking(lambda: check_live(args, permit, spec, action="proof")):
         sent = runner.publish_result(spec, result, False, before_post)
     if sent["status"] == "RECONCILE":
         raise ValueError("proof not published: " + sent["reason"])
@@ -6383,6 +6469,8 @@ def bind_reviewed(args, permit, row, grant):
     on that head as it is: a destination that moved since the join is refused, never forward-merged.
     A preflight only reads. Returns the binding, published or awaiting its post's confirmation."""
     folder = args.state_dir
+    if args.execute:
+        require_actions(permit, "proof")  # the binding's one write is a READY-PROOF post
     plan, card, holder = row["plan"], row["card"], row["holder"]
     key, branch = f"{plan}/{card}", f"task/{plan}/{card}"
     head, run_id, review = (grant.get(name) for name in REVIEWED_GRANT)
@@ -6493,7 +6581,7 @@ def bind_reviewed(args, permit, row, grant):
         checked = (dict(proof, status="PUBLISHING", post=published["post"], publication=published["publication"])
                    if published is not None else proof)
         comment = check_holder(job, proof=checked)
-        check_live(args, permit, spec)
+        check_live(args, permit, spec, action="proof")
         return comment
 
     def save_binding(status, **changes):
@@ -6542,7 +6630,7 @@ def bind_reviewed(args, permit, row, grant):
         guard()
         save_binding("PUBLISHING", publication=result["status"], post=result["post"])
 
-    with dispatch_guard.checking(lambda: check_live(args, permit, spec)):
+    with dispatch_guard.checking(lambda: check_live(args, permit, spec, action="proof")):
         sent = runner.publish_result(spec, result, False, before_post)
     if sent["status"] == "RECONCILE":
         raise ValueError("proof not published: " + sent["reason"])
@@ -6735,10 +6823,17 @@ def dispatch_tick(args, attempts):
         # A worker's pass that died leaves no terminal receipt of its own: record it before this
         # pass reads any holder, so its paths are free and its holder may recover.
         explicit_cards = permit.get("cards")
-        guarded = {}
+        guarded, overlay_holds = {}, []
         if isinstance(explicit_cards, dict):
             guarded = {key: grant for key, grant in explicit_cards.items()
                        if isinstance(grant, dict) and "reconcile_recovery" in grant}
+        # A short `{"reconcile_recovery": ...}` ruling rides on the card's bounded READY grant like a retry does.
+        for key, one in (permit.get("overlays") or {}).items():
+            if "reconcile_recovery" in one and key not in guarded:
+                try:
+                    guarded[key] = ready_grant(permit, *key.split("/"), context(key.partition("/")[0]))
+                except (KeyError, OSError, ValueError, subprocess.SubprocessError) as exc:
+                    overlay_holds.append(f"{key}: {reason(exc)}")
         recovered = recover_runners(folder, args.base_dir, guarded=guarded) if args.execute else []
         for key in recovered:
             print(f"RECOVERED {key}", file=sys.stderr, flush=True)
@@ -6776,6 +6871,7 @@ def dispatch_tick(args, attempts):
             if changed:
                 report = queue(args, permit, snapshot=snapshot)
             report["holds"].extend(recovery_holds)
+        report["holds"].extend(overlay_holds)
         if turn:
             report["admission_turn"] = turn
         report["recovered"] = recovered
@@ -6784,7 +6880,7 @@ def dispatch_tick(args, attempts):
         if reaped:
             report["reaped"] = reaped
         cards = permit_cards(permit)
-        accepting = any("accept_sha" in g for g in cards.values())
+        accepting = any("accept_sha" in g for g in cards.values()) or acceptance_continues(folder)
         pending = [r for r in receipts(folder) if args.execute and report.get("mode") == "programmatic"
                    and (r["status"] in PROOF_STATES
                         or (getattr(args, "native_parent", False) and native_stranded(r))
