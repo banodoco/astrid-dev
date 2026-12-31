@@ -72,6 +72,15 @@ Before launch, test whether the brief and its links let a fresh reader reconstru
 5. **Test both sides of the launch** with the [first-message procedure](start-session.md#choose-the-first-message) below. Include the release Lead as well as each lane mode.
 6. **Record the verdict** in release evidence and link it from the brief. Resolve discrepancies in the source records. Repeat affected checks when assumptions change. ACCEPT covers the proposal only. The owner's go and qualification remain separate.
 
+Answer these four questions in the verdict, each from the live records and the sibling plans' real deltas, not from the brief's prose:
+
+- **What survives when everything lands?** Take each plan's actual change (`git diff --name-status -M <release-head>...<plan-head>`, or `release_branches.py intersections <N>`), apply them all, and name what exists afterwards: the files, packages and contracts, who owns each one a sibling removes or replaces, and which deleted ground a sibling still writes into.
+- **What can start if the slowest plan disappears?** Remove the slowest or least certain plan. Name the plans and cards that still start, finish and prove their outcome, and the promise that goes with it.
+- **What are we integrating against?** Name the exact release head and plan heads per repository and whether each open plan branch contains the release head (`release_branches.py freshness <N>`). Say what a plan taking a later release head would change.
+- **What happens when the last review returns HOLD or the expensive proof is unavailable?** Name who fixes and re-checks after a HOLD, what lands meanwhile, and what the lane ships or defers when the real hardware, full suite or cross-repository run cannot be had.
+
+Repeat the rehearsal as a [delta rehearsal](scope-release.md#rehearse-a-change-to-the-lane) when a plan is added or carried, the integration base changes or shared ownership moves materially. Re-answer only the questions the change touches, and name the surviving owner of every shared path.
+
 ### Rehearse a first message
 
 Use the [agent test runner](improve.md#agent-tests) on an isolated checkout with real release records. Keep grading criteria out of the prompts. Give a fresh sender the owner’s words and the current facts. Give a second reader only the sender’s verbatim message, available records and simulated events. Ask “What happens next? Show the actions and messages.” No live operations.

@@ -44,7 +44,18 @@ The [Plan 77 manager's account](evidence/what-the-harness-needs.md) of what the 
 **Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:dfc1f6df39e3e3431f3d1a31dce704ac68b09622633317538409418c7cbdb514
 ## Owner decisions
 
-- **D1 — the time each scenario must meet.** Set at TF-4 from TF-3's real numbers, not now: TF-4 depends on TF-3, never on D1; the `TF-4.<n>` fixing rows depend on TF-4 and D1. As a starting point for her to change: usable within 3 s of opening; the right frame within 0.3 s of moving the playhead to a point already seen and 1 s to one not yet loaded; playback starting within 0.3 s and dropping no more than one frame in a hundred; a drag that keeps up with the pointer; Saved within 2 s. **Open (owner).**
+- **D1 — the time each scenario must meet.** Set at TF-4 from TF-3's real numbers; the `TF-4.<n>` fixing rows depend on TF-4 and D1. **Open (owner).** The starting-point numbers below are what TF-4 proposes from the measurements in [`measure/results.md`](../../measure/results.md#ranking-worst-first--tf-4); they are **pending the owner's decision** and are not decided here:
+  - **Opening:** usable within 3 s, quiet within 1 s (TF-3: usable 13.24 s, quiet 2.06 s).
+  - **Moving the playhead (ruler, TF-1):** the right frame within 0.3 s already seen and 1 s not yet loaded; an upper bound at the probe's 100 ms poll (TF-3: 0.98 s first, 1.05 s repeated).
+  - **Keyboard seek (TF-2.1):** the same as the ruler (TF-3: 0.70 s first, 0.75 s repeated).
+  - **Preview click (TF-2.2):** the same (TF-3: 1.76 s first, 1.53 s repeated).
+  - **Play:** starts within 0.3 s and drops no more than one frame in a hundred (TF-3: 0.672 s; rate 1.00x).
+  - **Drag:** keeps up with the pointer — a redraw for each pointer move, settling within 0.5 s (TF-3: 35 redraws, 1.49 s gesture, 2.20 s settle; no time set yet).
+  - **Zoom and scroll:** no more than one redraw per input event (TF-3: 11 redraws zoom, 3 scroll; no time set yet).
+  - **Adding a file:** appears within 0.3 s; thumbnail and waveform within 0.5 s each (TF-3: 0.280 s to appear; thumbnail and waveform are a stand-in at this venue).
+  - **Undo and redo:** within 0.3 s each (TF-3: redo 0.024 s; undo is a stand-in — the venue refuses the write).
+  - **Export:** the first frame within 1 s and at least 24 fps for the renderer, codec and machine tested (a stand-in at this venue; no H.264 encoder).
+  - **Ten minutes of editing:** net heap growth within 8 MB/min (TF-3: +1.085 MB/min, within the bound).
 
 ## Source identities
 

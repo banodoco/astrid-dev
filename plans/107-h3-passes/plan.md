@@ -12,7 +12,7 @@
 
 **Estimate:** 15.5–23.5 days including the existing closing review (CPU only; units of at most 3 days; planning figures, not measurements; live check separately authorized)
 
-**Waiting on:** Plan 66's extension contract, socket assembly and test kit (CC-13a, CC-13b, CC-14); Plan 70's arrangements and time map; Plan 67's combined stacking proof (CS-13). HP-4 and HP-7 also consume [Plan 116 CS-14](../116-h3-optional-steering-extras/tasks.md).
+**Waiting on:** No outstanding upstream gate. Lead rulings `R19-SM-PLAN107-R17-UPSTREAM-DEPS` and `R19-SM-PLAN107-CS13-DEPENDENCY` (25 Dec 2026) dropped the already-ancestral R17 `Plan 66 CC-13a`/`CC-14` and R17/R18 `Plan 116 CS-14` gates and the obsolete R18 `Plan 67 CS-13` gate: `Plan 66 CC-14` (`e139248d463a`) and `Plan 116` (`#797` `74bc53fecde2`) are ancestral on `release/19/plan-107`, `Plan 70 CC-7d` (`66e0aa827a`) is `done`, and `Plan 67 CS-13` is proof-only in cut Release 18. Only the verified `Plan 66 CC-13b` dependency remains. Frozen R17/R18 `Plan 66`/`67`/`116` custody is untouched and the `Plan 116 CS-14` header reconciliation note is retained.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

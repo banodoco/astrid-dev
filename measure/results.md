@@ -36,6 +36,31 @@ Card `TF-3` of [Plan 86](../plans/86-the-timeline-feels-fast/plan.md), release 1
 | [export](#export) | TF-2 | conditional | 5 | 0:51.87 | 18.57 s | [junit](raw/export/junit.xml) |
 | [memory](#memory) | TF-2 | measure | — | 11:09.04 | 102.05 s | [junit](raw/memory/junit.xml) |
 
+## Ranking (worst first) — TF-4
+
+The evidence, put to the owner worst first. Every figure was taken in **one venue**: the astrid-app development server (`npm run dev -- --mode test --host 127.0.0.1`) plus the fake Runtime, driven by Playwright's bundled Chromium, on the **seeded control** (`demo-project-id` / `demo-timeline`), five runs each, on AWS `i-0696339a7844f2720` (nproc 2, quiet). `elapsed` and `cpu` are the whole `node --test` invocation (boot plus five runs plus controls) from `/usr/bin/time -v`; the **figure** is the wait a person feels in that scenario. Ranked by the figure, worst first.
+
+**Venue limitation, stated plainly and not substituted.** This venue measures **no compiled editor and no heavy project**: it serves the Vite development server on the small seeded control. The compiled and restore route — the heavy 300- and 616-clip projects and the compiled bundle — is **TF-0/R20**, is not measured here, and no number from another venue is put in its place. Every manifest's `limitations` says so.
+
+| # | scenario | kind | figure (the wait) | elapsed | cpu | where the time goes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | open | measure | 13.24 s to usable (2.06 s to quiet) | 3:59.59 | 171.50 s | usable and quiet are disjoint; a 4 s injected busy control moved quiet 2.24 s to 4.77 s ([raw](raw/open/tf2-open.json)) |
+| 2 | drag | measure | 2.20 s to settle after release (1.49 s gesture; 35 redraws) | 1:52.22 | 25.86 s | React commits over the drag window; the counter-off control reads 0 ([raw](raw/tf2-drag/manifest.json)) |
+| 3 | preview click (TF-2.2) | measure | 1.76 s first (1.53 s repeated) | 3:27.74 | 123.97 s | the picture wait is inside the figure (median 3 to 6.5 ms), one drag attempt; the normal pane has no click-to-seek at this base ([raw](raw/tf22/tf22-preview-click.json)) |
+| 4 | playhead seek (TF-1) | measure | 1.05 s repeated, 0.98 s first — an upper bound at the 100 ms poll | 2:10.55 | 64.25 s | five kinds of point, first and repeated; a 400 ms injected delay moved the figure 0.89 s to 1.30 s ([raw](raw/tf1/tf1-playhead-seek.json)) |
+| 5 | keyboard seek (TF-2.1) | measure | 0.75 s repeated, 0.70 s first | 3:07.85 | 105.18 s | the key press alone (the park is unmeasured); an unbound key reads as not moved ([raw](raw/tf21/tf21-keyboard-seek.json)) |
+| 6 | play | measure | 0.672 s to start (rate 1.00x) | 2:09.00 | 27.44 s | the delay at the 20 ms poll; the no-press control advances 0 ([raw](raw/play/tf2-play.json)) |
+| 7 | add a file | conditional, measure | 0.280 s to appear | 5:57.44 | 50.25 s | the thumbnail and waveform figures are a stand-in (the poll ceiling), not arrivals ([raw](raw/add-file/tf2-add-file.json)) |
+| 8 | redo | conditional, measure | 0.024 s | (with undo) | (with undo) | the clip's own box reaches its target from the key press ([raw](raw/undo-redo/tf2-undo-redo.json)) |
+| - | undo | **stand-in** | 8.04 s — the test's own ceiling, not a reversion time | 2:01.22 | 28.49 s | the venue refuses the write, so the history never settles; not a measured wait ([raw](raw/undo-redo/tf2-undo-redo.json)) |
+| - | export | **stand-in** | no number | 0:51.87 | 18.57 s | the bundled Chromium exposes no H.264 WebCodecs encoder, so the App's own refusal is recorded ([raw](raw/export/tf2-export.json)) |
+| - | zoom and scroll | **different unit** | 11 redraws (zoom), 3 (scroll) | 1:10.33 | 21.89 s | redraw counts, not a wall time ([raw](raw/zoom-scroll/tf2-zoom-scroll.json)) |
+| - | memory | **different unit** | +1.085 MB/min (10.59 MB over the run) | 11:09.04 | 102.05 s | retained JS heap after a forced GC; within the venue's stated 8 MB/min bound, so not ranked ([raw](raw/memory/tf2-memory.json)) |
+
+**Worst first, plainly:** opening (13.24 s) then dragging (2.20 s), preview click (1.76 s), playhead seek (1.05 s), keyboard seek (0.75 s), play start (0.672 s), add a file (0.280 s), redo (0.024 s). The stand-ins (undo, export) and the different-unit results (zoom and scroll, memory) sit below the line and are **not** ranked against a wait.
+
+**Owner's times (D1).** TF-4 proposes a time for each scenario in [`plans/86-the-timeline-feels-fast/inputs.md`](../plans/86-the-timeline-feels-fast/inputs.md#owner-decisions). That proposal is **pending the owner's decision** and is not decided here.
+
 ## tf1
 
 **TF-1 playhead seek (ruler seek)** — card TF-1.

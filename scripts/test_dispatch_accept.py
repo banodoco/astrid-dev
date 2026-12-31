@@ -78,6 +78,10 @@ class DispatchAcceptTests(unittest.TestCase):
         self.stub(d.dev, "_dev_worker_ready", (None, SimpleNamespace(from_role="worker", from_session="worker"),
                   (None, spec.repo, "task/125/" + spec.card, "b"*40, f"{spec.proof} ({self.run_url})", "none")))
         self.base = self.stub(d, "remote_base", "c"*40)
+        # What GitHub says of the accepted tip against the destination's head.
+        self.compare, self.compared = dict(status="ahead", ahead_by=2, behind_by=0), []
+        self.stub(d.dev, "_dev_api", side_effect=lambda method, endpoint, payload=None: (
+            self.compared.append(endpoint), self.compare)[1])
         self.clean = self.stub(d, "clean_forward", ("d"*40, None))
         self.dispatch = self.stub(d.runner, "dispatch_focus", 11)
         if not real_proof:
@@ -134,6 +138,28 @@ class DispatchAcceptTests(unittest.TestCase):
                     self.assertEqual(row["reason"], d.reason(failed))
                     self.assertEqual(report["integrations"], [f"{key}: orchestrator: reconcile holder, remote heads, "
                                                                f"proof and progress before retry ({d.reason(failed)})"])
+
+    def test_a_head_the_destination_does_not_contain_is_never_closed(self):
+        """`107/R1.13` was closed on `9fee650a8` while one commit ahead and three behind the plan branch.
+        Acceptance closes only on a head that holds the destination's tip."""
+        key = f"{self.spec.plan}/{self.spec.card}"
+        self.synthetic()
+        self.base.return_value = "a" * 40  # The destination is where the proof joined it: no forward merge.
+        self.compare = dict(status="diverged", ahead_by=1, behind_by=3)
+        report = d.tick(self.args)
+        self.invoke.assert_not_called()
+        row = self.status()
+        self.assertEqual(row["status"], "RECONCILE")
+        self.assertIn("does not contain release/17/plan-125@aaaaaaaaaaaa (diverged: 1 ahead, 3 behind)",
+                      row["reason"])
+        self.assertEqual(self.compared, [f"/repos/{self.spec.repo}/compare/{'a' * 40}...{'b' * 40}?per_page=1"])
+        self.assertIn(key, report["integrations"][0])
+        # The same head on a destination it holds is accepted.
+        self.install("deploy", "worker", "a"*40, "b"*40, self.spec.board_url + "#issuecomment-7")
+        self.compare = dict(status="ahead", ahead_by=1, behind_by=0)
+        d.tick(self.args)
+        self.invoke.assert_called_once()
+        self.assertEqual(self.status()["status"], "ACCEPTED")
 
     def status(self):
         return d.receipts(self.args.state_dir)[0]
@@ -267,6 +293,7 @@ class DispatchAcceptTests(unittest.TestCase):
         self.stub(d.runner, "load_card_spec", self.spec)
         self.stub(d.runner, "focus_green", True)
         self.stub(d, "remote_base", f.base)
+        self.stub(d, "require_destination_reached")  # The scratch repository has no GitHub compare.
         self.stub(d, "current")
         self.stub(d, "rest", {"content": ""})
         self.stub(d, "queue", self.report)

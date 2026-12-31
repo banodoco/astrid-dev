@@ -107,7 +107,8 @@ class DispatchLoadTests(unittest.TestCase):
                                                    board_url=f"https://github.com/{template.repo}/issues/{n}",
                                                    brief_path=path.as_posix())
                 key = f"{n}/{card}"
-                cards[key] = dict(repo=template.repo, paths=[(paths or {}).get(key, key)], claims_left="none")
+                cards[key] = dict(repo=template.repo, paths=[(paths or {}).get(key, key)], claims_left="none",
+                                 whole_repo=True)
         permit = self.root / f"{name}.permit"
         permit.write_text(json.dumps(dict(cards=cards, session="deploy", activation="approved",
                                           brief_sha256=hashlib.sha256(text.encode()).hexdigest(),
