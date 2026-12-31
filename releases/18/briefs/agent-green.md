@@ -74,6 +74,7 @@ Defaults and steps: [check-in](../../../agent/shared/workstreams/check-in.md).
 - **Plan boards:** Plan 91's task claims, reservations, receipts and MERGED markers go on its plan board above; lane status stays on #4418. Mailbox #1826 takes no new work.
 - **Dispatcher:** `agent-green-orchestrator`. Plans: 91. No cap on open writers and no cap on new starts per tick (owner, 16 Dec 2026).
 - **Programmatic dispatch:** on
+- **Managed profile:** modal-v1
 - **Authority generation:** 1
 - **Authority release:** 19
 - **Authority board:** https://github.com/banodoco/astrid-dev/issues/4418
