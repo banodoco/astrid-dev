@@ -37,25 +37,27 @@ The [Plan 77 manager's account](evidence/what-the-harness-needs.md) of what the 
 
 **Proof and limits:** The completion cases in [plan.md](plan.md#completion). Limits: a headless browser on a CPU machine; smoothness there compares builds and does not promise a figure on a person's computer.
 
-**Review rounds:** Agreed — `R` at most 1 round (owner budget, 12 Dec 2026; Release 19 Lead directive, 20 Dec 2026), after `TF-4`, where the owner sets the scenario times (`D1`). Planning sense checks are separate.
+**Review rounds:** Agreed — `R` at most 1 round (owner budget, 12 Dec 2026; Release 19 Lead directive, 20 Dec 2026), after `TF-4`, where the owner **set** the scenario times (`D1`, accepted 31 Dec 2026). Planning sense checks are separate.
 
 **Run start:** Lane [timeline-integration](../../releases/19/briefs/timeline-integration.md): the brief records the owner's go, authority and limits. Owner go recorded 20 Dec 2026 (early-start parallel with Release 18); TF-0 waits on Plan 85's MS-2 and Plan 77's SL-7, and the measuring half runs in parallel. **Check-ins:** every 15 minutes with the shared parent. Stop on pause or closure.
 
 **Readiness:** 2026-12-20 — [x] no Pending markers; [x] accepted scope and sourced prior art; [x] approach, challenge and completion evidence; [x] agreed review budget and zero-used review rows; [x] task inventory and focused proofs; [x] Run start or Accountable; sources sha256:dfc1f6df39e3e3431f3d1a31dce704ac68b09622633317538409418c7cbdb514
 ## Owner decisions
 
-- **D1 — the time each scenario must meet.** Set at TF-4 from TF-3's real numbers; the `TF-4.<n>` fixing rows depend on TF-4 and D1. **Open (owner).** The starting-point numbers below are what TF-4 proposes from the measurements in [`measure/results.md`](../../measure/results.md#ranking-worst-first--tf-4); they are **pending the owner's decision** and are not decided here:
+- **D1 — the time each scenario must meet.** **Accepted (owner, 31 Dec 2026, [incident record](../../releases/19/evidence/2026-12-31-live-scene-save-failure.md)):** the starting targets TF-4 proposed from the measurements in [`measure/results.md`](../../measure/results.md#ranking-worst-first--tf-4) are **adopted** as the numbers the `TF-4.<n>` fixing rows are measured against, each beside its TF-3 figure:
   - **Opening:** usable within 3 s, quiet within 1 s (TF-3: usable 13.24 s, quiet 2.06 s).
   - **Moving the playhead (ruler, TF-1):** the right frame within 0.3 s already seen and 1 s not yet loaded; an upper bound at the probe's 100 ms poll (TF-3: 0.98 s first, 1.05 s repeated).
   - **Keyboard seek (TF-2.1):** the same as the ruler (TF-3: 0.70 s first, 0.75 s repeated).
   - **Preview click (TF-2.2):** the same (TF-3: 1.76 s first, 1.53 s repeated).
   - **Play:** starts within 0.3 s and drops no more than one frame in a hundred (TF-3: 0.672 s; rate 1.00x).
-  - **Drag:** keeps up with the pointer — a redraw for each pointer move, settling within 0.5 s (TF-3: 35 redraws, 1.49 s gesture, 2.20 s settle; no time set yet).
-  - **Zoom and scroll:** no more than one redraw per input event (TF-3: 11 redraws zoom, 3 scroll; no time set yet).
+  - **Drag:** keeps up with the pointer — measured as **pointer-to-presented-frame lag**, not one redraw per raw pointer event — settling within 0.5 s (TF-3: 35 redraws, 1.49 s gesture, 2.20 s settle; the redraw count is the recorded proxy only where a presented-frame measure is unavailable, and the venue says so).
+  - **Zoom and scroll:** no more than one redraw per input event, read as a **presented-frame** measure wherever the venue can carry one (TF-3: 11 redraws zoom, 3 scroll; the venue says so where it cannot).
   - **Adding a file:** appears within 0.3 s; thumbnail and waveform within 0.5 s each (TF-3: 0.280 s to appear; thumbnail and waveform are a stand-in at this venue).
   - **Undo and redo:** within 0.3 s each (TF-3: redo 0.024 s; undo is a stand-in — the venue refuses the write).
   - **Export:** the first frame within 1 s and at least 24 fps for the renderer, codec and machine tested (a stand-in at this venue; no H.264 encoder).
   - **Ten minutes of editing:** net heap growth within 8 MB/min (TF-3: +1.085 MB/min, within the bound).
+
+**Unmeasured venues stay honest (owner, 31 Dec 2026).** A scenario whose venue cannot carry it — undo where the venue refuses the write (`TF-4.8`), export without an H.264 WebCodecs encoder (`TF-4.9`), thumbnail and waveform at a venue that only stands them in — keeps its named stand-in, **says so in the result**, and is **not counted as met**. A target counts only where it was measured, and every fixing row records the venue it was measured at.
 
 ## Source identities
 
