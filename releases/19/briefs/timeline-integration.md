@@ -77,6 +77,19 @@ The [candidate and recovery contract](../../../plans/130-adopt-open-timeline-for
 - **Orchestrator:** accountable for 106, 100, 75, 130, 102 and 86 plus the gated intake of 126 and 138 (76 deferred to Release 20), signs as above. One shared session handles the lane's plans using the separate plan identities. After activation it owns decisions, independent reviews and the final evidence package. It may merge tasks into their plan branch within delegated scope.
 - **Deployer:** `timeline-integration-deployer-manager`. Plans: 100, 75, 130, 102, 86. At most 3 open writers and 3 new starts per tick. Count Ember and Astra together against these limits. Dispatch eligible ordinary cards and relay replies. Refer exceptions, reviews and multi-repository proofs to the orchestrator. Use `board: lane timeline-integration deployer` once opened. No plan managers.
 - **Programmatic dispatch:** on
+- **Authority generation:** 1
+- **Authority release:** 19
+- **Authority board:** https://github.com/banodoco/astrid-dev/issues/4076
+- **Authority dispatcher:** `timeline-integration-deployer-manager`
+- **Authority principal:** `ec2:i-0696339a7844f2720`
+- **Authority session:** `timeline-integration-orchestrator`
+- **Authority activation:** https://github.com/banodoco/astrid-dev/issues/5140#issuecomment-7912320569
+- **Authority approval:** pending
+- **Authority repos:** banodoco/astrid-dev, banodoco/astrid-agent, banodoco/astrid-app, banodoco/astrid-runtime
+- **Authority routes:** N=ember
+- **Authority spend:** ledger=timeline-integration; paid_gpu=none; publication=none
+- **Authority actions:** claim, reserve, spawn, relay, push, pr, proof, reap
+- **Authority exceptions:** none
 - **Ember:** on, at most 3 workers. Routing declaration only. Hold all starts until the lane is running, the owner has authorized work and the host passes preflight.
 - **Reviewer:** the orchestrator obtains independent findings and records their disposition before releasing dependent work.
 - **Advisor:** use the [run contract](../../../agent/shared/run-contract.md#who-answers-for-a-run). The Lead handles cross-lane scope, branch ordering and qualification.

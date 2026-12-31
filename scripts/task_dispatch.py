@@ -126,7 +126,8 @@ import glm_runner as modal
 import native_results
 import landing_scope
 import otto_dev as dev
-from records import lane_brief, lane_brief_bridged, lane_dispatcher, lane_operative_sha256, section
+from records import (authority_digest, lane_authority, lane_brief, lane_brief_bridged, lane_dispatcher,
+                     lane_operative_sha256, section)
 
 lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
@@ -1989,6 +1990,259 @@ def check_permit(args, permit, *, lane=None):
                 raise ValueError("original renewal window changed")
             args._grant_window = window
         permit["expires"] = current["expires"]
+
+
+# --------------------------------------------------------------------------- lane authority
+#
+# The one non-expiring assignment a programmatic lane runs on (`records.lane_authority`). It is built
+# here as a non-secret in-memory scope from the brief at one commit of canonical main, approved once by an
+# authenticated owner or delegated issuer through an existing RULING, and checked live at use: nothing in it
+# expires, so rights survive any interval unchanged and stop only on a stop, a pause, a handover or a
+# change of rights. A read at t0, a stop at t1 and an effect at t2 are not atomic: this promises refusal at
+# the next live check, never cancellation of an effect already authorized.
+
+#: Accounts whose RULING approves an envelope. Delegating issuance is a reviewed edit of this tuple; a shared
+#: bot never qualifies, and the account is read from GitHub, never from the message's own header or text.
+AUTHORITY_ISSUERS = ("peteromallet",)
+#: Who may stop a lane: any approver, or any collaborator of the repository that holds the board.
+AUTHORITY_STOPPERS = {"OWNER", "MEMBER", "COLLABORATOR"}
+AUTHORITY_SNAPSHOT_TRIES = 3
+
+
+class AuthorityRefused(ValueError):
+    """The live check refused. `code` is one of the stable reasons a supervisor reports."""
+
+    def __init__(self, code, reason):
+        super().__init__(reason)
+        self.code = code
+
+
+def authority_scope(text, path):
+    """The lane brief's assignment as a non-secret in-memory scope, or a refusal that names what is wrong.
+
+    Plans, caps, mode and Go come from the lines that already declare them; the envelope supplies only what
+    no other line states. Routes go through the existing route validator, so a model or effort the host
+    cannot honour is refused here and not at launch. `holds` lists why the lane cannot dispatch now."""
+    found = lane_authority(text)
+    if not found["present"]:
+        raise ValueError("this lane holds no authority assignment")
+    if found["errors"]:
+        raise ValueError("lane authority: " + "; ".join(found["errors"]))
+    envelope, derived = found["envelope"], dict(found["derived"])
+    plans, cap, per_tick, _ = dev._dev_lane_limits(text)
+    ember, ember_cap = dev._dev_lane_ember(text)
+    derived.update(order=plans, cap=cap, per_tick=per_tick, ember=ember, ember_cap=ember_cap)
+    routes = {alias: dict(binding) for alias, binding in envelope["routes"].items()}
+    check_routes({"routes": {alias: binding for alias, binding in routes.items()
+                             if alias in ("X", "S") and "transport" in binding}})
+    review = routes.get("review", {})
+    if "model" in review and not runner.parent_binding_ok(review["model"], review["effort"]):
+        raise ValueError("lane authority: the review route names a model or effort the host cannot honour")
+    holds = []
+    if derived["state"] != "running" or not derived["go"]:
+        holds.append("lane has no current go")
+    if not derived["programmatic"]:
+        holds.append("programmatic dispatch is off")
+    holds += [f"authority {name} is pending" for name in found["pending"]]
+    digest = authority_digest(envelope, derived)
+    return dict(lane=derived["lane"], brief_path=path, operative_sha256=lane_operative_sha256(text),
+                release=envelope["release"], board=envelope["board"], dispatcher=envelope["dispatcher"],
+                principal=envelope["principal"], session=envelope["session"], generation=envelope["generation"],
+                activation=envelope["activation"], approval=envelope["approval"], digest=digest,
+                plans=derived["order"], cap=cap, per_tick=per_tick, ember=ember, ember_cap=ember_cap,
+                repos=envelope["repos"], routes=routes, spend=envelope["spend"], actions=envelope["actions"],
+                exceptions=envelope["exceptions"], ungranted=found["ungranted"], holds=holds)
+
+
+def authority_for_lane(args):
+    """The scope of the lane `args` names, read from this checkout's brief: local orientation only."""
+    path, text, _ = scope(args)
+    return authority_scope(text, path.as_posix())
+
+
+def admitted_tuple(scope_):
+    """What a pass binds to every queued, detached, native and resumed piece of work it admits. It carries no
+    file, and a successor is never adopted from live data: work admitted under one generation stays under it."""
+    return dict(lane=scope_["lane"], board=scope_["board"], release=scope_["release"],
+                principal=scope_["principal"], session=scope_["session"], generation=scope_["generation"],
+                digest=scope_["digest"], brief_path=scope_["brief_path"])
+
+
+def host_identity():
+    """The workload identity this process runs as: the EC2 instance id from the instance metadata service
+    (IMDSv2), never argv, the hostname or a message's `from_session`. Anything unreadable refuses."""
+    import urllib.request
+
+    try:
+        token = urllib.request.urlopen(urllib.request.Request(
+            "http://169.254.169.254/latest/api/token", method="PUT",
+            headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"}), timeout=2).read().decode()
+        instance = urllib.request.urlopen(urllib.request.Request(
+            "http://169.254.169.254/latest/meta-data/instance-id",
+            headers={"X-aws-ec2-metadata-token": token}), timeout=2).read().decode().strip()
+    except OSError as error:
+        raise AuthorityRefused("identity", f"the host workload identity could not be read: {error}") from None
+    if not re.fullmatch(r"i-[0-9a-f]{8,17}", instance):
+        raise AuthorityRefused("identity", "the host workload identity is not an EC2 instance id")
+    return f"ec2:{instance}"
+
+
+def _main_snapshot(path, release):
+    """The canonical remote main SHA with the lane brief and its controlling release page read at exactly
+    that commit. Main moving during the read retries the whole snapshot; an unreadable or incomplete read
+    refuses, so no cached positive is ever used."""
+    repo = runner.RECORDS_PROOF_REPO
+    for _ in range(AUTHORITY_SNAPSHOT_TRIES):
+        sha = dev._dev_remote_tip(repo, "main")
+        if not sha:
+            raise AuthorityRefused("incomplete", "canonical main could not be resolved")
+        pages = {}
+        for name in (path, f"{get_workspace().relative_path('releases').as_posix()}/{release}.md"):
+            body = rest(f"repos/{repo}/contents/{name}?ref={sha}")
+            if not isinstance(body, dict) or body.get("encoding") != "base64" or not isinstance(body.get("content"), str):
+                raise AuthorityRefused("incomplete", f"{name} at {sha[:12]} could not be read in full")
+            pages[name] = base64.b64decode(body["content"]).decode("utf-8")
+        if dev._dev_remote_tip(repo, "main") == sha:
+            return sha, pages
+    raise AuthorityRefused("incomplete", "canonical main kept moving through every read")
+
+
+def _board_comments(board):
+    repo, _, number = board.partition("#")
+    return dev._dev_pages(f"/repos/{repo}/issues/{number}/comments")
+
+
+def _ruling(comment, workspace_types):
+    """One board comment as a RULING's `key: value` body fields, or None when it is not a well-formed RULING."""
+    from otto.boards import parse_message
+
+    try:
+        message = parse_message(comment.get("body") or "", extra_types=workspace_types)
+    except ValueError:
+        return None
+    if message.message_type != "RULING":
+        return None
+    fields = {key.strip().lower(): value.strip() for key, separator, value in
+              (line.partition(":") for line in message.body.splitlines()) if separator}
+    return dict(fields, _generation=message.generation)
+
+
+def verify_live_authority(admitted, *, session=None, snapshot=_main_snapshot, comments=_board_comments,
+                          identity=host_identity, types=None):
+    """Check, at use, that `admitted` (an admitted tuple) is still exactly what canonical main assigns,
+    that an authenticated issuer approved that envelope, and that nothing stops it. Returns a small receipt.
+
+    Refuses (`AuthorityRefused`, stable `code`) when: the verified workload identity is not the assigned
+    principal; main cannot be read whole at one commit; the brief or release at that commit no longer names
+    this generation, board and envelope digest (rollback, handover to a successor, or a change of rights),
+    is paused, not running, without a go, not programmatic or still pending any evidence; the approving
+    RULING is absent, edited, not by an issuer account, or does not name this lane, generation and digest;
+    or a stop RULING from a collaborator names this lane's epoch. A stop on one plan removes only that plan."""
+    types = types if types is not None else load_workspace(ROOT, validate_registrations=False).config.board_type_extensions
+    host = identity()
+    if admitted["principal"] is None or host != admitted["principal"]:
+        raise AuthorityRefused("identity", f"this host is {host}, not the assigned principal {admitted['principal']}")
+    if session is not None and session != admitted["session"]:
+        raise AuthorityRefused("identity", f"session {session!r} is not the assigned execution session")
+    sha, pages = snapshot(admitted["brief_path"], admitted["release"])
+    live = authority_scope(pages[admitted["brief_path"]], admitted["brief_path"])
+    for field in ("lane", "board", "release", "principal", "session"):
+        if live[field] != admitted[field]:
+            raise AuthorityRefused("changed", f"the assignment's {field} is no longer {admitted[field]!r}")
+    if live["generation"] != admitted["generation"]:
+        raise AuthorityRefused("generation", f"generation {admitted['generation']} is "
+                               + ("superseded by" if live["generation"] > admitted["generation"] else "ahead of")
+                               + f" the assigned generation {live['generation']}")
+    if live["digest"] != admitted["digest"]:
+        raise AuthorityRefused("changed", "the lane's rights changed since this pass was admitted")
+    if live["holds"]:
+        raise AuthorityRefused("hold", "; ".join(live["holds"]))
+    release = pages[f"{get_workspace().relative_path('releases').as_posix()}/{live['release']}.md"]
+    if re.search(r"^\*\*Paused:\*\*", re.split(r"^## ", release, maxsplit=1, flags=re.M)[0], re.M):
+        raise AuthorityRefused("paused", f"Release {live['release']} is paused at {sha[:12]}")
+
+    approval_id = int(live["approval"].rpartition("/")[2])
+    board = comments(live["board"])
+    approver = next((c for c in board if c.get("id") == approval_id), None)
+    if approver is None:
+        raise AuthorityRefused("approval", f"approval comment {approval_id} is not on {live['board']}")
+    user = approver.get("user") or {}
+    ruling = _ruling(approver, types)
+    if (user.get("type") != "User" or str(user.get("login", "")).lower() not in AUTHORITY_ISSUERS
+            or approver.get("created_at") != approver.get("updated_at") or ruling is None
+            or ruling.get("authority") != "approve" or ruling.get("lane") != live["lane"]
+            or ruling.get("generation") != str(live["generation"]) or ruling["_generation"] not in (None, str(live["generation"]))
+            or ruling.get("envelope_sha256") != live["digest"]):
+        raise AuthorityRefused("approval", "no unedited RULING by an authenticated issuer approves this lane, "
+                                           "generation and envelope digest")
+    stopped = set()
+    for comment in board:
+        stop = _ruling(comment, types)
+        if not stop or stop.get("authority") != "stop" or stop.get("lane") != live["lane"]:
+            continue
+        who = comment.get("user") or {}
+        if (comment.get("author_association") not in AUTHORITY_STOPPERS
+                and str(who.get("login", "")).lower() not in AUTHORITY_ISSUERS):
+            continue
+        if not re.fullmatch(r"\d+", stop.get("epoch", "")) or int(stop["epoch"]) < live["generation"]:
+            continue  # a stop for an earlier epoch is spent: it stopped what a handover has since replaced
+        plan = stop.get("plan")
+        if plan is None:
+            raise AuthorityRefused("stop", f"a RULING stops this lane at epoch {stop['epoch']} ({comment.get('html_url')})")
+        stopped.add(plan)
+    return dict(main=sha, generation=live["generation"], digest=live["digest"], principal=host,
+                approval=live["approval"], stopped_plans=sorted(stopped))
+
+
+def authorize_action(scope_, action):
+    """Whether the assignment permits `action` lane-wide. Acceptance, integration, recovery, retry and an
+    uncertain-charge override are never lane-wide: each needs its own single-use, exact-attempt approval."""
+    if action not in scope_["actions"]:
+        raise ValueError(f"the assignment does not permit {action}; it needs its own single-use approval")
+
+
+def authorize_card(scope_, ctx, plan, card, *, route=None):
+    """Constrain READY to the assignment: the card's plan is the lane's, every repository it names is an
+    allowed one and a card naming several is admitted by name, and its route is one the assignment binds.
+    Uses the same card readers as a hand-written grant, so nothing is widened."""
+    if int(plan) not in scope_["plans"]:
+        raise ValueError(f"plan {plan} is outside the lane's dispatcher plans")
+    row = dev._dev_task_row(ctx, card)
+    require_author_scope(row, plan, card)
+    repos = card_repositories(ctx, row)
+    if not repos:
+        raise ValueError(f"[{plan}] {card} names no one repository the assignment can bound")
+    if not set(repos) <= set(scope_["repos"]):
+        raise ValueError(f"[{plan}] {card} names {sorted(set(repos) - set(scope_['repos']))}, outside the assignment's repositories")
+    if len(repos) > 1 and f"{plan}/{card}" not in scope_["exceptions"]:
+        raise ValueError(f"[{plan}] {card} spans {len(repos)} repositories and is not admitted by name")
+    alias = (route or row.route.strip().upper())
+    if alias not in scope_["routes"] or scope_["routes"][alias].get("pending"):
+        raise ValueError(f"route {alias} is not bound by the assignment")
+    return dict(repos=repos, route=alias)
+
+
+def check_binding(scope_, alias, *, transport, model, effort):
+    """Reject a local model, transport or effort that differs from the approved binding for `alias`."""
+    bound = scope_["routes"].get(alias)
+    if bound is None or "transport" not in bound or (bound["transport"], bound["model"], bound["effort"]) != (transport, model, effort):
+        raise ValueError(f"route {alias} runs {transport}:{model}@{effort}, not the approved binding")
+
+
+def check_spend(scope_, route_kind, ledger):
+    """Refuse a new attempt past the assignment's finite ceiling. Settled, reserved and uncertain charges all
+    count, and a ledger that is absent counts as empty only when the file really is, so a different state
+    directory cannot silently reset the cap (the caller passes the lane's one named ledger)."""
+    ceiling = scope_["spend"].get(f"{route_kind}_ceiling")
+    if ceiling is None:
+        raise ValueError(f"the assignment states no {route_kind} ceiling, so it grants no {route_kind} spend")
+    data = json.loads(Path(ledger).read_text()) if Path(ledger).exists() else {"attempts": {}}
+    totals = modal.ledger_totals(data)
+    if totals["uncertain"]:
+        raise ValueError("uncertain charge on " + ", ".join(totals["uncertain"]) + "; reconcile before spending")
+    if totals["settled"] + totals["reserved"] >= ceiling:
+        raise ValueError(f"{route_kind} ceiling {ceiling} is spent")
+    return ceiling - totals["settled"] - totals["reserved"]
 
 
 def brief_bound(bound, operative, whole, path):
@@ -6595,6 +6849,10 @@ def main():
     mode.add_argument("--renew-permit", type=Path, metavar="PERMIT_JSON",
                       help="renew this lane's unchanged permit under its active shared grant")
     mode.add_argument("--revoke-renewal", action="store_true", help="withdraw this lane's grant for every copy")
+    mode.add_argument("--authority", action="store_true",
+                      help="read-only: print this lane's non-secret authority assignment and the digest a RULING approves; "
+                           "with --live, also verify it against canonical main, the board and this host")
+    parser.add_argument("--live", action="store_true", help="with --authority: also verify live")
     parser.add_argument("--custody", nargs=2, metavar=("SESSION", "GENERATION"),
                         help="the supervisor's assigned session and generation for renewal or revocation")
     parser.add_argument("--renew-minutes", type=_positive_int, metavar="N",
@@ -6636,6 +6894,10 @@ def main():
             parser.error("renewal and revocation require --lane and --custody; only renewal requires --renew-minutes")
     elif args.renew_minutes or args.custody:
         parser.error("--renew-minutes and --custody belong to permit renewal or revocation")
+    if args.authority and not args.lane:
+        parser.error("--authority reads one lane: pass --lane")
+    if args.live and not args.authority:
+        parser.error("--live belongs to --authority")
     if args.bind_proof:
         if args.run_id is None or args.holder is None or args.permit is None or args.inspect:
             parser.error("--bind-proof requires --run-id, --holder and --permit, without --inspect")
@@ -6734,6 +6996,11 @@ def main():
                       "detached": detached_passes(passes), "breakers": dispatch_breaker.snapshot(args.state_dir)}
         elif args.renew_permit or args.revoke_renewal:
             report = change_renewal(args)
+        elif args.authority:
+            assigned = authority_for_lane(args)
+            report = dict(assignment=assigned)
+            if args.live:
+                report["live"] = verify_live_authority(admitted_tuple(assigned))
         elif args.inspect:
             report = inspect_scope(args)
         elif args.bind_proof:

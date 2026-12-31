@@ -668,6 +668,229 @@ def lane_direct_mode(text: str) -> bool:
     return len(values) == 1 and values[0].casefold() == "direct"
 
 
+# --------------------------------------------------------------------------- lane authority
+#
+# One non-expiring, non-secret assignment per programmatic lane, embedded in the brief's Roles section as
+# `- **Authority <field>:** value` bullets. Plans, caps, mode and Go are not repeated: they are derived
+# from the lines that already declare them. The envelope is only the part no other line states. It is
+# approved once, by an authenticated owner or delegated issuer, through a RULING that names the envelope's
+# digest and generation; nothing here is approval, and no secret, endpoint or credential belongs in it.
+
+AUTHORITY_FIELDS = ("generation", "release", "board", "dispatcher", "principal", "session", "activation",
+                    "approval", "repos", "routes", "spend", "actions", "exceptions")
+#: What an assigned lane may do without asking again. Acceptance, integration, recovery, retry and an
+#: uncertain-charge override are never lane-wide: each needs its own single-use, exact-attempt approval.
+AUTHORITY_ACTIONS = ("claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap")
+AUTHORITY_SINGLE_USE = ("accept", "integrate", "release", "recover", "recovery", "retry", "override")
+AUTHORITY_ALIASES = ("N", "X", "S", "review")
+AUTHORITY_N_ROUTES = ("ember", "deepseek-flash")
+#: The two provider routes a lane may spend on, each with the ceiling its `spend` states.
+AUTHORITY_PAID_ROUTES = {"deepseek-flash": "deepseek_ceiling", "glm": "glm_ceiling"}
+AUTHORITY_CEILINGS = tuple(AUTHORITY_PAID_ROUTES.values())
+AUTHORITY_LINE = re.compile(r"^[-*]\s+\*\*Authority\s+([A-Za-z_-]+):\*\*[ \t]*(.*?)[ \t]*$", re.M)
+_AUTH_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")
+_AUTH_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*")
+_AUTH_PRINCIPAL = re.compile(r"[a-z][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9._/-]*")
+_AUTH_BOARD = re.compile(r"(?:https://github\.com/)?(" + _AUTH_REPO.pattern + r")(?:/issues/|#)(\d+)")
+_AUTH_COMMENT = re.compile(r"https://github\.com/(" + _AUTH_REPO.pattern + r")/(?:issues|pull)/(\d+)#issuecomment-(\d+)")
+_AUTH_ROUTE = re.compile(r"(?:native:)?(?P<model>[A-Za-z0-9][A-Za-z0-9._/-]*)@(?P<effort>[a-z]+)")
+_AUTH_CARD = re.compile(r"\d+/[A-Za-z0-9][A-Za-z0-9._-]*")
+#: Evidence the lane has not recorded. `principal` and `approval` pending leave the whole lane unable to
+#: dispatch; a pending route or ceiling grants nothing on that route and leaves the rest of the lane alone.
+AUTHORITY_PENDING = "pending"
+
+
+def _authority_list(value: str) -> list[str]:
+    return [item.strip(" `") for item in re.split(r"[,;]", value) if item.strip(" `")]
+
+
+def _authority_name(value: str) -> str | None:
+    found = re.fullmatch(r"`([^`]+)`|(\S+)", value.strip())
+    name = (found[1] or found[2]) if found else None
+    return name if name and _AUTH_NAME.fullmatch(name) else None
+
+
+def lane_authority(text: str) -> dict:
+    """One lane brief's canonical authority envelope, read from the `**Authority <field>:**` bullets of
+    its Roles section.
+
+    Returns `present` (False for a brief with no such bullet: a lane that holds no assignment),
+    `errors` (every reason the envelope is not exactly one valid assignment), `pending` (the principal or
+    approval not yet recorded: the lane cannot dispatch), `ungranted` (routes and ceilings stated as pending:
+    nothing is granted on them) and, when valid, the normalized
+    `envelope` and the `derived` plans, mode, state and go read from the lines that already state them.
+    Duplicate, unknown, malformed and out-of-Roles bullets are all errors, so one source decides.
+    """
+    roles = section(text, "Roles", missing="none") or ""
+    found = AUTHORITY_LINE.findall(roles)
+    outside = len(AUTHORITY_LINE.findall(text)) - len(found)
+    if not found and not outside:
+        return dict(present=False, errors=[], pending=[], ungranted=[], envelope=None, derived=None)
+    errors = ["an Authority bullet outside ## Roles is a second copy of the assignment"] if outside else []
+    raw: dict[str, str] = {}
+    for key, value in found:
+        field = key.lower()
+        if field not in AUTHORITY_FIELDS:
+            errors.append(f"unknown Authority field {key!r}")
+        elif field in raw:
+            errors.append(f"Authority {field} is stated twice")
+        else:
+            raw[field] = value
+    errors += [f"Authority {field} is missing" for field in AUTHORITY_FIELDS if field not in raw]
+    if errors:
+        return dict(present=True, errors=errors, pending=[], ungranted=[], envelope=None, derived=None)
+
+    pending: list[str] = []
+    ungranted: list[str] = []
+    envelope: dict = {}
+
+    def bad(field, why):
+        errors.append(f"Authority {field}: {why}")
+
+    generation = raw["generation"]
+    if re.fullmatch(r"[1-9]\d*", generation):
+        envelope["generation"] = int(generation)
+    else:
+        bad("generation", "a positive integer, raised on every handover")
+    envelope["release"] = raw["release"] if re.fullmatch(r"\d+", raw["release"]) else bad("release", "the controlling release number")
+    board = _AUTH_BOARD.fullmatch(raw["board"].strip("<>`"))
+    envelope["board"] = f"{board[1]}#{board[2]}" if board else bad("board", "the canonical lane board, owner/repo#number")
+    dispatcher = _authority_name(raw["dispatcher"])
+    envelope["dispatcher"] = dispatcher or bad("dispatcher", "one dispatcher session name")
+    session = _authority_name(raw["session"])
+    envelope["session"] = session or bad("session", "one execution session name")
+    principal = raw["principal"].strip(" `")
+    if principal == AUTHORITY_PENDING:
+        pending.append("principal")
+        envelope["principal"] = None
+    elif _AUTH_PRINCIPAL.fullmatch(principal):
+        envelope["principal"] = principal
+    else:
+        envelope["principal"] = bad("principal", "an authenticated workload identity such as ec2:i-..., or pending")
+    if dispatcher and envelope["principal"] and principal.partition(":")[2] in (dispatcher, session):
+        bad("principal", "the execution principal is an authenticated workload identity, not the dispatcher's or session's name")
+
+    activation = [_AUTH_COMMENT.fullmatch(item) for item in _authority_list(raw["activation"])]
+    if activation and all(activation):
+        envelope["activation"] = sorted({f"{m[1]}#{m[2]}/{m[3]}" for m in activation})
+    else:
+        envelope["activation"] = bad("activation", "one or more GitHub comment links recording the activation")
+    approval = raw["approval"].strip(" `")
+    if approval == AUTHORITY_PENDING:
+        pending.append("approval")
+        envelope["approval"] = None
+    elif (m := _AUTH_COMMENT.fullmatch(approval)):
+        envelope["approval"] = f"{m[1]}#{m[2]}/{m[3]}"
+        if board and envelope["approval"].rpartition("/")[0] != envelope["board"]:
+            bad("approval", "the RULING lives on the lane's own board")
+    else:
+        envelope["approval"] = bad("approval", "the RULING comment that approves this envelope, or pending")
+
+    repos = _authority_list(raw["repos"])
+    if repos and all(_AUTH_REPO.fullmatch(repo) for repo in repos):
+        envelope["repos"] = sorted(set(repos))
+    else:
+        envelope["repos"] = bad("repos", "one or more owner/name repositories")
+
+    routes = {}
+    for item in [part.strip() for part in raw["routes"].split(";") if part.strip()]:
+        alias, equals, value = item.partition("=")
+        alias, value = alias.strip(), value.strip(" `")
+        if not equals or alias not in AUTHORITY_ALIASES or alias in routes:
+            bad("routes", f"{item!r} is not one of N, X, S, review stated once as ALIAS=binding")
+        elif value == AUTHORITY_PENDING:
+            routes[alias] = {"pending": True}
+            ungranted.append(f"route {alias}")
+        elif alias == "N":
+            kinds = value.split("+")
+            if kinds and all(kind in AUTHORITY_N_ROUTES for kind in kinds) and len(set(kinds)) == len(kinds):
+                routes[alias] = {"kinds": kinds}
+            else:
+                bad("routes", f"N is ember, deepseek-flash or ember+deepseek-flash, or pending, not {value!r}")
+        elif alias == "X" and value == "glm":
+            routes[alias] = {"kinds": ["glm"]}
+        elif (m := _AUTH_ROUTE.fullmatch(value)):
+            routes[alias] = {"transport": "native", "model": m["model"], "effort": m["effort"]}
+        else:
+            bad("routes", f"{alias} is native:MODEL@EFFORT (X may also be glm), or pending, not {value!r}")
+    if not routes:
+        bad("routes", "no route alias")
+    envelope["routes"] = routes
+
+    spend: dict = {}
+    for item in [part.strip() for part in raw["spend"].split(";") if part.strip()]:
+        key, equals, value = item.partition("=")
+        key, value = key.strip(), value.strip(" `")
+        if not equals or key in spend:
+            bad("spend", f"{item!r} is not one KEY=VALUE stated once")
+        elif key == "ledger" and re.fullmatch(r"[a-z][a-z0-9-]*", value):
+            spend[key] = value
+        elif key in AUTHORITY_CEILINGS and re.fullmatch(r"[1-9]\d*", value):
+            spend[key] = int(value)
+        elif key in AUTHORITY_CEILINGS and value == AUTHORITY_PENDING:
+            spend[key] = None
+            ungranted.append(key)
+        elif key in ("paid_gpu", "publication") and value == "none":
+            spend[key] = value
+        else:
+            bad("spend", f"{item!r} is not ledger=NAME, a ceiling as an integer or pending, paid_gpu=none or publication=none")
+    for required in ("ledger", "paid_gpu", "publication"):
+        if required not in spend:
+            bad("spend", f"{required} is required: a lane's spend is finite and its ledger is named")
+    for alias, binding in routes.items():
+        for kind in binding.get("kinds", ()):
+            if kind in AUTHORITY_PAID_ROUTES and AUTHORITY_PAID_ROUTES[kind] not in spend:
+                bad("spend", f"route {alias} uses {kind}: state {AUTHORITY_PAID_ROUTES[kind]} (an integer, or pending)")
+    envelope["spend"] = spend
+
+    actions = _authority_list(raw["actions"].lower())
+    if not actions:
+        bad("actions", "at least one permitted action")
+    for action in actions:
+        if action in AUTHORITY_SINGLE_USE:
+            bad("actions", f"{action} is never lane-wide: it needs its own single-use, exact-attempt approval")
+        elif action not in AUTHORITY_ACTIONS:
+            bad("actions", f"{action!r} is not one of {', '.join(AUTHORITY_ACTIONS)}")
+    envelope["actions"] = sorted(set(actions))
+
+    exceptions = [] if raw["exceptions"].strip(" `").lower() == "none" else _authority_list(raw["exceptions"])
+    if all(_AUTH_CARD.fullmatch(card) for card in exceptions):
+        envelope["exceptions"] = sorted(set(exceptions))
+    else:
+        bad("exceptions", "none, or the multi-repository cards the lane admits by name as PLAN/CARD")
+
+    dispatcher_line = lane_dispatcher(text)
+    values = {key: value for key, separator, value in key_value_lines(lane_header(text), style="bold") if separator}
+    state = re.match(r"[A-Za-z]+", values.get("State", ""))
+    settings = re.findall(r"(?m)^[-*] \*\*Programmatic dispatch:\*\*[ \t]*(.*)$", roles)
+    derived = dict(
+        lane=values.get("Lane"), state=state[0] if state else None,
+        go=bool((values.get("Go") or "").strip()) and not (values.get("Go") or "").startswith("Pending"),
+        dispatcher=dispatcher_line["session"] if dispatcher_line else None,
+        plans=sorted(dispatcher_line["plans"]) if dispatcher_line else [],
+        programmatic=settings == ["on"])
+    if not derived["dispatcher"]:
+        bad("dispatcher", "the lane has no Dispatcher line to derive its plans from")
+    elif dispatcher and dispatcher != derived["dispatcher"]:
+        bad("dispatcher", f"{dispatcher!r} is not the lane's Dispatcher {derived['dispatcher']!r}")
+    if errors:
+        return dict(present=True, errors=errors, pending=pending, ungranted=ungranted, envelope=None, derived=None)
+    return dict(present=True, errors=[], pending=sorted(pending), ungranted=sorted(ungranted), envelope=envelope,
+                derived=derived)
+
+
+def authority_digest(envelope: dict, derived: dict) -> str:
+    """The digest an approving RULING names: the normalized envelope plus the plans, caps, mode and
+    ember switch derived for it, so a change of rights moves it and a change of prose does not. The
+    approval link itself is not part of what it approves."""
+    bound = {key: value for key, value in envelope.items() if key != "approval"}
+    # Whether the lane is running or has a go moves with its activation, and a hold is enforced at use
+    # on its own: neither is a right, so neither needs re-approval to switch on again.
+    rights = {key: value for key, value in derived.items() if key not in ("state", "go")}
+    return hashlib.sha256(json.dumps({"envelope": bound, "derived": rights}, sort_keys=True,
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
 def run_start_briefs(text: str, path: str) -> list[str]:
     """Root-relative paths that the first **Run start:** line of an inputs.md links to."""
     line = next((found for found in text.splitlines() if found.startswith("**Run start:**")), "")
