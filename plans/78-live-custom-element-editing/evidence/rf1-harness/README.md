@@ -2,7 +2,10 @@
 
 **Owner:** `molten-workspace-orchestrator` — Lead ruling `R19-MW-RF1-HARNESS-OWNER`
 ([#5141/8149396065](https://github.com/banodoco/astrid-dev/issues/5141#issuecomment-8149396065), 28 Dec 2026).
-**Covers:** row `78/RF.1`, and the `D2` and `24/R1.28` rows the witness re-runs.
+**Covers:** row `78/RF.1` only (run-sheet A.0–A.5). Run-sheet B (`24/R1.28`) is the R19
+qualifier's installed-candidate browser journey and run-sheet C (`D2`) is out of the run-sheet's
+execution scope ([#1525](https://github.com/banodoco/astrid-dev/issues/1525)); this directory
+ships no artifacts for either.
 **Executes nothing here.** This directory turns the machine-local freeze-day proof
 (`/root/codex/le4/…`) into repo-resident artifacts so the
 [witness run-sheet](../../../../releases/19/evidence/molten-witness-run-sheet.md)
@@ -27,6 +30,20 @@ source does not make it observed on the freeze-day tuple.
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) | 4-clip seed + 40-clip moderate + 136-clip heavy specs |
+
+## Prior art to adapt at freeze
+
+The `PIN AT FREEZE` steps are not without a repo-resident route. Plan 77's head-busy repro holds
+two runnable pieces of the same shape, which the freeze-day commands adapt rather than re-derive:
+
+- [`recipe/build-isolated-stack.sh`](../../../77-saving-holds-on-a-heavy-timeline/evidence/2026-11-23-head-busy/recipe/build-isolated-stack.sh)
+  — clone the Agent head, App checkout, `pin.mjs` manifest, `install-bootstrap.sh --root … --data-root …`,
+  then `astrid-runtime up --profile astrid --data-root … --json`. This is the source for A.0a's install command.
+- [`generate.py`](../../../77-saving-holds-on-a-heavy-timeline/evidence/2026-11-23-head-busy/generate.py)
+  — `Timeline.open(PROJECT, TIMELINE)` → `add_text(...)` on four title tracks → one `tl.commit`, driven by
+  `LE4_PROJECT`/`LE4_TIMELINE`/`LE4_PANELS`. This is the source for A.3's fixture generator.
+
+Both were proven on the Plan 77 stack, **not** on the pinned R19 tuple: adapting them is prep, not proof.
 
 ## Pins to set at freeze
 
