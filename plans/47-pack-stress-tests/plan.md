@@ -12,7 +12,7 @@
 
 **Estimate:** 3–5 engineering days for the generation slice only
 
-**Waiting on:** Supervised Plan 34 R18-0 acceptance and cleanup before the Dev audit. IP1 also requires verified Agent release and plan refs and confirmation of the existing approved installer. The producer waits below apply to IP2 and IP4. Frontend and mixed coverage remain separate.
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). [Inputs](inputs.md) · [Tasks](tasks.md).
 

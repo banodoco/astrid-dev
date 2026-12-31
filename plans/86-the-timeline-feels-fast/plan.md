@@ -10,7 +10,7 @@
 
 **Estimate:** About 6 engineering days for the measuring half, starting with moving the playhead. The fixing half is written and estimated only once the measurement has ranked the costs; no figure is set for it in advance.
 
-**Waiting on:** [Plan 85](../85-one-place-to-measure/plan.md) for the method and the shape of a result; the heavy project from [Plan 77](../77-saving-holds-on-a-heavy-timeline/plan.md); a release. **D1 is accepted** (owner, 31 Dec 2026): the starting targets in [inputs.md](inputs.md#owner-decisions) are adopted and the fixing rows are measured against them.
+**Waiting on:** `TF-4.2`–`TF-4.9` editor fixes in [timeline-integration](../../releases/19/briefs/timeline-integration.md) (`D1` accepted, owner 31 Dec 2026; `TF-0` moved to [Release 20](../../releases/20.md)).
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

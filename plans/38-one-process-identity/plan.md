@@ -12,7 +12,7 @@
 
 **Estimate:** 10–13: phase 1 7–9, phase 2 3–4
 
-**Waiting on:** Safe supervised restart after interruption and the detached host's original wait evidence. Linux production and RS1a are closed. Follow the [Release 17 parallel recovery order](tasks.md#release-17-parallel-recovery) and the [Core brief](../../releases/17/briefs/core.md).
+**Waiting on:** `38-LAND` (`banodoco/astrid-agent#1112@94ee0d361`) Option A vs B owner ruling ([#5140](https://github.com/banodoco/astrid-dev/issues/5140)); `fixes` is running the 32-shard `render-route` (`5a0672fc1`) proof (`R19-FIXES-38-LAND-OPTIONA-PROVE-RENDER-ROUTE`) while the 13 census/`process_group` NEW IDs (`f9a772a5c`) stay held.
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 

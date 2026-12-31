@@ -12,7 +12,7 @@
 
 **Estimate:** About 15–18 engineering days.
 
-**Waiting on:** Release 17 task CR-10 is blocked on the CR-9 editor test in Release 18. The Release Lead and dependable orchestrator need to resolve the order before dispatch (D6).
+**Waiting on:** —
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
