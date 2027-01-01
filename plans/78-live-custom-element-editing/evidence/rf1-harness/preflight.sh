@@ -128,6 +128,19 @@ else
   bad "pack-add --selftest"; printf '%s\n' "$pa" | tail -5
 fi
 
+# --- 2d. the A.2/A.3 pack-host pause wrapper self-tests (bash + python3; runs no row) ---
+# The window's whole risk is the pack host, so `window.sh --selftest` exercises
+# its real STOP/CONT path on a scratch child of its own and proves every check
+# can fail: a recycled pid, a command that overruns the cap, a command that
+# fails, an un-re-pinned or dead pin, and a target that does not come back. No
+# tuple, pack host, browser or network is touched.
+wt="$(bash "$HERE/window.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$wt" | grep -q '^window.sh selftest: OK$'; then
+  ok "window.sh --selftest: $(printf '%s' "$wt" | grep -c '^ok    ') assertions (A.2/A.3 pause window)"
+else
+  bad "window.sh --selftest"; printf '%s\n' "$wt" | tail -5
+fi
+
 # --- 3. fixture generator compiles and each spec checks out offline ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
 if python3 -m py_compile "$GEN" 2>/dev/null; then ok "py_compile fixture-specs/generate-fixtures.py"; else bad "py_compile fixture-specs/generate-fixtures.py"; fi
@@ -149,7 +162,9 @@ note "Re-pin on the freeze-day host before A.0a (env.sh):"
 # shellcheck disable=SC1091
 . "$HERE/env.sh"
 for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
-         RF1_SMALL RF1_TIMELINE RF1_SEED_TXN RF1_PACK_PID \
+         RF1_SMALL RF1_TIMELINE RF1_SEED_TXN \
+         RF1_PACK_PID RF1_PACK_PID_FILE RF1_PACK_PID_START \
+         RF1_WINDOW_CAP RF1_WINDOW_WATCHDOG_S \
          RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
          RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_CHAT_SEND_SELECTOR \
          RF1_CHAT_TIMEOUT_S RF1_CHAT_POLL_MS RF1_SDK_CMD \
@@ -164,6 +179,7 @@ note "  pack-add.sh       A.0b values only: the Runtime pid (RF1_RUNTIME_PID or 
 note "  install.sh        A.0a drives the committed Linux launcher; its A.0b echo is the stack command environment (pack-add.sh runs the add)"
 note "  acceptance-route.sh A.1/A.2/A.3 and chat-driver.mjs A.5 drive — the runner, the committed chat runner (RF1_CHAT_CMD), its JSON plan and their refusals are committed and offline self-tested; what the freeze day sets is the CDP/editor reach those routes attach to, and only if the tuple moves them the two committed anchor selectors; RF1_SDK_CMD (SDK/CLI) stays a pin"
 note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
+note "  window.sh         A.2/A.3 pack-host pause — the wrapper is committed and offline self-tested (its real STOP/CONT path on a scratch child); what the freeze day pins is the pack host's identity (RF1_PACK_PID or RF1_PACK_PID_FILE, plus RF1_PACK_PID_START) and the owner/Lead permission rule for SIGSTOP of the pack host"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
