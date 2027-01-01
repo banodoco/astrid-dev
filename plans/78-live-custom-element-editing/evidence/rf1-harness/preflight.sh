@@ -141,6 +141,23 @@ else
   bad "window.sh --selftest"; printf '%s\n' "$wt" | tail -5
 fi
 
+# --- 2e. the A.0a install runner self-tests (bash + python3; runs no row) ---
+# A.0a's observable -- "three commits match the tuple" -- is checked by a
+# committed runner: `--apply` compares the checkout's committed
+# `public/install-manifest.json` with the pinned Agent and Runtime, which
+# `pin.mjs --check` (it prints the manifest's own pins) does not. Its --selftest
+# stubs `git` and `node` on a prepended PATH and proves every check FAILS when
+# its fact is wrong: a placeholder or short pin, a manifest naming another
+# commit, a checkout at another commit, a failing pin check, a missing or
+# non-executable launcher, an absent tool, a directory that is not a checkout.
+# Nothing is cloned and no launcher, tuple or network is touched.
+it="$(bash "$HERE/install.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$it" | grep -q '^install.sh selftest: OK$'; then
+  ok "install.sh --selftest: $(printf '%s' "$it" | grep -c '^ok    ') assertions (A.0a install checks)"
+else
+  bad "install.sh --selftest"; printf '%s\n' "$it" | tail -5
+fi
+
 # --- 3. fixture generator compiles and each spec checks out offline ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
 if python3 -m py_compile "$GEN" 2>/dev/null; then ok "py_compile fixture-specs/generate-fixtures.py"; else bad "py_compile fixture-specs/generate-fixtures.py"; fi

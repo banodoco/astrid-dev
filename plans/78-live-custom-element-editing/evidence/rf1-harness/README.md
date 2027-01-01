@@ -37,7 +37,10 @@ argv surface, its JSON plan and its pin refusal — bash only, nothing run), run
 `pack-add.sh --selftest` (a stub stack, every check proved able to fail — bash and python3, no
 stack, Runtime, pack or network), runs the A.2/A.3 pause wrapper's `window.sh --selftest` (its
 real STOP/CONT path on a scratch `sleep` child of its own, every check proved able to fail — bash
-and python3, no pack host of yours, no tuple, no network), compiles and spec-checks
+and python3, no pack host of yours, no tuple, no network), runs the A.0a install runner's
+`install.sh --selftest` (the real `--apply` path with `git` and `node` stubbed on a prepended PATH,
+every check proved able to fail — bash and python3, no clone, no launcher, no tuple, no network),
+compiles and spec-checks
 all three fixtures, confirms the prompt is
 present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
 re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not** a proof result.
@@ -47,7 +50,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | Run-sheet row | Artifact | State |
 | --- | --- | --- |
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
-| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins |
+| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins, then compares the checkout's committed `public/install-manifest.json` with the pinned Agent and Runtime — `pin.mjs --check` prints the manifest's own pins and compares them to nothing, so the row's "three commits match the tuple" observable is checked here. `--selftest` (47 assertions, offline) drives the real `--apply` path with `git`/`node` stubbed on a prepended PATH and proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the tuple's three heads (`RF1_APP`, `RF1_AGENT`, `RF1_RUNTIME`), the stack path `RF1_STACK`, and the A.0b pack-add argv |
 | A.0b pack add | [`pack-add.sh`](pack-add.sh) | runnable runner for the row's own observable: it records the Runtime's identity as (pid, start time), runs the committed `packs add` argv, then requires the same Runtime identity (no restart), the pinned `pack-tree-v1` digest — called from the tuple's own `astrid/core/pack/identity.py:pack_digest`, never recomputed here — and `.group.json` `admissions` plus `refresh: null`. `--dry-run` prints the sequence, `--apply` refuses placeholder pins, `--selftest` (8 assertions, offline) proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the Runtime pid (`RF1_RUNTIME_PID`/`RF1_RUNTIME_PID_FILE`) and the stack path |
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; its driver is [`page-driver.mjs`](page-driver.mjs), and what no committed source fixes is that driver's reach into the open editor page, so `--serve` refuses rather than guessing when none is given |
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
@@ -58,12 +61,12 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 27 checks green
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 28 checks green
 (6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
 `page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions),
 `chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions),
 `pack-add --selftest` (8 assertions, the A.0b checks), `window.sh --selftest` (34 assertions, the
-A.2/A.3 pause window), the
+A.2/A.3 pause window), `install.sh --selftest` (47 assertions, the A.0a install checks), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
 contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
 `pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
@@ -79,7 +82,11 @@ forced green, and the placeholder refusal disabled — each naming its scenario,
 copy stays green. `window.sh --selftest` was shown to fail the same way on three `/tmp` copies —
 the (pid, start time) identity comparison disabled (`identity-mismatch`), the resumption assertion
 forced green (`target-gone`), and the placeholder refusal disabled (`placeholder-refusal`) — each
-naming its scenario, while the unmutated copy stays green.
+naming its scenario, while the unmutated copy stays green. `install.sh --selftest` was shown to fail
+the same way on three `/tmp` copies — the manifest-vs-tuple comparison deleted (`manifest-agent`,
+`manifest-runtime`), the launcher-executable assertion forced green (`launcher-missing`,
+`launcher-noexec`), and the 40-hex SHA loop deleted (`placeholder`, `short-sha`) — each naming its
+scenario, while the unmutated copy stays green.
 
 ## Prior art to adapt at freeze
 
@@ -186,6 +193,25 @@ have not run on the pinned R19 tuple.
    driver's reach — `$RF1_CDP_URL`, `$RF1_EDITOR_URL` and the playhead
    expression `$RF1_SEEK_JS`. The client needs a global `WebSocket`
    (Node >= 20.10) and the driver refuses loudly without one.
+5. **A.0a install — committed runner; the manifest-vs-tuple check is new.** [`install.sh`](install.sh)
+   is the runnable A.0a runner. Its `--apply` checked only that the checkout was at `RF1_APP`
+   (`rev-parse HEAD`) and then ran the App's `pin.mjs --check`, which prints the manifest's own
+   Agent, Runtime and schema-digest pins and compares them to nothing — so the row's observable,
+   "three commits match the tuple and the process stays up", was unprovable: a host pinned to agent
+   X/runtime Y with a checkout whose manifest names other commits proceeded and reported success.
+   `--apply` now reads the checkout's committed `public/install-manifest.json` with the `python3` it
+   already requires and refuses (exit 1, naming the manifest value and the pin) unless `.agent.sha`
+   and `.runtime.sha` equal `RF1_AGENT` and `RF1_RUNTIME`; a directory that exists but is not a git
+   checkout is refused by name instead of by git's own text. That checks that the checkout names the
+   pinned Agent and Runtime — it is not a coherence proof of the release. `--selftest` (47
+   assertions, offline, run by `preflight.sh`) drives the real `--apply` path with `git` and `node`
+   stubbed on a prepended PATH and proves each check able to fail: a placeholder pin, a short SHA, a
+   manifest naming another commit, a checkout at another commit, a failing pin check, a missing or
+   non-executable launcher, an absent tool, a directory that is not a checkout — plus that
+   `--dry-run` invokes nothing. **`PIN AT FREEZE`:** the tuple's three heads (`RF1_APP`,
+   `RF1_AGENT`, `RF1_RUNTIME`), the stack path `RF1_STACK`, and the A.0b pack-add argv (`--apply`
+   prints its command environment rather than guessing arguments). Nothing here has run on the
+   pinned R19 tuple: this is prep, not proof.
 
 ## What this does not do
 
