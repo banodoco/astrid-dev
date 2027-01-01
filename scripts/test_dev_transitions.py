@@ -1483,6 +1483,18 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
         self.assertIn("**Status:** done", outcome.plan)
         self.assertIn(f"**Completion evidence:** {outcome.evidence}", outcome.plan)
 
+    def test_a_row_carried_to_a_later_release_needs_no_close_of_its_own(self):
+        """Plan 86's `TF-0` was carried to Release 20 by the owner (`R19-TI-86-TF0-TO-R20`), so the
+        plan completes for Release 19 with only that row unclosed on its own; the landing loop
+        refused it at the `close-task step 4` check (#5476/8281489728)."""
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="TF-0", outcome="", progress=(
+                    "Release 20 (owner, 29 Dec 2026; continue fresh) — [ ] waiting on Release 20: "
+                    "carried (R19-TI-86-TF0-TO-R20, #4076/8201573456); needs Plan 85 MS-2, "
+                    "Plan 77 SL-7"))]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertIsNone(outcome.error)
+
     def test_a_product_repository_without_a_plan_pr_needs_its_recorded_tip_on_the_release_branch(self):
         outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"])
         self.assertIsNone(outcome.error)
@@ -8766,6 +8778,24 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.assertFalse(result.ok, result.render())
         self.assertIn("marker already exists with different content", result.render())
         self.assertEqual(self.release_posts("D-1", self.WORKER, "dead chat"), [])
+
+    def test_release_repairs_a_marker_carrying_post_that_is_no_release(self):
+        """#4080/8279896918: a hand-written narrative carrying the plain RELEASE marker
+        (`**RELEASE `145/TH-3a`** — …`) reads as no RELEASE, so it answers no RESERVATION and its
+        holder stays held; the marker's `(plan, card, holder)` key then refused the canonical
+        `task release` that repairs it."""
+        self.reservation_only_card()
+        marker = f"<!-- otto:plan:{int(self.plan)}:task:D-1:release:{self.WORKER} -->"
+        self.board_post("RELEASE", self.DISPATCHER,
+                        body=f"**RELEASE `{int(self.plan)}/D-1`** — holder `{self.WORKER}` "
+                             f"released under a ruling\n\n{marker}")
+        result = self.invoke("task-release", self.plan, "D-1", "--session", self.DISPATCHER,
+                             "--expected-holder", self.WORKER, "--reason", "dead chat")
+        self.assertTrue(result.ok, result.render())
+        self.assertEqual(len(self.release_posts("D-1", self.WORKER, "dead chat")), 1)
+        self.refused("no holder is recorded", "task-release", self.plan, "D-1",
+                     "--session", self.DISPATCHER, "--expected-holder", self.WORKER,
+                     "--reason", "dead chat")
 
     def test_release_refuses_a_confirmed_store_row_with_no_live_marker(self):
         import json
