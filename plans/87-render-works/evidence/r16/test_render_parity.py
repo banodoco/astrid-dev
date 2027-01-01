@@ -219,10 +219,10 @@ globalThis.requestAnimationFrame = fn=>setImmediate(fn);
 globalThis.document = {fonts:{ready:Promise.resolve()}, getElementById:()=>true,
   querySelector:selector=>selector==='[data-testid="preview-revision-label"]' ? label :
     selector.startsWith('[data-preview-revision=') ? label :
-    selector.endsWith('.__remotion-player') ? node : null};
+    selector==='[data-testid="video-editor-preview-surface"]' ? node : null};
 const page = {goto:async()=>{}, getByTestId:()=>({waitFor:async()=>{}}),
   locator:()=>({screenshot:async({path})=>writeFileSync(path, Buffer.from([5,8,20]))}),
-  evaluate:async(fn,arg)=>fn(arg), waitForFunction:async(fn,arg)=>{
+  evaluate:async(fn,arg)=>fn(arg), on:()=>{}, waitForFunction:async(fn,arg)=>{
     if (!await fn(arg)) throw Error('old readiness predicate did not pass');
     waits++;
   }};
@@ -267,7 +267,7 @@ export const chromium = {launch:async()=>({newPage:async()=>page, close:async()=
     monkeypatch.setattr(parity, 'audio_db', lambda *args: {'rms_dbfs': -21})
     code = parity.main(['--app', '.', '--variant', 'film-shaped', '--times', '1'])
     report = json.loads(capsys.readouterr().out)
-    assert json.loads(observation.read_text()) == {'requested': 30, 'source': 0, 'waits': 2}
+    assert json.loads(observation.read_text()) == {'requested': 30, 'source': 0, 'waits': 3}
     assert code == 1 and report['status'] == 'fail' and report['stage'] == 'preview'
     assert 'missing independent source-frame witness' in report['error']
     assert f'observed canvases={int(media_kind == "canvas")}, native videos={int(media_kind == "video")}' in report['error']
@@ -381,7 +381,7 @@ globalThis.requestAnimationFrame = fn=>setImmediate(fn);
 globalThis.document = {fonts:{ready:Promise.resolve()}, getElementById:()=>true,
   querySelector:selector=>selector==='[data-testid="preview-revision-label"]' ? label :
     selector.startsWith('[data-preview-revision=') ? label :
-    selector.endsWith('.__remotion-player') ? node : null,
+    selector==='[data-testid="video-editor-preview-surface"]' ? node : null,
   querySelectorAll:selector=>selector.endsWith('.__remotion-player') ? [node] : [],
   createElement:tag=>{
     if(tag!=='canvas') throw Error('unexpected element');
@@ -395,7 +395,7 @@ const page = {goto:async url=>{globalThis.location={href:url};},
     screenshots++; writeFileSync(path, Buffer.from([5,8,20]));
     if (state.after) media[0].marker=state.after;
   }}),
-  evaluate:async(fn,arg)=>fn(arg), waitForFunction:async(fn,arg)=>{
+  evaluate:async(fn,arg)=>fn(arg), on:()=>{}, waitForFunction:async(fn,arg)=>{
     if(!await fn(arg)) throw Error('existing readiness predicate did not pass');
     waits++;
   }};
@@ -481,7 +481,7 @@ def test_verified_app_witness_joins_driver(joined_driver, frame, pixels, kind, v
     sample = proof['samples'][0]
     assert sample['frame'] == frame and sample['expected_empty_visual'] is empty
     assert sample['expected_empty'] is (frame == 60)
-    assert observed == {'requested': frame, 'waits': 2, 'screenshots': 1, 'readbacks': 0 if empty else 2}
+    assert observed == {'requested': frame, 'waits': 3, 'screenshots': 1, 'readbacks': 0 if empty else 2}
     if source_frame is not None:
         assert sample['active_media'][0]['source_frame'] == source_frame
         assert sample['active_media'][0]['object_id'].startswith('sha256:')
@@ -509,7 +509,7 @@ def test_join_refuses_invalid_preview_evidence(joined_driver, frame, pixels, kin
     code, report, observed = run(frame, pixels, kind, extra=extra, after=after)
     assert code == 1 and report['status'] == 'fail' and report['stage'] == 'preview'
     assert error in report['error']
-    assert observed['waits'] == 2 and observed['screenshots'] == int(after)
+    assert observed['waits'] == 3 and observed['screenshots'] == int(after)
     assert 'samples' not in report
     assert report['preview_media_readiness']['status'] == 'unproven'
     assert report['audio_level_parity']['status'] == 'unproven'
@@ -576,7 +576,7 @@ def test_join_refuses_stale_preview_revision(joined_driver):
     code, report, observed = run()
     assert code == 1 and report['stage'] == 'preview'
     assert 'accepted sample revision/frame' in report['error']
-    assert observed['waits'] == 2 and observed['screenshots'] == 0
+    assert observed['waits'] == 3 and observed['screenshots'] == 0
 
 
 @pytest.fixture(scope='module')
@@ -710,7 +710,7 @@ def test_film_witness_joins_authored_media_and_non_media(
     assert sample['expected_empty'] is empty and sample['expected_empty_visual'] is empty_visual
     assert [row['clip_id'] for row in sample['active_non_media']] == non_media
     assert sample['verified_visual_media'] == len(pixels)
-    assert observed == {'requested': frame, 'waits': 2, 'screenshots': 1, 'readbacks': 2 * len(pixels)}
+    assert observed == {'requested': frame, 'waits': 3, 'screenshots': 1, 'readbacks': 2 * len(pixels)}
     assert sample['before']['media'] == sample['after']['media']
     if frame == 18:
         assert [row['source_frame'] for row in sample['active_media']] == [9, 9]
@@ -819,7 +819,7 @@ def test_film_join_refuses_invalid_media_readback(joined_film_driver, frame, pix
     code, report, observed = run(frame, pixels, kind)
     assert code == 1 and report['stage'] == 'preview'
     assert error in report['error']
-    assert observed['waits'] == 2 and observed['screenshots'] == 0
+    assert observed['waits'] == 3 and observed['screenshots'] == 0
     assert 'samples' not in report
     assert report['preview_media_readiness']['status'] == 'unproven'
     assert report['audio_level_parity']['status'] == 'unproven'
@@ -831,7 +831,7 @@ def test_film_join_refuses_absent_source_witness(joined_film_driver):
     code, report, observed = run(420, ())
     assert code == 1 and report['stage'] == 'preview'
     assert 'missing independent source-frame witness' in report['error']
-    assert observed['waits'] == 2 and observed['screenshots'] == 0
+    assert observed['waits'] == 3 and observed['screenshots'] == 0
     assert 'samples' not in report
     assert report['preview_media_readiness']['status'] == 'unproven'
 

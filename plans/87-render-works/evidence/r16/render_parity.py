@@ -298,7 +298,7 @@ def check_timing(wall_seconds, deadline_seconds, peak_rss_bytes):
 # Use the actual mounted PlayerRef and its native composition viewport, as in
 # App tests/e2e/timeline/viewing-parity/frames.ts. No simulated editor pixels.
 PREVIEW = r"""
-import {readFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const cfg = JSON.parse(process.env.RENDER_PARITY_CAPTURE);
 let witness, contract;
@@ -312,6 +312,9 @@ if (cfg.witness_path) {
     if (typeof contract[name] !== 'function') throw Error('missing App witness export: ' + name);
 }
 const proofs = [];
+const DIAGNOSTIC_HTML_LIMIT = 20000;
+const SURFACE = '[data-testid="video-editor-preview-surface"]';
+const UNAVAILABLE_TARGET = '[data-preview-target]';
 // PlayerRef, native readyState and matching RGB remain insufficient without
 // the producer's accepted inventory and actual object/frame pixel readback.
 function requireIndependentMediaWitness(sample, observed) {
@@ -323,22 +326,63 @@ function requireIndependentMediaWitness(sample, observed) {
     'managed decoder canvas or native video after seek; fixture variant ' + cfg.variant +
     ' has no measurement(s).source_frame_witness');
 }
+async function previewAnchorFailure(page, waited, consoleMessages, failedRequests, error) {
+  const diagnostics = {stage: 'preview', error: String((error && error.message) || error),
+    url: page.url(), waited_for: waited, console: consoleMessages, failed_requests: failedRequests,
+    html: null, html_bytes: 0};
+  try {
+    const html = await page.content();
+    diagnostics.html_bytes = html.length;
+    diagnostics.html = html.slice(0, DIAGNOSTIC_HTML_LIMIT);
+  } catch (readError) {
+    diagnostics.html_error = String((readError && readError.message) || readError);
+  }
+  if (cfg.diagnostics_path) writeFileSync(cfg.diagnostics_path, JSON.stringify(diagnostics));
+  return Error(`preview stage: the committed revision anchor never appeared: ` +
+    `no ${waited.revision} on ${waited.surface} without ${waited.unavailable} ` +
+    `(html ${diagnostics.html_bytes} bytes, ${consoleMessages.length} console messages, ` +
+    `${failedRequests.length} failed requests, diagnostics ${cfg.diagnostics_path || 'not captured'}): ` +
+    diagnostics.error);
+}
 const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
 try {
   const page = await browser.newPage({viewport: {width: cfg.width + 64, height: cfg.height + 64}, deviceScaleFactor: 1});
+  // A preview wait that never settles is otherwise silent on the hosted runner:
+  // keep the page's own console and network evidence for the failure report.
+  const consoleMessages = [], failedRequests = [];
+  page.on('console', message => {
+    if (consoleMessages.length < 50) consoleMessages.push(`${message.type()}: ${message.text()}`);
+  });
+  page.on('requestfailed', request => {
+    if (failedRequests.length < 50)
+      failedRequests.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText ?? ''}`);
+  });
   const url = new URL('/tools/video-editor', cfg.origin);
   url.search = new URLSearchParams({connect:'1', project:cfg.project, timeline:cfg.timeline});
   await page.goto(url.toString());
-  const label = page.getByTestId('preview-revision-label');
-  await label.waitFor({timeout:900000});
-  const player = page.locator('[data-testid="video-editor-preview-surface"] .__remotion-player');
+  const revision = `[data-preview-revision="${CSS.escape(cfg.revision)}"]`;
+  // previewRevisionLabel() is '' for a committed delivery, so RemotionPreview
+  // does not render preview-revision-label here. Anchor on the attributes an
+  // accepted delivery carries, and refuse an unavailable target: the product
+  // sets data-preview-target only from a delivery's unavailableTarget.
+  const waited = {surface: SURFACE, revision, unavailable: UNAVAILABLE_TARGET};
+  try {
+    await page.waitForFunction(({surface,revision,unavailable}) => !!document.querySelector(surface) &&
+      !!document.querySelector(revision) &&
+      !document.querySelector(unavailable), waited, {timeout:900000});
+  } catch (error) {
+    throw await previewAnchorFailure(page, waited, consoleMessages, failedRequests, error);
+  }
+  const player = page.locator(`${SURFACE} .__remotion-player`);
   for (const sample of cfg.samples) {
     await page.waitForFunction(revision => document.querySelector(`[data-preview-revision="${CSS.escape(revision)}"]`) && !document.querySelector('[data-preview-target]'), cfg.revision, {timeout:900000});
-    await page.evaluate(({frame,width,height}) => {
-      const label = document.querySelector('[data-testid="preview-revision-label"]');
-      const key = Object.keys(label).find(k => k.startsWith('__reactFiber$'));
-      let fiber = key && label[key];
+    await page.evaluate(({frame,width,height,revision,surface}) => {
+      const anchorNode = document.querySelector(revision) || document.querySelector(surface);
+      if (!anchorNode)
+        throw Error('preview stage: no committed preview anchor: missing ' + revision + ' and ' + surface);
+      const key = Object.keys(anchorNode).find(k => k.startsWith('__reactFiber$'));
+      let fiber = key && anchorNode[key];
       for (let d=0; fiber && d<100; d++,fiber=fiber.return) {
         let hook=fiber.memoizedState;
         for (let i=0; hook && i<100; i++,hook=hook.next) {
@@ -357,7 +401,7 @@ try {
         }
       }
       throw Error('actual PlayerRef not found');
-    }, {...sample,width:cfg.width,height:cfg.height});
+    }, {...sample,width:cfg.width,height:cfg.height,revision,surface:SURFACE});
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(({frame,width,height,revision}) => {
       const ref=window.__frameParityPlayer;
@@ -678,9 +722,18 @@ def run(args, report):
     require(all(0 <= sample['frame'] < count for sample in samples), 'sample frame outside decoded output')
     cfg = {'width':width, 'height':height, 'origin':origin, 'project':project, 'timeline':timeline,
            'revision':revision, 'variant':args.variant, 'samples':samples,
-           'witness_path':str(witness_path) if witness_path else None, 'witness_sha256':witness_sha256}
-    capture = json_command(['node', '--input-type=module', '-'], cwd=app,
-                           env={**env, 'RENDER_PARITY_CAPTURE':json.dumps(cfg)}, input=PREVIEW.encode(), timeout=1800)
+           'witness_path':str(witness_path) if witness_path else None, 'witness_sha256':witness_sha256,
+           'diagnostics_path':str(scratch / 'preview-diagnostics.json')}
+    preview_diagnostics = scratch / 'preview-diagnostics.json'
+    try:
+        capture = json_command(['node', '--input-type=module', '-'], cwd=app,
+                               env={**env, 'RENDER_PARITY_CAPTURE':json.dumps(cfg)}, input=PREVIEW.encode(), timeout=1800)
+    except Exception:
+        # The capture subprocess's own DOM, console and network evidence is
+        # otherwise lost with the runner's temporary directory.
+        if preview_diagnostics.exists():
+            report['preview_diagnostics'] = json.loads(preview_diagnostics.read_text())
+        raise
     require(witness is not None and capture.get('status') == 'pass' and capture.get('schema') == WITNESS_SCHEMA
             and capture.get('accepted') == witness['accepted'] and capture.get('witness_sha256') == witness_sha256
             and len(capture.get('samples', [])) == len(samples)
