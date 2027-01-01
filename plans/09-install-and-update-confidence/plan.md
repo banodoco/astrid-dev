@@ -12,7 +12,7 @@
 
 **Status:** active
 
-**Owner:** core-orchestrator
+**Owner:** fixes-orchestrator
 
 **Estimate:** About 12–16 engineering days of must work, plus about 10 days of should work.
 
