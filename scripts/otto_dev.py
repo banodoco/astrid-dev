@@ -7892,6 +7892,14 @@ def _dev_review_author_evidence(workspace, ctx, row, ranges, board):
                    and any(dep.task_id == other.task_id for dep in _dev_dependencies(ctx, stop))
                    for stop in ctx.rows):
                 continue
+            # A card whose row says it pushed nothing has no merge to find: task close checked
+            # its record, MERGED post and accepted receipt, exactly as a claiming card's
+            # dependency does, and it names no author for the fresh review.
+            proof_only = _DEV_PROOF_ONLY.fullmatch(other.progress)
+            if proof_only:
+                run = _dev_board_run(workspace, board)
+                _dev_proof_only_dependency(ctx, other, board, run, *proof_only.groups())
+                continue
             if not records:
                 raise ValueError(f"{other.task_id}: covered card has no recorded merge")
             # A records PR can squash the worker's head. Verify the PR and closure again,
