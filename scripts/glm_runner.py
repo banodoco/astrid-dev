@@ -15,7 +15,9 @@ Every way out of an attempt also writes its exit record beside the ledger
 (``exit_record``): how it ended, when, and the usage if known. A runner that
 dies (killed, no record) leaves its reservation open, which holds the ledger's
 ceiling; ``recover_dead`` settles each such attempt at its reserve once the
-worker it launched is gone too.
+worker it launched is gone too. So does an attempt that hit its wall-clock
+timeout: ``run_omp`` prices it no charge, so its runner marks it uncertain, and
+the record it writes then is what proves the attempt itself ended.
 
 The defaults come from the same OMP catalog the Codex installer publishes.
 The key is passed to omp by environment variable name only
@@ -288,24 +290,38 @@ def attempt_liveness(row: dict) -> str:
     return ORPHAN if worker == ALIVE else worker
 
 
+def timed_out_exit(ledger: Path, attempt: str) -> bool:
+    """Whether the attempt's own exit record reports that it hit its wall-clock timeout. Such an
+    attempt is priced no charge, so its runner settles it uncertain; the record is then the proof the
+    attempt itself ended, whatever its runner does next."""
+    try:
+        return bool(json.loads(exit_record(ledger, attempt).read_text()).get("timed_out"))
+    except (OSError, ValueError):
+        return False
+
+
 def open_attempts(data: dict, ledger: Path, label: str = "") -> dict[str, str]:
-    """{attempt: state} of the attempts in ledger `data` whose charge is still open and that have no
-    exit record, among `label`'s alone when it is named, each by `attempt_liveness`. Only a `gone`
-    one, whose runner and named worker are both gone, may settle at its reserve (`recover_dead`); one
-    whose worker is not named is unknown, since omp may run under it."""
+    """{attempt: state} of the attempts in ledger `data` whose charge is still open, among `label`'s
+    alone when it is named, each by `attempt_liveness`. An attempt is open while its runner has
+    written no exit record, and also when that record reports a wall-clock timeout: a timed-out
+    attempt is settled with no charge, and its record is the proof the attempt itself ended, so
+    nothing spends under it. Only a `gone` one, whose runner and named worker are both gone, may
+    settle at its reserve (`recover_dead`); one whose worker is not named is unknown, since omp may
+    run under it."""
     return {attempt_id: attempt_liveness(row) for attempt_id, row in data.get("attempts", {}).items()
             if row.get("state") in ("reserved", "uncertain") and (not label or row.get("label") == label)
-            and not exit_record(ledger, attempt_id).exists()}
+            and (not exit_record(ledger, attempt_id).exists() or timed_out_exit(ledger, attempt_id))}
 
 
 def recover_dead(ledger: Path, label: str = "") -> list[dict]:
     """Settle at its reserve every open attempt whose runner and named worker are gone, and record
     each as DIED.
 
-    Such an attempt's charge is still open (reserved, or uncertain without an exit record) and
-    nothing of it runs any more (`open_attempts`). An unknown charge is booked at the reserve
-    (R61/R68), so the ledger's ceiling accounts for it and no later attempt is held by it. `label`
-    limits this to one holder's attempts. Returns what was settled: attempt, label and charge."""
+    Such an attempt's charge is still open -- reserved, or uncertain, from a runner that wrote no
+    exit record or from an attempt that timed out -- and nothing of it runs any more
+    (`open_attempts`). An unknown charge is booked at the reserve (R61/R68), so the ledger's ceiling
+    accounts for it and no later attempt is held by it. `label` limits this to one holder's attempts.
+    Returns what was settled: attempt, label and charge."""
     if not ledger.exists():
         return []
     recovered = []
@@ -315,7 +331,9 @@ def recover_dead(ledger: Path, label: str = "") -> list[dict]:
                 continue  # Alive, an orphan whose worker still runs, or unknown.
             row = data["attempts"][attempt_id]
             row.update(state="settled", charge=round(row["reserve"], 6), reconciled=time.time(),
-                       note="runner died with no exit record; unknown charge reconciled at the reserve (R61/R68)")
+                       note=("attempt timed out; unknown charge reconciled at the reserve (R61/R68)"
+                             if timed_out_exit(ledger, attempt_id) else
+                             "runner died with no exit record; unknown charge reconciled at the reserve (R61/R68)"))
             recovered.append(dict(attempt=attempt_id, label=row["label"], charge=row["charge"]))
     for item in recovered:
         write_exit(ledger, item["attempt"], status="DIED", exit=None, usage=None)
