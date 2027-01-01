@@ -33,7 +33,9 @@ stub CDP endpoint (loopback only, no browser) and runs the committed adapter *th
 committed driver against it, drives the controller through the adapter
 (`--selftest --page-cmd 'node page-adapter.mjs --stub'`) so the `RF1_PAGE_CMD` path `--serve`
 depends on is exercised, runs the A.1/A.2/A.3 runner's `acceptance-route.sh --selftest` (its
-argv surface, its JSON plan and its pin refusal — bash only, nothing run), compiles and spec-checks
+argv surface, its JSON plan and its pin refusal — bash only, nothing run), runs the A.0b runner's
+`pack-add.sh --selftest` (a stub stack, every check proved able to fail — bash and python3, no
+stack, Runtime, pack or network), compiles and spec-checks
 all three fixtures, confirms the prompt is
 present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
 re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not** a proof result.
@@ -44,7 +46,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | --- | --- | --- |
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
 | A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins |
-| A.0b pack add | [`install.sh`](install.sh) | stack command environment printed; the `packs add` argv stays `PIN AT FREEZE` (run-sheet A.0b / `LE-2(b)`) |
+| A.0b pack add | [`pack-add.sh`](pack-add.sh) | runnable runner for the row's own observable: it records the Runtime's identity as (pid, start time), runs the committed `packs add` argv, then requires the same Runtime identity (no restart), the pinned `pack-tree-v1` digest — called from the tuple's own `astrid/core/pack/identity.py:pack_digest`, never recomputed here — and `.group.json` `admissions` plus `refresh: null`. `--dry-run` prints the sequence, `--apply` refuses placeholder pins, `--selftest` (8 assertions, offline) proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the Runtime pid (`RF1_RUNTIME_PID`/`RF1_RUNTIME_PID_FILE`) and the stack path |
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; its driver is [`page-driver.mjs`](page-driver.mjs), and what no committed source fixes is that driver's reach into the open editor page, so `--serve` refuses rather than guessing when none is given |
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
 | A.1/A.2/A.4 page driver (`RF1_PAGE_DRIVER`) | [`page-driver.mjs`](page-driver.mjs) | the committed `openPage()` module the adapter imports: attaches over the browser's DevTools Protocol, `/json/list` only (never launches a page — the one-page rule), marker = the CDP target id (stable across calls without reading the editor DOM), seek from `$RF1_SEEK_JS`, still from `Page.captureScreenshot`. `--selftest` (14 assertions) proves it against the `--stub-server` CDP endpoint offline; `preflight.sh` then runs the committed adapter through it. `env.sh` defaults `RF1_PAGE_DRIVER` to it; real mode refuses an un-re-pinned `$RF1_CDP_URL`/`$RF1_SEEK_JS` |
@@ -54,18 +56,24 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 22 checks green
-(5 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 26 checks green
+(6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
 `page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions),
-`chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions), the
+`chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions),
+`pack-add --selftest` (8 assertions, the A.0b checks), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
-contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`).
+contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
+`pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
+digest seam is the tuple's own `pack_digest`).
 `acceptance-route.sh --selftest` was then shown to fail (exit 1, naming the assertion) on a
 `/tmp` copy mutated three ways — placeholder detection disabled, real mode returning before the
 drive, and the prompt pointed at another file — so it is a self-test that can fail. `chat-driver.mjs
 --selftest` was shown to fail the same way on three `/tmp` copies — the ambiguity refusal disabled
 (runs against two composers), the un-re-pinned-reach refusal disabled, and the "the agent settled"
-completion check kept but the growth check dropped.
+completion check kept but the growth check dropped. `pack-add.sh --selftest` was shown to fail the
+same way on three `/tmp` copies — the no-restart identity comparison disabled, `refresh_consumed`
+forced green, and the placeholder refusal disabled — each naming its scenario, while the unmutated
+copy stays green.
 
 ## Prior art to adapt at freeze
 

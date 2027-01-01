@@ -71,3 +71,21 @@ export RF1_PACK_REPO="${RF1_PACK_REPO:-https://github.com/banodoco/poms_packs}"
 export RF1_PACK_COMMIT="${RF1_PACK_COMMIT:-2379ab54aca522019ff4f869cfdf9375bdb56dfc}"
 export RF1_PACK_DIGEST="${RF1_PACK_DIGEST:-75234c10217e67ec0f111a4cb6be4a6252e172a9cd382506498d07ce1d241029}"
 export RF1_PACK_NAME="${RF1_PACK_NAME:-astrid_motion}"
+
+# --- A.0b pack add into the running stack (`pack-add.sh`) ---
+# The add is `packs add` on the isolated stack's own launcher, against the
+# collection that launcher owns, and the checks are the row's observable: the
+# Runtime PID is unchanged and `.group.json` has `refresh: null` once the host
+# has finished. The Runtime is identified as (pid, start time), so a recycled
+# pid cannot pass for the same process; pin `RF1_RUNTIME_PID`, or point
+# `RF1_RUNTIME_PID_FILE` at a file the launcher writes its pid into.
+export RF1_STACK_CMD="${RF1_STACK_CMD:-$RF1_STACK/program/run-astrid}"
+export RF1_STACK_HOME="${RF1_STACK_HOME:-$RF1_STACK/home}"
+export RF1_PACKS_ROOT="${RF1_PACKS_ROOT:-$RF1_STACK_HOME/Astrid/packs}"
+export RF1_RUNTIME_PID="${RF1_RUNTIME_PID:-}"
+export RF1_RUNTIME_PID_FILE="${RF1_RUNTIME_PID_FILE:-}"
+# The `pack-tree-v1` digest is the tuple's own implementation, imported from the
+# pinned Agent checkout rather than re-derived here. Set RF1_AGENT_DIR to that
+# checkout on the freeze host.
+export RF1_AGENT_DIR="${RF1_AGENT_DIR:-$RF1_ROOT/agent}"
+export RF1_DIGEST_CMD="${RF1_DIGEST_CMD:-PYTHONPATH=$RF1_AGENT_DIR python3 -c 'import sys; from astrid.core.pack.identity import pack_digest; print(pack_digest(sys.argv[1]))'}"
