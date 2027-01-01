@@ -175,6 +175,22 @@ for fx in seed moderate heavy; do
   fi
 done
 
+# --- 3b. the A.1/A.3 outcome-check recomputation self-tests (python3; reads only) ---
+# The run-sheet's 14 booleans exist today only as the accepted run's output, and
+# reading that file as a freeze run's result is a wrong pass. This runner
+# recomputes them from a run's own accepted response, post-commit history read and
+# admitted-refs read. Its --selftest is offline ($0 CPU, no tuple, no Runtime, no
+# browser, no network): it recomputes the committed accepted vector, requires the
+# document to equal outcome-small1.json on every key that file carries, then
+# mutates one of the three reads per check and proves each check flips — a check
+# that cannot fail reports `bad`.
+oc="$(python3 "$HERE/outcome-checks.py" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$oc" | grep -q '^outcome-checks selftest: OK$'; then
+  ok "outcome-checks --selftest: $(printf '%s' "$oc" | grep -c '^ok    ') assertions (A.1/A.3 outcome checks)"
+else
+  bad "outcome-checks --selftest"; printf '%s\n' "$oc" | tail -5
+fi
+
 # --- 4. the verbatim prompt is present and not empty ---
 if [ -s "$HERE/prompt/le4-prompt.txt" ]; then ok "prompt/le4-prompt.txt ($(wc -c <"$HERE/prompt/le4-prompt.txt") bytes)"; else bad "prompt/le4-prompt.txt missing or empty"; fi
 

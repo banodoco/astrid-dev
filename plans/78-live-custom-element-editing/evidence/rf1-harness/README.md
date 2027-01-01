@@ -41,8 +41,10 @@ and python3, no pack host of yours, no tuple, no network), runs the A.0a install
 `install.sh --selftest` (the real `--apply` path with `git` and `node` stubbed on a prepended PATH,
 every check proved able to fail — bash and python3, no clone, no launcher, no tuple, no network),
 compiles and spec-checks
-all three fixtures, confirms the prompt is
-present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
+all three fixtures, runs [`outcome-checks.py`](outcome-checks.py)'s `--selftest` (the A.1/A.3
+outcome checks recomputed from the committed accepted vector and then proved able to fail, one
+mutated read per check — python3, no tuple, no Runtime, no browser, no network), confirms the prompt
+is present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
 re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not** a proof result.
 
 ## Run-sheet row → artifact
@@ -59,9 +61,10 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (15 assertions, bash-only, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | the runnable wrapper `<window-id> <command…>` of [report-small.md §"Pause windows"](../live-proof-final/report-small.md), with its three freeze-day hazards removed: the pack host is identified as **(pid, start time)** (`/proc/<pid>/stat` field 22, the same record [`pack-add.sh`](pack-add.sh) uses) and a pid whose identity does not match the pin is refused before any signal, so a stale or recycled pid cannot be stopped; CONT runs on every path (command failure, `timeout` cap, signal, wrapper exit) and the wrapper then asserts the host is **not** in state `T`, failing non-zero under `resumed_after_window` if it is; the watchdog is killed and joined as soon as the window closes, so a short command costs no dead time. `--selftest` (34 assertions, offline, run by `preflight.sh`) drives its real STOP/CONT path on a scratch `sleep` child of its own — stopped inside the window, running after it — and covers the refusals (an un-re-pinned or dead pin, a recycled pid), a command that overruns the cap, a command that fails, a target that does not come back, and the log's window id/pre-state/post-state. **`PIN AT FREEZE`:** the pack host's identity — `RF1_PACK_PID` (recorded as `554`; or `RF1_PACK_PID_FILE`) and `RF1_PACK_PID_START` — plus the owner/Lead permission rule for SIGSTOP of the pack host (report-small.md §"Open items" item 1) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
+| A.1/A.3 14 outcome checks | [`outcome-checks.py`](outcome-checks.py) | runnable recomputation of the run-sheet's 14 booleans from a run's **own** reads (`--receipt`, `--history`, `--refs`) — the committed [`outcome-small1.json`](../live-proof-final/outcome-small1.json) is the *accepted run's* output, and reading its `checks` object as a freeze run's result is a wrong pass. Prints the recomputed document (the 14 checks, the reads each came from, the history rows/head, the motion clips, the control clip and the added title) and exits 0 only when all 14 are true, 3 when any is false, so a witness gates on `rc`; `--expect <vector>` additionally fails loudly naming every check whose recomputed value differs (exit 4). `--selftest` (27 assertions, offline, run by `preflight.sh`) recomputes the committed accepted vector, requires the document to equal `outcome-small1.json` on every key that file carries, and then mutates one of the three reads per check (20 mutations) so no check here is one that cannot fail. **`PIN AT FREEZE`:** nothing — the three reads are the run's own, taken from the row's own commit response, its post-commit history read and its admitted-refs read |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs. `--selftest` (18 assertions, offline, run by `preflight.sh`) drives every finding in its `check()` with a mutant plan and the CLI with a mutant spec, so a check that cannot fire — or one that raised instead of reporting: the empty-plan finding was unreachable behind an `IndexError`, and a spec naming zero clips or shots died in `build_plan` before any finding — fails the self-test. It also requires each of the three fixtures to carry its **own** commit idempotency key: `Timeline.commit` replays an acknowledged keyed commit without re-evaluating its function, so a key the fixtures shared would land the first fixture and silently skip the others, and run-sheet A.3 orders exactly that sequence (heavy first, moderate after) on one stack |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 28 checks green
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 29 checks green
 (6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
 `page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions),
 `chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions),
@@ -69,7 +72,8 @@ Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, 
 A.2/A.3 pause window), `install.sh --selftest` (47 assertions, the A.0a install checks), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
 contract, `generate-fixtures --selftest` (18 assertions, the A.1/A.3 spec checks and the three
-per-fixture commit keys), three
+per-fixture commit keys), `outcome-checks --selftest` (27 assertions, the A.1/A.3 outcome checks —
+its own 20 read mutations are its reachability proof, so no `/tmp` mutant was needed for it), three
 `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
 `pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
 digest seam is the tuple's own `pack_digest`).
@@ -97,6 +101,10 @@ stays green. `capture-controller.mjs --selftest`, `page-adapter.mjs --selftest` 
 `page-driver.mjs --selftest` were shown to fail the same way on nine `/tmp` copies — three each —
 and `preflight.sh` itself was shown to fail (exit 1, naming the check that caught it) on three
 mutated copies of this directory, so the runner is not a check that cannot fail either.
+`outcome-checks.py --selftest` carries its own proof that it can fail: it recomputes the accepted
+vector, then mutates one of the three reads per check — 20 mutations, each named with the read it
+perturbs — and requires the named check to come back false while the recomputation still runs, so a
+check that could not fail, or one that raised instead of reporting, ends the self-test on `bad`.
 
 Three of those mutants found a check that could not fire, or could not pass on a valid host, and
 all three were repaired at source and re-audited (1 Jan 2027):
