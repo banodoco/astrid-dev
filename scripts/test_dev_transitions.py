@@ -9772,6 +9772,31 @@ class DevWorkflowTransitionsTests(unittest.TestCase):
         self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
         self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
 
+    def test_review_start_accepts_a_covered_proof_only_dependency(self):
+        # A proof-only card pushed nothing, so the review has no merge to find for it: its row,
+        # MERGED post and accepted receipt are the whole dependency, exactly as
+        # `_dev_dependency_merge` reads them for a claiming card.
+        receipt = self.push_nothing_card()
+        self.accepted("task-close", self.plan, "D-1", "--receipt", receipt,
+                      "--claims-left", "no merge exists by design")
+        _head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        self.accepted("review-start", *self.review_args(self.REVIEWER, merge))
+        self.assertIn(f"reviewer: {self.REVIEWER};", self.tasks.read_text(encoding="utf-8"))
+
+    def test_review_start_refuses_a_covered_proof_only_dependency_whose_record_disagrees(self):
+        receipt = self.push_nothing_card()
+        self.accepted("task-close", self.plan, "D-1", "--receipt", receipt,
+                      "--claims-left", "no merge exists by design")
+        state = self.state()
+        closure = next(post for post in state["comments"][str(self.board)]
+                       if "MERGED D-1 proof-only" in post["body"])
+        closure["body"] = closure["body"].replace("no branch (nothing pushed)",
+                                                  "branch retained at deadbeef", 1)
+        self.set_state(state)
+        _head, merge = self.candidate(self.base, self.WORKER, self.WORKER)
+        self.refused("MERGED closed line does not match the recorded dependency evidence",
+                     "review-start", *self.review_args(self.REVIEWER, merge))
+
     def test_task_ready_names_a_review_row_due_once_its_rows_close(self):
         # Plan 128 RS1 sat unstarted after CR-3 closed because review rows were never listed
         # (Lead, zoom-out 8 Dec 2026). A due round now reads "REVIEW RS1 due".
