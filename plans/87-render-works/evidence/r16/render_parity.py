@@ -563,15 +563,21 @@ def run_render(args, root, env, scratch, report):
 
 def log_positions(root):
     # Only inspect logs in this private stack; never an owner log or a sibling.
-    paths = []
-    for directory, children, files in os.walk(root / 'data', followlinks=False):
-        depth = len(Path(directory).relative_to(root / 'data').parts)
-        children[:] = [c for c in children if depth < 6 and c not in ('objects','media','node_modules','attempts')]
-        for name in ('generic-host.log', 'service-pack-host.log'):
-            path = Path(directory) / name
-            if name in files and not path.is_symlink():
-                paths.append(path)
-    return {path: (path.stat().st_ino, path.stat().st_size) for path in paths}
+    # macOS venues and SDK-launched hosts write under data/; the Linux Runtime
+    # supervisor drains the pack-host service into XDG_STATE_HOME/astrid-runtime/logs.
+    state = Path(os.environ.get('XDG_STATE_HOME') or root / 'home' / '.local' / 'state')
+    positions = {}
+    for base in (root / 'data', state / 'astrid-runtime' / 'logs'):
+        for directory, children, files in os.walk(base, followlinks=False):
+            depth = len(Path(directory).relative_to(base).parts)
+            children[:] = [c for c in children if depth < 6 and c not in ('objects','media','node_modules','attempts')]
+            for name in ('generic-host.log', 'service-pack-host.log'):
+                walked = Path(directory) / name
+                if name in files and not walked.is_symlink():
+                    # One position per file, however the two trees spell it.
+                    path = walked.resolve()
+                    positions.setdefault(path, (path.stat().st_ino, path.stat().st_size))
+    return positions
 
 
 def attempt_deadline(root, offsets, proof):
