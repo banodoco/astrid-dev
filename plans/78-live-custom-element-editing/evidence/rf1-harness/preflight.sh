@@ -48,6 +48,13 @@ if have node; then
   else
     bad "page-adapter --selftest"; printf '%s\n' "$at" | tail -5
   fi
+  if node --check "$HERE/page-driver.mjs" 2>/dev/null; then ok "node --check page-driver.mjs"; else bad "node --check page-driver.mjs"; fi
+  dt="$(node "$HERE/page-driver.mjs" --selftest 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$dt" | grep -q '^page-driver selftest: OK$'; then
+    ok "page-driver --selftest: $(printf '%s' "$dt" | grep -c '^ok    ') assertions"
+  else
+    bad "page-driver --selftest"; printf '%s\n' "$dt" | tail -5
+  fi
   # The controller drives its page adapter as a command, once per call. This is
   # the only check that executes that path -- with the adapter's offline --stub
   # standing in for the freeze-day command -- so a mismatch between the two is
@@ -58,8 +65,33 @@ if have node; then
   else
     bad "capture-controller <-> page-adapter contract"; printf '%s\n' "$ct" | tail -5
   fi
+  # The adapter's real mode imports the committed driver and drives the open page
+  # over CDP. This starts the driver's offline stub CDP endpoint (loopback only,
+  # no browser) and runs the committed adapter THROUGH the committed driver
+  # against it, so RF1_PAGE_CMD -> page-adapter -> page-driver is exercised here
+  # rather than first on the freeze tuple.
+  STUBDIR="$(mktemp -d)"
+  node "$HERE/page-driver.mjs" --stub-server --port 0 --port-file "$STUBDIR/port" >/dev/null 2>&1 &
+  STUB=$!
+  for _ in $(seq 1 100); do [ -s "$STUBDIR/port" ] && break; sleep 0.1; done
+  if [ -s "$STUBDIR/port" ]; then
+    STUBURL="http://127.0.0.1:$(cat "$STUBDIR/port")"
+    m1="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' node "$HERE/page-adapter.mjs" marker --driver "$HERE/page-driver.mjs" 2>&1)"
+    m2="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' node "$HERE/page-adapter.mjs" marker --driver "$HERE/page-driver.mjs" 2>&1)"
+    s1="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' node "$HERE/page-adapter.mjs" still 11.0 "$STUBDIR/after-11.0.png" --driver "$HERE/page-driver.mjs" 2>&1)"
+    if [ -n "$m1" ] && [ "$m1" = "$m2" ] && [ -s "$STUBDIR/after-11.0.png" ]; then
+      ok "page-adapter <-> page-driver contract: stable marker ($m1) and a written still, over CDP (RF1_PAGE_CMD path)"
+    else
+      bad "page-adapter <-> page-driver contract"; printf '%s\n%s\n' "$m1" "$s1" | tail -5
+    fi
+  else
+    bad "page-driver --stub-server did not report a port"
+  fi
+  kill "$STUB" 2>/dev/null
+  wait "$STUB" 2>/dev/null
+  rm -rf "$STUBDIR"
 else
-  note "skip  node not on PATH — capture-controller.mjs and page-adapter.mjs unchecked and untested"
+  note "skip  node not on PATH — capture-controller.mjs, page-adapter.mjs and page-driver.mjs unchecked and untested"
 fi
 
 # --- 3. fixture generator compiles and each spec checks out offline ---
@@ -84,7 +116,7 @@ note "Re-pin on the freeze-day host before A.0a (env.sh):"
 . "$HERE/env.sh"
 for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_SMALL RF1_TIMELINE RF1_SEED_TXN RF1_PACK_PID \
-         RF1_PAGE_DRIVER RF1_EDITOR_URL \
+         RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
          RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
   note "  $v = ${!v-}"
 done
@@ -92,7 +124,7 @@ note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
 note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
 note "  acceptance-route.sh A.1/A.2 chat + SDK invocation"
-note "  capture-controller.mjs page adapter RF1_PAGE_CMD (A.1/A.2/A.4) — the controller and its adapter (page-adapter.mjs, the committed <cmd> marker|seek|still surface) are offline self-tested together; what the freeze day sets is RF1_PAGE_DRIVER (the module that attaches to the open editor page) or the equivalent --driver <module>"
+note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
