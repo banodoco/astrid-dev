@@ -315,6 +315,12 @@ const proofs = [];
 const DIAGNOSTIC_HTML_LIMIT = 20000;
 const SURFACE = '[data-testid="video-editor-preview-surface"]';
 const UNAVAILABLE_TARGET = '[data-preview-target]';
+
+// A preview wait that never settles is otherwise silent on the hosted runner:
+// keep the page's own console and network evidence for the failure report, and
+// let every post-navigation failure reach that one writer, once.
+let page = null, waited = null, diagnosticsCaptured = false;
+const consoleMessages = [], failedRequests = [];
 // PlayerRef, native readyState and matching RGB remain insufficient without
 // the producer's accepted inventory and actual object/frame pixel readback.
 function requireIndependentMediaWitness(sample, observed) {
@@ -326,10 +332,12 @@ function requireIndependentMediaWitness(sample, observed) {
     'managed decoder canvas or native video after seek; fixture variant ' + cfg.variant +
     ' has no measurement(s).source_frame_witness');
 }
-async function previewAnchorFailure(page, waited, consoleMessages, failedRequests, error) {
+async function capturePreviewDiagnostics(error, anchor) {
+  if (diagnosticsCaptured) return null;
+  diagnosticsCaptured = true;
   const diagnostics = {stage: 'preview', error: String((error && error.message) || error),
-    url: page.url(), waited_for: waited, console: consoleMessages, failed_requests: failedRequests,
-    html: null, html_bytes: 0};
+    url: page ? page.url() : null, waited_for: anchor, console: consoleMessages,
+    failed_requests: failedRequests, html: null, html_bytes: 0};
   try {
     const html = await page.content();
     diagnostics.html_bytes = html.length;
@@ -338,8 +346,12 @@ async function previewAnchorFailure(page, waited, consoleMessages, failedRequest
     diagnostics.html_error = String((readError && readError.message) || readError);
   }
   if (cfg.diagnostics_path) writeFileSync(cfg.diagnostics_path, JSON.stringify(diagnostics));
+  return diagnostics;
+}
+async function previewAnchorFailure(anchor, error) {
+  const diagnostics = await capturePreviewDiagnostics(error, anchor);
   return Error(`preview stage: the committed revision anchor never appeared: ` +
-    `no ${waited.revision} on ${waited.surface} without ${waited.unavailable} ` +
+    `no ${anchor.revision} on ${anchor.surface} without ${anchor.unavailable} ` +
     `(html ${diagnostics.html_bytes} bytes, ${consoleMessages.length} console messages, ` +
     `${failedRequests.length} failed requests, diagnostics ${cfg.diagnostics_path || 'not captured'}): ` +
     diagnostics.error);
@@ -347,10 +359,8 @@ async function previewAnchorFailure(page, waited, consoleMessages, failedRequest
 const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
 try {
-  const page = await browser.newPage({viewport: {width: cfg.width + 64, height: cfg.height + 64}, deviceScaleFactor: 1});
-  // A preview wait that never settles is otherwise silent on the hosted runner:
-  // keep the page's own console and network evidence for the failure report.
-  const consoleMessages = [], failedRequests = [];
+  page = await browser.newPage({viewport: {width: cfg.width + 64, height: cfg.height + 64}, deviceScaleFactor: 1});
+
   page.on('console', message => {
     if (consoleMessages.length < 50) consoleMessages.push(`${message.type()}: ${message.text()}`);
   });
@@ -361,18 +371,18 @@ try {
   const url = new URL('/tools/video-editor', cfg.origin);
   url.search = new URLSearchParams({connect:'1', project:cfg.project, timeline:cfg.timeline});
   await page.goto(url.toString());
-  const revision = `[data-preview-revision="${CSS.escape(cfg.revision)}"]`;
+  const revision = '[data-preview-revision=' + JSON.stringify(String(cfg.revision)) + ']';
   // previewRevisionLabel() is '' for a committed delivery, so RemotionPreview
   // does not render preview-revision-label here. Anchor on the attributes an
   // accepted delivery carries, and refuse an unavailable target: the product
   // sets data-preview-target only from a delivery's unavailableTarget.
-  const waited = {surface: SURFACE, revision, unavailable: UNAVAILABLE_TARGET};
+  waited = {surface: SURFACE, revision, unavailable: UNAVAILABLE_TARGET};
   try {
     await page.waitForFunction(({surface,revision,unavailable}) => !!document.querySelector(surface) &&
       !!document.querySelector(revision) &&
       !document.querySelector(unavailable), waited, {timeout:900000});
   } catch (error) {
-    throw await previewAnchorFailure(page, waited, consoleMessages, failedRequests, error);
+    throw await previewAnchorFailure(waited, error);
   }
   const player = page.locator(`${SURFACE} .__remotion-player`);
   for (const sample of cfg.samples) {
@@ -434,6 +444,12 @@ try {
     proofs.push({...proof, expected_empty:expected.expected_empty,
       active_media:expected.active_media, before, after});
   }
+} catch (error) {
+  // Reached by everything the anchor wait does not cover: a failed load, a
+  // post-navigation throw, or a later capture step. Keep the dump, and never
+  // let writing it replace the failure the runner actually needs to see.
+  try { await capturePreviewDiagnostics(error, waited); } catch {}
+  throw error;
 } finally { await browser.close(); }
 process.stdout.write(JSON.stringify({status:'pass', schema:witness.schema, accepted:witness.accepted,
   witness_sha256:cfg.witness_sha256, samples:proofs}));
