@@ -55,6 +55,18 @@ if have node; then
   else
     bad "page-driver --selftest"; printf '%s\n' "$dt" | tail -5
   fi
+  # The chat runner (RF1_CHAT_CMD) drives the editor chat composer over CDP. Its
+  # selftest runs it as a child process against its own offline stub endpoint --
+  # loopback only, no browser, no agent, no Runtime -- and covers the refusals:
+  # un-re-pinned pins, no/ambiguous composer, a disabled Send, an agent that never
+  # settles, and a chat that stops without a new turn.
+  if node --check "$HERE/chat-driver.mjs" 2>/dev/null; then ok "node --check chat-driver.mjs"; else bad "node --check chat-driver.mjs"; fi
+  cht="$(node "$HERE/chat-driver.mjs" --selftest 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$cht" | grep -q '^chat-driver selftest: OK$'; then
+    ok "chat-driver --selftest: $(printf '%s' "$cht" | grep -c '^ok    ') assertions (RF1_CHAT_CMD path)"
+  else
+    bad "chat-driver --selftest"; printf '%s\n' "$cht" | tail -5
+  fi
   # The controller drives its page adapter as a command, once per call. This is
   # the only check that executes that path -- with the adapter's offline --stub
   # standing in for the freeze-day command -- so a mismatch between the two is
@@ -127,14 +139,15 @@ note "Re-pin on the freeze-day host before A.0a (env.sh):"
 for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_SMALL RF1_TIMELINE RF1_SEED_TXN RF1_PACK_PID \
          RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
-         RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_SDK_CMD \
+         RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_CHAT_SEND_SELECTOR \
+         RF1_CHAT_TIMEOUT_S RF1_CHAT_POLL_MS RF1_SDK_CMD \
          RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
   note "  $v = ${!v-}"
 done
 note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
 note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
-note "  acceptance-route.sh A.1/A.2/A.3 drive — the runner, its JSON plan and its refusal are committed and offline self-tested; what the freeze day sets is RF1_CHAT_CMD + RF1_CHAT_COMPOSER_SELECTOR (chat) and RF1_SDK_CMD (SDK/CLI), because no committed source drives the editor chat composer"
+note "  acceptance-route.sh A.1/A.2/A.3 and chat-driver.mjs A.5 drive — the runner, the committed chat runner (RF1_CHAT_CMD), its JSON plan and their refusals are committed and offline self-tested; what the freeze day sets is the CDP/editor reach those routes attach to, and only if the tuple moves them the two committed anchor selectors; RF1_SDK_CMD (SDK/CLI) stays a pin"
 note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---

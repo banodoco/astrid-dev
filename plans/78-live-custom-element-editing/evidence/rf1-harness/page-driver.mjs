@@ -70,7 +70,8 @@ function pinRefusal(pin, what) {
 // --- CDP client --------------------------------------------------------------
 
 // Find the open page: never `/json/new`, only the list of what is already there.
-async function findTarget(cdpUrl, editorUrl) {
+// Exported for chat-driver.mjs, which needs the same one-page rule and CDP client.
+export async function findTarget(cdpUrl, editorUrl) {
   let list;
   try {
     const res = await fetch(new URL('/json/list', cdpUrl));
@@ -105,7 +106,9 @@ async function findTarget(cdpUrl, editorUrl) {
 }
 
 // One short-lived CDP session per call, over the global WebSocket (Node >= 20.10).
-function cdpSession(wsUrl) {
+// Exported for chat-driver.mjs (exported means page-driver's own selftest is
+// unaffected: the CLI path is unchanged).
+export function cdpSession(wsUrl) {
   if (typeof WebSocket !== 'function') {
     throw new Error('this Node has no global WebSocket (needs Node >= 20.10) — the driver cannot speak CDP');
   }
@@ -275,8 +278,11 @@ function drainFrames(buffer, onText, onClose) {
 
 // A faithful-enough miniature page: it answers the two CDP calls the driver
 // makes and records what it was asked. It never proves the editor page.
-export function startStubCdp({ pages, host = '127.0.0.1', port = 0 } = {}) {
-  const state = { clock: null, seeks: [], evaluates: 0, screenshots: 0, listCalls: 0, newCalls: 0 };
+// `onEvaluate(expression, state)` lets another module (chat-driver.mjs) answer
+// Runtime.evaluate itself while reusing this endpoint and its framing; without
+// it the endpoint answers the page driver's `__rf1Seek(t)` call.
+export function startStubCdp({ pages, host = '127.0.0.1', port = 0, onEvaluate = null } = {}) {
+  const state = { clock: null, seeks: [], evaluates: 0, screenshots: 0, listCalls: 0, newCalls: 0, expressions: [] };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, `http://${host}`);
     if (url.pathname === '/json/list') {
@@ -330,6 +336,12 @@ export function startStubCdp({ pages, host = '127.0.0.1', port = 0 } = {}) {
           if (msg.method === 'Runtime.evaluate') {
             state.evaluates += 1;
             const expression = String((msg.params && msg.params.expression) || '');
+            state.expressions.push(expression);
+            if (onEvaluate) {
+              const value = onEvaluate(expression, state);
+              reply({ id: msg.id, result: { result: { type: typeof value === 'string' ? 'string' : 'object', value } } });
+              return;
+            }
             const call = expression.match(/__rf1Seek\(\s*(-?[0-9.]+)\s*\)/);
             if (call) {
               state.clock = Number(call[1]);

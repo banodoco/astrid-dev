@@ -48,20 +48,24 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; its driver is [`page-driver.mjs`](page-driver.mjs), and what no committed source fixes is that driver's reach into the open editor page, so `--serve` refuses rather than guessing when none is given |
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
 | A.1/A.2/A.4 page driver (`RF1_PAGE_DRIVER`) | [`page-driver.mjs`](page-driver.mjs) | the committed `openPage()` module the adapter imports: attaches over the browser's DevTools Protocol, `/json/list` only (never launches a page — the one-page rule), marker = the CDP target id (stable across calls without reading the editor DOM), seek from `$RF1_SEEK_JS`, still from `Page.captureScreenshot`. `--selftest` (14 assertions) proves it against the `--stub-server` CDP endpoint offline; `preflight.sh` then runs the committed adapter through it. `env.sh` defaults `RF1_PAGE_DRIVER` to it; real mode refuses an un-re-pinned `$RF1_CDP_URL`/`$RF1_SEEK_JS` |
+| A.1/A.2/A.5 the editor chat drive (`RF1_CHAT_CMD`) | [`chat-driver.mjs`](chat-driver.mjs) | the committed runner `RF1_CHAT_CMD` names: attaches over CDP (through [`page-driver.mjs`](page-driver.mjs)'s client) to the already-open editor page, types the prompt into the composer (React-safe native setter + `input`), presses the app's own Send anchor and polls until the agent settles **and** the transcript or tool-call count grew. `--selftest` (20 assertions, offline, run by `preflight.sh`) runs it as a child process against its own `--stub-server` endpoint and covers the refusals: un-re-pinned pins, no/ambiguous composer, read-only or disabled Save, an agent that never settles, and a chat that stops without a new turn. `--print-pins` prints the resolved pins. **Committed defaults:** the composer and Send selectors are the app's committed editor-tour anchors (`data-editor-tour="chat-composer"` / `"chat-send"`, astrid-app `src/tools/video-editor/tour/anchors.ts` at `release/19/main`); the freeze day supplies reach (`RF1_CDP_URL`, `RF1_EDITOR_URL`) and re-pins the selectors only if the tuple moves them. It sends and waits — it does not read the receipt, the history row or the stills |
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (15 assertions, bash-only, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 20 checks green
-(5 `bash -n`, three `node --check`, `capture-controller --selftest` (6 assertions),
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 22 checks green
+(5 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
 `page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions),
-`acceptance-route --selftest` (15 assertions), the
+`chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
 contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`).
 `acceptance-route.sh --selftest` was then shown to fail (exit 1, naming the assertion) on a
 `/tmp` copy mutated three ways — placeholder detection disabled, real mode returning before the
-drive, and the prompt pointed at another file — so it is a self-test that can fail.
+drive, and the prompt pointed at another file — so it is a self-test that can fail. `chat-driver.mjs
+--selftest` was shown to fail the same way on three `/tmp` copies — the ambiguity refusal disabled
+(runs against two composers), the un-re-pinned-reach refusal disabled, and the "the agent settled"
+completion check kept but the growth check dropped.
 
 ## Prior art to adapt at freeze
 
@@ -98,7 +102,7 @@ have not run on the pinned R19 tuple.
   into the open editor page: the CDP endpoint, the page URL, and the playhead
   expression containing the literal `__RF1_T__` (report-small.md §"Visual
   retakes"; the driver refuses a `PIN_AT_FREEZE…` value).
-- `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR`, `RF1_SDK_CMD` — the A.1/A.2/A.3
+- `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR`, `RF1_CHAT_SEND_SELECTOR`, `RF1_SDK_CMD` — the A.1/A.2/A.3/A.5
   drive itself, reconstructed from the machine-local run9 commands the run-sheet
   names (`w1-online.sh` for the chat route, `/root/codex/le4/run2/report.md` for
   the negatives). `acceptance-route.sh` refuses a `PIN_AT_FREEZE…` value and
@@ -134,22 +138,21 @@ have not run on the pinned R19 tuple.
    Run-sheet A.4 reconciles the driver's reach with the run9 controller at freeze. Self-testing
    the routes here is prep, not proof: nothing in this directory has run on the
    pinned R19 tuple, and no still it writes is a tuple result.
-3. **Chat-agent run — runner committed, drive still pinned.** [`acceptance-route.sh`](acceptance-route.sh)
+3. **Chat-agent run — runner and drive committed.** [`acceptance-route.sh`](acceptance-route.sh)
    is the runnable A.1/A.2/A.3 runner: it builds and prints the exact plan as JSON
    (fixture, mode, drive, prompt bytes + `sha256`, tuple, project, steps, receipt
    observables), refuses exit 2 naming the pin while any value it needs is a
-   `PIN_AT_FREEZE…` placeholder, and `--selftest` (15 assertions) proves the argv
+   `PIN_AT_FREEZE…` placeholder, and `--selftest` (16 assertions) proves the argv
    surface, the exit codes, the JSON plan, the prompt file it sends and that
-   refusal — offline, bash-only, run by `preflight.sh`. Committed prior art was
-   searched for something that drives the editor chat composer
-   (`plans/78-live-custom-element-editing/`, `plans/24-liquid-workspace/`,
-   `docs/proposals/`, astrid-app's `scripts/` incl. `scripts/acceptance/` and
-   `scripts/dev-editor.mjs`): there is none, so the drive is **not invented and
-   not faked** — it stays behind `RF1_CHAT_CMD` + `RF1_CHAT_COMPOSER_SELECTOR`
-   (and `RF1_SDK_CMD` for the SDK/CLI path). The chat step stays recorded
-   `re-run when Codex returns` and is never substituted with an SDK/CLI run
-   (run-sheet A.5); the run-sheet rows A.1/A.2 name which values freeze day still
-   supplies.
+   refusal — offline, bash-only, run by `preflight.sh`. [`chat-driver.mjs`](chat-driver.mjs)
+   is the committed runner `RF1_CHAT_CMD` names: it attaches over CDP to the
+   already-open editor page, types the prompt into `AgentChatComposer` and presses
+   the app's own Send anchor, refusing an un-re-pinned pin, no or two composers, a
+   not-writable composer and a Send control that is disabled before the prompt is
+   typed. Its two selectors default to the app's committed editor-tour anchors, so
+   the chat route is turnkey once the page-capture reach is pinned. The chat step
+   stays recorded `re-run when Codex returns` and is never substituted with an
+   SDK/CLI run (run-sheet A.5); `RF1_SDK_CMD` stays `PIN AT FREEZE`.
 4. **Page driver — committed.** [`page-driver.mjs`](page-driver.mjs) implements the
    `openPage() -> { marker, seek(t), still(t, file) }` interface `page-adapter.mjs`
    declares, over the browser's DevTools Protocol, and `env.sh` now defaults
