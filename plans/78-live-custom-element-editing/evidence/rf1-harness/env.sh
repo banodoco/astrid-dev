@@ -47,6 +47,18 @@ export RF1_EDITOR_URL="${RF1_EDITOR_URL:-PIN_AT_FREEZE_open_editor_page_url}"
 export RF1_CDP_URL="${RF1_CDP_URL:-PIN_AT_FREEZE_browser_cdp_http_endpoint}"
 export RF1_SEEK_JS="${RF1_SEEK_JS:-PIN_AT_FREEZE_js_expression_with___RF1_T__}"
 
+# --- acceptance route (run-sheet A.1/A.2/A.3; `RF1_CHAT_CMD`) ---
+# The acceptance route is the EDITOR CHAT AGENT (`AgentChatComposer`), and the
+# chat step is recorded "re-run when Codex returns" -- never substituted with
+# the SDK/CLI path. Committed prior art was searched for something that drives
+# the composer (plans/78-live-custom-element-editing/, plans/24-liquid-workspace/,
+# docs/proposals/, astrid-app scripts/ incl. scripts/acceptance/): there is none,
+# so the drive is not invented here. It stays behind these pins, and
+# `acceptance-route.sh` refuses a `PIN_AT_FREEZE…` value rather than guessing.
+export RF1_CHAT_CMD="${RF1_CHAT_CMD:-PIN_AT_FREEZE_editor_chat_agent_drive_command}"
+export RF1_CHAT_COMPOSER_SELECTOR="${RF1_CHAT_COMPOSER_SELECTOR:-PIN_AT_FREEZE_editor_chat_composer_selector}"
+export RF1_SDK_CMD="${RF1_SDK_CMD:-PIN_AT_FREEZE_sdk_cli_invocation}"
+
 # --- motion pack pin (run-sheet A.0b; LE-2(b)) ---
 export RF1_PACK_REPO="${RF1_PACK_REPO:-https://github.com/banodoco/poms_packs}"
 export RF1_PACK_COMMIT="${RF1_PACK_COMMIT:-2379ab54aca522019ff4f869cfdf9375bdb56dfc}"
