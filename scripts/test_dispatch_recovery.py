@@ -9,6 +9,7 @@ import os
 from dataclasses import replace
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -246,6 +247,109 @@ class DispatchRecoveryTests(unittest.TestCase):
             settle.assert_not_called()
         self.assertEqual(ledger.read_bytes(), before)
 
+
+class TimedOutAttemptRecoveryTests(unittest.TestCase):
+    """`recover` settles an attempt whose exit record reports a wall-clock timeout.
+
+    A timeout prices the attempt no charge, so its runner settles it `uncertain` and records that it
+    timed out. A `recover` that could not see that record left the row open for good: nothing could
+    settle it, and `reserve` refused every later attempt on the ledger with `uncertain charge on ...`
+    until a human reconciled it by hand."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.ledger = Path(temporary.name) / "ledger.json"
+
+    def exited(self):
+        """The identity (`process_identity`) of a process that has exited, from its `pid` while it is
+        still a zombie."""
+        child = subprocess.Popen([sys.executable, "-c", "pass"])
+        identity = d.modal.process_identity(child.pid)
+        child.wait()
+        self.assertEqual(d.modal.liveness(identity), d.modal.GONE)
+        return identity
+
+    def reserved(self, label="holder"):
+        """One attempt reserved on a clean ledger, naming a worker that has stopped, as a runner that
+        spawns omp leaves it: its runner is this live test process until `killed`."""
+        attempt = d.modal.reserve(self.ledger, 100.0, 3.0, label)
+        d.modal.name_worker(self.ledger, attempt, self.exited())
+        return attempt
+
+    def killed(self, attempt):
+        """Make `attempt`'s runner a process that has exited too, and check the row now reads as a
+        verified death."""
+        data = json.loads(self.ledger.read_text())
+        data["attempts"][attempt]["runner"] = self.exited()
+        d.save(self.ledger, data)
+        self.assertEqual(d.modal.attempt_liveness(data["attempts"][attempt]), d.modal.GONE)
+
+    def data(self):
+        return json.loads(self.ledger.read_text())
+
+    def rows(self):
+        return self.data()["attempts"]
+
+    def states(self):
+        return d.modal.open_attempts(self.data(), self.ledger)
+
+    def timed_out(self, label="holder"):
+        """A timed-out attempt whose runner has exited: reserved, settled with no charge and its
+        timeout exit record written, as `run_attempt` leaves one."""
+        attempt = self.reserved(label)
+        d.modal.settle(self.ledger, attempt, None, {"input": 1000}, note="timeout")
+        d.modal.write_exit(self.ledger, attempt, exit=None, timed_out=True,
+                           usage={"input": 1000}, charge=None)
+        self.killed(attempt)
+        return attempt
+
+    def test_recover_settles_a_timed_out_attempt_at_its_reserve_and_frees_the_ledger(self):
+        attempt = self.timed_out()
+        self.assertEqual(d.modal.ledger_totals(self.data()),
+                         dict(settled=0.0, reserved=3.0, uncertain=[attempt]))
+        self.assertEqual(self.states(), {attempt: d.modal.GONE})
+        self.assertEqual(d.modal.recover_dead(self.ledger), [dict(attempt=attempt, label="holder", charge=3.0)])
+        row = self.rows()[attempt]
+        self.assertEqual((row["state"], row["charge"]), ("settled", 3.0))
+        self.assertIn("timed out", row["note"])
+        self.assertEqual(d.modal.ledger_totals(self.data()), dict(settled=3.0, reserved=0.0, uncertain=[]))
+        self.assertTrue(d.modal.reserve(self.ledger, 100.0, 3.0, "holder"))
+
+    def test_a_timed_out_attempt_whose_runner_still_runs_is_left_alone(self):
+        """The runner that timed the attempt out may still run: its row is open, and nothing settles
+        it at the reserve while that runner may yet act on it."""
+        attempt = self.reserved()
+        d.modal.settle(self.ledger, attempt, None, {"input": 1000}, note="timeout")
+        d.modal.write_exit(self.ledger, attempt, exit=None, timed_out=True,
+                           usage={"input": 1000}, charge=None)
+        self.assertEqual(self.states(), {attempt: d.modal.ALIVE})  # Its worker has stopped; its runner has not.
+        self.assertEqual(d.modal.recover_dead(self.ledger), [])
+        self.assertEqual(self.rows()[attempt]["state"], "uncertain")
+
+    def test_recover_leaves_an_uncertain_attempt_with_an_ordinary_exit_record_alone(self):
+        """An attempt that ended for any other reason keeps its charge for the provider's bill."""
+        attempt = self.reserved()
+        d.modal.settle(self.ledger, attempt, None, {"input": 1000}, note="runner error: SystemExit")
+        record = d.modal.write_exit(self.ledger, attempt, status="DIED")
+        before = record.read_bytes()
+        self.assertEqual(self.states(), {})
+        self.assertEqual(d.modal.recover_dead(self.ledger), [])
+        self.assertEqual(record.read_bytes(), before)
+        row = self.rows()[attempt]
+        self.assertEqual(row["state"], "uncertain")
+        self.assertNotIn("reconciled", row)
+
+    def test_recover_leaves_a_live_runners_reservation_alone(self):
+        """No exit record, and a runner this host can see running: nothing is booked at the reserve
+        while it may still be spending."""
+        attempt = self.reserved()
+        row = self.rows()[attempt]
+        self.assertEqual((row["state"], d.modal.attempt_liveness(row)), ("reserved", d.modal.ALIVE))
+        self.assertEqual(self.states(), {attempt: d.modal.ALIVE})
+        self.assertEqual(d.modal.recover_dead(self.ledger), [])
+        self.assertEqual(self.rows()[attempt]["state"], "reserved")
+        self.assertFalse(d.modal.exit_record(self.ledger, attempt).exists())
 
 
 class InterruptedRecoveryTests(unittest.TestCase):
