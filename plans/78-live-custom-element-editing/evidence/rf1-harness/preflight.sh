@@ -26,7 +26,7 @@ note "RF.1 harness preflight — $HERE"
 note
 
 # --- 1. shell artifacts parse (env.sh is sourced by the rest, so check it first) ---
-for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh preflight.sh; do
+for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh preflight.sh; do
   if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
 done
 
@@ -91,10 +91,18 @@ if have node; then
     m1="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' node "$HERE/page-adapter.mjs" marker --driver "$HERE/page-driver.mjs" 2>&1)"
     m2="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' node "$HERE/page-adapter.mjs" marker --driver "$HERE/page-driver.mjs" 2>&1)"
     s1="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' node "$HERE/page-adapter.mjs" still 11.0 "$STUBDIR/after-11.0.png" --driver "$HERE/page-driver.mjs" 2>&1)"
+    r1="$(RF1_CDP_URL="$STUBURL" RF1_EDITOR_URL= RF1_SEEK_JS='globalThis.__rf1Seek(__RF1_T__)' RF1_READS_JS='globalThis.__rf1Reads()' node "$HERE/page-adapter.mjs" reads --driver "$HERE/page-driver.mjs" 2>&1)"
     if [ -n "$m1" ] && [ "$m1" = "$m2" ] && [ -s "$STUBDIR/after-11.0.png" ]; then
       ok "page-adapter <-> page-driver contract: stable marker ($m1) and a written still, over CDP (RF1_PAGE_CMD path)"
     else
       bad "page-adapter <-> page-driver contract"; printf '%s\n%s\n' "$m1" "$s1" | tail -5
+    fi
+    # `RF1_READ_CMD`'s default reach: the committed adapter's reads verb, driven
+    # through the committed driver over the same stub CDP endpoint.
+    if printf '%s' "$r1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["receipt"] and d["history"] and d["refs"]' 2>/dev/null; then
+      ok "page-adapter reads <-> page-driver: this run's three reads as one JSON object, over CDP (RF1_READ_CMD path)"
+    else
+      bad "page-adapter reads <-> page-driver"; printf '%s\n' "$r1" | tail -3
     fi
   else
     bad "page-driver --stub-server did not report a port"
@@ -187,6 +195,12 @@ done
 # document to equal outcome-small1.json on every key that file carries, then
 # mutates one of the three reads per check and proves each check flips — a check
 # that cannot fail reports `bad`.
+rr="$(bash "$HERE/read-run.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$rr" | grep -q '^read-run selftest: OK$'; then
+  ok "read-run --selftest: $(printf '%s' "$rr" | grep -c '^ok    ') assertions (A.1 step 5 writes the gate's reads)"
+else
+  bad "read-run --selftest"; printf '%s\n' "$rr" | tail -5
+fi
 oc="$(python3 "$HERE/outcome-checks.py" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$oc" | grep -q '^outcome-checks selftest: OK$'; then
   ok "outcome-checks --selftest: $(printf '%s' "$oc" | grep -c '^ok    ') assertions (A.1/A.3 outcome checks)"

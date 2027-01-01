@@ -233,7 +233,7 @@ emit_plan() {
   steps+=("$(step_json 2 'read the committed fixture spec and the pinned project identity' "python3 $HERE/fixture-specs/generate-fixtures.py --fixture $FIXTURE --plan")")
   steps+=("$(step_json 3 'generate the fixture on the pinned stack (A.0a up)' "python3 $HERE/fixture-specs/generate-fixtures.py --fixture $FIXTURE --apply --project ${RF1_SMALL-} --timeline ${RF1_TIMELINE-}")")
   steps+=("$(step_json 4 'send the LE-4 prompt verbatim through the drive' "$drive_cmd $PROMPT")")
-  steps+=("$(step_json 5 'read the open editor (no reload) and the post-commit live Timeline.open/history read, writing the three own reads of this run at RF1_RECEIPT / RF1_HISTORY / RF1_REFS (the gate inputs)' '')")
+  steps+=("$(step_json 5 'read the open editor (no reload) and the post-commit live Timeline.open/history read, writing the three own reads of this run at RF1_RECEIPT / RF1_HISTORY / RF1_REFS (the gate inputs)' "bash $HERE/read-run.sh --apply")")
   steps+=("$(step_json 6 'gate on the three own reads of this run: recompute the 14 A.1/A.3 booleans from the accepted response, the post-commit history read and the admitted-live-refs read -- exit 0 only when all 14 are true, 3 when any is false' "$RF1_PYTHON $RF1_OUTCOME_CHECKS --receipt $RF1_RECEIPT --history $RF1_HISTORY --refs $RF1_REFS")")
   steps+=("$(step_json 7 'capture the before/after stills incl. 11.0 s through the committed page controller (A.4)' "node $HERE/capture-controller.mjs --serve --port ${RF1_PORT-} --root ${RF1_RUN-}")")
   steps+=("$(step_json 8 'issue the four LE-4 negatives against the same stack: stale head, wrong or unadmitted revision, failed compile, failed commit after good admission (A.2)' '')")
@@ -326,7 +326,7 @@ run_route_gate() {
   if [ "${#missing[@]}" -gt 0 ]; then
     printf 'acceptance-route: refusing to gate — this run wrote no read at:\n' >&2
     for f in "${missing[@]}"; do printf '  %s\n' "$f" >&2; done
-    printf '  fix: write this run’s own accepted response, post-commit history read and admitted-live-refs read (run-sheet A.1 step 5) at those paths, or point RF1_RECEIPT / RF1_HISTORY / RF1_REFS at them; the committed accepted vector is NOT a substitute.\n' >&2
+    printf '  fix: run `bash %s/read-run.sh --apply` (run-sheet A.1 step 5) to write this run’s own accepted response, post-commit history read and admitted-live-refs read at those paths, or point RF1_RECEIPT / RF1_HISTORY / RF1_REFS at them; the committed accepted vector is NOT a substitute.\n' "$HERE" >&2
     return 2
   fi
   printf 'acceptance-route: gating — %s --receipt %s --history %s --refs %s\n' \
