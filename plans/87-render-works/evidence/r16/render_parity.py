@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import array
+import base64
 import hashlib
 import json
 import math
@@ -25,6 +26,8 @@ from pathlib import Path
 
 RGB_BOUND = 3.0
 DISK_FLOOR = 15 * 1024**3
+# The Runtime's own maximum page size (its PAGE_MAX_LIMIT).
+PAGE_MAX_LIMIT = 200
 WITNESS_SCHEMA = 'p87-object32-frame16-v1'
 
 
@@ -245,7 +248,10 @@ def check_completion(cli, task, events, outputs, project):
     terminal = [e for e in events if e.get('aggregate_type') == 'task' and e.get('aggregate_id') == task_id
                 and e.get('event_type') in ('task.completed', 'task.failed', 'task.cancelled')]
     require(len(terminal) == 1 and terminal[0].get('event_type') == 'task.completed'
-            and terminal[0].get('event_id'), 'missing unique completion receipt (Runtime task.completed event)')
+            and terminal[0].get('event_id'),
+            'missing unique completion receipt (Runtime task.completed event): '
+            f'{len(events)} run events read, task event types '
+            f'{sorted({str(e.get("event_type")) for e in events if e.get("aggregate_id") == task_id})}')
     receipt = terminal[0]
     videos = [o for o in outputs if o.get('output_port') == 'video']
     require(len(videos) == 1, 'missing unique registered video output')
@@ -412,6 +418,49 @@ def pages(origin, path):
             return rows
         require(isinstance(cursor, str) and cursor and cursor not in seen, 'invalid Runtime pagination')
         seen.add(cursor)
+
+
+def numeric_cursor(scope, row_id):
+    """The Runtime's keyset cursor in its numeric form.
+
+    A cursor is the base64url of {"v": 1, "s": scope, "k": [row id]}; the
+    numeric flag selects the Runtime's exact `id > ?` keyset over the legacy
+    `CAST(id AS TEXT) > ?` comparison.
+    """
+    raw = json.dumps({'v': 1, 's': scope, 'k': [str(row_id)], 'numeric': True},
+                     separators=(',', ':'), sort_keys=True).encode()
+    return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+
+
+def run_events(origin, run_id):
+    """Every event of one run, in Runtime order.
+
+    A plain Runtime cursor is a legacy string key: the next request for it
+    filters `id > key AND CAST(id AS TEXT) > key`, so a row whose id has more
+    digits than the key sorts below it and is skipped. A run's terminal receipt
+    is its newest row, so that skip loses exactly the event this driver judges:
+    against the pinned Runtime, a run spanning ids 50..132 answered 99 of 132
+    rows and no task.completed. Page the Runtime's numeric keyset instead, and
+    refuse a page that does not advance, so a truncated read can never be
+    mistaken for a missing receipt.
+    """
+    path = '/v1/runs/' + quote(run_id, safe='') + '/events'
+    scope = 'events:' + run_id
+    rows, cursor = [], None
+    while True:
+        page = api(origin, path + '?limit=' + str(PAGE_MAX_LIMIT)
+                   + ('&cursor=' + quote(cursor, safe='') if cursor else ''))
+        require(isinstance(page.get('items'), list), 'missing Runtime event page')
+        items = page['items']
+        if not items:
+            return rows
+        sequences = [row.get('sequence') for row in items]
+        require(all(type(sequence) is int for sequence in sequences)
+                and sequences == sorted(set(sequences))
+                and (not rows or sequences[0] > rows[-1]['sequence']),
+                'Runtime event page is not strictly ordered by sequence')
+        rows.extend(items)
+        cursor = numeric_cursor(scope, sequences[-1])
 
 
 def load(path):
@@ -601,7 +650,7 @@ def run(args, report):
     require(task_id and run_id, 'render did not return task/run identities')
     report.update(task_id=task_id, run_id=run_id)
     task_path = '/v1/tasks/' + quote(task_id, safe='')
-    proof = check_completion(result, api(origin, task_path), pages(origin, '/v1/runs/' + quote(run_id, safe='') + '/events'),
+    proof = check_completion(result, api(origin, task_path), run_events(origin, run_id),
                              pages(origin, task_path + '/managed-outputs'), project)
     report.update(proof)
     check_head()

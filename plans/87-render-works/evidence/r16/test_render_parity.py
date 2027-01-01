@@ -1,12 +1,13 @@
 """CPU-only checks. No stack, installed renderer, browser or GPU is started."""
-import hashlib
+import base64
 import copy
+import hashlib
 import io
 import json
 import os
 import shutil
 from fractions import Fraction
-
+from urllib.parse import parse_qs, urlsplit
 import pytest
 
 import render_parity as parity
@@ -71,6 +72,53 @@ def test_missing_completion_receipt_fails():
     cli, task, _, outputs = evidence()
     with pytest.raises(parity.ParityError, match='missing unique completion receipt'):
         parity.check_completion(cli, task, [], outputs, 'project')
+
+
+def test_run_events_reads_the_newest_row_across_the_runtime_cursor_digit_boundary(monkeypatch):
+    """A plain Runtime cursor is a legacy string key.
+
+    Its next request filters `id > key AND CAST(id AS TEXT) > key`, so a row
+    whose id has more digits than the key sorts below it and is skipped. The
+    terminal receipt is the newest row of its run, so paging that cursor loses
+    exactly the event the driver judges: against a run of ids 1..132 it
+    answered 99 rows and no task.completed. Page the numeric keyset instead.
+    """
+    rows = [{'sequence': sequence, 'event_id': str(sequence), 'aggregate_type': 'task',
+             'aggregate_id': 'task', 'payload': {},
+             'event_type': 'task.completed' if sequence == 132 else 'task.progress'}
+            for sequence in range(1, 133)]
+    scope = 'events:run'
+
+    def encode(key, numeric):
+        value = {'v': 1, 's': scope, 'k': [str(key)]}
+        if numeric:
+            value['numeric'] = True
+        return base64.urlsafe_b64encode(
+            json.dumps(value, separators=(',', ':'), sort_keys=True).encode()).decode().rstrip('=')
+
+    def runtime_events_page(origin, path):
+        assert origin == 'http://127.0.0.1:2400' and path.startswith('/v1/runs/run/events')
+        query = parse_qs(urlsplit(path).query)
+        limit, cursor = int(query.get('limit', ['50'])[0]), query.get('cursor', [''])[0]
+        after, numeric = 0, False
+        if cursor:
+            decoded = json.loads(base64.urlsafe_b64decode(cursor + '=' * (-len(cursor) % 4)))
+            assert decoded['s'] == scope
+            after, numeric = int(decoded['k'][0]), decoded.get('numeric') is True
+        selected = [row for row in rows if row['sequence'] > after
+                    and (numeric or str(row['sequence']) > str(after))]
+        page = selected[:limit]
+        has_more = len(selected) > limit
+        return {'items': page,
+                'next_cursor': encode(page[-1]['sequence'], numeric) if (has_more or (numeric and page))
+                else (cursor if numeric else None)}
+
+    monkeypatch.setattr(parity, 'api', runtime_events_page)
+    legacy = parity.pages('http://127.0.0.1:2400', '/v1/runs/run/events')
+    assert [row['sequence'] for row in legacy] == list(range(1, 100))
+    observed = parity.run_events('http://127.0.0.1:2400', 'run')
+    assert [row['sequence'] for row in observed] == list(range(1, 133))
+    assert observed[-1]['event_type'] == 'task.completed'
 
 
 def test_swapped_attempt_fails():
