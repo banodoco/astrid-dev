@@ -7093,3 +7093,77 @@ Raw output: [`raw/export/`](raw/export/)
 
 Raw output: [`raw/memory/`](raw/memory/)
 
+## TF-5 — measured again after the fixes (results)
+
+Card `TF-5` of [Plan 86](../plans/86-the-timeline-feels-fast/plan.md), release 19, lane `timeline-integration`. Records and raw output only: no product code is changed here. Method, host and limits are TF-3's above; what differs is said in each row.
+
+**Three fixtures, one gate (owner, 31 Dec 2026).** (1) the **8-clip, 943 KB legacy inline-world scene with 7 revisions** from [the incident record](../releases/19/evidence/2026-12-31-live-scene-save-failure.md), and its **ref-only equivalent**; (2) the **ordinary 300- and 616-clip workload at history depths 3, 30 and 300** (Plan 77 / SC-63). One file, `scripts/perf/tf5-fixtures.test.mjs`, drives every one of them under concurrent polls of the App's own read routes and real file-drop imports.
+
+- **App tree under test.** `banodoco/astrid-app:task/86/TF-5-fixtures` @ `bed34630d1c06da13f9f05b525c2326c16d744ea`, cut from `release/19/plan-86@3706eca0d9ae8000afcf9d2908ec98230c2e87e4`; merged `--no-ff` onto that branch as `cf0ca6aa9a4574084ee9c68c3d5a49e1c8d4a173`, whose tree is byte-identical (`434a136d28cc08495c88a04393a27ae044c464f3`).
+- **Hosted gate.** `Focused proof` [`53084005302`](https://github.com/banodoco/astrid-app/actions/runs/53084005302) on `bed34630d` — `SUCCESS`.
+- **Host.** AWS EC2 `i-0696339a7844f2720`, `nproc` = 2, Ubuntu 24.04, Node v22.24.0, one gate at a time. The figures are this host with whatever else is running on it, so they compare between this gate's own runs and with TF-3's, and are not a claim about an idle machine.
+- **Runs.** The two scene fixtures were driven **five runs each** (the card's own method). The six heavy fixtures were driven **once each**, as ruling [`R19-TI-86-TF5-HONEST-CLOSE-AND-R-PROCEED`](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-8272817291) directs, so the same venue is not re-run chasing a better number.
+
+### Scene fixtures — five runs each
+
+Gate: `TF5_RUNS=5 TF5_SEEDS=tf5-scene-inline,tf5-scene-ref node --test scripts/perf/tf5-fixtures.test.mjs` — **3 tests / 3 pass / 0 fail, exit 0, 364,041 ms**. [Raw](raw/tf5/scene-5run.out).
+
+| fixture | usable (median) | quiet (median) | seek (median) | history walk | rig | edit on the wire |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tf5-scene-inline` | **13,324 ms** | **2,797 ms** | **87 ms** (5/5 reached) | 7 commits / 7 revisions of 7, complete | 172 polls (0 failed, median 13 ms), 43 real imports (0 failed) | 1 of 5 runs (4,483 B, under the 1 MiB ceiling); the rest `not-saved` / save bar `refused` |
+| `tf5-scene-ref` | **13,133 ms** | **2,587 ms** | **83 ms** (5/5) | 7 / 7 of 7, complete | 200 polls (0 failed), 50 imports (0 failed) | 0 of 5 (`not-saved`) |
+
+### Heavy fixtures — 300 and 616 clips at depths 3, 30 and 300, one run each
+
+Gate: `TF5_RUNS=1 TF5_SEEDS=tf5-300-d3,tf5-300-d30,tf5-300-d300,tf5-616-d3,tf5-616-d30,tf5-616-d300 node --test scripts/perf/tf5-fixtures.test.mjs` — **3 tests / 3 pass / 0 fail, exit 0, 328,769 ms**. Manifest: [`raw/tf5/heavy-1run.json`](raw/tf5/heavy-1run.json).
+
+| fixture | clips | depth | usable | quiet | seek | history walk (read back) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tf5-300-d3` | 300 | 3 | **53,348 ms** | 8,197 ms | 441 ms | 1+1 pages, 6 / 6 items, complete |
+| `tf5-300-d30` | 300 | 30 | 15,081 ms | 5,043 ms | 1,852 ms | 30 / 30, complete |
+| `tf5-300-d300` | 300 | 300 | 14,718 ms | 9,278 ms | 450 ms | 3+3 pages, 300 / 300, complete |
+| `tf5-616-d3` | 616 | 3 | 14,429 ms | 13,688 ms | 572 ms | 1+1 pages, 6 / 6, complete |
+| `tf5-616-d30` | 616 | 30 | 14,591 ms | 13,455 ms | 724 ms | 30 / 30, complete |
+| `tf5-616-d300` | 616 | 300 | 14,311 ms | 13,751 ms | 599 ms | 3+3 pages, 300 / 300, complete |
+
+Read plainly, and not dressed up:
+
+- **Every fixture reads back exactly its declared history depth** (6/6, 30/30, 300/300, 60/60, 600/600; `walkComplete true` at all six). The fixture-integrity half of the card is green at every depth.
+- **`tf5-300-d3` is the cold outlier of the gate:** 53.3 s to usable against 14.3–15.1 s for the other five, taken by the fixture the process booted on. It is reported as measured, not discarded or re-run.
+- **The rig's imports were refused on all six heavy fixtures** (0 imports, 5–11 failed). A drop is a real file drop, but the fake Runtime serves no media route (probe `GET …/media-selection` → `404`), so an import's own acceptance is the venue's answer and never a faked success.
+- **Five of six heavy runs left their edit uncommitted** (`not-saved`, save bar `recovered`); the one that did commit (`tf5-300-d3`) put **2,294,451 B** on the wire, **over the Runtime's 1 MiB `TIMELINE_BODY_BYTES` ceiling**. This is the write-refusing venue [Plan 86 `TF-4.8`](../plans/86-the-timeline-feels-fast/tasks.md) already found, not a new behaviour.
+
+### WAL backlog and oldest-reader age
+
+Measured on the Runtime's **own store module**, in a disposable realm, via `scripts/perf/tf5-runtime-store-probe.py` against pinned `astrid-runtime@7bc42ec217d418ed53341909b9172c4e6f201110` (sqlite 3.45.1, `journal_mode=wal`, `wal_autocheckpoint=1000` pages) — the App's fake Runtime carries neither measure:
+
+| measure | figure |
+| --- | --- |
+| WAL idle → with a reader pinned | 1,577,992 B → **31,180,192 B** |
+| backlog while held | **29,602,200 B / 7,185 frames** |
+| checkpoint with the reader | `{"busy":0,"log_frames":7568,"checkpointed_frames":383}` (both passes) |
+| checkpoint after release | `{"busy":0,"log_frames":7568,"checkpointed_frames":7568}` |
+| oldest reader | **1,503.3 ms** |
+
+### The shortfall against D1, plainly
+
+D1 is the owner's per-scenario time ([`inputs.md#owner-decisions`](../plans/86-the-timeline-feels-fast/inputs.md#owner-decisions)), accepted 31 Dec 2026 on `#6786` `6744cec4`. TF-3's figures are the comparison the card names.
+
+| figure | D1 | TF-3 | TF-5 (scene) | TF-5 (heavy) | met? |
+| --- | --- | --- | --- | --- | --- |
+| open → usable | ≤ 3,000 ms | 13,240 ms | 13,133–13,324 ms | 14,311–53,348 ms | **No — nowhere** |
+| open → quiet | ≤ 1,000 ms | 2,060 ms | 2,587–2,797 ms | 5,043–13,751 ms | **No — nowhere** |
+| seek, already-seen | ≤ 300 ms | 1,050 ms (repeated) | 83–87 ms | 441–1,852 ms | **Yes on the scene fixtures only**; no on every heavy fixture |
+
+**Stated plainly and not rounded in our favour:** the open path did **not** move on these fixtures (usable ≈ 13–15 s against D1's 3 s; quiet ≈ 2.6–13.8 s against D1's 1 s), and the seek target is met **only** on the two scene fixtures (`TF-3`'s 1.05 s → 83–87 ms on this probe), not on the heavy workload. No D1 open or quiet target is claimed met on any fixture, and the one heavy run that reached D1's seek figure is not generalised from.
+
+### What this does not cover
+
+- the fixtures run on the App's **development server plus the fake Runtime**, the venue TF-3 measured on; the compiled editor and the installed stack are **TF-0/R20** and Plan 77's save-loop, and are not exercised here
+- the WAL backlog and oldest-reader-age measures are taken on the Runtime's own store module in a disposable realm; the App's fake Runtime carries neither measure
+- a drop is a real file drop, but the fake Runtime serves no media route (probe: 404), so an import's own acceptance is the venue's answer, never a faked success
+- the edit figure is the **bytes the App puts on its commit route**, not a save latency; the seek figure is the App's own `data-current-time`, not the frame-pixel proof TF-1 owns
+- the history walk is taken against the App's development server and the fake Runtime, so its figures are that venue's; the Runtime's own `list_timeline_commits` cost is what Plan 77's save-loop venues measure and is not measured here
+- five of the six heavy fixtures were driven **once**, not the card's five, per the Lead's honest-close ruling; only the two scene fixtures carry a five-run median
+
+Raw output: [`raw/tf5/`](raw/tf5/)

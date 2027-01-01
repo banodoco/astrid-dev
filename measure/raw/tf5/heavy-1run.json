@@ -1,0 +1,1258 @@
+{
+  "card": "TF-5 measured again — three fixtures, one gate",
+  "ruling": "owner, 31 Dec 2026 (plans/86-the-timeline-feels-fast/tasks.md:29; inputs.md#owner-decisions)",
+  "venue": "ip-172-31-14-219 linux 7.0.0-1021-aws (node v22.24.0)",
+  "appVenue": "http://127.0.0.1:35401/tools/video-editor + fake Runtime",
+  "d1": {
+    "open": {
+      "usableMs": 3000,
+      "quietMs": 1000,
+      "tf3UsableMs": 13240,
+      "tf3QuietMs": 2060
+    },
+    "seek": {
+      "alreadySeenMs": 300,
+      "notYetLoadedMs": 1000,
+      "tf3RepeatedMs": 1050,
+      "tf3FirstMs": 980
+    }
+  },
+  "runs": 1,
+  "seeds": [
+    "tf5-300-d3",
+    "tf5-300-d30",
+    "tf5-300-d300",
+    "tf5-616-d3",
+    "tf5-616-d30",
+    "tf5-616-d300"
+  ],
+  "fixtureBytes": {
+    "inlineHtmlBytes": 965632,
+    "sceneRowBytes": 971776,
+    "clipCounts": [
+      300,
+      616
+    ],
+    "historyDepths": [
+      3,
+      30,
+      300
+    ],
+    "runtimeBodyCeilingBytes": 1048576
+  },
+  "concurrency": {
+    "pollPaths": [
+      "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline",
+      "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commits?limit=1",
+      "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/composition-revisions?limit=1"
+    ],
+    "pollEveryMs": 400,
+    "importEveryMs": 1500,
+    "imports": "real file drops (scripts/save-loop/drops.mjs gesture), through the shared harness"
+  },
+  "venueProbe": {
+    "mediaSelection": {
+      "method": "GET",
+      "path": "/v1/projects/demo-project-id/media-selection?asset=tf2-probe&generation_id=tf2-probe&variant_id=tf2-probe",
+      "status": 404,
+      "detail": "No fake route for /v1/projects/demo-project-id/media-selection"
+    }
+  },
+  "records": [
+    {
+      "fixture": "tf5-300-d3",
+      "seed": "tf5-300-d3",
+      "declared": {
+        "fixture": "300-clip",
+        "clips": 300,
+        "historyDepth": 3,
+        "scene": null,
+        "inlineHtmlBytes": 0,
+        "sceneRowBytes": 0,
+        "clipSeconds": 2,
+        "note": "the ordinary 300-clip workload at history depth 3 (Plan 77 / SC-63)"
+      },
+      "kind": "measure",
+      "runs_requested": 1,
+      "runs_measured": [
+        {
+          "run": 0,
+          "timeToUsableMs": 53348,
+          "timeToQuietMs": 8197,
+          "mutations": 551,
+          "requests": 37,
+          "history": {
+            "expectedDepth": 3,
+            "commits": {
+              "ms": 16.5,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": {
+                "revision_id": "seed-c2",
+                "publication_id": "seed-p2"
+              }
+            },
+            "revisions": {
+              "ms": 8.5,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": null
+            },
+            "walk": {
+              "commits": {
+                "ms": 9.5,
+                "status": 200,
+                "pages": 1,
+                "items": 3,
+                "cursor": null,
+                "expected": 3
+              },
+              "revisions": {
+                "ms": 8.599999904632568,
+                "status": 200,
+                "pages": 1,
+                "items": 3,
+                "cursor": null,
+                "expected": 3
+              }
+            }
+          },
+          "seek": {
+            "targetTime": 3,
+            "untilSeekMs": 441,
+            "observedTime": 3,
+            "reached": true,
+            "waitedMs": 5000
+          },
+          "edit": {
+            "clipId": "clip-0000",
+            "movedBy": 40.5,
+            "commits": 1,
+            "untilCommitMs": 7427,
+            "commitTimeoutMs": 15000,
+            "commitPaths": [
+              "/api/runtime/v1/projects/demo-project-id/timelines/demo-timeline/commit"
+            ],
+            "statuses": [
+              200
+            ],
+            "wireBytes": 2294451,
+            "wireBytesAll": [
+              2294451
+            ],
+            "overRuntimeCeiling": true,
+            "saveBefore": {
+              "status": "saved",
+              "bar": null,
+              "barText": null
+            },
+            "saveAfter": {
+              "status": "saving",
+              "bar": null,
+              "barText": null
+            }
+          },
+          "rig": {
+            "polls": 20,
+            "pollFailures": 0,
+            "pollStatuses": {
+              "200": 20,
+              "error": 1
+            },
+            "medianPollMs": 265,
+            "imports": 0,
+            "importFailures": 5,
+            "importErrors": [
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+            ]
+          }
+        }
+      ],
+      "epoch": 2,
+      "summary": {
+        "runs": 1,
+        "expectedDepth": 3,
+        "medianUsableMs": 53348,
+        "usableSpreadMs": 0,
+        "medianQuietMs": 8197,
+        "quietSpreadMs": 0,
+        "medianSeekMs": 441,
+        "seeksReached": 1,
+        "history": {
+          "readCommitsMs": 16.5,
+          "readRevisionsMs": 8.5,
+          "walkMs": 18.1,
+          "walkPages": 2,
+          "walkItems": 6,
+          "walkItemsExpected": 6,
+          "walkComplete": true
+        },
+        "edit": {
+          "commits": [
+            1
+          ],
+          "commitsSent": 1,
+          "medianUntilCommitMs": 7427,
+          "movedBy": [
+            40.5
+          ],
+          "medianWireBytes": 2294451,
+          "maxWireBytes": 2294451,
+          "overRuntimeCeiling": [
+            true
+          ],
+          "saveStatusAfter": [
+            "saving"
+          ],
+          "saveBarAfter": [
+            null
+          ]
+        },
+        "medianPollMs": 265,
+        "totalPolls": 20,
+        "totalImports": 0,
+        "d1": {
+          "usable": {
+            "timeMs": 3000,
+            "figureMs": 53348,
+            "met": false,
+            "tf3Ms": 13240
+          },
+          "quiet": {
+            "timeMs": 1000,
+            "figureMs": 8197,
+            "met": false,
+            "tf3Ms": 2060
+          },
+          "seek": {
+            "timeMs": 300,
+            "figureMs": 441,
+            "met": false,
+            "upperBoundMs": 1000,
+            "tf3Ms": 1050
+          }
+        }
+      },
+      "claims": [
+        "open until usable 53348 ms misses D1's 3000 ms (TF-3 13240 ms)",
+        "open until quiet 8197 ms misses D1's 1000 ms (TF-3 2060 ms)",
+        "ruler seek 441 ms misses D1's 300 ms for an already-seen point (TF-3 1050 ms); D1's 1000 ms bound is for a point not yet loaded, which this seek is not",
+        "the App's own history reads answered 16.5 ms (one commit) and 8.5 ms (one revision) in the median run, and the full walk read 6 of 6 rows over 2 pages in 18.1 ms; D1 sets no time for either",
+        "the edit moved its clip [40.5] px; the App put 1/1 run(s) on its commit route, median 7427 ms after the gesture, with a largest body of 2294451 B (the Runtime's ceiling is 1048576 B, which this fixture exceeds); neither figure is a save latency and D1 sets no time for them"
+      ]
+    },
+    {
+      "fixture": "tf5-300-d30",
+      "seed": "tf5-300-d30",
+      "declared": {
+        "fixture": "300-clip",
+        "clips": 300,
+        "historyDepth": 30,
+        "scene": null,
+        "inlineHtmlBytes": 0,
+        "sceneRowBytes": 0,
+        "clipSeconds": 2,
+        "note": "the ordinary 300-clip workload at history depth 30 (Plan 77 / SC-63)"
+      },
+      "kind": "measure",
+      "runs_requested": 1,
+      "runs_measured": [
+        {
+          "run": 0,
+          "timeToUsableMs": 15081,
+          "timeToQuietMs": 5043,
+          "mutations": 507,
+          "requests": 20,
+          "history": {
+            "expectedDepth": 30,
+            "commits": {
+              "ms": 829.8000000715256,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": {
+                "revision_id": "seed-c29",
+                "publication_id": "seed-p29"
+              }
+            },
+            "revisions": {
+              "ms": 338.90000009536743,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": null
+            },
+            "walk": {
+              "commits": {
+                "ms": 56.10000002384186,
+                "status": 200,
+                "pages": 1,
+                "items": 30,
+                "cursor": null,
+                "expected": 30
+              },
+              "revisions": {
+                "ms": 155,
+                "status": 200,
+                "pages": 1,
+                "items": 30,
+                "cursor": null,
+                "expected": 30
+              }
+            }
+          },
+          "seek": {
+            "targetTime": 3,
+            "untilSeekMs": 1852,
+            "observedTime": 3,
+            "reached": true,
+            "waitedMs": 5000
+          },
+          "edit": {
+            "clipId": "clip-0000",
+            "movedBy": 40.5,
+            "commits": 0,
+            "untilCommitMs": null,
+            "commitTimeoutMs": 15000,
+            "commitPaths": [],
+            "statuses": [],
+            "wireBytes": 0,
+            "wireBytesAll": [],
+            "overRuntimeCeiling": false,
+            "saveBefore": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:30 AM.Try againDiscard"
+            },
+            "saveAfter": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:30 AM.Try againDiscard"
+            }
+          },
+          "rig": {
+            "polls": 40,
+            "pollFailures": 0,
+            "pollStatuses": {
+              "200": 40
+            },
+            "medianPollMs": 58.5,
+            "imports": 0,
+            "importFailures": 10,
+            "importErrors": [
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+            ]
+          }
+        }
+      ],
+      "epoch": 3,
+      "summary": {
+        "runs": 1,
+        "expectedDepth": 30,
+        "medianUsableMs": 15081,
+        "usableSpreadMs": 0,
+        "medianQuietMs": 5043,
+        "quietSpreadMs": 0,
+        "medianSeekMs": 1852,
+        "seeksReached": 1,
+        "history": {
+          "readCommitsMs": 829.8,
+          "readRevisionsMs": 338.9,
+          "walkMs": 211.1,
+          "walkPages": 2,
+          "walkItems": 60,
+          "walkItemsExpected": 60,
+          "walkComplete": true
+        },
+        "edit": {
+          "commits": [
+            0
+          ],
+          "commitsSent": 0,
+          "medianUntilCommitMs": null,
+          "movedBy": [
+            40.5
+          ],
+          "medianWireBytes": 0,
+          "maxWireBytes": 0,
+          "overRuntimeCeiling": [
+            false
+          ],
+          "saveStatusAfter": [
+            "not-saved"
+          ],
+          "saveBarAfter": [
+            "recovered"
+          ]
+        },
+        "medianPollMs": 58.5,
+        "totalPolls": 40,
+        "totalImports": 0,
+        "d1": {
+          "usable": {
+            "timeMs": 3000,
+            "figureMs": 15081,
+            "met": false,
+            "tf3Ms": 13240
+          },
+          "quiet": {
+            "timeMs": 1000,
+            "figureMs": 5043,
+            "met": false,
+            "tf3Ms": 2060
+          },
+          "seek": {
+            "timeMs": 300,
+            "figureMs": 1852,
+            "met": false,
+            "upperBoundMs": 1000,
+            "tf3Ms": 1050
+          }
+        }
+      },
+      "claims": [
+        "open until usable 15081 ms misses D1's 3000 ms (TF-3 13240 ms)",
+        "open until quiet 5043 ms misses D1's 1000 ms (TF-3 2060 ms)",
+        "ruler seek 1852 ms misses D1's 300 ms for an already-seen point (TF-3 1050 ms); D1's 1000 ms bound is for a point not yet loaded, which this seek is not",
+        "the App's own history reads answered 829.8 ms (one commit) and 338.9 ms (one revision) in the median run, and the full walk read 60 of 60 rows over 2 pages in 211.1 ms; D1 sets no time for either",
+        "the edit moved its clip [40.5] px; the App put 0/1 run(s) on its commit route, median null ms after the gesture, with a largest body of 0 B (the Runtime's ceiling is 1048576 B); neither figure is a save latency and D1 sets no time for them"
+      ]
+    },
+    {
+      "fixture": "tf5-300-d300",
+      "seed": "tf5-300-d300",
+      "declared": {
+        "fixture": "300-clip",
+        "clips": 300,
+        "historyDepth": 300,
+        "scene": null,
+        "inlineHtmlBytes": 0,
+        "sceneRowBytes": 0,
+        "clipSeconds": 2,
+        "note": "the ordinary 300-clip workload at history depth 300 (Plan 77 / SC-63)"
+      },
+      "kind": "measure",
+      "runs_requested": 1,
+      "runs_measured": [
+        {
+          "run": 0,
+          "timeToUsableMs": 14718,
+          "timeToQuietMs": 9278,
+          "mutations": 582,
+          "requests": 50,
+          "history": {
+            "expectedDepth": 300,
+            "commits": {
+              "ms": 8.5,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": {
+                "revision_id": "seed-c299",
+                "publication_id": "seed-p299"
+              }
+            },
+            "revisions": {
+              "ms": 11.299999952316284,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": null
+            },
+            "walk": {
+              "commits": {
+                "ms": 33.10000002384186,
+                "status": 200,
+                "pages": 3,
+                "items": 300,
+                "cursor": null,
+                "expected": 300
+              },
+              "revisions": {
+                "ms": 29.799999952316284,
+                "status": 200,
+                "pages": 3,
+                "items": 300,
+                "cursor": null,
+                "expected": 300
+              }
+            }
+          },
+          "seek": {
+            "targetTime": 3,
+            "untilSeekMs": 450,
+            "observedTime": 3,
+            "reached": true,
+            "waitedMs": 5000
+          },
+          "edit": {
+            "clipId": "clip-0000",
+            "movedBy": 40.5,
+            "commits": 0,
+            "untilCommitMs": null,
+            "commitTimeoutMs": 15000,
+            "commitPaths": [],
+            "statuses": [],
+            "wireBytes": 0,
+            "wireBytesAll": [],
+            "overRuntimeCeiling": false,
+            "saveBefore": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:30 AM.Try againDiscard"
+            },
+            "saveAfter": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:30 AM.Try againDiscard"
+            }
+          },
+          "rig": {
+            "polls": 40,
+            "pollFailures": 0,
+            "pollStatuses": {
+              "200": 40
+            },
+            "medianPollMs": 51.5,
+            "imports": 0,
+            "importFailures": 10,
+            "importErrors": [
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 1925,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+            ]
+          }
+        }
+      ],
+      "epoch": 4,
+      "summary": {
+        "runs": 1,
+        "expectedDepth": 300,
+        "medianUsableMs": 14718,
+        "usableSpreadMs": 0,
+        "medianQuietMs": 9278,
+        "quietSpreadMs": 0,
+        "medianSeekMs": 450,
+        "seeksReached": 1,
+        "history": {
+          "readCommitsMs": 8.5,
+          "readRevisionsMs": 11.3,
+          "walkMs": 62.9,
+          "walkPages": 6,
+          "walkItems": 600,
+          "walkItemsExpected": 600,
+          "walkComplete": true
+        },
+        "edit": {
+          "commits": [
+            0
+          ],
+          "commitsSent": 0,
+          "medianUntilCommitMs": null,
+          "movedBy": [
+            40.5
+          ],
+          "medianWireBytes": 0,
+          "maxWireBytes": 0,
+          "overRuntimeCeiling": [
+            false
+          ],
+          "saveStatusAfter": [
+            "not-saved"
+          ],
+          "saveBarAfter": [
+            "recovered"
+          ]
+        },
+        "medianPollMs": 51.5,
+        "totalPolls": 40,
+        "totalImports": 0,
+        "d1": {
+          "usable": {
+            "timeMs": 3000,
+            "figureMs": 14718,
+            "met": false,
+            "tf3Ms": 13240
+          },
+          "quiet": {
+            "timeMs": 1000,
+            "figureMs": 9278,
+            "met": false,
+            "tf3Ms": 2060
+          },
+          "seek": {
+            "timeMs": 300,
+            "figureMs": 450,
+            "met": false,
+            "upperBoundMs": 1000,
+            "tf3Ms": 1050
+          }
+        }
+      },
+      "claims": [
+        "open until usable 14718 ms misses D1's 3000 ms (TF-3 13240 ms)",
+        "open until quiet 9278 ms misses D1's 1000 ms (TF-3 2060 ms)",
+        "ruler seek 450 ms misses D1's 300 ms for an already-seen point (TF-3 1050 ms); D1's 1000 ms bound is for a point not yet loaded, which this seek is not",
+        "the App's own history reads answered 8.5 ms (one commit) and 11.3 ms (one revision) in the median run, and the full walk read 600 of 600 rows over 6 pages in 62.9 ms; D1 sets no time for either",
+        "the edit moved its clip [40.5] px; the App put 0/1 run(s) on its commit route, median null ms after the gesture, with a largest body of 0 B (the Runtime's ceiling is 1048576 B); neither figure is a save latency and D1 sets no time for them"
+      ]
+    },
+    {
+      "fixture": "tf5-616-d3",
+      "seed": "tf5-616-d3",
+      "declared": {
+        "fixture": "616-clip",
+        "clips": 616,
+        "historyDepth": 3,
+        "scene": null,
+        "inlineHtmlBytes": 0,
+        "sceneRowBytes": 0,
+        "clipSeconds": 2,
+        "note": "the ordinary 616-clip workload at history depth 3 (Plan 77 / SC-63)"
+      },
+      "kind": "measure",
+      "runs_requested": 1,
+      "runs_measured": [
+        {
+          "run": 0,
+          "timeToUsableMs": 14429,
+          "timeToQuietMs": 13688,
+          "mutations": 1996,
+          "requests": 48,
+          "history": {
+            "expectedDepth": 3,
+            "commits": {
+              "ms": 7.899999976158142,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": {
+                "revision_id": "seed-c2",
+                "publication_id": "seed-p2"
+              }
+            },
+            "revisions": {
+              "ms": 10.100000023841858,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": null
+            },
+            "walk": {
+              "commits": {
+                "ms": 10,
+                "status": 200,
+                "pages": 1,
+                "items": 3,
+                "cursor": null,
+                "expected": 3
+              },
+              "revisions": {
+                "ms": 7.600000023841858,
+                "status": 200,
+                "pages": 1,
+                "items": 3,
+                "cursor": null,
+                "expected": 3
+              }
+            }
+          },
+          "seek": {
+            "targetTime": 3,
+            "untilSeekMs": 572,
+            "observedTime": 3,
+            "reached": true,
+            "waitedMs": 5000
+          },
+          "edit": {
+            "clipId": "clip-0000",
+            "movedBy": 40.5,
+            "commits": 0,
+            "untilCommitMs": null,
+            "commitTimeoutMs": 15000,
+            "commitPaths": [],
+            "statuses": [],
+            "wireBytes": 0,
+            "wireBytesAll": [],
+            "overRuntimeCeiling": false,
+            "saveBefore": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:31 AM.Try againDiscard"
+            },
+            "saveAfter": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:31 AM.Try againDiscard"
+            }
+          },
+          "rig": {
+            "polls": 41,
+            "pollFailures": 0,
+            "pollStatuses": {
+              "200": 41
+            },
+            "medianPollMs": 249,
+            "imports": 0,
+            "importFailures": 11,
+            "importErrors": [
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+            ]
+          }
+        }
+      ],
+      "epoch": 5,
+      "summary": {
+        "runs": 1,
+        "expectedDepth": 3,
+        "medianUsableMs": 14429,
+        "usableSpreadMs": 0,
+        "medianQuietMs": 13688,
+        "quietSpreadMs": 0,
+        "medianSeekMs": 572,
+        "seeksReached": 1,
+        "history": {
+          "readCommitsMs": 7.9,
+          "readRevisionsMs": 10.1,
+          "walkMs": 17.6,
+          "walkPages": 2,
+          "walkItems": 6,
+          "walkItemsExpected": 6,
+          "walkComplete": true
+        },
+        "edit": {
+          "commits": [
+            0
+          ],
+          "commitsSent": 0,
+          "medianUntilCommitMs": null,
+          "movedBy": [
+            40.5
+          ],
+          "medianWireBytes": 0,
+          "maxWireBytes": 0,
+          "overRuntimeCeiling": [
+            false
+          ],
+          "saveStatusAfter": [
+            "not-saved"
+          ],
+          "saveBarAfter": [
+            "recovered"
+          ]
+        },
+        "medianPollMs": 249,
+        "totalPolls": 41,
+        "totalImports": 0,
+        "d1": {
+          "usable": {
+            "timeMs": 3000,
+            "figureMs": 14429,
+            "met": false,
+            "tf3Ms": 13240
+          },
+          "quiet": {
+            "timeMs": 1000,
+            "figureMs": 13688,
+            "met": false,
+            "tf3Ms": 2060
+          },
+          "seek": {
+            "timeMs": 300,
+            "figureMs": 572,
+            "met": false,
+            "upperBoundMs": 1000,
+            "tf3Ms": 1050
+          }
+        }
+      },
+      "claims": [
+        "open until usable 14429 ms misses D1's 3000 ms (TF-3 13240 ms)",
+        "open until quiet 13688 ms misses D1's 1000 ms (TF-3 2060 ms)",
+        "ruler seek 572 ms misses D1's 300 ms for an already-seen point (TF-3 1050 ms); D1's 1000 ms bound is for a point not yet loaded, which this seek is not",
+        "the App's own history reads answered 7.9 ms (one commit) and 10.1 ms (one revision) in the median run, and the full walk read 6 of 6 rows over 2 pages in 17.6 ms; D1 sets no time for either",
+        "the edit moved its clip [40.5] px; the App put 0/1 run(s) on its commit route, median null ms after the gesture, with a largest body of 0 B (the Runtime's ceiling is 1048576 B); neither figure is a save latency and D1 sets no time for them"
+      ]
+    },
+    {
+      "fixture": "tf5-616-d30",
+      "seed": "tf5-616-d30",
+      "declared": {
+        "fixture": "616-clip",
+        "clips": 616,
+        "historyDepth": 30,
+        "scene": null,
+        "inlineHtmlBytes": 0,
+        "sceneRowBytes": 0,
+        "clipSeconds": 2,
+        "note": "the ordinary 616-clip workload at history depth 30 (Plan 77 / SC-63)"
+      },
+      "kind": "measure",
+      "runs_requested": 1,
+      "runs_measured": [
+        {
+          "run": 0,
+          "timeToUsableMs": 14591,
+          "timeToQuietMs": 13455,
+          "mutations": 1996,
+          "requests": 48,
+          "history": {
+            "expectedDepth": 30,
+            "commits": {
+              "ms": 8.600000023841858,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": {
+                "revision_id": "seed-c29",
+                "publication_id": "seed-p29"
+              }
+            },
+            "revisions": {
+              "ms": 7.699999928474426,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": null
+            },
+            "walk": {
+              "commits": {
+                "ms": 9.199999928474426,
+                "status": 200,
+                "pages": 1,
+                "items": 30,
+                "cursor": null,
+                "expected": 30
+              },
+              "revisions": {
+                "ms": 8,
+                "status": 200,
+                "pages": 1,
+                "items": 30,
+                "cursor": null,
+                "expected": 30
+              }
+            }
+          },
+          "seek": {
+            "targetTime": 3,
+            "untilSeekMs": 724,
+            "observedTime": 3,
+            "reached": true,
+            "waitedMs": 5000
+          },
+          "edit": {
+            "clipId": "clip-0000",
+            "movedBy": 40.5,
+            "commits": 0,
+            "untilCommitMs": null,
+            "commitTimeoutMs": 15000,
+            "commitPaths": [],
+            "statuses": [],
+            "wireBytes": 0,
+            "wireBytesAll": [],
+            "overRuntimeCeiling": false,
+            "saveBefore": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:32 AM.Try againDiscard"
+            },
+            "saveAfter": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:32 AM.Try againDiscard"
+            }
+          },
+          "rig": {
+            "polls": 40,
+            "pollFailures": 0,
+            "pollStatuses": {
+              "200": 40
+            },
+            "medianPollMs": 233.5,
+            "imports": 0,
+            "importFailures": 10,
+            "importErrors": [
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+            ]
+          }
+        }
+      ],
+      "epoch": 6,
+      "summary": {
+        "runs": 1,
+        "expectedDepth": 30,
+        "medianUsableMs": 14591,
+        "usableSpreadMs": 0,
+        "medianQuietMs": 13455,
+        "quietSpreadMs": 0,
+        "medianSeekMs": 724,
+        "seeksReached": 1,
+        "history": {
+          "readCommitsMs": 8.6,
+          "readRevisionsMs": 7.7,
+          "walkMs": 17.2,
+          "walkPages": 2,
+          "walkItems": 60,
+          "walkItemsExpected": 60,
+          "walkComplete": true
+        },
+        "edit": {
+          "commits": [
+            0
+          ],
+          "commitsSent": 0,
+          "medianUntilCommitMs": null,
+          "movedBy": [
+            40.5
+          ],
+          "medianWireBytes": 0,
+          "maxWireBytes": 0,
+          "overRuntimeCeiling": [
+            false
+          ],
+          "saveStatusAfter": [
+            "not-saved"
+          ],
+          "saveBarAfter": [
+            "recovered"
+          ]
+        },
+        "medianPollMs": 233.5,
+        "totalPolls": 40,
+        "totalImports": 0,
+        "d1": {
+          "usable": {
+            "timeMs": 3000,
+            "figureMs": 14591,
+            "met": false,
+            "tf3Ms": 13240
+          },
+          "quiet": {
+            "timeMs": 1000,
+            "figureMs": 13455,
+            "met": false,
+            "tf3Ms": 2060
+          },
+          "seek": {
+            "timeMs": 300,
+            "figureMs": 724,
+            "met": false,
+            "upperBoundMs": 1000,
+            "tf3Ms": 1050
+          }
+        }
+      },
+      "claims": [
+        "open until usable 14591 ms misses D1's 3000 ms (TF-3 13240 ms)",
+        "open until quiet 13455 ms misses D1's 1000 ms (TF-3 2060 ms)",
+        "ruler seek 724 ms misses D1's 300 ms for an already-seen point (TF-3 1050 ms); D1's 1000 ms bound is for a point not yet loaded, which this seek is not",
+        "the App's own history reads answered 8.6 ms (one commit) and 7.7 ms (one revision) in the median run, and the full walk read 60 of 60 rows over 2 pages in 17.2 ms; D1 sets no time for either",
+        "the edit moved its clip [40.5] px; the App put 0/1 run(s) on its commit route, median null ms after the gesture, with a largest body of 0 B (the Runtime's ceiling is 1048576 B); neither figure is a save latency and D1 sets no time for them"
+      ]
+    },
+    {
+      "fixture": "tf5-616-d300",
+      "seed": "tf5-616-d300",
+      "declared": {
+        "fixture": "616-clip",
+        "clips": 616,
+        "historyDepth": 300,
+        "scene": null,
+        "inlineHtmlBytes": 0,
+        "sceneRowBytes": 0,
+        "clipSeconds": 2,
+        "note": "the ordinary 616-clip workload at history depth 300 (Plan 77 / SC-63)"
+      },
+      "kind": "measure",
+      "runs_requested": 1,
+      "runs_measured": [
+        {
+          "run": 0,
+          "timeToUsableMs": 14311,
+          "timeToQuietMs": 13751,
+          "mutations": 1996,
+          "requests": 61,
+          "history": {
+            "expectedDepth": 300,
+            "commits": {
+              "ms": 8.600000023841858,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": {
+                "revision_id": "seed-c299",
+                "publication_id": "seed-p299"
+              }
+            },
+            "revisions": {
+              "ms": 13.5,
+              "status": 200,
+              "items": 1,
+              "more": true,
+              "head": null
+            },
+            "walk": {
+              "commits": {
+                "ms": 31.199999928474426,
+                "status": 200,
+                "pages": 3,
+                "items": 300,
+                "cursor": null,
+                "expected": 300
+              },
+              "revisions": {
+                "ms": 29.600000023841858,
+                "status": 200,
+                "pages": 3,
+                "items": 300,
+                "cursor": null,
+                "expected": 300
+              }
+            }
+          },
+          "seek": {
+            "targetTime": 3,
+            "untilSeekMs": 599,
+            "observedTime": 3,
+            "reached": true,
+            "waitedMs": 5000
+          },
+          "edit": {
+            "clipId": "clip-0000",
+            "movedBy": 40.5,
+            "commits": 0,
+            "untilCommitMs": null,
+            "commitTimeoutMs": 15000,
+            "commitPaths": [],
+            "statuses": [],
+            "wireBytes": 0,
+            "wireBytesAll": [],
+            "overRuntimeCeiling": false,
+            "saveBefore": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:33 AM.Try againDiscard"
+            },
+            "saveAfter": {
+              "status": "not-saved",
+              "bar": "recovered",
+              "barText": "You have unsaved changes. Since 4:33 AM.Try againDiscard"
+            }
+          },
+          "rig": {
+            "polls": 41,
+            "pollFailures": 0,
+            "pollStatuses": {
+              "200": 41
+            },
+            "medianPollMs": 187,
+            "imports": 0,
+            "importFailures": 10,
+            "importErrors": [
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)",
+              "page.evaluate: Error: no drop target at 3365,820.84375\n    at eval (eval at evaluate (:302:30), <anonymous>:10:24)\n    at UtilityScript.evaluate (<anonymous>:304:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+            ]
+          }
+        }
+      ],
+      "epoch": 7,
+      "summary": {
+        "runs": 1,
+        "expectedDepth": 300,
+        "medianUsableMs": 14311,
+        "usableSpreadMs": 0,
+        "medianQuietMs": 13751,
+        "quietSpreadMs": 0,
+        "medianSeekMs": 599,
+        "seeksReached": 1,
+        "history": {
+          "readCommitsMs": 8.6,
+          "readRevisionsMs": 13.5,
+          "walkMs": 60.8,
+          "walkPages": 6,
+          "walkItems": 600,
+          "walkItemsExpected": 600,
+          "walkComplete": true
+        },
+        "edit": {
+          "commits": [
+            0
+          ],
+          "commitsSent": 0,
+          "medianUntilCommitMs": null,
+          "movedBy": [
+            40.5
+          ],
+          "medianWireBytes": 0,
+          "maxWireBytes": 0,
+          "overRuntimeCeiling": [
+            false
+          ],
+          "saveStatusAfter": [
+            "not-saved"
+          ],
+          "saveBarAfter": [
+            "recovered"
+          ]
+        },
+        "medianPollMs": 187,
+        "totalPolls": 41,
+        "totalImports": 0,
+        "d1": {
+          "usable": {
+            "timeMs": 3000,
+            "figureMs": 14311,
+            "met": false,
+            "tf3Ms": 13240
+          },
+          "quiet": {
+            "timeMs": 1000,
+            "figureMs": 13751,
+            "met": false,
+            "tf3Ms": 2060
+          },
+          "seek": {
+            "timeMs": 300,
+            "figureMs": 599,
+            "met": false,
+            "upperBoundMs": 1000,
+            "tf3Ms": 1050
+          }
+        }
+      },
+      "claims": [
+        "open until usable 14311 ms misses D1's 3000 ms (TF-3 13240 ms)",
+        "open until quiet 13751 ms misses D1's 1000 ms (TF-3 2060 ms)",
+        "ruler seek 599 ms misses D1's 300 ms for an already-seen point (TF-3 1050 ms); D1's 1000 ms bound is for a point not yet loaded, which this seek is not",
+        "the App's own history reads answered 8.6 ms (one commit) and 13.5 ms (one revision) in the median run, and the full walk read 600 of 600 rows over 6 pages in 60.8 ms; D1 sets no time for either",
+        "the edit moved its clip [40.5] px; the App put 0/1 run(s) on its commit route, median null ms after the gesture, with a largest body of 0 B (the Runtime's ceiling is 1048576 B); neither figure is a save latency and D1 sets no time for them"
+      ]
+    },
+    {
+      "scenario": "wal-backlog-and-oldest-reader-age",
+      "probe": "/home/ec2-user/astrid/wt-tf5/scripts/perf/tf5-runtime-store-probe.py",
+      "venue": {
+        "kind": "astrid-runtime store",
+        "checkout": "/tmp/tf5-runtime-7bc42ec217d4-gWosu3",
+        "head": "7bc42ec217d418ed53341909b9172c4e6f201110",
+        "python": "3.12.3",
+        "sqlite": "3.45.1",
+        "realm": "/tmp/tf5-wal-probe-zqk01ww4/realm/realm.sqlite3",
+        "journal_mode": "wal",
+        "wal_autocheckpoint_pages": 1000,
+        "disposable": true,
+        "via": "pinned 7bc42ec217d418ed53341909b9172c4e6f201110, fetched read-only",
+        "pin": "7bc42ec217d418ed53341909b9172c4e6f201110"
+      },
+      "attempts": [],
+      "checkoutCandidates": [
+        "/home/ec2-user/work/ti-runtime",
+        "/home/ec2-user/astrid/wt-rt75"
+      ],
+      "countsAsMet": true,
+      "d1": null,
+      "note": "WAL backlog and oldest-reader age are store properties; D1 sets no time for them",
+      "status": "measured",
+      "payload_bytes": 971776,
+      "commits": 30,
+      "commit_ms": [
+        8.184,
+        8.66,
+        10.771,
+        8.221,
+        8.711,
+        8.693,
+        8.683,
+        8.349,
+        8.376,
+        9.514,
+        8.838,
+        8.375,
+        10.743,
+        8.665,
+        9.15,
+        8.46,
+        8.403,
+        8.486,
+        8.848,
+        9.45,
+        11.525,
+        8.95,
+        9.969,
+        9.293,
+        10.389,
+        8.872,
+        8.542,
+        9.804,
+        9.018,
+        8.841
+      ],
+      "wal": {
+        "idle_bytes": 1577992,
+        "while_reader_open_bytes": 31180192,
+        "pinned_bytes": 29602200,
+        "checkpoint_while_reader_open": {
+          "busy": 0,
+          "log_frames": 7568,
+          "checkpointed_frames": 383
+        },
+        "checkpoint_while_reader_open_again": {
+          "busy": 0,
+          "log_frames": 7568,
+          "checkpointed_frames": 383
+        },
+        "backlog_frames": 7185,
+        "while_reader_released_bytes": 31180192,
+        "checkpoint_after_reader_released": {
+          "busy": 0,
+          "log_frames": 7568,
+          "checkpointed_frames": 7568
+        },
+        "settled_bytes": 31180192,
+        "shm_while_reader_open": true
+      },
+      "oldest_reader": {
+        "open_ms": 1503.3,
+        "requested_hold_ms": 1500,
+        "pinned_bytes": 29602200,
+        "pinned_frames": 7185,
+        "passive_checkpoint_cannot_complete": true,
+        "a_second_passive_checkpoint_makes_no_progress": true,
+        "releasing_it_lets_a_checkpoint_complete": true
+      },
+      "probe_seconds": 2.214
+    }
+  ],
+  "limitations": [
+    "the fixtures run on the App's development server plus the fake Runtime, the venue TF-3 measured on; the compiled editor and the installed stack are TF-0/R20 and Plan 77's save-loop, and are not exercised here",
+    "the WAL backlog and oldest-reader-age measures are taken on the Runtime's own store module, in a disposable realm; the App's fake Runtime carries neither measure and the Runtime exposes no counter of its own for them",
+    "a drop is a real file drop, but the fake Runtime serves no media route (probe: 404), so an import's own acceptance is the venue's answer, never a faked success",
+    "the edit figure is the bytes the App puts on its commit route, not a save latency; the seek figure is the App's own data-current-time, not the frame-pixel proof TF-1 owns",
+    "the history walk is taken against the App's development server and the fake Runtime, so its figures are that venue's; the Runtime's own `list_timeline_commits` cost is what Plan 77's save-loop venues measure and is not measured here",
+    "the figures are taken on this host with whatever else is running on it, so they are comparable between the runs of this gate and with TF-3's, and not a claim about an idle machine"
+  ]
+}
