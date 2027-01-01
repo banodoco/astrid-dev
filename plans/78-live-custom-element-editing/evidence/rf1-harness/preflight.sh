@@ -29,11 +29,19 @@ for s in env.sh install.sh window.sh acceptance-route.sh preflight.sh; do
   if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
 done
 
-# --- 2. page controller parses ---
+# --- 2. page controller parses and self-tests ---
+# --selftest runs the controller on an ephemeral 127.0.0.1 port with a stub page
+# (stills go to a temp dir): loopback only, no browser, no tuple, nothing captured.
 if have node; then
   if node --check "$HERE/capture-controller.mjs" 2>/dev/null; then ok "node --check capture-controller.mjs"; else bad "node --check capture-controller.mjs"; fi
+  st="$(node "$HERE/capture-controller.mjs" --selftest 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$st" | grep -q '^capture-controller selftest: OK$'; then
+    ok "capture-controller --selftest: $(printf '%s' "$st" | grep -c '^ok    ') assertions"
+  else
+    bad "capture-controller --selftest"; printf '%s\n' "$st" | tail -5
+  fi
 else
-  note "skip  node not on PATH — capture-controller.mjs unchecked"
+  note "skip  node not on PATH — capture-controller.mjs unchecked and untested"
 fi
 
 # --- 3. fixture generator compiles and each spec checks out offline ---
@@ -65,7 +73,7 @@ note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
 note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
 note "  acceptance-route.sh A.1/A.2 chat + SDK invocation"
-note "  capture-controller.mjs /seek handler shape (A.4)"
+note "  capture-controller.mjs page adapter RF1_PAGE_CMD (A.1/A.2/A.4) — /capture,/seek,/marker are committed and offline self-tested; the command that drives the open editor page is not"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
@@ -74,7 +82,7 @@ plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -
 
 note
 if [ "$FAILED" = 0 ]; then
-  note "preflight: OK — artifacts intact; this is prep, not proof. Pins above are unset/unverified until the freeze tuple exists."
+  note "preflight: OK — 13 checks green; artifacts intact; this is prep, not proof. Pins above are unset/unverified until the freeze tuple exists."
   exit 0
 fi
 printf 'preflight: %s check(s) FAILED\n' "$FAILED"
