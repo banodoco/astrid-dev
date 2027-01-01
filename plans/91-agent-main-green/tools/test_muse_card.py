@@ -574,6 +574,16 @@ class Prompt(unittest.TestCase):
         self.assertIn("still red on head: tests/x.py::t", p)
         self.assertIn("attempt 2", p)
 
+    def test_plan_branch_defaults_to_r19_and_honors_env_override(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("AG_PLAN_BRANCH", None)
+            default_prompt = card_prompt.build_prompt(CARD, worktree="/w/91-AG-T1", attempt=1)
+        self.assertIn("cut from `release/19/plan-91`", default_prompt)
+        with mock.patch.dict(os.environ, {"AG_PLAN_BRANCH": "release/20/plan-91"}, clear=False):
+            override_prompt = card_prompt.build_prompt(CARD, worktree="/w/91-AG-T1", attempt=1)
+        self.assertIn("cut from `release/20/plan-91`", override_prompt)
+
 
 class Schema(unittest.TestCase):
     def test_schema_is_json_and_matches_validator_fields(self):
