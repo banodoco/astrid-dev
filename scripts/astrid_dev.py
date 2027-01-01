@@ -12,8 +12,8 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name != "otto":
         raise
-    raise SystemExit("Otto is not installed for this Python; from the astrid-dev checkout root run: "
-                     "bash env/otto-setup.sh") from None
+    raise SystemExit("Otto is not installed for this Python; use ../astrid-dev.env/otto-pinned/bin/python3 "
+                     "on a fleet host, or from the astrid-dev checkout root run: bash env/otto-setup.sh") from None
 
 
 def otto_pin_problem(root=Path(__file__).resolve().parent.parent):
@@ -35,7 +35,8 @@ def otto_pin_problem(root=Path(__file__).resolve().parent.parent):
     if not installed or (direct.get("dir_info") or {}).get("editable") or installed == pinned:
         return None
     return (f"Otto {installed[:12]} is installed for {sys.executable}, but otto.toml pins {pinned[:12]}; "
-            "from the astrid-dev checkout root run: bash env/otto-setup.sh")
+            "use ../astrid-dev.env/otto-pinned/bin/python3 on a fleet host, or from the astrid-dev checkout root run: "
+            "bash env/otto-setup.sh")
 
 
 _PIN_PROBLEM = otto_pin_problem()
