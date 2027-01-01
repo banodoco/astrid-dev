@@ -1,0 +1,2512 @@
+{
+  "card": "TF-2.2 preview click",
+  "venue": "GitHub-hosted ubuntu-24.04 (focused-proof.yml)",
+  "project": {
+    "id": "demo-project-id",
+    "timeline": "demo-timeline",
+    "note": "the small several-clip control"
+  },
+  "control": {
+    "measured": "the preview pane's own fullscreen transport scrubber/thumb (PreviewTransport.tsx:322-363), reached by the transport's Full screen button: the preview-carried pointer-to-time path at this base",
+    "normalPane": "no click-to-seek: PreviewPanel.tsx:159 only sets context/inspector target and clears selection",
+    "fullscreenPicture": "a click on the picture plays or pauses (RemotionPreview.tsx:830-838), which is why every press is aimed at the scrubber's thumb and guarded by elementFromPoint"
+  },
+  "fps": 30,
+  "runs": 5,
+  "imageThreshold": 0.25,
+  "records": [
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 0,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 56381.299999952316,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 1005.2000000476837,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 0,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 58748.799999952316,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 5,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 553.7000000476837,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 1,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 62413.299999952316,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 556.5,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 1,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 64392.60000002384,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 575.6999999284744,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 2,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 68013.19999992847,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 561.9000000953674,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 2,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 70033.29999995232,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 2,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 540.8000000715256,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 3,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 73433.60000002384,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 565,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 3,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 75634.39999997616,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 537.7999999523163,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "first",
+      "run": 4,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 79119.39999997616,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 555.7999999523163,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "not-yet-loaded",
+      "phase": "repeated",
+      "run": 4,
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "inputStartedAt": 81472.19999992847,
+      "targetFrame": 210,
+      "frame": 210,
+      "drawnFrame": null,
+      "observedTime": 7,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 2,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 573.2000000476837,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 0,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 85414.69999992847,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 574.6000000238419,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "repeated",
+      "run": 0,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 87444.79999995232,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 533.8000000715256,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 1,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 90949.39999997616,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 574,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "repeated",
+      "run": 1,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 92835.79999995232,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 11,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 580.8000000715256,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 2,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 96716.19999992847,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 5,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 591.4000000953674,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "repeated",
+      "run": 2,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 98783.19999992847,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 9,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 729.7000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 3,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 102680.29999995232,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 588.7000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "repeated",
+      "run": 3,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 104725,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 548.1000000238419,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "first",
+      "run": 4,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 108291.39999997616,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 11,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 613.2000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-clip",
+      "phase": "repeated",
+      "run": 4,
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "inputStartedAt": 110070.60000002384,
+      "targetFrame": 30,
+      "frame": 30,
+      "drawnFrame": 45,
+      "observedTime": 1,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 589.6999999284744,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "first",
+      "run": 0,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 113529.29999995232,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 591.8000000715256,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "repeated",
+      "run": 0,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 115548.5,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 555.6000000238419,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "first",
+      "run": 1,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 119201.19999992847,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 557.1000000238419,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "repeated",
+      "run": 1,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 121319,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 537.1000000238419,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "first",
+      "run": 2,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 124934,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 565.7999999523163,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "repeated",
+      "run": 2,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 126957.19999992847,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 2,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 546.9000000953674,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "first",
+      "run": 3,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 130418,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 783.5,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "repeated",
+      "run": 3,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 132788.10000002384,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 5,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 555.5,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "first",
+      "run": 4,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 136334.19999992847,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 10,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 696.6000000238419,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-cut",
+      "phase": "repeated",
+      "run": 4,
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "inputStartedAt": 138465.89999997616,
+      "targetFrame": 195,
+      "frame": 195,
+      "drawnFrame": null,
+      "observedTime": 6.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 5,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 540.6000000238419,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "first",
+      "run": 0,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 141988.79999995232,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 577,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "repeated",
+      "run": 0,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 144148.19999992847,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 543.8000000715256,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "first",
+      "run": 1,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 147681.19999992847,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 557.4000000953674,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "repeated",
+      "run": 1,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 149879.89999997616,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 540.1000000238419,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "first",
+      "run": 2,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 153415.60000002384,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 633.0999999046326,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "repeated",
+      "run": 2,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 155444.19999992847,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 655.7000000476837,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "first",
+      "run": 3,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 159142.39999997616,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 565.8999999761581,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "repeated",
+      "run": 3,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 161188.39999997616,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 8,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 680.8999999761581,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "first",
+      "run": 4,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 164967.29999995232,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 5,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 637.7000000476837,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "inside-a-shot",
+      "phase": "repeated",
+      "run": 4,
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "inputStartedAt": 167166.60000002384,
+      "targetFrame": 225,
+      "frame": 225,
+      "drawnFrame": null,
+      "observedTime": 7.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 0,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 558,
+      "rmse": 0.0487172578688774,
+      "wrongRmse": 0.6022097326732387,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "first",
+      "run": 0,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 171348.69999992847,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 575,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "repeated",
+      "run": 0,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 173121.69999992847,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 566.9000000953674,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "first",
+      "run": 1,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 176697,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 593.1000000238419,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "repeated",
+      "run": 1,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 178545.79999995232,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 546.7000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "first",
+      "run": 2,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 182223.19999992847,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 2,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 541.2000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "repeated",
+      "run": 2,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 184023.5,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 570,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "first",
+      "run": 3,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 187689.89999997616,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 560.7000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "repeated",
+      "run": 3,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 189536.5,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 559.6000000238419,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "first",
+      "run": 4,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 193102.79999995232,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 3,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 546.6000000238419,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    },
+    {
+      "kind": "on-a-transition",
+      "phase": "repeated",
+      "run": 4,
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "inputStartedAt": 194879.69999992847,
+      "targetFrame": 15,
+      "frame": 15,
+      "drawnFrame": 45,
+      "observedTime": 0.5,
+      "aimSignal": "scrubber-value",
+      "dragAttempts": 1,
+      "presses": [
+        "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+      ],
+      "perFrame": 4.5217,
+      "geometricPerFrame": 4.5217,
+      "playingBefore": false,
+      "playingAfter": false,
+      "pictureWaitMs": 4,
+      "picture": {
+        "pictures": 1,
+        "visiblePictures": 1,
+        "videos": 0,
+        "canvases": 1,
+        "mediaStates": [
+          "img[ready]"
+        ],
+        "decodedFrames": [
+          "true/45"
+        ],
+        "surfaceBox": [
+          902,
+          542
+        ],
+        "loadingPlaceholder": false,
+        "seekHold": false
+      },
+      "captureAttempts": 1,
+      "inputToPixelMatchMs": 593.7000000476837,
+      "rmse": 0.017683259412819768,
+      "wrongRmse": 0.6035120953786197,
+      "matched": true
+    }
+  ],
+  "aim": {
+    "signal": "scrubber-value: the control's own frame (`PreviewScrubber` feeds its slider Remotion's `frameupdate`), read back after every attempt and required to equal the target frame before the picture check",
+    "beside": "the editor's `data-current-time` is recorded per record as `editorTime` and never used to aim (it trails the drawn frame); the player's own `data-preview-presented-frame` is recorded as `drawnFrame` where its media publishes one",
+    "fallback": "current-time-fallback, recorded per record, when the control is not in the DOM"
+  },
+  "summaryByKind": {
+    "not-yet-loaded": {
+      "note": "a region whose image has not been fetched yet; run first, before any other seek, so its first run is genuinely cold",
+      "targetTime": 7,
+      "firstMs": [
+        1005.2000000476837,
+        556.5,
+        561.9000000953674,
+        565,
+        555.7999999523163
+      ],
+      "repeatedMs": [
+        553.7000000476837,
+        575.6999999284744,
+        540.8000000715256,
+        537.7999999523163,
+        573.2000000476837
+      ],
+      "medianFirstMs": 561.9,
+      "medianRepeatedMs": 553.7,
+      "medianPictureWaitMs": 3,
+      "maxPictureWaitMs": 5,
+      "capturesRetried": 0
+    },
+    "inside-a-clip": {
+      "note": "strictly inside the hero image clip (V1, [0,4)), clear of every edge",
+      "targetTime": 1,
+      "firstMs": [
+        574.6000000238419,
+        574,
+        591.4000000953674,
+        588.7000000476837,
+        613.2000000476837
+      ],
+      "repeatedMs": [
+        533.8000000715256,
+        580.8000000715256,
+        729.7000000476837,
+        548.1000000238419,
+        589.6999999284744
+      ],
+      "medianFirstMs": 588.7,
+      "medianRepeatedMs": 580.8,
+      "medianPictureWaitMs": 4,
+      "maxPictureWaitMs": 11,
+      "capturesRetried": 0
+    },
+    "on-a-cut": {
+      "note": "exactly the title→detail clip boundary (frame 195), where two clips abut",
+      "targetTime": 6.5,
+      "firstMs": [
+        591.8000000715256,
+        557.1000000238419,
+        565.7999999523163,
+        783.5,
+        696.6000000238419
+      ],
+      "repeatedMs": [
+        555.6000000238419,
+        537.1000000238419,
+        546.9000000953674,
+        555.5,
+        540.6000000238419
+      ],
+      "medianFirstMs": 591.8,
+      "medianRepeatedMs": 546.9,
+      "medianPictureWaitMs": 4,
+      "maxPictureWaitMs": 10,
+      "capturesRetried": 0
+    },
+    "inside-a-shot": {
+      "note": "inside the detail image clip (V1, [6.5,10.5)); the control carries no nested shot, so this is the representative media position",
+      "targetTime": 7.5,
+      "firstMs": [
+        577,
+        557.4000000953674,
+        633.0999999046326,
+        565.8999999761581,
+        637.7000000476837
+      ],
+      "repeatedMs": [
+        543.8000000715256,
+        540.1000000238419,
+        655.7000000476837,
+        680.8999999761581,
+        558
+      ],
+      "medianFirstMs": 577,
+      "medianRepeatedMs": 558,
+      "medianPictureWaitMs": 3,
+      "maxPictureWaitMs": 8,
+      "capturesRetried": 0
+    },
+    "on-a-transition": {
+      "note": "the point just before the V2 clip cuts in over V1; the control carries no crossfade element",
+      "targetTime": 0.5,
+      "firstMs": [
+        575,
+        593.1000000238419,
+        541.2000000476837,
+        560.7000000476837,
+        546.6000000238419
+      ],
+      "repeatedMs": [
+        566.9000000953674,
+        546.7000000476837,
+        570,
+        559.6000000238419,
+        593.7000000476837
+      ],
+      "medianFirstMs": 560.7,
+      "medianRepeatedMs": 566.9,
+      "medianPictureWaitMs": 3,
+      "maxPictureWaitMs": 4,
+      "capturesRetried": 0
+    }
+  },
+  "controls": {
+    "injectedDelay": {
+      "injectDelayMs": 400,
+      "plainMs": 677.7000000476837,
+      "delayedMs": 955.1000000238419,
+      "plain": {
+        "inputStartedAt": 198371.19999992847,
+        "targetFrame": 30,
+        "frame": 30,
+        "drawnFrame": 45,
+        "observedTime": 1,
+        "aimSignal": "scrubber-value",
+        "dragAttempts": 1,
+        "presses": [
+          "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+        ],
+        "perFrame": 4.5217,
+        "geometricPerFrame": 4.5217,
+        "playingBefore": false,
+        "playingAfter": false,
+        "pictureWaitMs": 20,
+        "picture": {
+          "pictures": 1,
+          "visiblePictures": 1,
+          "videos": 0,
+          "canvases": 1,
+          "mediaStates": [
+            "img[ready]"
+          ],
+          "decodedFrames": [
+            "true/45"
+          ],
+          "surfaceBox": [
+            902,
+            542
+          ],
+          "loadingPlaceholder": false,
+          "seekHold": false
+        },
+        "captureAttempts": 1,
+        "inputToPixelMatchMs": 677.7000000476837,
+        "rmse": 0.017683259412819768,
+        "wrongRmse": 0.6035120953786197,
+        "matched": true
+      },
+      "delayed": {
+        "inputStartedAt": 201993,
+        "targetFrame": 30,
+        "frame": 30,
+        "drawnFrame": 45,
+        "observedTime": 1,
+        "aimSignal": "scrubber-value",
+        "dragAttempts": 1,
+        "presses": [
+          "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+        ],
+        "perFrame": 4.5217,
+        "geometricPerFrame": 4.5217,
+        "playingBefore": false,
+        "playingAfter": false,
+        "pictureWaitMs": 3,
+        "picture": {
+          "pictures": 1,
+          "visiblePictures": 1,
+          "videos": 0,
+          "canvases": 1,
+          "mediaStates": [
+            "img[ready]"
+          ],
+          "decodedFrames": [
+            "true/45"
+          ],
+          "surfaceBox": [
+            902,
+            542
+          ],
+          "loadingPlaceholder": false,
+          "seekHold": false
+        },
+        "captureAttempts": 1,
+        "inputToPixelMatchMs": 955.1000000238419,
+        "rmse": 0.017683259412819768,
+        "wrongRmse": 0.6035120953786197,
+        "matched": true
+      }
+    },
+    "unchanged": {
+      "aMs": 559.7999999523163,
+      "bMs": 559.6000000238419,
+      "runA": {
+        "inputStartedAt": 206104.60000002384,
+        "targetFrame": 30,
+        "frame": 30,
+        "drawnFrame": 45,
+        "observedTime": 1,
+        "aimSignal": "scrubber-value",
+        "dragAttempts": 1,
+        "presses": [
+          "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+        ],
+        "perFrame": 4.5217,
+        "geometricPerFrame": 4.5217,
+        "playingBefore": false,
+        "playingAfter": false,
+        "pictureWaitMs": 3,
+        "picture": {
+          "pictures": 1,
+          "visiblePictures": 1,
+          "videos": 0,
+          "canvases": 1,
+          "mediaStates": [
+            "img[ready]"
+          ],
+          "decodedFrames": [
+            "true/45"
+          ],
+          "surfaceBox": [
+            902,
+            542
+          ],
+          "loadingPlaceholder": false,
+          "seekHold": false
+        },
+        "captureAttempts": 1,
+        "inputToPixelMatchMs": 559.7999999523163,
+        "rmse": 0.017683259412819768,
+        "wrongRmse": 0.6035120953786197,
+        "matched": true
+      },
+      "runB": {
+        "inputStartedAt": 209566.29999995232,
+        "targetFrame": 30,
+        "frame": 30,
+        "drawnFrame": 45,
+        "observedTime": 1,
+        "aimSignal": "scrubber-value",
+        "dragAttempts": 1,
+        "presses": [
+          "div.h-3.w-3.rounded-full.bg-[var(--video-editor-stage-fg)].shadow-[0_1px_3px_rgb(0_0_0/0.35)].outline-none.transition-opacity.duration-150.focus-visible:ring-2.focus-visible:ring-[color:var(--video-editor-stage-handle-border)].opacity-0.group-hover/stage-slider:opacity-100.group-focus-within/stage-slider:opacity-100.group-data-[dragging]/stage-slider:opacity-100 < div.relative.h-[3px].w-full.rounded-full.bg-[var(--video-editor-stage-ghost-border)].shadow-[0_1px_1px_rgb(0_0_0/0.25)].transition-[height].duration-150.group-hover/stage-slider:h-[5px].group-data-[dragging]/stage-slider:h-[5px] < div.flex.h-full.w-full.cursor-pointer.items-center < div.group/stage-slider.pointer-events-auto.relative.flex.touch-none.select-none.items-center.h-5.min-w-0.flex-1"
+        ],
+        "perFrame": 4.5217,
+        "geometricPerFrame": 4.5217,
+        "playingBefore": false,
+        "playingAfter": false,
+        "pictureWaitMs": 4,
+        "picture": {
+          "pictures": 1,
+          "visiblePictures": 1,
+          "videos": 0,
+          "canvases": 1,
+          "mediaStates": [
+            "img[ready]"
+          ],
+          "decodedFrames": [
+            "true/45"
+          ],
+          "surfaceBox": [
+            902,
+            542
+          ],
+          "loadingPlaceholder": false,
+          "seekHold": false
+        },
+        "captureAttempts": 1,
+        "inputToPixelMatchMs": 559.6000000238419,
+        "rmse": 0.017683259412819768,
+        "wrongRmse": 0.6035120953786197,
+        "matched": true
+      }
+    }
+  },
+  "limitations": [
+    "the input measured is the preview pane's own fullscreen transport scrubber, not a click on the picture: at this base the normal pane has no click-to-seek (PreviewPanel.tsx:159 only sets context/inspector target and clears selection) and a click on the fullscreen picture plays or pauses (RemotionPreview.tsx:830-838), so the scrubber's thumb is the preview's pointer-to-time path",
+    "inputToPixelMatchMs is an upper bound: the probe polls every 100 ms (the source probe's cadence)",
+    "the player can briefly replace the picture while it catches up with a seek (Remotion's loading placeholder) or hold the previous one over the stage (the paused-seek hold, usePausedSeekHold.ts); the probe waits those out, records the wait as pictureWaitMs, and never photographs the hold, so the figure includes the wait and the pixel check still sees only the frame the player drew",
+    "the normal preview pane has no click-to-seek (PreviewPanel.tsx:159 clears selection only); the measured control is the preview pane's fullscreen scrubber (PreviewTransport.tsx:322-363), reached through the transport's Full screen button",
+    "the control is the seeded demo timeline; it carries no nested shot and no crossfade element, so those two kinds are exercised at the nearest representative media position (see each record's note)",
+    "the preview is image-only here: the demo's V2 clip is H.264, which Playwright's bundled Chromium cannot decode, so no target lands on it",
+    "references are decoded and compared with ffmpeg + a pure-JS RMSE; ImageMagick is not installed by focused-proof.yml",
+    "the compiled editor and the heavy project are not exercised by this venue (TF-0/TF-3); this is the development server on the control"
+  ]
+}
