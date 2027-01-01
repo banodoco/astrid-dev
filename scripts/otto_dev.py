@@ -3433,6 +3433,22 @@ def _dev_release_holder(kind, card, body):
     return found[1] if found else None
 
 
+def _dev_marker_without_release(ctx, board, marker, card):
+    """Whether a live post carries `marker` yet is no answer to `card`'s RESERVATION.
+
+    The RELEASE marker is keyed on `(plan, card, holder)`, so any post carrying it collides with
+    the canonical RELEASE `task release` writes — including a hand-written narrative that names
+    the card only in prose (`**RELEASE `145/TH-3a`** — …`), which `_dev_open_reservation` reads
+    as no answer and so strands its holder. Such a post is not this operation's artifact: the
+    RELEASE is keyed by the RESERVATION it answers instead (#4080/8279896918)."""
+    answer = _dev_card_answer("(?:RELEASE|MERGED)", card)
+    for item in _dev_comments(ctx, board):
+        body = item.get("body") or ""
+        if marker in body.splitlines() and not answer.search(body):
+            return True
+    return False
+
+
 def _dev_holder_reservations(ctx, board, card, holder):
     """`holder`'s RESERVATION posts for `card` on the plan board, oldest first, each as
     (comment, answer id or None): the id of the RELEASE or MERGED post that answers it."""
@@ -5255,8 +5271,13 @@ def _dev_task_release_effects(workspace, args):
     # starts) each get their own post.
     marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{holder} -->"
     reply_to = _dev_reservation_message_id(workspace, ctx, board, row.task_id, holder)
-    if len(_dev_holder_reservations(ctx, board, row.task_id, holder)) > 1:
-        # A holder that claimed the card again gets one RELEASE per RESERVATION.
+    if (len(_dev_holder_reservations(ctx, board, row.task_id, holder)) > 1
+            or _dev_marker_without_release(ctx, board, marker, row.task_id)):
+        # A holder that claimed the card again gets one RELEASE per RESERVATION, and a post that
+        # carries the plain marker without reading as this card's RELEASE — the hand-written
+        # narrative `**RELEASE `145/TH-3a`** — …` is no answer, so it strands its holder — is not
+        # this operation's artifact: keying the new RELEASE on it would close the sanctioned repair
+        # path exactly when it is needed (#4080/8279896918).
         marker = f"<!-- otto:plan:{ctx.number}:task:{row.task_id}:release:{holder}:{reply_to} -->"
     body = (f"RELEASE {row.task_id} holder: {holder}\n"
             f"reason: {args.reason.strip()}\n"
@@ -8884,8 +8905,13 @@ def _dev_complete_verify(workspace, args):
             lambda item: _dev_merge_repository(ctx, item[1], row=item[0]), pending_merges)):
         merge_lookup[row.task_id] = outcome
 
-    for row in ctx.rows:
-        row = _dev_board_closed_row(ctx, row, closures) or row
+    for raw in ctx.rows:
+        # A row the plan's record carries to a later release is not open in this one (see
+        # `open_rows` above), so it has no close of its own to verify here either: `plan complete 86`
+        # refused its carried `TF-0` at the check below (#5476/8281489728).
+        if carried(raw):
+            continue
+        row = _dev_board_closed_row(ctx, raw, closures) or raw
         if not _DEV_REVIEW.fullmatch(row.task_id):
             if _dev_is_38_continuation(ctx, row):
                 _dev_dependency_merge(ctx, row, board, _dev_board_run(workspace, board))
