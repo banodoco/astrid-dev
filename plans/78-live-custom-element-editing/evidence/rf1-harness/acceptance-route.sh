@@ -1,27 +1,453 @@
 #!/usr/bin/env bash
-# RF.1 A.1 / A.2 / A.3 — editor chat-agent acceptance-route runner.
+# RF.1 A.1 / A.2 / A.3 — the acceptance-route runner (editor chat agent; SDK/CLI path).
 #
-# The acceptance route is the EDITOR CHAT AGENT (AgentChatComposer), not the
-# SDK/CLI path (run-sheet A.1/A.5). The recorded machine-local entry point was
+# The acceptance route is the EDITOR CHAT AGENT (`AgentChatComposer`), not the
+# SDK/CLI path: run-sheet A.5 records the chat step `re-run when Codex returns`
+# and says the SDK path is not a substitute. The recorded machine-local entry
+# point was
 #   window.sh W1-online-outcome bash /root/codex/le4/run9/small/w1-online.sh
-# and the negatives ran from /root/codex/le4/run2/report.md. Neither is in the
-# repo; this runner re-creates the command shape and must be reconciled with the
-# run9 scripts at freeze: PIN AT FREEZE (report-small.md §"Files, PIDs, ports").
+# with the negatives from /root/codex/le4/run2/report.md; neither is in the repo.
 #
-# Usage: acceptance-route.sh <moderate|heavy> [--chat|--sdk]
-set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; . "$HERE/env.sh"
-FIXTURE="${1:?moderate|heavy}"
-MODE="${2:---chat}"
+# Committed prior art was searched for a mechanism that drives the editor chat
+# composer or the LE-4 acceptance route — `plans/78-live-custom-element-editing/`,
+# `plans/24-liquid-workspace/`, `docs/proposals/`, astrid-app's `scripts/`
+# (incl. `scripts/acceptance/`, `scripts/dev-editor.mjs`) and
+# `evidence/live-proof-final/report-small.md`. There is none: astrid-app has
+# `src/tools/video-editor/components/AgentChat/AgentChatComposer.tsx`, but
+# nothing committed sends it a prompt. So the drive is NOT invented and NOT
+# faked here; it stays behind pins this runner refuses to proceed without —
+#   RF1_CHAT_CMD                the command that drives the editor chat composer
+#   RF1_CHAT_COMPOSER_SELECTOR  the composer element that drive targets
+#   RF1_SDK_CMD                 the SDK/CLI invocation (A.1's SDK path)
+# — all `PIN AT FREEZE` in env.sh.
+#
+# This runner builds the exact plan it will take, prints it as JSON, and then
+# refuses (exit 2, naming the pin) while any value it needs is still a
+# `PIN_AT_FREEZE…` placeholder: a half-re-pinned host fails loudly instead of
+# running against the wrong tuple. Real mode never silently continues past a
+# placeholder. stdout is the plan JSON; the refusal and the run log are stderr.
+#
+# Nothing here has run on the pinned R19 tuple: this is prep, not a proof.
+#
+# Usage:
+#   acceptance-route.sh <moderate|heavy> [--chat|--sdk]   print the plan, then run it
+#   acceptance-route.sh --print-plan <moderate|heavy> [--chat|--sdk]
+#   acceptance-route.sh --selftest
+#   acceptance-route.sh --help
+#
+# `--selftest` is offline and `$0` CPU: no tuple, no browser, no agent, no
+# Runtime, no network, no GPU; Node and Python are not required.
+#
+# Exit codes: 0 ok · 1 the pinned command failed · 2 usage, or `PIN_AT_FREEZE…`.
+set -uo pipefail
+shopt -s nocasematch
 
-echo "RF.1 acceptance route: fixture=$FIXTURE mode=$MODE"
-echo "prompt: $HERE/prompt/le4-prompt.txt"
-echo
-echo "PIN AT FREEZE: the chat-agent invocation (CODEX_HOME, editor chat composer"
-echo "driver) and the SDK/CLI invocation (report-small.md §'Files, PIDs, ports')."
-echo
-echo "Expected observable (run-sheet A.1): one mixed commit = one receipt and"
-echo "exactly one new history row equal to the receipt id; 6 commands (3"
-echo "clip.set-element, 3 doc.patch); admitted refs le4-gold sha256:d8eaaf48…,"
-echo "le4-cyan sha256:dcb5e113…; control clip byte-identical; one title NEW"
-echo "TITLE 1 at 10 s hold 1.5 s; 14 offline outcome checks all true."
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SELF="$HERE/$(basename "$0")"
+PROMPT="$HERE/prompt/le4-prompt.txt"
+
+USAGE="$(cat <<'EOF'
+acceptance-route.sh — RF.1 A.1/A.2/A.3 acceptance-route runner (editor chat agent; SDK/CLI path)
+
+Usage:
+  acceptance-route.sh <moderate|heavy> [--chat|--sdk]
+      Print the plan (JSON) and run it. Refuses (exit 2, naming the pin) while
+      any value the plan needs is still a PIN_AT_FREEZE… placeholder.
+
+  acceptance-route.sh --print-plan <moderate|heavy> [--chat|--sdk]
+      Print the plan (JSON) and stop. Runs nothing. Same pin refusal.
+
+  acceptance-route.sh --selftest
+      Offline proof of this runner's whole surface: no tuple, no browser, no
+      agent, no Runtime, no network, no GPU.
+
+  acceptance-route.sh --help
+
+Options:
+  --chat            drive the editor chat agent (AgentChatComposer) — the acceptance route (default)
+  --sdk             drive the SDK/CLI path — recorded, but NOT the acceptance route on its own
+
+Pins (env.sh):
+  RF1_CHAT_CMD, RF1_CHAT_COMPOSER_SELECTOR   the editor chat drive (no committed source drives it)
+  RF1_SDK_CMD                                the SDK/CLI invocation
+  RF1_APP, RF1_AGENT, RF1_RUNTIME            the pinned release/19/main tuple heads
+  RF1_CDP_URL, RF1_SEEK_JS, RF1_EDITOR_URL   the page-capture reach (A.1's capture route)
+
+Exit codes: 0 ok · 1 the pinned command failed · 2 usage, or a PIN_AT_FREEZE… value
+EOF
+)"
+
+usage() { printf '%s\n' "$USAGE"; }
+die_usage() { printf 'acceptance-route: %s\n\n' "$*" >&2; usage >&2; exit 2; }
+
+# --- JSON --------------------------------------------------------------------
+
+json_str() {
+  local s="${1-}"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+json_array() {
+  local out='' item
+  for item in "$@"; do
+    [ -n "$out" ] && out="$out, "
+    out="$out\"$(json_str "$item")\""
+  done
+  printf '[%s]' "$out"
+}
+
+step_json() { printf '{"n": %s, "what": "%s", "cmd": "%s"}' "$1" "$(json_str "$2")" "$(json_str "$3")"; }
+
+# A JSON lexer over the whole document: one object, balanced {} and [], every
+# string closed with no raw control character inside it, escapes honoured.
+json_ok() { # json_ok <file>
+  awk '
+    { doc = doc (NR > 1 ? "\n" : "") $0 }
+    END {
+      if (substr(doc, 1, 1) != "{" || substr(doc, length(doc), 1) != "}") exit 1
+      n = length(doc); instr = 0; esc = 0; curly = 0; square = 0
+      for (i = 1; i <= n; i++) {
+        c = substr(doc, i, 1)
+        if (instr) {
+          if (esc) { esc = 0; continue }
+          if (c == "\\") { esc = 1; continue }
+          if (c == "\"") { instr = 0; continue }
+          if (c == "\n" || c == "\r" || c == "\t") exit 1
+          continue
+        }
+        if (c == "\"") { instr = 1; continue }
+        if (c == "{") curly++
+        else if (c == "}") { curly--; if (curly < 0) exit 1 }
+        else if (c == "[") square++
+        else if (c == "]") { square--; if (square < 0) exit 1 }
+      }
+      exit (instr == 0 && curly == 0 && square == 0) ? 0 : 1
+    }
+  ' "$1"
+}
+
+contains() { [[ "${1-}" == *"${2-}"* ]]; }
+
+# --- pins --------------------------------------------------------------------
+
+# The harness convention (page-adapter.mjs / page-driver.mjs): a `PIN_AT_FREEZE…`
+# or `TO_BE_PINNED…` value is un-re-pinned and must fail loudly, never be guessed.
+is_placeholder() { case "${1-}" in *pin_at_freeze*|*to_be_pinned*) return 0;; *) return 1;; esac; }
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+  else printf 'sha256-unavailable'; fi
+}
+
+# Every value the route needs, per mode. The tuple heads and the page-capture
+# reach are needed by both; the drive command is the mode's own.
+build_required() {
+  REQUIRED=(RF1_APP RF1_AGENT RF1_RUNTIME RF1_RUN RF1_SMALL RF1_TIMELINE \
+            RF1_CDP_URL RF1_SEEK_JS RF1_EDITOR_URL)
+  case "$MODE" in
+    chat) REQUIRED+=(RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR);;
+    sdk)  REQUIRED+=(RF1_SDK_CMD);;
+  esac
+}
+
+find_unpinned() {
+  local name value
+  UNPINNED=()
+  for name in "${REQUIRED[@]}"; do
+    value="${!name-}"
+    if [ -z "$value" ] || is_placeholder "$value"; then UNPINNED+=("$name"); fi
+  done
+}
+
+pin_source() {
+  case "$1" in
+    RF1_APP|RF1_AGENT|RF1_RUNTIME)
+      printf '%s' 'run-sheet §"Pinned R19 tuple" — the exact release/19/main heads' ;;
+    RF1_CHAT_CMD|RF1_CHAT_COMPOSER_SELECTOR)
+      printf '%s' 'run-sheet A.1/A.5 + report-small.md §"Files, PIDs, ports" (run9 w1-online.sh) — no committed source drives AgentChatComposer' ;;
+    RF1_SDK_CMD)
+      printf '%s' 'report-small.md §"Files, PIDs, ports" — the run9 CLI/SDK invocation' ;;
+    RF1_CDP_URL|RF1_SEEK_JS|RF1_EDITOR_URL)
+      printf '%s' 'report-small.md §"Visual retakes" / §"Files, PIDs, ports" (editor port 864)' ;;
+    *) printf '%s' 'env.sh' ;;
+  esac
+}
+
+refuse_pins() {
+  local name
+  printf 'acceptance-route: refusing to run — %s value(s) the %s route needs are still PIN AT FREEZE\n' \
+    "${#UNPINNED[@]}" "$MODE" >&2
+  for name in "${UNPINNED[@]}"; do
+    printf '  %s = %s\n    source: %s\n' "$name" "${!name-}" "$(pin_source "$name")" >&2
+  done
+  printf '  fix: re-pin these in rf1-harness/env.sh on the freeze-day host, then re-run.\n' >&2
+  printf '  ref: rf1-harness/README.md §"Pins to set at freeze";\n' >&2
+  printf '       releases/19/evidence/molten-witness-run-sheet.md §"Checks that are not yet turnkey"\n' >&2
+}
+
+# --- the plan ----------------------------------------------------------------
+
+fixture_spec()    { case "$1" in heavy) printf '%s' heavy.json;; *) printf '%s' moderate.json;; esac; }
+fixture_clips()   { case "$1" in heavy) printf '%s' 136;; *) printf '%s' 40;; esac; }
+fixture_shots()   { case "$1" in heavy) printf '%s' 8;; *) printf '%s' 3;; esac; }
+fixture_seconds() { case "$1" in heavy) printf '%s' 479.8;; *) printf '%s' 149.8;; esac; }
+
+emit_plan() {
+  local spec="$HERE/fixture-specs/$(fixture_spec "$FIXTURE")"
+  local pbytes psha drive_cmd drive_note i
+  local -a steps=()
+  pbytes="$(wc -c <"$PROMPT" 2>/dev/null | tr -d ' ')"
+  psha="$(sha256_of "$PROMPT")"
+  case "$MODE" in
+    chat)
+      drive_cmd="$RF1_CHAT_CMD"
+      drive_note='the acceptance route: one prompt through the editor chat agent (AgentChatComposer), recorded "re-run when Codex returns" and never substituted' ;;
+    sdk)
+      drive_cmd="$RF1_SDK_CMD"
+      drive_note='the SDK/CLI path: recorded, but NOT the acceptance route on its own (run-sheet A.1/A.5)' ;;
+  esac
+
+  steps+=("$(step_json 1 'assert every value this route needs is re-pinned; refuse exit 2 naming the pin otherwise' '')")
+  steps+=("$(step_json 2 'read the committed fixture spec and the pinned project identity' "python3 $HERE/fixture-specs/generate-fixtures.py --fixture $FIXTURE --plan")")
+  steps+=("$(step_json 3 'generate the fixture on the pinned stack (A.0a up)' "python3 $HERE/fixture-specs/generate-fixtures.py --fixture $FIXTURE --apply --project ${RF1_SMALL-} --timeline ${RF1_TIMELINE-}")")
+  steps+=("$(step_json 4 'send the LE-4 prompt verbatim through the drive' "$drive_cmd $PROMPT")")
+  steps+=("$(step_json 5 'read the open editor (no reload) and the post-commit live Timeline.open/history read' '')")
+  steps+=("$(step_json 6 'check the receipt/history observables: one receipt, one new row, 6 commands, refs, control byte-identical, NEW TITLE 1' '')")
+  steps+=("$(step_json 7 'capture the before/after stills incl. 11.0 s through the committed page controller (A.4)' "node $HERE/capture-controller.mjs --serve --port ${RF1_PORT-} --root ${RF1_RUN-}")")
+  steps+=("$(step_json 8 'issue the four LE-4 negatives against the same stack: stale head, wrong or unadmitted revision, failed compile, failed commit after good admission (A.2)' '')")
+  [ "$FIXTURE" = heavy ] &&
+    steps+=("$(step_json 9 'heavy 136-clip fixture first (row R1.8), then the moderate fixture (A.3)' '')")
+
+  printf '{\n'
+  printf '  "runner": "rf1-harness/acceptance-route.sh",\n'
+  printf '  "rows": ["78/RF.1 A.1", "78/RF.1 A.2", "78/RF.1 A.3"],\n'
+  printf '  "fixture": {"name": "%s", "clips": %s, "shots": %s, "seconds": %s, "spec": "%s"},\n' \
+    "$FIXTURE" "$(fixture_clips "$FIXTURE")" "$(fixture_shots "$FIXTURE")" "$(fixture_seconds "$FIXTURE")" "$(json_str "$spec")"
+  printf '  "mode": "%s",\n' "$MODE"
+  printf '  "drive": {"kind": "%s", "cmd": "%s", "composerSelector": "%s", "editorUrl": "%s", "argv": ["%s"], "note": "%s"},\n' \
+    "$MODE" "$(json_str "$drive_cmd")" "$(json_str "${RF1_CHAT_COMPOSER_SELECTOR-}")" \
+    "$(json_str "${RF1_EDITOR_URL-}")" "$(json_str "$PROMPT")" "$(json_str "$drive_note")"
+  printf '  "prompt": {"path": "%s", "bytes": %s, "sha256": "%s"},\n' \
+    "$(json_str "$PROMPT")" "${pbytes:-0}" "$(json_str "$psha")"
+  printf '  "tuple": {"app": "%s", "agent": "%s", "runtime": "%s"},\n' \
+    "$(json_str "${RF1_APP-}")" "$(json_str "${RF1_AGENT-}")" "$(json_str "${RF1_RUNTIME-}")"
+  printf '  "project": {"name": "%s", "timeline": "%s", "seedTxn": "%s", "run": "%s"},\n' \
+    "$(json_str "${RF1_SMALL-}")" "$(json_str "${RF1_TIMELINE-}")" "$(json_str "${RF1_SEED_TXN-}")" "$(json_str "${RF1_RUN-}")"
+  printf '  "capture": {"controller": "%s", "pageAdapter": "%s", "pageDriver": "%s", "cdpUrl": "%s", "seekJs": "%s", "port": "%s"},\n' \
+    "$(json_str "$HERE/capture-controller.mjs")" "$(json_str "$HERE/page-adapter.mjs")" \
+    "$(json_str "${RF1_PAGE_DRIVER-}")" "$(json_str "${RF1_CDP_URL-}")" "$(json_str "${RF1_SEEK_JS-}")" "$(json_str "${RF1_PORT-}")"
+  printf '  "steps": [\n'
+  for i in "${!steps[@]}"; do
+    [ "$i" -gt 0 ] && printf ',\n'
+    printf '    %s' "${steps[$i]}"
+  done
+  printf '\n  ],\n'
+  printf '  "receipt": {\n'
+  printf '    "oneReceipt": true, "oneNewHistoryRow": true,\n'
+  printf '    "commands": 6, "clipSetElement": 3, "docPatch": 3,\n'
+  printf '    "refsAdmittedInOrder": ["le4-gold", "le4-cyan", "le4-gold"],\n'
+  printf '    "goldRef": "sha256:d8eaaf4855528d7c36e434a3c7ef07a73229f6aee70599e03d8fc1b41cf74fb8",\n'
+  printf '    "cyanRef": "sha256:dcb5e113e7016f7c0a0792a66364be41a158b2a2a536c26b3d7b49aaaebed6ea",\n'
+  printf '    "packId": "project_4944f3baaa40481ba360",\n'
+  printf '    "acceptedHead": "authoring-parent-revision-6c55dabb0eca3ceac3fa12354d883311817bbda7de9a44362f8b346a1ce425ad",\n'
+  printf '    "title": {"text": "NEW TITLE 1", "startSeconds": 10, "holdSeconds": 1.5},\n'
+  printf '    "offlineOutcomeChecks": 14,\n'
+  printf '    "source": "evidence/live-proof-final/outcome-small1.json"\n'
+  printf '  },\n'
+  printf '  "pins": {"required": %s, "unrePinned": %s}\n' \
+    "$(json_array "${REQUIRED[@]}")" "$(json_array ${UNPINNED[@]+"${UNPINNED[@]}"})"
+  printf '}\n'
+}
+
+# --- the run -----------------------------------------------------------------
+
+run_route() {
+  local cmd rc
+  case "$MODE" in chat) cmd="$RF1_CHAT_CMD";; sdk) cmd="$RF1_SDK_CMD";; esac
+  {
+    printf 'acceptance-route: running %s on fixture %s\n' "$MODE" "$FIXTURE"
+    printf '  command: %s\n' "$cmd"
+    printf '  argv:    %s\n' "$PROMPT"
+    printf '  env:     RF1_PROMPT, RF1_FIXTURE=%s, RF1_MODE=%s\n' "$FIXTURE" "$MODE"
+    [ "$MODE" = sdk ] && printf '  note:    the SDK/CLI path alone is NOT the acceptance route (run-sheet A.1/A.5)\n'
+    :
+  } >&2
+  RF1_PROMPT="$PROMPT" RF1_FIXTURE="$FIXTURE" RF1_MODE="$MODE" \
+    sh -c "$cmd \"\$@\"" rf1-acceptance "$PROMPT"
+  rc=$?
+  printf 'acceptance-route: %s exit %s — check the receipt/history observables against run-sheet A.1/A.2/A.3.\n' "$MODE" "$rc" >&2
+  return "$rc"
+}
+
+# --- selftest ----------------------------------------------------------------
+
+# Each assertion runs this runner as a real child process, because the run-sheet
+# calls it that way. No tuple, no browser, no agent, no Runtime, no network.
+selftest() {
+  local dir n=0 failed=0 rc=0 out='' err='' sentinel
+  local -a EXTRA_ENV=()
+  local -a PINNED_ENV=(
+    'RF1_APP=1111111111111111111111111111111111111111'
+    'RF1_AGENT=2222222222222222222222222222222222222222'
+    'RF1_RUNTIME=3333333333333333333333333333333333333333'
+    'RF1_CDP_URL=http://127.0.0.1:9222'
+    'RF1_SEEK_JS=globalThis.__rf1Seek(__RF1_T__)'
+    'RF1_EDITOR_URL=https://127.0.0.1:864/editor?project=le4-small1'
+    'RF1_CHAT_CMD=/bin/true'
+    'RF1_CHAT_COMPOSER_SELECTOR=textarea[data-testid="agent-chat-composer"]'
+    'RF1_SDK_CMD=/bin/true'
+  )
+  dir="$(mktemp -d)"
+  sentinel="$dir/ran"
+
+  all_named() { # all_named <text> <name>... — a condition helper, so no `return` sits inside check's eval
+    local text="$1" name
+    shift
+    for name in "$@"; do contains "$text" "$name" || return 1; done
+  }
+  check() { # check <what> <condition, evaluated here>
+    n=$((n + 1))
+    if eval "$2"; then printf 'ok %s %s\n' "$n" "$1"
+    else printf 'FAIL %s\n' "$1"; failed=$((failed + 1)); fi
+  }
+  run_plain() { # every pin blanked: env.sh's PIN_AT_FREEZE… defaults apply
+    env RF1_APP= RF1_AGENT= RF1_RUNTIME= RF1_CDP_URL= RF1_SEEK_JS= RF1_EDITOR_URL= \
+        RF1_CHAT_CMD= RF1_CHAT_COMPOSER_SELECTOR= RF1_SDK_CMD= \
+        bash "$SELF" "$@" >"$dir/out" 2>"$dir/err"
+    rc=$?
+    out="$(cat "$dir/out")"; err="$(cat "$dir/err")"
+  }
+  run_pinned() { # every pin re-pinned, plus ${EXTRA_ENV[@]}
+    env "${PINNED_ENV[@]}" ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"} bash "$SELF" "$@" >"$dir/out" 2>"$dir/err"
+    rc=$?
+    out="$(cat "$dir/out")"; err="$(cat "$dir/err")"
+  }
+  prompt_ok() {
+    local sha bytes
+    sha="$(sha256_of "$PROMPT")"; bytes="$(wc -c <"$PROMPT" 2>/dev/null | tr -d ' ')"
+    [ -s "$PROMPT" ] && [ "${#sha}" = 64 ] || return 1
+    contains "$out" "\"path\": \"$PROMPT\"" || return 1
+    contains "$out" "\"sha256\": \"$sha\"" || return 1
+    contains "$out" "\"bytes\": $bytes"
+  }
+  receipt_ok() {
+    contains "$out" '"oneNewHistoryRow": true' || return 1
+    contains "$out" '"commands": 6' || return 1
+    contains "$out" '"offlineOutcomeChecks": 14' || return 1
+    contains "$out" 'sha256:d8eaaf48' || return 1
+    contains "$out" 'sha256:dcb5e113' || return 1
+    contains "$out" '"packId": "project_4944f3baaa40481ba360"'
+  }
+
+  run_plain --help
+  check '--help exits 0 and prints the usage' '[ "$rc" = 0 ] && contains "$out" "Usage:"'
+
+  run_plain
+  check 'no arguments exits 2 naming the valid fixtures' '[ "$rc" = 2 ] && contains "$err" "moderate | heavy"'
+
+  run_plain bogus --chat
+  check 'an unknown fixture exits 2 naming the valid values' '[ "$rc" = 2 ] && contains "$err" "unknown fixture" && contains "$err" "bogus"'
+
+  run_plain moderate --interview
+  check 'an unknown mode exits 2 naming --chat and --sdk' '[ "$rc" = 2 ] && contains "$err" "unknown option" && contains "$err" "--chat" && contains "$err" "--sdk"'
+
+  run_plain --print-plan
+  check '--print-plan without a fixture exits 2 (missing fixture)' '[ "$rc" = 2 ] && contains "$err" "missing fixture"'
+
+  run_plain --selftest moderate
+  check '--selftest with a fixture exits 2' '[ "$rc" = 2 ] && contains "$err" "--selftest takes no fixture"'
+
+  run_plain moderate --chat
+  check 'an un-re-pinned chat run exits 2 naming RF1_CHAT_CMD' '[ "$rc" = 2 ] && contains "$err" "RF1_CHAT_CMD"'
+  check 'the refusal names every un-re-pinned value the chat route needs' \
+    'all_named "$err" RF1_APP RF1_AGENT RF1_RUNTIME RF1_CDP_URL RF1_SEEK_JS RF1_EDITOR_URL RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR'
+
+  run_plain heavy --sdk
+  check 'an un-re-pinned sdk run exits 2 naming RF1_SDK_CMD (and not the chat pins)' \
+    '[ "$rc" = 2 ] && contains "$err" "RF1_SDK_CMD" && ! contains "$err" "RF1_CHAT_CMD"'
+  check 'the plan is printed on stdout before the refusal and is valid JSON with the fixture and mode fields' \
+    'contains "$out" "\"name\": \"heavy\"" && contains "$out" "\"mode\": \"sdk\"" && json_ok "$dir/out"'
+  check 'the plan is the committed prompt file it will send (path, bytes, sha256)' 'prompt_ok'
+  check 'the plan carries the receipt observables (6 commands, 14 checks, gold/cyan refs, one row)' 'receipt_ok'
+
+  run_pinned --print-plan moderate --chat
+  check 'a fully re-pinned --print-plan run exits 0, emits valid JSON and escapes the selector quotes' \
+    '[ "$rc" = 0 ] && json_ok "$dir/out" && contains "$out" "textarea[data-testid=\\\"agent-chat-composer\\\"]"'
+
+  EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel")
+  run_pinned moderate --chat
+  check 'real mode with a fully re-pinned env runs the pinned command (exit 0, command ran)' \
+    '[ "$rc" = 0 ] && [ -f "$sentinel" ]'
+
+  rm -f "$sentinel"
+  EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel" 'RF1_AGENT=PIN_AT_FREEZE_astrid-agent_release19main_head')
+  run_pinned moderate --chat
+  check 'real mode with one un-re-pinned pin exits 2 and never runs the pinned command' \
+    '[ "$rc" = 2 ] && [ ! -f "$sentinel" ] && contains "$err" "RF1_AGENT"'
+
+  rm -rf "$dir"
+  if [ "$failed" -gt 0 ]; then
+    printf 'acceptance-route selftest: FAIL — %s of %s assertions failed\n' "$failed" "$n"
+    return 1
+  fi
+  printf 'acceptance-route selftest: OK\n'
+  return 0
+}
+
+# --- argv --------------------------------------------------------------------
+
+ACTION=run; ACTION_SET=0
+MODE=chat; MODE_SET=0
+FIXTURE=''
+
+for arg in "$@"; do
+  case "$arg" in
+    --selftest|--print-plan)
+      [ "$ACTION_SET" = 1 ] && die_usage "pick one of --selftest / --print-plan / --help"
+      ACTION="${arg#--}"; ACTION_SET=1 ;;
+    --help|-h)
+      ACTION=help; ACTION_SET=1 ;;
+    --chat|--sdk)
+      MODE="${arg#--}"; MODE_SET=1 ;;
+    moderate|heavy)
+      [ -n "$FIXTURE" ] && die_usage "fixture given twice: '$FIXTURE' and '$arg'"
+      FIXTURE="$arg" ;;
+    -*)
+      die_usage "unknown option '$arg' — valid values: --chat, --sdk, --print-plan, --selftest, --help" ;;
+    *)
+      die_usage "unknown fixture '$arg' — valid fixtures: moderate | heavy" ;;
+  esac
+done
+
+if [ "$ACTION" = help ]; then usage; exit 0; fi
+if [ "$ACTION" = selftest ]; then
+  [ -n "$FIXTURE" ] && die_usage "--selftest takes no fixture (got '$FIXTURE')"
+  [ "$MODE_SET" = 1 ] && die_usage "--selftest takes no --chat/--sdk"
+  selftest
+  exit $?
+fi
+[ -n "$FIXTURE" ] || die_usage "missing fixture — valid fixtures: moderate | heavy"
+
+# shellcheck source=env.sh
+. "$HERE/env.sh"
+build_required
+find_unpinned
+emit_plan
+
+if [ "${#UNPINNED[@]}" -gt 0 ]; then
+  refuse_pins
+  exit 2
+fi
+
+if [ "$ACTION" = print-plan ]; then
+  printf 'acceptance-route: plan only (--print-plan) — nothing was run.\n' >&2
+  exit 0
+fi
+
+run_route

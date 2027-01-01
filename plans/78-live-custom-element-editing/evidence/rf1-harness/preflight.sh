@@ -94,6 +94,16 @@ else
   note "skip  node not on PATH — capture-controller.mjs, page-adapter.mjs and page-driver.mjs unchecked and untested"
 fi
 
+# --- 2b. the acceptance-route runner self-tests (bash only; runs no row) ---
+# A.1/A.2/A.3's runner builds its plan, refuses an un-re-pinned pin and runs no
+# tuple, browser, agent or network in --selftest.
+rt="$(bash "$HERE/acceptance-route.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$rt" | grep -q '^acceptance-route selftest: OK$'; then
+  ok "acceptance-route --selftest: $(printf '%s' "$rt" | grep -c '^ok ') assertions"
+else
+  bad "acceptance-route --selftest"; printf '%s\n' "$rt" | tail -5
+fi
+
 # --- 3. fixture generator compiles and each spec checks out offline ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
 if python3 -m py_compile "$GEN" 2>/dev/null; then ok "py_compile fixture-specs/generate-fixtures.py"; else bad "py_compile fixture-specs/generate-fixtures.py"; fi
@@ -117,13 +127,14 @@ note "Re-pin on the freeze-day host before A.0a (env.sh):"
 for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_SMALL RF1_TIMELINE RF1_SEED_TXN RF1_PACK_PID \
          RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
+         RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_SDK_CMD \
          RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
   note "  $v = ${!v-}"
 done
 note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
 note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
-note "  acceptance-route.sh A.1/A.2 chat + SDK invocation"
+note "  acceptance-route.sh A.1/A.2/A.3 drive — the runner, its JSON plan and its refusal are committed and offline self-tested; what the freeze day sets is RF1_CHAT_CMD + RF1_CHAT_COMPOSER_SELECTOR (chat) and RF1_SDK_CMD (SDK/CLI), because no committed source drives the editor chat composer"
 note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
