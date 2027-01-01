@@ -474,14 +474,22 @@ async function selftest() {
     check('seek opens a session and evaluates once', state.evaluates === 1, `${state.evaluates} evaluates`);
 
     const out = path.join(dir, 'after-11.0.png');
+    // Counted around the call: seek(11) ran above, so `seeks.at(-1) === 11` alone
+    // would still hold if still() stopped seeking before it captured.
+    const seeksBeforeStill = state.seeks.length;
     await page.still(11, out);
+    const seeksInStill = state.seeks.length - seeksBeforeStill;
     const written = await fs.readFile(out).catch(() => null);
     check(
       'still(11, <file>) writes the page screenshot',
       written !== null && written.length > 0 && written.equals(PNG_PLACEHOLDER),
       written ? `${written.length} bytes` : 'no file',
     );
-    check('still() seeks before it captures and captures once', state.screenshots === 1 && state.seeks.at(-1) === 11, `screenshots=${state.screenshots}`);
+    check(
+      'still() seeks before it captures and captures once',
+      state.screenshots === 1 && seeksInStill === 1 && state.seeks.at(-1) === 11,
+      `screenshots=${state.screenshots}, seeks in still()=${seeksInStill}`,
+    );
 
     const noCdp = await openPage({ ...at(), cdpUrl: '' }).then(() => null, (err) => err);
     check(

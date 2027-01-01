@@ -92,7 +92,25 @@ the same way on three `/tmp` copies — `check()` returning no findings (`clips-
 `produced-no-clips`), the empty-plan guard removed so the check raises `IndexError`
 (`produced-no-clips`), and the CLI returning 0 after printing its `FAIL:` lines
 (`cli-self-disagreeing-spec`, `cli-clips-zero`) — each naming its scenario, while the unmutated copy
-stays green.
+stays green. `capture-controller.mjs --selftest`, `page-adapter.mjs --selftest` and
+`page-driver.mjs --selftest` were shown to fail the same way on nine `/tmp` copies — three each —
+and `preflight.sh` itself was shown to fail (exit 1, naming the check that caught it) on three
+mutated copies of this directory, so the runner is not a check that cannot fail either.
+
+Two of those mutants found a check that could not fire, and both were repaired at source and
+re-audited (1 Jan 2027):
+
+- **A.4's sample list was checked against itself.** `after writes … incl. after-11.0.png` built its
+  expectation from `AFTER_SAMPLES_RF1`, the same constant the `/capture` route writes from, so
+  removing A.4's 11.0 s still left the self-test green (`after writes 7 PNGs …` — the row's whole
+  observable). The assertion now compares the written files with the recorded run9 lists re-stated
+  as literals (`RECORDED_BEFORE_SAMPLES`, `RECORDED_AFTER_SAMPLES_RF1`); the mutant now fails
+  `capture-controller --selftest` and the two `RF1_PAGE_CMD` checks.
+- **`still()` never proved it sought before it captured.** `still() seeks before it captures and
+  captures once` read `state.seeks.at(-1) === 11`, which the explicit `seek(11)` just above it
+  already satisfied, so a `still()` that dropped its `Runtime.evaluate` and captured whatever frame
+  was current stayed green — the A.1/A.4 still would not be the still it claims. The check now
+  counts the seeks inside the `still()` call.
 
 ## Prior art to adapt at freeze
 

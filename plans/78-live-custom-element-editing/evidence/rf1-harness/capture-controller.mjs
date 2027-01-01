@@ -40,6 +40,13 @@ export const AFTER_SAMPLES = [1.5, 3.5, 5.5, 7.5, 9.5, 10.5];   // run9 fixed li
 export const AFTER_SAMPLES_RF1 = [...AFTER_SAMPLES, 11.0];      // A.4: NEW TITLE 1 at 11.0 s
 export const SETTLE_SECONDS = 3.5;                              // report §"Visual retakes"
 
+// The same lists as the recorded run9 evidence, re-stated as literals so the
+// self-test compares what the server WRITES with the RECORD, not with the
+// constant the server writes from: a dropped or renamed sample (A.4's 11.0 s
+// still in particular) would otherwise agree with itself and stay green.
+const RECORDED_BEFORE_SAMPLES = [1.5, 3.5, 5.5, 7.5];
+const RECORDED_AFTER_SAMPLES_RF1 = [1.5, 3.5, 5.5, 7.5, 9.5, 10.5, 11.0];
+
 // Routes this controller serves on RF1_PORT:
 //   GET /capture?phase=before   -> write before-<t>.png for t in BEFORE_SAMPLES
 //   GET /capture?phase=after    -> write after-<t>.png  for t in AFTER_SAMPLES_RF1
@@ -236,9 +243,9 @@ async function selftest(opts = {}) {
     const before = await request(`${base}/capture?phase=before`);
     const beforeFiles = (before.body && before.body.files) || [];
     const beforeNames = beforeFiles.map((f) => path.basename(f));
-    const wantBefore = BEFORE_SAMPLES.map((t) => `before-${t.toFixed(1)}.png`);
+    const wantBefore = RECORDED_BEFORE_SAMPLES.map((t) => `before-${t.toFixed(1)}.png`);
     check(
-      `before writes ${BEFORE_SAMPLES.length} PNGs before-<t>.png`,
+      `before writes ${RECORDED_BEFORE_SAMPLES.length} PNGs before-<t>.png`,
       before.status === 200 && same(beforeNames, wantBefore) && (await allNonEmpty(beforeFiles)),
       `want ${wantBefore.join(' ')}; got ${beforeNames.join(' ') || `HTTP ${before.status} ${before.text.trim()}`}`,
     );
@@ -247,9 +254,9 @@ async function selftest(opts = {}) {
     const after = await request(`${base}/capture?phase=after`);
     const afterFiles = (after.body && after.body.files) || [];
     const afterNames = afterFiles.map((f) => path.basename(f));
-    const wantAfter = AFTER_SAMPLES_RF1.map((t) => `after-${t.toFixed(1)}.png`);
+    const wantAfter = RECORDED_AFTER_SAMPLES_RF1.map((t) => `after-${t.toFixed(1)}.png`);
     check(
-      `after writes ${AFTER_SAMPLES_RF1.length} PNGs (AFTER_SAMPLES_RF1), incl. after-11.0.png`,
+      `after writes ${RECORDED_AFTER_SAMPLES_RF1.length} PNGs (AFTER_SAMPLES_RF1), incl. after-11.0.png`,
       after.status === 200 && same(afterNames, wantAfter) && (await allNonEmpty(afterFiles)),
       `want ${wantAfter.join(' ')}; got ${afterNames.join(' ') || `HTTP ${after.status} ${after.text.trim()}`}`,
     );
