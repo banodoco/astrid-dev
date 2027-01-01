@@ -82,6 +82,25 @@ export RF1_CHAT_TIMEOUT_S="${RF1_CHAT_TIMEOUT_S:-900}"
 export RF1_CHAT_POLL_MS="${RF1_CHAT_POLL_MS:-1000}"
 export RF1_SDK_CMD="${RF1_SDK_CMD:-PIN_AT_FREEZE_sdk_cli_invocation}"
 
+# --- the run's own three reads, and the A.1/A.3 outcome-checks gate ---
+# `acceptance-route.sh` gates itself: after the drive it runs `outcome-checks.py`
+# over THIS run's own three reads and returns that result as its exit code. The
+# committed `live-proof-final/outcome-small1.json` is the *accepted* run's
+# output, so neither it nor its reads is a substitute here -- a read this run did
+# not write is a refusal (exit 2, naming the file), never a fallback to that
+# vector.
+#
+# These are the run's own outputs, so they are NOT `PIN AT FREEZE` values: the
+# defaults name the files inside the run directory under the names the accepted
+# run used (report-small.md §"Files, PIDs, ports"). Override them if the freeze-day
+# reads land elsewhere; blanking one falls back to its default (it is not a pin).
+export RF1_RECEIPT="${RF1_RECEIPT:-$RF1_RUN/commit-${RF1_TIMELINE}-receipt.json}"
+export RF1_HISTORY="${RF1_HISTORY:-$RF1_RUN/rows-after-commit.json}"
+export RF1_REFS="${RF1_REFS:-$RF1_RUN/refs-${RF1_TIMELINE}.json}"
+export RF1_OUTCOME_OUT="${RF1_OUTCOME_OUT:-$RF1_RUN/outcome-${RF1_TIMELINE}.json}"
+export RF1_OUTCOME_CHECKS="${RF1_OUTCOME_CHECKS:-$RF1_HARNESS_DIR/outcome-checks.py}"
+export RF1_PYTHON="${RF1_PYTHON:-python3}"
+
 # --- motion pack pin (run-sheet A.0b; LE-2(b)) ---
 export RF1_PACK_REPO="${RF1_PACK_REPO:-https://github.com/banodoco/poms_packs}"
 export RF1_PACK_COMMIT="${RF1_PACK_COMMIT:-2379ab54aca522019ff4f869cfdf9375bdb56dfc}"

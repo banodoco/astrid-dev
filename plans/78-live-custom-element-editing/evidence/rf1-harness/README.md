@@ -33,7 +33,8 @@ stub CDP endpoint (loopback only, no browser) and runs the committed adapter *th
 committed driver against it, drives the controller through the adapter
 (`--selftest --page-cmd 'node page-adapter.mjs --stub'`) so the `RF1_PAGE_CMD` path `--serve`
 depends on is exercised, runs the A.1/A.2/A.3 runner's `acceptance-route.sh --selftest` (its
-argv surface, its JSON plan and its pin refusal — bash only, nothing run), runs the A.0b runner's
+argv surface, its JSON plan, its pin refusal and, offline, the A.1/A.3 gate it now runs at the end of
+a real run — bash and python3, nothing run), runs the A.0b runner's
 `pack-add.sh --selftest` (a stub stack, every check proved able to fail — bash and python3, no
 stack, Runtime, pack or network), runs the A.2/A.3 pause wrapper's `window.sh --selftest` (its
 real STOP/CONT path on a scratch `sleep` child of its own, every check proved able to fail — bash
@@ -58,7 +59,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
 | A.1/A.2/A.4 page driver (`RF1_PAGE_DRIVER`) | [`page-driver.mjs`](page-driver.mjs) | the committed `openPage()` module the adapter imports: attaches over the browser's DevTools Protocol, `/json/list` only (never launches a page — the one-page rule), marker = the CDP target id (stable across calls without reading the editor DOM), seek from `$RF1_SEEK_JS`, still from `Page.captureScreenshot`. `--selftest` (14 assertions) proves it against the `--stub-server` CDP endpoint offline; `preflight.sh` then runs the committed adapter through it. `env.sh` defaults `RF1_PAGE_DRIVER` to it; real mode refuses an un-re-pinned `$RF1_CDP_URL`/`$RF1_SEEK_JS` |
 | A.1/A.2/A.5 the editor chat drive (`RF1_CHAT_CMD`) | [`chat-driver.mjs`](chat-driver.mjs) | the committed runner `RF1_CHAT_CMD` names: attaches over CDP (through [`page-driver.mjs`](page-driver.mjs)'s client) to the already-open editor page, types the prompt into the composer (React-safe native setter + `input`), presses the app's own Send anchor and polls until the agent settles **and** the transcript or tool-call count grew. `--selftest` (20 assertions, offline, run by `preflight.sh`) runs it as a child process against its own `--stub-server` endpoint and covers the refusals: un-re-pinned pins, no/ambiguous composer, read-only or disabled Save, an agent that never settles, and a chat that stops without a new turn. `--print-pins` prints the resolved pins. **Committed defaults:** the composer and Send selectors are the app's committed editor-tour anchors (`data-editor-tour="chat-composer"` / `"chat-send"`, astrid-app `src/tools/video-editor/tour/anchors.ts` at `release/19/main`); the freeze day supplies reach (`RF1_CDP_URL`, `RF1_EDITOR_URL`) and re-pins the selectors only if the tuple moves them. It sends and waits — it does not read the receipt, the history row or the stills |
-| A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (15 assertions, bash-only, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
+| A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, the reads, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (24 assertions, bash + python3, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **The route gates itself after the drive:** it recomputes the 14 A.1/A.3 booleans with [`outcome-checks.py`](outcome-checks.py) over **this run's own** three reads (`RF1_RECEIPT`/`RF1_HISTORY`/`RF1_REFS`, defaulted into `$RF1_RUN` under the accepted run's names — the run's own outputs, never `PIN AT FREEZE` values), writes the document to `RF1_OUTCOME_OUT` and returns its code: 0 only when all 14 are true, 3 when any is false, 2 when this run wrote no read (naming the file — the committed accepted vector is never read in its place). Its `--selftest` drives that gate offline over the committed accepted reads and over a false one, a missing one and a failing drive. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | the runnable wrapper `<window-id> <command…>` of [report-small.md §"Pause windows"](../live-proof-final/report-small.md), with its three freeze-day hazards removed: the pack host is identified as **(pid, start time)** (`/proc/<pid>/stat` field 22, the same record [`pack-add.sh`](pack-add.sh) uses) and a pid whose identity does not match the pin is refused before any signal, so a stale or recycled pid cannot be stopped; CONT runs on every path (command failure, `timeout` cap, signal, wrapper exit) and the wrapper then asserts the host is **not** in state `T`, failing non-zero under `resumed_after_window` if it is; the watchdog is killed and joined as soon as the window closes, so a short command costs no dead time. `--selftest` (34 assertions, offline, run by `preflight.sh`) drives its real STOP/CONT path on a scratch `sleep` child of its own — stopped inside the window, running after it — and covers the refusals (an un-re-pinned or dead pin, a recycled pid), a command that overruns the cap, a command that fails, a target that does not come back, and the log's window id/pre-state/post-state. **`PIN AT FREEZE`:** the pack host's identity — `RF1_PACK_PID` (recorded as `554`; or `RF1_PACK_PID_FILE`) and `RF1_PACK_PID_START` — plus the owner/Lead permission rule for SIGSTOP of the pack host (report-small.md §"Open items" item 1) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 14 outcome checks | [`outcome-checks.py`](outcome-checks.py) | runnable recomputation of the run-sheet's 14 booleans from a run's **own** reads (`--receipt`, `--history`, `--refs`) — the committed [`outcome-small1.json`](../live-proof-final/outcome-small1.json) is the *accepted run's* output, and reading its `checks` object as a freeze run's result is a wrong pass. Prints the recomputed document (the 14 checks, the reads each came from, the history rows/head, the motion clips, the control clip and the added title) and exits 0 only when all 14 are true, 3 when any is false, so a witness gates on `rc`; `--expect <vector>` additionally fails loudly naming every check whose recomputed value differs (exit 4). `--selftest` (27 assertions, offline, run by `preflight.sh`) recomputes the committed accepted vector, requires the document to equal `outcome-small1.json` on every key that file carries, and then mutates one of the three reads per check (20 mutations) so no check here is one that cannot fail. **`PIN AT FREEZE`:** nothing — the three reads are the run's own, taken from the row's own commit response, its post-commit history read and its admitted-refs read |
@@ -67,7 +68,8 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 29 checks green
 (6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
 `page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions),
-`chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions),
+`chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (24 assertions,
+incl. the A.1/A.3 gate over this run's own reads),
 `pack-add --selftest` (8 assertions, the A.0b checks), `window.sh --selftest` (34 assertions, the
 A.2/A.3 pause window), `install.sh --selftest` (47 assertions, the A.0a install checks), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
@@ -79,7 +81,11 @@ its own 20 read mutations are its reachability proof, so no `/tmp` mutant was ne
 digest seam is the tuple's own `pack_digest`).
 `acceptance-route.sh --selftest` was then shown to fail (exit 1, naming the assertion) on a
 `/tmp` copy mutated three ways — placeholder detection disabled, real mode returning before the
-drive, and the prompt pointed at another file — so it is a self-test that can fail. `chat-driver.mjs
+drive, and the prompt pointed at another file — so it is a self-test that can fail. Two more `/tmp`
+copies mutate the post-run gate it now runs: with the gate removed from real mode (the drive still
+runs, five assertions name the missing gate) and with a missing read silently falling back to the
+accepted run's committed vector (`1 of 24 assertions failed`, naming the refusal), while the
+unmutated copy stays green. `chat-driver.mjs
 --selftest` was shown to fail the same way on three `/tmp` copies — the ambiguity refusal disabled
 (runs against two composers), the un-re-pinned-reach refusal disabled, and the "the agent settled"
 completion check kept but the growth check dropped. `pack-add.sh --selftest` was shown to fail the
@@ -178,6 +184,13 @@ its `--apply` path and both prior-art scripts have not run on the pinned R19 tup
   the negatives). `acceptance-route.sh` refuses a `PIN_AT_FREEZE…` value and
   names the pin, in both `--print-plan` and real mode. `env.sh` and `preflight.sh`
   both list them.
+- **Not pins — the run's own three reads.** `RF1_RECEIPT`, `RF1_HISTORY` and
+  `RF1_REFS` are this run's own outputs (the accepted response, the post-commit
+  history read and the admitted-live-refs read), so `env.sh` defaults them into
+  `$RF1_RUN` under the accepted run's names rather than to a placeholder, and
+  `RF1_OUTCOME_OUT` names the gate's document. Override them if the freeze-day
+  reads land elsewhere; a read the run did not write is refused with exit 2
+  naming the file, and the committed accepted vector is never read in its place.
 
 ## Decisions outstanding (owner / Lead)
 
@@ -217,9 +230,14 @@ its `--apply` path and both prior-art scripts have not run on the pinned R19 tup
    is the runnable A.1/A.2/A.3 runner: it builds and prints the exact plan as JSON
    (fixture, mode, drive, prompt bytes + `sha256`, tuple, project, steps, receipt
    observables), refuses exit 2 naming the pin while any value it needs is a
-   `PIN_AT_FREEZE…` placeholder, and `--selftest` (16 assertions) proves the argv
-   surface, the exit codes, the JSON plan, the prompt file it sends and that
-   refusal — offline, bash-only, run by `preflight.sh`. [`chat-driver.mjs`](chat-driver.mjs)
+   `PIN_AT_FREEZE…` placeholder, and `--selftest` (24 assertions) proves the argv
+   surface, the exit codes, the JSON plan, the prompt file it sends, that
+   refusal and the post-run gate — offline, bash + python3, run by `preflight.sh`.
+   After the drive a real run no longer prints a "check the observables" line: it runs
+   [`outcome-checks.py`](outcome-checks.py) over **this run's own** three reads
+   (`RF1_RECEIPT`/`RF1_HISTORY`/`RF1_REFS`) and exits with that result — 0 only when all
+   14 booleans are true, 2 when the run wrote no read (naming the file), never falling
+   back to the accepted run's committed vector. [`chat-driver.mjs`](chat-driver.mjs)
    is the committed runner `RF1_CHAT_CMD` names: it attaches over CDP to the
    already-open editor page, types the prompt into `AgentChatComposer` and presses
    the app's own Send anchor, refusing an un-re-pinned pin, no or two composers, a

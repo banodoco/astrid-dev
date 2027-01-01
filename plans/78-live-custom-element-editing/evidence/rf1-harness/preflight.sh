@@ -106,9 +106,12 @@ else
   note "skip  node not on PATH — capture-controller.mjs, page-adapter.mjs and page-driver.mjs unchecked and untested"
 fi
 
-# --- 2b. the acceptance-route runner self-tests (bash only; runs no row) ---
-# A.1/A.2/A.3's runner builds its plan, refuses an un-re-pinned pin and runs no
-# tuple, browser, agent or network in --selftest.
+# --- 2b. the acceptance-route runner self-tests (bash + python3; runs no row) ---
+# A.1/A.2/A.3's runner builds its plan, refuses an un-re-pinned pin, and gates a
+# real run on THIS run's own three reads through `outcome-checks.py`. Its
+# --selftest runs no tuple, browser, agent or network: it drives the gate offline
+# over the committed accepted reads, over a false read, over a missing read and
+# over a drive that fails.
 rt="$(bash "$HERE/acceptance-route.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$rt" | grep -q '^acceptance-route selftest: OK$'; then
   ok "acceptance-route --selftest: $(printf '%s' "$rt" | grep -c '^ok ') assertions"
