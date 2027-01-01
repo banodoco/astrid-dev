@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import sys
@@ -22,7 +23,7 @@ PLAN = HERE.parent
 TASKS_MD = PLAN / "tasks.md"
 INPUTS_MD = PLAN / "inputs.md"
 LANES_MARKER = "integration and not opt_in and not app_checkout"
-PLAN_BRANCH = "release/18/plan-91"
+PLAN_BRANCH = "release/19/plan-91"
 KINDS = ("env", "stale-test", "retired", "redundant", "product-bug", "flaky", "unknown")
 MODES = ("fix", "diagnose")
 # The one-line bar as the plan states it (inputs.md, Release 18 decision; restated in the agent-green brief).
@@ -289,7 +290,7 @@ def build_prompt(card: dict, *, worktree: str = "<worktree>", attempt: int = 1, 
     wt = str(worktree)
     values = dict(
         card=card["card"], attempt=attempt, goal=card["goal"].strip(), worktree=wt, worktree_q=shlex.quote(wt),
-        worktree_env_q=shlex.quote(wt + ".env"), plan_branch=PLAN_BRANCH,
+        worktree_env_q=shlex.quote(wt + ".env"), plan_branch=os.environ.get("AG_PLAN_BRANCH") or PLAN_BRANCH,
         ids_block="\n".join(ids_lines), cause=card["cause"].strip(), kind=card["kind"],
         evidence_block=("\nEvidence so far:\n\n```\n" + card["evidence"].strip() + "\n```\n") if card.get("evidence")
         else "",
