@@ -31,16 +31,21 @@ export RF1_TIMELINE="${RF1_TIMELINE:-small1}"
 export RF1_SEED_TXN="${RF1_SEED_TXN:-txn-1957160531d742acafeaf7b76ea1ccc1}"
 export RF1_PACK_PID="${RF1_PACK_PID:-554}"
 
-# --- page adapter (run-sheet A.1/A.2/A.4; `RF1_PAGE_CMD`) ---
+# --- page adapter and driver (run-sheet A.1/A.2/A.4; `RF1_PAGE_CMD`) ---
 # The capture controller drives its page adapter as a command, once per call:
 #   <cmd> marker | <cmd> seek <seconds> | <cmd> still <seconds> <outfile>
-# The adapter itself is committed (`page-adapter.mjs`); what the freeze day has
-# to supply is only its reach into the already-open editor page -- the driver
-# module below, and (inside that module) the page URL, CDP port and selector.
-# The adapter refuses a `PIN_AT_FREEZE…` value rather than importing it, so an
-# un-re-pinned host fails loudly instead of obscurely.
-export RF1_PAGE_DRIVER="${RF1_PAGE_DRIVER:-PIN_AT_FREEZE_module_exporting_openPage}"
+# Both are committed: `page-adapter.mjs` is that command and `page-driver.mjs`
+# is the `openPage()` module behind it, over the browser's DevTools Protocol.
+# What the freeze day supplies is the driver's reach into the already-open
+# editor page -- the CDP endpoint, the page URL and the playhead expression --
+# not the module. The driver refuses a `PIN_AT_FREEZE…` value rather than
+# guessing a page, so an un-re-pinned host fails loudly instead of obscurely.
+RF1_HARNESS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export RF1_HARNESS_DIR
+export RF1_PAGE_DRIVER="${RF1_PAGE_DRIVER:-$RF1_HARNESS_DIR/page-driver.mjs}"
 export RF1_EDITOR_URL="${RF1_EDITOR_URL:-PIN_AT_FREEZE_open_editor_page_url}"
+export RF1_CDP_URL="${RF1_CDP_URL:-PIN_AT_FREEZE_browser_cdp_http_endpoint}"
+export RF1_SEEK_JS="${RF1_SEEK_JS:-PIN_AT_FREEZE_js_expression_with___RF1_T__}"
 
 # --- motion pack pin (run-sheet A.0b; LE-2(b)) ---
 export RF1_PACK_REPO="${RF1_PACK_REPO:-https://github.com/banodoco/poms_packs}"

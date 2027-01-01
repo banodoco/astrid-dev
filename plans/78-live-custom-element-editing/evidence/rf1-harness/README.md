@@ -26,9 +26,11 @@ plans/78-live-custom-element-editing/evidence/rf1-harness/preflight.sh
 ```
 
 Offline, `$0` CPU, executes nothing on a tuple: it parses every shell artifact, syntax-checks
-`capture-controller.mjs` and `page-adapter.mjs`, runs the controller's `--selftest` (the routes
-against a stub page on an ephemeral `127.0.0.1` port — loopback only, no browser, no capture),
-runs the adapter's `--selftest`, drives the controller through the adapter
+`capture-controller.mjs`, `page-adapter.mjs` and `page-driver.mjs`, runs the controller's
+`--selftest` (the routes against a stub page on an ephemeral `127.0.0.1` port — loopback only,
+no browser, no capture), runs the adapter's and the driver's `--selftest`, starts the driver's
+stub CDP endpoint (loopback only, no browser) and runs the committed adapter *through* the
+committed driver against it, drives the controller through the adapter
 (`--selftest --page-cmd 'node page-adapter.mjs --stub'`) so the `RF1_PAGE_CMD` path `--serve`
 depends on is exercised, compiles and spec-checks all three fixtures, confirms the prompt is
 present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
@@ -41,17 +43,19 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
 | A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins |
 | A.0b pack add | [`install.sh`](install.sh) | stack command environment printed; the `packs add` argv stays `PIN AT FREEZE` (run-sheet A.0b / `LE-2(b)`) |
-| A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; what no committed source fixes is the driver that reaches the open editor page, so `--serve` refuses rather than guessing when none is given |
+| A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; its driver is [`page-driver.mjs`](page-driver.mjs), and what no committed source fixes is that driver's reach into the open editor page, so `--serve` refuses rather than guessing when none is given |
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
+| A.1/A.2/A.4 page driver (`RF1_PAGE_DRIVER`) | [`page-driver.mjs`](page-driver.mjs) | the committed `openPage()` module the adapter imports: attaches over the browser's DevTools Protocol, `/json/list` only (never launches a page — the one-page rule), marker = the CDP target id (stable across calls without reading the editor DOM), seek from `$RF1_SEEK_JS`, still from `Page.captureScreenshot`. `--selftest` (14 assertions) proves it against the `--stub-server` CDP endpoint offline; `preflight.sh` then runs the committed adapter through it. `env.sh` defaults `RF1_PAGE_DRIVER` to it; real mode refuses an un-re-pinned `$RF1_CDP_URL`/`$RF1_SEEK_JS` |
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runner; invocation `PIN AT FREEZE` (run9 `w1-online.sh`) |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 16 checks green
-(5 `bash -n`, two `node --check`, `capture-controller --selftest` (6 assertions),
-`page-adapter --selftest` (12 assertions), the `capture-controller ↔ page-adapter` contract
-(10 assertions), `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`).
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 19 checks green
+(5 `bash -n`, three `node --check`, `capture-controller --selftest` (6 assertions),
+`page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions), the
+`capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
+contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`).
 
 ## Prior art to adapt at freeze
 
@@ -84,6 +88,10 @@ have not run on the pinned R19 tuple.
   ([run-sheet §"Pinned R19 tuple"](../../../../releases/19/evidence/molten-witness-run-sheet.md)).
 - `RF1_PACK_PID` — the pack-host PID for the pause window (report-small.md
   §"Files, PIDs, ports"; recorded as `554`).
+- `RF1_CDP_URL`, `RF1_EDITOR_URL`, `RF1_SEEK_JS` — the committed driver's reach
+  into the open editor page: the CDP endpoint, the page URL, and the playhead
+  expression containing the literal `__RF1_T__` (report-small.md §"Visual
+  retakes"; the driver refuses a `PIN_AT_FREEZE…` value).
 
 ## Decisions outstanding (owner / Lead)
 
@@ -104,18 +112,29 @@ have not run on the pinned R19 tuple.
    `<cmd> marker | seek <seconds> | still <seconds> <file>` interface, its `--stub`
    runs offline, and `preflight.sh` drives the controller through it so the
    `RF1_PAGE_CMD` path is exercised before freeze day rather than first on it. What
-   stays **`PIN AT FREEZE`** is the adapter's *reach* — `$RF1_PAGE_DRIVER` (or
-   `--driver <module>`), the module that attaches to the already-open editor page
-   and therefore fixes the page URL, CDP port and selector — because the run9
+   stays **`PIN AT FREEZE`** is the driver's *reach* — `$RF1_CDP_URL`,
+   `$RF1_EDITOR_URL` and `$RF1_SEEK_JS` (see item 4 below), which fix the page
+   URL, the CDP port and the playhead expression — because the run9
    controller is machine-local and no committed source fixes those
    ([report-small.md §"Visual retakes"](../live-proof-final/report-small.md)).
    `--serve` exits 2 naming the pin rather than guessing, and the adapter refuses an
    un-re-pinned `PIN_AT_FREEZE…` value so a half-re-pinned host fails loudly.
-   Run-sheet A.4 reconciles the driver with the run9 controller at freeze. Self-testing
+   Run-sheet A.4 reconciles the driver's reach with the run9 controller at freeze. Self-testing
    the routes here is prep, not proof: nothing in this directory has run on the
    pinned R19 tuple, and no still it writes is a tuple result.
 3. **Chat-agent run.** Recorded `re-run when Codex returns`, not substituted
    (run-sheet A.5).
+4. **Page driver — committed.** [`page-driver.mjs`](page-driver.mjs) implements the
+   `openPage() -> { marker, seek(t), still(t, file) }` interface `page-adapter.mjs`
+   declares, over the browser's DevTools Protocol, and `env.sh` now defaults
+   `RF1_PAGE_DRIVER` to it. It attaches to the page already open (`/json/list`
+   only) and never launches one; the marker is the CDP target id, so it is stable
+   across calls without reading the editor DOM. `--selftest` (14 assertions)
+   proves it against the offline `--stub-server` endpoint, and `preflight.sh`
+   runs the committed adapter *through* it. What stays `PIN AT FREEZE` is the
+   driver's reach — `$RF1_CDP_URL`, `$RF1_EDITOR_URL` and the playhead
+   expression `$RF1_SEEK_JS`. The client needs a global `WebSocket`
+   (Node >= 20.10) and the driver refuses loudly without one.
 
 ## What this does not do
 
