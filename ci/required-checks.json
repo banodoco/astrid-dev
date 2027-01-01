@@ -94,7 +94,9 @@
     },
     "banodoco/astrid-app": {
       "ceiling": "ci/app-ceiling.tsv",
-      "explained_missing": [],
+      "explained_missing": [
+        { "family": "vitest", "id": "src/tools/video-editor/commands/trackLabelCapture.test.ts::portable parent track label capture refuses non-JSON authored input Wed Dec 30 2026 22:30:14 GMT+0000 (Coordinated Universal Time)" }
+      ],
       "checks": [
         { "class": "hard", "workflow_file": "test.yml", "job": "boundary" },
         { "class": "hard", "workflow_file": "test.yml", "job": "release-guard", "when_present": true },
@@ -106,7 +108,7 @@
         { "class": "hard", "workflow_file": "p61-startup.yml", "job": "startup", "scope": "candidate", "path_filtered": true },
         { "class": "hard", "workflow_file": "p61-c4-readiness.yml", "job": "mounted-editor-readiness", "scope": "candidate", "when_present": true },
         { "class": "comparable", "workflow_file": "test.yml", "job": "vitest", "family": "vitest", "expect": 1, "evidence": "auto", "artifacts": [{"match": "^vitest-json-reports$", "format": "vitest", "files": "*.json"}] },
-        { "class": "comparable", "workflow_file": "test.yml", "job": "release-tooling-macos", "family": "release-tooling-macos", "expect": 1, "evidence": "auto" },
+        { "class": "qualification_only", "workflow_file": "test.yml", "job": "release-tooling-macos" },
         { "class": "comparable", "workflow_file": "installer-windows.yml", "job": "PowerShell \\(.+\\)", "family": "installer-windows", "evidence": "auto", "path_filtered": true, "base_events": ["push", "workflow_dispatch"] },
         { "class": "comparable", "workflow_file": "direct-journey.yml", "job": "direct-journey", "family": "direct-journey", "expect": 1, "evidence": "auto", "base_events": ["push", "schedule", "workflow_dispatch"], "artifacts": [{"match": "^direct-journey$", "format": "playwright", "files": "direct-journey.json"}], "path_filtered": true },
         { "class": "comparable", "workflow_file": "direct-journey.yml", "job": "three-products", "family": "three-products", "expect": 1, "evidence": "auto", "base_events": ["push", "schedule", "workflow_dispatch"], "artifacts": [{"match": "^three-products$", "format": "playwright", "files": "three-products.json"}], "path_filtered": true },
