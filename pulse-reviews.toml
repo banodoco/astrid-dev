@@ -18,6 +18,7 @@ worker_boards = [
 ]
 session = "i-0329d7a543e566939"
 generation = 1
+schedule_ids = ["8f25e387ea6d"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -29,6 +30,7 @@ board_run = "r19-portable-generation"
 board = "banodoco/astrid-dev#4080"
 session = "i-0eb425a4bb5107795"
 generation = 1
+schedule_ids = ["74546b40fd70"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -40,6 +42,7 @@ board_run = "r19-timeline-integration"
 board = "banodoco/astrid-dev#4076"
 session = "i-0696339a7844f2720"
 generation = 1
+schedule_ids = ["3a9364cd18e2"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -51,6 +54,7 @@ board_run = "r18-agent-green"
 board = "banodoco/astrid-dev#4418"
 session = "i-0f5ba4fcf5c3b74ef"
 generation = 1
+schedule_ids = ["2981a61aa155"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -62,6 +66,7 @@ board_run = "r18-fixes"
 board = "banodoco/astrid-dev#4423"
 session = "i-08f6c995931bfd254"
 generation = 1
+schedule_ids = ["18240db9b3d3"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -73,6 +78,7 @@ board_run = "r19-open-h3"
 board = "banodoco/astrid-dev#5678"
 session = "i-0f147bffe8386d24d"
 generation = 1
+schedule_ids = ["514d901d7696"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -84,6 +90,7 @@ board_run = "r19-generation-speed"
 board = "banodoco/astrid-dev#5142"
 session = "i-0627caedc828adbd0"
 generation = 1
+schedule_ids = ["981b3ac8607d"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -95,6 +102,7 @@ board_run = "r19-molten-workspace"
 board = "banodoco/astrid-dev#5141"
 session = "i-02d458b8c1d60c97f"
 generation = 1
+schedule_ids = ["988288f42f38"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 reports_to = "release-19-lead"
 
@@ -105,5 +113,6 @@ run = "release-19"
 board = "banodoco/astrid-dev#5140"
 session = "i-0b14f04d43a20cdaf"
 generation = 1
+schedule_ids = ["8f677e175635"]
 trusted = ["astrid-worker-c954b8f9[bot]"]
 root = true
