@@ -1,0 +1,45 @@
+TAP version 13
+# Subtest: TF-5 three fixtures: one gate
+    # Subtest: the three fixtures, each run under concurrent polls and imports
+    ok 1 - the three fixtures, each run under concurrent polls and imports
+      ---
+      duration_ms: 355840.282455
+      type: 'test'
+      ...
+    # Subtest: WAL backlog and oldest-reader age, read off a real astrid-runtime store
+    ok 2 - WAL backlog and oldest-reader age, read off a real astrid-runtime store
+      ---
+      duration_ms: 3557.243228
+      type: 'test'
+      ...
+    # TF-5 WAL: venued 7bc42ec217d418ed53341909b9172c4e6f201110 (wal, sqlite 3.45.1, autocheckpoint 1000 pages); WAL idle 1577992 B -> 31180192 B with the reader open (backlog 29602200 B, 7185 frames); checkpoint with the reader {"busy":0,"log_frames":7568,"checkpointed_frames":383}, a second pass {"busy":0,"log_frames":7568,"checkpointed_frames":383}; after release {"busy":0,"log_frames":7568,"checkpointed_frames":7568}; oldest reader 1510.5 ms
+    1..2
+ok 1 - TF-5 three fixtures: one gate
+  ---
+  duration_ms: 363032.365576
+  type: 'test'
+  ...
+# TF-5 tf5-scene-inline run 0: usable 37446 ms (D1 3000 / TF-3 13240), quiet 2797 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 9.5/7.9 ms, walk 1+1 pages 7c/7r of 7 in 9.9+9.6 ms; seek 78 ms reached=true; edit movedBy 40.5, 1 commit(s) of 4483 B (ceiling 1048576) after 4452 ms, save "saved"→"saving"/refused; rig 13 polls (0 failed, median 250 ms), 3 imports (0 failed)
+# TF-5 tf5-scene-inline run 1: usable 13184 ms (D1 3000 / TF-3 13240), quiet 2891 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 11.2/7.9 ms, walk 1+1 pages 7c/7r of 7 in 7.4+7.4 ms; seek 99 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 39 polls (0 failed, median 12 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-inline run 2: usable 13324 ms (D1 3000 / TF-3 13240), quiet 2787 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 8.1/7.0 ms, walk 1+1 pages 7c/7r of 7 in 8.3+7.5 ms; seek 82 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 13 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-inline run 3: usable 13483 ms (D1 3000 / TF-3 13240), quiet 2841 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 7.9/7.8 ms, walk 1+1 pages 7c/7r of 7 in 7.4+12.5 ms; seek 93 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 13 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-inline run 4: usable 13314 ms (D1 3000 / TF-3 13240), quiet 2764 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 7.8/7.3 ms, walk 1+1 pages 7c/7r of 7 in 8.3+7.3 ms; seek 87 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 11 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-ref run 0: usable 13133 ms (D1 3000 / TF-3 13240), quiet 2587 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 9.0/7.0 ms, walk 1+1 pages 7c/7r of 7 in 7.7+8.3 ms; seek 101 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 11.5 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-ref run 1: usable 13566 ms (D1 3000 / TF-3 13240), quiet 2710 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 7.1/9.7 ms, walk 1+1 pages 7c/7r of 7 in 7.9+7.1 ms; seek 83 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 11 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-ref run 2: usable 12927 ms (D1 3000 / TF-3 13240), quiet 2593 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 7.1/7.1 ms, walk 1+1 pages 7c/7r of 7 in 7.6+6.5 ms; seek 73 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 11 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-ref run 3: usable 12835 ms (D1 3000 / TF-3 13240), quiet 2518 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 7.2/7.5 ms, walk 1+1 pages 7c/7r of 7 in 9.9+7.5 ms; seek 76 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 12 ms), 10 imports (0 failed)
+# TF-5 tf5-scene-ref run 4: usable 13537 ms (D1 3000 / TF-3 13240), quiet 2447 ms (D1 1000 / TF-3 2060); history poll 1c/1r in 7.3/7.8 ms, walk 1+1 pages 7c/7r of 7 in 7.2+8.1 ms; seek 96 ms reached=true; edit movedBy 40.5, 0 commit(s) of 0 B (ceiling 1048576) after null ms, save "not-saved"→"not-saved"/refused; rig 40 polls (0 failed, median 11 ms), 10 imports (0 failed)
+# TF-5 manifest: /tmp/tf5-fixtures.json
+# TF-5 row tf5-scene-inline: {"runs":5,"expectedDepth":7,"medianUsableMs":13324,"usableSpreadMs":24262,"medianQuietMs":2797,"quietSpreadMs":127,"medianSeekMs":87,"seeksReached":5,"history":{"readCommitsMs":8.1,"readRevisionsMs":7.8,"walkMs":15.8,"walkPages":2,"walkItems":14,"walkItemsExpected":14,"walkComplete":true},"edit":{"commits":[1,0,0,0,0],"commitsSent":1,"medianUntilCommitMs":4452,"movedBy":[40.5,40.5,40.5,40.5,40.5],"medianWireBytes":0,"maxWireBytes":4483,"overRuntimeCeiling":[false,false,false,false,false],"saveStatusAfter":["saving","not-saved"],"saveBarAfter":["refused"]},"medianPollMs":13,"totalPolls":172,"totalImports":43,"d1":{"usable":{"timeMs":3000,"figureMs":13324,"met":false,"tf3Ms":13240},"quiet":{"timeMs":1000,"figureMs":2797,"met":false,"tf3Ms":2060},"seek":{"timeMs":300,"figureMs":87,"met":true,"upperBoundMs":1000,"tf3Ms":1050}}}
+# TF-5 row tf5-scene-ref: {"runs":5,"expectedDepth":7,"medianUsableMs":13133,"usableSpreadMs":731,"medianQuietMs":2587,"quietSpreadMs":263,"medianSeekMs":83,"seeksReached":5,"history":{"readCommitsMs":7.2,"readRevisionsMs":7.5,"walkMs":15.3,"walkPages":2,"walkItems":14,"walkItemsExpected":14,"walkComplete":true},"edit":{"commits":[0,0,0,0,0],"commitsSent":0,"medianUntilCommitMs":null,"movedBy":[40.5,40.5,40.5,40.5,40.5],"medianWireBytes":0,"maxWireBytes":0,"overRuntimeCeiling":[false,false,false,false,false],"saveStatusAfter":["not-saved"],"saveBarAfter":["refused"]},"medianPollMs":11,"totalPolls":200,"totalImports":50,"d1":{"usable":{"timeMs":3000,"figureMs":13133,"met":false,"tf3Ms":13240},"quiet":{"timeMs":1000,"figureMs":2587,"met":false,"tf3Ms":2060},"seek":{"timeMs":300,"figureMs":83,"met":true,"upperBoundMs":1000,"tf3Ms":1050}}}
+# TF-5 row wal-backlog-and-oldest-reader-age: "measured"
+1..1
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 364041.108722
+EXIT=0
