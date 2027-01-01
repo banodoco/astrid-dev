@@ -50,7 +50,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | Run-sheet row | Artifact | State |
 | --- | --- | --- |
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
-| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins, then compares the checkout's committed `public/install-manifest.json` with the pinned Agent and Runtime — `pin.mjs --check` prints the manifest's own pins and compares them to nothing, so the row's "three commits match the tuple" observable is checked here. `--selftest` (47 assertions, offline) drives the real `--apply` path with `git`/`node` stubbed on a prepended PATH and proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the tuple's three heads (`RF1_APP`, `RF1_AGENT`, `RF1_RUNTIME`), the stack path `RF1_STACK`, and the A.0b pack-add argv |
+| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins, then compares the checkout's committed `public/install-manifest.json` with the pinned Agent and Runtime — `pin.mjs --check` prints the manifest's own pins and compares them to nothing, so the row's "three commits match the tuple" observable is checked here. `--selftest` (47 assertions, offline) drives the real `--apply` path with `git`/`node` stubbed on a prepended PATH — under the interpreter running the self-test, by path, so a stub PATH without `bash` on it cannot fail the scenario for the wrong reason — and proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the tuple's three heads (`RF1_APP`, `RF1_AGENT`, `RF1_RUNTIME`), the stack path `RF1_STACK`, and the A.0b pack-add argv |
 | A.0b pack add | [`pack-add.sh`](pack-add.sh) | runnable runner for the row's own observable: it records the Runtime's identity as (pid, start time), runs the committed `packs add` argv, then requires the same Runtime identity (no restart), the pinned `pack-tree-v1` digest — called from the tuple's own `astrid/core/pack/identity.py:pack_digest`, never recomputed here — and `.group.json` `admissions` plus `refresh: null`. `--dry-run` prints the sequence, `--apply` refuses placeholder pins, `--selftest` (8 assertions, offline) proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the Runtime pid (`RF1_RUNTIME_PID`/`RF1_RUNTIME_PID_FILE`) and the stack path |
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; its driver is [`page-driver.mjs`](page-driver.mjs), and what no committed source fixes is that driver's reach into the open editor page, so `--serve` refuses rather than guessing when none is given |
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
@@ -59,7 +59,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (15 assertions, bash-only, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | the runnable wrapper `<window-id> <command…>` of [report-small.md §"Pause windows"](../live-proof-final/report-small.md), with its three freeze-day hazards removed: the pack host is identified as **(pid, start time)** (`/proc/<pid>/stat` field 22, the same record [`pack-add.sh`](pack-add.sh) uses) and a pid whose identity does not match the pin is refused before any signal, so a stale or recycled pid cannot be stopped; CONT runs on every path (command failure, `timeout` cap, signal, wrapper exit) and the wrapper then asserts the host is **not** in state `T`, failing non-zero under `resumed_after_window` if it is; the watchdog is killed and joined as soon as the window closes, so a short command costs no dead time. `--selftest` (34 assertions, offline, run by `preflight.sh`) drives its real STOP/CONT path on a scratch `sleep` child of its own — stopped inside the window, running after it — and covers the refusals (an un-re-pinned or dead pin, a recycled pid), a command that overruns the cap, a command that fails, a target that does not come back, and the log's window id/pre-state/post-state. **`PIN AT FREEZE`:** the pack host's identity — `RF1_PACK_PID` (recorded as `554`; or `RF1_PACK_PID_FILE`) and `RF1_PACK_PID_START` — plus the owner/Lead permission rule for SIGSTOP of the pack host (report-small.md §"Open items" item 1) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
-| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
+| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs. `--selftest` (16 assertions, offline, run by `preflight.sh`) drives every finding in its `check()` with a mutant plan and the CLI with a mutant spec, so a check that cannot fire — or one that raised instead of reporting: the empty-plan finding was unreachable behind an `IndexError`, and a spec naming zero clips or shots died in `build_plan` before any finding — fails the self-test |
 
 Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 28 checks green
 (6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
@@ -68,7 +68,8 @@ Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, 
 `pack-add --selftest` (8 assertions, the A.0b checks), `window.sh --selftest` (34 assertions, the
 A.2/A.3 pause window), `install.sh --selftest` (47 assertions, the A.0a install checks), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
-contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
+contract, `generate-fixtures --selftest` (16 assertions, the A.1/A.3 spec checks), three
+`spec check: OK`, prompt non-empty, `install.sh --dry-run`,
 `pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
 digest seam is the tuple's own `pack_digest`).
 `acceptance-route.sh --selftest` was then shown to fail (exit 1, naming the assertion) on a
@@ -86,7 +87,42 @@ naming its scenario, while the unmutated copy stays green. `install.sh --selftes
 the same way on three `/tmp` copies — the manifest-vs-tuple comparison deleted (`manifest-agent`,
 `manifest-runtime`), the launcher-executable assertion forced green (`launcher-missing`,
 `launcher-noexec`), and the 40-hex SHA loop deleted (`placeholder`, `short-sha`) — each naming its
-scenario, while the unmutated copy stays green.
+scenario, while the unmutated copy stays green. `generate-fixtures.py --selftest` was shown to fail
+the same way on three `/tmp` copies — `check()` returning no findings (`clips-spec-says`,
+`produced-no-clips`), the empty-plan guard removed so the check raises `IndexError`
+(`produced-no-clips`), and the CLI returning 0 after printing its `FAIL:` lines
+(`cli-self-disagreeing-spec`, `cli-clips-zero`) — each naming its scenario, while the unmutated copy
+stays green. `capture-controller.mjs --selftest`, `page-adapter.mjs --selftest` and
+`page-driver.mjs --selftest` were shown to fail the same way on nine `/tmp` copies — three each —
+and `preflight.sh` itself was shown to fail (exit 1, naming the check that caught it) on three
+mutated copies of this directory, so the runner is not a check that cannot fail either.
+
+Three of those mutants found a check that could not fire, or could not pass on a valid host, and
+all three were repaired at source and re-audited (1 Jan 2027):
+
+- **A.4's sample list was checked against itself.** `after writes … incl. after-11.0.png` built its
+  expectation from `AFTER_SAMPLES_RF1`, the same constant the `/capture` route writes from, so
+  removing A.4's 11.0 s still left the self-test green (`after writes 7 PNGs …` — the row's whole
+  observable). The assertion now compares the written files with the recorded run9 lists re-stated
+  as literals (`RECORDED_BEFORE_SAMPLES`, `RECORDED_AFTER_SAMPLES_RF1`); the mutant now fails
+  `capture-controller --selftest` and the two `RF1_PAGE_CMD` checks.
+- **`still()` never proved it sought before it captured.** `still() seeks before it captures and
+  captures once` read `state.seeks.at(-1) === 11`, which the explicit `seek(11)` just above it
+  already satisfied, so a `still()` that dropped its `Runtime.evaluate` and captured whatever frame
+  was current stayed green — the A.1/A.4 still would not be the still it claims. The check now
+  counts the seeks inside the `still()` call.
+- **A.0a's absent-tool scenario could not pass under the system bash.** `run_apply` runs the
+  subject with `PATH=$NOBIN`, which has no `bash` on it — that is how the scenario makes `node`
+  absent — and bash before 5.3 resolves a bare command name through that new PATH, so the literal
+  `PATH=$NOBIN bash install.sh --apply` died with 127 before the tool loop ran, so only the two
+  `no-node` assertions failed (`install.sh selftest: 45 assertions, 2 bad`) — **only under
+  `/usr/bin/bash` (5.2.21)**, the interpreter `#!/usr/bin/env bash` selects, i.e. exactly the
+  `./rf1-harness/preflight.sh` invocation the run-sheet names; it passed under bash 5.3. The
+  subject now always runs under the interpreter already running the self-test, by path (`$BASH`),
+  so the scenario tests the tool loop and not the caller's PATH. Proved on both interpreters (`/usr/bin/bash` 5.2.21 and bash 5.3:
+  `install.sh selftest: 47 assertions, 0 bad`, and `preflight.sh` → `preflight: OK — 28 checks
+  green` under each), and by two `/tmp` mutants — the tool loop no longer requiring `node`, and the
+  refusal disabled — each failing both `no-node` assertions by name on 5.2.21.
 
 ## Prior art to adapt at freeze
 
@@ -110,8 +146,9 @@ two runnable pieces of the same shape, which the freeze-day commands adapt rathe
   seed 4 clips/1 shot/0.768 s, moderate 40/3/149.8 s, heavy 136/8/479.8 s, all `spec check: OK`).
 
 Both were proven on the Plan 77 stack, **not** on the pinned R19 tuple: adapting them is prep, not proof. The
-adapted fixture generator has run only its offline `--plan` check; its `--apply` path and both prior-art scripts
-have not run on the pinned R19 tuple.
+adapted fixture generator has run only its offline `--plan` check and its `--selftest` — which prove the spec,
+the plan arithmetic and the counts, not that the fixture it builds matches the recorded run's per-clip geometry;
+its `--apply` path and both prior-art scripts have not run on the pinned R19 tuple.
 
 ## Pins to set at freeze
 

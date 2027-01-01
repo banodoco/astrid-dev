@@ -84,7 +84,16 @@ st_cleanup() {
 selftest() {
   local TMP BIN NOBIN SELF STACK APP_SHA AGENT RUNTIME OTHER
   local s_app s_agent s_runtime s_head s_manifest_agent s_manifest_runtime
-  local s_launcher s_node_rc s_git_rc s_tools RUN_RC rc t
+  local s_launcher s_node_rc s_git_rc s_tools RUN_RC rc t BASH_BIN
+
+  # The subject (`--apply`, `--dry-run`, an unknown flag) always runs under the
+  # interpreter already running this self-test, by path. `run_apply` gives the
+  # subject a PATH with no `bash` on it (the absent-tool scenario), and bash
+  # before 5.3 resolves a bare command name through that new PATH, so a literal
+  # `PATH=$NOBIN bash ...` dies with 127 on the system bash (5.2) and turns a
+  # real refusal into a check that can never pass.
+  BASH_BIN="${BASH:-}"
+  [ -n "$BASH_BIN" ] || BASH_BIN="$(command -v bash)"
 
   TMP="$(mktemp -d)"
   ST_TMP="$TMP"
@@ -177,7 +186,7 @@ STUBEOF
       RF1_APP="$s_app" RF1_AGENT="$s_agent" RF1_RUNTIME="$s_runtime" \
       RF1_APP_REPO="https://stub.invalid/astrid-app.git" RF1_STACK="$STACK" \
       RF1_STACK_LAUNCHER=sl1-launcher RF1_APP_DIR="${2:-$TMP/$1/app}" \
-      PATH="$s_tools" bash "$SELF" --apply >"$TMP/$1.log" 2>&1 || rc=$?
+      PATH="$s_tools" "$BASH_BIN" "$SELF" --apply >"$TMP/$1.log" 2>&1 || rc=$?
     RUN_RC="$rc"
   }
 
@@ -301,14 +310,14 @@ STUBEOF
 
   # (l) a flag it does not know.
   rc=0
-  bash "$SELF" --bogus >"$TMP/badflag.log" 2>&1 || rc=$?
+  "$BASH_BIN" "$SELF" --bogus >"$TMP/badflag.log" 2>&1 || rc=$?
   assert_is badflag "an unknown flag exits 2" [ "$rc" -eq 2 ]
   assert_is badflag "it prints the usage" grep -q 'usage: install.sh' "$TMP/badflag.log"
 
   # (m) --dry-run runs nothing: no git, no node, no launcher, no tuple needed.
   rc=0
   STUB_LOG="$TMP/dry.argv" PATH="$BIN:$PATH" RF1_APP_DIR="$TMP/dry/app" \
-    bash "$SELF" --dry-run >"$TMP/dry.log" 2>&1 || rc=$?
+    "$BASH_BIN" "$SELF" --dry-run >"$TMP/dry.log" 2>&1 || rc=$?
   assert_is dry-run "--dry-run exits 0 with un-re-pinned pins" [ "$rc" -eq 0 ]
   assert_is dry-run "--dry-run invokes nothing (no git, no node, no launcher)" [ ! -e "$TMP/dry.argv" ]
   assert_is dry-run "--dry-run still prints the A.0a sequence" grep -q 'A.0a — isolated install' "$TMP/dry.log"
