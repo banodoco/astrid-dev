@@ -10,7 +10,7 @@
 
 **Estimate:** About 6 engineering days for the measuring half, starting with moving the playhead. The fixing half is written and estimated only once the measurement has ranked the costs; no figure is set for it in advance.
 
-**Waiting on:** `TF-5` single-session re-measure and `R` review in [timeline-integration](../../releases/19/briefs/timeline-integration.md) (`TF-4.1`–`TF-4.9` closed; `TF-0` moved to [Release 20](../../releases/20.md)).
+**Waiting on:** the astrid-app `release/19/plan-86` integration into `release/19/main`. The `R` review round is closed (`R1.1`-`R1.3` corrected; [#6976](https://github.com/banodoco/astrid-dev/pull/6976)); `TF-0` is carried to [Release 20](../../releases/20.md) (owner, 29 Dec 2026).
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 
