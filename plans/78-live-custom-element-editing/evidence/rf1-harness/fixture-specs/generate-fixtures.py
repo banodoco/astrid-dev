@@ -61,11 +61,16 @@ SPEC_FILES = {"moderate": "moderate.json", "heavy": "heavy.json", "seed": "moder
 def load_spec(fixture: str) -> dict:
     path = HERE / SPEC_FILES[fixture]
     spec = json.loads(path.read_text())
+    # The fixture's own id travels with its spec: it is what keeps one fixture's
+    # commit key apart from another's (`fixture_key`), so two fixtures applied to
+    # the same project and timeline cannot silently become one.
+    spec["fixture_id"] = fixture
     if fixture == "seed":
         seed = dict(spec["seed"])
         seed.setdefault("name", spec["name"])
         seed.setdefault("timeline", spec["timeline"])
         seed.setdefault("shots", 1)  # fixture-specs/README: seed = 4 clips, 1 shot
+        seed["fixture_id"] = fixture
         return seed
     return spec
 
@@ -95,6 +100,7 @@ def build_plan(spec: dict, tracks: int = TRACKS) -> dict:
             )
     return {
         "fixture": spec.get("name"),
+        "fixture_id": spec.get("fixture_id"),
         "timeline": spec.get("timeline"),
         "clips": clips,
         "shots": shots,
@@ -168,6 +174,20 @@ def print_plan(plan: dict) -> None:
               "{track}  shot {shot}".format(**c))
 
 
+def fixture_key(plan: dict, project: str, timeline: str) -> str:
+    """The fixture commit's idempotency key — one fixture, one key.
+
+    `Timeline.commit` replays an acknowledged keyed commit without re-evaluating
+    the function passed to it (`commit()` -> `sync.resolve_acknowledged`), so a
+    key two fixtures share would silently land the first and skip the second:
+    run-sheet A.3 runs the heavy fixture first and the moderate one after, on one
+    stack, and the row would then prove the wrong fixture. The fixture's own id
+    is part of the key so a shared key is not reachable.
+    """
+    fixture = plan.get("fixture_id") or plan.get("fixture") or "fixture"
+    return f"{project}-{timeline}-{fixture}-fixture-v1"
+
+
 def apply_plan(plan: dict, project: str, timeline: str) -> int:
     """Create the fixture through the installed Astrid SDK — pinned tuple only."""
     try:
@@ -183,8 +203,8 @@ def apply_plan(plan: dict, project: str, timeline: str) -> int:
             t.add_text(c["label"], at=c["start_seconds"], hold=c["hold_seconds"],
                        track=c["track"], id=c["id"])
 
-    r = tl.commit(seed, label=f"Build {plan['fixture']} fixture",
-                  idempotency_key=f"{project}-{timeline}-fixture-v1")
+    r = tl.commit(seed, label=f"Build {plan.get('fixture_id') or plan['fixture']} fixture",
+                  idempotency_key=fixture_key(plan, project, timeline))
     print("ok", r.get("ok"), "receipt", r.get("receipt", {}).get("receipt_id"),
           "head", r.get("data", {}).get("accepted_revision_id"))
     return 0 if r.get("ok") else 1
@@ -229,6 +249,18 @@ def selftest() -> int:
         p = build_plan(load_spec(fx))
         report(check(p) == [] and (p["clips"], p["shots"]) == (clips, shots),
                f"{fx} spec: consistent, no findings, recorded {clips} clips / {shots} shots")
+
+    # One fixture, one key. `Timeline.commit` replays an acknowledged keyed commit
+    # without re-evaluating its function, so fixtures sharing a key on one
+    # project/timeline would silently collapse into the first one that landed —
+    # run-sheet A.3 orders exactly that sequence on one stack.
+    keys = {fx: fixture_key(build_plan(load_spec(fx)), "le4-small1", "small1")
+            for fx in ("seed", "moderate", "heavy")}
+    report(len(set(keys.values())) == len(keys),
+           "each fixture has its own idempotency key "
+           f"({', '.join(f'{k}={v}' for k, v in sorted(keys.items()))})")
+    report(keys["moderate"] == "le4-small1-small1-moderate-fixture-v1",
+           "the key pins the project, the timeline and the fixture")
 
     reached("clips, spec says", lambda p: p["plan"].append(dict(p["plan"][-1])),
             "one more planned clip than the spec names")
