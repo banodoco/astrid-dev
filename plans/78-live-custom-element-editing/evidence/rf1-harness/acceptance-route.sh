@@ -8,18 +8,18 @@
 #   window.sh W1-online-outcome bash /root/codex/le4/run9/small/w1-online.sh
 # with the negatives from /root/codex/le4/run2/report.md; neither is in the repo.
 #
-# Committed prior art was searched for a mechanism that drives the editor chat
-# composer or the LE-4 acceptance route — `plans/78-live-custom-element-editing/`,
-# `plans/24-liquid-workspace/`, `docs/proposals/`, astrid-app's `scripts/`
-# (incl. `scripts/acceptance/`, `scripts/dev-editor.mjs`) and
-# `evidence/live-proof-final/report-small.md`. There is none: astrid-app has
-# `src/tools/video-editor/components/AgentChat/AgentChatComposer.tsx`, but
-# nothing committed sends it a prompt. So the drive is NOT invented and NOT
-# faked here; it stays behind pins this runner refuses to proceed without —
-#   RF1_CHAT_CMD                the command that drives the editor chat composer
-#   RF1_CHAT_COMPOSER_SELECTOR  the composer element that drive targets
+# The drive is committed: `chat-driver.mjs` (this directory) attaches over CDP to
+# the already-open editor page, types the prompt into `AgentChatComposer` and
+# presses the app's own Send anchor. It re-creates the run9 machine-local
+# `w1-online.sh` step from `report-small.md`; nothing here substitutes the SDK
+# path for the chat route. What the freeze day still supplies is reach
+# (`RF1_CDP_URL`, `RF1_EDITOR_URL`, `RF1_SEEK_JS`) and, only if the tuple moves
+# them, the two committed editor-tour anchor selectors —
+#   RF1_CHAT_CMD                the committed runner (default in env.sh)
+#   RF1_CHAT_COMPOSER_SELECTOR  the composer element it targets
+#   RF1_CHAT_SEND_SELECTOR      the Send control it presses
 #   RF1_SDK_CMD                 the SDK/CLI invocation (A.1's SDK path)
-# — all `PIN AT FREEZE` in env.sh.
+# — the SDK invocation stays `PIN AT FREEZE` in env.sh.
 #
 # This runner builds the exact plan it will take, prints it as JSON, and then
 # refuses (exit 2, naming the pin) while any value it needs is still a
@@ -68,7 +68,8 @@ Options:
   --sdk             drive the SDK/CLI path — recorded, but NOT the acceptance route on its own
 
 Pins (env.sh):
-  RF1_CHAT_CMD, RF1_CHAT_COMPOSER_SELECTOR   the editor chat drive (no committed source drives it)
+  RF1_CHAT_CMD                               the committed chat runner (rf1-harness/chat-driver.mjs)
+  RF1_CHAT_COMPOSER_SELECTOR, RF1_CHAT_SEND_SELECTOR   its composer/Send anchors (committed defaults)
   RF1_SDK_CMD                                the SDK/CLI invocation
   RF1_APP, RF1_AGENT, RF1_RUNTIME            the pinned release/19/main tuple heads
   RF1_CDP_URL, RF1_SEEK_JS, RF1_EDITOR_URL   the page-capture reach (A.1's capture route)
@@ -151,7 +152,10 @@ build_required() {
   REQUIRED=(RF1_APP RF1_AGENT RF1_RUNTIME RF1_RUN RF1_SMALL RF1_TIMELINE \
             RF1_CDP_URL RF1_SEEK_JS RF1_EDITOR_URL)
   case "$MODE" in
-    chat) REQUIRED+=(RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR);;
+    # The chat drive is committed (rf1-harness/chat-driver.mjs) with committed
+    # anchor selectors, so nothing extra is pinned here; the runner still refuses
+    # a host that blanks or hand-edits one of them to a placeholder.
+    chat) REQUIRED+=(RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_CHAT_SEND_SELECTOR);;
     sdk)  REQUIRED+=(RF1_SDK_CMD);;
   esac
 }
@@ -169,8 +173,8 @@ pin_source() {
   case "$1" in
     RF1_APP|RF1_AGENT|RF1_RUNTIME)
       printf '%s' 'run-sheet §"Pinned R19 tuple" — the exact release/19/main heads' ;;
-    RF1_CHAT_CMD|RF1_CHAT_COMPOSER_SELECTOR)
-      printf '%s' 'run-sheet A.1/A.5 + report-small.md §"Files, PIDs, ports" (run9 w1-online.sh) — no committed source drives AgentChatComposer' ;;
+    RF1_CHAT_CMD|RF1_CHAT_COMPOSER_SELECTOR|RF1_CHAT_SEND_SELECTOR)
+      printf '%s' 'rf1-harness/chat-driver.mjs + astrid-app src/tools/video-editor/tour/anchors.ts at release/19/main — committed defaults in env.sh; re-pin only if the freeze tuple moves them' ;;
     RF1_SDK_CMD)
       printf '%s' 'report-small.md §"Files, PIDs, ports" — the run9 CLI/SDK invocation' ;;
     RF1_CDP_URL|RF1_SEEK_JS|RF1_EDITOR_URL)
@@ -299,7 +303,6 @@ selftest() {
     'RF1_CDP_URL=http://127.0.0.1:9222'
     'RF1_SEEK_JS=globalThis.__rf1Seek(__RF1_T__)'
     'RF1_EDITOR_URL=https://127.0.0.1:864/editor?project=le4-small1'
-    'RF1_CHAT_CMD=/bin/true'
     'RF1_CHAT_COMPOSER_SELECTOR=textarea[data-testid="agent-chat-composer"]'
     'RF1_SDK_CMD=/bin/true'
   )
@@ -364,9 +367,10 @@ selftest() {
   check '--selftest with a fixture exits 2' '[ "$rc" = 2 ] && contains "$err" "--selftest takes no fixture"'
 
   run_plain moderate --chat
-  check 'an un-re-pinned chat run exits 2 naming RF1_CHAT_CMD' '[ "$rc" = 2 ] && contains "$err" "RF1_CHAT_CMD"'
+  check 'an un-re-pinned chat run exits 2 naming the pins that remain' \
+    '[ "$rc" = 2 ] && contains "$err" "RF1_CDP_URL" && ! contains "$err" "RF1_CHAT_CMD"'
   check 'the refusal names every un-re-pinned value the chat route needs' \
-    'all_named "$err" RF1_APP RF1_AGENT RF1_RUNTIME RF1_CDP_URL RF1_SEEK_JS RF1_EDITOR_URL RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR'
+    'all_named "$err" RF1_APP RF1_AGENT RF1_RUNTIME RF1_CDP_URL RF1_SEEK_JS RF1_EDITOR_URL'
 
   run_plain heavy --sdk
   check 'an un-re-pinned sdk run exits 2 naming RF1_SDK_CMD (and not the chat pins)' \
@@ -379,6 +383,8 @@ selftest() {
   run_pinned --print-plan moderate --chat
   check 'a fully re-pinned --print-plan run exits 0, emits valid JSON and escapes the selector quotes' \
     '[ "$rc" = 0 ] && json_ok "$dir/out" && contains "$out" "textarea[data-testid=\\\"agent-chat-composer\\\"]"'
+  check 'the chat plan drives the committed runner, not a pin' \
+    'contains "$out" "chat-driver.mjs"'
 
   EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel")
   run_pinned moderate --chat
