@@ -466,7 +466,7 @@ class AdapterDeclaresBoardStatusOwnerAndWaitTests(unittest.TestCase):
         fields = self.record("project:39").fields
         self.assertEqual(fields["Status"], "queued")
         self.assertEqual(fields["Owner"], "Unassigned")
-        self.assertIn("D14", fields["Waiting on"])
+        self.assertIn("Run start", fields["Waiting on"])
         self.assertEqual(self.record("project:148").fields["Status"], "active")
 
     def test_every_declared_field_carries_its_authored_location(self):
