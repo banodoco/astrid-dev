@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# RF.1 harness preflight — offline, `$0` CPU self-check of the A.0–A.5 artifacts.
+#
+# Runs nothing on a tuple: no install, no Runtime, no editor, no pack, no
+# capture, no commit, no network. It proves the harness is intact and prints
+# every value the freeze day must re-pin, so a broken artifact is found before a
+# proof run starts rather than halfway through one.
+#
+# Run it: (a) now, on any host, to check the committed harness, and (b) again on
+# the freeze-day host after re-pinning `env.sh`, before run-sheet step A.0a.
+#
+# Usage: preflight.sh [--quiet]
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+QUIET=0
+[ "${1:-}" = "--quiet" ] && QUIET=1
+
+FAILED=0
+note() { [ "$QUIET" = 1 ] || printf '%s\n' "$*"; }
+ok()   { [ "$QUIET" = 1 ] || printf 'ok    %s\n' "$*"; }
+bad()  { printf 'FAIL  %s\n' "$*"; FAILED=$((FAILED + 1)); }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+note "RF.1 harness preflight — $HERE"
+note
+
+# --- 1. shell artifacts parse (env.sh is sourced by the rest, so check it first) ---
+for s in env.sh install.sh window.sh acceptance-route.sh preflight.sh; do
+  if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
+done
+
+# --- 2. page controller parses ---
+if have node; then
+  if node --check "$HERE/capture-controller.mjs" 2>/dev/null; then ok "node --check capture-controller.mjs"; else bad "node --check capture-controller.mjs"; fi
+else
+  note "skip  node not on PATH — capture-controller.mjs unchecked"
+fi
+
+# --- 3. fixture generator compiles and each spec checks out offline ---
+GEN="$HERE/fixture-specs/generate-fixtures.py"
+if python3 -m py_compile "$GEN" 2>/dev/null; then ok "py_compile fixture-specs/generate-fixtures.py"; else bad "py_compile fixture-specs/generate-fixtures.py"; fi
+for fx in seed moderate heavy; do
+  out="$(python3 "$GEN" --fixture "$fx" --plan 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$out" | grep -q 'spec check: OK'; then
+    ok "fixture --plan $fx: $(printf '%s' "$out" | grep 'spec check: OK' | head -1)"
+  else
+    bad "fixture --plan $fx"; printf '%s\n' "$out" | tail -5
+  fi
+done
+
+# --- 4. the verbatim prompt is present and not empty ---
+if [ -s "$HERE/prompt/le4-prompt.txt" ]; then ok "prompt/le4-prompt.txt ($(wc -c <"$HERE/prompt/le4-prompt.txt") bytes)"; else bad "prompt/le4-prompt.txt missing or empty"; fi
+
+# --- 5. the freeze-day pin list ---
+note
+note "Re-pin on the freeze-day host before A.0a (env.sh):"
+# shellcheck disable=SC1091
+. "$HERE/env.sh"
+for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
+         RF1_SMALL RF1_TIMELINE RF1_SEED_TXN RF1_PACK_PID \
+         RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
+  note "  $v = ${!v-}"
+done
+note
+note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
+note "  install.sh        A.0a install / A.0b pack add"
+note "  acceptance-route.sh A.1/A.2 chat + SDK invocation"
+note "  capture-controller.mjs /seek handler shape (A.4)"
+
+note
+if [ "$FAILED" = 0 ]; then
+  note "preflight: OK — artifacts intact; this is prep, not proof. Pins above are unset/unverified until the freeze tuple exists."
+  exit 0
+fi
+printf 'preflight: %s check(s) FAILED\n' "$FAILED"
+exit 1

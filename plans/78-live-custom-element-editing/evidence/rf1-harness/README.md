@@ -19,10 +19,22 @@ committed evidence does not fix is marked `PIN AT FREEZE` with its source, so
 nothing here reads as a verified result. Reconstructing a value from a committed
 source does not make it observed on the freeze-day tuple.
 
+## Check the harness before a proof run
+
+```bash
+plans/78-live-custom-element-editing/evidence/rf1-harness/preflight.sh
+```
+
+Offline, `$0` CPU, executes nothing on a tuple: it parses every shell artifact, checks
+`capture-controller.mjs`, compiles and spec-checks all three fixtures, confirms the prompt is
+present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
+re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not** a proof result.
+
 ## Run-sheet row → artifact
 
 | Run-sheet row | Artifact | State |
 | --- | --- | --- |
+| harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
 | A.0a isolated install | [`install.sh`](install.sh) | stub — `PIN AT FREEZE` (machine-local `/root/codex/le4/run9/env.sh`) |
 | A.0b pack add | [`install.sh`](install.sh) | parameters pinned from run-sheet A.0b / `LE-2(b)` |
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | route + fixed sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md) |
@@ -30,6 +42,9 @@ source does not make it observed on the freeze-day tuple.
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
+
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 10 checks green
+(4 `bash -n`, `node --check`, `py_compile`, three `spec check: OK`, prompt non-empty).
 
 ## Prior art to adapt at freeze
 
@@ -72,6 +87,9 @@ have not run on the pinned R19 tuple.
    (run-sheet A.5).
 
 ## What this does not do
+
+`preflight.sh` is the same: it validates artifacts and prints pins, and no artifact here has run
+on the pinned R19 tuple.
 
 It does not execute the proof, does not mutate `release/19/main`, does not
 touch `plans/24-liquid-workspace` or the Runtime, and spends nothing. It is
