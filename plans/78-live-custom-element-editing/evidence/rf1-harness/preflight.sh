@@ -158,9 +158,14 @@ else
   bad "install.sh --selftest"; printf '%s\n' "$it" | tail -5
 fi
 
-# --- 3. fixture generator compiles and each spec checks out offline ---
+# --- 3. fixture generator: every spec check proved able to fail, then each spec ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
-if python3 -m py_compile "$GEN" 2>/dev/null; then ok "py_compile fixture-specs/generate-fixtures.py"; else bad "py_compile fixture-specs/generate-fixtures.py"; fi
+gs="$(python3 "$GEN" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$gs" | grep -q '^generate-fixtures selftest: OK$'; then
+  ok "generate-fixtures --selftest: $(printf '%s' "$gs" | grep -c '^ok    ') assertions (A.1/A.3 spec checks)"
+else
+  bad "generate-fixtures --selftest"; printf '%s\n' "$gs" | tail -5
+fi
 for fx in seed moderate heavy; do
   out="$(python3 "$GEN" --fixture "$fx" --plan 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$out" | grep -q 'spec check: OK'; then
