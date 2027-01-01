@@ -35,7 +35,9 @@ committed driver against it, drives the controller through the adapter
 depends on is exercised, runs the A.1/A.2/A.3 runner's `acceptance-route.sh --selftest` (its
 argv surface, its JSON plan and its pin refusal — bash only, nothing run), runs the A.0b runner's
 `pack-add.sh --selftest` (a stub stack, every check proved able to fail — bash and python3, no
-stack, Runtime, pack or network), compiles and spec-checks
+stack, Runtime, pack or network), runs the A.2/A.3 pause wrapper's `window.sh --selftest` (its
+real STOP/CONT path on a scratch `sleep` child of its own, every check proved able to fail — bash
+and python3, no pack host of yours, no tuple, no network), compiles and spec-checks
 all three fixtures, confirms the prompt is
 present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
 re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not** a proof result.
@@ -52,15 +54,16 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1/A.2/A.4 page driver (`RF1_PAGE_DRIVER`) | [`page-driver.mjs`](page-driver.mjs) | the committed `openPage()` module the adapter imports: attaches over the browser's DevTools Protocol, `/json/list` only (never launches a page — the one-page rule), marker = the CDP target id (stable across calls without reading the editor DOM), seek from `$RF1_SEEK_JS`, still from `Page.captureScreenshot`. `--selftest` (14 assertions) proves it against the `--stub-server` CDP endpoint offline; `preflight.sh` then runs the committed adapter through it. `env.sh` defaults `RF1_PAGE_DRIVER` to it; real mode refuses an un-re-pinned `$RF1_CDP_URL`/`$RF1_SEEK_JS` |
 | A.1/A.2/A.5 the editor chat drive (`RF1_CHAT_CMD`) | [`chat-driver.mjs`](chat-driver.mjs) | the committed runner `RF1_CHAT_CMD` names: attaches over CDP (through [`page-driver.mjs`](page-driver.mjs)'s client) to the already-open editor page, types the prompt into the composer (React-safe native setter + `input`), presses the app's own Send anchor and polls until the agent settles **and** the transcript or tool-call count grew. `--selftest` (20 assertions, offline, run by `preflight.sh`) runs it as a child process against its own `--stub-server` endpoint and covers the refusals: un-re-pinned pins, no/ambiguous composer, read-only or disabled Save, an agent that never settles, and a chat that stops without a new turn. `--print-pins` prints the resolved pins. **Committed defaults:** the composer and Send selectors are the app's committed editor-tour anchors (`data-editor-tour="chat-composer"` / `"chat-send"`, astrid-app `src/tools/video-editor/tour/anchors.ts` at `release/19/main`); the freeze day supplies reach (`RF1_CDP_URL`, `RF1_EDITOR_URL`) and re-pins the selectors only if the tuple moves them. It sends and waits — it does not read the receipt, the history row or the stills |
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (15 assertions, bash-only, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
-| A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
+| A.2/A.3 pack-host pause | [`window.sh`](window.sh) | the runnable wrapper `<window-id> <command…>` of [report-small.md §"Pause windows"](../live-proof-final/report-small.md), with its three freeze-day hazards removed: the pack host is identified as **(pid, start time)** (`/proc/<pid>/stat` field 22, the same record [`pack-add.sh`](pack-add.sh) uses) and a pid whose identity does not match the pin is refused before any signal, so a stale or recycled pid cannot be stopped; CONT runs on every path (command failure, `timeout` cap, signal, wrapper exit) and the wrapper then asserts the host is **not** in state `T`, failing non-zero under `resumed_after_window` if it is; the watchdog is killed and joined as soon as the window closes, so a short command costs no dead time. `--selftest` (34 assertions, offline, run by `preflight.sh`) drives its real STOP/CONT path on a scratch `sleep` child of its own — stopped inside the window, running after it — and covers the refusals (an un-re-pinned or dead pin, a recycled pid), a command that overruns the cap, a command that fails, a target that does not come back, and the log's window id/pre-state/post-state. **`PIN AT FREEZE`:** the pack host's identity — `RF1_PACK_PID` (recorded as `554`; or `RF1_PACK_PID_FILE`) and `RF1_PACK_PID_START` — plus the owner/Lead permission rule for SIGSTOP of the pack host (report-small.md §"Open items" item 1) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 26 checks green
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 27 checks green
 (6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
 `page-adapter --selftest` (12 assertions), `page-driver --selftest` (14 assertions),
 `chat-driver --selftest` (20 assertions, `RF1_CHAT_CMD`), `acceptance-route --selftest` (16 assertions),
-`pack-add --selftest` (8 assertions, the A.0b checks), the
+`pack-add --selftest` (8 assertions, the A.0b checks), `window.sh --selftest` (34 assertions, the
+A.2/A.3 pause window), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
 contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
 `pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
@@ -73,7 +76,10 @@ drive, and the prompt pointed at another file — so it is a self-test that can 
 completion check kept but the growth check dropped. `pack-add.sh --selftest` was shown to fail the
 same way on three `/tmp` copies — the no-restart identity comparison disabled, `refresh_consumed`
 forced green, and the placeholder refusal disabled — each naming its scenario, while the unmutated
-copy stays green.
+copy stays green. `window.sh --selftest` was shown to fail the same way on three `/tmp` copies —
+the (pid, start time) identity comparison disabled (`identity-mismatch`), the resumption assertion
+forced green (`target-gone`), and the placeholder refusal disabled (`placeholder-refusal`) — each
+naming its scenario, while the unmutated copy stays green.
 
 ## Prior art to adapt at freeze
 
@@ -104,8 +110,11 @@ have not run on the pinned R19 tuple.
 
 - `RF1_APP`, `RF1_AGENT`, `RF1_RUNTIME` — the exact `release/19/main` heads
   ([run-sheet §"Pinned R19 tuple"](../../../../releases/19/evidence/molten-witness-run-sheet.md)).
-- `RF1_PACK_PID` — the pack-host PID for the pause window (report-small.md
-  §"Files, PIDs, ports"; recorded as `554`).
+- `RF1_PACK_PID` (or `RF1_PACK_PID_FILE`) **and `RF1_PACK_PID_START`** — the
+  pause window's pack host as (pid, start time): the pid (report-small.md
+  §"Files, PIDs, ports"; recorded as `554`) and its `/proc/<pid>/stat` field 22.
+  `window.sh` refuses a placeholder or a mismatch with exit 2 naming the pin,
+  and SIGSTOP of the pack host still needs the owner/Lead permission rule.
 - `RF1_CDP_URL`, `RF1_EDITOR_URL`, `RF1_SEEK_JS` — the committed driver's reach
   into the open editor page: the CDP endpoint, the page URL, and the playhead
   expression containing the literal `__RF1_T__` (report-small.md §"Visual
@@ -119,13 +128,18 @@ have not run on the pinned R19 tuple.
 
 ## Decisions outstanding (owner / Lead)
 
-1. **Pack-host pause window — superseded on the pinned tuple.** The run9 wrapper
-   was denied by the permission system before any window ran (report-small.md,
-   §"Open items" item 1). On the pinned R19 tuple the Runtime `fb305cc0` carries
-   the Plan 77 SV-2 `head_busy` fence, so a long read no longer needs a pack-host
-   pause: run-sheet A.2 runs the negatives **on the fixed Runtime**, not inside a
-   window. A permission rule is needed only if a freeze-day step still wants a
-   window the fixed Runtime does not cover.
+1. **Pack-host pause window — committed and offline self-tested; superseded on the
+   pinned tuple.** The run9 wrapper was denied by the permission system before any
+   window ran (report-small.md, §"Open items" item 1). On the pinned R19 tuple the
+   Runtime `fb305cc0` carries the Plan 77 SV-2 `head_busy` fence, so a long read
+   no longer needs a pack-host pause: run-sheet A.2 runs the negatives **on the
+   fixed Runtime**, not inside a window. If a freeze-day step still wants a window
+   the fixed Runtime does not cover, [`window.sh`](window.sh) is the committed
+   runner — not the machine-local script — and the only thing it still needs is
+   the pack host's (pid, start time) and the owner/Lead permission rule for its
+   SIGSTOP. Its three run9 hazards (a stale/recycled pid stopped, no assertion
+   that the host came back, the full watchdog delay paid on every window) are
+   removed and proved able to fail by its `--selftest`.
 2. **11.0 s capture route — runnable, offline self-tested, adapter committed.** `capture-controller.mjs`
    is a runnable zero-dependency module: `--selftest` starts it on an ephemeral
    `127.0.0.1` port with a stub page (no browser, no capture, one page) and

@@ -31,6 +31,22 @@ export RF1_TIMELINE="${RF1_TIMELINE:-small1}"
 export RF1_SEED_TXN="${RF1_SEED_TXN:-txn-1957160531d742acafeaf7b76ea1ccc1}"
 export RF1_PACK_PID="${RF1_PACK_PID:-554}"
 
+# --- pack-host pause window (`window.sh`; run-sheet A.2/A.3) ---
+# The window SIGSTOPs the pack host so the live Runtime reads run inside it. The
+# target is identified as (pid, start time) -- /proc/<pid>/stat field 22, the
+# same record `pack-add.sh` uses -- so a stale or recycled pid is refused before
+# any signal is sent instead of being stopped: pin `RF1_PACK_PID` (above) or
+# point `RF1_PACK_PID_FILE` at a file the launcher writes its pid into, AND
+# `RF1_PACK_PID_START`. `window.sh` refuses an un-re-pinned placeholder with
+# exit 2 naming the pin, arms its watchdog before the STOP, asserts the host is
+# running again after the window and never waits the watchdog out. SIGSTOP of
+# the pack host still needs the owner/Lead permission rule (report-small.md
+# §"Open items" item 1); the wrapper is committed code, not a print-only plan.
+export RF1_PACK_PID_FILE="${RF1_PACK_PID_FILE:-}"
+export RF1_PACK_PID_START="${RF1_PACK_PID_START:-PIN_AT_FREEZE_pack_host_starttime_proc_stat_field_22}"
+export RF1_WINDOW_CAP="${RF1_WINDOW_CAP:-14}"
+export RF1_WINDOW_WATCHDOG_S="${RF1_WINDOW_WATCHDOG_S:-15}"
+
 # --- page adapter and driver (run-sheet A.1/A.2/A.4; `RF1_PAGE_CMD`) ---
 # The capture controller drives its page adapter as a command, once per call:
 #   <cmd> marker | <cmd> seek <seconds> | <cmd> still <seconds> <outfile>
