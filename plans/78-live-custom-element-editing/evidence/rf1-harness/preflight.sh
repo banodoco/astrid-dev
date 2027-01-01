@@ -26,7 +26,7 @@ note "RF.1 harness preflight — $HERE"
 note
 
 # --- 1. shell artifacts parse (env.sh is sourced by the rest, so check it first) ---
-for s in env.sh install.sh window.sh acceptance-route.sh preflight.sh; do
+for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh preflight.sh; do
   if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
 done
 
@@ -116,6 +116,18 @@ else
   bad "acceptance-route --selftest"; printf '%s\n' "$rt" | tail -5
 fi
 
+# --- 2c. the A.0b pack-add runner self-tests (bash + python3; runs no row) ---
+# A.0b's observable -- the pack resolves on the SAME Runtime PID and
+# `.group.json` reads `refresh: null` -- is checked by a committed runner; its
+# --selftest drives every check with a stub stack and proves each one FAILS when
+# its fact is wrong. No stack, Runtime, pack or network is touched.
+pa="$(bash "$HERE/pack-add.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$pa" | grep -q '^pack-add selftest: OK$'; then
+  ok "pack-add --selftest: $(printf '%s' "$pa" | grep -c '^ok    ') assertions (A.0b checks)"
+else
+  bad "pack-add --selftest"; printf '%s\n' "$pa" | tail -5
+fi
+
 # --- 3. fixture generator compiles and each spec checks out offline ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
 if python3 -m py_compile "$GEN" 2>/dev/null; then ok "py_compile fixture-specs/generate-fixtures.py"; else bad "py_compile fixture-specs/generate-fixtures.py"; fi
@@ -141,12 +153,15 @@ for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
          RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_CHAT_SEND_SELECTOR \
          RF1_CHAT_TIMEOUT_S RF1_CHAT_POLL_MS RF1_SDK_CMD \
-         RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
+         RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME \
+         RF1_STACK_CMD RF1_STACK_HOME RF1_PACKS_ROOT RF1_RUNTIME_PID \
+         RF1_RUNTIME_PID_FILE RF1_AGENT_DIR RF1_DIGEST_CMD; do
   note "  $v = ${!v-}"
 done
 note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
-note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
+note "  pack-add.sh       A.0b values only: the Runtime pid (RF1_RUNTIME_PID or RF1_RUNTIME_PID_FILE) and the stack/pack revision if the tuple moves them. The argv is the Agent's own committed parser surface (astrid/core/pack/cli_manage.py:build_add_parser), the .group.json fields are astrid/core/pack/transaction.py:_state, and the digest is called from the tuple's astrid/core/pack/identity.py:pack_digest rather than re-derived"
+note "  install.sh        A.0a drives the committed Linux launcher; its A.0b echo is the stack command environment (pack-add.sh runs the add)"
 note "  acceptance-route.sh A.1/A.2/A.3 and chat-driver.mjs A.5 drive — the runner, the committed chat runner (RF1_CHAT_CMD), its JSON plan and their refusals are committed and offline self-tested; what the freeze day sets is the CDP/editor reach those routes attach to, and only if the tuple moves them the two committed anchor selectors; RF1_SDK_CMD (SDK/CLI) stays a pin"
 note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
 
@@ -154,6 +169,14 @@ note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
   ok "install.sh --dry-run plans $RF1_STACK_LAUNCHER" ||
   { bad "install.sh --dry-run"; printf '%s\n' "$plan" | tail -3; }
+
+# --- 6b. pack-add.sh plans the committed argv, and its digest seam is the tuple's ---
+paplan="$(bash "$HERE/pack-add.sh" --dry-run 2>&1)" && printf '%s' "$paplan" | grep -q 'packs add .*--pack-id' &&
+  ok "pack-add.sh --dry-run plans the committed 'packs add' argv" ||
+  { bad "pack-add.sh --dry-run"; printf '%s\n' "$paplan" | tail -3; }
+grep -q 'astrid.core.pack.identity import pack_digest' "$HERE/env.sh" &&
+  ok "pack-add digest seam is the tuple's own pack_digest (RF1_DIGEST_CMD)" ||
+  { bad "pack-add digest seam is not the tuple's pack_digest"; }
 
 note
 if [ "$FAILED" = 0 ]; then
