@@ -62,6 +62,12 @@ export RF1_PAGE_DRIVER="${RF1_PAGE_DRIVER:-$RF1_HARNESS_DIR/page-driver.mjs}"
 export RF1_EDITOR_URL="${RF1_EDITOR_URL:-PIN_AT_FREEZE_open_editor_page_url}"
 export RF1_CDP_URL="${RF1_CDP_URL:-PIN_AT_FREEZE_browser_cdp_http_endpoint}"
 export RF1_SEEK_JS="${RF1_SEEK_JS:-PIN_AT_FREEZE_js_expression_with___RF1_T__}"
+# A.1 step 5 reads the open page: one expression that returns this run's own three
+# reads (the accepted response, the post-commit history read and the
+# admitted-live-refs read) as one JSON object. Same class of pin as RF1_SEEK_JS --
+# the reach is machine-local (report-small.md §"Files, PIDs, ports"); the runner
+# that consumes it (`read-run.sh`) and the page adapter that prints it are committed.
+export RF1_READS_JS="${RF1_READS_JS:-PIN_AT_FREEZE_page_read_expression_returning_receipt_history_refs}"
 
 # --- acceptance route (run-sheet A.1/A.2/A.3/A.5; `RF1_CHAT_CMD`) ---
 # The acceptance route is the EDITOR CHAT AGENT (`AgentChatComposer`), and the
@@ -100,6 +106,11 @@ export RF1_REFS="${RF1_REFS:-$RF1_RUN/refs-${RF1_TIMELINE}.json}"
 export RF1_OUTCOME_OUT="${RF1_OUTCOME_OUT:-$RF1_RUN/outcome-${RF1_TIMELINE}.json}"
 export RF1_OUTCOME_CHECKS="${RF1_OUTCOME_CHECKS:-$RF1_HARNESS_DIR/outcome-checks.py}"
 export RF1_PYTHON="${RF1_PYTHON:-python3}"
+# The committed command behind run-sheet A.1 step 5: it must print one JSON object
+# `{receipt,history,refs}` on stdout, and `read-run.sh` writes that run's own three
+# reads at RF1_RECEIPT / RF1_HISTORY / RF1_REFS only after checking them. The
+# default is committed code: the page adapter's `reads` verb through page-driver.
+export RF1_READ_CMD="${RF1_READ_CMD:-node $RF1_HARNESS_DIR/page-adapter.mjs reads}"
 
 # --- motion pack pin (run-sheet A.0b; LE-2(b)) ---
 export RF1_PACK_REPO="${RF1_PACK_REPO:-https://github.com/banodoco/poms_packs}"

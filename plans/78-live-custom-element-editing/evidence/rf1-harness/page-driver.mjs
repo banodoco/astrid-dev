@@ -3,7 +3,7 @@
 // `page-adapter.mjs` (the committed command behind `RF1_PAGE_CMD`) declares one
 // interface and drives it once per call:
 //
-//     openPage() -> { marker, seek(t), still(t, file) }
+//     openPage() -> { marker, seek(t), still(t, file), reads() }
 //
 // Nothing implemented that interface: the adapter's real mode imported a module
 // the freeze day had to supply, so the driver path would first run on the
@@ -18,6 +18,10 @@
 //                  exactly one page (the one-page rule)
 //   RF1_SEEK_JS    the page expression that moves the playhead, with the
 //                  literal `__RF1_T__` standing for the seconds
+//   RF1_READS_JS   the page expression that returns this run's own three reads
+//                  (the accepted response, the post-commit history read and the
+//                  admitted-live-refs read) as one JSON object; seek()/still()
+//                  do not need it, reads() refuses without it
 // The marker is the CDP target id — the browser's own stable id for the page,
 // identical across processes because every call attaches to the same page — so
 // the marker chain needs no editor DOM at all.
@@ -45,10 +49,25 @@ import { PLACEHOLDER_PNG_B64 } from './capture-controller.mjs';
 const PIN_CDP = 'RF1_CDP_URL';
 const PIN_EDITOR = 'RF1_EDITOR_URL';
 const PIN_SEEK = 'RF1_SEEK_JS';
+const PIN_READS = 'RF1_READS_JS';
 const PLACEHOLDER = /^(PIN_AT_FREEZE|TO_BE_PINNED)/i;
 const SEEK_MARKER = '__RF1_T__';
 
 const PNG_PLACEHOLDER = Buffer.from(PLACEHOLDER_PNG_B64, 'base64');
+
+// The stub page's own reads: page-shaped, consistent, and obviously not the
+// accepted run's — so `page-adapter reads` → this driver → CDP → stdout is
+// exercised end to end offline without the editor. Never a tuple result.
+const STUB_READS = {
+  receipt: {
+    ok: true,
+    status: 'accepted',
+    receipt: { receipt_id: 'txn-stub', result: { accepted_revision_id: 'authoring-parent-revision-stub' } },
+    data: { accepted_publication_id: 'txn-stub' },
+  },
+  history: [{ revision_id: 'authoring-parent-revision-stub', publication_id: 'txn-stub' }],
+  refs: { 'le4-stub': { id: 'le4-stub', packId: 'project_stub', revision: 'sha256:stub', kind: 'effect' } },
+};
 
 class PinError extends Error {}
 
@@ -164,6 +183,7 @@ export async function openPage(options = {}) {
   const cdpUrl = String(options.cdpUrl ?? process.env[PIN_CDP] ?? '').trim();
   const seekJs = String(options.seekJs ?? process.env[PIN_SEEK] ?? '').trim();
   const editorUrl = String(options.editorUrl ?? process.env[PIN_EDITOR] ?? '').trim();
+  const readsJs = String(options.readsJs ?? process.env[PIN_READS] ?? '').trim();
 
   if (!cdpUrl || PLACEHOLDER.test(cdpUrl)) throw new PinError(pinRefusal(PIN_CDP, 'the browser CDP endpoint'));
   if (!seekJs || PLACEHOLDER.test(seekJs)) throw new PinError(pinRefusal(PIN_SEEK, 'the playhead expression'));
@@ -209,6 +229,29 @@ export async function openPage(options = {}) {
           throw new Error('Page.captureScreenshot returned no data');
         }
         await fs.writeFile(file, Buffer.from(shot.data, 'base64'));
+      });
+    },
+    async reads() {
+      if (!readsJs || PLACEHOLDER.test(readsJs)) {
+        throw new PinError(pinRefusal(PIN_READS, "the page read expression that returns this run's three reads"));
+      }
+      return withSession(async (session) => {
+        const result = await session.send('Runtime.evaluate', {
+          expression: readsJs,
+          awaitPromise: true,
+          returnByValue: true,
+        });
+        if (result && result.exceptionDetails) {
+          throw new Error(`${PIN_READS} threw in the page: ${result.exceptionDetails.text || 'unknown'}`);
+        }
+        const value = result && result.result ? result.result.value : undefined;
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+          throw new Error(
+            `${PIN_READS} did not evaluate to one JSON object (got ${JSON.stringify(value)}); ` +
+              'it must return { receipt, history, refs }',
+          );
+        }
+        return value;
       });
     },
   };
@@ -342,8 +385,11 @@ export function startStubCdp({ pages, host = '127.0.0.1', port = 0, onEvaluate =
               reply({ id: msg.id, result: { result: { type: typeof value === 'string' ? 'string' : 'object', value } } });
               return;
             }
-            const call = expression.match(/__rf1Seek\(\s*(-?[0-9.]+)\s*\)/);
-            if (call) {
+            const readsCall = expression.match(/__rf1Reads\(/);
+            if (readsCall) {
+              reply({ id: msg.id, result: { result: { type: 'object', value: STUB_READS } } });
+            } else if (expression.match(/__rf1Seek\(\s*(-?[0-9.]+)\s*\)/)) {
+              const call = expression.match(/__rf1Seek\(\s*(-?[0-9.]+)\s*\)/);
               state.clock = Number(call[1]);
               state.seeks.push(state.clock);
               reply({ id: msg.id, result: { result: { type: 'number', value: state.clock } } });
@@ -414,15 +460,16 @@ const USAGE = `RF.1 page driver — the module behind RF1_PAGE_DRIVER (offline -
 
   page-driver.mjs --selftest
       Prove the driver against the stub endpoint offline (marker stability
-      across separate sessions, seek, still, the one-page rule and refusals).
+      across separate sessions, seek, still, reads, the one-page rule and refusals).
 
 Pins (env.sh), read by openPage() in real mode:
   ${PIN_CDP}     the browser CDP HTTP endpoint (PIN AT FREEZE)
   ${PIN_EDITOR}  the open editor page's URL; unset means "exactly one page"
   ${PIN_SEEK}    the page expression that moves the playhead; \`${SEEK_MARKER}\` is the seconds
+  ${PIN_READS}   the page expression that returns this run's three reads as one object
 
 Interface page-adapter.mjs calls:
-  openPage() -> { marker, seek(t), still(t, file) }
+  openPage() -> { marker, seek(t), still(t, file), reads() }
 `;
 
 function parseArgs(argv) {
@@ -459,7 +506,10 @@ async function selftest() {
 
   try {
     const page = await openPage(at());
-    check('openPage() returns marker, seek and still', typeof page.marker === 'string' && typeof page.seek === 'function' && typeof page.still === 'function');
+    check(
+      'openPage() returns marker, seek, still and reads',
+      typeof page.marker === 'string' && typeof page.seek === 'function' && typeof page.still === 'function' && typeof page.reads === 'function',
+    );
 
     const again = await openPage(at());
     check(
@@ -513,6 +563,48 @@ async function selftest() {
 
     const unreachable = await openPage(at({ cdpUrl: 'http://127.0.0.1:1' })).then(() => null, (err) => err);
     check('an unreachable CDP endpoint fails naming the pin', unreachable instanceof Error && unreachable.message.includes(PIN_CDP), unreachable ? unreachable.message.slice(0, 60) : 'no error');
+
+    const readsExpr = 'globalThis.__rf1Reads()';
+    const readsValue = {
+      receipt: { ok: true, status: 'accepted' },
+      history: [{ revision_id: 'r1', publication_id: 'txn-1' }],
+      refs: { 'le4-gold': { id: 'le4-gold', packId: 'project_x', revision: 'sha256:aa', kind: 'effect' } },
+    };
+    const readsStub = startStubCdp({
+      onEvaluate: (expression) => (expression === readsExpr ? readsValue : undefined),
+    });
+    const readsState = (await readsStub.ready).state;
+    try {
+      const pageReads = await openPage({ cdpUrl: readsState.cdpUrl, seekJs, readsJs: readsExpr });
+      const gotReads = await pageReads.reads();
+      check(
+        'reads() returns the one JSON object the open page answered',
+        JSON.stringify(gotReads) === JSON.stringify(readsValue),
+        JSON.stringify(gotReads).slice(0, 80),
+      );
+      const noReads = await openPage({ cdpUrl: readsState.cdpUrl, seekJs, readsJs: '' });
+      const refusedReads = await noReads.reads().then(() => null, (err) => err);
+      check(
+        `reads() without $${PIN_READS} refuses naming the pin`,
+        refusedReads instanceof PinError && refusedReads.message.includes(PIN_READS),
+        refusedReads ? refusedReads.constructor.name : 'no error',
+      );
+      const placeholderReads = await openPage({ cdpUrl: readsState.cdpUrl, seekJs, readsJs: 'PIN_AT_FREEZE_page_read_expression' });
+      const pinRefused = await placeholderReads.reads().then(() => null, (err) => err);
+      check(`reads() with an un-re-pinned $${PIN_READS} refuses`, pinRefused instanceof PinError, pinRefused ? pinRefused.constructor.name : 'no error');
+      const notAnObject = await openPage({ cdpUrl: readsState.cdpUrl, seekJs, readsJs: "'not an object'" });
+      const shapeRefused = await notAnObject.reads().then(() => null, (err) => err);
+      check(
+        'reads() refuses a value that is not one JSON object',
+        shapeRefused instanceof Error && shapeRefused.message.includes('one JSON object'),
+        shapeRefused ? shapeRefused.message.slice(0, 60) : 'no error',
+      );
+      const throwing = await openPage(at({ readsJs: 'globalThis.__rf1Unknown()' }));
+      const threw = await throwing.reads().then(() => null, (err) => err);
+      check('reads() surfaces a page exception', threw instanceof Error && threw.message.includes('threw in the page'), threw ? threw.message.slice(0, 60) : 'no error');
+    } finally {
+      await readsStub.close();
+    }
 
     const two = startStubCdp({
       pages: [

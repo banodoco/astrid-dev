@@ -6,6 +6,10 @@
 //   <cmd> marker                 -> print the open page's marker, exit 0
 //   <cmd> seek <seconds>         -> move the open page's playhead, exit 0
 //   <cmd> still <seconds> <file> -> write one still of the open page, exit 0
+//   <cmd> reads                  -> print the open page's own reads (this run's
+//                                   accepted response, post-commit history read
+//                                   and admitted-live-refs read) as one JSON
+//                                   object, exit 0 — run-sheet A.1 step 5
 //
 // This module is that command. Each call is a SEPARATE process, so the adapter
 // never owns a page: it attaches to the page that is already open. That is the
@@ -17,7 +21,8 @@
 //               argv surface, the exit codes and marker stability only.
 //   (default)   real: attaches through the module named by $RF1_PAGE_DRIVER (or
 //               --driver <module>), which must export
-//                   openPage() -> { marker, seek(t), still(t, file) }
+//               openPage() -> { marker, seek(t), still(t, file), reads() }
+//               reads() is what `reads` drives; it refuses without $RF1_READS_JS.
 //               No committed source fixes how the open editor page is reached
 //               (page URL, CDP port, browser module path, selector), so the
 //               driver is PIN AT FREEZE and real mode exits 2 naming it rather
@@ -62,6 +67,11 @@ Usage:
   page-adapter.mjs still <seconds> <outfile> [--stub]
       Write one still of the open page at <seconds> to <outfile>.
 
+  page-adapter.mjs reads [--stub]
+      Print the open page's own reads as one JSON object — the accepted response,
+      the post-commit history read and the admitted-live-refs read that run-sheet
+      A.1 step 5 writes for the gate. Never opens a page, never reloads one.
+
   page-adapter.mjs --selftest
       Offline proof of the argv surface above (no browser, no page, no tuple).
 
@@ -81,7 +91,7 @@ function refusal() {
     `  pin:    ${DRIVER_PIN} (or --driver <module>)`,
     `  source: ${DRIVER_SOURCE}`,
     `  fix:    ${DRIVER_PIN}='<module exporting openPage()>' page-adapter.mjs marker`,
-    '  contract: openPage() -> { marker, seek(t), still(t, file) }; attach to the',
+    '  contract: openPage() -> { marker, seek(t), still(t, file), reads() }; attach to the',
     '            open editor page, never launch one',
     '  ref:    plans/78-live-custom-element-editing/evidence/rf1-harness/README.md §"Decisions outstanding" item 2',
     '',
@@ -90,14 +100,30 @@ function refusal() {
 
 // --- pages -------------------------------------------------------------------
 
-// Stub page: no browser and no render. It proves the argv contract and marker
-// stability offline; it never proves the editor page, so nothing it writes is a
-// tuple result.
+// The committed accepted run's own three reads, in the shape the gate consumes
+// (`outcome-checks.py --receipt/--history/--refs`). They are prep fixtures: the
+// stub serves them so the argv surface and the read contract can be exercised
+// offline, and nothing here reads as a freeze-day result.
+const EVIDENCE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'live-proof-final');
+
+async function committedReads() {
+  const read = async (name) => JSON.parse(await fs.readFile(path.join(EVIDENCE_DIR, name), 'utf8'));
+  return {
+    receipt: await read('commit-small1-receipt.json'),
+    history: await read('rows-after-commit.json'),
+    refs: await read('refs-small1.json'),
+  };
+}
+
+// Stub page: no browser and no render. It proves the argv contract, marker
+// stability and the reads→gate hand-off offline; it never proves the editor
+// page, so nothing it writes is a tuple result.
 function openStubPage() {
   return {
     marker: STUB_MARKER,
     seek: async (_t) => {},
     still: async (_t, file) => fs.writeFile(file, PNG_PLACEHOLDER),
+    reads: committedReads,
   };
 }
 
@@ -119,11 +145,11 @@ async function openDriverPage(moduleLocation) {
     .find((candidate) => typeof candidate === 'function');
   if (!openPage) {
     throw new Error(
-      `${DRIVER_PIN}=${location} exports no openPage() — expected openPage() -> { marker, seek(t), still(t, file) }`,
+      `${DRIVER_PIN}=${location} exports no openPage() — expected openPage() -> { marker, seek(t), still(t, file), reads() }`,
     );
   }
   const page = await openPage();
-  for (const field of ['marker', 'seek', 'still']) {
+  for (const field of ['marker', 'seek', 'still', 'reads']) {
     if (page == null || page[field] == null) {
       throw new Error(`${DRIVER_PIN}=${location} openPage() returned no \`${field}\``);
     }
@@ -166,8 +192,8 @@ function seconds(value) {
 }
 
 async function run(opts) {
-  if (!['marker', 'seek', 'still'].includes(opts.subcommand)) {
-    throw new UsageError(`unknown subcommand ${opts.subcommand} — pick marker | seek | still`);
+  if (!['marker', 'seek', 'still', 'reads'].includes(opts.subcommand)) {
+    throw new UsageError(`unknown subcommand ${opts.subcommand} — pick marker | seek | still | reads`);
   }
   const page = opts.stub ? openStubPage() : await openDriverPage(opts.driver ?? process.env[DRIVER_PIN] ?? '');
   if (page === null) return 2;
@@ -175,6 +201,9 @@ async function run(opts) {
   switch (opts.subcommand) {
     case 'marker':
       process.stdout.write(`${page.marker}\n`);
+      return 0;
+    case 'reads':
+      process.stdout.write(`${JSON.stringify(await page.reads())}\n`);
       return 0;
     case 'seek': {
       const t = seconds(opts.argv[0]);
@@ -232,6 +261,32 @@ async function selftest() {
       'marker --stub prints one stable marker across invocations (one-page rule)',
       markerA.code === 0 && markerA.out.trim() !== '' && markerA.out === markerB.out,
       `${JSON.stringify(markerA.out.trim())} vs ${JSON.stringify(markerB.out.trim())}`,
+    );
+
+    const readsCall = call(['reads', '--stub']);
+    let readsDoc = null;
+    try {
+      readsDoc = JSON.parse(readsCall.out);
+    } catch {
+      readsDoc = null;
+    }
+    check(
+      'reads --stub prints one JSON object carrying this run’s three reads',
+      readsCall.code === 0 &&
+        readsDoc !== null &&
+        typeof readsDoc.receipt === 'object' &&
+        Array.isArray(readsDoc.history) &&
+        readsDoc.history.length > 0 &&
+        typeof readsDoc.refs === 'object' &&
+        Object.keys(readsDoc.refs).length > 0,
+      `exit ${readsCall.code}, ${JSON.stringify(readsCall.out || '').slice(0, 60)}`,
+    );
+    check(
+      'reads --stub carries the committed accepted run’s own values (prep, not a proof)',
+      readsDoc !== null &&
+        readsDoc.history.at(-1).publication_id === 'txn-8e764a2d932340299d0b568793cbdf8d' &&
+        Object.keys(readsDoc.refs).sort().join(',') === 'le4-cyan,le4-gold',
+      readsDoc ? JSON.stringify(readsDoc.history.at(-1)) : 'no document',
     );
 
     const still = call(['still', '11.0', path.join(dir, 'after-11.0.png'), '--stub']);
