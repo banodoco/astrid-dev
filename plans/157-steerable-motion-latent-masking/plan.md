@@ -10,7 +10,7 @@
 
 **Estimate:** 7–10 engineering days of CPU implementation and proof. Any live qualification is separate and is not authorized by this record.
 
-**Waiting on:** `LM-2`, `LM-3` and `LM-4` dispatch on `banodoco/Steerable-Motion` `release/19/main@9d6d4b2a841a` (`LM-1` merged via `Steerable-Motion#135`, CI `52972798757` 280 passed; single-writer file locks govern `generation/compile.py`, `h3/generation.py`, `providers/contributions.py`, and parity fixtures).
+**Waiting on:** the owner PR gate — merge of `Steerable-Motion#137` → `#138` → `#139` → `#140` into `banodoco/Steerable-Motion` `release/19/main@9d6d4b2a841a`. All five heads (`LM-1`..`LM-5`) are green and pushed (receipts `#6775/8281486124`); nothing lane-side is still waiting to dispatch. Single-writer file locks govern `generation/compile.py`, `h3/generation.py`, `providers/contributions.py`, and parity fixtures.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 
