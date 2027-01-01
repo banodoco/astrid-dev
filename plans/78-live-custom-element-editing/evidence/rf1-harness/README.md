@@ -50,7 +50,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | Run-sheet row | Artifact | State |
 | --- | --- | --- |
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
-| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins, then compares the checkout's committed `public/install-manifest.json` with the pinned Agent and Runtime — `pin.mjs --check` prints the manifest's own pins and compares them to nothing, so the row's "three commits match the tuple" observable is checked here. `--selftest` (47 assertions, offline) drives the real `--apply` path with `git`/`node` stubbed on a prepended PATH and proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the tuple's three heads (`RF1_APP`, `RF1_AGENT`, `RF1_RUNTIME`), the stack path `RF1_STACK`, and the A.0b pack-add argv |
+| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins, then compares the checkout's committed `public/install-manifest.json` with the pinned Agent and Runtime — `pin.mjs --check` prints the manifest's own pins and compares them to nothing, so the row's "three commits match the tuple" observable is checked here. `--selftest` (47 assertions, offline) drives the real `--apply` path with `git`/`node` stubbed on a prepended PATH — under the interpreter running the self-test, by path, so a stub PATH without `bash` on it cannot fail the scenario for the wrong reason — and proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the tuple's three heads (`RF1_APP`, `RF1_AGENT`, `RF1_RUNTIME`), the stack path `RF1_STACK`, and the A.0b pack-add argv |
 | A.0b pack add | [`pack-add.sh`](pack-add.sh) | runnable runner for the row's own observable: it records the Runtime's identity as (pid, start time), runs the committed `packs add` argv, then requires the same Runtime identity (no restart), the pinned `pack-tree-v1` digest — called from the tuple's own `astrid/core/pack/identity.py:pack_digest`, never recomputed here — and `.group.json` `admissions` plus `refresh: null`. `--dry-run` prints the sequence, `--apply` refuses placeholder pins, `--selftest` (8 assertions, offline) proves every check fails when its fact is wrong. **`PIN AT FREEZE`:** the Runtime pid (`RF1_RUNTIME_PID`/`RF1_RUNTIME_PID_FILE`) and the stack path |
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter is [`page-adapter.mjs`](page-adapter.mjs), run as `--page-cmd` or `$RF1_PAGE_CMD`; its driver is [`page-driver.mjs`](page-driver.mjs), and what no committed source fixes is that driver's reach into the open editor page, so `--serve` refuses rather than guessing when none is given |
 | A.1/A.2/A.4 page adapter (`RF1_PAGE_CMD`) | [`page-adapter.mjs`](page-adapter.mjs) | the committed command behind `RF1_PAGE_CMD`: `<cmd> marker` / `<cmd> seek <seconds>` / `<cmd> still <seconds> <outfile>`, one process per call, attaching to the page that is already open (never launching one — the one-page rule). `--stub` is offline (placeholder stills, no browser) and `--selftest` proves the argv surface, the exit codes and marker stability; `preflight.sh` runs both, then drives the controller through the adapter. Real mode takes the page driver from `$RF1_PAGE_DRIVER` (or `--driver <module>`), which must export `openPage() -> { marker, seek(t), still(t, file) }`, and refuses an un-re-pinned `PIN_AT_FREEZE…` value |
@@ -97,8 +97,8 @@ stays green. `capture-controller.mjs --selftest`, `page-adapter.mjs --selftest` 
 and `preflight.sh` itself was shown to fail (exit 1, naming the check that caught it) on three
 mutated copies of this directory, so the runner is not a check that cannot fail either.
 
-Two of those mutants found a check that could not fire, and both were repaired at source and
-re-audited (1 Jan 2027):
+Three of those mutants found a check that could not fire, or could not pass on a valid host, and
+all three were repaired at source and re-audited (1 Jan 2027):
 
 - **A.4's sample list was checked against itself.** `after writes … incl. after-11.0.png` built its
   expectation from `AFTER_SAMPLES_RF1`, the same constant the `/capture` route writes from, so
@@ -111,6 +111,18 @@ re-audited (1 Jan 2027):
   already satisfied, so a `still()` that dropped its `Runtime.evaluate` and captured whatever frame
   was current stayed green — the A.1/A.4 still would not be the still it claims. The check now
   counts the seeks inside the `still()` call.
+- **A.0a's absent-tool scenario could not pass under the system bash.** `run_apply` runs the
+  subject with `PATH=$NOBIN`, which has no `bash` on it — that is how the scenario makes `node`
+  absent — and bash before 5.3 resolves a bare command name through that new PATH, so the literal
+  `PATH=$NOBIN bash install.sh --apply` died with 127 before the tool loop ran, so only the two
+  `no-node` assertions failed (`install.sh selftest: 45 assertions, 2 bad`) — **only under
+  `/usr/bin/bash` (5.2.21)**, the interpreter `#!/usr/bin/env bash` selects, i.e. exactly the
+  `./rf1-harness/preflight.sh` invocation the run-sheet names; it passed under bash 5.3. The
+  subject now always runs under the interpreter already running the self-test, by path (`$BASH`),
+  so the scenario tests the tool loop and not the caller's PATH. Proved on both interpreters (`/usr/bin/bash` 5.2.21 and bash 5.3:
+  `install.sh selftest: 47 assertions, 0 bad`, and `preflight.sh` → `preflight: OK — 28 checks
+  green` under each), and by two `/tmp` mutants — the tool loop no longer requiring `node`, and the
+  refusal disabled — each failing both `no-node` assertions by name on 5.2.21.
 
 ## Prior art to adapt at freeze
 
