@@ -14,14 +14,18 @@
 //
 // Runnable offline on Node 20 built-ins only, loopback only:
 //   node capture-controller.mjs --selftest
+//   node capture-controller.mjs --selftest --page-cmd '<cmd>'   (adapter contract)
 //   node capture-controller.mjs --serve --port <port> --root <dir> [--page-cmd <cmd>]
 //   node capture-controller.mjs --help
 //
 // `--selftest` starts the controller on an ephemeral 127.0.0.1 port with a stub
 // page: it exercises every route and captures nothing, so it proves the routes
-// and the one-page rule — never a tuple result. `--serve` drives the real editor
-// page through the `RF1_PAGE_CMD` adapter; no committed source fixes that
-// command, so it is PIN AT FREEZE and `--serve` refuses rather than guessing.
+// and the one-page rule — never a tuple result. With `--page-cmd` it also drives
+// that command through the declared adapter interface (`<cmd> marker|seek|still`)
+// so the path `--serve` depends on is proved offline, not first exercised on
+// freeze day. `--serve` drives the real editor page through the `RF1_PAGE_CMD`
+// adapter; no committed source fixes that command, so `--serve` refuses rather
+// than guessing, and `rf1-harness/page-adapter.mjs` is the command to point it at.
 
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
@@ -56,10 +60,10 @@ const ADAPTER_SOURCE =
   '(/root/codex/le4/run9/); no committed source fixes its command or handler shape';
 
 // 1x1 transparent PNG: placeholder bytes, so every stub still is a real file.
-const PNG_1X1 = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
-  'base64',
-);
+// Exported so page-adapter.mjs's --stub writes the same bytes (one home).
+export const PLACEHOLDER_PNG_B64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+const PNG_1X1 = Buffer.from(PLACEHOLDER_PNG_B64, 'base64');
 
 // --- pages -------------------------------------------------------------------
 //
@@ -211,7 +215,7 @@ async function allNonEmpty(files) {
   return true;
 }
 
-async function selftest() {
+async function selftest(opts = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rf1-capture-selftest-'));
   const pages = { opened: 0 };
   pages.opened += 1;
@@ -281,6 +285,66 @@ async function selftest() {
         !!after.body && after.body.settle === SETTLE_SECONDS,
       `reported ${before.body && before.body.settle} / ${after.body && after.body.settle}`,
     );
+
+    // 7+. the RF1_PAGE_CMD adapter path. The controller drives the adapter as a
+    // command, once per call (`<cmd> marker` / `<cmd> seek <t>` / `<cmd> still
+    // <t> <file>`); without --page-cmd no assertion here ever touches it, so it
+    // would first run on freeze day. `rf1-harness/page-adapter.mjs --stub` is an
+    // offline stand-in for the freeze-day command.
+    if (opts.pageCmd) {
+      const adapterRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'rf1-adapter-selftest-'));
+      try {
+        const cmdPage = await openCommandPage(opts.pageCmd);
+        check(
+          'page adapter answers `<cmd> marker`',
+          typeof cmdPage.marker === 'string' && cmdPage.marker.trim() !== '',
+          `marker ${JSON.stringify(cmdPage.marker)}`,
+        );
+
+        const stillFile = path.join(adapterRoot, 'adapter-11.0.png');
+        await cmdPage.still(11.0, stillFile);
+        const stillBytes = await fs.stat(stillFile).then((s) => s.size).catch(() => 0);
+        check(
+          'page adapter `<cmd> still <t> <file>` writes a non-empty file',
+          stillBytes > 0,
+          `${stillBytes} bytes`,
+        );
+
+        // settle 0: this pass proves the adapter argv path, not the 3.5 s settle
+        // (asserted above on the stub page). Sleeping here would add 24.5 s to
+        // every preflight for nothing.
+        const adapterServer = createServer({ root: adapterRoot, page: cmdPage, settle: 0 });
+        await listen(adapterServer, 0);
+        const adapterBase = `http://${HOST}:${adapterServer.address().port}`;
+        try {
+          const adapterAfter = await request(`${adapterBase}/capture?phase=after`);
+          const adapterFiles = (adapterAfter.body && adapterAfter.body.files) || [];
+          const adapterNames = adapterFiles.map((f) => path.basename(f));
+          check(
+            `page adapter capture writes ${AFTER_SAMPLES_RF1.length} PNGs incl. after-11.0.png through RF1_PAGE_CMD`,
+            adapterAfter.status === 200 && same(adapterNames, wantAfter) && (await allNonEmpty(adapterFiles)),
+            `got ${adapterNames.join(' ') || `HTTP ${adapterAfter.status} ${adapterAfter.text.trim()}`}`,
+          );
+          check(
+            'page adapter marker equals the controller page marker (one page across calls)',
+            !!adapterAfter.body && adapterAfter.body.page === cmdPage.marker,
+            `${adapterAfter.body && adapterAfter.body.page} vs ${cmdPage.marker}`,
+          );
+        } finally {
+          await new Promise((resolve) => adapterServer.close(resolve));
+        }
+      } catch (err) {
+        // A command that will not answer is the failure a freeze day must see as
+        // one line naming the command, not as an uncaught stack trace.
+        check(
+          `page adapter ${JSON.stringify(opts.pageCmd)} answers the controller`,
+          false,
+          (`${(err && err.message) || err}`).split('\n')[0],
+        );
+      } finally {
+        await fs.rm(adapterRoot, { recursive: true, force: true });
+      }
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(root, { recursive: true, force: true });
@@ -299,10 +363,12 @@ async function selftest() {
 const USAGE = `RF.1 page-controller capture route (offline, Node built-ins only, loopback only)
 
 Usage:
-  capture-controller.mjs --selftest
+  capture-controller.mjs --selftest [--page-cmd <cmd>]
       Start the controller on an ephemeral 127.0.0.1 port with a built-in stub
-      page and exercise every route. No browser, no tuple, no capture. Exit 0 on
-      success, 1 naming the failing assertion.
+      page and exercise every route. No browser, no tuple, no capture. With
+      --page-cmd it also drives <cmd> through the adapter interface, so the
+      --serve path is proved offline. Exit 0 on success, 1 naming the failing
+      assertion.
 
   capture-controller.mjs --serve --port <port> --root <dir> [--page-cmd <cmd>]
       Real mode: GET /capture?phase=before|after, GET /seek?t=<seconds> and
@@ -358,9 +424,10 @@ function parseArgs(argv) {
 
   if (!opts.mode) throw new UsageError('pick --selftest or --serve');
   if (opts.mode === 'selftest') {
-    for (const flag of ['--port', '--root', '--page-cmd']) {
+    for (const flag of ['--port', '--root']) {
       if (argv.includes(flag)) throw new UsageError(`${flag} is --serve only`);
     }
+    if (opts.pageCmd !== null && !opts.pageCmd.trim()) throw new UsageError('--page-cmd needs a value');
     return opts;
   }
   if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535) {
@@ -409,7 +476,7 @@ async function main(argv) {
     process.stdout.write(USAGE);
     return 0;
   }
-  return opts.mode === 'selftest' ? selftest() : serve(opts);
+  return opts.mode === 'selftest' ? selftest(opts) : serve(opts);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
