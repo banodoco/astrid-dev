@@ -16,8 +16,9 @@ QUIET=0
 [ "${1:-}" = "--quiet" ] && QUIET=1
 
 FAILED=0
+PASSED=0
 note() { [ "$QUIET" = 1 ] || printf '%s\n' "$*"; }
-ok()   { [ "$QUIET" = 1 ] || printf 'ok    %s\n' "$*"; }
+ok()   { PASSED=$((PASSED + 1)); [ "$QUIET" = 1 ] || printf 'ok    %s\n' "$*"; }
 bad()  { printf 'FAIL  %s\n' "$*"; FAILED=$((FAILED + 1)); }
 have() { command -v "$1" >/dev/null 2>&1; }
 
@@ -40,8 +41,25 @@ if have node; then
   else
     bad "capture-controller --selftest"; printf '%s\n' "$st" | tail -5
   fi
+  if node --check "$HERE/page-adapter.mjs" 2>/dev/null; then ok "node --check page-adapter.mjs"; else bad "node --check page-adapter.mjs"; fi
+  at="$(node "$HERE/page-adapter.mjs" --selftest 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$at" | grep -q '^page-adapter selftest: OK$'; then
+    ok "page-adapter --selftest: $(printf '%s' "$at" | grep -c '^ok    ') assertions"
+  else
+    bad "page-adapter --selftest"; printf '%s\n' "$at" | tail -5
+  fi
+  # The controller drives its page adapter as a command, once per call. This is
+  # the only check that executes that path -- with the adapter's offline --stub
+  # standing in for the freeze-day command -- so a mismatch between the two is
+  # found here and not halfway through A.4.
+  ct="$(node "$HERE/capture-controller.mjs" --selftest --page-cmd "node $HERE/page-adapter.mjs --stub" 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$ct" | grep -q '^capture-controller selftest: OK$'; then
+    ok "capture-controller <-> page-adapter contract: $(printf '%s' "$ct" | grep -c '^ok    ') assertions (RF1_PAGE_CMD path)"
+  else
+    bad "capture-controller <-> page-adapter contract"; printf '%s\n' "$ct" | tail -5
+  fi
 else
-  note "skip  node not on PATH — capture-controller.mjs unchecked and untested"
+  note "skip  node not on PATH — capture-controller.mjs and page-adapter.mjs unchecked and untested"
 fi
 
 # --- 3. fixture generator compiles and each spec checks out offline ---
@@ -66,6 +84,7 @@ note "Re-pin on the freeze-day host before A.0a (env.sh):"
 . "$HERE/env.sh"
 for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_SMALL RF1_TIMELINE RF1_SEED_TXN RF1_PACK_PID \
+         RF1_PAGE_DRIVER RF1_EDITOR_URL \
          RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
   note "  $v = ${!v-}"
 done
@@ -73,7 +92,7 @@ note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
 note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
 note "  acceptance-route.sh A.1/A.2 chat + SDK invocation"
-note "  capture-controller.mjs page adapter RF1_PAGE_CMD (A.1/A.2/A.4) — /capture,/seek,/marker are committed and offline self-tested; the command that drives the open editor page is not"
+note "  capture-controller.mjs page adapter RF1_PAGE_CMD (A.1/A.2/A.4) — the controller and its adapter (page-adapter.mjs, the committed <cmd> marker|seek|still surface) are offline self-tested together; what the freeze day sets is RF1_PAGE_DRIVER (the module that attaches to the open editor page) or the equivalent --driver <module>"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
@@ -82,7 +101,7 @@ plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -
 
 note
 if [ "$FAILED" = 0 ]; then
-  note "preflight: OK — 13 checks green; artifacts intact; this is prep, not proof. Pins above are unset/unverified until the freeze tuple exists."
+  note "preflight: OK — $PASSED checks green; artifacts intact; this is prep, not proof. Pins above are unset/unverified until the freeze tuple exists."
   exit 0
 fi
 printf 'preflight: %s check(s) FAILED\n' "$FAILED"
