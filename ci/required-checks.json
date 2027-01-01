@@ -95,7 +95,9 @@
     "banodoco/astrid-app": {
       "ceiling": "ci/app-ceiling.tsv",
       "explained_missing": [
-        { "family": "vitest", "id": "src/tools/video-editor/commands/trackLabelCapture.test.ts::portable parent track label capture refuses non-JSON authored input Wed Dec 30 2026 22:30:14 GMT+0000 (Coordinated Universal Time)" }
+        { "family": "vitest", "id": "src/tools/video-editor/commands/trackLabelCapture.test.ts::portable parent track label capture refuses non-JSON authored input Wed Dec 30 2026 22:30:14 GMT+0000 (Coordinated Universal Time)" },
+        { "family": "vitest", "id": "src/tools/video-editor/runtime/astrid-element-components.test.tsx::Astrid declared element component bridge selects each text-card owner and preserves the unqualified rendering winner" },
+        { "family": "vitest", "id": "src/tools/video-editor/runtime/element-contract.test.ts::Astrid-backed element contract retains owner identity for both actual text-card catalog entries" }
       ],
       "checks": [
         { "class": "hard", "workflow_file": "test.yml", "job": "boundary" },
