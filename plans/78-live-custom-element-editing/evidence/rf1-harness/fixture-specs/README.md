@@ -22,6 +22,11 @@ recorded counts.
   reads the spec, prints the commit plan and fails loudly on any inconsistency (clip count, shot
   count, duration, track round-robin, monotonic starts). Proven on this host 31 Dec 2026:
   `seed` 4/1/0.768 s, `moderate` 40/3/149.8 s, `heavy` 136/8/479.8 s, all `spec check: OK`.
+- **Offline self-test (`$0`, no Astrid install):** `python3 generate-fixtures.py --selftest` drives
+  every finding in `check()` with a mutant plan and the CLI with a mutant spec, and requires the
+  named finding each time — so a check that cannot fire, or one that raises instead of reporting
+  (the empty-plan path used to be an `IndexError`, and a spec naming zero clips or shots died in
+  `build_plan`), fails the self-test. `preflight.sh` runs it and counts its assertions.
 - **On the pinned tuple**, after the A.0a install:
   `python3 generate-fixtures.py --fixture moderate --apply --project le4-small1 --timeline small1`
   makes one `tl.commit(...)` that creates the fixture's titles (`LE4_PROJECT`/`LE4_TIMELINE` are

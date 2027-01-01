@@ -59,7 +59,7 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runnable runner: `<moderate\|heavy> [--chat\|--sdk]` prints the exact JSON plan (fixture, mode, drive, prompt + `sha256`, tuple, project, steps, receipt observables) and then runs it; `--print-plan` stops after the plan; `--selftest` (15 assertions, bash-only, offline) is run by `preflight.sh`. It refuses exit 2 naming the pin while any value the route needs is a `PIN_AT_FREEZE…` placeholder, so a half-re-pinned host fails loudly. **`PIN AT FREEZE`:** the drive itself — `RF1_CHAT_CMD`, `RF1_CHAT_COMPOSER_SELECTOR` (chat) and `RF1_SDK_CMD` (SDK/CLI) — plus the tuple and page-capture pins. No committed source drives `AgentChatComposer`, so none is invented here; the chat path stays the acceptance route and is never substituted with the SDK run |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | the runnable wrapper `<window-id> <command…>` of [report-small.md §"Pause windows"](../live-proof-final/report-small.md), with its three freeze-day hazards removed: the pack host is identified as **(pid, start time)** (`/proc/<pid>/stat` field 22, the same record [`pack-add.sh`](pack-add.sh) uses) and a pid whose identity does not match the pin is refused before any signal, so a stale or recycled pid cannot be stopped; CONT runs on every path (command failure, `timeout` cap, signal, wrapper exit) and the wrapper then asserts the host is **not** in state `T`, failing non-zero under `resumed_after_window` if it is; the watchdog is killed and joined as soon as the window closes, so a short command costs no dead time. `--selftest` (34 assertions, offline, run by `preflight.sh`) drives its real STOP/CONT path on a scratch `sleep` child of its own — stopped inside the window, running after it — and covers the refusals (an un-re-pinned or dead pin, a recycled pid), a command that overruns the cap, a command that fails, a target that does not come back, and the log's window id/pre-state/post-state. **`PIN AT FREEZE`:** the pack host's identity — `RF1_PACK_PID` (recorded as `554`; or `RF1_PACK_PID_FILE`) and `RF1_PACK_PID_START` — plus the owner/Lead permission rule for SIGSTOP of the pack host (report-small.md §"Open items" item 1) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
-| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
+| A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs. `--selftest` (16 assertions, offline, run by `preflight.sh`) drives every finding in its `check()` with a mutant plan and the CLI with a mutant spec, so a check that cannot fire — or one that raised instead of reporting: the empty-plan finding was unreachable behind an `IndexError`, and a spec naming zero clips or shots died in `build_plan` before any finding — fails the self-test |
 
 Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 28 checks green
 (6 `bash -n`, four `node --check`, `capture-controller --selftest` (6 assertions),
@@ -68,7 +68,8 @@ Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, 
 `pack-add --selftest` (8 assertions, the A.0b checks), `window.sh --selftest` (34 assertions, the
 A.2/A.3 pause window), `install.sh --selftest` (47 assertions, the A.0a install checks), the
 `capture-controller ↔ page-adapter` contract (10 assertions), the `page-adapter ↔ page-driver`
-contract, `py_compile`, three `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
+contract, `generate-fixtures --selftest` (16 assertions, the A.1/A.3 spec checks), three
+`spec check: OK`, prompt non-empty, `install.sh --dry-run`,
 `pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
 digest seam is the tuple's own `pack_digest`).
 `acceptance-route.sh --selftest` was then shown to fail (exit 1, naming the assertion) on a
@@ -86,7 +87,12 @@ naming its scenario, while the unmutated copy stays green. `install.sh --selftes
 the same way on three `/tmp` copies — the manifest-vs-tuple comparison deleted (`manifest-agent`,
 `manifest-runtime`), the launcher-executable assertion forced green (`launcher-missing`,
 `launcher-noexec`), and the 40-hex SHA loop deleted (`placeholder`, `short-sha`) — each naming its
-scenario, while the unmutated copy stays green.
+scenario, while the unmutated copy stays green. `generate-fixtures.py --selftest` was shown to fail
+the same way on three `/tmp` copies — `check()` returning no findings (`clips-spec-says`,
+`produced-no-clips`), the empty-plan guard removed so the check raises `IndexError`
+(`produced-no-clips`), and the CLI returning 0 after printing its `FAIL:` lines
+(`cli-self-disagreeing-spec`, `cli-clips-zero`) — each naming its scenario, while the unmutated copy
+stays green.
 
 ## Prior art to adapt at freeze
 
@@ -110,8 +116,9 @@ two runnable pieces of the same shape, which the freeze-day commands adapt rathe
   seed 4 clips/1 shot/0.768 s, moderate 40/3/149.8 s, heavy 136/8/479.8 s, all `spec check: OK`).
 
 Both were proven on the Plan 77 stack, **not** on the pinned R19 tuple: adapting them is prep, not proof. The
-adapted fixture generator has run only its offline `--plan` check; its `--apply` path and both prior-art scripts
-have not run on the pinned R19 tuple.
+adapted fixture generator has run only its offline `--plan` check and its `--selftest` — which prove the spec,
+the plan arithmetic and the counts, not that the fixture it builds matches the recorded run's per-clip geometry;
+its `--apply` path and both prior-art scripts have not run on the pinned R19 tuple.
 
 ## Pins to set at freeze
 
