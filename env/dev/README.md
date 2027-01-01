@@ -91,11 +91,11 @@ python -m astrid timelines list --recent
 
 ## Work on Otto
 
-Run dispatch and release checks with the Otto commit in `otto.toml`. When setup reports a dedicated `otto-pinned` environment, activate it first. For local fixes choose one editable checkout in a fresh shell. Each sets `OTTO_SOURCE`.
+Run dispatch and release checks with the Otto commit in `otto.toml`. On fleet hosts and dedicated `otto-pinned` setups, invoke `../astrid-dev.env/otto-pinned/bin/python3` (or put `../astrid-dev.env/otto-pinned/bin` first on `PATH`) rather than the retired `otto-dev.sh` wrapper. For local fixes in a sibling editable checkout, activate `otto-upstream.sh` in a fresh shell (sets `OTTO_SOURCE`).
 
 ```bash
-source ../astrid-dev.env/otto-dev.sh       # work from Astrid's pin
-source ../astrid-dev.env/otto-upstream.sh  # work in the sibling otto checkout
+../astrid-dev.env/otto-pinned/bin/python3 scripts/astrid_dev.py check  # run with Astrid's pinned Otto
+source ../astrid-dev.env/otto-upstream.sh                              # work in the sibling otto checkout
 ```
 
 Open a fresh shell to return to the pinned workflow. The installer clones `otto` if missing and keeps Astrid's version of the two shared skills.
