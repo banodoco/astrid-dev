@@ -25,10 +25,12 @@ source does not make it observed on the freeze-day tuple.
 plans/78-live-custom-element-editing/evidence/rf1-harness/preflight.sh
 ```
 
-Offline, `$0` CPU, executes nothing on a tuple: it parses every shell artifact, checks
-`capture-controller.mjs`, compiles and spec-checks all three fixtures, confirms the prompt is
-present, and prints every value the freeze day must re-pin. Run it on the freeze-day host after
-re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not** a proof result.
+Offline, `$0` CPU, executes nothing on a tuple: it parses every shell artifact, syntax-checks
+`capture-controller.mjs` and runs its `--selftest` (the routes against a stub page on an
+ephemeral `127.0.0.1` port — loopback only, no browser, no capture), compiles and spec-checks all
+three fixtures, confirms the prompt is present, and prints every value the freeze day must
+re-pin. Run it on the freeze-day host after re-pinning `env.sh` and before run-sheet A.0a.
+Exit 0 is prep integrity, **not** a proof result.
 
 ## Run-sheet row → artifact
 
@@ -37,14 +39,15 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
 | A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins |
 | A.0b pack add | [`install.sh`](install.sh) | stack command environment printed; the `packs add` argv stays `PIN AT FREEZE` (run-sheet A.0b / `LE-2(b)`) |
-| A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | route + fixed sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md) |
+| A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | runnable, zero-dependency Node module (Node 20 built-ins): `--selftest` exercises `/capture?phase=before\|after`, `/seek?t=<seconds>` and `/marker` offline against a stub page on an ephemeral `127.0.0.1` port and is run by `preflight.sh`; `--serve --port <p> --root <dir>` is the real route. The 11.0 s after-sample (`AFTER_SAMPLES_RF1`) and the `/seek` route (same page, no new page) implement A.4 — route + sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md). The page adapter that drives the real editor page, `RF1_PAGE_CMD`, is `PIN AT FREEZE` (same source: the run9 controller is machine-local), and `--serve` refuses rather than guessing when it is unset |
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runner; invocation `PIN AT FREEZE` (run9 `w1-online.sh`) |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
 | A.1 prompt | [`prompt/le4-prompt.txt`](prompt/le4-prompt.txt) | verbatim |
 | A.1/A.3 fixtures | [`fixture-specs/`](fixture-specs/README.md) + [`generate-fixtures.py`](fixture-specs/generate-fixtures.py) | runnable generator (`--plan` offline spec check; `--apply` on the tuple) for the 4-clip seed, 40-clip moderate and 136-clip heavy specs |
 
-Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 10 checks green
-(4 `bash -n`, `node --check`, `py_compile`, three `spec check: OK`, prompt non-empty).
+Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, all 13 checks green
+(5 `bash -n`, `node --check`, `capture-controller --selftest` (6 assertions), `py_compile`,
+three `spec check: OK`, prompt non-empty, `install.sh --dry-run`).
 
 ## Prior art to adapt at freeze
 
@@ -87,9 +90,18 @@ have not run on the pinned R19 tuple.
    pause: run-sheet A.2 runs the negatives **on the fixed Runtime**, not inside a
    window. A permission rule is needed only if a freeze-day step still wants a
    window the fixed Runtime does not cover.
-2. **11.0 s capture route — declared.** `capture-controller.mjs`
-   (`AFTER_SAMPLES_RF1`) adds the 11.0 s sample and a `/seek?t=<seconds>` route on
-   the same page; run-sheet A.4 reconciles it with the run9 controller at freeze.
+2. **11.0 s capture route — runnable, offline self-tested.** `capture-controller.mjs`
+   is a runnable zero-dependency module: `--selftest` starts it on an ephemeral
+   `127.0.0.1` port with a stub page (no browser, no capture, one page) and
+   `preflight.sh` runs that self-test; `--serve --port <p> --root <dir>` is the real
+   route (A.1/A.2/A.4), and `AFTER_SAMPLES_RF1` adds the 11.0 s sample on the same
+   page. The page adapter that drives the real editor page stays **`PIN AT FREEZE`**
+   as `RF1_PAGE_CMD` — the run9 controller is machine-local and no committed source
+   fixes its command or handler shape ([report-small.md §"Visual retakes"](../live-proof-final/report-small.md)),
+   so `--serve` exits 2 with the pin name rather than guessing. Run-sheet A.4
+   reconciles the adapter command with the run9 controller at freeze. Self-testing
+   the routes here is prep, not proof: nothing in this directory has run on the
+   pinned R19 tuple, and no still it writes is a tuple result.
 3. **Chat-agent run.** Recorded `re-run when Codex returns`, not substituted
    (run-sheet A.5).
 
