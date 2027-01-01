@@ -77,7 +77,7 @@ Two plans already cover part of timeline speed. [Plan 77](../77-saving-holds-on-
 
 ## Completion
 
-- **Each scenario has a result** on the heavy project and on a small control, on the compiled editor and current code, taken five times, with elapsed time and the Runtime's and the browser's processor time kept separately; where only a stand-in can be measured, the result says what it stands in for.
+- **Each scenario has a result** on the heavy project and on a small control, on the compiled editor and current code, taken five times, with elapsed time and the Runtime's and the browser's processor time kept separately; where only a stand-in can be measured, the result says what it stands in for. **Deviation recorded:** the six heavy fixtures of the TF-5 gate were driven **once each** (not five times), per the Lead's honest-close ruling [`R19-TI-86-TF5-HONEST-CLOSE-AND-R-PROCEED`](https://github.com/banodoco/astrid-dev/issues/4076#issuecomment-8272817291), so the same venue is not re-run chasing a better number; only the two scene fixtures carry a five-run median.
 - **The owner has set a time for each,** and the table says which are met.
 - **The costs ranked highest are fixed,** each shown by the same scenario before and after.
 - **Kept:** the scenarios and their results are listed in [Plan 85](../85-one-place-to-measure/plan.md)'s home, so the next measurement starts from them.

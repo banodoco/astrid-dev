@@ -7153,9 +7153,30 @@ D1 is the owner's per-scenario time ([`inputs.md#owner-decisions`](../plans/86-t
 | --- | --- | --- | --- | --- | --- |
 | open → usable | ≤ 3,000 ms | 13,240 ms | 13,133–13,324 ms | 14,311–53,348 ms | **No — nowhere** |
 | open → quiet | ≤ 1,000 ms | 2,060 ms | 2,587–2,797 ms | 5,043–13,751 ms | **No — nowhere** |
-| seek, already-seen | ≤ 300 ms | 1,050 ms (repeated) | 83–87 ms | 441–1,852 ms | **Yes on the scene fixtures only**; no on every heavy fixture |
+| seek, already-seen | ≤ 300 ms | 1,050 ms (repeated) | 83–87 ms | 441–1,852 ms | **Yes on the scene fixtures only**; no on every heavy fixture. This figure is the App's own `data-current-time` — **not** the frame-pixel probe D1 defines (TF-1's instrument; TF-3 read 0.98 s first / 1.05 s repeated), whose floor on this host `TF-4.4` recorded at ~631 ms per capture |
+| preview click (`R1.1`) | ≤ 300 ms seen / ≤ 1,000 ms not-yet-loaded | 1,760 ms first / 1,530 ms repeated | **575 ms first / 556 ms repeated** (`R1.1` re-run, [below](#preview-click-and-zoomscroll--the-two-costs-tf-5s-gate-did-not-carry-r11)) | not measured here | **Not met on "seen"** — per-kind medians 547–592 ms, all above 300 ms; **met on "not-yet-loaded"** — median repeated 554 ms ≤ 1,000 ms, though the single cold run read 1,005 ms |
+| zoom and scroll (`R1.1`) | **different unit** — redraw counts, no D1 time | 11 redraws (zoom) / 3 (scroll) | **10 redraws (zoom) / 2 (scroll)** (`R1.1` re-run, [below](#preview-click-and-zoomscroll--the-two-costs-tf-5s-gate-did-not-carry-r11)) | not measured here | n/a — redraw counts, not a wall time |
 
-**Stated plainly and not rounded in our favour:** the open path did **not** move on these fixtures (usable ≈ 13–15 s against D1's 3 s; quiet ≈ 2.6–13.8 s against D1's 1 s), and the seek target is met **only** on the two scene fixtures (`TF-3`'s 1.05 s → 83–87 ms on this probe), not on the heavy workload. No D1 open or quiet target is claimed met on any fixture, and the one heavy run that reached D1's seek figure is not generalised from.
+**Stated plainly and not rounded in our favour:** the open path did **not** move on these fixtures (usable ≈ 13–15 s against D1's 3 s; quiet ≈ 2.6–13.8 s against D1's 1 s), and the seek target is met **only** on the two scene fixtures (`TF-3`'s 1.05 s → 83–87 ms), **and only on the App's own `data-current-time` instrument**, not on D1's frame-pixel probe (TF-1's; this host's floor ~631 ms per capture, `TF-4.4`), nor on the heavy workload. No D1 open or quiet target is claimed met on any fixture, and the one heavy run that reached D1's seek figure is not generalised from.
+
+### Preview click and zoom/scroll — the two costs TF-5's gate did not carry (`R1.1`)
+
+`TF-4.3` and `TF-4.7` each deferred their D1 before/after to `TF-5`, and `TF-5`'s gate carried only open / quiet / seek / history-walk / edit / rig — so Completion bullet 3 was unmet for those two costs until this re-run. Reviewer finding [`R1.1`](../plans/86-the-timeline-feels-fast/tasks.md) restored the comparison.
+
+**Tree and venue.** astrid-app `release/19/plan-86` @ `cf0ca6aa9a4574084ee9c68c3d5a49e1c8d4a173` (the reviewed head; tree `434a136d28cc08495c88a04393a27ae044c464f3`), the development server plus the fake Runtime on AWS `i-0696339a7844f2720`, five runs each, Node v22.24.0 — TF-3's venue. (The manifests' own `venue` field is a static label in the scenario file naming the GitHub-hosted workflow; the runs behind these figures were the local venue above.)
+
+- `node --test scripts/perf/tf22-preview-click.test.mjs` — **4 tests / 4 pass / 0 fail, exit 0, 223,774 ms**. Raw: [`raw/r11/r11-tf22-preview-click.json`](raw/r11/r11-tf22-preview-click.json), [`raw/r11/r11-preview-click.out`](raw/r11/r11-preview-click.out).
+- `node --test scripts/perf/tf2-zoom-scroll.test.mjs` — **5 tests / 5 pass / 0 fail, exit 0, 59,055 ms**. Raw: [`raw/r11/r11-tf2-zoom-scroll.json`](raw/r11/r11-tf2-zoom-scroll.json), [`raw/r11/r11-zoom-scroll.out`](raw/r11/r11-zoom-scroll.out).
+
+| cost | before (TF-3) | after (this re-run) | D1 | met? |
+| --- | --- | --- | --- | --- |
+| preview click | 1,760 ms first / 1,530 ms repeated | **575 ms first / 556 ms repeated** | ≤ 300 ms seen / ≤ 1,000 ms not-yet-loaded | **"seen" not met** (per-kind medians 547–592 ms); **"not-yet-loaded" met** at the median (554 ms repeated); the single cold run read 1,005 ms |
+| zoom | 11 redraws | **10 redraws** (median; spread 10) | different unit | n/a |
+| scroll | 3 redraws | **2 redraws** (median; spread 0) | different unit | n/a |
+
+**Per-kind preview-click medians (first / repeated), ms:** not-yet-loaded 561.9 / 553.7; inside-a-clip 588.7 / 580.8; on-a-cut 591.8 / 546.9; inside-a-shot 577 / 558; on-a-transition 560.7 / 566.9. The aim signal is the scrubber's own value with one drag attempt on every record and no retried captures.
+
+**Falsifiability controls, as run.** Preview click: a 400 ms injected delay reads slower (955.1 ms against 677.7 ms, +277.4 ms) and two unchanged runs read the same (559.8 against 559.6 ms — 0.2 ms, inside the poll's noise) on the same frame. Zoom/scroll: the ruler's own pixels-per-second moved 32 → 44.8 → 32 on all five runs and the container's `scrollLeft` moved 0 → 320 on all five, while the same gestures with counting never started read **0** commits.
 
 ### What this does not cover
 
@@ -7164,6 +7185,6 @@ D1 is the owner's per-scenario time ([`inputs.md#owner-decisions`](../plans/86-t
 - a drop is a real file drop, but the fake Runtime serves no media route (probe: 404), so an import's own acceptance is the venue's answer, never a faked success
 - the edit figure is the **bytes the App puts on its commit route**, not a save latency; the seek figure is the App's own `data-current-time`, not the frame-pixel proof TF-1 owns
 - the history walk is taken against the App's development server and the fake Runtime, so its figures are that venue's; the Runtime's own `list_timeline_commits` cost is what Plan 77's save-loop venues measure and is not measured here
-- five of the six heavy fixtures were driven **once**, not the card's five, per the Lead's honest-close ruling; only the two scene fixtures carry a five-run median
+- the **six** heavy fixtures were driven **once each**, not the card's five, per the Lead's honest-close ruling ([`raw/tf5/heavy-1run.json`](raw/tf5/heavy-1run.json) carries all six fixture rows); only the two scene fixtures carry a five-run median
 
-Raw output: [`raw/tf5/`](raw/tf5/)
+Raw output: [`raw/tf5/`](raw/tf5/), and [`raw/r11/`](raw/r11/) for the `R1.1` preview-click and zoom/scroll re-runs.

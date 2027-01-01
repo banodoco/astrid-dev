@@ -1,0 +1,48 @@
+=== r11 zoom-scroll: node --test scripts/perf/tf2-zoom-scroll.test.mjs ===
+Fri Jan  1 11:34:02 UTC 2027
+TAP version 13
+# Subtest: TF-2 zoom and scroll: redraws across a zoom in/out and a scroll, with the two falsifiability controls
+    # Subtest: five zoom measurements: commits across a zoom in then out
+    ok 1 - five zoom measurements: commits across a zoom in then out
+      ---
+      duration_ms: 3581.13653
+      type: 'test'
+      ...
+    # Subtest: five scroll measurements: commits across a scroll
+    ok 2 - five scroll measurements: commits across a scroll
+      ---
+      duration_ms: 1233.121331
+      type: 'test'
+      ...
+    # Subtest: control: the zoom changes the ruler scale in the right direction
+    ok 3 - control: the zoom changes the ruler scale in the right direction
+      ---
+      duration_ms: 632.997469
+      type: 'test'
+      ...
+    # Subtest: control: a gesture with counting never started reads zero commits
+    ok 4 - control: a gesture with counting never started reads zero commits
+      ---
+      duration_ms: 358.087217
+      type: 'test'
+      ...
+    1..4
+ok 1 - TF-2 zoom and scroll: redraws across a zoom in/out and a scroll, with the two falsifiability controls
+  ---
+  duration_ms: 57809.731511
+  type: 'test'
+  ...
+# scrollable metrics: {"scrollWidth":1424,"clientWidth":887,"scrollLeft":0}
+# manifest written to /tmp/tf2-zoom-scroll.json
+# TF-2 zoom-scroll: zoom redraws [10,10,10,20,10] (median 10, spread 10); scroll redraws [2,2,2,2,2] (median 2, spread 0); controls {"scale":{"before":32,"mid":44.8,"after":32,"commits":10,"rendersTotal":1522,"renderMsTotal":83.7},"counterOff":{"commits":0}}
+1..1
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 59055.220554
+EXIT=0
+Fri Jan  1 11:35:01 UTC 2027
