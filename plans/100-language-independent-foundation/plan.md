@@ -12,7 +12,7 @@
 
 **Estimate:** Provisional 12–28 engineering days, excluding the separate 8–12 day Plan 106 investigation; combined prior allowance 20–40 days. Includes thin second-domain witness; re-estimate after investigation and scope review.
 
-**Waiting on:** R19 `NF-1`–`NF-3` contract draft completion in [timeline-integration](../../releases/19/briefs/timeline-integration.md) (cross-client write/undo and Plan 101 handoff staged to Release 20; Plan 106 feeds `NF-1` asynchronously as a non-blocking read-only trace).
+**Waiting on:** Release 20 (owner, 20 Dec 2026; `NF-4`–`NF-6` and `R`); R19 `NF-1`–`NF-3` contract draft and `RS1` are complete in [timeline-integration](../../releases/19/briefs/timeline-integration.md).
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../priority.md); a plan not listed there comes after the listed ones.
 
