@@ -76,7 +76,7 @@ Proven by independent frontend/backend extensions that can be installed, updated
 
 **Targeted projects (not allocated):** [Plan 36](plans/36-one-credential-path/plan.md) · [Plan 16](plans/16-streamlined-agent-experience/plan.md) · [Plan 57](plans/57-pack-database-extensions/plan.md) · [Plan 66](plans/66-h3-composable-core/plan.md)
 
-**Later release allocation — review target:** [Plan 103](plans/103-native-workspace-runtime/plan.md) · [Plan 104](plans/104-provider-independent-agents/plan.md)
+**Later release allocation — review target:** [Plan 18](plans/18-timeline-editing/plan.md) · [Plan 103](plans/103-native-workspace-runtime/plan.md) · [Plan 104](plans/104-provider-independent-agents/plan.md)
 <!-- strategy-0.3:end -->
 
 ### Version 0.4
