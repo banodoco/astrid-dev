@@ -18,6 +18,13 @@ export RF1_RUN="${RF1_RUN:-$RF1_ROOT/run9/small}"
 export RF1_STACK="${RF1_STACK:-$RF1_ROOT/isolated3}"
 export RF1_PORT="${RF1_PORT:-16276}"
 
+# --- Linux isolated-stack venue (`R19-MW-RF1-HARNESS-OWNER`: primary `$0` CPU venue) ---
+# install.sh drives astrid-app's committed launcher instead of a hand-written
+# install: it owns program/, data/, HOME/XDG, logs/ and ports under SL1_SCRATCH.
+export RF1_APP_REPO="${RF1_APP_REPO:-https://github.com/banodoco/astrid-app.git}"
+export RF1_APP_DIR="${RF1_APP_DIR:-$RF1_ROOT/app}"
+export RF1_STACK_LAUNCHER="${RF1_STACK_LAUNCHER:-scripts/save-loop/start-isolated-linux.sh}"
+
 # --- fixture / project identity ---
 export RF1_SMALL="${RF1_SMALL:-le4-small1}"
 export RF1_TIMELINE="${RF1_TIMELINE:-small1}"

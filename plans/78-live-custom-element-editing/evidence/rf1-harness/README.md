@@ -35,8 +35,8 @@ re-pinning `env.sh` and before run-sheet A.0a. Exit 0 is prep integrity, **not**
 | Run-sheet row | Artifact | State |
 | --- | --- | --- |
 | harness itself (pre-run) | [`preflight.sh`](preflight.sh) | offline self-check of every artifact below; runs no row |
-| A.0a isolated install | [`install.sh`](install.sh) | stub — `PIN AT FREEZE` (machine-local `/root/codex/le4/run9/env.sh`) |
-| A.0b pack add | [`install.sh`](install.sh) | parameters pinned from run-sheet A.0b / `LE-2(b)` |
+| A.0a isolated install | [`install.sh`](install.sh) | drives astrid-app's committed Linux launcher `scripts/save-loop/start-isolated-linux.sh` at `RF1_APP` (foreground, owns `$RF1_STACK`); `--dry-run` prints the sequence, `--apply` refuses placeholder pins |
+| A.0b pack add | [`install.sh`](install.sh) | stack command environment printed; the `packs add` argv stays `PIN AT FREEZE` (run-sheet A.0b / `LE-2(b)`) |
 | A.1/A.2/A.4 capture (`/capture?phase=before\|after`) | [`capture-controller.mjs`](capture-controller.mjs) | route + fixed sample list reconstructed from [report-small.md §"Visual retakes"](../live-proof-final/report-small.md) |
 | A.1/A.2/A.3 chat + SDK acceptance | [`acceptance-route.sh`](acceptance-route.sh) | runner; invocation `PIN AT FREEZE` (run9 `w1-online.sh`) |
 | A.2/A.3 pack-host pause | [`window.sh`](window.sh) | reconstructed from [report-small.md §"Pause windows"](../live-proof-final/report-small.md) |
@@ -51,9 +51,16 @@ Verified `$0` CPU on this host, 1 Jan 2027: `preflight.sh` → `preflight: OK`, 
 The `PIN AT FREEZE` steps are not without a repo-resident route. Plan 77's head-busy repro holds
 two runnable pieces of the same shape, which the freeze-day commands adapt rather than re-derive:
 
+- **A.0a's venue is committed, not machine-local.** [`install.sh`](install.sh) calls astrid-app's
+  [`scripts/save-loop/start-isolated-linux.sh`](https://github.com/banodoco/astrid-app/blob/release/19/main/scripts/save-loop/start-isolated-linux.sh)
+  (Linux-qualified foreground stack: owns `program/`, `data/`, HOME/XDG, logs and ports under `SL1_SCRATCH`,
+  installs from the App checkout's own `public/install-manifest.json`, checked by `scripts/installer/pin.mjs --check`).
+  macOS/APFS qualification stays with `astrid-app/scripts/astrid-release/astrid-release`; its README requires macOS.
 - [`recipe/build-isolated-stack.sh`](../../../77-saving-holds-on-a-heavy-timeline/evidence/2026-11-23-head-busy/recipe/build-isolated-stack.sh)
   — clone the Agent head, App checkout, `pin.mjs` manifest, `install-bootstrap.sh --root … --data-root …`,
-  then `astrid-runtime up --profile astrid --data-root … --json`. This is the source for A.0a's install command.
+  then `astrid-runtime up --profile astrid --data-root … --json`. Kept as the historical shape of an isolated
+  install (HOME/XDG isolation, `--root`/`--data-root`, Runtime `up`); A.0a no longer re-derives it by hand.
+
 - [`generate.py`](../../../77-saving-holds-on-a-heavy-timeline/evidence/2026-11-23-head-busy/generate.py)
   — `Timeline.open(PROJECT, TIMELINE)` → `add_text(...)` on four title tracks → one `tl.commit`, driven by
   `LE4_PROJECT`/`LE4_TIMELINE`/`LE4_PANELS`. This is the source for A.3's fixture generator, now adapted in

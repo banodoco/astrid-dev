@@ -63,9 +63,14 @@ for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
 done
 note
 note "PIN AT FREEZE (no committed source fixes the exact command; re-derive on the tuple):"
-note "  install.sh        A.0a install / A.0b pack add"
+note "  install.sh        A.0b 'packs add' argv (A.0a drives the committed Linux launcher)"
 note "  acceptance-route.sh A.1/A.2 chat + SDK invocation"
 note "  capture-controller.mjs /seek handler shape (A.4)"
+
+# --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
+plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
+  ok "install.sh --dry-run plans $RF1_STACK_LAUNCHER" ||
+  { bad "install.sh --dry-run"; printf '%s\n' "$plan" | tail -3; }
 
 note
 if [ "$FAILED" = 0 ]; then
