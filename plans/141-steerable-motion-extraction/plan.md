@@ -10,7 +10,7 @@
 
 **Estimate:** 11–20 engineering days including 1–2 for cleanup and 2–4 for workflow isolation, preflight and installed author proof
 
-**Waiting on:** open `R1.x` review rows and `EX-6` offline dry-run (`R19-SM-EX6-OFFLINE-DRYRUN`) in [steerable-motion](../../releases/18/briefs/steerable-motion.md); public cutover (`EX-2a`) remains a separate owner decision.
+**Waiting on:** open `R1.x` review rows in [steerable-motion](../../releases/18/briefs/steerable-motion.md) (`EX-6` closed); public cutover (`EX-2a`) remains a separate owner decision.
 
 **Start:** [Astrid agent start document](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Steerable Motion lane](../../releases/18/briefs/steerable-motion.md)
 

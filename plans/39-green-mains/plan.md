@@ -10,7 +10,7 @@
 
 **Estimate:** 64–78 engineering days, about 6–8 weeks elapsed with five workers: phase 1 (the quarantine, the baselines, the prune pass, the large causes) 20–24; phase 2 (the middle and the long tail, CI and Nightly) 40–48; phase 3 (kept green) 4–6
 
-**Waiting on:** now, the owner's D14 and D15 (the App's quarantine entries expire on 25 November, the Runtime's on 1 December); before start, the owner's confirmation of the other open decisions in [inputs.md](inputs.md#owner-decisions) (D11 and D17 are decided) and an orchestrator and manager under the Release 16 Lead; Plan 91's comparator change (astrid-dev #1833) and its acceptance of D21's Agent cards; Plan 31's acceptance of D22; Plans 89 and 77 landing ([base choice](inputs.md#source-identities)).
+**Waiting on:** owner `Run start`, freeze-gating ruling and remaining open decisions (`D12`/`D13`/`D16`/`D18`–`D32` in [inputs.md](inputs.md#owner-decisions)); queued in Release 19 [agent-green](../../releases/18/briefs/agent-green.md) (owner placement 28 Dec 2026, `#5140/8157020470`).
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

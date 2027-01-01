@@ -14,7 +14,7 @@
 
 **Estimate:** 19–34 days CPU (re-estimated 28 Nov 2026 as units of at most 3 days, including H3 Experiments, Dials, the combined proof and the integrated review of Plans 66, 68 and 70). Live qualification separately authorized.
 
-**Waiting on:** Plan 66's reviewed extension contract (RS1); verified 64/65 inputs; Plan 68 for guides; Plan 70 for continuation recipe (all allocated to Release 16 in the proposed brief); Lead run start. External activation waits only for CS-0, not all of Plan 17.
+**Waiting on:** Release 19 intake in [steerable-motion](../../releases/18/briefs/steerable-motion.md) (owner carry `#6098/8127783753`): `CS-T1` holder transfer from retired `h3-orchestrator`, `CS-15` Runtime `SCHEMA_VERSION` gate, and combined closing review `67/R`.
 
 **Start:** [Astrid contributor skill](../../agent/start.md) and [domain map](../../agent/shared/domains.md). The six lines above are this project's row in the [catalog](../../plans/index.md): change them here, one line each; the catalog refreshes itself on `main` after merge, so you need not commit it. Its priority is its place in [priority.md](../../plans/priority.md); a plan not listed there comes after the listed ones.
 

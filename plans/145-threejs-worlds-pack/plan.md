@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** open `R` round-1 blocking findings (`R1.2`, `R1.3`, `R1.4`, `R1.7`–`R1.11`) and `TH-3a` (ref-only scenes seam) in [portable-generation](../../releases/18/briefs/portable-generation.md).
+**Waiting on:** open `R` round-1 findings (`R1.7-agent`, `R1.7-app`, `R1.8`, `R1.9-app`, `R1.9-agent`, `R1.10-agent`, `R1.10-app`, `R1.11`) in [portable-generation](../../releases/18/briefs/portable-generation.md) (`TH-3a` and `R1.1`–`R1.6` closed; gen-2 `X` approval pending).
 
 **Start:** [Agent guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Inputs](inputs.md) · [Tasks](tasks.md) · [Lane board](https://github.com/banodoco/astrid-dev/issues/4080)
 
