@@ -1562,6 +1562,33 @@ class DevPlanCompleteLandingTests(unittest.TestCase):
         outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
         self.assertIsNone(outcome.error)
 
+    def test_a_proof_only_row_with_no_ready_proof_link_closes_on_its_accepted_receipt(self):
+        """Plan 86's `TF-4.6` (#4076/8284524176): `task close 86 TF-4.6 --receipt <url>
+        --claims-left …` with no `--ready-proof` writes the documented `(READY-PROOF none)` line,
+        which `plan complete` then refused as a bare claim — the row the sanctioned close had just
+        written. Seven live proof-only rows across plans 31, 63, 87, 91 and 141 carry the same
+        spelling, so each would refuse its plan's completion the same way."""
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="P1",
+                                progress=("[x] proof-only, nothing pushed; "
+                                          "accepted receipt https://github.com/x/1; "
+                                          "READY-PROOF none; claims left: none stated"),
+                                outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertIsNone(outcome.error)
+
+    def test_a_proof_only_row_with_no_ready_proof_field_still_needs_a_closed_task_merge(self):
+        # `none` is a value of the `READY-PROOF` field, not a licence to omit it: a proof-only row
+        # that names its accepted receipt but no `READY-PROOF` field at all is still a bare claim.
+        rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
+                SimpleNamespace(task_id="P1",
+                                progress=("[x] proof-only, nothing pushed; "
+                                          "accepted receipt https://github.com/x/1"),
+                                outcome="")]
+        outcome = self.complete([f"https://github.com/{self.DEV}/pull/4651"], rows=rows)
+        self.assertEqual(outcome.error,
+                         "P1: plan completion needs an exact closed task merge (close-task step 4)")
+
     def test_a_bare_proof_only_claim_still_needs_a_closed_task_merge(self):
         rows = [SimpleNamespace(task_id="R", progress="[x] rounds used: 1 of 1", outcome=""),
                 SimpleNamespace(task_id="P1",

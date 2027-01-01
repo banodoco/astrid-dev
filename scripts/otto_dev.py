@@ -8830,16 +8830,21 @@ def _dev_plan_contained_in(repository, branch, sources):
 # accepted and whose `READY-PROOF` it recorded. Nothing lands on a branch, so it names no source.
 _DEV_PROOF_ONLY_RECEIPT = re.compile(r"\bproof-only\b")
 _DEV_ACCEPTED_RECEIPT = re.compile(r"\baccepted receipt https?://\S+")
-# A row's own `READY-PROOF` link, distinct from the full multi-line proof parse
-# (`_DEV_READY_PROOF` above): this only needs to see that the receipt is named, so it never
-# rebinds that symbol.
-_DEV_PROOF_ONLY_READY_PROOF = re.compile(r"\bREADY-PROOF https?://\S+")
+# A row's own `READY-PROOF`, distinct from the full multi-line proof parse (`_DEV_READY_PROOF`
+# above): this only needs to see that the field is present, so it never rebinds that symbol. The
+# documented closed line is `(READY-PROOF <link or none>)` (`close-task.md#the-closed-line`), so
+# `none` is a value and not a missing field: `task close <plan> <card> --receipt <url>` with
+# `--ready-proof` omitted writes `READY-PROOF none`, and reading that as a bare claim refused the
+# plan completion of every proof-only row closed that way (#4076/8284524176).
+_DEV_PROOF_ONLY_READY_PROOF = re.compile(r"\bREADY-PROOF (?:https?://\S+|none)\b")
 
 
 def _dev_proof_only_row(progress):
-    """Whether a closed row is a proof-only receipt: it says `proof-only` and names both the
-    board's `accepted receipt` and its `READY-PROOF`. Such a row lands no source; a bare
-    `proof-only` claim still needs the usual closed task merge."""
+    """Whether a closed row is a proof-only receipt: it says `proof-only`, names the board's
+    `accepted receipt <url>`, and carries its `READY-PROOF` field — a link, or the documented
+    `none` when the accepted receipt is the only proof. Such a row lands no source; a bare
+    `proof-only` claim, with no accepted receipt or no `READY-PROOF` field at all, still needs
+    the usual closed task merge."""
     return bool(_DEV_PROOF_ONLY_RECEIPT.search(progress)
                 and _DEV_ACCEPTED_RECEIPT.search(progress)
                 and _DEV_PROOF_ONLY_READY_PROOF.search(progress))
