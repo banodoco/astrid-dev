@@ -298,7 +298,7 @@ def check_timing(wall_seconds, deadline_seconds, peak_rss_bytes):
 # Use the actual mounted PlayerRef and its native composition viewport, as in
 # App tests/e2e/timeline/viewing-parity/frames.ts. No simulated editor pixels.
 PREVIEW = r"""
-import {readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const cfg = JSON.parse(process.env.RENDER_PARITY_CAPTURE);
 let witness, contract;
@@ -319,7 +319,7 @@ const UNAVAILABLE_TARGET = '[data-preview-target]';
 // A preview wait that never settles is otherwise silent on the hosted runner:
 // keep the page's own console and network evidence for the failure report, and
 // let every post-navigation failure reach that one writer, once.
-let page = null, waited = null, diagnosticsCaptured = false;
+let page = null, waited = null, diagnosticsCaptured = false, fixturePreviewDiag = null;
 const consoleMessages = [], failedRequests = [];
 // PlayerRef, native readyState and matching RGB remain insufficient without
 // the producer's accepted inventory and actual object/frame pixel readback.
@@ -337,7 +337,8 @@ async function capturePreviewDiagnostics(error, anchor) {
   diagnosticsCaptured = true;
   const diagnostics = {stage: 'preview', error: String((error && error.message) || error),
     url: page ? page.url() : null, waited_for: anchor, console: consoleMessages,
-    failed_requests: failedRequests, html: null, html_bytes: 0};
+    failed_requests: failedRequests, html: null, html_bytes: 0,
+    ...(fixturePreviewDiag ? {fixture_preview: fixturePreviewDiag} : {})};
   try {
     const html = await page.content();
     diagnostics.html_bytes = html.length;
@@ -355,6 +356,170 @@ async function previewAnchorFailure(anchor, error) {
     `(html ${diagnostics.html_bytes} bytes, ${consoleMessages.length} console messages, ` +
     `${failedRequests.length} failed requests, diagnostics ${cfg.diagnostics_path || 'not captured'}): ` +
     diagnostics.error);
+}
+
+// The two operands assertFixturePreview compares, captured when it refuses. A
+// refusal that says only "missing or unexpected preview media" cannot name the
+// object the surface was missing or carrying instead, and the hosted runner
+// discards this scratch tree, so both sides travel in the preview diagnostics
+// and in one stable RENDER_PARITY_DIAG line. Diagnostics only: every
+// assertion, bound and classification above is unchanged, and nothing below
+// runs on the pass path.
+
+function writePreviewDiagnostics(diagnostics) {
+  if (!cfg.diagnostics_path) return;
+  try {
+    writeFileSync(cfg.diagnostics_path, JSON.stringify(diagnostics));
+  } catch (writeError) {
+    // A diagnostic write never replaces the failure the runner needs to see.
+  }
+}
+
+// Self-contained: this function runs in the page. It never throws, because
+// reading a diagnostic must never replace the failure the runner needs to see.
+function previewSurfaceInventory() {
+  const surface = '[data-testid="video-editor-preview-surface"]';
+  const out = {surface, surface_count: 0, composition_count: 0, revision_id: null, target: null,
+    media_total: 0, media_truncated: false, media: [], error: null};
+  try {
+    out.surface_count = document.querySelectorAll(surface).length;
+    out.target = document.querySelector('[data-preview-target]')?.getAttribute('data-preview-target') ?? null;
+    const compositions = document.querySelectorAll(surface + ' .__remotion-player');
+    out.composition_count = compositions.length;
+    if (!compositions.length) return out;
+    const composition = compositions[0];
+    out.revision_id = composition.closest?.('[data-preview-revision]')
+      ?.getAttribute('data-preview-revision') ?? null;
+    const nodes = Array.from(composition.querySelectorAll('canvas,video,img'));
+    out.media_total = nodes.length;
+    out.media_truncated = nodes.length > 64;
+    out.media = nodes.slice(0, 64).map((node, index) => {
+      const kind = String(node.tagName || '').toLowerCase();
+      const row = {index, kind, width: null, height: null, complete: null, ready_state: null,
+        seeking: null, current_src: null, current_src_length: null,
+        poster: node.getAttribute?.('poster') ?? null,
+        class_name: typeof node.className === 'string' ? node.className : null,
+        marker_rgba: null, error: null};
+      try {
+        row.width = kind === 'video' ? node.videoWidth : kind === 'img' ? node.naturalWidth : node.width;
+        row.height = kind === 'video' ? node.videoHeight : kind === 'img' ? node.naturalHeight : node.height;
+        row.complete = kind === 'img' ? !!node.complete : null;
+        row.ready_state = kind === 'video' ? node.readyState : null;
+        row.seeking = kind === 'video' ? !!node.seeking : null;
+        const src = String(node.currentSrc || node.src || '');
+        row.current_src = src.slice(0, 200);
+        row.current_src_length = src.length;
+        const probe = document.createElement('canvas');
+        probe.width = 50; probe.height = 1;
+        const context = probe.getContext('2d');
+        context.imageSmoothingEnabled = false;
+        context.drawImage(node, 0, 0, 600, 24, 0, 0, 50, 1);
+        row.marker_rgba = Array.from(context.getImageData(0, 0, 50, 1).data);
+      } catch (readError) {
+        row.error = String((readError && readError.message) || readError);
+      }
+      return row;
+    });
+  } catch (error) {
+    out.error = String((error && error.message) || error);
+  }
+  return out;
+}
+
+function previewMarker(rgba) {
+  try {
+    return Array.isArray(rgba) && typeof contract?.readFixtureMarker === 'function'
+      ? contract.readFixtureMarker(rgba) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function fixturePreviewExpectedRow(row) {
+  return {clip_id: row.clip_id ?? null, kind: row.kind ?? null, object_id: row.object_id ?? null,
+    occurrence_id: row.occurrence_id ?? null, marker_id: row.marker_id ?? null,
+    source_frame: row.source_frame ?? null, source_pts_seconds: row.source_pts_seconds ?? null,
+    start_frame: row.start_frame ?? null, end_frame: row.end_frame ?? null,
+    width: row.width ?? null, height: row.height ?? null};
+}
+
+// The same pairing predicate assertFixturePreview applies, evaluated without
+// throwing so a refusal can name the exact missing and unexpected objects. It
+// never decides pass or fail; the assertion above is what decides.
+function fixturePreviewDiff(expected, media) {
+  const remaining = [...expected];
+  const unexpected = [];
+  let matched = 0;
+  media.forEach((row, index) => {
+    const marker = row.marker ?? null;
+    const at = remaining.findIndex(want => want.marker_id === marker?.marker_id
+      && want.source_frame === marker?.source_frame && want.width === row.width && want.height === row.height
+      && (want.kind === 'image' ? row.kind === 'img' : ['canvas', 'video'].includes(row.kind)));
+    if (at < 0) {
+      unexpected.push({index, kind: row.kind, width: row.width, height: row.height,
+        marker_id: marker?.marker_id ?? null, source_frame: marker?.source_frame ?? null,
+        decode_error: row.error ?? null, current_src: row.current_src ?? null});
+      return;
+    }
+    matched += 1;
+    remaining.splice(at, 1);
+  });
+  return {expected_count: expected.length, observed_count: media.length, matched,
+    missing: remaining.map(fixturePreviewExpectedRow), unexpected};
+}
+
+async function reportFixturePreviewFailure(phase, sample, expected, observed, error) {
+  let inventory = null;
+  try {
+    inventory = await page.evaluate(previewSurfaceInventory);
+  } catch (readError) {
+    inventory = {error: String((readError && readError.message) || readError), media: [], media_total: 0};
+  }
+  const media = (Array.isArray(inventory?.media) ? inventory.media : []).map(row => {
+    const {marker_rgba: rgba, ...rest} = row;
+    return {...rest, marker: previewMarker(rgba)};
+  });
+  let player = null;
+  try {
+    player = await page.evaluate(() => ({current_frame: window.__frameParityPlayer?.getCurrentFrame?.() ?? null,
+      playing: window.__frameParityPlayer?.isPlaying?.() ?? null,
+      scale: window.__frameParityPlayer?.getScale?.() ?? null}));
+  } catch (playerError) {
+    player = {error: String((playerError && playerError.message) || playerError)};
+  }
+  const expectedVisual = expected.active_media.filter(row => row.kind !== 'audio');
+  fixturePreviewDiag = {stage: 'fixture-preview', phase, frame: sample.frame,
+    error: String((error && error.message) || error),
+    accepted: expected.accepted, witness_schema: expected.schema,
+    expected_empty: expected.expected_empty, expected_empty_visual: expected.expected_empty_visual,
+    expected: {visual_count: expectedVisual.length, active_media_kinds: expected.active_media.map(row => row.kind),
+      visual: expectedVisual.map(fixturePreviewExpectedRow), non_media: expected.active_non_media},
+    observed: {revision_id: observed?.revision_id ?? null, project_id: observed?.project_id ?? null,
+      timeline_id: observed?.timeline_id ?? null, frame: observed?.frame ?? null,
+      unavailable: observed?.unavailable ?? null,
+      media_count: Array.isArray(observed?.media) ? observed.media.length : null},
+    inventory: {...inventory, media}, diff: fixturePreviewDiff(expectedVisual, media), player};
+  try {
+    process.stderr.write('RENDER_PARITY_DIAG=' + JSON.stringify(fixturePreviewDiag) + '\n');
+  } catch (writeError) {
+    // Diagnostics only; never a second failure.
+  }
+  if (!existsSync(cfg.diagnostics_path || '')) {
+    writePreviewDiagnostics({stage: 'preview', error: fixturePreviewDiag.error,
+      fixture_preview: fixturePreviewDiag});
+  }
+  return fixturePreviewDiag;
+}
+
+// Same assertion, same classification: only a refusal gains the operand
+// capture, and the original error is what still propagates.
+async function assertFixturePreviewOrReport(phase, sample, expected, observed) {
+  try {
+    return contract.assertFixturePreview(expected, observed);
+  } catch (error) {
+    await reportFixturePreviewFailure(phase, sample, expected, observed, error);
+    throw error;
+  }
 }
 const {chromium} = await import(process.env.SAVE_LOOP_PLAYWRIGHT || 'playwright');
 const browser = await chromium.launch({executablePath: process.env.SAVE_LOOP_CHROME, headless: true});
@@ -436,11 +601,11 @@ try {
     requireIndependentMediaWitness(sample, observed);
     const expected = contract.sampleFixtureWitness(witness, sample.frame);
     const before = await page.evaluate(contract.readFixturePreview);
-    contract.assertFixturePreview(expected, before);
+    await assertFixturePreviewOrReport('before-screenshot', sample, expected, before);
     await player.screenshot({path:sample.path, animations:'disabled'});
     // Refuse a source/revision/frame change during screenshot capture as well.
     const after = await page.evaluate(contract.readFixturePreview);
-    const proof = contract.assertFixturePreview(expected, after);
+    const proof = await assertFixturePreviewOrReport('after-screenshot', sample, expected, after);
     proofs.push({...proof, expected_empty:expected.expected_empty,
       active_media:expected.active_media, before, after});
   }
