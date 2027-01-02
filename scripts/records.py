@@ -649,6 +649,17 @@ def lane_direct_mode(text: str) -> bool:
 
 AUTHORITY_FIELDS = ("generation", "release", "board", "dispatcher", "principal", "session", "activation",
                     "approval", "repos", "routes", "spend", "actions", "exceptions")
+#: Stated only when the lane delegates something the required fields cannot express. `safe_retry` is `none`
+#: or `1`: at most one automatic, non-billable retry per card and generation, after its latest holder was
+#: cleanly released (`task_dispatch.safe_retry_plan`). Stated `none` or left out it is not in the digest, so
+#: an assignment approved before it existed keeps the digest its RULING names.
+AUTHORITY_OPTIONAL_FIELDS = ("safe_retry",)
+#: What an approved document states of the envelope (every field but the approval link) and of the derived rights.
+AUTHORITY_DOCUMENT_FIELDS = tuple(field for field in AUTHORITY_FIELDS if field != "approval")
+AUTHORITY_DERIVED = {"lane": "the brief's lane", "dispatcher": "the Dispatcher session", "plans": "its plans, sorted",
+                     "programmatic": "whether dispatch is on", "order": "its plans in order",
+                     "cap": "open writers", "per_tick": "new starts per tick", "ember": "the ember switch",
+                     "ember_cap": "ember workers"}
 #: What an assigned lane may do without asking again. Acceptance, integration, recovery, retry and an
 #: uncertain-charge override are never lane-wide: each needs its own single-use, exact-attempt approval.
 AUTHORITY_ACTIONS = ("claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap")
@@ -701,7 +712,7 @@ def lane_authority(text: str) -> dict:
     raw: dict[str, str] = {}
     for key, value in found:
         field = key.lower()
-        if field not in AUTHORITY_FIELDS:
+        if field not in AUTHORITY_FIELDS + AUTHORITY_OPTIONAL_FIELDS:
             errors.append(f"unknown Authority field {key!r}")
         elif field in raw:
             errors.append(f"Authority {field} is stated twice")
@@ -830,6 +841,12 @@ def lane_authority(text: str) -> dict:
     else:
         bad("exceptions", "none, or the multi-repository cards the lane admits by name as PLAN/CARD")
 
+    retry = raw.get("safe_retry", "none").strip(" `")
+    if retry == "1":
+        envelope["safe_retry"] = 1
+    elif retry != "none":
+        bad("safe_retry", "none, or 1: at most one automatic non-billable retry per card and generation")
+
     dispatcher_line = lane_dispatcher(text)
     values = {key: value for key, separator, value in key_value_lines(lane_header(text), style="bold") if separator}
     state = re.match(r"[A-Za-z]+", values.get("State", ""))
@@ -850,16 +867,135 @@ def lane_authority(text: str) -> dict:
                 derived=derived)
 
 
-def authority_digest(envelope: dict, derived: dict) -> str:
-    """The digest an approving RULING names: the normalized envelope plus the plans, caps, mode and
-    ember switch derived for it, so a change of rights moves it and a change of prose does not. The
-    approval link itself is not part of what it approves."""
+def authority_document(envelope: dict, derived: dict) -> dict:
+    """The normalized rights one brief states: its envelope and the plans, caps, mode and ember switch derived
+    for it. It is what an owner approves as a maximum and what a pass runs as its effective assignment."""
+    # The approval link is not part of what it approves.
     bound = {key: value for key, value in envelope.items() if key != "approval"}
     # Whether the lane is running or has a go moves with its activation, and a hold is enforced at use
     # on its own: neither is a right, so neither needs re-approval to switch on again.
     rights = {key: value for key, value in derived.items() if key not in ("state", "go")}
-    return hashlib.sha256(json.dumps({"envelope": bound, "derived": rights}, sort_keys=True,
-                                     separators=(",", ":")).encode()).hexdigest()
+    return {"envelope": bound, "derived": rights}
+
+
+def document_digest(document: dict) -> str:
+    return hashlib.sha256(json.dumps(document, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def authority_digest(envelope: dict, derived: dict) -> str:
+    """The digest an approving RULING names: the normalized envelope plus the plans, caps, mode and
+    ember switch derived for it, so a change of rights moves it and a change of prose does not. It is also
+    the fingerprint of the effective assignment a pass was admitted on."""
+    return document_digest(authority_document(envelope, derived))
+
+
+def parse_authority_maximum(text: str) -> dict:
+    """An approving RULING's `maximum`: the authority document the owner approved, as one line of JSON.
+    Its shape is checked here, its content by `authority_excess`."""
+    try:
+        document = json.loads(text)
+    except ValueError as error:
+        raise ValueError(f"the maximum is not JSON: {error}") from None
+    if (not isinstance(document, dict) or set(document) != {"envelope", "derived"}
+            or not all(isinstance(document[part], dict) for part in document)):
+        raise ValueError("the maximum is an object of exactly an envelope and derived object")
+    if missing := sorted(set(AUTHORITY_DOCUMENT_FIELDS) - set(document["envelope"])):
+        raise ValueError(f"the maximum's envelope states no {', '.join(missing)}")
+    if set(document["derived"]) != set(AUTHORITY_DERIVED):
+        raise ValueError(f"the maximum's derived rights are exactly {', '.join(AUTHORITY_DERIVED)}")
+    return document
+
+
+def _route_within(approved, effective) -> bool:
+    """Whether one effective route binding is within what the maximum approves for its alias: the same
+    binding (or one of several the owner listed), a narrower provider set, or one that is still pending and
+    so grants nothing. Enabling what the maximum left pending is never within it."""
+    if effective == {"pending": True}:
+        return True
+    for choice in approved if isinstance(approved, list) else [approved]:
+        if not isinstance(choice, dict) or choice.get("pending"):
+            continue
+        if "kinds" in effective and "kinds" in choice:
+            if set(effective["kinds"]) <= set(choice["kinds"]):
+                return True
+        elif effective == choice:
+            return True
+    return False
+
+
+def _within_limit(approved, effective) -> bool:
+    """A ceiling or cap is within the maximum when no larger; unlimited (None) is the widest."""
+    if approved is None:
+        return True
+    return effective is not None and effective <= approved
+
+
+def authority_excess(maximum: dict, effective: dict) -> list[str]:
+    """Every way `effective` (the brief's own authority document) is wider than, or different from,
+    `maximum` (the document an owner approved), and [] only when it is mechanically a subset of it.
+
+    Within the maximum, with no new approval: narrower caps and ceilings, any order or subset of its plans,
+    repositories, actions and named cards, a narrower or pending route, and an alternative binding the
+    owner listed for a route. Outside it: another release, board, lane, dispatcher, session, principal or
+    generation; a repository, plan, action or card the maximum does not name; a route binding, provider set,
+    model or effort it does not list; a ceiling it left pending or did not state; another ledger; paid GPU or
+    publication; a raised cap; ember or a retry delegation it did not approve. Anything this function
+    cannot compare is excess, so an uncertain equivalence is denied."""
+    excess: list[str] = []
+    approved_envelope, approved_derived = maximum["envelope"], maximum["derived"]
+    envelope, derived = effective["envelope"], effective["derived"]
+    for label, found, allowed in (("envelope", envelope, {*AUTHORITY_DOCUMENT_FIELDS, *AUTHORITY_OPTIONAL_FIELDS}),
+                                  ("derived", derived, set(AUTHORITY_DERIVED))):
+        if unknown := sorted(set(found) - allowed):
+            excess.append(f"{label} states {', '.join(unknown)}, which the approved maximum does not define")
+
+    def exact(approved, found, *names):
+        for name in names:
+            if approved.get(name) != found.get(name):
+                excess.append(f"{name} is {found.get(name)!r}, not the approved {approved.get(name)!r}")
+
+    def inside(name, approved, found, *, fold=False):
+        key = (lambda item: item.casefold()) if fold else (lambda item: item)
+        held = {key(item) for item in approved}
+        if extra := sorted(item for item in found if key(item) not in held):
+            excess.append(f"{name} adds {', '.join(map(str, extra))}")
+
+    exact(approved_envelope, envelope, "generation", "release", "board", "dispatcher", "principal", "session")
+    exact(approved_derived, derived, "lane", "dispatcher")
+    inside("activation", approved_envelope["activation"], envelope["activation"])
+    inside("repos", approved_envelope["repos"], envelope["repos"], fold=True)
+    inside("actions", approved_envelope["actions"], envelope["actions"])
+    inside("exceptions", approved_envelope["exceptions"], envelope["exceptions"])
+    inside("plan", approved_derived["plans"], derived["plans"])
+    inside("order", approved_derived["order"], derived["order"])
+    if derived.get("programmatic") and not approved_derived.get("programmatic"):
+        excess.append("programmatic dispatch is not approved")
+    if derived.get("ember") and not approved_derived.get("ember"):
+        excess.append("ember is not approved")
+    for name in ("cap", "per_tick", "ember_cap"):
+        if not _within_limit(approved_derived.get(name), derived.get(name)):
+            excess.append(f"{name} {derived.get(name)!r} is above the approved {approved_derived.get(name)!r}")
+    if envelope.get("safe_retry", 0) > approved_envelope.get("safe_retry", 0):
+        excess.append("safe_retry is not approved")
+
+    approved_routes = approved_envelope.get("routes") or {}
+    for alias, binding in (envelope.get("routes") or {}).items():
+        if alias not in approved_routes:
+            excess.append(f"route {alias} is not in the approved maximum")
+        elif not _route_within(approved_routes[alias], binding):
+            excess.append(f"route {alias} {json.dumps(binding, sort_keys=True)} is not an approved binding")
+
+    approved_spend, spend = approved_envelope.get("spend") or {}, envelope.get("spend") or {}
+    exact(approved_spend, spend, "ledger", "paid_gpu", "publication")
+    for name in spend:
+        if name not in ("ledger", "paid_gpu", "publication", *AUTHORITY_CEILINGS):
+            excess.append(f"spend {name} is not a limit the approved maximum defines")
+    for name in AUTHORITY_CEILINGS:
+        # An absent or pending ceiling grants nothing, so it is within any maximum.
+        if spend.get(name) is not None and (approved_spend.get(name) is None
+                                           or not _within_limit(approved_spend[name], spend[name])):
+            excess.append(f"spend {name} {spend[name]!r} is above the approved {approved_spend.get(name)!r}")
+    return excess
 
 
 def run_start_briefs(text: str, path: str) -> list[str]:

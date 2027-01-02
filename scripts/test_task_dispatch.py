@@ -3024,6 +3024,58 @@ class TaskDispatchTests(unittest.TestCase):
         self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder,
                          "dependable-125-RS1.18-e2")
 
+    def safe_retry_setup(self, **permit):
+        """A card whose only holder was released on the board after its runner died, under a permit whose approved
+        assignment delegates the one safe retry. No retry is granted by name."""
+        self.retry_setup()
+        self.stub(d, "context", SimpleNamespace(rows=[SimpleNamespace(task_id=self.spec.card, depends_on="—")],
+                                                number=125, workspace=object()))
+        self.permit.update(safe_retry=1, authority=dict(lane=self.spec.lane, generation=1), **permit)
+        release = dict(id="20", kind="RELEASE", sender="dependable-orchestrator",
+                       body="RELEASE RS1.18 holder: dependable-125-RS1.18-e1")
+        self.stub(d.dev, "_dev_holder_reservations", [({"id": 1}, "20")])
+        self.stub(d.dev, "_dev_comments", [])
+        self.stub(d.dev, "_dev_board_posts", [release])
+        self.stub(d.dev, "_dev_board_closures", set())
+        self.stub(d.dev, "_dev_release_role", "orchestrator")
+        d.record(self.args.state_dir, self.job, "DIED")
+
+    def test_the_approved_safe_retry_prepares_the_next_holder_after_a_cleanly_released_death(self):
+        self.safe_retry_setup()
+        main = self.git("rev-parse", "main")
+        tip = self.preserve()
+        job = d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.assertEqual((job.holder, job.expected_base, job.retry_tip, job.fork_base),
+                         ("dependable-125-RS1.18-e2", main, tip, main))
+        plan = "safe-retry/dependable/1/125/RS1.18/dependable-125-RS1.18-e1"
+        self.assertEqual((job.approval, job.one_off, job.safe_retry["prior"]),
+                         (plan, {"retry_after": "dependable-125-RS1.18-e1"}, "dependable-125-RS1.18-e1"))
+        # Preparing (a preview too) spends nothing: the retry is spent when a pass claims it.
+        self.assertIsNone(d.safe_retry_spent(self.args.state_dir, job.safe_retry["authority"], "125/RS1.18"))
+        # The lane that did not approve the delegation gets the refusal it always had.
+        del self.permit["safe_retry"]
+        with self.assertRaisesRegex(ValueError, "remote task branch already exists"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+
+    def test_a_safe_retry_is_refused_for_a_predecessor_that_is_not_cleanly_released_and_uncharged(self):
+        self.safe_retry_setup()
+        self.preserve()
+        ledger = self.args.state_dir.parent / "ledger.json"
+        ledger.write_text(json.dumps({"attempts": {"a1": dict(label="dependable-125-RS1.18-e1", state="uncertain",
+                                                               reserve=5, charge=0)}}))
+        d.record(self.args.state_dir, self.job, "DIED", ledger=str(ledger))
+        with self.assertRaisesRegex(ValueError, "no safe retry: .*unsettled charge"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        d.record(self.args.state_dir, self.job, "DIED")
+        self.held.return_value = "dependable-125-RS1.18-e1"
+        with self.assertRaisesRegex(ValueError, "no safe retry: .*still holds"):
+            d.prepare("125/RS1.18", "EMBER", self.permit, self.args)
+        self.held.return_value = None
+        self.assertEqual(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).holder, "dependable-125-RS1.18-e2")
+        # A retry the issuer named is that retry, whatever the delegation.
+        self.permit["cards"]["125/RS1.18"]["retry_after"] = "dependable-125-RS1.18-e1"
+        self.assertIsNone(d.prepare("125/RS1.18", "EMBER", self.permit, self.args).safe_retry)
+
     def test_a_retry_naming_an_earlier_released_holder_heals_to_the_next_holder(self):
         """R18 steerable-motion 141/EX-3: the permit named `-6` while the board had already released `-7`."""
         self.retry_setup(chain=("dependable-125-RS1.18-e1", "dependable-125-RS1.18-e2"),

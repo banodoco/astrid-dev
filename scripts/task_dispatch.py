@@ -126,7 +126,8 @@ import glm_runner as modal
 import native_results
 import landing_scope
 import otto_dev as dev
-from records import authority_digest, lane_authority, lane_brief, lane_dispatcher, lane_operative_sha256, section
+from records import (authority_digest, authority_document, authority_excess, document_digest, lane_authority, lane_brief,
+                     lane_dispatcher, lane_operative_sha256, parse_authority_maximum, section)
 
 lane_deployer = lane_dispatcher
 from workspace import ROOT, REPOSITORY_ENV, _origin_identity, get_workspace, repository_identity
@@ -165,6 +166,7 @@ class Job:
     brief_sha256: str = ""  # The assignment digest this job's authority binds, frozen on the receipt.
     approval: str = ""  # The single-use RULING this job's grant came from, recorded so it can never be used twice.
     one_off: dict | None = None  # That ruling's own grant: the exact attempt-bound grant a later tick continues under.
+    safe_retry: dict | None = None  # The lane's one delegated retry this attempt spends (`safe_retry_plan`), consumed at claim.
 
     @property
     def forecast(self):
@@ -1979,6 +1981,7 @@ def authority_scope(text, path):
     profiles = re.findall(r"(?m)^[-*] \*\*Managed profile:\*\*[ \t]*(.*)$", section(text, "Roles", missing="none") or "")
     digest = authority_digest(envelope, derived)
     return dict(lane=derived["lane"], brief_path=path, operative_sha256=lane_operative_sha256(text),
+                document=authority_document(envelope, derived), safe_retry=envelope.get("safe_retry", 0),
                 release=envelope["release"], board=envelope["board"], dispatcher=envelope["dispatcher"],
                 principal=envelope["principal"], session=envelope["session"], generation=envelope["generation"],
                 activation=envelope["activation"], approval=envelope["approval"], digest=digest,
@@ -2107,6 +2110,32 @@ def _ruling(comment, workspace_types):
     return dict(fields, _generation=message.generation)
 
 
+def approval_gap(ruling, live):
+    """Why an approving RULING does not cover the assignment the brief states now, or None when it does.
+
+    A RULING covers it when its `envelope_sha256` is the digest of exactly these rights: every approval given
+    before maximums existed. An owner who approves a wider **maximum** instead states it as `maximum`, the
+    authority document in one line of JSON, with `envelope_sha256` its digest; the brief's rights then need no
+    new RULING while each is mechanically within it (`records.authority_excess`), and their own digest is the
+    execution fingerprint a pass and its receipts bind. Any new repository, plan, principal, provider, route,
+    ceiling, cap or delegation is outside it and is refused until the owner approves the wider maximum."""
+    if ruling.get("envelope_sha256") == live["digest"]:
+        return None
+    raw = ruling.get("maximum")
+    if raw is None:
+        return "no unedited RULING by an authenticated issuer approves this lane, generation and envelope digest"
+    try:
+        maximum = parse_authority_maximum(raw)
+        if document_digest(maximum) != ruling.get("envelope_sha256"):
+            return "the RULING's maximum is not the document its envelope_sha256 names"
+        excess = authority_excess(maximum, live["document"])
+    except (ValueError, TypeError, AttributeError, KeyError) as error:
+        return f"the RULING's maximum cannot be read: {error}"
+    if excess:
+        return "the lane's rights are outside the approved maximum: " + "; ".join(excess)
+    return None
+
+
 def _by_issuer(comment):
     """Whether GitHub says an unedited comment was posted by an issuer account (never by what it says of itself)."""
     user = comment.get("user") or {}
@@ -2232,10 +2261,11 @@ def verify_live_authority(admitted, *, session=None, state_dir=None, snapshot=No
     ruling = _ruling(approver, types)
     if (not _by_issuer(approver) or ruling is None
             or ruling.get("authority") != "approve" or ruling.get("lane") != live["lane"]
-            or ruling.get("generation") != str(live["generation"]) or ruling["_generation"] not in (None, str(live["generation"]))
-            or ruling.get("envelope_sha256") != live["digest"]):
+            or ruling.get("generation") != str(live["generation"]) or ruling["_generation"] not in (None, str(live["generation"]))):
         raise AuthorityRefused("approval", "no unedited RULING by an authenticated issuer approves this lane, "
                                            "generation and envelope digest")
+    if gap := approval_gap(ruling, live):
+        raise AuthorityRefused("approval", gap)
     seen = []
     for comment in board:
         stop = _ruling(comment, types)
@@ -2366,6 +2396,8 @@ def grant_from_scope(scope_, live):
                  authority=dict(admitted_tuple(scope_), main=live["main"]))
     if scope_["managed_profile"]:
         grant["managed_profile"] = scope_["managed_profile"]
+    if scope_.get("safe_retry"):
+        grant["safe_retry"] = scope_["safe_retry"]
     if scope_["spend"].get("deepseek_ceiling") is not None:
         grant["deepseek_ceiling"] = scope_["spend"]["deepseek_ceiling"]
     return grant
@@ -3320,7 +3352,9 @@ def queue(args, permit=None, *, snapshot=None):
         # awaits review or reconciliation, so it is neither warned of as ungranted nor granted by
         # `grant_ready`. Only an explicit grant, a retry's, takes it.
         key = f"{number}/{card}"
-        delivery = spent.get(key) if permit is None or not explicit_intent(permit, key, spent.get(key)) else None
+        delivery = (spent.get(key) if permit is None or not (explicit_intent(permit, key, spent.get(key))
+                                                              or safe_retry_open(permit, getattr(args, "state_dir", None), key))
+                                                       else None)
         if delivery:
             note = (f"SPENT [{number}] {card}: spent delivery awaiting review/reconcile: not new work "
                     f"({delivery[0]} {delivery[1]})")
@@ -4301,6 +4335,14 @@ def prepare(key, admission, permit, args):
             raise ValueError(f"local Codex does not advertise {model} at {effort}")
     clone = args.base_dir / spec.repo.split("/")[1]
     integrate = grant.get("integration") == "clean" and "base_sha" not in grant
+    board = dev._dev_board(ctx)
+    chain = dev._dev_holder_chain(ctx, board, card)
+    safe = None
+    if chain and permit.get("safe_retry") and not {"retry_after", "holder", "reconcile_recovery", "start_tip"} & set(grant):
+        # The lane's approved assignment delegates one non-billable retry of a cleanly released predecessor:
+        # it runs as the retry an issuer's single-use ruling would grant, and is spent when the claim is made.
+        safe = safe_retry_plan(permit, ctx, board, key, chain, args.state_dir, billable=modal_binding is not None)
+        grant = dict(grant, retry_after=safe["prior"])
     retry, reserved = grant.get("retry_after"), grant.get("holder")
     if retry is not None and reserved is not None:
         raise ValueError("a grant names either retry_after (a released holder) or holder (a first start "
@@ -4308,8 +4350,6 @@ def prepare(key, admission, permit, args):
     recovering = reserved is not None and recoverable(receipts(args.state_dir), reserved)
     continuing = retry if retry is not None else (reserved if recovering else None)
     tip, base = start_point(grant, clone, spec, ctx, continuing)
-    board = dev._dev_board(ctx)
-    chain = dev._dev_holder_chain(ctx, board, card)
     number, recovery = 1, 0
     basis = recovery_basis(grant) if "reconcile_recovery" in grant else None
     if retry is not None:
@@ -4341,8 +4381,8 @@ def prepare(key, admission, permit, args):
                             proof_authority(permit, subject, grant), config, key_env, modal_binding, child_tip,
                             child_fork, card_timeout(grant), permit.get("managed_profile", ""),
                             brief_sha256=permit.get("brief_sha256", ""),
-                            approval=(permit.get("approvals") or {}).get(key, ""),
-                            one_off=(permit.get("oneoffs") or {}).get(key)))
+                            approval=(permit.get("approvals") or {}).get(key, "") or (safe["id"] if safe else ""),
+                            one_off=(permit.get("oneoffs") or {}).get(key) or (safe["one_off"] if safe else None)))
     # Apply a checked-in file list only at the first start. Retried, retained and already
     # claimed work keeps its original coordination boundary.
     forecast = (plan_reservations(ctx, spec, paths)
@@ -4358,8 +4398,10 @@ def prepare(key, admission, permit, args):
                recovery, reservation_paths=forecast,
                board_chain_tip=tuple(chain[-1]) if chain else (),
                board_reservation=str(chain[-1][1]) if reserved else "", recovery_basis=basis,
-               brief_sha256=permit.get("brief_sha256", ""), approval=(permit.get("approvals") or {}).get(key, ""),
-               one_off=(permit.get("oneoffs") or {}).get(key))
+               brief_sha256=permit.get("brief_sha256", ""),
+               approval=(permit.get("approvals") or {}).get(key, "") or (safe["id"] if safe else ""),
+               one_off=(permit.get("oneoffs") or {}).get(key) or (safe["one_off"] if safe else None),
+               safe_retry=safe)
 
 
 def start_point(part, clone, spec, ctx, retry):
@@ -4461,6 +4503,150 @@ def remote_task_tip(clone, spec):
     if not match:
         raise ValueError("ambiguous remote task branch")
     return match[1]
+
+
+# --------------------------------------------------------------------------- safe retry
+#
+# The lane's approved assignment may delegate one automatic retry (`Authority safe_retry: 1`, part of the approved
+# maximum). It is the retry an issuer's single-use `retry_after` ruling grants, for exactly one situation: the
+# card's latest holder is cleanly released on the board and its receipts show a verified death with no worker,
+# charge, head or kept work behind it, and the retry itself spends nothing. It is spent once per card and
+# generation by an atomic create, so a second claimant, a second retry of the retry, a charged, unknown or
+# unreconciled predecessor and a crash between the marker and the receipt all leave the card for the issuer's
+# own ruling and the existing reconciliation.
+
+def safe_retry_marker(state_dir, authority, key):
+    """The file whose existence is this generation's one safe retry of `key` being spent."""
+    name = f"{authority['lane']}.g{authority['generation']}.{hashlib.sha256(key.encode()).hexdigest()[:16]}.json"
+    return Path(state_dir) / "authority" / "safe-retry" / name
+
+
+def safe_retry_spent(state_dir, authority, key):
+    """What the marker records, or None while the retry is unspent. A marker that cannot be read whole (created,
+    not yet written, or damaged) is a spent retry with nothing recorded."""
+    target = safe_retry_marker(state_dir, authority, key)
+    if not target.exists():
+        return None
+    try:
+        found = json.loads(target.read_text())
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def consume_safe_retry(state_dir, safe, holder):
+    """Spend the card's one safe retry for `holder`, atomically: exactly one caller of all that race for it
+    creates the marker. Returns the token that may give it back; refuses when it is already spent."""
+    authority, key = safe["authority"], safe["key"]
+    target = safe_retry_marker(state_dir, authority, key)
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    token = uuid.uuid4().hex
+    try:
+        handle = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        raise ValueError(f"{key}: this generation's one safe retry is already spent") from None
+    with os.fdopen(handle, "w") as opened:
+        json.dump(dict(card=key, lane=authority["lane"], generation=authority["generation"], prior=safe["prior"],
+                       holder=holder, token=token, created=datetime.now(timezone.utc).isoformat()), opened)
+    return token
+
+
+def give_back_safe_retry(state_dir, safe, token):
+    """Unspend a retry whose claimant never claimed anything. Only the marker this token wrote is removed."""
+    target = safe_retry_marker(state_dir, safe["authority"], safe["key"])
+    found = safe_retry_spent(state_dir, safe["authority"], safe["key"])
+    if found and found.get("token") == token:
+        target.unlink(missing_ok=True)
+
+
+def safe_retry_journal(state_dir, key, prior=None):
+    """Why the receipts do not show the card's latest attempt as a verified, uncharged, fully reconciled death,
+    or None when they do: every receipt of the card is terminal; the latest (`prior`'s, when named) is DIED and
+    leaves no head awaiting proof, no kept unpushed work, no unreconciled native result and no recovery in
+    progress; and no ledger attempt of its holder is open or charged."""
+    rows = [row for row in receipts(state_dir) if f"{row['plan']}/{row['card']}" == key]
+    if not rows:
+        return "the journal holds no receipt of the predecessor"
+    latest = max(rows, key=lambda row: row.get("updated") or "")
+    if prior is not None and latest["holder"] != prior:
+        return f"the latest receipt is {latest['holder']}'s, not {prior}'s"
+    for row in rows:
+        if active := [r for r in attempt_rows(row) if r["status"] in ACTIVE]:
+            return f"{active[0]['holder']} receipt is {active[0]['status']}"
+    if latest["status"] != DIED or latest.get("recovery"):
+        return f"{latest['holder']} receipt is {latest['status']}, not one reconciled death"
+    for row in attempt_rows(latest):
+        if "head_sha" in row or row.get("worktree") or native_stranded(row):
+            return f"{latest['holder']} left a head, kept work or a native result to reconcile"
+        ledger = receipt_ledger(row)
+        if ledger is None:
+            continue  # No ledger names a worker of this route: nothing was reserved or charged.
+        try:
+            attempts = json.loads(ledger.read_text()).get("attempts", {})
+        except (OSError, ValueError, AttributeError):
+            return f"the ledger {ledger} is unreadable, so a charge cannot be ruled out"
+        for attempt_id, entry in attempts.items():
+            if entry.get("label") != latest["holder"]:
+                continue
+            if entry.get("state") != "settled":
+                return f"{attempt_id} is {entry.get('state')}: an unsettled charge"
+            if entry.get("charge"):
+                return f"{attempt_id} was charged {entry['charge']}"
+    return None
+
+
+def safe_retry_released(ctx, board, key, chain):
+    """Why the plan board does not show the card's latest holder cleanly RELEASED, or None when it does: nobody
+    holds the card, and the holder's own latest RESERVATION is answered by a RELEASE that names it, sent by a
+    role that may release, on a card the board has not closed."""
+    plan, card = key.split("/")
+    prior, reserved = chain[-1]
+    if (held := dev._dev_open_reservation(ctx, board, card)) is not None:
+        return f"{held} still holds {card} on the board"
+    entries = dev._dev_holder_reservations(ctx, board, card, prior)
+    if not entries or (entries[-1][0].get("id") or 0) != reserved:
+        return f"{prior}'s latest reservation is not the board's"
+    if entries[-1][1] is None:
+        return f"{prior}'s reservation has no RELEASE"
+    posts = dev._dev_board_posts(dev._dev_comments(ctx, board))
+    if card in dev._dev_board_closures(posts, ctx.number):
+        return "the card is already closed on the board"
+    answer = next((post for post in posts if str(post["id"]) == entries[-1][1]), None)
+    if (answer is None or answer["kind"] != "RELEASE"
+            or dev._dev_release_holder("RELEASE", card, answer["body"]) != prior
+            or not dev._dev_release_role(ctx.workspace, ctx, answer["sender"])):
+        return f"{prior}'s reservation is not answered by its own RELEASE from a releasing role"
+    return None
+
+
+def safe_retry_open(permit, state_dir, key):
+    """Whether this pass may treat `key`'s spent delivery as a card to retry: the assignment delegates the retry,
+    the receipts show a clean predecessor and the retry is unspent. This is the local half; the board, the route
+    and the atomic spend are judged where the card is prepared and claimed."""
+    authority = (permit or {}).get("authority")
+    return bool(authority and permit.get("safe_retry") and state_dir is not None
+                and safe_retry_journal(state_dir, key) is None and safe_retry_spent(state_dir, authority, key) is None)
+
+
+def safe_retry_plan(permit, ctx, board, key, chain, state_dir, *, billable):
+    """The one safe retry of `key` the lane's assignment delegates, as `{"prior", "id", "one_off", ...}`, or a
+    refusal that names why this card is not eligible. Nothing is spent here: a preview and a pass that is
+    refused before its claim leave the retry whole."""
+    def refuse(why):
+        raise ValueError(f"previous attempt exists, parent must reconcile retry (no safe retry: {why})")
+
+    authority = permit["authority"]
+    prior = chain[-1][0]
+    if billable:
+        refuse("the retry's route spends against a ledger")
+    if why := safe_retry_released(ctx, board, key, chain) or safe_retry_journal(state_dir, key, prior):
+        refuse(why)
+    if (spent := safe_retry_spent(state_dir, authority, key)) is not None:
+        refuse(f"this generation's one safe retry of the card is spent ({spent.get('prior', '?')} to "
+               f"{spent.get('holder', '?')}); reconcile it")
+    return dict(prior=prior, key=key, authority=dict(lane=authority["lane"], generation=authority["generation"]),
+                id=f"safe-retry/{authority['lane']}/{authority['generation']}/{key}/{prior}",
+                one_off={"retry_after": prior})
 
 
 def retry_number(ctx, board, key, chain, prior, state_dir, *, basis=None):
@@ -6199,10 +6385,16 @@ def attempt_claim(folder, job):
                 if receipt["status"] in ACTIVE and not never_started(receipt):
                     raise ValueError(f"{holder}: prior attempt still needs reconciliation")
         owned = replace(job, generation=uuid.uuid4().hex)
+        # The delegated retry is spent here, under the card's attempt lock and by one atomic create: a second
+        # claimant of the same retry, on this host or any other state directory, finds it gone and is refused.
+        spent = consume_safe_retry(folder, job.safe_retry, job.holder) if job.safe_retry else None
         try:
             yield owned
         finally:
             current = read_record(target) if target.exists() else {}
+            if spent and not (isinstance(current, dict) and current.get("claim_intent")
+                              or holder_receipt(folder, job).get("generation") == owned.generation):
+                give_back_safe_retry(folder, job.safe_retry, spent)  # Nothing was claimed, so nothing was retried.
             if isinstance(current, dict) and current.get("generation") == owned.generation:
                 receipt = holder_receipt(folder, job)
                 if current.get("claim_intent") or receipt.get("generation") == owned.generation:
