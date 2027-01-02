@@ -1,0 +1,58 @@
+# Inputs — Fast visual review
+
+[Plan](plan.md) · [Tasks](tasks.md)
+
+## Planning evidence
+
+**Scope decision:** Pending — [#2345](https://github.com/banodoco/astrid-dev/issues/2345) asks to keep setup warm and [#3437](https://github.com/banodoco/astrid-dev/issues/3437) asks for stills from a live scene. This proposal covers fast review of an existing authored camera. Free-camera editing and general render acceleration remain outside it. D1 remains open.
+
+**Prior art:** The source baseline is [Agent release/19/main at ffe5dcab](https://github.com/banodoco/astrid-agent/tree/ffe5dcab4058388848b3b6169434a2758b4d0d2c) and [Dev at a7b6f256](https://github.com/banodoco/astrid-dev/tree/a7b6f256e97bf6c9b61ba3f336e6a0a3b75c73c5). The measurements used a locally instrumented Release 19 checkout with live-scene fixes. They are directional evidence. Reproduce on the selected integration base before setting a performance commitment.
+
+**Approach:** Reuse the current frame provider, review sizing and pack surface. Expose one resolution choice to the scene independently of the timeline layout. A separate low-resolution timeline can diverge after edits. Replacing the browser or introducing a general proxy renderer would require another implementation of the authored clock, scene and compositing semantics.
+
+**Challenge:** The independent GPT-5.6 review placed the initial scope on HOLD. It reviewed the planning memo with SHA-256 `d62fe8af1bde9da8c6283b4af79559b02ab1684235e6bf2bffb1a8f4bf7fbad7`. The [dispositions](#independent-challenge) describe the revision. After reviewing all five changes, the reviewer returned **ACCEPT for opening the draft scope PR**. The owner decision remains open.
+
+**Proof and limits:** [Trials and exclusions](tasks.md#comparison) separate fresh from cached images, setup from drawing, and a reduced drawing buffer from a reduced PNG. The evidence cannot establish speed on a different device or application path.
+
+**Review rounds:** Pending — propose one independent round of the joined request, cache isolation and performance evidence. D1 includes this review round.
+
+**Run start:** Pending — no implementation run is authorized. After scope acceptance, choose the delivery branch and record separate run authority.
+
+## Owner decisions
+
+- **D1.** Accept this as a queued, unassigned project with the proposed benchmark and review round, or allocate the two tasks separately to existing renderer and host owners. Recommend one project so one owner proves the full elapsed time. The host task can close with a passing measurement on the accepted base. Default from 2026-12-31 until decided is to keep the draft out of releases and leave execution unstarted.
+
+## Independent challenge
+
+1. **Flag availability.** Accepted. Release 19 rejects `visualize --review`. The command in the plan is the proposed interface. VR-2 adds dedicated grammar, capability, help, schema and receipt checks. The existing `--preview` makes a GIF.
+2. **Provenance.** Accepted. The local Agent patch changes which composition draws a live scene. The evidence below is exploratory. VR-1 blocks comparisons until a clean replay is possible.
+3. **Ownership.** Accepted. One cache writer and explicit dependencies appear below. Host work waits for accepted launch authority. The optional scene renderer proposal cannot grant that authority.
+4. **Timing claims.** Accepted. Record device and request identities, isolate cache conditions and pin the trial schema. The budgets are hypotheses until the new baseline is measured.
+5. **Proof gaps.** Accepted. The [comparison](tasks.md#comparison) now requires an executable benchmark, public contract tests, failure cases and numerical checks across all nine images.
+
+## What was measured
+
+The local Agent binary diff against `ffe5dcab4058388848b3b6169434a2758b4d0d2c` has SHA-256 `dcd93064845960f4560afba5842b4430f470e4e30ceb52b8b91252e34ca44a78`. It includes changes to select `ThreeTimelineComposition` and bind scene inputs in `composed_frame.py`, benchmark admission and diagnostics. The patch and footage are outside this PR. The hash identifies the local end state. It cannot prove the precise tree of every earlier trial. Treat the clean baseline as a prerequisite for performance claims.
+
+| Test on a four-CPU Linux workspace | Observed | Interpretation |
+| --- | --- | --- |
+| [First motion review](https://github.com/banodoco/astrid-dev/issues/6800#issuecomment-8255694624) and exact repeat | 189 s then 9 s wall for nine samples. The original CLI forecast was 8 s. | A fixed estimate misses cold captures. Acquisition fell by 178.71 s on cache hits. |
+| [Nine fresh frames at 30 fps](https://github.com/banodoco/astrid-dev/issues/6800#issuecomment-8255866515), frames 1041 to 1097 in steps of seven | A 1080p timeline and a separate 360p timeline returned 640 × 360 images in 193 s and 87 s. Acquisition was 185.98 s and 79.05 s. Worker drawing was 115.61 s and 25.67 s. | A smaller live canvas looks promising. The second run reused Chromium. This comparison used two timelines and cannot demonstrate the proposed flag. |
+| [One fresh 360p still after reload](https://github.com/banodoco/astrid-dev/issues/6800#issuecomment-8256239078) | 82.876 s acquisition. Host preparation took 37.499 s, root preparation 15.598 s, render lock 0.001 s and the worker request 28.826 s. | Setup consumed 53.097 s. The worker request **includes** 12.495 s bundling and 12.100 s rendering. Reusing the bundle alone leaves both setup costs. |
+
+For the still, a host log in the same process and time window records a 29.257 s launch transaction, 11.716 s of registry settlement and five input passes totalling 14.557 s. These spans nest. Process and time are weaker evidence than a request ID. Correlate them in VR-1 before attributing savings. The native GL driver was unreported. Only a separate browser experiment forced SwiftShader.
+
+## Code and ownership
+
+- The [review fit rule](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/shared/rendering_backend/__init__.py#L405-L418) applies to [review renders without an explicit profile](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/rendering/renderers/threejs/run.py#L533-L557). Remotion scale retains authored dimensions. [ThreeTimelineComposition](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/remotion/src/ThreeTimelineComposition.tsx#L428-L458) passes those to [LiveSceneClip](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/remotion/src/LiveSceneClip.tsx), then [SceneSurface](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/ui/threejs-live-editor/SceneSurface.tsx#L124-L147) uses them for frame input and layout. Split those uses in the owning pack.
+- [Visualization](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/actions/timeline_visualize/filmstrip_options.py#L298-L329) already has thumbnail sizes and animated output. The [provider](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/actions/timeline_visualize/composed_frame.py#L1225-L1302) batches misses, then [the adapter](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/rendering/renderers/remotion/run.py#L305-L331) can resize after capture. Keep ordinary output intact.
+- [Plan 145](../145-threejs-worlds-pack/tasks.md) owns the moving pack boundary and imported renderer binding. [Draft 153](https://github.com/banodoco/astrid-dev/pull/6333) proposes device evidence and per-shot reuse built on [128](../128-pack-renderers-assembled/plan.md). Use one owner of renderer identity. If adopted, consume the approved identity and add the review policy there. Otherwise keep isolated review entries on the verified current renderer identity and disable reuse if it is insufficient.
+- [The Release 19 ruling](https://github.com/banodoco/astrid-dev/issues/6800#issuecomment-8252426030) assigns earlier launch problems to 38/87. It does not assign findings 28 or 31. Check [Agent #1112](https://github.com/banodoco/astrid-agent/pull/1112) and the accepted integration revision. Preserve [both deferred leases](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/core/execution/host_render_support.py#L80-L111), [launch-scoped validation](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/core/rendering/remotion_runtime.py#L1086-L1279) and [attempt-specific staging](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/rendering/renderers/remotion/root_preparation.py#L211-L253).
+- [81](../81-once-per-command/plan.md), [82](../82-reuse-across-commands/plan.md) and [92](../92-generate-within-a-second/plan.md) cover command setup, reuse and generation admission. [86](../86-the-timeline-feels-fast/plan.md) and [102 TE-5](../102-one-timeline-engine/tasks.md) cover editor and client responsiveness. None establishes a fresh CLI review budget. [112 V-e](../112-release-16-friction-sweep/next.md#L142-L161) describes persistent bundle caching as follow-up. Plan 112 is done. No delivery commitment for that follow-up is assumed.
+
+## Handoff before dispatch
+
+- **VR-1, integration owner.** Record the clean Agent, Runtime, renderer, pack and fixture SHAs plus browser, device and worker versions. Verify a known scene marker and source change on fresh and cached requests. If the clean base cannot draw this scene or omits input binding, stop and route the prerequisite to [145 TH-3a and R1.4](../145-threejs-worlds-pack/tasks.md). Require a reproducible landed fix or a separately reviewed, pinned patch on a clean checkout before continuing. Keep the fixture public.
+- **VR-2, rendering owner.** Extend the [single frame key writer](https://github.com/banodoco/astrid-agent/blob/ffe5dcab4058388848b3b6169434a2758b4d0d2c/astrid/packs/rendering/actions/timeline_visualize/composed_frame.py#L514-L545). Consume 145's verified producer identity and any agreed 153 device identity, never parallel key implementations. The SDK and pack validate one capability contract in the visualization request and provider. A1 is unchanged. Pinned captions belong only on the review presentation. No resampling, playback or speech generation is required. VR-3 waits for the renderer owner to confirm the exact producer revision and interface.
+- **VR-4, host owner.** Pin the accepted 38/87 SHA and check the measured launch stages again. Keep input memoization inside the lock-held transaction. First eliminate duplicate traversals of an unchanged admitted input set within a validation stage. Retain the pre/post observations and fresh publication fence. Reuse prepared metadata only if the existing checks can establish identity. Keep temporary roots private, clean on failure and release the lease on every exit. If preparation remains above budget, identify the measured residual and return a bounded follow-up before expanding lifetime.
+- **Other work.** [112 V-a and V-f](../112-release-16-friction-sweep/next.md#L154-L159) address FFmpeg-eligible media. Preserve V-b's deferred lease behavior. Refer any duplicate command discovery from V-c to 81. V-d polling is separate. V-e is optional follow-up. Coordinate cross-command caching with 82 and generation admission with 92 if prerequisites change. This proposal adds neither.
