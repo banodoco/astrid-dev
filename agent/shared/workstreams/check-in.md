@@ -149,6 +149,7 @@ Keep the default windows: a narrower `--window` also hides older asks and interv
 | `NEEDS YOU` with an ask | Do it or answer it first. |
 | `UNKNOWN`, `unread` or `acting: unknown`, or the command fails | Treat it as neither stalled nor healthy. Repair the read, or report it once as a `TOOL-FAULT`, and continue from your board. |
 | An action that is still `due` | Someone is on it. Leave it alone. |
+| `OBLIGATIONS`, or `MAYBE CONCERNING` naming a `hold-review`, or `LATE` on one you carry | The wait's holder [answers it with one `EXPLAINED:` line](#answer-a-hold-review) — a restatement, a new ETA or a fresh STATUS renews nothing. |
 | `SILENT`, `DARK`, `JAMMED` or an open block, with `NO RECORDED ACTION` | If it is yours, [route the repair](#own-the-outcome-delegate-the-engineering) in this pass. An action you finish now needs no post; if the repair will outlast this pass, launch it, then post one `INTERVENTION`. |
 | `LATE`, or `fix landed … still …`, for the first time | If it is yours, change what is being done or who does it, then replace the record. |
 | The same after a replacement | Escalate one level. |
@@ -174,6 +175,23 @@ The only proof kinds an `expect:` names are `pr:<owner/repo#N>` (merged after th
 **Moved deadlines.** The original due time is never moved or replaced: it stays on record beside every later one ([fixed time](#own-the-outcome-delegate-the-engineering)). A new attempt's own deadline needs new evidence, a new holder or a new method. Setting a second one without any of them is a second miss: write `RE_STALLED` and escalate. Set `expect` after the holder's next wake, with time to do the work.
 
 Never post another `INTERVENTION` to say one is still running or has worked. The pulse shows both.
+
+#### Answer a hold review
+
+A **`hold-review`** is the fourth record type, beside `LOOP:`, `resolved:` and `INTERVENTION`: the read raises one for a wait a report has carried for at least 12 hours, addresses it to the wait's holder, and keeps raising it until that holder explains it. Its one answer is an `EXPLAINED:` line inside a `STATUS`:
+
+```text
+EXPLAINED: <the id the read printed, verbatim> | reason=<why the wait stands, from a fresh source> | receipt=<full URL of the independent ruling or decision it rests on> | recheck=<UTC, later than this post and at most 24h after it>
+```
+
+- **The id is `hold-review:<run>:<board>#<N>:<topic>`.** Its second segment is the **run** — a lane's own `run:`, or the release's, not necessarily the release — and the parser matches it against the `run:` your own report carries, so an id naming any other run cannot verify. Take the whole id verbatim: a retyped topic or a reordered segment explains nothing.
+- **Only these four fields, on one line, in this order**, in an unedited `STATUS` by the role the record names, on the board the id names. Anything else is dropped silently and the wait reads unexplained.
+- **`recheck` is what re-arms the record**: later than the post, at most 24 hours after it, and ending `Z` or `+00:00`. A passed recheck reading `recheck due — verify the wait` is the mechanism working, not a fault.
+- **`receipt` must be a post the parser accepts, and most are not.** It must be an unedited `DECISION`, `RULING` or `BLOCKED` earlier than your post, on the id's board, by a **different role** and a **different author**, and by a **non-bot** identity — every agent here posts as `…[bot]`, so only a human receipt can verify one. One line of its body must name the literal `<owner>/<repo>#<N>:<topic>` together with a hold word (`hold`, `held`, `blocked`, `wait`, `waiting`) and no negation (`no`, `not`, `never`, `lifted`, `cleared`, `resolved`, `proceed`, `release`); a later ruling on the same subject supersedes it.
+- **An unverified line is worse than none.** It ranks above `open` and reads `verify the cited proof`, so a holder with no accepted receipt states the wait plainly in its report instead of posting the line.
+- Repeating the same `receipt` with a later `recheck` is renewal without new proof and reads `renewed without new proof`. A new proof, holder or method is what quiets it.
+
+**The wait itself ends with `resolved:` or with age, never with `EXPLAINED:`.** A hold stops being carried when a `resolved: <ref> <receipt-url>` line naming its topic is posted on that board by that run and by the wait's role, its `owner`, or `owner` ([closed-loop carry-over](#closed-loop-carry-over)) — or when its last report is over 24 hours old. An `EXPLAINED:` line only moves the record between `recheck` and `explained`.
 
 **Retire an invalid intervention.** If the premise for a recorded intervention was wrong, the original human author in the same role or a human explicitly trusted as the workspace owner can post a separate `DECISION` on the same board and run. Use `to: all` and `reply_to: none`. Give the exact comment URL and the original set of scopes. The body has three lines.
 
