@@ -233,11 +233,13 @@ impossible.
 - **Two callers serialise on ComfyUI's queue.** Per-caller `wall` rises from ~10.4 s to ~19.9–20.4 s
   while the shared execution (mean over the two tasks) is ~14.9–15.6 s.
 - **Python SDK start vs native command-line start.** The fresh-interpreter cells pay for their start in
-  the caller's own marks: median `import_ms` 102–107 ms plus `handshake_ms`/`project_ms` 7–93 ms for
-  the CLI cells, against ~0 ms / 7–15 ms for the in-process SDK cells — a median 13.3 ms → 261.9 ms of
-  caller start at one caller (≈249 ms more). It shows up as the CLI cell's `unaccounted` median being
-  ≈311 ms (one caller) and ≈161 ms (two callers) above the SDK cell's. Same order as the 2026-12-31
-  ≈348 ms reading.
+  the caller's own marks. Per-field medians, in-process SDK → fresh CLI: `import_ms` 0.007 → 101.7,
+  `handshake_ms` 6.7 → 92.9, `project_ms` 6.6 → 57.6 at one caller (sum of the three medians
+  252.3 ms; the median of the *per-caller sums* is 261.9 ms — the two differ because a median of sums
+  is not the sum of medians), and 0.007 → 106.9 / 15.3 → 9.5 / 19.3 → 9.3 at two callers. So caller
+  start rises 13.3 ms → 261.9 ms at one caller (≈249 ms more). It shows up as the CLI cell's
+  `unaccounted` median being ≈311 ms (one caller) and ≈161 ms (two callers) above the SDK cell's.
+  Same order as the 2026-12-31 ≈348 ms reading.
 - **Warm-up (unmeasured, 1 caller):** handshake 8.1 ms, project 9.6 ms, `create` 69.8 ms, wait
   14 394.2 ms (cold model load), `fetch+hash` 36.8 ms; `generated_media` **1 209 506 B** (≥ the card's
   one-megabyte image), `declared_digest == reexport_digest`, `match: true`.
@@ -256,7 +258,7 @@ local to the host, so it fills the Runtime lines and nothing else:
 | --- | --- | --- |
 | **Admission to claim** | 0.4 s today; "a few ms" left, removed by LS-7 | `create` 10–48 ms **+** `claim` 15–49 ms = **25–97 ms** (medians). The "a few ms" is confirmed with a number on the local-Runtime path, and LS-7's second half is not needed for it |
 | Output passes, storage, record, preview, delivery | "not split out"; 5–50 ms left after LS-6/LS-7 | **`settle` 64–69 ms median (117 ms slowest-in-20)** — the product settle transaction carrying inline output storage — plus `fetch+hash` 18–22 ms. So the post-removal estimate is optimistic on the storage half; carry the number into LS-6/LS-7. No preview or delivery line exists here to compare |
-| Interpreter, imports, connect process | "about 3.4 s"; 25–150 ms from the command line after LS-10 | Not comparable: the numbers below are **this throwaway caller's** start (median `import` 101.7 ms + `handshake` 92.9 ms + `project` 57.6 ms = 261.9 ms for the fresh-interpreter cells), not the product CLI's. The product target is untouched |
+| Interpreter, imports, connect process | "about 3.4 s"; 25–150 ms from the command line after LS-10 | Not comparable: these are **this throwaway caller's** start for the fresh-interpreter cells — per-field medians `import` 101.7 ms, `handshake` 92.9 ms, `project` 57.6 ms (sum 252.3 ms; median of the per-caller sums 261.9 ms) — not the product CLI's. The product target is untouched |
 | Completion poll, result poll | up to 1 s each | Not filled: the harness never splits its own wait into polling intervals; the caller's `wait_ms` (≈10.3 s one caller) is dominated by execution |
 | ComfyUI node list and submit validation; managed-engine preparation; forced flushes | not measured | **Still unmeasured** — LS-2 on the stand-in and on a real ComfyUI, and the Windows cells |
 
