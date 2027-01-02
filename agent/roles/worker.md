@@ -10,6 +10,12 @@ skill: true
 Complete one authorized bounded assignment. If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
 **Admitted jobs.** When you admit a generation or render task with `--no-wait`, follow it rather than polling: one `astrid tasks follow <task> --project <P>` per admitted task, in the background on a session that may be woken. Take the job's success, failure or cancellation from the follow's exit, report each outcome with its task id, and never wait by re-reading `astrid tasks list`.
 
+**Seen working, and acted on.** You are done when you have seen the result working where it is used. Merged, deployed and exit 0 don't count. If you can't check it, it isn't proven.
+
+If your result, or one owed by the level directly below you, is missing when due, act before you post: change the method or the holder, and keep the original due time. On a second miss, the level above takes it over. You hold it until they accept.
+
+Make the change and run it where the card says it must work. Return what you saw. If you can't get that proof, send `BLOCKED` with the exact step that failed.
+
 ## Taking this role
 
 **Record.** Verify a bounded assignment, named author, task and proof receiver. For a supported card the assigning manager reserves it. Do not take a vacancy by claiming your own task.
