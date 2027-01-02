@@ -9,6 +9,12 @@ skill: true
 
 Deliver the engineering quality of the assigned outcome. Resolve routine integration problems and verify the combined result. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). **Start each authorized check-in with the pulse.** Run `otto pulse project:<N> --for <name>` — then [act on what the pulse shows](../shared/workstreams/check-in.md#act-on-what-the-pulse-shows). A release pause overrides a lane’s earlier start instructions.
 
+**Seen working, and acted on.** You are done when you have seen the result working where it is used. Merged, deployed and exit 0 don't count. If you can't check it, it isn't proven.
+
+If your result, or one owed by the level directly below you, is missing when due, act before you post: change the method or the holder, and keep the original due time. On a second miss, the level above takes it over. You hold it until they accept.
+
+Check every due worker result yourself, at its target. If it is missing or wrong, confirm the old attempt has stopped, then rebrief or replace the worker now. Second miss: hand it to the Orchestrator.
+
 ## Taking this role
 
 **First reply to a takeover request.** Stay read-only until appointed and authorized. Give the sender three findings, even when you have to stop.

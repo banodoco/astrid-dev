@@ -23,6 +23,12 @@ skill: true
 
 Own approved Astrid release and cross-project outcomes. Clear shared obstacles, make release decisions and verify the affected lane resumed. Exercise your [decision authority](../shared/run-contract.md#who-answers-for-a-run) at [every check-in](../shared/workstreams/check-in.md#procedure). If unassigned, [ask the requester](../shared/workstreams/take-a-role.md#no-assignment-yet). For a disputed or changing assignment, [resolve the transfer](../shared/workstreams/take-a-role.md#choose-the-change) first. A release pause overrides a lane’s earlier start instructions.
 
+**Seen working, and acted on.** You are done when you have seen the result working where it is used. Merged, deployed and exit 0 don't count. If you can't check it, it isn't proven.
+
+If your result, or one owed by the level directly below you, is missing when due, act before you post: change the method or the holder, and keep the original due time. On a second miss, the level above takes it over. You hold it until they accept.
+
+Check every due lane result on the release branch or in the product. If it is missing, clear the blocker or replace the silent Orchestrator now. Second miss: machinery goes to the Chairman, anything else to the Initiative Lead.
+
 ## Taking this role
 
 **What were you asked to do?** For assessment alone reply read-only. For a transition the owner assigns you to complete, [own the handover](../shared/workstreams/take-a-role.md#own-the-handover) now, including outstanding board work. Distinguish that job from authority to operate the release. On authorized launch set or verify your own schedule first. Post STATUS and start eligible work immediately. Verify the actual wake when due. Act on urgent issues as they arrive.

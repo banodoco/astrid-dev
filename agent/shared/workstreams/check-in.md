@@ -362,6 +362,19 @@ Use `ok`, `blocked`, `failed` or `idle`. Give a real next UTC instant, or `none`
 2. Use one `gate: owner/repo#number` per blocking PR or `ask: <condition>` for another blocker. Carry each intervention under a stable `LOOP:` key. Use `PENDING`, `VERIFIED_MOVING` with fresh downstream proof or `RE_STALLED`. When changing a deadline, carry `revised: <key> <first-UTC-deadline> <reason>` on every subsequent open report. At closure replace the loop with `resolved: <key> <https-url>` and the matching new `did-ref` for that key. Add the `intervention: <comment URL>` line below a loop that has one, so a record older than the read stays in view ([closed-loop carry-over](#closed-loop-carry-over)). A first actionable miss changes the method or holder within authority. A second goes up one level with a decision the recipient can make. Keep following the result. Escalate immediate machinery failures through the existing route.
 3. Preview checks format locally. For a carried issue verify that your saved run matches the issue's original header even after a release move. Preserve that header. Remove `--dry-run` to check history and send once through the configured Otto board poster and shared operation store. Verify the returned URL and the reader's parsed line, including numeric counts and minute-precision `next`. Reuse the scheduled slot across retries and handovers. Reconcile a conflict or uncertain send before retrying. Report missing custody to the operator. Keep worker milestones and urgent messages on their ordinary routes.
 
+### Done, and missed dues
+
+**Seen working, and acted on.** You are done when you have seen the result working where it is used.
+Merged, deployed and exit 0 don't count. If you can't check it, it isn't proven.
+
+If your result, or one owed by the level directly below you, is missing when due, act before you
+post: change the method or the holder, and keep the original due time. On a second miss, the level
+above takes it over. You hold it until they accept.
+
+Check the target itself — a branch tip, a running slot or the product, never a STATUS alone — and act
+in the tick that finds the miss: confirm the old attempt has stopped, rebrief or replace the holder,
+and keep the other ready cards moving.
+
 ### Verify the level below
 
 Verify where each handoff went. Run `python3 scripts/boards.py health <release> --only routing` and compare cited comments with the active issue, its opening run and the recipient's current session. A STATUS is a clue. Verify the holder independently. Open archives can still take comments. Keep their history available and use the active board for new work. For a single ordinary reply to a different declared run, use `post --board <issue> --board-run <declared-run>` with the verified `--to` and `--to-session`. The live send checks the declaration and preserves the saved identity. Scheduled reports use their own run.
