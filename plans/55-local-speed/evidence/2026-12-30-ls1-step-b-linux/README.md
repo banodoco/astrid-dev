@@ -246,6 +246,20 @@ impossible.
 inside the ≈USD 3 per-run sub-cap and the shared USD 50 window. No video or image2 GPU time was billed
 in this chain.
 
+### What this run fills in the plan's time ledger
+
+[The time ledger](../../inputs.md#the-time-ledger) is a 30.2 s warm job on a person's own ComfyUI and
+owns exclusive per-line times (LS-2's job). This harness measures the **Runtime** segments with ComfyUI
+local to the host, so it fills the Runtime lines and nothing else:
+
+| Ledger line | Ledger says | This run |
+| --- | --- | --- |
+| **Admission to claim** | 0.4 s today; "a few ms" left, removed by LS-7 | `create` 10–48 ms **+** `claim` 15–49 ms = **25–97 ms** (medians). The "a few ms" is confirmed with a number on the local-Runtime path, and LS-7's second half is not needed for it |
+| Output passes, storage, record, preview, delivery | "not split out"; 5–50 ms left after LS-6/LS-7 | **`settle` 64–69 ms median (117 ms slowest-in-20)** — the product settle transaction carrying inline output storage — plus `fetch+hash` 18–22 ms. So the post-removal estimate is optimistic on the storage half; carry the number into LS-6/LS-7. No preview or delivery line exists here to compare |
+| Interpreter, imports, connect process | "about 3.4 s"; 25–150 ms from the command line after LS-10 | Not comparable: the numbers below are **this throwaway caller's** start (median `import` 101.7 ms + `handshake` 92.9 ms + `project` 57.6 ms = 261.9 ms for the fresh-interpreter cells), not the product CLI's. The product target is untouched |
+| Completion poll, result poll | up to 1 s each | Not filled: the harness never splits its own wait into polling intervals; the caller's `wait_ms` (≈10.3 s one caller) is dominated by execution |
+| ComfyUI node list and submit validation; managed-engine preparation; forced flushes | not measured | **Still unmeasured** — LS-2 on the stand-in and on a real ComfyUI, and the Windows cells |
+
 ## Result — 2026-12-31 image facet: NO-RESULT (harness defect, ≈USD 0.32 of T4)
 
 The 01:27Z image facet completed at 01:59Z (`raw/image.json`, 15,667 bytes) with **every cell
