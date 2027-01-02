@@ -104,6 +104,21 @@ its own 20 read mutations are its reachability proof, so no `/tmp` mutant was ne
 `spec check: OK`, prompt non-empty, `install.sh --dry-run`,
 `pack-add.sh --dry-run` planning the committed `packs add` argv, and the assertion that `pack-add.sh`'s
 digest seam is the tuple's own `pack_digest`).
+
+**A.0 cannot hang.** Six end-to-end runs on `main@fc1a4f36` (two of them with `stdout` a pipe, the
+rest a file) all returned `preflight: OK`. The `rc=124` at 200–260 s reported from this host earlier
+on 2 Jan — the run stopping after 19 checks, inside `capture-run --selftest`, and never returning —
+did **not** reproduce on the identical tree, so nothing here claims the cause; what changed is that
+A.0 no longer depends on it. Every self-test below runs under `bounded`
+(`RF1_SELFTEST_TIMEOUT_S`, default 300 s), so a runner that never returns is named as its own red
+check instead of stalling A.0 and the freeze-day sequence behind it. Proved by mutation: with a
+`capture-run.sh` that sleeps forever and the cap at 15 s, `preflight.sh` reports `FAIL capture-run
+--selftest` and exits 1 in ~54 s, where the un-bounded copy hung (`rc=124`, killed at 60 s) with its
+output stopped after the same 19 checks. `capture-run.sh`'s own self-test additionally reaps its
+case-16 port holder from a trap on every exit path, bounds the stub capture request
+(`RF1_CAPTURE_REQUEST_TIMEOUT_S`, 60 s there rather than the runner's 600 s default), and gives that
+holder no inherited `stdout`/`stderr`, so a self-test killed mid-run can neither hold a caller's pipe
+open nor leave a listener behind.
 `acceptance-route.sh --selftest` was then shown to fail (exit 1, naming the assertion) on a
 `/tmp` copy mutated three ways — placeholder detection disabled, real mode returning before the
 drive, and the prompt pointed at another file — so it is a self-test that can fail. Two more `/tmp`

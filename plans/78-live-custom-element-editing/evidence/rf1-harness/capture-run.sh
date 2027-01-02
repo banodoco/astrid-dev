@@ -92,6 +92,7 @@ SAMPLES=''
 RUN_START=''
 STARTUP_MARKER=''
 SELFTEST_DIR=''
+HOLDER=''
 
 usage() {
   cat <<EOF
@@ -653,11 +654,24 @@ run_apply() {
 # `SETTLE_SECONDS` is zeroed in the copy, so a self-test costs no 3.5 s per frame
 # — the settle value itself is pinned by `capture-controller.mjs --selftest`.
 # Every check is proved able to fail by its own perturbation.
+# Every child the self-test starts is reaped on every exit path — the case-16 port
+# holder included — so a killed or timed-out self-test cannot leave a process
+# behind holding a caller's pipe or a port.
+selftest_cleanup() {
+  if [ -n "${HOLDER:-}" ]; then
+    kill -9 "$HOLDER" 2>/dev/null || true
+    wait "$HOLDER" 2>/dev/null || true
+    HOLDER=''
+  fi
+  [ -n "${SELFTEST_DIR:-}" ] && rm -rf "$SELFTEST_DIR"
+  return 0
+}
+
 selftest() {
   local dir n=0 failed=0 RC=0
   SELFTEST_DIR="$(mktemp -d)"
   dir="$SELFTEST_DIR"
-  trap 'rm -rf "${SELFTEST_DIR:-}"' EXIT
+  trap selftest_cleanup EXIT INT TERM
   check() {
     n=$((n + 1))
     if eval "$2"; then printf 'ok    %s\n' "$1"
@@ -684,8 +698,13 @@ selftest() {
   free_port() {
     "$NODE" -e 'const s=require("net").createServer(); s.listen(0,"127.0.0.1",()=>{console.log(s.address().port); s.close();});'
   }
+  # The holder must not inherit this runner's stdout/stderr: a `$( )` caller keeps
+  # reading that pipe while any child still holds it, so a holder that outlived its
+  # run could stall a caller that has already finished. Its stdio goes to /dev/null
+  # and its pid is recorded for the EXIT trap.
   hold_port() { # prints the holding pid once it accepts connections
-    "$NODE" -e 'require("net").createServer().listen(Number(process.argv[1]),"127.0.0.1",()=>{});' "$1" &
+    "$NODE" -e 'require("net").createServer().listen(Number(process.argv[1]),"127.0.0.1",()=>{});' "$1" \
+      >/dev/null 2>&1 </dev/null &
     printf '%s' "$!"
   }
   wait_port() {
@@ -717,9 +736,13 @@ PY
   ran() { # ran <runner-dir> <phase> [extra env assignments...] -> $RC, stdout, stderr
     local runner_dir="$1" phase="$2"
     shift 2
+    # The self-test's stub page answers at once, so a stuck stub must come back as
+    # this assertion's own failure (rc 1, naming the capture request) inside a
+    # minute — not block the runner for its 600 s default and stall A.0 with it.
     local -a envs=("RF1_RUN=$root" "RF1_PORT=$RUN_PORT" "RF1_PAGE_CMD=$page_cmd" \
                    "RF1_CAPTURE_JSON=$root/capture.json" \
-                   "RF1_CAPTURE_READY_TIMEOUT_S=${RUN_READY_TIMEOUT:-30}")
+                   "RF1_CAPTURE_READY_TIMEOUT_S=${RUN_READY_TIMEOUT:-30}" \
+                   "RF1_CAPTURE_REQUEST_TIMEOUT_S=${RUN_REQUEST_TIMEOUT:-60}")
     rm -f "$dir/out" "$dir/err"
     env "${envs[@]}" "$@" bash "$runner_dir/capture-run.sh" --phase "$phase" --apply \
       >"$dir/out" 2>"$dir/err"
@@ -831,8 +854,7 @@ EOF
   # 16: a reach that is not there — the port is taken before the controller starts.
   rm -rf "$root"
   RUN_PORT="$(free_port)"
-  local holder
-  holder="$(hold_port "$RUN_PORT")"
+  HOLDER="$(hold_port "$RUN_PORT")"
   if wait_port "$RUN_PORT"; then
     ran "$imm" after
     check 'a port that cannot be served exits 1 (the reach failed), naming the controller' \
@@ -840,8 +862,9 @@ EOF
   else
     check 'a port that cannot be served exits 1 (the reach failed), naming the controller' 'false'
   fi
-  kill "$holder" 2>/dev/null
-  wait "$holder" 2>/dev/null
+  kill "$HOLDER" 2>/dev/null
+  wait "$HOLDER" 2>/dev/null
+  HOLDER=''
 
   # 17: two pages — the run's page is not the page the run's document recorded.
   rm -rf "$root"
