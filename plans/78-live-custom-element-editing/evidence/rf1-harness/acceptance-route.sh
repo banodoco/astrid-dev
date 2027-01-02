@@ -32,6 +32,16 @@
 # THIS run's page, not left to the witness; a read that is not one run's own
 # stops the route with read-run.sh's exit code and the gate never runs.
 #
+# The route also runs run-sheet A.4's stills (`capture-run.sh`), twice: the
+# BEFORE phase immediately before the drive, so its stills are pre-edit, and the
+# AFTER phase (incl. the 11.0 s still — the row's whole observable) after the
+# gate, so its stills are post-edit. Run-sheet step 7 named the page controller
+# as a *command*, and that command is a blocking HTTP server: nothing committed
+# ever issued the capture request, so step 7 was printed and never run — and had
+# it been run, the route would have hung. The committed stills runner starts the
+# controller, issues the request, stops it and checks this run's own stills; a
+# step that refuses stops the route with the runner's own exit code.
+#
 # The route then gates itself: after the read step, `outcome-checks.py` recomputes
 # the run-sheet's 14 A.1/A.3 booleans from THIS run's own three reads (the
 # accepted response, the post-commit history read and the admitted-live-refs
@@ -53,16 +63,22 @@
 # Runtime, no network, no GPU. Node is not required; python3 is (the gate it
 # exercises is `outcome-checks.py`).
 #
-# Exit codes: 0 ok · 1 the drive or the read step failed · 2 usage, or a
-# `PIN_AT_FREEZE…` / unset-output refusal · 3 the read step refused reads that
-# were not one run's own, or at least one of the 14 booleans is false ·
-# 4 `--expect` named a differing value.
+# Exit codes: 0 ok · 1 the drive, the read step or a stills step failed · 2 usage,
+# or a `PIN_AT_FREEZE…` / unset-output refusal · 3 the read step refused reads
+# that were not one run's own, a stills step refused this run's own stills, or at
+# least one of the 14 booleans is false · 4 `--expect` named a differing value.
 set -uo pipefail
 shopt -s nocasematch
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SELF="$HERE/$(basename "$0")"
 PROMPT="$HERE/prompt/le4-prompt.txt"
+# Run-sheet A.4's stills runner (committed): the route runs it for the before
+# phase immediately before the drive and for the after phase after the gate. It
+# is overridable so this runner's own --selftest can prove the route runs it, in
+# order, with the phase it names, and propagates its exit code — the same reason
+# read-run.sh's reach is `RF1_READ_CMD`.
+STILLS_RUNNER="${RF1_CAPTURE_RUNNER:-$HERE/capture-run.sh}"
 
 USAGE="$(cat <<'EOF'
 acceptance-route.sh — RF.1 A.1/A.2/A.3 acceptance-route runner (editor chat agent; SDK/CLI path)
@@ -93,6 +109,7 @@ Pins (env.sh):
   RF1_CDP_URL, RF1_SEEK_JS, RF1_EDITOR_URL   the page-capture reach (A.1's capture route)
 
 Exit codes: 0 ok · 1 the pinned command failed · 2 usage, or a PIN_AT_FREEZE… value
+           · 3 a read or stills step refused this run's own reads/stills
 EOF
 )"
 
@@ -241,7 +258,7 @@ emit_plan() {
   steps+=("$(step_json 4 'send the LE-4 prompt verbatim through the drive' "$drive_cmd $PROMPT")")
   steps+=("$(step_json 5 'read the open editor (no reload) and the post-commit live Timeline.open/history read, writing the three own reads of this run at RF1_RECEIPT / RF1_HISTORY / RF1_REFS (the gate inputs)' "bash $HERE/read-run.sh --apply")")
   steps+=("$(step_json 6 'gate on the three own reads of this run: recompute the 14 A.1/A.3 booleans from the accepted response, the post-commit history read and the admitted-live-refs read -- exit 0 only when all 14 are true, 3 when any is false' "$RF1_PYTHON $RF1_OUTCOME_CHECKS --receipt $RF1_RECEIPT --history $RF1_HISTORY --refs $RF1_REFS")")
-  steps+=("$(step_json 7 'capture the before/after stills incl. 11.0 s through the committed page controller (A.4)' "node $HERE/capture-controller.mjs --serve --port ${RF1_PORT-} --root ${RF1_RUN-}")")
+  steps+=("$(step_json 7 'capture this run’s own stills through the committed stills runner (A.4): the pre-edit before stills run immediately BEFORE the drive, the post-edit after stills (incl. 11.0 s) run after the gate — the runner starts the committed page controller, issues the capture request itself and stops it' "bash $STILLS_RUNNER --phase after --apply")")
   steps+=("$(step_json 8 'issue the four LE-4 negatives against the same stack: stale head, wrong or unadmitted revision, failed compile, failed commit after good admission (A.2)' "bash $HERE/negatives-run.sh all")")
   [ "$FIXTURE" = heavy ] &&
     steps+=("$(step_json 9 'heavy 136-clip fixture first (row R1.8), then the moderate fixture (A.3)' '')")
@@ -264,6 +281,9 @@ emit_plan() {
   printf '  "capture": {"controller": "%s", "pageAdapter": "%s", "pageDriver": "%s", "cdpUrl": "%s", "seekJs": "%s", "port": "%s"},\n' \
     "$(json_str "$HERE/capture-controller.mjs")" "$(json_str "$HERE/page-adapter.mjs")" \
     "$(json_str "${RF1_PAGE_DRIVER-}")" "$(json_str "${RF1_CDP_URL-}")" "$(json_str "${RF1_SEEK_JS-}")" "$(json_str "${RF1_PORT-}")"
+  printf '  "stills": {"row": "78/RF.1 A.4", "runner": "%s", "before": "%s", "after": "%s", "document": "%s", "pageCmd": "%s"},\n' \
+    "$(json_str "$STILLS_RUNNER")" "$(json_str "bash $STILLS_RUNNER --phase before --apply")" \
+    "$(json_str "bash $STILLS_RUNNER --phase after --apply")" "$(json_str "${RF1_CAPTURE_JSON-}")" "$(json_str "${RF1_PAGE_CMD-}")"
   printf '  "steps": [\n'
   for i in "${!steps[@]}"; do
     [ "$i" -gt 0 ] && printf ',\n'
@@ -304,6 +324,10 @@ run_route() {
     [ "$MODE" = sdk ] && printf '  note:    the SDK/CLI path alone is NOT the acceptance route (run-sheet A.1/A.5)\n'
     :
   } >&2
+  # A.4's BEFORE stills: pre-edit, immediately before the drive that makes the edit.
+  run_route_stills before
+  rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
   RF1_PROMPT="$PROMPT" RF1_FIXTURE="$FIXTURE" RF1_MODE="$MODE" \
     sh -c "$cmd \"\$@\"" rf1-acceptance "$PROMPT"
   rc=$?
@@ -319,6 +343,33 @@ run_route() {
     return "$rc"
   fi
   run_route_gate
+  rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  # A.4's AFTER stills: post-edit, incl. the 11.0 s sample — the row's own observable.
+  run_route_stills after
+}
+
+# Run-sheet A.4, runnable: capture THIS run's own stills through the committed
+# stills runner, which starts the committed page controller, issues the phase's
+# capture request itself, stops it again and checks the row's own observable (the
+# phase's recorded sample list on disk, non-empty PNGs, one page, this run's own
+# stills) before writing its run document. The before phase runs immediately
+# BEFORE the drive, so its stills are pre-edit; the after phase runs after the
+# gate, so its stills are post-edit. A step that refuses stops the route with the
+# runner's own exit code — never a silent continue into the next step.
+run_route_stills() {
+  local phase="$1" rc=0
+  if [ ! -f "$STILLS_RUNNER" ]; then
+    printf 'acceptance-route: refusing to capture — the stills runner is not at %s\n' "$STILLS_RUNNER" >&2
+    return 2
+  fi
+  printf 'acceptance-route: running A.4 %s stills — bash %s --phase %s --apply\n' "$phase" "$STILLS_RUNNER" "$phase" >&2
+  bash "$STILLS_RUNNER" --phase "$phase" --apply
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'acceptance-route: the %s stills step exited %s — stopping here (see the runner’s own lines above).\n' "$phase" "$rc" >&2
+  fi
+  return "$rc"
 }
 
 # Run-sheet A.1 step 5, runnable: write THIS run's own three reads at the gate's
@@ -378,7 +429,7 @@ run_route_gate() {
 selftest() {
   local dir n=0 failed=0 rc=0 out='' err='' sentinel
   local evidence genuine_receipt genuine_history genuine_refs absent_receipt false_refs
-  local gate_out argv_log stub_runner fail_drive
+  local gate_out argv_log stub_runner fail_drive stub_stills drive_sh stills_log
   local -a EXTRA_ENV=()
   local -a PINNED_ENV=(
     'RF1_APP=1111111111111111111111111111111111111111'
@@ -392,6 +443,27 @@ selftest() {
   )
   dir="$(mktemp -d)"
   sentinel="$dir/ran"
+  # A.4's stills runner is stubbed for every pinned scenario: the stub records
+  # the phase the route asked for, in order, so the route's own sequencing is
+  # what is asserted here (capture-run.sh --selftest is what proves the runner).
+  stub_stills="$dir/stills.sh"
+  drive_sh="$dir/drive.sh"
+  stills_log="$dir/stills-log"
+  cat >"$stub_stills" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$RF1_SELFTEST_STILLS_LOG"
+phase=''
+while [ $# -gt 0 ]; do [ "$1" = --phase ] && { phase="${2-}"; }; shift; done
+[ -n "${FAKE_STILLS_FAIL_PHASE:-}" ] && [ "$phase" = "$FAKE_STILLS_FAIL_PHASE" ] && exit 3
+exit 0
+STUB
+  cat >"$drive_sh" <<'STUB'
+#!/usr/bin/env bash
+printf 'drive\n' >>"$RF1_SELFTEST_STILLS_LOG"
+exit 0
+STUB
+  chmod +x "$stub_stills" "$drive_sh"
+  PINNED_ENV+=("RF1_CAPTURE_RUNNER=$stub_stills" "RF1_SELFTEST_STILLS_LOG=$stills_log")
   # The gate runs on the run's own three reads. The committed accepted run's reads
   # stand in for them here (offline, $0 CPU); `outcome-checks.py --selftest` is
   # what proves the recomputation, and these assertions prove the route runs it,
@@ -584,6 +656,35 @@ EOF
   run_pinned moderate --chat
   check 'real mode with one un-re-pinned pin exits 2 and never runs the pinned command' \
     '[ "$rc" = 2 ] && [ ! -f "$sentinel" ] && contains "$err" "RF1_AGENT"'
+
+  # A.4's stills: the route runs the committed stills runner for the before phase
+  # immediately before the drive and for the after phase after the gate, and a
+  # stills step that refuses stops the route with its own exit code.
+  rm -f "$sentinel" "$stills_log" "$gate_out" "$read_receipt" "$read_history" "$read_refs" "$dir/err" "$dir/out"
+  EXTRA_ENV=("RF1_CHAT_CMD=bash $drive_sh"); gate_env
+  run_pinned moderate --chat
+  check 'the route captures the pre-edit before stills, drives, then captures the after stills' \
+    '[ "$rc" = 0 ] && [ "$(tr "\n" "|" <"$stills_log" 2>/dev/null)" = "--phase before --apply|drive|--phase after --apply|" ]'
+
+  rm -f "$sentinel" "$stills_log" "$gate_out" "$read_receipt" "$read_history" "$read_refs"
+  EXTRA_ENV=("RF1_CHAT_CMD=bash $drive_sh" "FAKE_STILLS_FAIL_PHASE=before"); gate_env
+  run_pinned moderate --chat
+  check 'a stills step that refuses before the drive stops the route with its exit code, and the drive never runs' \
+    '[ "$rc" = 3 ] && [ "$(tr "\n" "|" <"$stills_log" 2>/dev/null)" = "--phase before --apply|" ] && contains "$err" "stills step exited 3"'
+
+  rm -f "$sentinel" "$stills_log" "$gate_out" "$read_receipt" "$read_history" "$read_refs"
+  EXTRA_ENV=("RF1_CHAT_CMD=bash $drive_sh" "FAKE_STILLS_FAIL_PHASE=after"); gate_env
+  run_pinned moderate --chat
+  check 'a stills step that refuses after the gate is the route’s own exit code (the after phase is the last step)' \
+    '[ "$rc" = 3 ] && [ "$(tr "\n" "|" <"$stills_log" 2>/dev/null)" = "--phase before --apply|drive|--phase after --apply|" ] && contains "$err" "the after stills step exited 3"'
+
+  rm -f "$sentinel" "$gate_out"
+  EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel" "RF1_CAPTURE_RUNNER="); gate_env
+  run_pinned --print-plan moderate --chat
+  check 'the plan’s step 7 is the committed stills runner, not a blocking server' \
+    'contains "$out" "capture-run.sh --phase after --apply" && ! contains "$out" "--serve"'
+  check 'the plan names the pre-drive before phase and the stills document the runner writes' \
+    'contains "$out" "capture-run.sh --phase before --apply" && contains "$out" "capture.json" && contains "$out" "\"row\": \"78/RF.1 A.4\""'
 
   rm -rf "$dir"
   if [ "$failed" -gt 0 ]; then
