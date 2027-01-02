@@ -2129,7 +2129,7 @@ def approval_gap(ruling, live):
         if document_digest(maximum) != ruling.get("envelope_sha256"):
             return "the RULING's maximum is not the document its envelope_sha256 names"
         excess = authority_excess(maximum, live["document"])
-    except (ValueError, TypeError, AttributeError) as error:
+    except (ValueError, TypeError, AttributeError, KeyError) as error:
         return f"the RULING's maximum cannot be read: {error}"
     if excess:
         return "the lane's rights are outside the approved maximum: " + "; ".join(excess)

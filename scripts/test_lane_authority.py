@@ -1674,7 +1674,7 @@ class ApprovedMaximumTests(unittest.TestCase):
     def test_anything_beyond_the_maximum_is_denied(self):
         denied = {
             "a new repository": (dict(repos="banodoco/astrid-dev, banodoco/Steerable-Motion, banodoco/astrid-app"), "repos adds banodoco/astrid-app"),
-            "a new plan": (dict(plans="66, 67, 68 and 69"), "plans adds 69"),
+            "a new plan": (dict(plans="66, 67, 68 and 69"), "plan adds 69"),
             "a new principal": (dict(principal="`ec2:i-0123456789abcdef0`"), "principal is 'ec2:i-0123456789abcdef0'"),
             "a new provider or trust boundary": (dict(routes=XGLM.replace("gcp/google/gemini-4-neon", "gcp/other/vendor-9")),
                                                  "route S .* is not an approved binding"),

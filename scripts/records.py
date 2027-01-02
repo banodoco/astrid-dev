@@ -656,7 +656,10 @@ AUTHORITY_FIELDS = ("generation", "release", "board", "dispatcher", "principal",
 AUTHORITY_OPTIONAL_FIELDS = ("safe_retry",)
 #: What an approved document states of the envelope (every field but the approval link) and of the derived rights.
 AUTHORITY_DOCUMENT_FIELDS = tuple(field for field in AUTHORITY_FIELDS if field != "approval")
-AUTHORITY_DERIVED = ("lane", "dispatcher", "plans", "programmatic", "order", "cap", "per_tick", "ember", "ember_cap")
+AUTHORITY_DERIVED = {"lane": "the brief's lane", "dispatcher": "the Dispatcher session", "plans": "its plans, sorted",
+                     "programmatic": "whether dispatch is on", "order": "its plans in order",
+                     "cap": "open writers", "per_tick": "new starts per tick", "ember": "the ember switch",
+                     "ember_cap": "ember workers"}
 #: What an assigned lane may do without asking again. Acceptance, integration, recovery, retry and an
 #: uncertain-charge override are never lane-wide: each needs its own single-use, exact-attempt approval.
 AUTHORITY_ACTIONS = ("claim", "reserve", "spawn", "relay", "push", "pr", "proof", "reap")
@@ -951,20 +954,20 @@ def authority_excess(maximum: dict, effective: dict) -> list[str]:
             if approved.get(name) != found.get(name):
                 excess.append(f"{name} is {found.get(name)!r}, not the approved {approved.get(name)!r}")
 
-    def inside(approved, found, name, *, fold=False):
+    def inside(name, approved, found, *, fold=False):
         key = (lambda item: item.casefold()) if fold else (lambda item: item)
-        held = {key(item) for item in approved.get(name) or ()}
-        if extra := sorted(item for item in found.get(name) or () if key(item) not in held):
+        held = {key(item) for item in approved}
+        if extra := sorted(item for item in found if key(item) not in held):
             excess.append(f"{name} adds {', '.join(map(str, extra))}")
 
     exact(approved_envelope, envelope, "generation", "release", "board", "dispatcher", "principal", "session")
     exact(approved_derived, derived, "lane", "dispatcher")
-    inside(approved_envelope, envelope, "activation")
-    inside(approved_envelope, envelope, "repos", fold=True)
-    inside(approved_envelope, envelope, "actions")
-    inside(approved_envelope, envelope, "exceptions")
-    inside(approved_derived, derived, "plans")
-    inside(approved_derived, derived, "order")
+    inside("activation", approved_envelope["activation"], envelope["activation"])
+    inside("repos", approved_envelope["repos"], envelope["repos"], fold=True)
+    inside("actions", approved_envelope["actions"], envelope["actions"])
+    inside("exceptions", approved_envelope["exceptions"], envelope["exceptions"])
+    inside("plan", approved_derived["plans"], derived["plans"])
+    inside("order", approved_derived["order"], derived["order"])
     if derived.get("programmatic") and not approved_derived.get("programmatic"):
         excess.append("programmatic dispatch is not approved")
     if derived.get("ember") and not approved_derived.get("ember"):
