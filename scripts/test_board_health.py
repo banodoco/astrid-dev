@@ -1080,6 +1080,89 @@ class ResolutionGrammarTest(unittest.TestCase):
                 self.assertIn("owner, receipt URL and expect@UTC", str(caught.exception))
 
 
+class RevisionGrammarTest(unittest.TestCase):
+    """`revised:` names its loop ref exactly as `LOOP:` does.
+
+    `LOOP:` accepts a ref carrying spaces, so `revised: <key> <first-UTC-deadline> <reason>`
+    must accept the same ref (canonicalised by `loop_ref`). Refusing it at send time left the
+    deadline change unrecorded instead of preserving the original deadline and its reason.
+    """
+
+    STATUS = "RIGHT: LM-1 landed\nWRONG: none\nNOW: LM-2 next\nLAST: 12:39 ACCEPT\n"
+
+    def loop(self, key, due="16:30"):
+        return (f"LOOP: {key} | PENDING | owner=lane | receipt=https://github.com/x/y/pull/1 "
+                f"| expect=worker start@2026-11-29T{due}Z")
+
+    def report(self, number, minutes, body):
+        header = "check-in: ok | slot=x | did=0 | blocked=0 | ack=none | next=2026-11-29T18:00Z\n"
+        return c(number, minutes, mailbox("release-19-lead", "all", "STATUS", header + body, f"m{number}"))
+
+    def prepared(self, body):
+        from board_progress import prepare
+        return prepare(self.STATUS + body, slot="lane@2026-11-29T17:00Z", state="ok",
+                       next_at="2026-11-29T18:00:00Z")
+
+    def record(self, number, body):
+        from types import SimpleNamespace
+        return (SimpleNamespace(message_id=f"checkin:dev:lead:{number}", body=self.report(number, 20, body)["body"],
+                                from_role="release-19-lead", message_type="STATUS"), NOW)
+
+    def test_space_bearing_loop_ref_is_revisable(self):
+        from board_progress import check_continuity, commitments
+        key = "my-org/app#41:ship today"
+        # The reason may name further timestamps: the deadline is the first UTC boundary.
+        revision = f"revised: {key} 2026-11-29T16:30Z moved, next read 2026-11-30T09:00Z"
+        prior = self.report(1, 45, self.loop(key))
+        text = self.prepared(f"{self.loop(key, due='18:00')}\n{revision}\n")
+        loops, revisions, _ = commitments(text)
+        self.assertEqual(set(loops), {key})
+        self.assertEqual(revisions, {key: datetime(2026, 11, 29, 16, 30, tzinfo=timezone.utc)})
+        check_continuity([self.record(1, self.loop(key))], "release-19-lead", text)
+        change = self.report(2, 20, f"{self.loop(key, due='18:00')}\n{revision}")
+        self.assertEqual(bh.progress(ctx([prior, change])), [])
+
+    def test_backticked_space_bearing_ref_round_trips_as_otto_canonicalises_it(self):
+        from board_progress import commitments
+        key = "banodoco/astrid-dev record PR `records/x`"
+        prior = self.report(1, 45, self.loop(key))
+        self.assertEqual(set(commitments(prior["body"])[0]), {"banodoco/astrid-dev record PR records/x"})
+        text = self.prepared(f"{self.loop(key, due='18:00')}\n"
+                             f"revised: {key} 2026-11-29T16:30Z moved deadline\n")
+        loops, revisions, _ = commitments(text)
+        self.assertEqual(set(revisions), {"banodoco/astrid-dev record PR records/x"})
+        self.assertEqual(set(revisions), set(loops))
+        self.assertEqual(bh.progress(ctx([prior, self.report(2, 20, text.split("\n", 1)[1])])), [])
+
+    def test_single_token_revision_is_unchanged(self):
+        from board_progress import commitments
+        text = self.prepared(f"{self.loop('dev#1:test', due='18:00')}\n"
+                             f"revised: dev#1:test 2026-11-29T16:30Z dependency\n")
+        self.assertEqual(commitments(text)[1], {"dev#1:test": datetime(2026, 11, 29, 16, 30, tzinfo=timezone.utc)})
+
+    def test_malformed_revisions_are_still_refused(self):
+        from board_progress import commitments
+        for body in ("revised: dev#1:test 2026-11-29T16:30Z\n",
+                     "revised: dev#1:test 2026-11-29T16:30Z \n",
+                     "revised:\n",
+                     "revised: 2026-11-29T16:30Z reason\n",
+                     "revised:  2026-11-29T16:30Z reason\n",
+                     "revised: ` ` 2026-11-29T16:30Z reason\n",
+                     "revised: my-org/app#41:ship today 2026-11-29T16:30 reason\n",
+                     "revised: my-org/app#41:ship today 16:30Z reason\n"):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, r"expected revised"):
+                commitments(body)
+        with self.assertRaisesRegex(ValueError, r"expected revised"):
+            commitments("revised: dev#1:test 2026-11-29T16:30Z one\n"
+                        "revised: `dev#1:test` 2026-11-29T16:30Z two\n")
+
+    def test_revising_an_unknown_loop_is_refused(self):
+        for body in ("revised: my-org/app#41:ship today 2026-11-29T16:30Z reason\n",
+                     "revised: dev#1:test 2026-11-29T16:30Z reason\n"):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, "revise only an open loop"):
+                self.prepared(body)
+
+
 class IntakeTest(unittest.TestCase):
     def setUp(self):
         from types import SimpleNamespace
