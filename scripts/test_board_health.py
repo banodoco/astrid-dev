@@ -984,6 +984,102 @@ class ProgressTest(unittest.TestCase):
             receipts(f"did-ref: dev#1:test merged {subject}")
 
 
+class ResolutionGrammarTest(unittest.TestCase):
+    """`resolved:` accepts the grammar `check-in.md` §"Closing a loop" documents.
+
+    The writer and the reader that clears the loop must agree, or a correct closure is
+    refused at send time and the loop stays open as `DROPPED` on every later read.
+    """
+
+    STATUS = "RIGHT: LM-1 landed\nWRONG: none\nNOW: LM-2 next\nLAST: 12:39 ACCEPT\n"
+
+    def loop(self, key, state="PENDING", due="16:30", receipt="https://github.com/x/y/pull/1"):
+        return (f"LOOP: {key} | {state} | owner=lane | receipt={receipt} "
+                f"| expect=worker start@2026-11-29T{due}Z")
+
+    def report(self, number, minutes, body, did=0):
+        header = f"check-in: ok | slot=x | did={did} | blocked=0 | ack=none | next=2026-11-29T18:00Z\n"
+        return c(number, minutes, mailbox("release-19-lead", "all", "STATUS", header + body, f"m{number}"))
+
+    def prepared(self, body):
+        from board_progress import prepare
+        return prepare(self.STATUS + body, slot="lane@2026-11-29T17:00Z", state="ok",
+                       next_at="2026-11-29T18:00:00Z")
+
+    def record(self, number, body):
+        from types import SimpleNamespace
+        return (SimpleNamespace(message_id=f"checkin:dev:lead:{number}", body=self.report(number, 20, body)["body"],
+                                from_role="release-19-lead", message_type="STATUS"), NOW)
+
+    def test_documented_space_bearing_closure_passes_writer_and_reader(self):
+        from board_progress import check_continuity, commitments
+        prior = self.report(1, 45, self.loop("my-org/app#41:ship today"))
+        for line in ("resolved: my-org/app#41:ship today | verified", "resolved: my-org/app#41:ship today"):
+            with self.subTest(line=line):
+                text = self.prepared(f"{line}\n")
+                self.assertEqual(commitments(text)[2], {"my-org/app#41:ship today": ""})
+                check_continuity([self.record(1, self.loop("my-org/app#41:ship today"))], "release-19-lead", text)
+                self.assertEqual(bh.progress(ctx([prior, self.report(2, 10, line)])), [])
+
+    def test_space_bearing_closure_with_a_receipt_url_before_or_after_the_prose(self):
+        from board_progress import commitments
+        anchor = "https://github.com/x/y/pull/1#issuecomment-9"
+        prior = self.report(1, 45, self.loop("my-org/app#41:ship today"))
+        for line in (f"resolved: my-org/app#41:ship today {anchor}",
+                     f"resolved: my-org/app#41:ship today | verified {anchor}"):
+            with self.subTest(line=line):
+                body = f"{line}\ndid-ref: my-org/app#41:ship implemented {anchor}"
+                self.assertEqual(commitments(self.prepared(f"{body}\n"))[2], {"my-org/app#41:ship today": anchor})
+                self.assertEqual(bh.progress(ctx([prior, self.report(2, 10, body, did=1)])), [])
+
+    def test_bare_ref_without_a_url_is_accepted(self):
+        from board_progress import check_continuity, commitments
+        prior = self.report(1, 45, self.loop("dev#1:test"))
+        text = self.prepared("resolved: dev#1:test\n")
+        self.assertEqual(commitments(text)[2], {"dev#1:test": ""})
+        check_continuity([self.record(1, self.loop("dev#1:test"))], "release-19-lead", text)
+        self.assertEqual(bh.progress(ctx([prior, self.report(2, 10, "resolved: dev#1:test")])), [])
+
+    def test_backtick_wrapped_ref_round_trips_as_otto_canonicalises_it(self):
+        from otto.pulse_claims import resolved_ref
+        from board_progress import commitments, resolution
+        self.assertEqual(resolution("`dev#1:test` | verified")[0], resolved_ref("`dev#1:test` | verified"))
+        prior = self.report(1, 45, self.loop("`dev#1:test`"))
+        self.assertEqual(set(commitments(prior["body"])[0]), {"dev#1:test"})
+        self.assertEqual(commitments(self.prepared("resolved: `dev#1:test`\n"))[2], {"dev#1:test": ""})
+        self.assertEqual(bh.progress(ctx([prior, self.report(2, 10, "resolved: `dev#1:test` | verified")])), [])
+
+    def test_single_token_resolution_still_needs_its_matching_downstream_did_ref(self):
+        resolved = "resolved: dev#1:test https://github.com/x/y/pull/2\n"
+        for refs in ("", "did-ref: other#3 started https://github.com/x/y/pull/2\n",
+                     "did-ref: dev#1:test started https://github.com/x/y/pull/3\n"):
+            with self.subTest(refs=refs), self.assertRaisesRegex(ValueError, "matching did-ref"):
+                self.prepared(resolved + refs)
+        self.prepared(resolved + "did-ref: dev#1:test shipped https://github.com/x/y/pull/2\n")
+
+    def test_space_bearing_receipt_re_cited_unchanged_is_still_a_self_echo(self):
+        anchor = "https://github.com/x/y/pull/1#issuecomment-9"
+        prior = self.report(1, 45, self.loop("my-org/app#41:ship today", receipt=anchor))
+        same = self.report(2, 10, f"resolved: my-org/app#41:ship today {anchor}\n"
+                                  f"did-ref: my-org/app#41:ship started {anchor}", did=1)
+        self.assertIn("lacks new", bh.render(bh.progress(ctx([prior, same]))))
+
+    def test_empty_and_duplicate_resolutions_are_refused(self):
+        from board_progress import commitments
+        for body in ("resolved: dev#1:test\nresolved: `dev#1:test`\n", "resolved: | verified\n",
+                     "resolved:\n", "resolved: ` `\n"):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, r"expected resolved"):
+                commitments(body)
+
+    def test_invalid_loop_state_names_every_accepted_state(self):
+        from board_progress import commitments
+        for state in ("DELIVERED", "CLOSED", "ADOPTED"):
+            with self.subTest(state=state):
+                with self.assertRaisesRegex(ValueError, r"PENDING\|VERIFIED_MOVING\|RE_STALLED") as caught:
+                    commitments(self.loop("dev#1:test", state=state))
+                self.assertIn("owner, receipt URL and expect@UTC", str(caught.exception))
+
+
 class IntakeTest(unittest.TestCase):
     def setUp(self):
         from types import SimpleNamespace
