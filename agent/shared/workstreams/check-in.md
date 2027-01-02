@@ -178,21 +178,22 @@ Never post another `INTERVENTION` to say one is still running or has worked. The
 
 #### Answer a hold review
 
-A **`hold-review`** is the fourth record type, beside `LOOP:`, `resolved:` and `INTERVENTION`: the read raises one for a wait a report has carried for at least 12 hours, addresses it to the wait's holder, and keeps raising it until that holder explains it. Its one answer is an `EXPLAINED:` line inside a `STATUS`.
+A **`hold-review`** is the fourth record type, beside `LOOP:`, `resolved:` and `INTERVENTION`: the read raises one for a wait a report has carried for at least 12 hours, addresses it to the wait's holder, and keeps raising it until that holder explains it. Its one answer is an `EXPLAINED:` line inside a `STATUS`:
 
 ```text
 EXPLAINED: <the id the read printed, verbatim> | reason=<why the wait stands, from a fresh source> | receipt=<full URL of the independent ruling or decision it rests on> | recheck=<UTC, later than this post and at most 24h after it>
 ```
 
-- Take the id exactly as the read printed it, `hold-review:<release>:<board>#<N>:<topic>`. A retyped topic or another release's id explains nothing.
-- The line must be the whole line, in a `STATUS` by the role the record names, on the board the id names, addressed `to: all`. Only these fields, in this order; anything else is dropped silently and the wait reads unexplained.
-- `recheck` is what re-arms the record, so it must be in the future and within 24 hours of the post: a wait that stands is re-explained at least daily. A passed recheck reading `recheck due — verify the wait` is the mechanism working, not a fault.
-- `receipt` names the independent `DECISION`, `RULING` or `BLOCKED` post that settled the wait — by another role, on the id's board, and never this `STATUS`. Without one it reads `verify the cited proof`.
+- **The id is `hold-review:<run>:<board>#<N>:<topic>`.** Its second segment is the **run** — a lane's own `run:`, or the release's, not necessarily the release — and the parser matches it against the `run:` your own report carries, so an id naming any other run cannot verify. Take the whole id verbatim: a retyped topic or a reordered segment explains nothing.
+- **Only these four fields, on one line, in this order**, in an unedited `STATUS` by the role the record names, on the board the id names. Anything else is dropped silently and the wait reads unexplained.
+- **`recheck` is what re-arms the record**: later than the post, at most 24 hours after it, and ending `Z` or `+00:00`. A passed recheck reading `recheck due — verify the wait` is the mechanism working, not a fault.
+- **`receipt` must be a post the parser accepts, and most are not.** It must be an unedited `DECISION`, `RULING` or `BLOCKED` earlier than your post, on the id's board, by a **different role** and a **different author**, and by a **non-bot** identity — every agent here posts as `…[bot]`, so only a human receipt can verify one. One line of its body must name the literal `<owner>/<repo>#<N>:<topic>` together with a hold word (`hold`, `held`, `blocked`, `wait`, `waiting`) and no negation (`no`, `not`, `never`, `lifted`, `cleared`, `resolved`, `proceed`, `release`); a later ruling on the same subject supersedes it.
+- **An unverified line is worse than none.** It ranks above `open` and reads `verify the cited proof`, so a holder with no accepted receipt states the wait plainly in its report instead of posting the line.
 - Repeating the same `receipt` with a later `recheck` is renewal without new proof and reads `renewed without new proof`. A new proof, holder or method is what quiets it.
 
-**Retire a hold review whose premise is gone.** The same route as an intervention: the original human author in the same role, or a human trusted as the workspace owner, posts a `DECISION` on the id's board, and the lines carrying the wait stop carrying it. A shared bot identity cannot retire one.
+**The wait itself ends with `resolved:` or with age, never with `EXPLAINED:`.** A hold stops being carried when a `resolved: <ref> <receipt-url>` line naming its topic is posted on that board by that run and by the wait's role, its `owner`, or `owner` ([closed-loop carry-over](#closed-loop-carry-over)) — or when its last report is over 24 hours old. An `EXPLAINED:` line only moves the record between `recheck` and `explained`.
 
-**Retire an invalid intervention.** (A `hold-review` — above — is retired the same way.) If the premise for a recorded intervention was wrong, the original human author in the same role or a human explicitly trusted as the workspace owner can post a separate `DECISION` on the same board and run. Use `to: all` and `reply_to: none`. Give the exact comment URL and the original set of scopes. The body has three lines.
+**Retire an invalid intervention.** If the premise for a recorded intervention was wrong, the original human author in the same role or a human explicitly trusted as the workspace owner can post a separate `DECISION` on the same board and run. Use `to: all` and `reply_to: none`. Give the exact comment URL and the original set of scopes. The body has three lines.
 
 ```text
 void-intervention: <full URL of the current intervention comment>
