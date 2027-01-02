@@ -4,7 +4,7 @@
 
 **Goal:** On a heavy timeline in the compiled editor, the things a person does every minute (open, scrub, play, drag, save) each meet a stated time, shown by a measurement anyone can repeat, and the costs that measurement ranks highest are fixed.
 
-**Status:** active
+**Status:** done
 
 **Owner:** timeline-integration-orchestrator
 
@@ -82,3 +82,5 @@ Two plans already cover part of timeline speed. [Plan 77](../77-saving-holds-on-
 - **The costs ranked highest are fixed,** each shown by the same scenario before and after.
 - **Kept:** the scenarios and their results are listed in [Plan 85](../85-one-place-to-measure/plan.md)'s home, so the next measurement starts from them.
 - **Limits of the proof:** a headless browser on a CPU machine stands in for a person's computer, and says so; smoothness figures there are comparisons between builds, not promises about any one machine. Landing remains the owner's.
+
+**Completion evidence:** https://github.com/banodoco/astrid-app/pull/609; https://github.com/banodoco/astrid-dev/compare/f36ce2e7566805ca5f2f8192a899acffe035ae99...91e7658f614b093004f247200c5da89886afef97
