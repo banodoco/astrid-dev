@@ -125,7 +125,28 @@ PY
 # Every check is named, prints exactly one ok/bad line, and a wrong fact must
 # turn its own line into `bad`.
 run_checks() {
-  local pid before after argv rc=0
+  local pid before after argv rc=0 manifest pinned
+
+  # The pin this run proves must be the one the installed tuple ships. Read it
+  # from the tuple's own release manifest (Plan 78 D2) rather than trusting the
+  # committed default: a stale RF1_PACK_COMMIT/RF1_PACK_DIGEST would otherwise
+  # prove a poms_packs revision the release does not carry.
+  manifest="${RF1_APP:-}/public/install-manifest.json"
+  pinned="$(python3 - "$manifest" "$RF1_PACK_NAME" <<'PY'
+import json, sys
+try:
+    entry = (json.load(open(sys.argv[1], encoding="utf-8")).get("packs") or {}).get(sys.argv[2]) or {}
+except Exception:
+    entry = {}
+print(f"{entry.get('commit', '')} {entry.get('digest', '')}")
+PY
+)"
+  if [ "$pinned" = "$RF1_PACK_COMMIT $RF1_PACK_DIGEST" ]; then
+    ok "pack_pin_matches_tuple: $RF1_PACK_NAME = $RF1_PACK_COMMIT, per the tuple's own public/install-manifest.json"
+  else
+    bad "pack_pin_matches_tuple: tuple manifest pins '$pinned' != RF1_PACK_COMMIT/RF1_PACK_DIGEST '$RF1_PACK_COMMIT $RF1_PACK_DIGEST'"
+    return 1
+  fi
 
   if ! pid="$(runtime_pid)"; then
     bad "runtime_alive: no RF1_RUNTIME_PID or readable RF1_RUNTIME_PID_FILE"
@@ -224,6 +245,7 @@ RF.1 A.0b — motion pack into the running stack, no restart
         ${argv[*]}
 
   checks (each must print its own ok, and fail loudly on a wrong fact):
+    pack_pin_matches_tuple  the installed tuple's public/install-manifest.json pins this commit and digest
     runtime_alive        the pinned Runtime pid is running
     pack_add_ran         the committed 'packs add' argv exits 0
     same_runtime_pid     (pid, start time) unchanged -> no restart
@@ -237,8 +259,8 @@ EOF
 
 refuse_unpinned() {
   local missing=() name
-  for name in RF1_STACK RF1_STACK_CMD RF1_PACKS_ROOT RF1_PACK_REPO RF1_PACK_COMMIT \
-    RF1_PACK_DIGEST RF1_PACK_NAME; do
+  for name in RF1_APP RF1_STACK RF1_STACK_CMD RF1_PACKS_ROOT RF1_PACK_REPO \
+    RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME; do
     is_placeholder "${!name-}" && missing+=("$name")
   done
   if [ "${#missing[@]}" -gt 0 ]; then
@@ -258,8 +280,9 @@ RUN_DIR="${RF1_RUN:-}"
 case "$MODE" in
   dry-run)
     print_plan
-    printf '\nPIN AT FREEZE (re-pin env.sh on the freeze-day host): RF1_STACK,\n'
-    printf 'RF1_RUNTIME_PID, RF1_PACKS_ROOT and, if the tuple moves it, RF1_PACK_COMMIT.\n'
+    printf '\nPIN AT FREEZE (re-pin env.sh on the freeze-day host): RF1_APP (the app\n'
+    printf 'checkout whose public/install-manifest.json pins the pack), RF1_STACK,\n'
+    printf 'RF1_RUNTIME_PID and RF1_PACKS_ROOT.\n'
     ;;
 
   apply)
@@ -314,11 +337,24 @@ printf '%s\n' "${FAKE_DIGEST:-${RF1_PACK_DIGEST}}"
 STUBEOF
     chmod +x "$STUB/digest"
 
-    scenario() { # scenario <name> <expect: pass|fail> <FAKE_MODE> <FAKE_DIGEST>
-      local name="$1" expect="$2" mode="$3" digest="$4" dir out rc=0
-      dir="$TMP/$name"; mkdir -p "$dir"
+    scenario() { # scenario <name> <expect: pass|fail> <FAKE_MODE> <FAKE_DIGEST> [match|wrong]
+      local name="$1" expect="$2" mode="$3" digest="$4" pin="${5:-match}" dir out rc=0
+      dir="$TMP/$name"; mkdir -p "$dir/app/public"
+      # The tuple manifest is the pin's authority, so a scenario states which
+      # pin its stub tuple ships; `wrong` proves the check able to fail.
+      if [ "$pin" = wrong ]; then
+        printf '{"packs":{"%s":{"repo":"%s","commit":"%s","digest":"%s"}}}\n' \
+          "$RF1_PACK_NAME" "$RF1_PACK_REPO" \
+          0000000000000000000000000000000000000000 "$RF1_PACK_DIGEST" \
+          >"$dir/app/public/install-manifest.json"
+      else
+        printf '{"packs":{"%s":{"repo":"%s","commit":"%s","digest":"%s"}}}\n' \
+          "$RF1_PACK_NAME" "$RF1_PACK_REPO" "$RF1_PACK_COMMIT" "$RF1_PACK_DIGEST" \
+          >"$dir/app/public/install-manifest.json"
+      fi
       sleep 300 & echo $! >"$dir/runtime.pid"
       RUN_DIR="$dir" \
+        RF1_APP="$dir/app" \
         RF1_STACK_CMD="$STUB/run-astrid" RF1_STACK_HOME="$dir/home" \
         RF1_PACKS_ROOT="$dir/home/Astrid/packs" \
         RF1_RUNTIME_PID= RF1_RUNTIME_PID_FILE="$dir/runtime.pid" \
@@ -347,6 +383,7 @@ STUBEOF
     kill "$probe" 2>/dev/null || true
 
     scenario happy pass ok "$RF1_PACK_DIGEST"
+    scenario wrong-pin fail ok "$RF1_PACK_DIGEST" wrong
     scenario restart fail restart "$RF1_PACK_DIGEST"
     scenario stale-refresh fail stale-refresh "$RF1_PACK_DIGEST"
     scenario bad-digest fail ok "0000000000000000000000000000000000000000000000000000000000000000"
@@ -355,8 +392,11 @@ STUBEOF
     # A dead Runtime is refused before anything runs. The pid is one that has
     # just exited, so no host can be running it.
     sleep 0.2 & dead="$!"; wait "$dead" 2>/dev/null || true
-    d="$TMP/dead"; mkdir -p "$d"
-    if RUN_DIR="$d" bash -c "$(declare -f run_checks proc_start runtime_identity runtime_pid state_get ok bad); RF1_RUNTIME_PID=$dead run_checks" >"$d/log" 2>&1; then
+    d="$TMP/dead"; mkdir -p "$d/app/public"
+    printf '{"packs":{"%s":{"repo":"%s","commit":"%s","digest":"%s"}}}\n' \
+      "$RF1_PACK_NAME" "$RF1_PACK_REPO" "$RF1_PACK_COMMIT" "$RF1_PACK_DIGEST" \
+      >"$d/app/public/install-manifest.json"
+    if RUN_DIR="$d" RF1_APP="$d/app" bash -c "$(declare -f run_checks proc_start runtime_identity runtime_pid state_get ok bad); RF1_RUNTIME_PID=$dead run_checks" >"$d/log" 2>&1; then
       bad "selftest dead-runtime: a missing Runtime passed"
     else
       grep -q '^bad   runtime_alive' "$d/log" &&

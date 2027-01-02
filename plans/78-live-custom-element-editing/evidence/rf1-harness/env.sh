@@ -168,9 +168,17 @@ export RF1_PYTHON="${RF1_PYTHON:-python3}"
 export RF1_READ_CMD="${RF1_READ_CMD:-node $RF1_HARNESS_DIR/page-adapter.mjs reads}"
 
 # --- motion pack pin (run-sheet A.0b; LE-2(b)) ---
+# The pin is the `packs.astrid_motion` entry of the release manifest (Plan 78
+# D2), astrid-app `public/install-manifest.json`. These defaults are that entry
+# as `astrid-app:release/19/main` carries it at 2026-01-02; `pack-add.sh` checks
+# them against the installed tuple's own manifest before the add, so a tuple
+# that moves the pin fails loudly instead of proving the wrong revision. Plan
+# 78's Release-15-era evidence (`live-proof.md`, `handover.md`,
+# `evidence/app-motion-pin.patch`) records the superseded `2379ab54…` /
+# `75234c10…`.
 export RF1_PACK_REPO="${RF1_PACK_REPO:-https://github.com/banodoco/poms_packs}"
-export RF1_PACK_COMMIT="${RF1_PACK_COMMIT:-2379ab54aca522019ff4f869cfdf9375bdb56dfc}"
-export RF1_PACK_DIGEST="${RF1_PACK_DIGEST:-75234c10217e67ec0f111a4cb6be4a6252e172a9cd382506498d07ce1d241029}"
+export RF1_PACK_COMMIT="${RF1_PACK_COMMIT:-81dcf0b499217532140b3392b723b28575e6f7af}"
+export RF1_PACK_DIGEST="${RF1_PACK_DIGEST:-be6abd1feb9759eca56364c6a2ccded470977aaf965a8e208cdd4f1bedcf77cf}"
 export RF1_PACK_NAME="${RF1_PACK_NAME:-astrid_motion}"
 
 # --- A.0b pack add into the running stack (`pack-add.sh`) ---
