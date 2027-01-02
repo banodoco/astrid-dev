@@ -80,7 +80,9 @@ if ! $workspace_only; then
         # Use the host Node for frontend dependencies that require Node 22+.
         PATH="$host_path" npx --yes npm@11 ci --no-audit --no-fund
       else
-        npm ci --no-audit --no-fund
+        # Remotion pins engines.node=20.19.4 / npm=10.8.2 with engine-strict=true, so install it
+        # with the toolchain just provisioned in "$tools/bin", not the host Node.
+        PATH="$tools/bin:$host_path" npm ci --no-audit --no-fund
       fi
       printf '%s\n' "$digest" >node_modules/.astrid-dev-ready
     )
