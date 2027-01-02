@@ -26,7 +26,7 @@ note "RF.1 harness preflight — $HERE"
 note
 
 # --- 1. shell artifacts parse (env.sh is sourced by the rest, so check it first) ---
-for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh negatives-run.sh capture-run.sh preflight.sh; do
+for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh negatives-run.sh capture-run.sh run-sheet.sh preflight.sh; do
   if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
 done
 
@@ -201,6 +201,24 @@ else
   bad "negatives-run --selftest"; printf '%s\n' "$nb" | tail -5
 fi
 
+# --- 2g. the ordered entry point self-tests (bash; runs no row) ---
+# The run-sheet's order now has one committed home: `run-sheet.sh` composes the runners
+# above (preflight -> install -> pack-add -> heavy A.3 -> moderate A.1 -> negatives A.2 ->
+# chat A.5) and stops at the first non-zero exit, naming the failing step and its own exit
+# code. Row `R1.8` ("heavy fixture first") is why A.3 precedes A.1, and the run-sheet's
+# own 1-5 is the sub-check list, not the running order. Its --selftest stubs every step
+# through the runner seams and proves the committed order, the stop at the failing step,
+# the un-re-pinned / missing-runner refusal that runs nothing, and that B.1-B.4 and C.1
+# are printed and never executed — each check also proved able to fail by a mutant copy of
+# the runner. Offline, bash + python3: no tuple, no install, no Runtime, no browser, no
+# agent, no pack, no network, no GPU.
+rs="$(bash "$HERE/run-sheet.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$rs" | grep -q '^run-sheet selftest: OK$'; then
+  ok "run-sheet --selftest: $(printf '%s' "$rs" | grep -c '^ok    ') assertions (the ordered entry point: heavy before moderate)"
+else
+  bad "run-sheet --selftest"; printf '%s\n' "$rs" | tail -5
+fi
+
 # --- 3. fixture generator: every spec check proved able to fail, then each spec ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
 gs="$(python3 "$GEN" --selftest 2>&1)"
@@ -273,6 +291,7 @@ note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.
 note "  capture-run.sh     A.4 stills — the runner that starts the controller, issues the capture request, stops it and checks this run's own stills (phase sample list, non-empty PNGs, one page, this run's own stills) is committed and offline self-tested; RF1_CAPTURE_CMD defaults to it, RF1_PAGE_CMD to the committed adapter, and the route runs it for the before phase before the drive and the after phase after the gate. What the freeze day still pins is the page adapter's reach, never the runner"
 note "  window.sh         A.2/A.3 pack-host pause — the wrapper is committed and offline self-tested (its real STOP/CONT path on a scratch child); what the freeze day pins is the pack host's identity (RF1_PACK_PID or RF1_PACK_PID_FILE, plus RF1_PACK_PID_START) and the owner/Lead permission rule for SIGSTOP of the pack host"
 note "  negatives-run.sh  A.2 four negatives — the runner, its checks and its four documents are committed and offline self-tested; what the freeze day pins is one invocation per negative (RF1_NEG_STALE_HEAD_CMD, RF1_NEG_UNADMITTED_REVISION_CMD, RF1_NEG_FAILED_COMPILE_CMD, RF1_NEG_FAILED_COMMIT_CMD), each of which must exit non-zero and print one JSON object naming the failing step (the failed-commit one also naming its pending record)"
+note "  run-sheet.sh      A.0-A.5 order — no pin of its own: it invokes the runners above and nothing else, and refuses (exit 2, before step 1) naming the first PIN_AT_FREEZE… value or missing runner those runners need. Its RF1_PREFLIGHT_RUNNER/RF1_INSTALL_RUNNER/RF1_PACK_ADD_RUNNER/RF1_ROUTE_RUNNER/RF1_NEGATIVES_RUNNER/RF1_RUN_SHEET_PINS seams exist only so its own --selftest can stub every step, and are not freeze-day values"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
