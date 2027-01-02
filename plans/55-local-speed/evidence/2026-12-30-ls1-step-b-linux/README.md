@@ -7,7 +7,7 @@ Linux GPU half of LS-1 **step (b)**: *"add the existing Runtime create, claim an
 output storage, unchanged, and time each; one-megabyte image and a large video; one and two callers;
 Python and native command-line start"* ([`../../tasks.md`](../../tasks.md), LS-1 row). Throwaway
 measurement, **not product code**; nothing here changes Plan 55 scope or any product repository. The
-**large-video** and **Windows** cells are still open.
+**large-video two-caller** and **Windows** cells are still open.
 
 Authority: owner D5 GO and the Release 19 Lead ruling `R19-GS-55-LS13-WINDOWS-VENUE`
 ([`#5142#issuecomment-8202823434`](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8202823434)),
@@ -179,7 +179,9 @@ all inside the window.
 | 31 Dec 01:27 | Relaunched with a credential probe and up-to-3 retries per step; `preflight` = `probe_rc 0` (daemon/client schema digest `sha256:74f48b88…` matched). Image facet then video facet on one ephemeral Modal T4, `max_containers=1`, GPU released in `finally`. |
 | 2 Jan 04:36Z | Chain launched with the fixed harness; it died on the credential probe (`/dev/null` returning `ENOSYS` inside it) before any facet ran. Probe redirected to a file instead. |
 | 2 Jan 05:30:43Z | Chain relaunched (`pid=3515523`); preflight GREEN, **image facet PASS** (80 rows, collected here), then video/image2 killed by the host `ENOSYS` on file open once the launching session exited. ≈USD 0.21 of T4. |
-| 2 Jan 06:28:56Z | Video facet relaunched on its own (`chain-video.log`, `raw/video-r19.json`), `--jobs-per-cell 1 --timeout 1320`: warm-up + the one-caller cells, then the driver's own deadline returns the report; n=1 because the real Wan job is ~310 s/cell. |
+| 2 Jan 06:28:56Z | Video facet relaunched on its own (`chain-video.log`, `raw/video-r19.json`), `--jobs-per-cell 1 --timeout 1320`: warm-up + the one-caller cells, then the driver's own deadline returns the report as designed; n=1 because the real Wan job is ~310 s/cell. |
+| 2 Jan 06:32:44Z | The recurring `ENOSYS` stopped being a workaround and became a probe: a detached process now reports fd-write / shell-open / python-open every 20 s on this host, with a [TOOL-FAULT post](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8300896049) naming the diagnosis and its falsifier. |
+| 2 Jan 06:47:16Z | Video chain exited 0: **one-caller cells measured** (`execution` ≈300 s each, additive, real outputs), **two-caller cells cut by the 1 080 s deadline**; collected here. ≈USD 0.18. |
 
 The `Modal compute credentials unavailable` line is a transient fault in the shared provider-credential
 wrapper (`omp-modal-python`), not a lane, harness or product failure: preflight in the same chain had
@@ -261,6 +263,42 @@ local to the host, so it fills the Runtime lines and nothing else:
 | Interpreter, imports, connect process | "about 3.4 s"; 25–150 ms from the command line after LS-10 | Not comparable: these are **this throwaway caller's** start for the fresh-interpreter cells — per-field medians `import` 101.7 ms, `handshake` 92.9 ms, `project` 57.6 ms (sum 252.3 ms; median of the per-caller sums 261.9 ms) — not the product CLI's. The product target is untouched |
 | Completion poll, result poll | up to 1 s each | Not filled: the harness never splits its own wait into polling intervals; the caller's `wait_ms` (≈10.3 s one caller) is dominated by execution |
 | ComfyUI node list and submit validation; managed-engine preparation; forced flushes | not measured | **Still unmeasured** — LS-2 on the stand-in and on a real ComfyUI, and the Windows cells |
+
+## Result — 2027-01-02T06:28Z chain: video facet (one-caller cells measured; two-caller cut by the deadline)
+
+Source: `raw/video.2027-01-02T0628Z.json` (88 196 B,
+`sha256:9127ebd7b059275ccdc7d4f2d293aadc306303b74f74f8a38fca04918c99cb05`), raw chain log
+`raw/chain-video.2027-01-02T0628Z.log`. One ephemeral Modal T4, ComfyUI `6bfaacc6` (boot 19 648 ms),
+**the real Wan 2.1 T2V workflow** (832×480×33, 30 steps), launched `--jobs-per-cell 1 --timeout 1320`
+so the driver's own **1 080 s deadline** returns a report before the function timeout. **n=1 per cell**
+because one real job is ≈300 s of T4: at n=2 the four cells alone would be ≈67 min and ≈USD 0.7,
+outside a run that must fit the host's measurement window.
+
+| cell | n | wall | create | claim | execution | settle | fetch+hash | unaccounted | output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| warm-up (unmeasured) | 1 | 306 079 | 71.6 | — | — | — | 19.1 | — | `generated_media` 155 926 B |
+| one-caller-sdk | 1 | 299 943 | 15.8 | 16.7 | **299 842** | 22.4 | 19.2 | +27.4 | 134 371 B, digest match |
+| one-caller-cli | 1 | 300 498 | 8.4 | 15.3 | **300 039** | 27.3 | 17.2 | +391.4 | 290 350 B, digest match |
+| two-caller-sdk | 0 | 146 257 | 0 | 41.3 | 0 | 0 | 0 | +146 216 | **none — cut by the deadline** |
+| two-caller-cli | 0 | 1 209 | 3.9 | 0 | 0 | 0 | 0 | +1 205 | **none — cut by the deadline** |
+
+**Read this honestly.**
+
+- A real Wan 2.1 T2V job is **≈300 s of T4 inside ComfyUI**, and the product Runtime's own phases are
+  again milliseconds (`create` 8–16 ms, `claim` 15–17 ms, `settle` 22–27 ms, `fetch+hash` 17–19 ms) —
+  the same shape as the image facet, on a job 30× longer. `unaccounted` is +27 ms (SDK) and +391 ms
+  (CLI); the CLI's is its own start (`import` 113.7 + `handshake` 119.4 + `project` 78.2 = 311.3 ms).
+- Both one-caller outputs are real video with `declared_digest == reexport_digest` and `match: true`,
+  and their digests differ from each other (fresh seed per caller).
+- **The two-caller video cells are not measured.** The driver's deadline cut them: both callers of
+  `two-caller-sdk#00` were still `running` at the deadline and `two-caller-cli#00` never started. Their
+  rows are additive only because every phase is 0, so they are **used for no claim**; the card's
+  "one and two callers" for a large video stays open, as does Windows.
+- Runtime events agree with that reading: 7 `task.admitted`, 5 `task.claimed`, 5 `task.progress`,
+  3 `task.completed` (warm-up + the two one-caller cells) between 06:29:41Z and 06:47:14Z.
+
+**Cost:** ≈17.6 min of one T4 + 19.6 s boot ≈ **USD 0.18**. This tick's two runs together ≈ **USD 0.39**,
+inside the ≈USD 3 per-run sub-cap and the shared USD 50 window.
 
 ## Result — 2026-12-31 image facet: NO-RESULT (harness defect, ≈USD 0.32 of T4)
 
