@@ -23,9 +23,14 @@ HEADER = re.compile(r"^check-in:.*$", re.M)
 NEXT = re.compile(r"( \| next=)(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$")
 UTC = r"\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z"
 URL = r"https://[a-zA-Z0-9][a-zA-Z0-9.-]*/[^\s|]+"
+# A loop's due time is fixed when it is first stated: an optional trailing
+# ``| original_due=<UTC>`` carries the time a rolled deadline was first due, as
+# ``check-in.md`` ("Work inside a fixed time") prescribes and Otto's reader locks it
+# (``otto.pulse_claims``). When present it is the loop's deadline, so a re-post may
+# roll ``expect=`` forward without a ``revised:`` line and the two readers agree.
 LOOP = re.compile(
     rf"^LOOP: ([^|]+?) \| (PENDING|VERIFIED_MOVING|RE_STALLED) \| owner=([^|\n]+?) "
-    rf"\| receipt=({URL}) \| expect=([^|]+)@({UTC})$")
+    rf"\| receipt=({URL}) \| expect=([^|]+)@({UTC})(?: \| original_due=({UTC}))?$")
 # Keep LOOP compatible with other readers. Retain the original deadline and
 # explanation across board rollover or a lookback shorter than the commitment.
 # A revision names its loop's ref exactly as a ``LOOP:`` line does, so a ref that
@@ -268,8 +273,9 @@ def commitments(text, *, errors=None):
                 key = loop_ref(m[1]) if m else ""
                 if not m or not key or key in loops or not m[3].strip() or not m[5].strip():
                     raise ValueError("invalid or duplicate LOOP; expected key, state "
-                                     "(PENDING|VERIFIED_MOVING|RE_STALLED), owner, receipt URL and expect@UTC")
-                loops[key] = Promise(m[2], m[3], m[4], m[5], instant(m[6]))
+                                     "(PENDING|VERIFIED_MOVING|RE_STALLED), owner, receipt URL and "
+                                     "expect@UTC, with the optional first due time as | original_due=<UTC>")
+                loops[key] = Promise(m[2], m[3], m[4], m[5], instant(m[7] or m[6]))
             elif line.startswith("revised:"):
                 m = REVISION.fullmatch(line)
                 key = loop_ref(m[1]) if m else ""

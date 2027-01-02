@@ -1080,6 +1080,63 @@ class ResolutionGrammarTest(unittest.TestCase):
                 self.assertIn("owner, receipt URL and expect@UTC", str(caught.exception))
 
 
+class OriginalDueGrammarTest(unittest.TestCase):
+    """A `LOOP:` line may carry its fixed first due time as `original_due=<UTC>`.
+
+    `check-in.md` ("Work inside a fixed time") tells a holder to keep the first due time on the
+    `LOOP:` line as `original_due=<UTC>`, and Otto's reader locks a loop's deadline from that field
+    when it is present (`otto.pulse_claims`). `board_progress` refused the field outright, so a
+    compliant line broke `boards.py post` and `board_health.py`. The field is the deadline, so a
+    re-post may roll `expect=` forward without a `revised:` line, exactly as Otto reads it.
+    """
+
+    STATUS = "RIGHT: LM-1 landed\nWRONG: none\nNOW: LM-2 next\nLAST: 12:39 ACCEPT\n"
+
+    def loop(self, key, due="16:30", *, original_due=None, receipt="https://github.com/x/y/pull/1"):
+        tail = f" | original_due=2026-11-29T{original_due}Z" if original_due else ""
+        return (f"LOOP: {key} | PENDING | owner=lane | receipt={receipt} "
+                f"| expect=worker start@2026-11-29T{due}Z{tail}")
+
+    def report(self, number, minutes, body):
+        header = "check-in: ok | slot=x | did=0 | blocked=0 | ack=none | next=2026-11-29T18:00Z\n"
+        return c(number, minutes, mailbox("release-19-lead", "all", "STATUS", header + body, f"m{number}"))
+
+    def prepared(self, body):
+        from board_progress import prepare
+        return prepare(self.STATUS + body, slot="lane@2026-11-29T17:00Z", state="ok",
+                       next_at="2026-11-29T18:00:00Z")
+
+    def record(self, number, body):
+        from types import SimpleNamespace
+        return (SimpleNamespace(message_id=f"checkin:dev:lead:{number}", body=self.report(number, 20, body)["body"],
+                                from_role="release-19-lead", message_type="STATUS"), NOW)
+
+    def test_original_due_is_accepted_on_write_and_locks_the_deadline(self):
+        from board_progress import check_continuity, commitments
+        key = "dev#1:test"
+        line = self.loop(key, due="18:00", original_due="16:30")
+        loops, _, _ = commitments(line)
+        self.assertEqual(loops[key].due, datetime(2026, 11, 29, 16, 30, tzinfo=timezone.utc))
+        # The writer takes the same line, and the fixed first due time satisfies continuity when
+        # `expect=` rolls forward, exactly as Otto reads `original_due=`.
+        text = self.prepared(f"{line}\n")
+        self.assertEqual(commitments(text)[0][key].due, datetime(2026, 11, 29, 16, 30, tzinfo=timezone.utc))
+        check_continuity([self.record(1, self.loop(key))], "release-19-lead", text)
+
+    def test_a_rolled_expect_without_original_due_still_needs_a_revision(self):
+        from board_progress import check_continuity
+        key = "dev#1:test"
+        text = self.prepared(f"{self.loop(key, due='18:00')}\n")
+        with self.assertRaisesRegex(ValueError, r"preserve deadline with revised"):
+            check_continuity([self.record(1, self.loop(key))], "release-19-lead", text)
+
+    def test_malformed_original_due_is_still_refused(self):
+        from board_progress import commitments
+        for tail in (" | original_due=2026-11-29", " | original_due=16:30Z", " | original_due="):
+            with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, r"invalid or duplicate LOOP"):
+                commitments(self.loop("dev#1:test") + tail)
+
+
 class RevisionGrammarTest(unittest.TestCase):
     """`revised:` names its loop ref exactly as `LOOP:` does.
 
