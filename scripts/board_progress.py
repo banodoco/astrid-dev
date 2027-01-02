@@ -28,7 +28,10 @@ LOOP = re.compile(
     rf"\| receipt=({URL}) \| expect=([^|]+)@({UTC})$")
 # Keep LOOP compatible with other readers. Retain the original deadline and
 # explanation across board rollover or a lookback shorter than the commitment.
-REVISION = re.compile(rf"^revised: (\S+) ({UTC}) (\S.*)$")
+# A revision names its loop's ref exactly as a ``LOOP:`` line does, so a ref that
+# carries spaces is revisable too: the ref runs to the first ``<space><UTC>``
+# boundary and ``loop_ref`` canonicalises it as it does for ``LOOP:``.
+REVISION = re.compile(rf"^revised: (.+?) ({UTC}) (\S.*)$")
 # A resolution names its loop's ref, so it reads exactly as a ``LOOP:`` line does:
 # everything before the first ``|`` is the ref (it may carry spaces), and a trailing
 # receipt URL is optional and may sit before or after the ``|``. The ref is
@@ -269,9 +272,10 @@ def commitments(text, *, errors=None):
                 loops[key] = Promise(m[2], m[3], m[4], m[5], instant(m[6]))
             elif line.startswith("revised:"):
                 m = REVISION.fullmatch(line)
-                if not m or m[1] in revisions:
+                key = loop_ref(m[1]) if m else ""
+                if not m or not key or key in revisions:
                     raise ValueError("expected revised: <key> <first UTC deadline> <reason>")
-                revisions[m[1]] = instant(m[2])
+                revisions[key] = instant(m[2])
             elif line.startswith("resolved:"):
                 m = RESOLUTION.fullmatch(line)
                 key, url = resolution(m[1]) if m else ("", "")
