@@ -149,6 +149,7 @@ Keep the default windows: a narrower `--window` also hides older asks and interv
 | `NEEDS YOU` with an ask | Do it or answer it first. |
 | `UNKNOWN`, `unread` or `acting: unknown`, or the command fails | Treat it as neither stalled nor healthy. Repair the read, or report it once as a `TOOL-FAULT`, and continue from your board. |
 | An action that is still `due` | Someone is on it. Leave it alone. |
+| `OBLIGATIONS`, or `MAYBE CONCERNING` naming a `hold-review`, or `LATE` on one you carry | The wait's holder [answers it with one `EXPLAINED:` line](#answer-a-hold-review) — a restatement, a new ETA or a fresh STATUS renews nothing. |
 | `SILENT`, `DARK`, `JAMMED` or an open block, with `NO RECORDED ACTION` | If it is yours, [route the repair](#own-the-outcome-delegate-the-engineering) in this pass. An action you finish now needs no post; if the repair will outlast this pass, launch it, then post one `INTERVENTION`. |
 | `LATE`, or `fix landed … still …`, for the first time | If it is yours, change what is being done or who does it, then replace the record. |
 | The same after a replacement | Escalate one level. |
@@ -175,7 +176,23 @@ The only proof kinds an `expect:` names are `pr:<owner/repo#N>` (merged after th
 
 Never post another `INTERVENTION` to say one is still running or has worked. The pulse shows both.
 
-**Retire an invalid intervention.** If the premise for a recorded intervention was wrong, the original human author in the same role or a human explicitly trusted as the workspace owner can post a separate `DECISION` on the same board and run. Use `to: all` and `reply_to: none`. Give the exact comment URL and the original set of scopes. The body has three lines.
+#### Answer a hold review
+
+A **`hold-review`** is the fourth record type, beside `LOOP:`, `resolved:` and `INTERVENTION`: the read raises one for a wait a report has carried for at least 12 hours, addresses it to the wait's holder, and keeps raising it until that holder explains it. Its one answer is an `EXPLAINED:` line inside a `STATUS`.
+
+```text
+EXPLAINED: <the id the read printed, verbatim> | reason=<why the wait stands, from a fresh source> | receipt=<full URL of the independent ruling or decision it rests on> | recheck=<UTC, later than this post and at most 24h after it>
+```
+
+- Take the id exactly as the read printed it, `hold-review:<release>:<board>#<N>:<topic>`. A retyped topic or another release's id explains nothing.
+- The line must be the whole line, in a `STATUS` by the role the record names, on the board the id names, addressed `to: all`. Only these fields, in this order; anything else is dropped silently and the wait reads unexplained.
+- `recheck` is what re-arms the record, so it must be in the future and within 24 hours of the post: a wait that stands is re-explained at least daily. A passed recheck reading `recheck due — verify the wait` is the mechanism working, not a fault.
+- `receipt` names the independent `DECISION`, `RULING` or `BLOCKED` post that settled the wait — by another role, on the id's board, and never this `STATUS`. Without one it reads `verify the cited proof`.
+- Repeating the same `receipt` with a later `recheck` is renewal without new proof and reads `renewed without new proof`. A new proof, holder or method is what quiets it.
+
+**Retire a hold review whose premise is gone.** The same route as an intervention: the original human author in the same role, or a human trusted as the workspace owner, posts a `DECISION` on the id's board, and the lines carrying the wait stop carrying it. A shared bot identity cannot retire one.
+
+**Retire an invalid intervention.** (A `hold-review` — above — is retired the same way.) If the premise for a recorded intervention was wrong, the original human author in the same role or a human explicitly trusted as the workspace owner can post a separate `DECISION` on the same board and run. Use `to: all` and `reply_to: none`. Give the exact comment URL and the original set of scopes. The body has three lines.
 
 ```text
 void-intervention: <full URL of the current intervention comment>
