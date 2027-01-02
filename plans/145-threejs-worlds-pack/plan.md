@@ -10,7 +10,7 @@
 
 **Estimate:** TBD
 
-**Waiting on:** nothing — all eight kept blocking findings of the single `R` round are merged on `release/19/plan-145@57f7f3ef67` (`R1.7-agent`, `R1.7-app`, `R1.8`, `R1.9-app`, `R1.9-agent`, `R1.10-app`, `R1.10-agent`, `R1.11`; `TH-3a` and `R1.1`–`R1.6` closed earlier). Next: forward-merge current `release/19/main` into `release/19/plan-145`, fixing only what survives that merge, then open the Plan 145 landing PR under `R19-PG-REVIEW-CLOSE-ON-ROWS`. Gen-2 `X` approval still pending.
+**Waiting on:** the owner base-repair wave (`astrid-runtime#230`, `astrid-agent#1165`, `astrid-app#606`) landing on `release/19/main`; nothing else. All eight kept blocking findings of the single `R` round are merged on `release/19/plan-145@57f7f3ef67` (`R1.7-agent`, `R1.7-app`, `R1.8`, `R1.9-app`, `R1.9-agent`, `R1.10-app`, `R1.10-agent`, `R1.11`; `TH-3a` and `R1.1`–`R1.6` closed earlier). The three landing PRs are open and current — read 2027-01-02T09:05Z, `release/19/main` is already an ancestor of `release/19/plan-145` on every repository (`compare/release/19/main...release/19/plan-145`: `ahead_by` 26 agent / 25 app / 1 runtime, `behind_by` 0), so no forward-merge is owed: `astrid-agent#1166@655521ff19`, `astrid-app#608@e2b7e4674b`, `astrid-runtime#228@a6c8748232`, each held untouched and unrerun under `R19-PG-LANDING-ORDER-SERIALIZED-STORE`. Gen-2 `X` approval still pending.
 
 **Start:** [Agent guide](../../agent/start.md) · [Domain map](../../agent/shared/domains.md) · [Inputs](inputs.md) · [Tasks](tasks.md) · [Lane board](https://github.com/banodoco/astrid-dev/issues/4080)
 
