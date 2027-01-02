@@ -20,7 +20,7 @@ cred_probe() {
   while [ $n -lt 5 ]; do
     if "$AWS_BIN" secretsmanager get-secret-value --region us-east-1 \
          --secret-id omp/mycelial/providers --query SecretString --output text \
-         >/dev/null 2>&1; then
+         >"$PWD/.cred-probe.out" 2>&1; then
       echo "--- credential probe ok (attempt $((n+1))) ---"; return 0
     fi
     n=$((n+1)); sleep 5
@@ -45,8 +45,15 @@ run_step() {
 }
 
 run_step preflight omp-modal-python modal-runner.py --preflight-only
-run_step image omp-modal-python modal-runner.py --facet image --out raw/image.json
-run_step video omp-modal-python modal-runner.py --facet video --out raw/video.json
-run_step image2 omp-modal-python modal-runner.py --facet image --out raw/image2.json
+# 20 warm jobs per cell: with the per-job seed fixed (as in the 2026-12-31 run) ComfyUI
+# serves every job from its node cache in ~0.00 s, so the seed now varies per caller and
+# each job is a real SD 1.5 generation (~7.7 s at 768x768 on a T4).
+run_step image omp-modal-python modal-runner.py --facet image --out raw/image.json --jobs-per-cell 20
+# The video facet's real job is ~310 s of T4 (ComfyUI: "Prompt executed in 306.35 seconds"),
+# so 20 jobs/cell would be ~6.9 h (~USD 4.1) — over the ~USD 3 per-run sub-cap and the
+# function's timeout. n=2 is what fits one container: warm-up 310 s + 4 cells x 2 x 310 s
+# = 2 790 s of the 4 160 s driver deadline; n=20 needs a cheaper workflow or a bigger budget.
+run_step video omp-modal-python modal-runner.py --facet video --out raw/video.json --jobs-per-cell 2
+run_step image2 omp-modal-python modal-runner.py --facet image --out raw/image2.json --jobs-per-cell 20
 
 echo "=== chain done $(date -u +%FT%TZ) ==="

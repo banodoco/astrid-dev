@@ -11,6 +11,38 @@ Authority: owner D5 GO and the Release 19 Lead ruling `R19-GS-55-LS13-WINDOWS-VE
 inside one shared USD 50 GPU window; this run's sub-cap **USD 3**. Windows cells are owner-gated
 and were **not** run.
 
+## 2027-01-02 harness fix — two defects in the 2026-12-31 rows
+
+The rows collected on 2026-12-31 (this directory's first version, records
+[#6783](https://github.com/banodoco/astrid-dev/pull/6783)) were measured with two harness defects,
+both fixed in the files now here:
+
+- **Fixed seed → ComfyUI node-cache replay.** ComfyUI serves a prompt whose graph it has already
+  executed from its node cache (`Prompt executed in 0.00 seconds`), so a fixed seed made every
+  measured job a cache replay — which is what the 1.8–6.0 s `execution` figures were, against the
+  306 s real Wan job in the same run's warm-up. Every caller now gets a fresh seed and the row
+  records it.
+- **Two-caller attribution → negative `unaccounted`.** `execution` is a shared claim→settle span, so
+  summing it per caller counted the same elapsed time once per caller and drove `unaccounted` to
+  −3 155 / −2 888 ms. `driver.py`'s `cell_phases()` now reports every phase as a **per-caller share**
+  of the shared span, so
+
+  `create + claim + execution + settle + fetch+hash + unaccounted == wall`
+
+  holds for one **and** two callers; `summarise()` reports median / slowest-in-N / fastest per phase
+  per cell (the card's "slowest-in-twenty" at `--jobs-per-cell 20`).
+
+`launch.sh` also no longer probes credentials through `/dev/null`: it returns `ENOSYS` inside the
+detached chain, which is exactly the path `omp-modal` uses for its Secrets Manager read
+(`subprocess.DEVNULL`), so the probe *and* the wrapper both reported "Modal compute credentials
+unavailable" without ever calling AWS — the 04:36Z chain died that way on all three facets.
+
+A full re-run (`launch.sh`: `preflight → image (20/cell) → video (n=2) → image2 (20/cell)`) was
+relaunched on this host at **2027-01-02T05:30:43Z** (`pid=3515523`; credential probe ok on attempt 1;
+preflight GREEN, `exit=0`). **Its `raw/*.json` results are not yet in this directory**; a following
+records PR adds them and refreshes the median / slowest-in-N tables. Until then the tables below are
+the 2026-12-31 numbers and carry the two defects above.
+
 ## Why this is not LS-14
 
 The LS-14 runs (`../2026-12-29-ls14-linux-gpu/`, `../2026-12-30-ls14-linux-video/`) used
