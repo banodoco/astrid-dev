@@ -1587,5 +1587,334 @@ class MixedCaseRepositoryIdentityTests(unittest.TestCase):
         self.assertEqual((self.state / (row["holder"] + ".json")).read_bytes(), before)
 
 
+PAID = "ledger=shared; deepseek_ceiling=100000; glm_ceiling=50; paid_gpu=none; publication=none"
+XGLM = ENVELOPE["routes"].replace("X=native:aws/us.anthropic.claude-sonnet-5-5@default", "X=glm")
+THREE_PLANS = "66, 67 and 68"
+CAPPED = "At most 2 open writers and 1 new starts per tick"
+
+
+def maximum_of(scope, *, route_choices=None):
+    """The authority document an owner approves as a maximum. An owner may list several bindings for a route."""
+    document = json.loads(json.dumps(scope["document"]))
+    for alias, choices in (route_choices or {}).items():
+        document["envelope"]["routes"][alias] = choices
+    return document
+
+
+def maximum_approval(document, **over):
+    """The issuer's RULING that states a maximum: its document on one line and that document's digest."""
+    fields = {"authority": "approve", "lane": "alpha", "generation": 1, "envelope_sha256": records.document_digest(document),
+              "maximum": json.dumps(document, sort_keys=True, separators=(",", ":")), **over.pop("fields", {})}
+    return ruling(9001, fields, **over)
+
+
+class ApprovedMaximumTests(unittest.TestCase):
+    """The owner approves a maximum once. A `$0` effective assignment mechanically inside it runs under that same RULING,
+    its own digest only the execution fingerprint; anything outside it is refused until the owner approves more."""
+
+    def setUp(self):
+        self.base = dict(spend=PAID, routes=XGLM, plans=THREE_PLANS)
+        self.maximum = scope_of(**self.base)
+        self.document = maximum_of(self.maximum)
+
+    def effective(self, text=None, **edits):
+        """The scope an edited brief states and the live read of it, on the host it names, under the maximum's RULING."""
+        text = text or lane(**{**self.base, **edits})
+        scope = d.authority_scope(text, PATH)
+        return scope, Live(text, host=scope["principal"], comments=[maximum_approval(self.document)])
+
+    def refusal(self, **edits):
+        scope, live = self.effective(**edits)
+        with self.assertRaises(d.AuthorityRefused) as caught:
+            live.verify(admitted_of(scope))
+        self.assertEqual(caught.exception.code, "approval")
+        return str(caught.exception)
+
+    def test_the_same_assignment_runs_under_a_maximum_and_under_a_digest_only_approval(self):
+        scope, live = self.effective()
+        self.assertEqual(scope["digest"], self.maximum["digest"])
+        self.assertEqual(live.verify(admitted_of(scope))["approval"], "banodoco/astrid-dev#4869/9001")
+        # Every approval given before maximums existed names only the digest, and covers exactly that assignment.
+        legacy = Live(lane(**self.base), comments=[approval(self.maximum)])
+        self.assertEqual(legacy.verify(admitted_of(self.maximum))["digest"], self.maximum["digest"])
+
+    def test_a_proven_zero_dollar_subset_needs_no_new_digest_approved(self):
+        subsets = {
+            "a narrower ceiling": dict(spend=PAID.replace("100000", "40000").replace("glm_ceiling=50", "glm_ceiling=10")),
+            "a ceiling left pending": dict(spend=PAID.replace("glm_ceiling=50", "glm_ceiling=pending")),
+            "fewer repositories": dict(repos="banodoco/astrid-dev"),
+            "fewer actions": dict(actions="claim, reserve, spawn, push, pr, proof"),
+            "another order of fewer plans": dict(plans="67 and 66"),
+            "a route stated pending": dict(routes=XGLM.replace("S=native:gcp/google/gemini-4-neon@high", "S=pending")),
+            "a narrower provider set": dict(routes=XGLM.replace("N=ember+deepseek-flash", "N=ember")),
+        }
+        for name, edits in subsets.items():
+            with self.subTest(name):
+                scope, live = self.effective(**edits)
+                self.assertNotEqual(scope["digest"], self.maximum["digest"])  # another execution fingerprint ...
+                self.assertEqual(live.verify(admitted_of(scope))["digest"], scope["digest"])  # ... under the same consent
+        # A cap is within an unlimited maximum and within a larger one, never within a smaller one.
+        one = lane(**self.base).replace("No cap on open writers and no cap on new starts per tick", "At most 1 open writers and 1 new starts per tick")
+        for maximum in (scope_of(**self.base), d.authority_scope(lane(**self.base).replace(
+                "No cap on open writers and no cap on new starts per tick", CAPPED), PATH)):
+            self.document = maximum_of(maximum)
+            scope, live = self.effective(text=one)
+            self.assertEqual(live.verify(admitted_of(scope))["generation"], 1)
+
+    def test_an_approved_transport_variant_is_equivalent_and_an_unlisted_one_is_not(self):
+        route = {"transport": "native", "model": "aws/us.anthropic.claude-sonnet-5-5"}
+        native = dict(spend=PAID.replace("glm_ceiling=50; ", ""), routes=ENVELOPE["routes"].replace("@default", "@high"))
+        self.base = dict(spend=native["spend"], routes=ENVELOPE["routes"], plans=THREE_PLANS)
+        self.document = maximum_of(scope_of(**self.base), route_choices={"X": [dict(route, effort="default"), dict(route, effort="high")]})
+        scope, live = self.effective(**native)
+        self.assertEqual(live.verify(admitted_of(scope))["digest"], scope["digest"])
+        self.document = maximum_of(scope_of(**self.base))  # the owner listed no alternative
+        self.assertRegex(self.refusal(**native), "route X .* is not an approved binding")
+
+    def test_anything_beyond_the_maximum_is_denied(self):
+        denied = {
+            "a new repository": (dict(repos="banodoco/astrid-dev, banodoco/Steerable-Motion, banodoco/astrid-app"), "repos adds banodoco/astrid-app"),
+            "a new plan": (dict(plans="66, 67, 68 and 69"), "plans adds 69"),
+            "a new principal": (dict(principal="`ec2:i-0123456789abcdef0`"), "principal is 'ec2:i-0123456789abcdef0'"),
+            "a new provider or trust boundary": (dict(routes=XGLM.replace("gcp/google/gemini-4-neon", "gcp/other/vendor-9")),
+                                                 "route S .* is not an approved binding"),
+            "a quality downgrade": (dict(routes=XGLM.replace("S=native:gcp/google/gemini-4-neon@high", "S=native:gcp/google/gemini-4-neon@default")),
+                                    "route S .* is not an approved binding"),
+            "a larger ceiling": (dict(spend=PAID.replace("glm_ceiling=50", "glm_ceiling=51")), "spend glm_ceiling 51 is above the approved 50"),
+            "another ledger": (dict(spend=PAID.replace("ledger=shared", "ledger=other")), "ledger is 'other'"),
+            "a named multi-repository card": (dict(exceptions="66/C-9"), "exceptions adds 66/C-9"),
+            "a handover": (dict(generation="2"), "approves this lane, generation and envelope digest"),
+            "a retry delegation": (dict(safe_retry="1"), "safe_retry is not approved"),
+        }
+        for name, (edits, why) in denied.items():
+            with self.subTest(name):
+                self.assertRegex(self.refusal(**edits), why)
+
+    def test_a_raised_cap_is_denied(self):
+        self.document = maximum_of(d.authority_scope(lane(**self.base).replace(
+            "No cap on open writers and no cap on new starts per tick", CAPPED), PATH))
+        self.assertRegex(self.refusal(), "cap None is above the approved 2")
+
+    def test_enabling_what_the_maximum_left_pending_is_denied(self):
+        self.base = dict(spend=PAID.replace("glm_ceiling=50", "glm_ceiling=pending"),
+                         routes=XGLM.replace("S=native:gcp/google/gemini-4-neon@high", "S=pending"), plans=THREE_PLANS)
+        self.document = maximum_of(scope_of(**self.base))
+        self.assertRegex(self.refusal(spend=PAID), "spend glm_ceiling 50 is above the approved None")
+        self.assertRegex(self.refusal(routes=XGLM), r"route S .* is not an approved binding")
+
+    def test_a_maximum_must_be_readable_and_the_document_its_digest_names(self):
+        scope, _ = self.effective()
+        text = lane(**self.base)
+        wrong = {"envelope_sha256": "0" * 64}
+        for name, fields in {
+            "a digest of another document": wrong,
+            "not JSON": dict(wrong, maximum="{"),
+            "not an object": dict(wrong, maximum="[]"),
+            "no derived rights": dict(maximum=json.dumps({"envelope": self.document["envelope"], "derived": {}}),
+                                      envelope_sha256=records.document_digest({"envelope": self.document["envelope"], "derived": {}})),
+        }.items():
+            with self.subTest(name):
+                live = Live(text, comments=[maximum_approval(self.document, fields=fields)])
+                with self.assertRaises(d.AuthorityRefused) as caught:
+                    live.verify(admitted_of(scope))
+                self.assertEqual(caught.exception.code, "approval")
+
+    def test_a_digest_only_approval_never_covers_a_narrower_assignment_and_a_stop_or_hold_still_applies(self):
+        narrow = dict(self.base, repos="banodoco/astrid-dev")
+        scope = d.authority_scope(lane(**narrow), PATH)
+        with self.assertRaisesRegex(d.AuthorityRefused, "approves this lane, generation and envelope digest"):
+            Live(lane(**narrow), comments=[approval(self.maximum)]).verify(admitted_of(scope))
+        scope, live = self.effective(**narrow)
+        live.board.append(stop(9100))
+        with self.assertRaises(d.AuthorityRefused) as caught:
+            live.verify(admitted_of(scope))
+        self.assertEqual(caught.exception.code, "stop")
+        scope, live = self.effective(state="standby")
+        with self.assertRaises(d.AuthorityRefused) as caught:
+            live.verify(admitted_of(scope))
+        self.assertEqual(caught.exception.code, "hold")
+
+    def test_a_changed_effective_assignment_fences_only_a_pass_admitted_under_the_old_one(self):
+        old, _ = self.effective(repos="banodoco/astrid-dev")
+        scope, live = self.effective()
+        with self.assertRaises(d.AuthorityRefused) as caught:
+            live.verify(admitted_of(old))
+        self.assertEqual(caught.exception.code, "changed")
+        self.assertEqual(live.verify(admitted_of(scope))["digest"], scope["digest"])
+
+    def test_safe_retry_is_a_stated_right_and_an_unstated_one_leaves_the_digest_alone(self):
+        base = scope_of()["digest"]
+        self.assertEqual(scope_of(safe_retry="none")["digest"], base)
+        self.assertNotEqual(scope_of(safe_retry="1")["digest"], base)
+        self.assertEqual(records.lane_authority(lane(safe_retry="1"))["envelope"]["safe_retry"], 1)
+        self.assertIn("safe_retry: none, or 1", " ".join(records.lane_authority(lane(safe_retry="2"))["errors"]))
+        self.assertEqual((scope_of(safe_retry="1")["safe_retry"], scope_of()["safe_retry"]), (1, 0))
+
+
+class SafeRetryTests(unittest.TestCase):
+    """One delegated, non-billable retry per card and generation: only for a cleanly released latest holder whose receipts
+    show a verified, uncharged, reconciled death; spent once by an atomic create; never a second, charged or unknown one."""
+    KEY = "125/RS1.18"
+    PRIOR = "alpha-125-RS1.18-e1"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        self.scope = scope_of(safe_retry="1")
+        self.permit = d.grant_from_scope(self.scope, dict(main="a" * 40, approvals={}))
+        self.spec = replace_spec()
+        self.ctx = SimpleNamespace(workspace=object(), number=3168)
+        self.chain = [(self.PRIOR, 10)]
+        self.open, self.closed, self.role, self.kind = None, set(), "orchestrator", "RELEASE"
+        self.answer = "11"
+        self.holder_named = None
+        for name, value in (("_dev_open_reservation", lambda *_: self.open),
+                            ("_dev_holder_reservations", lambda ctx, board, card, holder: [({"id": self.chain[-1][1]}, self.answer)]),
+                            ("_dev_comments", lambda *_: []),
+                            ("_dev_board_posts", lambda comments: [dict(id="11", kind=self.kind, sender="orch",
+                                                                        body=f"RELEASE RS1.18 holder: {self.holder_named or self.chain[-1][0]}")]),
+                            ("_dev_board_closures", lambda posts, number: self.closed),
+                            ("_dev_release_role", lambda *_: self.role)):
+            patcher = patch.object(d.dev, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.died()
+
+    def job(self, holder=None, **over):
+        return d.Job(self.spec, holder or self.chain[-1][0], "muse", "m", None, ("a",), **over)
+
+    def died(self, holder=None, status="DIED", *, recovered=0, **fields):
+        d.record(self.state, self.job(holder, recovery=recovered), status, **fields)
+
+    def ledger(self, state="settled", charge=0, label=None):
+        target = self.state / "spend" / "ledger.json"
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(json.dumps({"attempts": {"a1": {"label": label or self.chain[-1][0], "state": state, "charge": charge,
+                                                            "reserve": 5}}}))
+        return str(target)
+
+    def plan(self, **kw):
+        return d.safe_retry_plan(self.permit, self.ctx, object(), self.KEY, self.chain, self.state, billable=False, **kw)
+
+    def refused(self, why, **kw):
+        with self.assertRaisesRegex(ValueError, r"previous attempt exists, parent must reconcile retry \(no safe retry: .*" + why):
+            self.plan(**kw)
+
+    def test_the_delegation_is_the_approved_assignments_and_an_absent_one_grants_nothing(self):
+        self.assertEqual(self.permit["safe_retry"], 1)
+        self.assertNotIn("safe_retry", d.grant_from_scope(scope_of(), dict(main="a" * 40, approvals={})))
+        self.assertTrue(d.safe_retry_open(self.permit, self.state, self.KEY))
+        self.assertFalse(d.safe_retry_open(dict(self.permit, safe_retry=0), self.state, self.KEY))
+        self.assertFalse(d.safe_retry_open(None, self.state, self.KEY))
+
+    def test_a_cleanly_released_and_reconciled_latest_holder_is_retried_once_as_a_retry_after_it(self):
+        plan = self.plan()
+        self.assertEqual((plan["prior"], plan["one_off"]), (self.PRIOR, {"retry_after": self.PRIOR}))
+        self.assertEqual(plan["id"], f"safe-retry/alpha/1/{self.KEY}/{self.PRIOR}")
+        self.assertIsNone(d.safe_retry_spent(self.state, plan["authority"], self.KEY))  # planning spends nothing
+        self.died(ledger=self.ledger())
+        self.assertEqual(self.plan()["prior"], self.PRIOR)  # a settled, uncharged ledger attempt is non-billable
+
+    def test_the_board_must_show_the_latest_holder_cleanly_released(self):
+        for name, attribute, value, why in (("held again", "open", "alpha-125-RS1.18-e2", "still holds"),
+                                            ("no release", "answer", None, "has no RELEASE"),
+                                            ("a release of another holder", "holder_named", "someone-else", "not answered by its own RELEASE"),
+                                            ("not a release", "kind", "MERGED", "not answered by its own RELEASE"),
+                                            ("a sender that may not release", "role", None, "releasing role"),
+                                            ("a closed card", "closed", {"RS1.18"}, "already closed")):
+            with self.subTest(name):
+                before = getattr(self, attribute)
+                setattr(self, attribute, value)
+                self.refused(why)
+                setattr(self, attribute, before)
+        self.plan()  # each refusal above was that one change alone
+
+    def test_the_journal_must_show_a_verified_uncharged_reconciled_death(self):
+        cases = (("no receipt", lambda: (self.state / (self.PRIOR + ".json")).unlink(), "holds no receipt"),
+                 ("an active receipt", lambda: self.died(status="RUNNING"), "receipt is RUNNING"),
+                 ("another holder's active receipt", lambda: (self.died("alpha-125-RS1.18-e0", status="CLAIMED"), self.died()), "receipt is CLAIMED"),
+                 ("a finished attempt with a proof", lambda: self.died(status="READY-PROOF"), "not one reconciled death"),
+                 ("a head awaiting proof", lambda: self.died(head_sha="a" * 40), "left a head"),
+                 ("unpushed work kept", lambda: self.died(worktree="/kept"), "left a head, kept work"),
+                 ("a death already recovered once", lambda: self.died(recovered=1), "not one reconciled death"),
+                 ("a reserved charge", lambda: self.died(ledger=self.ledger(state="reserved")), "unsettled charge"),
+                 ("an uncertain charge", lambda: self.died(ledger=self.ledger(state="uncertain")), "unsettled charge"),
+                 ("a settled charge", lambda: self.died(ledger=self.ledger(charge=0.25)), "was charged 0.25"),
+                 ("an unreadable ledger", lambda: self.died(ledger=str(self.state / "missing.json")), "unreadable"))
+        for name, change, why in cases:
+            with self.subTest(name):
+                for leftover in self.state.glob("*.json"):
+                    leftover.unlink()
+                self.died()
+                change()
+                self.refused(why)
+        for leftover in self.state.glob("*.json"):
+            leftover.unlink()
+        self.died()
+        self.chain.append(("alpha-125-RS1.18-e2", 12))  # the board's latest holder has no receipt of its own
+        self.refused("latest receipt is")
+
+    def test_a_route_that_spends_is_never_retried_automatically(self):
+        with self.assertRaisesRegex(ValueError, "no safe retry: the retry's route spends"):
+            d.safe_retry_plan(self.permit, self.ctx, object(), self.KEY, self.chain, self.state, billable=True)
+
+    def test_two_concurrent_claimants_spend_one_retry_and_a_second_retry_of_the_card_is_refused(self):
+        import threading
+        plan = self.plan()
+        barrier, spent, refused = threading.Barrier(8), [], []
+
+        def claimant(number):
+            barrier.wait()
+            try:
+                spent.append((number, d.consume_safe_retry(self.state, plan, f"alpha-125-RS1.18-e{number}")))
+            except ValueError as error:
+                refused.append(str(error))
+
+        threads = [threading.Thread(target=claimant, args=(number,)) for number in range(2, 10)]
+        [thread.start() for thread in threads]
+        [thread.join() for thread in threads]
+        self.assertEqual((len(spent), len(refused)), (1, 7), refused)
+        self.assertTrue(all("already spent" in reason for reason in refused))
+        recorded = d.safe_retry_spent(self.state, plan["authority"], self.KEY)
+        self.assertEqual((recorded["prior"], recorded["holder"]), (self.PRIOR, f"alpha-125-RS1.18-e{spent[0][0]}"))
+        # The next holder of the same card, cleanly released and reconciled too, is not retried again.
+        self.chain.append((f"alpha-125-RS1.18-e{spent[0][0]}", 12))
+        self.died(self.chain[-1][0])
+        self.refused("safe retry of the card is spent")
+        self.assertFalse(d.safe_retry_open(self.permit, self.state, self.KEY))
+        # A new generation is a new delegation.
+        successor = d.grant_from_scope(scope_of(safe_retry="1", generation="2"), dict(main="a" * 40, approvals={}))
+        self.assertIsNone(d.safe_retry_spent(self.state, dict(lane="alpha", generation=2), self.KEY))
+        self.assertEqual(successor["authority"]["generation"], 2)
+
+    def test_an_unreadable_marker_and_a_crash_after_the_spend_leave_the_retry_spent_for_reconciliation(self):
+        plan = self.plan()
+        target = d.safe_retry_marker(self.state, plan["authority"], self.KEY)
+        target.parent.mkdir(parents=True)
+        target.write_text("")  # created, never written: a claimant died between the two
+        self.refused("safe retry of the card is spent")
+        with self.assertRaisesRegex(ValueError, "already spent"):
+            d.consume_safe_retry(self.state, plan, "alpha-125-RS1.18-e2")
+
+    def test_the_retry_is_spent_at_the_claim_and_given_back_only_when_nothing_was_claimed(self):
+        plan = self.plan()
+        retry = self.job("alpha-125-RS1.18-e2", safe_retry=plan, approval=plan["id"], one_off=plan["one_off"])
+        with d.attempt_claim(self.state, retry):
+            self.assertEqual(d.safe_retry_spent(self.state, plan["authority"], self.KEY)["holder"], retry.holder)
+        self.assertIsNone(d.safe_retry_spent(self.state, plan["authority"], self.KEY))  # the pass claimed nothing
+        with d.attempt_claim(self.state, retry) as owned:
+            d.activate_attempt(self.state, owned)
+            d.record(self.state, owned, "CLAIMED")
+        self.assertEqual(d.safe_retry_spent(self.state, plan["authority"], self.KEY)["holder"], retry.holder)
+        row = d.holder_receipt(self.state, retry)
+        self.assertEqual((row["approval"], row["one_off"], plan["id"] in row["consumed"]), (plan["id"], {"retry_after": self.PRIOR}, True))
+        # A later claimant of the same retry is refused before it owns the card.
+        rival = self.job("alpha-125-RS1.18-e3", safe_retry=plan)
+        with self.assertRaisesRegex(ValueError, "already spent"), d.attempt_claim(self.state, rival):
+            self.fail("the retry was spent twice")
+        self.assertEqual(d.safe_retry_spent(self.state, plan["authority"], self.KEY)["holder"], retry.holder)
+
+
 if __name__ == "__main__":
     unittest.main()
