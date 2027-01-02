@@ -17,6 +17,26 @@ The owner has chosen the split. It is recorded in the master page's Lanes table,
 
 The release brief with its Included plans, each plan's `tasks.md` and `inputs.md` on astrid-dev `main`, the base SHAs, current load on CI and machines, and the owner's availability to choose and to give each go.
 
+## Target a lane to a release
+
+For an existing lane, add `**Target release:** 20` to its brief header before the first `##` heading. Repeat for distinct future releases. Keep `**Releases:**` and **Plans and order** for agreed assignments. The latter table pairs each project with its delivery release.
+
+For a new lane without a brief, use the lane slug as the filename, for example `releases/targets/creative-workspace.md`. This lets the Lead consider the lane before the release exists.
+
+```markdown
+# Creative workspace
+
+**Target release:** 20
+
+## Outcome
+
+A creator can switch editor layouts without losing the open project.
+```
+
+List proposals with `python3 scripts/astrid_dev.py lanes --target-release 20` and agreed assignments with `python3 scripts/astrid_dev.py lanes --release 20`. Omit the filter to compare both columns. Add `--json` for structured output.
+
+A target grants no authority to run and assigns no projects. On acceptance, follow the procedure below, remove the accepted target and carry any remaining targets into the brief. Retire the proposal file in the same change so each lane has one record.
+
 ## Procedure
 
 Propose groupings and record the owner’s choice. Write and rehearse each brief before seeking the owner’s go. Begin check-ins after launch.

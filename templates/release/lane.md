@@ -8,6 +8,8 @@
 **Reviewer:** <independent high-judgment route and who requests each review>
 **Board:** `board: lane <lane>`, the orchestrator's board, linked once opened. Link each plan board in Roles.
 
+Optional planning field — add `**Target release:** 20` above the first `##` heading for a proposed future release. Repeat for distinct targets. Only agreed assignments go in `**Releases:**`. See [lane targeting](../../agent/roles/leader/lane-orchestrators.md#target-a-lane-to-a-release).
+
 This brief is the orchestrator's master document ([orchestrator](../../agent/roles/orchestrator.md)): current state only, at most 2,500 words, Standing rulings at most 900; procedure stays in the skills. This is the one home for how the <lane> lane runs. Its plans, order, rulings and limits live here; the release brief and each plan's `tasks.md` link to it and never copy it.
 
 ## Outcome
