@@ -364,6 +364,10 @@ Use `ok`, `blocked`, `failed` or `idle`. Give a real next UTC instant, or `none`
 
 ### Verify the level below
 
+Start with `python3 scripts/boards.py health <release> --only delivery,progress,quiet`. For each due slot open the original promise, then look for the next scheduled report on that board and run. A delayed reply for an older slot can arrive after the deadline. The report must cover the due slot or a later one. Verify silent pulses, pauses, duty changes and unreadable posts against the original scheduler before treating silence as a missed wake. Use the mailbox writer above. Put copies in the body and keep `cc` out of the header.
+
+When several lanes go quiet together, assign one operator to trace the earliest shared gap through the running revision, scheduler poll, queue decision, current holder and board receipt. Check active work and reconcile uncertain delivery before any retry. Verify one recovery end to end on existing capacity, then check the other missed duties. At the next level, independently open that receipt and the corresponding task result. A recorded wake establishes contact. Count progress using the actual evidence below.
+
 Verify where each handoff went. Run `python3 scripts/boards.py health <release> --only routing` and compare cited comments with the active issue, its opening run and the recipient's current session. A STATUS is a clue. Verify the holder independently. Open archives can still take comments. Keep their history available and use the active board for new work. For a single ordinary reply to a different declared run, use `post --board <issue> --board-run <declared-run>` with the verified `--to` and `--to-session`. The live send checks the declaration and preserves the saved identity. Scheduled reports use their own run.
 
 At an already scheduled review, use the assigned independent reviewer and two passes. Preserve each release's timing, scope and holds.

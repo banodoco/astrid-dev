@@ -20,7 +20,7 @@ from typing import Callable
 from otto.boards import BoardFormatError, REQUIRED_HEADER_FIELDS, parse_message
 
 from workspace import ROOT, get_workspace
-from board_progress import gates, handoffs, intake, progress, sample
+from board_progress import delivery, gates, handoffs, intake, progress, sample
 
 # A TOOL-FAULT asks the Lead to fix a tool: H3's RS1.7 fault (#2696 7527975335) went unanswered for two hours.
 ASKS = {"REQUEST", "BLOCKED", "READY-PROOF", "TOOL-FAULT"}
@@ -876,6 +876,7 @@ def untriaged(ctx: Context) -> list[Finding]:
 SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "routing": routing,
     "handoffs": handoffs,
+    "delivery": delivery,
     "progress": progress,
     "sample": sample,
     "gates": gates,
@@ -894,7 +895,7 @@ SIGNALS: dict[str, Callable[[Context], list[Finding]]] = {
     "untriaged": untriaged,
 }
 BOARD_SIGNALS = {"quiet", "unanswered", "load", "flags-line", "merged-without-accept", "closed-line", "malformed-header",
-                 "silence", "progress", "handoffs", "sample", "gates", "routing"}
+                 "silence", "delivery", "progress", "handoffs", "sample", "gates", "routing"}
 # Independent review, live PR reads and local intake reconciliation are opt-in.
 REVIEW_SIGNALS = {"sample", "gates", "intake"}
 

@@ -823,6 +823,119 @@ class UntriagedTest(unittest.TestCase):
         self.assertNotIn("untriaged", bh.BOARD_SIGNALS)
 
 
+class DeliveryTest(unittest.TestCase):
+    def scheduled(self, number, minutes, slot="14:00", due="15:00", role="motion-orchestrator", prefix="slot:"):
+        next_at = "none" if due is None else f"2026-11-29T{due}Z"
+        body = (f"check-in: ok | slot={prefix}{role}@2026-11-29T{slot}Z | did=0 | blocked=0 "
+                f"| ack=none | next={next_at}\n")
+        return c(number, minutes, mailbox(role, "all", "STATUS", body, f"m{number}"))
+
+    def read(self, *rows):
+        return bh.run(ctx(rows), ["delivery"])
+
+    def test_no_calendar_or_only_events_is_unverified(self):
+        for rows in [[], [self.scheduled(1, 4, "15:30", None, prefix="event:")]]:
+            result, = self.read(*rows)
+            self.assertEqual(result.subject, "unknown")
+
+    def test_silence_is_visible_before_another_report_arrives(self):
+        a = self.scheduled(1, 115)
+        ack = c(2, 1, mailbox("motion-orchestrator", "all", "ACK", "seen", "m2"))
+        self.assertIn("delivery", bh.BOARD_SIGNALS)
+        self.assertEqual(len(self.read(a, ack)), 1)
+        finding, = self.read(a, ack)
+        self.assertEqual(finding.refs, ["1"])
+        self.assertIn("15:00", finding.detail)
+        self.assertIn("motion-orchestrator", finding.subject)
+
+    def test_replay_backfill_and_an_event_cannot_clear_a_due_slot(self):
+        rows = [self.scheduled(1, 115), self.scheduled(2, 6, "14:00:00", "18:00"),
+                self.scheduled(3, 5, "13:45", None), self.scheduled(4, 4, "15:20", None, prefix="event:")]
+        finding, = self.read(*rows)
+        self.assertIn("15:00", finding.detail)
+        self.assertEqual(finding.refs[0], "1")
+        self.assertIn("2", finding.refs)
+        self.assertEqual(self.read(*rows, self.scheduled(5, 2, "15:00:00", "17:00", prefix="")), [])
+
+    def test_same_run_board_and_role_only(self):
+        a, b = self.scheduled(1, 115), self.scheduled(2, 4, "15:00", "17:00")
+        a_ctx = ctx([a, b])
+        a_ctx.posts[-1].board = 2
+        self.assertEqual(bh.delivery(a_ctx)[0].refs, ["1"])
+        a_ctx.posts[-1].board = 1
+        a_ctx.posts[-1].run = "archive"
+        self.assertEqual(bh.delivery(a_ctx)[0].refs, ["1"])
+        a_ctx.board_runs[1] = "archive"
+        self.assertEqual(bh.delivery(a_ctx), [])
+        different = self.scheduled(3, 3, "15:00", "17:00", role="other-lead")
+        self.assertEqual(self.read(a, different)[0].refs, ["1"])
+
+    def test_early_wrong_role_malformed_ambiguous_and_future_post_do_not_clear(self):
+        a = self.scheduled(1, 115)
+        wrong = self.scheduled(2, 3, "15:00", None)
+        wrong["body"] = wrong["body"].replace("slot:motion-", "slot:other-")
+        cc = self.scheduled(3, 2, "15:00", None)
+        cc["body"] = cc["body"].replace("type: STATUS", "cc: other\ntype: STATUS")
+        dup = self.scheduled(4, 1, "15:00", None)
+        dup["body"] += dup["body"].split("\n\n")[1]
+        early = self.scheduled(5, 80, "15:00", "17:00")
+        future = self.scheduled(6, -1, "15:00", "17:00")
+        invalid = self.scheduled(7, 5, "25:00", "17:00")
+        finding, = self.read(a, wrong, cc, dup, early, future, invalid)
+        self.assertIn("15:00", finding.detail)
+        self.assertEqual(finding.refs[0], "1")
+
+    def test_unreadable_post_and_seconds_prompt_inspection_without_establishing_delivery(self):
+        a = self.scheduled(1, 115)
+        b = self.scheduled(2, 40, "15:00:00", "16:30:00")
+        cc = self.scheduled(3, 10, "15:30", "16:00")
+        cc["body"] = cc["body"].replace("type: STATUS", "cc: other\ntype: STATUS")
+        result, = self.read(a, b, cc)
+        self.assertEqual(result.refs, ["1", "2", "3"])
+        self.assertIn("noncanonical next", result.detail)
+        self.assertIn("sender unknown", result.detail)
+        self.assertEqual(self.read(a, b, cc, self.scheduled(4, 3, "15:45", "17:00")), [])
+
+    def test_invalid_prior_time_and_uncertain_records_before_the_source_are_not_followups(self):
+        rows = [self.scheduled(1, 162, "12:00", "11:00"),
+                self.scheduled(2, 136, "13:40", "25:00"), self.scheduled(3, 100)]
+        result, = self.read(*rows)
+        self.assertEqual(result.refs, ["3"])
+        self.assertNotIn("Inspect later", result.detail)
+
+    def test_scheduled_end_stops_obligation_and_handover_can_receive(self):
+        a = self.scheduled(1, 115)
+        b = self.scheduled(2, 9, "15:00", None)
+        for row, name in [(a, "old"), (b, "new")]:
+            row["body"] = row["body"].replace("to: all", f"from_session: {name}\nto: all\nto_session: all")
+        self.assertEqual(self.read(a, b), [])
+        self.assertEqual(self.read(self.scheduled(3, 100, due=None)), [])
+
+    def test_one_role_counted_once_and_sample_cites_distinct_misses(self):
+        rows = [self.scheduled(i, 110, role=f"r{i}-lead") for i in [1, 2, 3]]
+        two = ctx(rows[:2])
+        mirror = bh.parse(rows[0], 4)
+        two.posts.append(mirror)
+        self.assertFalse(any(f.subject == "shared delivery" for f in bh.delivery(two)))
+        summary, *individual = self.read(*rows)
+        self.assertEqual(summary.subject, "shared delivery")
+        self.assertEqual(summary.refs, ["1", "2", "3"])
+        self.assertEqual(len(individual), 3)
+        self.assertIn("3 roles", summary.detail)
+
+    def test_preserve_earliest_due_on_a_scheduled_update_before_due(self):
+        a = self.scheduled(1, 115)
+        b = self.scheduled(2, 75, "14:30", "17:00")
+        self.assertIn("15:00", self.read(a, b)[0].detail)
+        self.assertEqual(self.read(a, b, self.scheduled(3, 20, "15:05", "17:00")), [])
+
+    def test_no_due_before_end_of_promised_minute_and_no_twelve_hour_cutoff(self):
+        self.assertEqual(self.read(self.scheduled(1, 100, due="16:00")), [])
+        self.assertEqual(self.read(self.scheduled(2, 100, due="17:00")), [])
+        old = self.scheduled(3, 840, "01:00", "02:00")
+        self.assertIn("02:00", self.read(old)[0].detail)
+
+
 class ProgressTest(unittest.TestCase):
     def report(self, number, minutes, body):
         header = "check-in: ok | slot=x | did=0 | blocked=0 | ack=none | next=2026-11-29T18:00Z\n"
