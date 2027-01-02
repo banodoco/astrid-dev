@@ -1,10 +1,13 @@
 # Plan 55 LS-1 step (b), Linux — real Runtime create/claim/settle + real output storage over real ComfyUI (one ephemeral Modal T4)
 
-2026-12-30. **IN FLIGHT at the time this README was written.** This is the Linux GPU half of
-LS-1 **step (b)**: *"add the existing Runtime create, claim and settle and real output storage,
-unchanged, and time each; one-megabyte image and a large video; one and two callers; Python and
-native command-line start"* ([`../../tasks.md`](../../tasks.md), LS-1 row). Throwaway
-measurement, **not product code**; nothing here changes Plan 55 scope or any product repository.
+Started 2026-12-30; **image facet re-measured with a fixed harness on 2027-01-02 and passing** (see
+[Result — 2027-01-02 image facet](#result--2027-01-02t0530z-chain-image-facet-pass-20-warm-jobs-per-cell);
+the 2026-12-31 rows below are superseded for the image and carry two harness defects). This is the
+Linux GPU half of LS-1 **step (b)**: *"add the existing Runtime create, claim and settle and real
+output storage, unchanged, and time each; one-megabyte image and a large video; one and two callers;
+Python and native command-line start"* ([`../../tasks.md`](../../tasks.md), LS-1 row). Throwaway
+measurement, **not product code**; nothing here changes Plan 55 scope or any product repository. The
+**large-video two-caller** and **Windows** cells are still open.
 
 Authority: owner D5 GO and the Release 19 Lead ruling `R19-GS-55-LS13-WINDOWS-VENUE`
 ([`#5142#issuecomment-8202823434`](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8202823434)),
@@ -39,9 +42,17 @@ unavailable" without ever calling AWS — the 04:36Z chain died that way on all 
 
 A full re-run (`launch.sh`: `preflight → image (20/cell) → video (n=2) → image2 (20/cell)`) was
 relaunched on this host at **2027-01-02T05:30:43Z** (`pid=3515523`; credential probe ok on attempt 1;
-preflight GREEN, `exit=0`). **Its `raw/*.json` results are not yet in this directory**; a following
-records PR adds them and refreshes the median / slowest-in-N tables. Until then the tables below are
-the 2026-12-31 numbers and carry the two defects above.
+preflight GREEN, `exit=0`). **Its image facet passed and is collected here** —
+`raw/image.2027-01-02T0530Z.json`, tables in
+[Result — 2027-01-02 image facet](#result--2027-01-02t0530z-chain-image-facet-pass-20-warm-jobs-per-cell).
+
+The chain's **video and image2 steps never measured a cell.** They died on the host `ENOSYS`: once the
+session that had launched the chain exited, *every* file open in the surviving detached process
+returned "Function not implemented" — the same fault that killed the 30 Dec chain at its per-facet
+redirects, here reaching `modal-runner.py`'s `open(args.out, "w")` and `launch.sh`'s own probe
+redirect. Nothing was billed for either step. The video facet was relaunched separately (run log). The
+**2026-12-31 video numbers below remain the only video numbers in this directory** and carry the two
+defects above; this fix landed as [#7029](https://github.com/banodoco/astrid-dev/pull/7029).
 
 ## Why this is not LS-14
 
@@ -100,18 +111,21 @@ Scratch dir: `/home/ec2-user/ls1b-scratch`. All chain output is appended to `cha
 (the per-facet `preflight.log`/`run-*.log` files are stale from the first launch attempt).
 Evidence dir: this directory.
 
-**Collect the JSON:** on completion, copy `raw/image.json`, `raw/video.json` and the three logs
-into `raw/`:
+**Collect the JSON:** copy the run's report and chain log into `raw/` under the run's UTC stamp, e.g.
 
 ```sh
-cp /home/ec2-user/ls1b-scratch/{preflight,run-image,run-video,chain}.log \
-   /home/ec2-user/ls1b-scratch/raw/{image.json,video.json} \
-   /home/ec2-user/astrid/astrid-dev/plans/55-local-speed/evidence/2026-12-30-ls1-step-b-linux/raw/
+cp /home/ec2-user/ls1b-scratch/chain.log \
+   /home/ec2-user/ls1b-scratch/raw/image.json \
+   /home/ec2-user/astrid/astrid-dev/plans/55-local-speed/evidence/2026-12-30-ls1-step-b-linux/raw/  # then rename with the run stamp
 ```
+
+Collected so far: `raw/image.2027-01-02T0530Z.json` + `raw/chain.2027-01-02T0530Z.log` (2027-01-02
+image facet); `raw/{image,image2,video}.json` + `raw/chain.log`/`chain.0227Z.log` (2026-12-31 runs).
 
 ## Per-phase timing table
 
-**Not yet available — run in flight.** The driver prints per phase in ms:
+**The 2027-01-02T05:30Z image facet's measured medians are in its result section below.** The driver
+prints per phase in ms:
 
 - `create` — caller `WorkspaceClient.admit_task` (Runtime `POST /v1/tasks`).
 - `claim` — host `RuntimeProtocolClient.claim_next` (Runtime `POST /v1/tasks/claim`).
@@ -131,9 +145,13 @@ overhead recorded separately).
 ## Spend estimate
 
 T4 ≈ USD 0.59/hr. Target < 15 min of T4 for the image facet and < 25 min for the video facet;
-image/model download layers are content-addressed and largely reuse the LS-14 build cache. Estimated
-**< USD 0.5** of T4 inside the shared window. **Sub-cap USD 3 is preserved by construction** — a
-single T4, `max_containers=1`, bounded function timeouts, and no other paid resource.
+image/model download layers are content-addressed and largely reuse the LS-14 build cache. **Sub-cap
+USD 3 is preserved by construction** — a single T4, `max_containers=1`, bounded function timeouts, and
+no other paid resource.
+
+**Measured so far (2027-01-02):** image facet 20 jobs/cell, ≈21.5 min of one T4 ≈ **USD 0.21**. The
+2026-12-31 runs are ≈USD 0.2 (PASS run) plus ≈USD 0.32 + ≈USD 0.35 + ≈USD 0.05 of NO-RESULT attempts,
+all inside the window.
 
 ## Limits (honest)
 
@@ -144,11 +162,13 @@ single T4, `max_containers=1`, bounded function timeouts, and no other paid reso
   one multi-slot host, so claim/settle are genuinely concurrent.
 - "Native command-line start" is the product's **Python CLI** (`python caller.py`), not a compiled
   native binary (none exists in astrid-agent); the interpreter+import+connect cost is reported
-  separately as `process_start_overhead_ms`.
+  separately per caller as `import_ms` + `handshake_ms` + `project_ms` in the report's `marks`.
 - Windows cells are owner-gated and unrun.
-- Nothing here is committed or pushed; files are left uncommitted for the orchestrator.
+- Records only: these files are committed to `banodoco/astrid-dev` (the measurement scaffolding) and
+  to no product repository. The `raw/*.json` in this directory are the run reports the numbers above
+  are taken from.
 
-## Run log (2026-12-31)
+## Run log
 
 | Time (UTC) | Event |
 | --- | --- |
@@ -157,6 +177,11 @@ single T4, `max_containers=1`, bounded function timeouts, and no other paid reso
 | 31 Dec 00:40–01:09 | Two harness defects fixed: `modal-runner.py`'s preflight probe imported `SCHEMA_DIGEST` from the wrong module (it lives in `astrid_runtime_client.contract_metadata`, `sha256:74f48b88…`), and the throwaway pack manifest was invalid (missing `pack_api`, stray `kind`). |
 | 31 Dec 01:10 | Chain relaunched; `preflight` passed, but both facet steps exited 1 with the shared wrapper's `Modal compute credentials unavailable` (its `aws secretsmanager get-secret-value` for `omp/mycelial/providers` exceeded the wrapper's 30 s timeout). No GPU facet executed, ≈USD 0 spent (`chain.log.0110Z.bak`). |
 | 31 Dec 01:27 | Relaunched with a credential probe and up-to-3 retries per step; `preflight` = `probe_rc 0` (daemon/client schema digest `sha256:74f48b88…` matched). Image facet then video facet on one ephemeral Modal T4, `max_containers=1`, GPU released in `finally`. |
+| 2 Jan 04:36Z | Chain launched with the fixed harness; it died on the credential probe (`/dev/null` returning `ENOSYS` inside it) before any facet ran. Probe redirected to a file instead. |
+| 2 Jan 05:30:43Z | Chain relaunched (`pid=3515523`); preflight GREEN, **image facet PASS** (80 rows, collected here), then video/image2 killed by the host `ENOSYS` on file open once the launching session exited. ≈USD 0.21 of T4. |
+| 2 Jan 06:28:56Z | Video facet relaunched on its own (`chain-video.log`, `raw/video-r19.json`), `--jobs-per-cell 1 --timeout 1320`: warm-up + the one-caller cells, then the driver's own deadline returns the report as designed; n=1 because the real Wan job is ~310 s/cell. |
+| 2 Jan 06:32:44Z | The recurring `ENOSYS` stopped being a workaround and became a probe: a detached process now reports fd-write / shell-open / python-open every 20 s on this host, with a [TOOL-FAULT post](https://github.com/banodoco/astrid-dev/issues/5142#issuecomment-8300896049) naming the diagnosis and its falsifier. |
+| 2 Jan 06:47:16Z | Video chain exited 0: **one-caller cells measured** (`execution` ≈300 s each, additive, real outputs), **two-caller cells cut by the 1 080 s deadline**; collected here. ≈USD 0.18. |
 
 The `Modal compute credentials unavailable` line is a transient fault in the shared provider-credential
 wrapper (`omp-modal-python`), not a lane, harness or product failure: preflight in the same chain had
@@ -164,6 +189,116 @@ already fetched the same secret successfully, and three direct
 `aws secretsmanager get-secret-value --secret-id omp/mycelial/providers` calls returned `ok` in ~1 s
 each while the run was in flight. The launcher's probe/retry (in this directory's `launch.sh`) is the
 workaround; the wrapper itself is shared machinery and was left untouched.
+
+## Result — 2027-01-02T05:30Z chain: image facet (PASS, 20 warm jobs per cell)
+
+Source: `raw/image.2027-01-02T0530Z.json` (2 703 690 B,
+`sha256:6eb86b73c5a4464b1c9b10fe4dc84dd597713d7e2b76650b80559323bdc5d4d6`), raw chain log
+`raw/chain.2027-01-02T0530Z.log`. One ephemeral Modal T4 (`Tesla T4, 15360 MiB, 620.70.10`; driver
+`boot_ms` 16 257), ComfyUI `6bfaacc6`, 960 `object_info` classes, `capability_id ls1b.run`,
+`pack_capture portable`, `max_containers=1`. **121 product-Runtime tasks** (1 unmeasured warm-up +
+4 cells × 20 jobs; the two-caller cells run 2 tasks per job), every one
+`task.admitted` → `task.claimed` → `task.completed`, first at 05:32:12.773Z, last at 05:53:07.140Z.
+
+**Milliseconds — median (slowest-in-20) per phase per cell.**
+
+| cell | n | wall | create | claim | execution | settle | fetch+hash | unaccounted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| one-caller-sdk | 20 | 10 409 (11 163) | 16 (28) | 15 (22) | 10 259 (11 024) | 68 (86) | 21 (30) | 26 (37) |
+| one-caller-cli | 20 | 10 843 (11 481) | 10 (168) | 15 (26) | 10 398 (10 978) | 64 (117) | 18 (28) | 337 (389) |
+| two-caller-sdk | 20 | 19 897 (20 868) | 48 (73) | 49 (61) | 15 218 (16 072) | 69 (109) | 22 (34) | 4 484 (4 672) |
+| two-caller-cli | 20 | 20 374 (21 072) | 36 (51) | 48 (63) | 15 566 (16 244) | 67 (83) | 19 (24) | 4 645 (4 866) |
+
+**Additivity, verified over all 80 rows.** `create + claim + execution + settle + fetch+hash +
+unaccounted == wall` holds with a residual below 1 ms in every row, and **no row has a negative
+`unaccounted`** — the 2026-12-31 two-caller defect (−3 155 / −2 888 ms) is gone.
+
+**Attribution convention, stated plainly.** In a multi-caller row every phase is the sum over the
+cell's callers/tasks *divided by the caller count* (`driver.py::cell_phases`) and `wall` is the job
+group's elapsed wall clock, so the row is additive by construction. It is **not** a claim that each
+concurrent caller spent the mean. Concretely, `two-caller-sdk#00`: task A's claim→settle span was
+10 498 ms and task B's 19 363 ms (B queued behind A), the reported `execution` is their mean
+14 931 ms, and the ≈4 497 ms remainder is the group's elapsed time outside that mean — B's queue wait,
+history polling, caller start. That is the number the card asked for; it is now positive instead of
+impossible.
+
+**Read this honestly.**
+
+- **Every job is a real generation.** The cells carry 20 / 20 / 40 / 40 **distinct** output digests
+  (120 distinct seeds), so no row is a ComfyUI node-cache replay — which is what the 2026-12-31
+  1.8–6.0 s `execution` figures were.
+- **The Runtime transactions are milliseconds; execution dominates.** Median `create` 10–48 ms,
+  `claim` 15–49 ms, `settle` 64–69 ms, `fetch+hash` 18–22 ms against ~10.3 s of real SD 1.5 execution
+  per caller. **The existing Runtime steps fit the budget**, and on this evidence LS-7's second half
+  (admission and claim in one step, output published in one pass) is **not** needed; that read is
+  recorded on the LS-1 row of `tasks.md`, and the video/Windows cells stay open.
+- **Two callers serialise on ComfyUI's queue.** Per-caller `wall` rises from ~10.4 s to ~19.9–20.4 s
+  while the shared execution (mean over the two tasks) is ~14.9–15.6 s.
+- **Python SDK start vs native command-line start.** The fresh-interpreter cells pay for their start in
+  the caller's own marks. Per-field medians, in-process SDK → fresh CLI: `import_ms` 0.007 → 101.7,
+  `handshake_ms` 6.7 → 92.9, `project_ms` 6.6 → 57.6 at one caller (sum of the three medians
+  252.3 ms; the median of the *per-caller sums* is 261.9 ms — the two differ because a median of sums
+  is not the sum of medians), and 0.007 → 106.9 / 15.3 → 9.5 / 19.3 → 9.3 at two callers. So caller
+  start rises 13.3 ms → 261.9 ms at one caller (≈249 ms more). It shows up as the CLI cell's
+  `unaccounted` median being ≈311 ms (one caller) and ≈161 ms (two callers) above the SDK cell's.
+  Same order as the 2026-12-31 ≈348 ms reading.
+- **Warm-up (unmeasured, 1 caller):** handshake 8.1 ms, project 9.6 ms, `create` 69.8 ms, wait
+  14 394.2 ms (cold model load), `fetch+hash` 36.8 ms; `generated_media` **1 209 506 B** (≥ the card's
+  one-megabyte image), `declared_digest == reexport_digest`, `match: true`.
+
+**Cost.** ≈21.5 min of one T4 (16 s boot + 1 254 s admitted→completed + teardown) ≈ **USD 0.21**,
+inside the ≈USD 3 per-run sub-cap and the shared USD 50 window. No video or image2 GPU time was billed
+in this chain.
+
+### What this run fills in the plan's time ledger
+
+[The time ledger](../../inputs.md#the-time-ledger) is a 30.2 s warm job on a person's own ComfyUI and
+owns exclusive per-line times (LS-2's job). This harness measures the **Runtime** segments with ComfyUI
+local to the host, so it fills the Runtime lines and nothing else:
+
+| Ledger line | Ledger says | This run |
+| --- | --- | --- |
+| **Admission to claim** | 0.4 s today; "a few ms" left, removed by LS-7 | `create` 10–48 ms **+** `claim` 15–49 ms = **25–97 ms** (medians). The "a few ms" is confirmed with a number on the local-Runtime path, and LS-7's second half is not needed for it |
+| Output passes, storage, record, preview, delivery | "not split out"; 5–50 ms left after LS-6/LS-7 | **`settle` 64–69 ms median (117 ms slowest-in-20)** — the product settle transaction carrying inline output storage — plus `fetch+hash` 18–22 ms. So the post-removal estimate is optimistic on the storage half; carry the number into LS-6/LS-7. No preview or delivery line exists here to compare |
+| Interpreter, imports, connect process | "about 3.4 s"; 25–150 ms from the command line after LS-10 | Not comparable: these are **this throwaway caller's** start for the fresh-interpreter cells — per-field medians `import` 101.7 ms, `handshake` 92.9 ms, `project` 57.6 ms (sum 252.3 ms; median of the per-caller sums 261.9 ms) — not the product CLI's. The product target is untouched |
+| Completion poll, result poll | up to 1 s each | Not filled: the harness never splits its own wait into polling intervals; the caller's `wait_ms` (≈10.3 s one caller) is dominated by execution |
+| ComfyUI node list and submit validation; managed-engine preparation; forced flushes | not measured | **Still unmeasured** — LS-2 on the stand-in and on a real ComfyUI, and the Windows cells |
+
+## Result — 2027-01-02T06:28Z chain: video facet (one-caller cells measured; two-caller cut by the deadline)
+
+Source: `raw/video.2027-01-02T0628Z.json` (88 196 B,
+`sha256:9127ebd7b059275ccdc7d4f2d293aadc306303b74f74f8a38fca04918c99cb05`), raw chain log
+`raw/chain-video.2027-01-02T0628Z.log`. One ephemeral Modal T4, ComfyUI `6bfaacc6` (boot 19 648 ms),
+**the real Wan 2.1 T2V workflow** (832×480×33, 30 steps), launched `--jobs-per-cell 1 --timeout 1320`
+so the driver's own **1 080 s deadline** returns a report before the function timeout. **n=1 per cell**
+because one real job is ≈300 s of T4: at n=2 the four cells alone would be ≈67 min and ≈USD 0.7,
+outside a run that must fit the host's measurement window.
+
+| cell | n | wall | create | claim | execution | settle | fetch+hash | unaccounted | output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| warm-up (unmeasured) | 1 | 306 079 | 71.6 | — | — | — | 19.1 | — | `generated_media` 155 926 B |
+| one-caller-sdk | 1 | 299 943 | 15.8 | 16.7 | **299 842** | 22.4 | 19.2 | +27.4 | 134 371 B, digest match |
+| one-caller-cli | 1 | 300 498 | 8.4 | 15.3 | **300 039** | 27.3 | 17.2 | +391.4 | 290 350 B, digest match |
+| two-caller-sdk | 0 | 146 257 | 0 | 41.3 | 0 | 0 | 0 | +146 216 | **none — cut by the deadline** |
+| two-caller-cli | 0 | 1 209 | 3.9 | 0 | 0 | 0 | 0 | +1 205 | **none — cut by the deadline** |
+
+**Read this honestly.**
+
+- A real Wan 2.1 T2V job is **≈300 s of T4 inside ComfyUI**, and the product Runtime's own phases are
+  again milliseconds (`create` 8–16 ms, `claim` 15–17 ms, `settle` 22–27 ms, `fetch+hash` 17–19 ms) —
+  the same shape as the image facet, on a job 30× longer. `unaccounted` is +27 ms (SDK) and +391 ms
+  (CLI); the CLI's is its own start (`import` 113.7 + `handshake` 119.4 + `project` 78.2 = 311.3 ms).
+- Both one-caller outputs are real video with `declared_digest == reexport_digest` and `match: true`,
+  and their digests differ from each other (fresh seed per caller).
+- **The two-caller video cells are not measured.** The driver's deadline cut them: both callers of
+  `two-caller-sdk#00` were still `running` at the deadline and `two-caller-cli#00` never started. Their
+  rows are additive only because every phase is 0, so they are **used for no claim**; the card's
+  "one and two callers" for a large video stays open, as does Windows.
+- Runtime events agree with that reading: 7 `task.admitted`, 5 `task.claimed`, 5 `task.progress`,
+  3 `task.completed` (warm-up + the two one-caller cells) between 06:29:41Z and 06:47:14Z.
+
+**Cost:** ≈17.6 min of one T4 + 19.6 s boot ≈ **USD 0.18**. This tick's two runs together ≈ **USD 0.39**,
+inside the ≈USD 3 per-run sub-cap and the shared USD 50 window.
 
 ## Result — 2026-12-31 image facet: NO-RESULT (harness defect, ≈USD 0.32 of T4)
 

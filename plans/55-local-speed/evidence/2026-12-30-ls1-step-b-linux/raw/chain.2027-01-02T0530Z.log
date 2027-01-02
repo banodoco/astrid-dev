@@ -1,0 +1,60 @@
+=== chain start 2027-01-02T05:30:43Z pid=3515523 ===
+--- step preflight (attempt 1): omp-modal-python modal-runner.py --preflight-only ---
+--- credential probe ok (attempt 1) ---
+{
+  "probe_rc": 0,
+  "probe_stdout": "ok /usr/local/lib/python3.11/site-packages/astrid/__init__.py sha256:74f48b880ff3daad83e303f3d906ce3a55cb60722d373342b24e7e4211b735a2 ['handshake', 'worker:register']",
+  "probe_stderr_tail": [],
+  "comfyui_revision": "6bfaacc67c2103481e5f0c84d75257cd0581d86a",
+  "vibecomfy_revision": "5ec3c25fb5641e12d2a2ca29dfd9915563ef4902",
+  "astrid_runtime_revision": "e3abe421799b78b65800594d7ac1c266b172e768",
+  "conversion_rc": 0,
+  "conversion": "{\"object_info_classes\": 960, \"image\": {\"nodes\": 7, \"sample_class_types\": [\"CLIPTextEncode\", \"CheckpointLoaderSimple\", \"EmptyLatentImage\", \"KSampler\", \"SaveImage\", \"VAEDecode\"], \"unnamed_widget_inputs\": [], \"seed_inputs\": [\"424242\"]}, \"video\": {\"nodes\": 11, \"sample_class_types\": [\"CLIPLoader\", \"CLIPTextEncode\", \"CreateVideo\", \"EmptyHunyuanLatentVideo\", \"KSampler\", \"ModelSamplingSD3\"], \"unnamed_widget_inputs\": [], \"seed_inputs\": [\"424242\"]}, \"prompt_accepted\": true}",
+  "conversion_stderr_tail": [],
+  "discovery_rc": 0,
+  "discovery": "{\n  \"pack_dir\": \"/root/ls1b-preflight/ls1b\",\n  \"pack_files\": [\n    \"actions\",\n    \"actions/comfy_runner.py\",\n    \"pack.yaml\"\n  ],\n  \"scan_pack_ids\": [\n    \"ls1b\"\n  ],\n  \"scan_quarantined\": [],\n  \"component_load_failures\": [],\n  \"pack_capture\": \"portable\",\n  \"discovered_ids\": [\n    \"ls1b.run\"\n  ],\n  \"capability_digests\": {\n    \"ls1b.run\": \"sha256:31ee0d281334441afd890e0e6c36fe31ee2d70db2b53d4c4f3b17cef603ef650\"\n  },\n  \"admitted\": true\n}",
+  "discovery_stderr_tail": []
+}
+--- step preflight attempt=1 exit=0 ---
+--- step image (attempt 1): omp-modal-python modal-runner.py --facet image --out raw/image.json --jobs-per-cell 20 ---
+--- credential probe ok (attempt 1) ---
+{"wrote": "raw/image.json", "bytes": 2703690}
+--- step image attempt=1 exit=0 ---
+--- step video (attempt 1): omp-modal-python modal-runner.py --facet video --out raw/video.json --jobs-per-cell 2 ---
+--- credential probe ok (attempt 1) ---
+Traceback (most recent call last):
+  File "/home/ec2-user/ls1b-scratch/modal-runner.py", line 377, in <module>
+    with open(args.out, "w", encoding="utf-8") as handle:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 38] Function not implemented: 'raw/video.json'
+--- step video attempt=1 exit=1 ---
+--- step video (attempt 2): omp-modal-python modal-runner.py --facet video --out raw/video.json --jobs-per-cell 2 ---
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+--- credential probe EXHAUSTED ---
+Modal compute credentials unavailable. Check the worker role and provider secret.
+--- step video attempt=2 exit=1 ---
+--- step video (attempt 3): omp-modal-python modal-runner.py --facet video --out raw/video.json --jobs-per-cell 2 ---
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+--- credential probe EXHAUSTED ---
+Modal compute credentials unavailable. Check the worker role and provider secret.
+--- step video attempt=3 exit=1 ---
+--- step video FAILED after 3 attempts ---
+--- step image2 (attempt 1): omp-modal-python modal-runner.py --facet image --out raw/image2.json --jobs-per-cell 20 ---
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
+--- credential probe EXHAUSTED ---
+Modal compute credentials unavailable. Check the worker role and provider secret.
+--- step image2 attempt=1 exit=1 ---
+--- step image2 (attempt 2): omp-modal-python modal-runner.py --facet image --out raw/image2.json --jobs-per-cell 20 ---
+launch.sh: line 21: /home/ec2-user/ls1b-scratch/.cred-probe.out: Function not implemented
