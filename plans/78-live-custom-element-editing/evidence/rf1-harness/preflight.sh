@@ -26,7 +26,7 @@ note "RF.1 harness preflight — $HERE"
 note
 
 # --- 1. shell artifacts parse (env.sh is sourced by the rest, so check it first) ---
-for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh negatives-run.sh preflight.sh; do
+for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh negatives-run.sh capture-run.sh preflight.sh; do
   if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
 done
 
@@ -76,6 +76,19 @@ if have node; then
     ok "capture-controller <-> page-adapter contract: $(printf '%s' "$ct" | grep -c '^ok    ') assertions (RF1_PAGE_CMD path)"
   else
     bad "capture-controller <-> page-adapter contract"; printf '%s\n' "$ct" | tail -5
+  fi
+  # The A.4 stills runner is the command the row's own observable needed: it
+  # starts the committed controller, issues the capture request itself, stops it
+  # and checks this run's own stills. Its --selftest runs the whole capture
+  # offline against the committed adapter's --stub page (loopback only, no
+  # browser, no tuple) and proves every check able to fail: a dropped 11.0 s
+  # sample, a 0-byte PNG, a stale/foreign still, two different pages, a port the
+  # controller cannot serve, and an unset or un-re-pinned value.
+  cr="$(bash "$HERE/capture-run.sh" --selftest 2>&1)"
+  if [ $? -eq 0 ] && printf '%s' "$cr" | grep -q '^capture-run selftest: OK$'; then
+    ok "capture-run --selftest: $(printf '%s' "$cr" | grep -c '^ok    ') assertions (A.4 stills)"
+  else
+    bad "capture-run --selftest"; printf '%s\n' "$cr" | tail -5
   fi
   # The adapter's real mode imports the committed driver and drives the open page
   # over CDP. This starts the driver's offline stub CDP endpoint (loopback only,
@@ -240,6 +253,8 @@ for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_PACK_PID RF1_PACK_PID_FILE RF1_PACK_PID_START \
          RF1_WINDOW_CAP RF1_WINDOW_WATCHDOG_S \
          RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
+         RF1_PAGE_CMD RF1_CAPTURE_CMD RF1_CAPTURE_JSON \
+         RF1_CAPTURE_READY_TIMEOUT_S RF1_CAPTURE_REQUEST_TIMEOUT_S \
          RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_CHAT_SEND_SELECTOR \
          RF1_CHAT_TIMEOUT_S RF1_CHAT_POLL_MS RF1_SDK_CMD \
          RF1_NEG_STALE_HEAD_CMD RF1_NEG_UNADMITTED_REVISION_CMD \
@@ -255,6 +270,7 @@ note "  pack-add.sh       A.0b values only: the Runtime pid (RF1_RUNTIME_PID or 
 note "  install.sh        A.0a drives the committed Linux launcher; its A.0b echo is the stack command environment (pack-add.sh runs the add)"
 note "  acceptance-route.sh A.1/A.2/A.3 and chat-driver.mjs A.5 drive — the runner, the committed chat runner (RF1_CHAT_CMD), its JSON plan and their refusals are committed and offline self-tested; what the freeze day sets is the CDP/editor reach those routes attach to, and only if the tuple moves them the two committed anchor selectors; RF1_SDK_CMD (SDK/CLI) stays a pin"
 note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
+note "  capture-run.sh     A.4 stills — the runner that starts the controller, issues the capture request, stops it and checks this run's own stills (phase sample list, non-empty PNGs, one page, this run's own stills) is committed and offline self-tested; RF1_CAPTURE_CMD defaults to it, RF1_PAGE_CMD to the committed adapter, and the route runs it for the before phase before the drive and the after phase after the gate. What the freeze day still pins is the page adapter's reach, never the runner"
 note "  window.sh         A.2/A.3 pack-host pause — the wrapper is committed and offline self-tested (its real STOP/CONT path on a scratch child); what the freeze day pins is the pack host's identity (RF1_PACK_PID or RF1_PACK_PID_FILE, plus RF1_PACK_PID_START) and the owner/Lead permission rule for SIGSTOP of the pack host"
 note "  negatives-run.sh  A.2 four negatives — the runner, its checks and its four documents are committed and offline self-tested; what the freeze day pins is one invocation per negative (RF1_NEG_STALE_HEAD_CMD, RF1_NEG_UNADMITTED_REVISION_CMD, RF1_NEG_FAILED_COMPILE_CMD, RF1_NEG_FAILED_COMMIT_CMD), each of which must exit non-zero and print one JSON object naming the failing step (the failed-commit one also naming its pending record)"
 

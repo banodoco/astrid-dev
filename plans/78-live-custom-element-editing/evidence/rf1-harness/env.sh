@@ -69,6 +69,31 @@ export RF1_SEEK_JS="${RF1_SEEK_JS:-PIN_AT_FREEZE_js_expression_with___RF1_T__}"
 # that consumes it (`read-run.sh`) and the page adapter that prints it are committed.
 export RF1_READS_JS="${RF1_READS_JS:-PIN_AT_FREEZE_page_read_expression_returning_receipt_history_refs}"
 
+# --- the A.4 stills (`capture-run.sh`) ---------------------------------------
+# Run-sheet A.4 names the page controller as a *command*
+# (`--serve --port $RF1_PORT --root $RF1_RUN`), and that command is a BLOCKING
+# HTTP server (`capture-controller.mjs`'s `serve()` ends in `return null; // keep
+# serving`): nothing committed issued the capture request, so the row's own
+# observable — `NEW TITLE 1` fully visible at 11.0 s, `$RF1_RUN/after-11.0.png`
+# — was never produced or checked by committed code. `capture-run.sh` is that
+# command: it starts the controller, waits for it to serve, issues the phase's
+# capture request itself, stops the controller, and checks this run's own stills
+# (the phase's recorded sample list, non-empty PNGs, one page, this run's own
+# stills) before writing the run document. `RF1_CAPTURE_CMD` is the committed
+# command for the row; the route (`acceptance-route.sh`) runs it for the before
+# phase immediately before the drive and for the after phase after the gate.
+# The page adapter the controller drives is committed code too (`page-adapter.mjs,
+# <cmd> marker|seek|still`); what the freeze day pins is that adapter's reach
+# (`RF1_CDP_URL`, `RF1_EDITOR_URL`, `RF1_SEEK_JS`), never the runner.
+export RF1_PAGE_CMD="${RF1_PAGE_CMD:-node $RF1_HARNESS_DIR/page-adapter.mjs}"
+export RF1_CAPTURE_CMD="${RF1_CAPTURE_CMD:-bash $RF1_HARNESS_DIR/capture-run.sh --phase after --apply}"
+export RF1_CAPTURE_JSON="${RF1_CAPTURE_JSON:-$RF1_RUN/capture.json}"
+# Two bounded waits, both committed defaults: the controller's readiness and the
+# capture response. The real page settles SETTLE_SECONDS (3.5 s) per frame, so the
+# after phase's seven samples are a long request, not a hung one.
+export RF1_CAPTURE_READY_TIMEOUT_S="${RF1_CAPTURE_READY_TIMEOUT_S:-30}"
+export RF1_CAPTURE_REQUEST_TIMEOUT_S="${RF1_CAPTURE_REQUEST_TIMEOUT_S:-600}"
+
 # --- acceptance route (run-sheet A.1/A.2/A.3/A.5; `RF1_CHAT_CMD`) ---
 # The acceptance route is the EDITOR CHAT AGENT (`AgentChatComposer`), and the
 # chat step is recorded "re-run when Codex returns" -- never substituted with
