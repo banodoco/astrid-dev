@@ -242,7 +242,7 @@ emit_plan() {
   steps+=("$(step_json 5 'read the open editor (no reload) and the post-commit live Timeline.open/history read, writing the three own reads of this run at RF1_RECEIPT / RF1_HISTORY / RF1_REFS (the gate inputs)' "bash $HERE/read-run.sh --apply")")
   steps+=("$(step_json 6 'gate on the three own reads of this run: recompute the 14 A.1/A.3 booleans from the accepted response, the post-commit history read and the admitted-live-refs read -- exit 0 only when all 14 are true, 3 when any is false' "$RF1_PYTHON $RF1_OUTCOME_CHECKS --receipt $RF1_RECEIPT --history $RF1_HISTORY --refs $RF1_REFS")")
   steps+=("$(step_json 7 'capture the before/after stills incl. 11.0 s through the committed page controller (A.4)' "node $HERE/capture-controller.mjs --serve --port ${RF1_PORT-} --root ${RF1_RUN-}")")
-  steps+=("$(step_json 8 'issue the four LE-4 negatives against the same stack: stale head, wrong or unadmitted revision, failed compile, failed commit after good admission (A.2)' '')")
+  steps+=("$(step_json 8 'issue the four LE-4 negatives against the same stack: stale head, wrong or unadmitted revision, failed compile, failed commit after good admission (A.2)' "bash $HERE/negatives-run.sh all")")
   [ "$FIXTURE" = heavy ] &&
     steps+=("$(step_json 9 'heavy 136-clip fixture first (row R1.8), then the moderate fixture (A.3)' '')")
 

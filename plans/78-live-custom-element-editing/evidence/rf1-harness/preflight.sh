@@ -26,7 +26,7 @@ note "RF.1 harness preflight — $HERE"
 note
 
 # --- 1. shell artifacts parse (env.sh is sourced by the rest, so check it first) ---
-for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh preflight.sh; do
+for s in env.sh install.sh window.sh acceptance-route.sh pack-add.sh read-run.sh negatives-run.sh preflight.sh; do
   if bash -n "$HERE/$s" 2>/dev/null; then ok "bash -n $s"; else bad "bash -n $s"; fi
 done
 
@@ -169,6 +169,25 @@ else
   bad "install.sh --selftest"; printf '%s\n' "$it" | tail -5
 fi
 
+# --- 2f. the A.2 four-negatives runner self-tests (bash + python3; runs no row) ---
+# A.2's four negatives -- stale head, wrong or unadmitted revision, failed compile
+# and failed commit after good admission -- are issued and judged by a committed
+# runner: it runs each pinned `RF1_NEG_<NAME>_CMD`, captures that run's own
+# refusal document and checks the row's own observable (the refusal names the
+# failing step; the run's own pre-negative head and every one of its history rows
+# are unchanged; the failed commit names a recoverable pending record that is
+# there). Its --selftest stubs the reads and the four commands and proves every
+# check FAILS when its fact is wrong -- head moved, row dropped, failing step
+# unnamed or another step, pending record missing or unnamed, no document,
+# non-JSON, a silent-success exit 0, an un-re-pinned pin, a reach that dies. No
+# tuple, browser, Runtime, pack or network is touched.
+nb="$(bash "$HERE/negatives-run.sh" --selftest 2>&1)"
+if [ $? -eq 0 ] && printf '%s' "$nb" | grep -q '^negatives-run selftest: OK$'; then
+  ok "negatives-run --selftest: $(printf '%s' "$nb" | grep -c '^ok    ') assertions (A.2 four negatives)"
+else
+  bad "negatives-run --selftest"; printf '%s\n' "$nb" | tail -5
+fi
+
 # --- 3. fixture generator: every spec check proved able to fail, then each spec ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
 gs="$(python3 "$GEN" --selftest 2>&1)"
@@ -223,6 +242,8 @@ for v in RF1_APP RF1_AGENT RF1_RUNTIME RF1_ROOT RF1_RUN RF1_STACK RF1_PORT \
          RF1_PAGE_DRIVER RF1_EDITOR_URL RF1_CDP_URL RF1_SEEK_JS \
          RF1_CHAT_CMD RF1_CHAT_COMPOSER_SELECTOR RF1_CHAT_SEND_SELECTOR \
          RF1_CHAT_TIMEOUT_S RF1_CHAT_POLL_MS RF1_SDK_CMD \
+         RF1_NEG_STALE_HEAD_CMD RF1_NEG_UNADMITTED_REVISION_CMD \
+         RF1_NEG_FAILED_COMPILE_CMD RF1_NEG_FAILED_COMMIT_CMD \
          RF1_PACK_REPO RF1_PACK_COMMIT RF1_PACK_DIGEST RF1_PACK_NAME \
          RF1_STACK_CMD RF1_STACK_HOME RF1_PACKS_ROOT RF1_RUNTIME_PID \
          RF1_RUNTIME_PID_FILE RF1_AGENT_DIR RF1_DIGEST_CMD; do
@@ -235,6 +256,7 @@ note "  install.sh        A.0a drives the committed Linux launcher; its A.0b ech
 note "  acceptance-route.sh A.1/A.2/A.3 and chat-driver.mjs A.5 drive — the runner, the committed chat runner (RF1_CHAT_CMD), its JSON plan and their refusals are committed and offline self-tested; what the freeze day sets is the CDP/editor reach those routes attach to, and only if the tuple moves them the two committed anchor selectors; RF1_SDK_CMD (SDK/CLI) stays a pin"
 note "  capture-controller.mjs/page-adapter.mjs/page-driver.mjs RF1_PAGE_CMD (A.1/A.2/A.4) — the controller, the committed <cmd> marker|seek|still adapter and the committed openPage() driver are offline self-tested together; what the freeze day sets is the driver's reach (RF1_CDP_URL, RF1_EDITOR_URL, RF1_SEEK_JS)"
 note "  window.sh         A.2/A.3 pack-host pause — the wrapper is committed and offline self-tested (its real STOP/CONT path on a scratch child); what the freeze day pins is the pack host's identity (RF1_PACK_PID or RF1_PACK_PID_FILE, plus RF1_PACK_PID_START) and the owner/Lead permission rule for SIGSTOP of the pack host"
+note "  negatives-run.sh  A.2 four negatives — the runner, its checks and its four documents are committed and offline self-tested; what the freeze day pins is one invocation per negative (RF1_NEG_STALE_HEAD_CMD, RF1_NEG_UNADMITTED_REVISION_CMD, RF1_NEG_FAILED_COMPILE_CMD, RF1_NEG_FAILED_COMMIT_CMD), each of which must exit non-zero and print one JSON object naming the failing step (the failed-commit one also naming its pending record)"
 
 # --- 6. install.sh plans the committed Linux launcher (offline; runs nothing) ---
 plan="$(bash "$HERE/install.sh" --dry-run 2>&1)" && printf '%s' "$plan" | grep -q "$RF1_STACK_LAUNCHER" &&
