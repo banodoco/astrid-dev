@@ -53,6 +53,7 @@
         "scripts/test_ci_shards.py",
         "scripts/test_codex_cloud.py",
         "scripts/test_codex_runner.py",
+        "scripts/test_dependency_ancestor.py",
         "scripts/test_dev_transitions.py",
         "scripts/test_dispatch_accept.py",
         "scripts/test_dispatch_admission.py",
