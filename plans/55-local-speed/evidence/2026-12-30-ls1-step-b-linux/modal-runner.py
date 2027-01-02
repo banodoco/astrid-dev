@@ -9,6 +9,10 @@ claim / settle / storage / fetch+hash separately. The GPU is released when the f
 returns; ``finally`` kills ComfyUI and Modal tears the container down on return or timeout.
 
 Run:  setsid nohup omp-modal-python modal-runner.py --facet image --out - > run-image.log 2>&1 &
+
+``--jobs-per-cell N`` sets how many warm jobs each cell runs (default image 20, video 2);
+the driver reports one row per job plus median / slowest-in-N / fastest per phase, and the
+CPU-only preflight proves the per-job seed can be set before any GPU is spent.
 """
 from __future__ import annotations
 
@@ -114,7 +118,18 @@ try:
                          "unnamed_widget_inputs": leaks}
         prompts[name] = api
 
-    runner._apply_overrides(prompts["image"], {"prompt": "a red cube on a white table", "seed": 1234})
+    # The measured jobs are only real generations if the per-caller seed lands on a node:
+    # ComfyUI serves a graph it has already executed from its node cache, and the
+    # 2026-12-31 run's every "measured" cell was such a replay ("Prompt executed in 0.00
+    # seconds") against a 306 s real Wan job in the same run's warm-up. Prove on CPU that
+    # ``_apply_overrides`` can set a seed in BOTH converted workflows before any GPU runs.
+    for name, api in prompts.items():
+        runner._apply_overrides(api, {"prompt": "a red cube on a white table", "seed": 424242})
+        seed_values = [node["inputs"]["seed"] for node in api.values()
+                       if isinstance(node.get("inputs"), dict) and "seed" in node["inputs"]]
+        assert 424242 in seed_values, name + ": converted workflow has no settable seed input"
+        summary[name]["seed_inputs"] = sorted({str(value) for value in seed_values})
+
     reply = _post("/prompt", {"prompt": prompts["image"], "client_id": "ls1b-preflight"})
     assert reply.get("prompt_id"), reply
     summary["prompt_accepted"] = True
@@ -292,12 +307,15 @@ def preflight() -> str:
     return text
 
 
-def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str, timeout_s: float) -> str:
+def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str,
+         timeout_s: float, jobs_per_cell: int) -> str:
     import subprocess
     import sys
     argv = [sys.executable, "/opt/ls1b/driver.py", "--facet", facet, "--workflow", workflow,
             "--prompt", prompt, "--ext", ext, "--artifact-type", artifact_type,
             "--out", f"/root/ls1b-{facet}",
+            # One row per job, so the report yields median and slowest-in-N per phase.
+            "--jobs-per-cell", str(max(1, int(jobs_per_cell))),
             # Return a real report well before this function's own timeout; the host's
             # run loop never returns while a task is failing, so an unbounded driver
             # would be killed with no JSON at all.
@@ -313,13 +331,22 @@ def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str, t
 
 
 @app.function(image=image, gpu="T4", cpu=4.0, memory=16384, timeout=2400, retries=0, max_containers=1)
-def measure_image(prompt: str = "a red cube on a white table", timeout_s: float = 2100.0) -> str:
-    return _run("image", "/opt/ls1b/workflow-sd15.json", prompt, "png", "image/png", timeout_s)
+def measure_image(prompt: str = "a red cube on a white table", timeout_s: float = 2100.0,
+                  jobs_per_cell: int = 20) -> str:
+    return _run("image", "/opt/ls1b/workflow-sd15.json", prompt, "png", "image/png", timeout_s,
+                jobs_per_cell)
 
 
-@app.function(image=video_image, gpu="T4", cpu=4.0, memory=16384, timeout=3300, retries=0, max_containers=1)
-def measure_video(prompt: str = "a red cube on a white table", timeout_s: float = 3000.0) -> str:
-    return _run("video", "/opt/ls1b/workflow-wan21-t2v.json", prompt, "mp4", "video/mp4", timeout_s)
+# A real Wan 2.1 T2V job at 832x480x33/30 steps is ~310 s of T4 (ComfyUI's own
+# "Prompt executed in 306.35 seconds" in the 2026-12-31 run's warm-up), so the video
+# facet's wall clock is what bounds its job count: warm-up + 4 cells x n x 310 s. The
+# timeout is a ceiling (only wall clock actually used is billed) and is set to hold n=3
+# with margin; n=20 per cell would be ~6.9 h (~USD 4.1) — over the ~USD 3 per-run sub-cap.
+@app.function(image=video_image, gpu="T4", cpu=4.0, memory=16384, timeout=4800, retries=0, max_containers=1)
+def measure_video(prompt: str = "a red cube on a white table", timeout_s: float = 4400.0,
+                  jobs_per_cell: int = 2) -> str:
+    return _run("video", "/opt/ls1b/workflow-wan21-t2v.json", prompt, "mp4", "video/mp4", timeout_s,
+                jobs_per_cell)
 
 
 if __name__ == "__main__":
@@ -328,6 +355,8 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="-")
     ap.add_argument("--preflight-only", action="store_true")
     ap.add_argument("--timeout", type=float, default=None)
+    ap.add_argument("--jobs-per-cell", type=int, default=None,
+                    help="warm jobs per cell (default: image 20, video 2)")
     args = ap.parse_args()
 
     with app.run():
@@ -335,9 +364,11 @@ if __name__ == "__main__":
             print(preflight.remote())
             raise SystemExit(0)
         if args.facet == "video":
-            payload = measure_video.remote(timeout_s=args.timeout or 3000.0)
+            payload = measure_video.remote(timeout_s=args.timeout or 4400.0,
+                                           jobs_per_cell=args.jobs_per_cell or 2)
         else:
-            payload = measure_image.remote(timeout_s=args.timeout or 2100.0)
+            payload = measure_image.remote(timeout_s=args.timeout or 2100.0,
+                                           jobs_per_cell=args.jobs_per_cell or 20)
 
     if args.out == "-":
         print(payload)
