@@ -1792,7 +1792,19 @@ def _dev_dependency_ancestor(repository, ancestor, descendant):
     # repository, including dependencies in a different code repository.
     if not all(_DEV_SHA.fullmatch(sha) for sha in (ancestor, descendant)):
         raise ValueError("dependency ancestry requires exact commit SHAs")
-    comparison = _dev_api("GET", f"/repos/{repository}/compare/{ancestor}...{descendant}?per_page=1")
+    try:
+        comparison = _dev_api("GET", f"/repos/{repository}/compare/{ancestor}...{descendant}?per_page=1")
+    except ValueError as exc:
+        # GitHub refuses a comparison it cannot make — 404 for two commits with no
+        # common lineage (a legacy `main` whose history is unrelated to the merge),
+        # 422 for a ref it cannot resolve. That refusal is this predicate's own
+        # answer: the two SHAs are not one lineage, so it is not an ancestor.
+        # Every other failure is transport — a 5xx, a timeout, `gh_cache` giving up
+        # against a rate limit — and is re-raised, so a broker blip never aborts a
+        # dependency walk as a verdict (#6856).
+        if not _dev_commit_missing(exc):
+            raise
+        return False
     return (isinstance(comparison, dict)
             and comparison.get("status") in {"ahead", "identical"}
             and isinstance(comparison.get("base_commit"), dict)
