@@ -517,13 +517,23 @@ def _merge_heads(path):
     return {m.group(2) for m in map(bd._MERGE_HEAD.match, bd._log_lines(path)) if m}
 
 
-def _prove(gh, repo, side, run, job, facts, cache_root, blockers, proven):
+def pinned_revision(entry, name, side="candidate"):
+    """The revision ("base" or "candidate") job `name` of `entry` must have checked out. An entry that declares
+    `base_revision_jobs` (a regex over whole job names) has jobs that test the base tip B on purpose, inside the
+    candidate's own run, as the comparison half of a same-run base/candidate matrix; every other job is pinned by its side."""
+    pattern = entry.get("base_revision_jobs")
+    return "base" if pattern and re.fullmatch(pattern, name) else side
+
+
+def _prove(gh, repo, side, run, job, facts, cache_root, blockers, proven, revision=None):
     """The job's own log shows it checked out the pinned commit. A job's checkout is proven by that job's log alone:
-    another job's readable log in the same run says nothing about it."""
+    another job's readable log in the same run says nothing about it. `revision` ("base" or "candidate") overrides the
+    side's own pin for a job that tests the other revision by design (`pinned_revision`)."""
     if job["id"] in proven:
         return proven[job["id"]]
     B, H = facts["base"], facts["head"]
-    want = H if side == "candidate" else B
+    revision = revision or side
+    want = H if revision == "candidate" else B
     name = job["name"]
     where = f"{side} job {name!r} (run {run['id']})"
     ok = False
@@ -538,7 +548,11 @@ def _prove(gh, repo, side, run, job, facts, cache_root, blockers, proven):
         if tested is None:
             blockers.add("missing_coverage", f"{where}: its own log shows no checkout of {repo} "
                          "(unverifiable provenance)", job=name, run=run["id"])
-        elif side == "candidate" and run["event"] == "pull_request" and tested[2]:
+        elif revision == "base" and tested[2]:
+            # A merge checkout names the base only as what the head was merged into: it did not check out B itself.
+            blockers.add("missing_coverage", f"{where} tested a merge of the head, not the base {B[:12]} it must check out",
+                         job=name, run=run["id"])
+        elif side == "candidate" and revision == "candidate" and run["event"] == "pull_request" and tested[2]:
             # The default pull_request checkout: a merge of the head into the base as it was when the run began.
             if not bd._same_commit(tested[1], B):
                 blockers.add("stale_base", f"{where} tested a merge into {tested[1][:12]}, not the base tip {B[:12]}",
@@ -726,7 +740,8 @@ def evaluate(gh, policy, facts, cache_root, *, shadow=False):
                         continue
                     if j.get("conclusion") == "success":
                         if entry.get("checkout") is not False:
-                            _prove(gh, repo, "candidate", run, j, facts, cache_root, blockers, proven)
+                            _prove(gh, repo, "candidate", run, j, facts, cache_root, blockers, proven,
+                                   pinned_revision(entry, n))
                         continue
                     # A genuine failure must pass on its own; a skip, cancel or timeout is no result, not a pass.
                     named = _failing_ids(gh, repo, run, j, entry) if j.get("conclusion") == "failure" else []
