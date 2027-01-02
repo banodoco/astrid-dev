@@ -17,18 +17,25 @@ from pathlib import Path
 from otto.checkin import (blocker_identities, lint_checkin, parse_checkin,
                           parse_evidence, render_checkin)
 from otto.comms import GATE_REFERENCE
+from otto.pulse_claims import resolved_ref
 
 HEADER = re.compile(r"^check-in:.*$", re.M)
 NEXT = re.compile(r"( \| next=)(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$")
 UTC = r"\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z"
 URL = r"https://[a-zA-Z0-9][a-zA-Z0-9.-]*/[^\s|]+"
 LOOP = re.compile(
-    rf"^LOOP: (\S+) \| (PENDING|VERIFIED_MOVING|RE_STALLED) \| owner=([^|\n]+?) "
+    rf"^LOOP: ([^|]+?) \| (PENDING|VERIFIED_MOVING|RE_STALLED) \| owner=([^|\n]+?) "
     rf"\| receipt=({URL}) \| expect=([^|]+)@({UTC})$")
 # Keep LOOP compatible with other readers. Retain the original deadline and
 # explanation across board rollover or a lookback shorter than the commitment.
 REVISION = re.compile(rf"^revised: (\S+) ({UTC}) (\S.*)$")
-RESOLUTION = re.compile(rf"^resolved: (\S+) ({URL})$")
+# A resolution names its loop's ref, so it reads exactly as a ``LOOP:`` line does:
+# everything before the first ``|`` is the ref (it may carry spaces), and a trailing
+# receipt URL is optional and may sit before or after the ``|``. The ref is
+# canonicalised by ``otto.pulse_claims.resolved_ref`` so the reader that clears the
+# loop and this writer agree (check-in.md, "Closing a loop").
+RESOLUTION = re.compile(r"^resolved: (.+)$")
+RESOLUTION_RECEIPT = re.compile(r"\s+(https?://\S+)$")
 # A loop receipt is the *initiating* subject when it names an issue or pull
 # request itself, not a comment or review on one. GitHub gives a subject closed
 # without a merge or comment no artifact distinct from that URL, so the subject
@@ -41,6 +48,32 @@ STAGES = {"diagnosed", "ready", "started", "implemented", "tested", "accepted", 
 def closes_subject(url):
     """Whether `url` is the initiating issue or pull request a loop is about."""
     return bool(SUBJECT.match(url))
+
+
+def loop_ref(value):
+    """The ref a `LOOP:` line names: up to the first `|`, no backticks, stripped."""
+    return value.split("|", 1)[0].replace("`", "").strip()
+
+
+def resolution(value):
+    """The `(ref, receipt url)` of a `resolved:` line.
+
+    The ref is `otto.pulse_claims.resolved_ref`'s, so the writer and the reader that
+    clears the loop cannot drift. A URL that *is* the ref names no separate receipt.
+    """
+    ref = resolved_ref(value)
+    found = RESOLUTION_RECEIPT.search(value.replace("`", "").strip())
+    url = found[1] if found else ""
+    return ref, ("" if url == ref else url)
+
+
+def resolves_receipt(key, url, refs):
+    """Whether `refs` cites `url` as the receipt of the resolution it justifies.
+
+    A space-bearing ref cannot be a `did-ref` key, which is whitespace delimited,
+    so such a resolution is matched by its receipt URL alone.
+    """
+    return any(link == url and (task == key or " " in key) for task, _, link in refs)
 
 
 def instant(value):
@@ -204,7 +237,7 @@ def prepare(text, *, slot=None, state=None, next_at=None, ack=None):
     loops, revisions, resolved = commitments(text)
     if set(revisions) - set(loops) or set(loops) & set(resolved):
         problems.append("revise only an open loop and never resolve it in the same report")
-    if any((key, url) not in {(task, link) for task, _, link in refs} for key, url in resolved.items()):
+    if any(url and not resolves_receipt(key, url, refs) for key, url in resolved.items()):
         problems.append("resolved needs a matching did-ref for the same key and downstream result")
     if problems:
         raise ValueError(" / ".join(problems))
@@ -229,9 +262,11 @@ def commitments(text, *, errors=None):
                 if errors is not None:
                     line = re.sub(r"^LOOP ", "LOOP: ", line)
                 m = LOOP.fullmatch(line)
-                if not m or m[1] in loops or not m[3].strip() or not m[5].strip():
-                    raise ValueError("invalid or duplicate LOOP, check key, owner, receipt and expect time")
-                loops[m[1]] = Promise(m[2], m[3], m[4], m[5], instant(m[6]))
+                key = loop_ref(m[1]) if m else ""
+                if not m or not key or key in loops or not m[3].strip() or not m[5].strip():
+                    raise ValueError("invalid or duplicate LOOP; expected key, state "
+                                     "(PENDING|VERIFIED_MOVING|RE_STALLED), owner, receipt URL and expect@UTC")
+                loops[key] = Promise(m[2], m[3], m[4], m[5], instant(m[6]))
             elif line.startswith("revised:"):
                 m = REVISION.fullmatch(line)
                 if not m or m[1] in revisions:
@@ -239,9 +274,10 @@ def commitments(text, *, errors=None):
                 revisions[m[1]] = instant(m[2])
             elif line.startswith("resolved:"):
                 m = RESOLUTION.fullmatch(line)
-                if not m or m[1] in resolved:
-                    raise ValueError("expected resolved: <key> <https URL>")
-                resolved[m[1]] = m[2]
+                key, url = resolution(m[1]) if m else ("", "")
+                if not key or key in resolved:
+                    raise ValueError("expected resolved: <ref> [| <prose>] [<https URL>]")
+                resolved[key] = url
         except ValueError as exc:
             if errors is None:
                 raise
@@ -295,8 +331,9 @@ def audit(reports, now):
             previous = history.get(key)
             # The subject's own URL closes its loop only at subject granularity;
             # any other receipt re-cited unchanged keeps the self-echo refusal.
-            self_echo = previous is not None and previous[0].receipt == url and not closes_subject(url)
-            if (key in loops or not any(ref[0] == key and ref[2] == url for ref in refs) or self_echo):
+            # A resolution naming no receipt needs no downstream artifact.
+            self_echo = bool(url) and previous is not None and previous[0].receipt == url and not closes_subject(url)
+            if (key in loops or (url and not resolves_receipt(key, url, refs)) or self_echo):
                 issues[key] = (f"{key} resolution lacks new downstream evidence", [post.id])
                 continue
             history.pop(key, None)
