@@ -10,7 +10,7 @@
 
 **Estimate:** 7–10 engineering days of CPU implementation and proof. Any live qualification is separate and is not authorized by this record.
 
-**Waiting on:** the `157/R` review — an independent read of the merged pack candidate on `banodoco/Steerable-Motion` `release/19/main@4827121a6819` (receipts `#6775/8281486124`; `LM-2`..`LM-5` landed as `#137` `ee50b2158cd9`, `#138` `966bc1de6572`, `#139` `b3367e86f812`, `#140` `4827121a6819`); nothing lane-side is still waiting to dispatch. Single-writer file locks govern `generation/compile.py`, `h3/generation.py`, `providers/contributions.py`, and parity fixtures.
+**Waiting on:** blocking `157/R` round-1 HOLD remediation rows `R1.1`–`R1.11` (`#6775/8308699354`, 2 Jan 2027) on `banodoco/Steerable-Motion` `release/19/main@4827121a6819` via supervised pack-PR route (`R19-SM-157-SUPERVISED-PACK-PR-ROUTE`, `#4869/8314101169`). Single-writer file locks govern `generation/compile.py`, `h3/generation.py`, `providers/contributions.py`, and parity fixtures.
 
 **Start:** [Astrid agent start document](../../agent/start.md) and [domain map](../../agent/shared/domains.md). See the [catalog](../index.md).
 

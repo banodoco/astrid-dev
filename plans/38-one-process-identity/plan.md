@@ -12,7 +12,7 @@
 
 **Estimate:** 10–13: phase 1 7–9, phase 2 3–4
 
-**Waiting on:** `38-LAND` (`banodoco/astrid-agent#1112@94ee0d361`) Option A vs B owner ruling ([#5140](https://github.com/banodoco/astrid-dev/issues/5140)); `fixes` is running the 32-shard `render-route` (`5a0672fc1`) proof (`R19-FIXES-38-LAND-OPTIONA-PROVE-RENDER-ROUTE`) while the 13 census/`process_group` NEW IDs (`f9a772a5c`) stay held.
+**Waiting on:** 32-shard `workflow_dispatch` on `banodoco/astrid-agent#1112@02f3b278ff` (`release/19/plan-38-land`, escalated to Chairman on `RM#22/8313518710` §2; `execution-size`, all 5 Windows jobs, and RN-15 render-exit on shard 4/32 are green). Non-gating census follow-ups live in [#7009](https://github.com/banodoco/astrid-dev/issues/7009); `87-03a` runs in parallel (`#4423/8314102867`).
 
 **Start:** [Astrid contributor skill](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/start.md) and [domain map](https://github.com/banodoco/astrid-dev/blob/257a80bab15f753f1164994ca024efd01a4205e0/agent/shared/domains.md). Project owner, priority, status and estimate live **only** in the [catalog](../../plans/index.md).
 
