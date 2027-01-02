@@ -88,6 +88,36 @@ export RF1_CHAT_TIMEOUT_S="${RF1_CHAT_TIMEOUT_S:-900}"
 export RF1_CHAT_POLL_MS="${RF1_CHAT_POLL_MS:-1000}"
 export RF1_SDK_CMD="${RF1_SDK_CMD:-PIN_AT_FREEZE_sdk_cli_invocation}"
 
+# --- the four LE-4 negatives (run-sheet A.2; `negatives-run.sh`) --------------
+# A.2 issues four negatives -- stale head, wrong or unadmitted revision, failed
+# compile and failed commit after good admission -- and checks the row's own
+# observable: each refusal names the step that failed, the run's own
+# pre-negative head read is still the head afterwards with every one of its
+# history rows still present, and the failed commit leaves a recoverable pending
+# record that it names. The runner, the reads and the checks are committed
+# (`negatives-run.sh`, offline self-tested); the INVOCATION is machine-local
+# (report-small.md and live-proof.md §"Negative cases", whose source is the
+# machine-local `/root/codex/le4/run2/report.md`), so the freeze day supplies
+# one command per negative -- the same
+# `PIN AT FREEZE` class as `RF1_CHAT_CMD`/`RF1_SDK_CMD`, not code. Each command
+# must exit non-zero and print one JSON object naming the failing step
+# (`failed_step`, or `step`/`stage`, top level or under `error`); the
+# failed-commit one must also name the pending record it left (`pending_record`,
+# a path absolute or relative to `$RF1_RUN`). An un-re-pinned command is refused
+# with exit 2 naming the pin.
+export RF1_NEG_STALE_HEAD_CMD="${RF1_NEG_STALE_HEAD_CMD:-PIN_AT_FREEZE_stale_head_negative_invocation}"
+export RF1_NEG_UNADMITTED_REVISION_CMD="${RF1_NEG_UNADMITTED_REVISION_CMD:-PIN_AT_FREEZE_unadmitted_revision_negative_invocation}"
+export RF1_NEG_FAILED_COMPILE_CMD="${RF1_NEG_FAILED_COMPILE_CMD:-PIN_AT_FREEZE_failed_compile_negative_invocation}"
+export RF1_NEG_FAILED_COMMIT_CMD="${RF1_NEG_FAILED_COMMIT_CMD:-PIN_AT_FREEZE_failed_commit_negative_invocation}"
+# These are this run's own outputs, not pins: the negative's own refusal
+# document, and beside it the run's own read taken before and after the negative
+# (`<doc>` with `-before`/`-after`). Blank falls back to the default, so
+# overriding one of them is not required to run the row.
+export RF1_NEG_STALE_HEAD_DOC="${RF1_NEG_STALE_HEAD_DOC:-$RF1_RUN/negative-stale-head.json}"
+export RF1_NEG_UNADMITTED_REVISION_DOC="${RF1_NEG_UNADMITTED_REVISION_DOC:-$RF1_RUN/negative-unadmitted-revision.json}"
+export RF1_NEG_FAILED_COMPILE_DOC="${RF1_NEG_FAILED_COMPILE_DOC:-$RF1_RUN/negative-failed-compile.json}"
+export RF1_NEG_FAILED_COMMIT_DOC="${RF1_NEG_FAILED_COMMIT_DOC:-$RF1_RUN/negative-failed-commit.json}"
+
 # --- the run's own three reads, and the A.1/A.3 outcome-checks gate ---
 # `acceptance-route.sh` gates itself: after the drive it runs `outcome-checks.py`
 # over THIS run's own three reads and returns that result as its exit code. The
