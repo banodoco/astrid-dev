@@ -264,6 +264,40 @@ local to the host, so it fills the Runtime lines and nothing else:
 | Completion poll, result poll | up to 1 s each | Not filled: the harness never splits its own wait into polling intervals; the caller's `wait_ms` (≈10.3 s one caller) is dominated by execution |
 | ComfyUI node list and submit validation; managed-engine preparation; forced flushes | not measured | **Still unmeasured** — LS-2 on the stand-in and on a real ComfyUI, and the Windows cells |
 
+## Result — 2027-01-02T16:30Z run: two-caller video cell re-measured alone (`--cells two-caller-sdk`) — one call completed, the second cut by the deadline
+
+Source: `raw/video-two-caller-sdk.20270102T1630Z.json` (55 662 B,
+`sha256:b5434e73e48a90b2afad1f5811ec595c0710c90151dd909a5b872d21a233111e`), raw chain log
+`raw/chain-video-two-caller-sdk.20270102T1630Z.log`. One ephemeral Modal T4, ComfyUI `6bfaacc6`
+(boot 22 796 ms, 960 `/object_info` classes), **the real Wan 2.1 T2V workflow**, launched
+`--jobs-per-cell 1 --cells two-caller-sdk --timeout 1500` so the driver's own **1 260 s deadline**
+returns a report inside the host's measurement window. `driver.py` and `modal-runner.py` gained
+`--cells <label,…>` for exactly this re-measurement (empty = all four cells, unchanged).
+
+| cell | n | wall | create | claim | execution | settle | fetch+hash | unaccounted | output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| warm-up (unmeasured) | 1 | — | — | — | — | — | — | — | completed (`61278ee1`) |
+| two-caller-sdk | **1 of 2** | 788 480 | 17.5 | 44.2 | 216 767 | 7.9 | 5.5 | +571 639 | 84 304 B, `declared_digest == reexport_digest`, `match: true` |
+
+**Read this honestly.**
+
+- **The cell is not clean, so it is used for no claim.** The Runtime's own events name 3
+  `task.admitted` / 3 `task.claimed` / 3 `task.progress` but only **2 `task.completed`** — the warm-up
+  (`61278ee1`) and caller 1 (`5e46549e`, `wait_ms` 433 634). Caller 2 (`60ae2239`) was claimed and
+  progressing when the deadline stopped the run, so the cell has **one of its two warm jobs**; its wall
+  and `unaccounted` include a caller still waiting for the engine. The card's "one and two callers" for
+  a large video therefore **stays open**, as does Windows.
+- **Why one cell does not fit:** this T4 ran a single real Wan 2.1 job in **433.6 s** (against 300–310 s
+  in the 06:28Z run), and both callers share one ComfyUI queue, so warm-up + 2 jobs ≈ 1 176 s against a
+  1 260 s deadline — the margin is inside the job-to-job variance, and at n=2 per cell it is ≈67 min
+  (the 06:28Z reading). A clean two-caller large-video cell needs a deadline above the warm-up plus two
+  jobs, or a cheaper workflow.
+- The completed call still shows the product Runtime's own phases in the tens of milliseconds on the
+  two-caller path, the same shape as the one-caller cells and the image facet.
+
+**Cost:** ≈21 min of one T4 + 22.8 s boot ≈ **USD 0.21**, inside the ≈USD 3 per-run sub-cap and the
+shared USD 50 window. This tick's total ≈ **USD 0.21**.
+
 ## Result — 2027-01-02T06:28Z chain: video facet (one-caller cells measured; two-caller cut by the deadline)
 
 Source: `raw/video.2027-01-02T0628Z.json` (88 196 B,

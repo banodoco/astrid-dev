@@ -308,7 +308,7 @@ def preflight() -> str:
 
 
 def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str,
-         timeout_s: float, jobs_per_cell: int) -> str:
+         timeout_s: float, jobs_per_cell: int, cells: str = "") -> str:
     import subprocess
     import sys
     argv = [sys.executable, "/opt/ls1b/driver.py", "--facet", facet, "--workflow", workflow,
@@ -316,6 +316,8 @@ def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str,
             "--out", f"/root/ls1b-{facet}",
             # One row per job, so the report yields median and slowest-in-N per phase.
             "--jobs-per-cell", str(max(1, int(jobs_per_cell))),
+            # Empty = every cell; a subset re-measures cells a deadline cut earlier.
+            "--cells", cells,
             # Return a real report well before this function's own timeout; the host's
             # run loop never returns while a task is failing, so an unbounded driver
             # would be killed with no JSON at all.
@@ -332,9 +334,9 @@ def _run(facet: str, workflow: str, prompt: str, ext: str, artifact_type: str,
 
 @app.function(image=image, gpu="T4", cpu=4.0, memory=16384, timeout=2400, retries=0, max_containers=1)
 def measure_image(prompt: str = "a red cube on a white table", timeout_s: float = 2100.0,
-                  jobs_per_cell: int = 20) -> str:
+                  jobs_per_cell: int = 20, cells: str = "") -> str:
     return _run("image", "/opt/ls1b/workflow-sd15.json", prompt, "png", "image/png", timeout_s,
-                jobs_per_cell)
+                jobs_per_cell, cells)
 
 
 # A real Wan 2.1 T2V job at 832x480x33/30 steps is ~310 s of T4 (ComfyUI's own
@@ -344,9 +346,9 @@ def measure_image(prompt: str = "a red cube on a white table", timeout_s: float 
 # with margin; n=20 per cell would be ~6.9 h (~USD 4.1) — over the ~USD 3 per-run sub-cap.
 @app.function(image=video_image, gpu="T4", cpu=4.0, memory=16384, timeout=4800, retries=0, max_containers=1)
 def measure_video(prompt: str = "a red cube on a white table", timeout_s: float = 4400.0,
-                  jobs_per_cell: int = 2) -> str:
+                  jobs_per_cell: int = 2, cells: str = "") -> str:
     return _run("video", "/opt/ls1b/workflow-wan21-t2v.json", prompt, "mp4", "video/mp4", timeout_s,
-                jobs_per_cell)
+                jobs_per_cell, cells)
 
 
 if __name__ == "__main__":
@@ -357,6 +359,8 @@ if __name__ == "__main__":
     ap.add_argument("--timeout", type=float, default=None)
     ap.add_argument("--jobs-per-cell", type=int, default=None,
                     help="warm jobs per cell (default: image 20, video 2)")
+    ap.add_argument("--cells", default="",
+                    help="comma-separated cell labels to run (default: all four)")
     args = ap.parse_args()
 
     with app.run():
@@ -365,10 +369,12 @@ if __name__ == "__main__":
             raise SystemExit(0)
         if args.facet == "video":
             payload = measure_video.remote(timeout_s=args.timeout or 4400.0,
-                                           jobs_per_cell=args.jobs_per_cell or 2)
+                                           jobs_per_cell=args.jobs_per_cell or 2,
+                                           cells=args.cells)
         else:
             payload = measure_image.remote(timeout_s=args.timeout or 2100.0,
-                                           jobs_per_cell=args.jobs_per_cell or 20)
+                                           jobs_per_cell=args.jobs_per_cell or 20,
+                                           cells=args.cells)
 
     if args.out == "-":
         print(payload)

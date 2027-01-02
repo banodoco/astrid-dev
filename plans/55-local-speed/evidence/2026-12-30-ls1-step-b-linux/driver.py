@@ -504,6 +504,8 @@ def main(argv: list[str]) -> int:
                     help="warm jobs per cell; median/slowest-in-N is taken over these")
     ap.add_argument("--seed-base", type=int, default=0,
                     help=">0: reproducible seed sequence from here; 0 (default): fresh seeds")
+    ap.add_argument("--cells", default="",
+                    help="comma-separated cell labels to run (default: all four)")
     args = ap.parse_args()
 
     global DEADLINE
@@ -632,6 +634,12 @@ def main(argv: list[str]) -> int:
             ("two-caller-sdk", "sdk", 2, [hosts[0], hosts[1]]),
             ("two-caller-cli", "cli", 2, [hosts[0], hosts[1]]),
         ]
+        # `--cells` runs a subset (2027-01-02: the two-caller video cells did not fit the
+        # driver deadline, so a later run re-measures exactly them).
+        wanted_cells = {name.strip() for name in args.cells.split(",") if name.strip()}
+        if wanted_cells:
+            plan = [cell for cell in plan if cell[0] in wanted_cells]
+        report["cells"] = [cell[0] for cell in plan]
         measured: list[dict] = []
         report_cells: list[dict] = []
         for job in range(jobs_per_cell):
