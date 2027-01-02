@@ -264,6 +264,42 @@ local to the host, so it fills the Runtime lines and nothing else:
 | Completion poll, result poll | up to 1 s each | Not filled: the harness never splits its own wait into polling intervals; the caller's `wait_ms` (≈10.3 s one caller) is dominated by execution |
 | ComfyUI node list and submit validation; managed-engine preparation; forced flushes | not measured | **Still unmeasured** — LS-2 on the stand-in and on a real ComfyUI, and the Windows cells |
 
+## Result — 2027-01-02T17:33Z run: two-caller video cell re-measured alone with a deadline above warm-up plus two jobs — **both callers completed**
+
+Source: `raw/video-two-caller-sdk.20270102T1733Z.json` (74 385 B,
+`sha256:51432a959838c17cc947b7f0391e2538af371f536c9936a9b29506ee9f5422a0`), raw chain log
+`raw/chain-video-two-caller-sdk.20270102T1733Z.log`. One ephemeral Modal T4, ComfyUI `6bfaacc6`
+(boot 16 156 ms, 960 `/object_info` classes, its own `Prompt executed in 303.63 seconds` for the
+warm-up), **the real Wan 2.1 T2V workflow**, launched
+`--facet video --jobs-per-cell 1 --cells two-caller-sdk --timeout 1800` so the driver's own
+**1 560 s deadline** sits above warm-up plus two jobs. Same throwaway harness as the 16:30Z run; no
+product file changed.
+
+| cell | n | wall | create | claim | execution | settle | fetch+hash | unaccounted | output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| warm-up (unmeasured) | 1 | 311 982 | — | — | — | — | — | — | completed (`7127457b`) |
+| two-caller-sdk | **2 of 2** | 609 610 | 43.8 | 50.0 | 457 449 | 18.3 | 13.3 | +152 036 | caller A 30 051 B, caller B 20 002 B, both `declared_digest == reexport_digest` |
+
+**Read this honestly.**
+
+- **Both callers completed, and the Runtime's own events agree.** 3 `task.admitted` / 3
+  `task.claimed` / 3 `task.completed` / 3 `task.progress`: the warm-up (`7127457b`) and both warm
+  callers (`8c87fae5`, `ebbe1c48`), which waited 609 540 ms and 305 660 ms. Distinct seeds
+  (`304047810`, `56478120`) and `distinct_output_digests: 2` mean neither call is a ComfyUI cache
+  replay, and both outputs re-exported to the digest the job declared.
+- **The per-caller share is additive:** `create` + `claim` + `execution` + `settle` + `fetch+hash` +
+  `unaccounted` = `wall` (457 573 + 152 036 = 609 610). `execution` is the one shared claim→settle
+  span of the cell, reported once and never summed across callers.
+- **What the deadline has to cover:** warm-up (model load + one real job) 312 s, then two warm jobs of
+  ≈305 s each against one shared ComfyUI queue — 922 s used of the 1 560 s deadline, 1 050 s at the
+  433 s/job the same T4 showed in the 16:30Z run. The 16:30Z run's 1 260 s deadline was short by one
+  job; 1 560 s is the first deadline measured to fit both.
+- The card's "one and two callers" for a **large video is now measured on Linux** (`2 of 2`). The
+  Windows half of LS-1 and LS-13/LS-14 stays open and venue-gated.
+
+**Cost:** 16.1 min wall of one T4 + 16.2 s boot ≈ **USD 0.16**, inside the ≈USD 3 per-run sub-cap and
+the shared USD 50 window. This tick's total ≈ **USD 0.16**.
+
 ## Result — 2027-01-02T16:30Z run: two-caller video cell re-measured alone (`--cells two-caller-sdk`) — one call completed, the second cut by the deadline
 
 Source: `raw/video-two-caller-sdk.20270102T1630Z.json` (55 662 B,
