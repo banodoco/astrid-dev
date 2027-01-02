@@ -22,6 +22,13 @@ ok()   { PASSED=$((PASSED + 1)); [ "$QUIET" = 1 ] || printf 'ok    %s\n' "$*"; }
 bad()  { printf 'FAIL  %s\n' "$*"; FAILED=$((FAILED + 1)); }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Every self-test below is bounded: a runner that never returns must turn its own
+# check red, not stall A.0 — and the freeze-day A sequence behind it — forever.
+# 300 s is ~4x the slowest runner observed on this host; a runner that hits it is
+# named with `timeout`'s 124, and preflight then exits 1.
+SELFTEST_TIMEOUT_S="${RF1_SELFTEST_TIMEOUT_S:-300}"
+bounded() { if have timeout; then timeout "$SELFTEST_TIMEOUT_S" "$@"; else "$@"; fi; }
+
 note "RF.1 harness preflight — $HERE"
 note
 
@@ -35,21 +42,21 @@ done
 # (stills go to a temp dir): loopback only, no browser, no tuple, nothing captured.
 if have node; then
   if node --check "$HERE/capture-controller.mjs" 2>/dev/null; then ok "node --check capture-controller.mjs"; else bad "node --check capture-controller.mjs"; fi
-  st="$(node "$HERE/capture-controller.mjs" --selftest 2>&1)"
+  st="$(bounded node "$HERE/capture-controller.mjs" --selftest 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$st" | grep -q '^capture-controller selftest: OK$'; then
     ok "capture-controller --selftest: $(printf '%s' "$st" | grep -c '^ok    ') assertions"
   else
     bad "capture-controller --selftest"; printf '%s\n' "$st" | tail -5
   fi
   if node --check "$HERE/page-adapter.mjs" 2>/dev/null; then ok "node --check page-adapter.mjs"; else bad "node --check page-adapter.mjs"; fi
-  at="$(node "$HERE/page-adapter.mjs" --selftest 2>&1)"
+  at="$(bounded node "$HERE/page-adapter.mjs" --selftest 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$at" | grep -q '^page-adapter selftest: OK$'; then
     ok "page-adapter --selftest: $(printf '%s' "$at" | grep -c '^ok    ') assertions"
   else
     bad "page-adapter --selftest"; printf '%s\n' "$at" | tail -5
   fi
   if node --check "$HERE/page-driver.mjs" 2>/dev/null; then ok "node --check page-driver.mjs"; else bad "node --check page-driver.mjs"; fi
-  dt="$(node "$HERE/page-driver.mjs" --selftest 2>&1)"
+  dt="$(bounded node "$HERE/page-driver.mjs" --selftest 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$dt" | grep -q '^page-driver selftest: OK$'; then
     ok "page-driver --selftest: $(printf '%s' "$dt" | grep -c '^ok    ') assertions"
   else
@@ -61,7 +68,7 @@ if have node; then
   # un-re-pinned pins, no/ambiguous composer, a disabled Send, an agent that never
   # settles, and a chat that stops without a new turn.
   if node --check "$HERE/chat-driver.mjs" 2>/dev/null; then ok "node --check chat-driver.mjs"; else bad "node --check chat-driver.mjs"; fi
-  cht="$(node "$HERE/chat-driver.mjs" --selftest 2>&1)"
+  cht="$(bounded node "$HERE/chat-driver.mjs" --selftest 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$cht" | grep -q '^chat-driver selftest: OK$'; then
     ok "chat-driver --selftest: $(printf '%s' "$cht" | grep -c '^ok    ') assertions (RF1_CHAT_CMD path)"
   else
@@ -71,7 +78,7 @@ if have node; then
   # the only check that executes that path -- with the adapter's offline --stub
   # standing in for the freeze-day command -- so a mismatch between the two is
   # found here and not halfway through A.4.
-  ct="$(node "$HERE/capture-controller.mjs" --selftest --page-cmd "node $HERE/page-adapter.mjs --stub" 2>&1)"
+  ct="$(bounded node "$HERE/capture-controller.mjs" --selftest --page-cmd "node $HERE/page-adapter.mjs --stub" 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$ct" | grep -q '^capture-controller selftest: OK$'; then
     ok "capture-controller <-> page-adapter contract: $(printf '%s' "$ct" | grep -c '^ok    ') assertions (RF1_PAGE_CMD path)"
   else
@@ -84,7 +91,7 @@ if have node; then
   # browser, no tuple) and proves every check able to fail: a dropped 11.0 s
   # sample, a 0-byte PNG, a stale/foreign still, two different pages, a port the
   # controller cannot serve, and an unset or un-re-pinned value.
-  cr="$(bash "$HERE/capture-run.sh" --selftest 2>&1)"
+  cr="$(bounded bash "$HERE/capture-run.sh" --selftest 2>&1)"
   if [ $? -eq 0 ] && printf '%s' "$cr" | grep -q '^capture-run selftest: OK$'; then
     ok "capture-run --selftest: $(printf '%s' "$cr" | grep -c '^ok    ') assertions (A.4 stills)"
   else
@@ -133,7 +140,7 @@ fi
 # --selftest runs no tuple, browser, agent or network: it drives the gate offline
 # over the committed accepted reads, over a false read, over a missing read and
 # over a drive that fails.
-rt="$(bash "$HERE/acceptance-route.sh" --selftest 2>&1)"
+rt="$(bounded bash "$HERE/acceptance-route.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$rt" | grep -q '^acceptance-route selftest: OK$'; then
   ok "acceptance-route --selftest: $(printf '%s' "$rt" | grep -c '^ok ') assertions"
 else
@@ -145,7 +152,7 @@ fi
 # `.group.json` reads `refresh: null` -- is checked by a committed runner; its
 # --selftest drives every check with a stub stack and proves each one FAILS when
 # its fact is wrong. No stack, Runtime, pack or network is touched.
-pa="$(bash "$HERE/pack-add.sh" --selftest 2>&1)"
+pa="$(bounded bash "$HERE/pack-add.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$pa" | grep -q '^pack-add selftest: OK$'; then
   ok "pack-add --selftest: $(printf '%s' "$pa" | grep -c '^ok    ') assertions (A.0b checks)"
 else
@@ -158,7 +165,7 @@ fi
 # can fail: a recycled pid, a command that overruns the cap, a command that
 # fails, an un-re-pinned or dead pin, and a target that does not come back. No
 # tuple, pack host, browser or network is touched.
-wt="$(bash "$HERE/window.sh" --selftest 2>&1)"
+wt="$(bounded bash "$HERE/window.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$wt" | grep -q '^window.sh selftest: OK$'; then
   ok "window.sh --selftest: $(printf '%s' "$wt" | grep -c '^ok    ') assertions (A.2/A.3 pause window)"
 else
@@ -175,7 +182,7 @@ fi
 # commit, a checkout at another commit, a failing pin check, a missing or
 # non-executable launcher, an absent tool, a directory that is not a checkout.
 # Nothing is cloned and no launcher, tuple or network is touched.
-it="$(bash "$HERE/install.sh" --selftest 2>&1)"
+it="$(bounded bash "$HERE/install.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$it" | grep -q '^install.sh selftest: OK$'; then
   ok "install.sh --selftest: $(printf '%s' "$it" | grep -c '^ok    ') assertions (A.0a install checks)"
 else
@@ -194,7 +201,7 @@ fi
 # unnamed or another step, pending record missing or unnamed, no document,
 # non-JSON, a silent-success exit 0, an un-re-pinned pin, a reach that dies. No
 # tuple, browser, Runtime, pack or network is touched.
-nb="$(bash "$HERE/negatives-run.sh" --selftest 2>&1)"
+nb="$(bounded bash "$HERE/negatives-run.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$nb" | grep -q '^negatives-run selftest: OK$'; then
   ok "negatives-run --selftest: $(printf '%s' "$nb" | grep -c '^ok    ') assertions (A.2 four negatives)"
 else
@@ -212,7 +219,7 @@ fi
 # are printed and never executed — each check also proved able to fail by a mutant copy of
 # the runner. Offline, bash + python3: no tuple, no install, no Runtime, no browser, no
 # agent, no pack, no network, no GPU.
-rs="$(bash "$HERE/run-sheet.sh" --selftest 2>&1)"
+rs="$(bounded bash "$HERE/run-sheet.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$rs" | grep -q '^run-sheet selftest: OK$'; then
   ok "run-sheet --selftest: $(printf '%s' "$rs" | grep -c '^ok    ') assertions (the ordered entry point: heavy before moderate)"
 else
@@ -221,7 +228,7 @@ fi
 
 # --- 3. fixture generator: every spec check proved able to fail, then each spec ---
 GEN="$HERE/fixture-specs/generate-fixtures.py"
-gs="$(python3 "$GEN" --selftest 2>&1)"
+gs="$(bounded python3 "$GEN" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$gs" | grep -q '^generate-fixtures selftest: OK$'; then
   ok "generate-fixtures --selftest: $(printf '%s' "$gs" | grep -c '^ok    ') assertions (A.1/A.3 spec checks)"
 else
@@ -245,13 +252,13 @@ done
 # document to equal outcome-small1.json on every key that file carries, then
 # mutates one of the three reads per check and proves each check flips — a check
 # that cannot fail reports `bad`.
-rr="$(bash "$HERE/read-run.sh" --selftest 2>&1)"
+rr="$(bounded bash "$HERE/read-run.sh" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$rr" | grep -q '^read-run selftest: OK$'; then
   ok "read-run --selftest: $(printf '%s' "$rr" | grep -c '^ok    ') assertions (A.1 step 5 writes the gate's reads)"
 else
   bad "read-run --selftest"; printf '%s\n' "$rr" | tail -5
 fi
-oc="$(python3 "$HERE/outcome-checks.py" --selftest 2>&1)"
+oc="$(bounded python3 "$HERE/outcome-checks.py" --selftest 2>&1)"
 if [ $? -eq 0 ] && printf '%s' "$oc" | grep -q '^outcome-checks selftest: OK$'; then
   ok "outcome-checks --selftest: $(printf '%s' "$oc" | grep -c '^ok    ') assertions (A.1/A.3 outcome checks)"
 else
