@@ -27,7 +27,12 @@
 # running against the wrong tuple. Real mode never silently continues past a
 # placeholder. stdout is the plan JSON; the refusal and the run log are stderr.
 #
-# The route then gates itself: after the drive, `outcome-checks.py` recomputes
+# The route runs run-sheet step 5 (`read-run.sh --apply`) between the drive and
+# the gate, so the three reads the gate consumes are written by the route from
+# THIS run's page, not left to the witness; a read that is not one run's own
+# stops the route with read-run.sh's exit code and the gate never runs.
+#
+# The route then gates itself: after the read step, `outcome-checks.py` recomputes
 # the run-sheet's 14 A.1/A.3 booleans from THIS run's own three reads (the
 # accepted response, the post-commit history read and the admitted-live-refs
 # read; `RF1_RECEIPT`/`RF1_HISTORY`/`RF1_REFS`) and its exit code becomes this
@@ -48,8 +53,9 @@
 # Runtime, no network, no GPU. Node is not required; python3 is (the gate it
 # exercises is `outcome-checks.py`).
 #
-# Exit codes: 0 ok · 1 the pinned command failed · 2 usage, `PIN_AT_FREEZE…`, or
-# a read this run did not write · 3 at least one of the 14 booleans is false ·
+# Exit codes: 0 ok · 1 the drive or the read step failed · 2 usage, or a
+# `PIN_AT_FREEZE…` / unset-output refusal · 3 the read step refused reads that
+# were not one run's own, or at least one of the 14 booleans is false ·
 # 4 `--expect` named a differing value.
 set -uo pipefail
 shopt -s nocasematch
@@ -305,8 +311,31 @@ run_route() {
     printf 'acceptance-route: the %s drive exited %s — not gating: the 14 booleans are recomputed from a run that committed.\n' "$MODE" "$rc" >&2
     return "$rc"
   fi
-  printf 'acceptance-route: the %s drive exited 0 — gating on this run’s own reads (run-sheet A.1/A.3).\n' "$MODE" >&2
+  printf 'acceptance-route: the %s drive exited 0 — reading this run’s own three reads (run-sheet A.1 step 5), then gating.\n' "$MODE" >&2
+  run_route_reads
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'acceptance-route: the read step exited %s — not gating: the 14 booleans are recomputed from this run’s own three reads.\n' "$rc" >&2
+    return "$rc"
+  fi
   run_route_gate
+}
+
+# Run-sheet A.1 step 5, runnable: write THIS run's own three reads at the gate's
+# inputs through the committed read runner. The route runs it between the drive
+# and the gate, so "prints the plan and then runs it" includes the read step
+# instead of leaving it to the witness — and a read the run did not write (reach
+# un-re-pinned, reach failed, or reads that are not one run's own) stops the
+# route with read-run.sh's own exit code, never a fallback and never a silent
+# continue into the gate.
+run_route_reads() {
+  local runner="$HERE/read-run.sh"
+  if [ ! -f "$runner" ]; then
+    printf 'acceptance-route: refusing to read — the read runner is not at %s\n' "$runner" >&2
+    return 2
+  fi
+  printf 'acceptance-route: running step 5 — bash %s --apply (run-sheet A.1 step 5)\n' "$runner" >&2
+  bash "$runner" --apply
 }
 
 # The post-run step, runnable: recompute the 14 booleans from THIS run's own
@@ -376,12 +405,42 @@ selftest() {
   stub_runner="$dir/stub-runner.sh"
   fail_drive="$dir/drive-fails.sh"                   # a drive that does not commit
   printf '#!/usr/bin/env bash\nexit 7\n' >"$fail_drive"
-  absent_receipt="$dir/no-such-receipt.json"        # a read this run did not write
-  false_refs="$dir/refs-false.json"                 # an admitted ref this run did not admit
-  sed 's/"kind": "effect"/"kind": "footage"/' "$genuine_refs" >"$false_refs"
-  gate_env() { # the three reads are this run's own, written where the run writes them
-    EXTRA_ENV+=("RF1_RECEIPT=$genuine_receipt" "RF1_HISTORY=$genuine_history" \
-                "RF1_REFS=$genuine_refs" "RF1_OUTCOME_OUT=$gate_out")
+  # This run's own three reads live in $dir: the route's step 5 writes them and
+  # the gate reads them. The committed accepted run's reads are only what the
+  # stub reach prints, so a route run can never overwrite the evidence.
+  read_receipt="$dir/read-receipt.json"
+  read_history="$dir/read-history.json"
+  read_refs="$dir/read-refs.json"
+  stub_read="$dir/stub-read.sh"                     # the pinned reach: one JSON object
+  stub_read_false="$dir/stub-read-false.sh"         # a reach whose refs read is not this run's
+  stub_read_broken="$dir/stub-read-broken.sh"       # a reach that fails
+  stub_read_short="$dir/stub-read-short.sh"         # a reach whose history is not this run's
+  cat >"$stub_read" <<EOF
+#!/usr/bin/env bash
+python3 -c 'import json,sys
+print(json.dumps({"receipt": json.load(open(sys.argv[1])), "history": json.load(open(sys.argv[2])), "refs": json.load(open(sys.argv[3]))}))' \\
+  "$genuine_receipt" "$genuine_history" "$genuine_refs"
+EOF
+  cat >"$stub_read_false" <<EOF
+#!/usr/bin/env bash
+python3 -c 'import json,sys
+d = {"receipt": json.load(open(sys.argv[1])), "history": json.load(open(sys.argv[2])), "refs": json.load(open(sys.argv[3]))}
+d["refs"] = json.loads(json.dumps(d["refs"]).replace("\"kind\": \"effect\"", "\"kind\": \"footage\""))
+print(json.dumps(d))' \\
+  "$genuine_receipt" "$genuine_history" "$genuine_refs"
+EOF
+  cat >"$stub_read_short" <<EOF
+#!/usr/bin/env bash
+python3 -c 'import json,sys
+print(json.dumps({"receipt": json.load(open(sys.argv[1])), "history": {"rows": []}, "refs": json.load(open(sys.argv[3]))}))' \\
+  "$genuine_receipt" "$genuine_history" "$genuine_refs"
+EOF
+  printf '#!/usr/bin/env bash\necho boom >&2\nexit 7\n' >"$stub_read_broken"
+  chmod +x "$stub_read" "$stub_read_false" "$stub_read_short" "$stub_read_broken"
+  gate_env() { # step 5 writes this run's three reads here; the gate reads them here
+    EXTRA_ENV+=("RF1_READ_CMD=bash $stub_read" \
+                "RF1_RECEIPT=$read_receipt" "RF1_HISTORY=$read_history" \
+                "RF1_REFS=$read_refs" "RF1_OUTCOME_OUT=$gate_out")
   }
   gate_doc_ok() {
     [ -s "$gate_out" ] && json_ok "$gate_out" || return 1
@@ -470,23 +529,32 @@ selftest() {
   run_pinned moderate --chat
   check 'real mode with a fully re-pinned env runs the pinned command (exit 0, command ran)' \
     '[ "$rc" = 0 ] && [ -f "$sentinel" ]'
-  check 'the drive is followed by the gate over the three own reads of this run, and it exits 0' \
-    'contains "$err" "outcome-checks OK — 14 of 14" && contains "$err" "--receipt $genuine_receipt --history $genuine_history --refs $genuine_refs"'
+  check 'the drive is followed by step 5, which writes this run’s own three reads' \
+    '[ -s "$read_receipt" ] && [ -s "$read_history" ] && [ -s "$read_refs" ] && contains "$err" "running step 5"'
+  check 'the gate then runs over those three reads and exits 0' \
+    'contains "$err" "outcome-checks OK — 14 of 14" && contains "$err" "--receipt $read_receipt --history $read_history --refs $read_refs"'
   check 'the gate writes the recomputed document, not the accepted run vector' 'gate_doc_ok'
 
-  rm -f "$sentinel" "$gate_out"
+  rm -f "$sentinel" "$gate_out" "$read_receipt" "$read_history" "$read_refs"
   EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel"); gate_env
-  EXTRA_ENV[1]="RF1_RECEIPT=$absent_receipt"
+  EXTRA_ENV[1]="RF1_READ_CMD=bash $stub_read_broken"
   run_pinned moderate --chat
-  check 'a read this run did not write refuses exit 2 naming the file, after the drive ran' \
-    '[ "$rc" = 2 ] && [ -f "$sentinel" ] && [ ! -f "$gate_out" ] && contains "$err" "$absent_receipt" && contains "$err" "refusing to gate"'
+  check 'a read step whose reach fails is not gated: exit 1, no document, and the reason is named' \
+    '[ "$rc" = 1 ] && [ -f "$sentinel" ] && [ ! -f "$gate_out" ] && contains "$err" "not gating"'
 
-  rm -f "$sentinel" "$gate_out"
+  rm -f "$sentinel" "$gate_out" "$read_receipt" "$read_history" "$read_refs"
   EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel"); gate_env
-  EXTRA_ENV[3]="RF1_REFS=$false_refs"
+  EXTRA_ENV[1]="RF1_READ_CMD=bash $stub_read_short"
   run_pinned moderate --chat
-  check 'a false read gates the route red (exit 3) and names the check it falsifies' \
-    '[ "$rc" = 3 ] && contains "$err" "outcome-checks FAIL" && contains "$err" "refs_admitted_live"'
+  check 'reads that are not one run’s own are refused by step 5 (exit 3) and never reach the gate' \
+    '[ "$rc" = 3 ] && [ ! -f "$gate_out" ] && contains "$err" "not gating"'
+
+  rm -f "$sentinel" "$gate_out" "$read_receipt" "$read_history" "$read_refs"
+  EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel"); gate_env
+  EXTRA_ENV[1]="RF1_READ_CMD=bash $stub_read_false"
+  run_pinned moderate --chat
+  check 'a structurally valid but false read gates the route red (exit 3) and names the check' \
+    '[ "$rc" = 3 ] && [ -f "$gate_out" ] && contains "$err" "refs_admitted_live"'
 
   rm -f "$sentinel" "$gate_out"
   EXTRA_ENV=("RF1_CHAT_CMD=bash $fail_drive"); gate_env
@@ -498,17 +566,18 @@ selftest() {
   EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel"); gate_env
   run_pinned --print-plan moderate --chat
   check 'the plan post-run step is the gate itself, over the read paths it will run on' \
-    'contains "$out" "outcome-checks.py --receipt $genuine_receipt --history $genuine_history --refs $genuine_refs"'
+    'contains "$out" "outcome-checks.py --receipt $read_receipt --history $read_history --refs $read_refs"'
+  check 'the plan names step 5 as the committed read runner' \
+    'contains "$out" "read-run.sh --apply"'
   check 'the plan names the gate inputs and the accepted vector it is NOT read from' \
-    'contains "$out" "\"receipt\": \"$genuine_receipt\"" && contains "$out" "outcome-small1.json" && contains "$out" "\"gate\": \"the three own reads"'
+    'contains "$out" "\"receipt\": \"$read_receipt\"" && contains "$out" "outcome-small1.json" && contains "$out" "\"gate\": \"the three own reads"'
 
-  rm -f "$sentinel" "$gate_out" "$argv_log"
-  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >"%s"\nexit 3\n' "$argv_log" >"$stub_runner"
-  chmod +x "$stub_runner"
-  EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel" "RF1_OUTCOME_CHECKS=$stub_runner" "RF1_PYTHON=bash"); gate_env
+  rm -f "$sentinel" "$gate_out" "$argv_log" "$read_receipt" "$read_history" "$read_refs"
+  printf 'import os, sys\nopen(os.environ["RF1_STUB_ARGV_LOG"], "w").write(" ".join(sys.argv[1:]))\nraise SystemExit(3)\n' >"$stub_runner"
+  EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel" "RF1_OUTCOME_CHECKS=$stub_runner" "RF1_STUB_ARGV_LOG=$argv_log"); gate_env
   run_pinned moderate --chat
   check 'the gate is invoked with exactly the three read paths, and its exit code is the route’s' \
-    '[ "$rc" = 3 ] && [ "$(cat "$argv_log" 2>/dev/null)" = "--receipt $genuine_receipt --history $genuine_history --refs $genuine_refs" ]'
+    '[ "$rc" = 3 ] && [ "$(cat "$argv_log" 2>/dev/null)" = "--receipt $read_receipt --history $read_history --refs $read_refs" ]'
 
   rm -f "$sentinel"
   EXTRA_ENV=("RF1_CHAT_CMD=: > $sentinel" 'RF1_AGENT=PIN_AT_FREEZE_astrid-agent_release19main_head'); gate_env
