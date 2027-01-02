@@ -1907,6 +1907,78 @@ class Sweep(unittest.TestCase):
             self.assertEqual(self.sweeper.main(["--policy", str(policy) + ".missing"]), 2)
 
 
+class SameRunBaseAndCandidateJobs(unittest.TestCase):
+    """VibeComfy#267: one pull-request run whose four hard jobs test two revisions, the base B and the candidate H."""
+
+    MATRIX = r"matrix \((ubuntu|windows)-latest, (base|candidate)\)"
+
+    def setUp(self):
+        self.policy = copy.deepcopy(POLICY)
+        self.policy["repositories"][REPO]["checks"].append(
+            {"class": "hard", "workflow_file": "ci.yml", "job": self.MATRIX, "scope": "candidate", "expect": 4,
+             "base_revision_jobs": r"matrix \((ubuntu|windows)-latest, base\)"})
+
+    def matrix(self, **overrides):
+        """The four jobs: each logs the checkout of the revision its name says, unless `overrides` names another."""
+        out = []
+        for os_ in ("ubuntu", "windows"):
+            for rev, sha in (("base", B), ("candidate", H)):
+                name = f"matrix ({os_}-latest, {rev})"
+                conclusion, log_sha = overrides.get(name, ("success", sha))
+                out.append(job(name, conclusion, plain_log(push=log_sha)))
+        return out
+
+    def verdict(self, jobs):
+        w = world(candidate=candidate_jobs(failed=("t::bad",)) + jobs)
+        gh = FakeGh(w)
+        facts = lv.collect(gh, self.policy, REPO, 7)
+        with tempfile.TemporaryDirectory() as cache:
+            return lv.evaluate(gh, self.policy, facts, cache)
+
+    def refused(self, ev, reason, text):
+        self.assertEqual(ev["verdict_reason"], reason, ev["blockers"])
+        self.assertEqual(ev["conclusion"], "failure")
+        self.assertTrue(any(text in b["detail"] for b in ev["blockers"]), ev["blockers"])
+
+    def test_base_jobs_on_the_base_and_candidate_jobs_on_the_head_are_accepted(self):
+        ev = self.verdict(self.matrix())
+        self.assertEqual(ev["verdict_reason"], "ok", ev["blockers"])
+
+    def test_a_base_job_that_checked_out_the_head_is_refused(self):
+        ev = self.verdict(self.matrix(**{"matrix (ubuntu-latest, base)": ("success", H)}))
+        self.refused(ev, "missing_coverage", "'matrix (ubuntu-latest, base)'")
+
+    def test_a_base_job_that_tested_a_merge_of_the_head_is_refused(self):
+        jobs = [job(n, c, plain_log(merge=(H, B)) if n == "matrix (windows-latest, base)" else l)
+                for n, _, c, l in self.matrix()]
+        self.refused(self.verdict(jobs), "missing_coverage", "tested a merge of the head")
+
+    def test_a_candidate_job_that_checked_out_the_base_is_refused(self):
+        ev = self.verdict(self.matrix(**{"matrix (windows-latest, candidate)": ("success", B)}))
+        self.refused(ev, "missing_coverage", "'matrix (windows-latest, candidate)'")
+
+    def test_a_base_job_on_another_commit_is_refused(self):
+        ev = self.verdict(self.matrix(**{"matrix (windows-latest, base)": ("success", OLD)}))
+        self.refused(ev, "missing_coverage", "tested")
+
+    def test_a_red_base_job_still_blocks_while_the_candidate_jobs_are_green(self):
+        ev = self.verdict(self.matrix(**{"matrix (ubuntu-latest, base)": ("failure", B)}))
+        self.refused(ev, "hard_gate", "'matrix (ubuntu-latest, base)' concluded 'failure'")
+
+    def test_a_missing_base_job_still_blocks(self):
+        jobs = [j for j in self.matrix() if j[0] != "matrix (windows-latest, base)"]
+        self.refused(self.verdict(jobs), "missing_coverage", "3 jobs on pull_request, expected 4")
+
+    def test_the_shipped_vibecomfy_entry_pins_exactly_the_two_base_jobs_to_the_base(self):
+        rp = lv.repo_policy(lv.load_policy(), "banodoco/VibeComfy")
+        entry = next(e for e in rp["checks"] if e["job"].startswith("workflow loading compatibility"))
+        names = {(o, r): f"workflow loading compatibility ({o}-latest, {r})"
+                 for o in ("ubuntu", "windows") for r in ("base", "candidate")}
+        for (o, r), name in names.items():
+            self.assertTrue(lv._match(entry, name), name)
+            self.assertEqual(lv.pinned_revision(entry, name), r, name)
+
+
 class Policy(unittest.TestCase):
     """The shipped inventory: four repositories, three classes, every release branch."""
 

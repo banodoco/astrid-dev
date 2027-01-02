@@ -127,7 +127,7 @@
       "checks": [
         { "class": "hard", "workflow_file": "ci.yml", "job": "landing reference", "scope": "candidate", "checkout": false },
         { "class": "hard", "workflow_file": "strict-ready.yml", "job": "Strict-ready gates", "artifacts": [{"match": "^strict-ready-ubuntu-latest-report$", "format": "strict-ready", "files": "*.log"}] },
-        { "class": "hard", "workflow_file": "ci.yml", "job": "workflow loading compatibility \\((ubuntu|windows)-latest, (base|candidate)\\)", "scope": "candidate", "expect": 4, "artifacts": [{"match": "^workflow-loading-(?P<os>ubuntu|windows)-latest-(?P<rev>base|candidate)$", "format": "junit", "files": "*.xml", "job": "workflow loading compatibility ({os}-latest, {rev})"}] },
+        { "class": "hard", "workflow_file": "ci.yml", "job": "workflow loading compatibility \\((ubuntu|windows)-latest, (base|candidate)\\)", "scope": "candidate", "base_revision_jobs": "workflow loading compatibility \\((ubuntu|windows)-latest, base\\)", "expect": 4, "artifacts": [{"match": "^workflow-loading-(?P<os>ubuntu|windows)-latest-(?P<rev>base|candidate)$", "format": "junit", "files": "*.xml", "job": "workflow loading compatibility ({os}-latest, {rev})"}] },
         { "class": "comparable", "workflow_file": "ci.yml", "job": "workflow bundle imports \\((ubuntu|windows)-latest\\)", "family": "workflow-bundle-imports", "expect": 2, "evidence": "auto" },
         { "class": "comparable", "workflow_file": "ci.yml", "job": "test", "family": "test", "expect": 1, "evidence": "auto" },
         { "class": "comparable", "workflow_file": "ci.yml", "job": "browser-boot", "family": "browser-boot", "expect": 1, "evidence": "auto" },
